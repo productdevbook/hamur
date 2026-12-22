@@ -770,7 +770,7 @@ describe("a lazy read", () => {
     await navigator.navigate("/posts/2")
     await expect(lateOf(shown())).rejects.toThrow()
     await Bun.sleep(5)
-    expect(location.pathname).toBe("/posts/2")
+    expect(new URL(location.href).pathname).toBe("/posts/2")
     expect(paints.some(({ payload }) => payload.error !== undefined)).toBe(false)
   })
 
@@ -865,28 +865,129 @@ describe("a lazy read", () => {
     expect(await lateOf(shown(), "posts@side")).toBe("late")
   })
 
-  test("of an intercepting page ends when that closes", async () => {
-    const modal: LazyRoute = {
-      ...page("index@modal-photo", "/photo/:id"),
-      component: async () => ({ default: "modal", reads: LATE.reads }) as never,
-      intercept: ".",
-      reads: LATE.records,
-    }
-    const { navigator, answers, signals } = site({
-      options: {
-        routes: [
-          { ...page("index", "/"), slots: { modal: { routes: [], intercepts: [modal] } } },
-          page("photo", "/photo/:id"),
-        ],
-      },
+  const TWO = reading(
+    {
+      late: read(stub("late"), { id: param("id") }, { lazy: true }),
+      slow: read(stub("slow"), { id: param("id") }, { lazy: true }),
+    },
+    { late: LATE.records.late!, slow: { h: "slow", i: { id: { "~p": "id" } }, lazy: true } },
+  )
+  test.each(["refresh()", "a renewal of old values"])(
+    "of %s shows when it is there, also while another is not",
+    async (by) => {
+      const { navigator, answers, reads, release, shown } = site({ source: TWO })
+      release()
+      await navigator.navigate("/posts/2")
+      await Bun.sleep(5)
+      const slow = Promise.withResolvers<string>()
+      answers.slow = () => slow.promise
+      answers.late = () => "late again"
+      const valueIn = (name: string) =>
+        valueOf((shown() as Record<string, Record<string, Promise<unknown>>>).posts![name]!)
+      if (by === "refresh()") await navigator.refresh()
+      else {
+        await navigator.navigate("/about")
+        await Bun.sleep(5)
+        await navigator.navigate("/posts/2")
+      }
+      await until(() => valueIn("late") === "late again")
+      expect(valueIn("slow")).toBe("slow 2")
+      slow.resolve("slow again")
+      await until(() => valueIn("slow") === "slow again")
+      expect(valueIn("late")).toBe("late again")
+      expect(reads()).toHaveLength(4)
+    },
+  )
+
+  const load = { hasLoader: true, sharedLoader: async () => ({ load: () => ({}) }) }
+  test.each<[what: string, source: typeof POST, more: Partial<LazyRoute>]>([
+    ["a lazy read", LATE, {}],
+    ["no lazy read", POST, {}],
+    ["a lazy read and a load file", LATE, load],
+  ])("refresh() asks shouldRefresh of a page with %s once", async (_, source, more) => {
+    let asked = 0
+    const { navigator, reads, release } = site({
+      source,
+      post: { module: { shouldRefresh: () => (asked++, true) }, more },
     })
-    answers.late = () => new Promise(() => {})
-    const first = history.state
-    await navigator.navigate("/photo/1")
-    expect(signals["read late 1"]!.aborted).toBe(false)
-    pop("/", first)
-    await until(() => signals["read late 1"]!.aborted)
+    release()
+    await navigator.navigate("/posts/2")
+    await Bun.sleep(5)
+    const before = reads().length
+    asked = 0
+    await navigator.refresh()
+    await until(() => reads().length === 2 * before)
+    expect(asked).toBe(1)
   })
+
+  test("still on its way that refresh() beats gives the value of the refresh", async () => {
+    const { navigator, answers, signals, release, shown } = site({ source: LATE })
+    let asked = 0
+    answers.late = () => (++asked === 1 ? new Promise(() => {}) : "newer")
+    release()
+    await navigator.navigate("/posts/2")
+    const late = lateOf(shown())
+    const first = signals["read late 2"]!
+    await navigator.refresh()
+    expect(await late).toBe("newer")
+    expect(first.aborted).toBe(true)
+  })
+
+  test("ends when the error page takes the place of its page", () =>
+    quiet(async () => {
+      const gone = plain("gone")
+      const broken: LazyRoute = {
+        ...page("broken", "/broken"),
+        component: async () => ({ default: "broken", reads: gone.reads }) as never,
+        reads: gone.records,
+      }
+      const { navigator, answers, signals, release, paints } = site({
+        source: LATE,
+        routes: [broken],
+        options: { errorPage: "E" },
+      })
+      answers.late = () => new Promise(() => {})
+      answers.gone = () => {
+        throw new Error("gone")
+      }
+      release()
+      await navigator.navigate("/posts/2")
+      expect(signals["read late 2"]!.aborted).toBe(false)
+      await navigator.navigate("/broken")
+      expect(paints.at(-1)!.payload.error).toBeDefined()
+      await until(() => signals["read late 2"]!.aborted)
+    }))
+
+  test.each(["its page", "a pushState entry of its page"])(
+    "of an intercepting page ends when that closes to %s",
+    async (to) => {
+      const modal: LazyRoute = {
+        ...page("index@modal-photo", "/photo/:id"),
+        component: async () => ({ default: "modal", reads: LATE.reads }) as never,
+        intercept: ".",
+        reads: LATE.records,
+      }
+      const { navigator, answers, signals } = site({
+        options: {
+          routes: [
+            { ...page("index", "/"), slots: { modal: { routes: [], intercepts: [modal] } } },
+            page("photo", "/photo/:id"),
+          ],
+        },
+      })
+      answers.late = () => new Promise(() => {})
+      if (to !== "its page") {
+        navigator.pushState("/?tab=2", { tab: 2 })
+        await Bun.sleep(5)
+      }
+      const { href } = location
+      const under = history.state
+      await navigator.navigate("/photo/1")
+      expect(signals["read late 1"]!.aborted).toBe(false)
+      pop(href, under)
+      await until(() => signals["read late 1"]!.aborted)
+    },
+  )
 })
 
 describe("a prefetch", () => {

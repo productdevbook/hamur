@@ -918,6 +918,7 @@ export function createNavigator({
     checkedTarget,
     go,
     pageShown,
+    endReads: () => void pageReads()?.leaveToError(),
   })
 
   /** The route manifest file of `pathname`'s first segment, read before the path is matched; `undefined` when there is none to read. */

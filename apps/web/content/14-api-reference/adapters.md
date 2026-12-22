@@ -372,7 +372,7 @@ export default class Product {}
 
 ### `Await`, `AwaitProps`, `AwaitOptions`, `useDeferred`, `Deferred`
 
-Render a **deferred value**: a promise that is a top-level value of what a `load` returns. While the promise is pending the fallback shows; once it is settled the value shows, in the server's HTML too when it was settled by then. A rejected value renders `error`, or with no `error` throws into the nearest `ErrorBoundary`; it never shows the page's error page. A `resolve` that is not a promise renders as a fulfilled value. The html adapter has no `useDeferred`: an html page renders synchronously.
+Render a **deferred value**: a promise that is a top-level value of what a `load` returns. While the promise is pending the fallback shows; once it is settled the value shows, in the server's HTML too when it was settled by then. In Vue and Solid the fallback shows again for every new pending promise, one of a load file too. A rejected value renders `error`, or with no `error` throws into the nearest `ErrorBoundary`; it never shows the page's error page. A `resolve` that is not a promise renders as a fulfilled value. The html adapter has no `useDeferred`: an html page renders synchronously.
 
 ```tsx
 const { reviews } = useData<"product-id">()

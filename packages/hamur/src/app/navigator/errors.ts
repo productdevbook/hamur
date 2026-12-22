@@ -39,6 +39,8 @@ export interface ErrorsState {
   checkedTarget(to: string, external?: boolean): string
   go(to: string, options: GoOptions, popstate: boolean): Promise<unknown>
   pageShown(page?: string): void
+  /** Ends what the reads of the page before the error page still wait for. */
+  endReads(): void
 }
 
 export function createErrors(context: ErrorsState) {
@@ -63,6 +65,7 @@ export function createErrors(context: ErrorsState) {
     checkedTarget,
     go,
     pageShown,
+    endReads,
     state,
   } = context
   let errorValue = context.initialError
@@ -128,6 +131,7 @@ export function createErrors(context: ErrorsState) {
     else pageShown()
     state.rendered = `${url.pathname}${url.search}`
     state.errorPageRendered = true
+    endReads()
     routeHooks(undefined)
     return true
   }

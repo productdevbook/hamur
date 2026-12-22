@@ -9,6 +9,7 @@ import {
   setAmbientPayloadTypes,
   setTransport,
   stringify,
+  takePending,
   type DeferredRead,
   type Transport,
 } from "./serialize.ts"
@@ -515,6 +516,21 @@ test('a listed promise is ["$Q", id] while pending and ["$Q", id, 0 | 1, …] on
   settles.get(0)!({ status: "fulfilled", value: 2 })
   expect(await page.slow).toBe(2)
   expect(settledOf(page.slow!)).toEqual({ status: "fulfilled", value: 2 })
+})
+
+test("a pending promise taken over is settled by its taker alone, and one that settled cannot be taken", async () => {
+  const settles: DeferredRead = new Map()
+  const promise = parse(JSON.stringify(["$Q", 0]), undefined, undefined, settles) as Promise<unknown>
+  const given: unknown[] = []
+  const settle = takePending(promise, (settled) => given.push(settled))!
+  settles.get(0)!({ status: "fulfilled", value: "of the document" })
+  expect(given).toEqual([{ status: "fulfilled", value: "of the document" }])
+  expect(settledOf(promise)).toBeUndefined()
+  settle({ status: "fulfilled", value: "newer" })
+  expect(await promise).toBe("newer")
+  settles.delete(0)
+  expect(takePending(promise, () => {})).toBeUndefined()
+  expect(takePending(Promise.resolve(1), () => {})).toBeUndefined()
 })
 
 test("a promise the sink does not list, nested or without a sink, throws naming its path", () => {

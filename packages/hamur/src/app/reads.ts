@@ -22,6 +22,7 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../shared/diagnostics/client/HAMUR_E3084.ts"
 import { functionURL } from "../shared/function-url.ts"
 import { missingParam, readInput, runsInBrowser, type ReadPlace, type ReadRecord } from "../shared/page-reads.ts"
+import { takePending } from "../shared/serialize.ts"
 
 type Values = Record<string, Record<string, unknown>>
 
@@ -68,16 +69,25 @@ interface Held {
   later?: Later
 }
 
-/** The deferred value of a lazy read: its promise stays the same through what a drop sends again, and never settles once nobody reads it. */
+/**
+ * The deferred value of a lazy read: its promise stays the same through what a drop sends again, gives what its successor gives
+ * once another value took its place on screen, and never settles once nobody reads it.
+ */
 interface Later {
   promise: Promise<unknown>
   ended?: "given" | "failed"
   /** The pages that asked for it and the screen; the last one that lets go ends its request. */
   readers: number
   end(reason: unknown): void
-  /** Its request; none for a value of the document or of a payload file, which no drop asks for again. */
+  settle(settled: Settled): void
+  /** Its request, or that of the document; none when it was made settled. */
   run?: Run
+  /** The value that took its place on screen while it was on its way. */
+  next?: Held
 }
+
+/** A lazy read on screen. */
+export type LazyRead = Pick<Wanted, "level" | "name">
 
 /** One call of a handler, shared by the reads with its key; aborted when the last of them lets go. */
 interface Run {
@@ -196,8 +206,8 @@ export interface RefreshRequest {
   file?: DataResult | undefined
   /** Whether the reads of a level belong to this group. */
   covers(level: string): boolean
-  /** The lazy reads alone, or the others with what `file` gives: a slow lazy read keeps no other value from the screen. */
-  lazy: boolean
+  /** This lazy read alone, or without it the reads that are not lazy and what `file` gives: a slow lazy read keeps no other value from the screen. */
+  lazy?: LazyRead | undefined
   /** Whether a read is sent again; the value of any other stays. */
   runs(level: string, keys: readonly string[]): boolean
 }
@@ -215,8 +225,11 @@ export interface PageReads {
   onto(shown: unknown): Values
   /** Whether the cache was dropped since `join` gave its values, which another `join` reads again. */
   outdated(): boolean
-  /** The same reads, the lazy ones or the others, with the old values sent again, and those of before the last drop of the cache; `undefined` when there is none. */
-  renew(signal: AbortSignal, lazy: boolean): PageReads | undefined
+  /**
+   * Sends the reads with an old value, or one of before the last drop of the cache, again, and gives them to `renewed`: those that
+   * hold a page together, each lazy one apart. One still on its way follows when it ends with a value of before.
+   */
+  renew(signal: AbortSignal, renewed: (again: PageReads) => void): void
   /** Why the reads of a renewal that keep the value on screen failed. */
   failed(): readonly unknown[]
 }
@@ -325,14 +338,17 @@ function settledLater(settled: Settled): Later {
   const promise = given ? Promise.resolve(settled.value) : Promise.reject(settled.reason)
   promise.catch(noop)
   markSettled(promise, settled)
-  return { promise, readers: 0, end: noop, ended: given ? "given" : "failed" }
+  return { promise, readers: 0, end: noop, settle: noop, ended: given ? "given" : "failed" }
 }
 
 const isPending = ({ later }: Held): boolean => later !== undefined && later.ended === undefined
 
 /** Whether `held` may stand for a read: a value for every one, a value on its way for a lazy one, unless code that may change who asks came after it. */
 const stands = (held: Held, lazy: boolean | undefined): boolean =>
-  isPending(held) ? lazy === true && (held.later!.run?.decided ?? 0) === decided() : held.later?.ended !== "failed"
+  isPending(held) ? lazy === true && held.later!.run!.decided === decided() : held.later?.ended !== "failed"
+
+/** `held`, or what took its place on screen since. */
+const current = (held: Held): Held => (held.later?.next ? current(held.later.next) : held)
 
 /** What a page shows of `held`. */
 const shownValue = ({ lazy, held }: Pick<Wanted, "lazy" | "held">): unknown =>
@@ -375,8 +391,13 @@ export function createPageReads({
   const passed = new Map<string, number>()
   const isPassed = ({ key, order }: Pick<Run, "key" | "order">) =>
     namesOfKey(key).some((name) => order <= (passed.get(name) ?? -1))
+  /** When the last refused read of a key was sent: a value of before it is not shown again. */
+  const refused = new Map<string, number>()
   /** Where the data of the page stands; every drop moves it on. */
   const epoch = () => dropped + cacheDrops()
+  /** Whether `run` was sent before the last drop of the cache, a refresh of its key or a read of it that was refused. */
+  const isBefore = (run: Run) =>
+    run.drops !== epoch() || isPassed(run) || run.sent < (refused.get(run.key) ?? Number.NEGATIVE_INFINITY)
   /** The entries that hold a value of the build. */
   const files = new WeakSet<LoaderCacheEntry>()
 
@@ -472,32 +493,37 @@ export function createPageReads({
     run.value.then(ended, ended)
   }
 
-  /** The values of the lazy reads this page sent, by the promise the page shows. */
+  /** The lazy reads on their way or ended, by the promise the page shows. */
   const sentLazy = new WeakMap<object, Held>()
 
   /**
-   * Sends a lazy read, or joins a run of its key. A run of before a drop, or of before a refresh of its key, is sent again under the
-   * same promise, and so is a prefetch's that failed. What it ends with is never the page's: a failure rejects the promise.
+   * Holds `wanted` under `promise` until `first`, or the run it sends, ends. A run of before is sent again under the same promise, and
+   * so is a prefetch's that failed; the last one's answer shows, is not kept, and is read once more after the page shows. What it
+   * ends with is never the page's: a failure rejects the promise.
    */
-  function defer(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
+  function hold(
+    wanted: Wanted,
+    { promise, settle, resends = MAX_RESENDS }: Pick<Later, "promise" | "settle"> & { resends?: number },
+    first: { run: Run; file?: true | undefined } | { early: EarlyRuns | undefined },
+  ): Held {
     const controller = new AbortController()
-    const { promise, resolve, reject } = Promise.withResolvers<unknown>()
-    promise.catch(noop)
-    const later: Later = { promise, readers: 0, end: (reason) => controller.abort(reason) }
+    const later: Later = { promise, settle, readers: 0, end: (reason) => controller.abort(reason) }
     const held: Held = { key: wanted.key, data: undefined, sent: 0, drops: 0, later }
     const ask: Wanted = { ...wanted }
-    const send = (from?: EarlyRuns): Run => {
-      take(ask, controller.signal, from)
-      const run = ask.run!
+    const under = (run: Run): Run => {
       held.sent = run.sent
       held.drops = run.drops
-      later.run = run
-      return run
+      return (later.run = run)
     }
-    const follow = async (first: Run) => {
-      let run = first
+    const send = (early?: EarlyRuns): Run => {
+      delete held.file
+      take(ask, controller.signal, early)
+      return under(ask.run!)
+    }
+    const follow = async (sent: Run) => {
+      let run = sent
       let failure: { error: unknown } | undefined
-      for (let left = MAX_RESENDS; ; left--) {
+      for (let left = resends; ; left--) {
         failure = undefined
         try {
           held.data = await run.value
@@ -506,51 +532,80 @@ export function createPageReads({
           failure = { error }
         }
         if (controller.signal.aborted) return
-        const old =
-          run.drops !== epoch() || isPassed(run) || run.sent < (refused.get(run.key) ?? Number.NEGATIVE_INFINITY)
-        if (!left || !(old || (run.ahead && run.ended === "failed"))) {
-          if (old || run.decided !== decided()) held.drops = OLD
-          break
+        const before = isBefore(run)
+        if (left > 0 && (before || (run.ahead && run.ended === "failed"))) {
+          run = send()
+          continue
         }
-        run = send()
+        if (before) held.old = true
+        if (before || run.decided !== decided()) {
+          held.drops = OLD
+          superseded.add(run.key)
+        }
+        break
       }
       if (failure) {
         held.data = undefined
         if (!passing(failure.error)) forget(run)
         later.ended = "failed"
-        const reason = reasonOf(failure.error)
-        markSettled(promise, { status: "rejected", reason })
-        return reject(reason)
+        return settle({ status: "rejected", reason: reasonOf(failure.error) })
       }
       if (run.status !== undefined) held.status = run.status
       later.ended = "given"
       arrived(held)
-      markSettled(promise, { status: "fulfilled", value: held.data })
-      resolve(held.data)
+      settle({ status: "fulfilled", value: held.data })
     }
-    wanted.held = held
     sentLazy.set(promise, held)
-    void follow(send(early))
-    share(later, signal)
+    if ("run" in first && first.file) held.file = true
+    void follow("run" in first ? under(first.run) : send(first.early))
+    return held
   }
 
-  /** `value`, which the document or a payload file gives a read, a promise for a lazy one. */
-  function heldFrom(base: Omit<Held, "data">, value: unknown): Held {
-    if (!(value instanceof Promise)) return { ...base, data: value }
+  /** Sends a lazy read, or joins a run of its key. */
+  function defer(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
+    const { promise, resolve, reject } = Promise.withResolvers<unknown>()
+    promise.catch(noop)
+    const settle = (settled: Settled) => {
+      markSettled(promise, settled)
+      if (settled.status === "fulfilled") resolve(settled.value)
+      else reject(settled.reason)
+    }
+    wanted.held = hold(wanted, { promise, settle }, { early })
+    share(wanted.held.later!, signal)
+  }
+
+  /** `value`, which the document or a payload file gives `wanted`, a promise for a lazy one; `asked`: `decided()` of when it was asked for. */
+  function heldFrom(wanted: Wanted, base: Omit<Held, "key" | "data">, value: unknown, asked = 0): Held {
+    const { key } = wanted
+    if (!(value instanceof Promise)) return { ...base, key, data: value }
     const known = settledOf(value)
-    const later: Later = { promise: value, readers: 0, end: noop }
-    const held: Held = { ...base, data: known?.status === "fulfilled" ? known.value : undefined, later }
-    if (known) later.ended = known.status === "fulfilled" ? "given" : "failed"
-    else
-      value.then(
-        (data: unknown) => {
-          held.data = data
-          later.ended = "given"
-          arrived(held)
-        },
-        () => void (later.ended = "failed"),
-      )
-    return held
+    if (known) {
+      const given = known.status === "fulfilled"
+      const later: Later = { promise: value, readers: 0, end: noop, settle: noop, ended: given ? "given" : "failed" }
+      return { ...base, key, data: given ? known.value : undefined, later }
+    }
+    const answer = Promise.withResolvers<unknown>()
+    const settle = takePending(value, (settled) =>
+      settled.status === "fulfilled" ? answer.resolve(settled.value) : answer.reject(settled.reason),
+    )
+    const run: Run = {
+      key,
+      value: settle ? answer.promise : value,
+      controller: new AbortController(),
+      readers: 1,
+      sent: base.sent,
+      drops: base.drops,
+      decided: asked,
+      order: 0,
+    }
+    return hold(
+      wanted,
+      // A promise this page did not parse settles by itself, so no other answer can take its place.
+      settle
+        ? { promise: value, settle }
+        : { promise: value, settle: (settled) => markSettled(value, settled), resends: 0 },
+      { run, file: base.file },
+    )
   }
 
   /** No read takes the runs of `early` any more, also those another page still waits for; `past`: code that may change who asks came after them. */
@@ -571,19 +626,13 @@ export function createPageReads({
     ...(files.has(entry) ? { file: true as const } : {}),
   })
 
-  /** When the last refused read of a key was sent: a value of before it is not shown again. */
-  const refused = new Map<string, number>()
-
   /** No page takes a value of the keys `test` names any more; the screen shows it still. */
   function outdate(test: (key: string) => boolean): void {
     cache.drop(test)
     for (const values of screen.values())
       for (const [name, { held, ...each }] of values) {
         if (!test(held.key)) continue
-        if (isPending(held)) {
-          if (!held.later!.run) held.drops = OLD
-          continue
-        }
+        if (isPending(held)) continue
         const { entry: _, ...value } = held
         values.set(name, { ...each, held: { ...value, drops: OLD } })
       }
@@ -629,9 +678,11 @@ export function createPageReads({
       else signal.addEventListener("abort", () => resolve(), { once: true })
     })
     /** Whether the run was sent, or the value was taken, before the last drop of the cache or the last refresh of its key. */
-    const before = ({ run, held, built, lazy }: Wanted) => {
+    const before = (each: Wanted) => {
+      if (each.held) each.held = current(each.held)
+      const { run, held, built, lazy } = each
       if (built || (held?.file && isPrerenderedData())) return false
-      // A pending lazy read is sent again by itself.
+      // A lazy read on its way has a run of its own, which is sent again by itself.
       if (lazy && !over && (!held || isPending(held))) return false
       const sent = run ?? held?.later?.run
       return ((run ?? held)?.drops ?? epoch()) !== epoch() || (sent !== undefined && isPassed(sent))
@@ -752,29 +803,41 @@ export function createPageReads({
         }
         return result.type === "error" && load.data ? { ...result, data: load.data } : result
       },
-      renew(next, lazy) {
-        if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) return undefined
-        const old = wanted.flatMap(({ run: _, ...each }): Wanted[] =>
-          (each.lazy === true) === lazy && (each.held!.old || before(each)) ? [each] : [],
-        )
-        if (!old.length) return undefined
-        for (const each of old) take(each, next)
-        return start(chain, old, next, shown, { over: true })
+      renew(next, renewed) {
+        if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) return
+        const again = (old: Wanted[]) => {
+          if (!old.length || next.aborted) return
+          const sent = old.map(({ run: _, ...each }): Wanted => each)
+          for (const each of sent) take(each, next)
+          renewed(start(chain, sent, next, shown, { over: true }))
+        }
+        const isOld = (each: Wanted) => before(each) || each.held!.old === true
+        again(wanted.filter((each) => !each.lazy && isOld(each)))
+        for (const each of wanted) {
+          if (!each.lazy) continue
+          if (isOld(each)) again([each])
+          else if (isPending(each.held!)) {
+            const held = each.held!
+            const ended = () => (held.old && !held.later!.next ? again([each]) : undefined)
+            held.later!.promise.then(ended, ended)
+          }
+        }
       },
       failed: () => failed,
     }
   }
 
-  const builtValue = (key: string, value: unknown): Held =>
-    heldFrom({ key, sent: Number.NEGATIVE_INFINITY, drops: epoch(), file: true }, value)
+  const builtValue = (wanted: Wanted, value: unknown): Held =>
+    heldFrom(wanted, { sent: Number.NEGATIVE_INFINITY, drops: epoch(), file: true }, value)
 
   /** The value of the page's payload file; a read of the query takes it only for a URL without one, as the build had none. */
-  function fromFile(level: string, name: string, key: string, record: ReadRecord, request: ReadsRequest) {
+  function fromFile(wanted: Wanted, record: ReadRecord, request: ReadsRequest) {
+    const { level, name, key } = wanted
     const values = request.file?.type === "data" ? request.file.reads?.[level] : undefined
     if (!values || !Object.hasOwn(values, name)) return undefined
     if (!isPrerenderedData() && request.url.search && key !== keyOf(record, { ...request.place, search: {} }))
       return undefined
-    return builtValue(key, values[name])
+    return builtValue(wanted, values[name])
   }
 
   /** Takes each read of the page from the screen, the history entry, the cache, its file or a run of the same key, and sends the others; `undefined` when the page has none. */
@@ -830,7 +893,7 @@ export function createPageReads({
             : own && usable(own) && stands(own, each.lazy)
               ? own
               : (kept(each) ?? (entry && now() - entry.loadedAt < reuse.staleTime ? heldOf(entry) : undefined))
-        const built = held && !held.file ? undefined : fromFile(level.id, name, key, level.reads[name]!, request)
+        const built = held && !held.file ? undefined : fromFile(each, level.reads[name]!, request)
         if (built) {
           each.held = built
           each.built = true
@@ -859,8 +922,8 @@ export function createPageReads({
             if (!key || !runs(level, [key, held.key])) return []
             const own = built?.[level]
             const given = own !== undefined && Object.hasOwn(own, name)
-            if ((each.lazy === true && !given) !== lazy) return []
-            if (given) return [{ ...each, held: builtValue(key, own[name]), built: true }]
+            if (each.lazy === true && !given ? lazy?.level !== level || lazy.name !== name : lazy) return []
+            if (given) return [{ ...each, held: builtValue(each, own[name]), built: true }]
             const again: Wanted = { ...each, fresh: true }
             take(again, signal)
             return [again]
@@ -934,6 +997,26 @@ export function createPageReads({
     showEntries()
   }
 
+  /** `next` shows where `later` did, whose promise a component may still hold: from here on it gives what `next` gives. */
+  function succeed(later: Later, next: Held): void {
+    later.end(undefined)
+    later.next = next
+    const settle = (settled: Settled) => {
+      later.ended = settled.status === "fulfilled" ? "given" : "failed"
+      later.settle(settled)
+    }
+    const promise = shownValue({ lazy: true, held: next }) as Promise<unknown>
+    const known = settledOf(promise)
+    later.end = noop
+    if (known) return settle(known)
+    next.later!.readers++
+    later.end = (reason) => letGo(next.later!, reason)
+    promise.then(
+      (value) => settle({ status: "fulfilled", value }),
+      (reason: unknown) => settle({ status: "rejected", reason }),
+    )
+  }
+
   /**
    * The values of `groups` are now on screen, and those of the levels before them that `reads`, what the page shows, still has; a
    * value of before the last drop of the cache is not stored. A pending value that leaves the screen ends its request.
@@ -948,14 +1031,16 @@ export function createPageReads({
     const next = new Map([...screen].filter(([level]) => has(level)))
     const opened = new Set<string>()
     const values = groups.flatMap((group) => group.given().map((each) => ({ ...each, over: group.over })))
-    for (const { level, name, key, input, module, lazy, held, over } of values) {
-      if (!held || !has(level)) continue
+    for (const { level, name, key, input, module, lazy, held: given, over } of values) {
+      if (!given || !has(level)) continue
+      const held = current(given)
       if (!opened.has(level)) next.set(level, new Map(over ? next.get(level) : undefined))
       opened.add(level)
       if (!held.file && !isPending(held) && held.sent < (refused.get(held.key) ?? Number.NEGATIVE_INFINITY)) continue
       next.get(level)!.set(name, { level, name, key, input, module, ...(lazy ? { lazy } : {}), held })
       store(held)
     }
+    const previous = screen
     screen = next
     shownAs = { historyKey, gcTime }
     showEntries()
@@ -966,6 +1051,11 @@ export function createPageReads({
       ),
     )
     for (const later of awaited) if (!before.has(later)) later.readers++
+    for (const [level, values] of previous)
+      for (const [name, { held }] of values) {
+        const taken = next.get(level)?.get(name)?.held
+        if (taken && taken !== held && isPending(held) && !awaited.has(held.later!)) succeed(held.later!, taken)
+      }
     for (const later of before) if (!awaited.has(later)) letGo(later)
   }
 
@@ -973,7 +1063,7 @@ export function createPageReads({
   function served(
     target: ReadsTarget,
     reads: unknown,
-    { sent, status, file, old }: { sent: number; status?: number; file: boolean; old: boolean },
+    { sent, status, file, old, asked }: { sent: number; status?: number; file: boolean; old: boolean; asked?: number },
   ): Pick<PageReads, "over" | "given"> {
     const wanted = levelsOf(target).flatMap((level) => {
       const values = isRecord(reads) ? reads[level.id] : undefined
@@ -985,8 +1075,8 @@ export function createPageReads({
         const past = old || isPassed({ key, order: 0 })
         const own = value instanceof Promise ? sentLazy.get(value) : undefined
         if (!own) {
-          const base = { key, sent, drops: past ? OLD : epoch(), ...(file ? { file: true as const } : {}) }
-          return [{ ...each, held: heldFrom(base, value) }]
+          const base = { sent, drops: past ? OLD : epoch(), ...(file ? { file: true as const } : {}) }
+          return [{ ...each, held: heldFrom(each, base, value, asked) }]
         }
         // The start that sent it has no end of its own: the screen reads it from here on.
         own.later!.readers = 0
@@ -1023,6 +1113,13 @@ export function createPageReads({
       [...screen].some(
         ([level, values]) =>
           of(level) && [...values.values()].some(({ held, lazy }) => !lazy && held.status !== undefined),
+      ),
+    /** The lazy reads on screen `runs` names, each with a request of its own in `refresh`. */
+    lazyOf: (runs: RefreshRequest["runs"]): LazyRead[] =>
+      [...screen].flatMap(([level, values]) =>
+        [...values.values()].flatMap(({ name, key, held, lazy }) =>
+          lazy && key && runs(level, [key, held.key]) ? [{ level, name }] : [],
+        ),
       ),
     /** Whether reads are on screen. */
     shows: () => screen.size > 0,

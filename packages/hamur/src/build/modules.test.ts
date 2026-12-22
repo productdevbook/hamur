@@ -660,12 +660,18 @@ export const getPost = defineHandler({ method: "GET", handler: () => 1 });
     "server/index.ts": 'export { getPost } from "./posts.ts";\n',
   }
   const home = { "app/pages/index.ts": "export default () => 'home';\n" }
+  const own = `import { read } from "hamur/app";
+const loadStock = async () => 1;
+export const reads = { stock: read(loadStock) };
+export default () => "";
+`
   const chunk = "{ readsChunk: readsChunkFeature }"
   for (const [files, overrides, features] of [
     [{ "app/pages/index.ts": reading() }, {}, chunk],
     [{ ...home, "app/layouts/default.ts": reading() }, {}, chunk],
     [{ "app/pages/index.ts": reading() }, { ssr: false }, "{ readsChunk: readsChunkFeature, reads: readsFeature }"],
-    [{ "app/pages/index.ts": reading(", undefined, { lazy: true }") }, {}, undefined],
+    [{ "app/pages/index.ts": reading(", undefined, { lazy: true }") }, {}, chunk],
+    [{ "app/pages/index.ts": own }, {}, undefined],
   ] as const) {
     app = await createApp({ ...server, ...files })
     const entry = await (

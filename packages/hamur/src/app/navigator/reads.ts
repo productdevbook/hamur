@@ -4,7 +4,16 @@ import type { ReadFunction } from "../async-data.ts"
 import { isPrerenderedData, type DataResult } from "../data.ts"
 import { earlyTargets, isGuarded, layoutBefore } from "../early-reads.ts"
 import { DATA_PREFETCH_TTL } from "../prefetch.ts"
-import { createPageReads, isNamed, leavesPage, namesOf, readRounds, type EarlyRuns, type PageReads } from "../reads.ts"
+import {
+  createPageReads,
+  isNamed,
+  leavesPage,
+  namesOf,
+  readRounds,
+  type EarlyRuns,
+  type LazyRead,
+  type PageReads,
+} from "../reads.ts"
 import type { LazyRoute, PageModule, SlotErrors, TableMatch } from "../routes.ts"
 import type { PayloadSource } from "./payload.ts"
 import { startedReads } from "../start-reads.ts"
@@ -96,6 +105,19 @@ export type PrefetchReads = (
   file: DataResult | undefined,
   covered: boolean,
 ) => Promise<((load: DataResult) => Promise<DataResult>) | undefined>
+
+/** The reads on screen a refresh sends again. */
+export interface ReadsRefresh {
+  /** The lazy ones, each sent and shown apart: none keeps another from the screen. */
+  readonly lazy: readonly LazyRead[]
+  /** Sends `lazy`, or without it all the others, past the browser's HTTP cache; `undefined` when there is none. */
+  send(request: {
+    shown: URL
+    signal: AbortSignal
+    file?: DataResult | undefined
+    lazy?: LazyRead | undefined
+  }): RefreshedReads | undefined
+}
 
 /** The reads on screen, on their way again. */
 export interface RefreshedReads {
@@ -415,111 +437,102 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
   }
 
   /**
-   * Sends the reads on screen again, past the browser's HTTP cache: those of the handlers `functions` names, else every one whose
-   * page does not keep it by `shouldRefresh`; of them the `lazy` ones, or the others. `undefined` when there is none.
+   * The reads on screen of the handlers `functions` names, else every one whose page does not keep it: `ask` gives the answer of its
+   * `shouldRefresh`.
    */
   async function refresh({
     match,
     url,
-    shown,
-    signal,
-    file,
-    lazy,
     functions,
     input,
+    ask,
   }: {
     match: TableMatch
     url: URL
-    shown: URL
-    signal: AbortSignal
-    file?: DataResult | undefined
-    lazy: boolean
     functions?: readonly ReadFunction[] | undefined
     input?: unknown
-  }): Promise<RefreshedReads | undefined> {
+    ask(page: PageModule): boolean | undefined
+  }): Promise<ReadsRefresh> {
     const names = functions && namesOf(functions, input)
     await seeded()
     const slots = slotLoads(match, undefined, true)
     const pages = [...match.chain, ...slots.flatMap((slot) => slot.match.chain)]
     const modules = names ? [] : await loadModules(pages)
-    if (signal.aborted) return undefined
-    const keeps = new Set(
-      modules.flatMap((page, at) => (askOf(page, url, url, true) === false ? [pages[at]!.name] : [])),
-    )
+    const keeps = new Set(modules.flatMap((page, at) => (ask(page) === false ? [pages[at]!.name] : [])))
+    const runs = (level: string, keys: readonly string[]) =>
+      names ? keys.some((key) => isNamed(names, key)) : !keeps.has(level)
     const slotOf = new Map(slots.flatMap((slot) => slot.match.chain.map(({ name }) => [name, slot] as const)))
-    const group = (chain: LazyRoute[], slot?: (typeof slots)[number]) =>
-      reads.refresh({
-        chain,
-        shown,
-        signal,
-        file,
-        lazy,
-        covers: (level) => slotOf.get(level) === slot,
-        runs: (level, keys) => (names ? keys.some((key) => isNamed(names, key)) : !keeps.has(level)),
+    const send: ReadsRefresh["send"] = (request) => {
+      if (request.signal.aborted) return undefined
+      const group = (chain: LazyRoute[], slot?: (typeof slots)[number]) =>
+        reads.refresh({ ...request, chain, runs, covers: (level) => slotOf.get(level) === slot })
+      const main = group(match.chain)
+      const beside = slots.flatMap((slot) => {
+        const part = group(slot.match.chain, slot)
+        return part ? [{ slot, part }] : []
       })
-    const main = group(match.chain)
-    const beside = slots.flatMap((slot) => {
-      const part = group(slot.match.chain, slot)
-      return part ? [{ slot, part }] : []
-    })
-    const parts = [...(main ? [main] : []), ...beside.map(({ part }) => part)]
-    if (!parts.length) return undefined
-    let failures: Array<{ key: string; chain: LazyRoute[]; error: unknown; shown: SlotErrors[string] }> = []
-    return {
-      outdated: () => parts.some((part) => part.outdated()),
-      failed: () => [...parts.flatMap((part) => part.failed()), ...failures.map(({ error }) => error)],
-      async join(load) {
-        failures = []
-        const result = main ? await main.join(load) : load
-        if (result.type !== "data") return result
-        for (const { slot, part } of beside) {
-          const answer = await part.join(NO_DATA)
-          if (leavesPage(answer)) return answer
-          if (answer.type === "error") {
-            const { chain } = slot.match
-            const loaded = (await loadSlots(match, true, startBoundaries)).find((entry) => entry.slot === slot)!
-            const index = chain.findIndex(({ name }) => name === answer.route)
-            const shown = await slotFailure(loaded, index, answer.error, appPathname(url))
-            if (!shown) return answer
-            failures.push({
-              key: slotKey(match, slot),
-              chain: chain.slice(Math.max(0, index)),
-              error: answer.error,
-              shown,
-            })
+      const parts = [...(main ? [main] : []), ...beside.map(({ part }) => part)]
+      if (!parts.length) return undefined
+      let failures: Array<{ key: string; chain: LazyRoute[]; error: unknown; shown: SlotErrors[string] }> = []
+      return {
+        outdated: () => parts.some((part) => part.outdated()),
+        failed: () => [...parts.flatMap((part) => part.failed()), ...failures.map(({ error }) => error)],
+        async join(load) {
+          failures = []
+          const result = main ? await main.join(load) : load
+          if (result.type !== "data") return result
+          for (const { slot, part } of beside) {
+            const answer = await part.join(NO_DATA)
+            if (leavesPage(answer)) return answer
+            if (answer.type === "error") {
+              const { chain } = slot.match
+              const loaded = (await loadSlots(match, true, startBoundaries)).find((entry) => entry.slot === slot)!
+              const index = chain.findIndex(({ name }) => name === answer.route)
+              const shown = await slotFailure(loaded, index, answer.error, appPathname(url))
+              if (!shown) return answer
+              failures.push({
+                key: slotKey(match, slot),
+                chain: chain.slice(Math.max(0, index)),
+                error: answer.error,
+                shown,
+              })
+            }
           }
-        }
-        return result
-      },
-      payload(shown, loaded) {
-        let values: Record<string, unknown> = { ...(shown.reads as DataReads), ...state.interception?.reads }
-        for (const { chain } of failures) for (const { name } of chain) delete values[name]
-        for (const part of parts) values = part.onto(values)
-        return {
-          ...shown,
-          reads: values,
-          status: statusWith(main, match, shown, loaded),
-          ...(failures.length
-            ? {
-                slotErrors: {
-                  ...(shown.slotErrors as SlotErrors | undefined),
-                  ...Object.fromEntries(failures.map(({ key, shown }) => [key, shown])),
-                },
-              }
-            : {}),
-        }
-      },
-      commit(shown, meta) {
-        const values = shown.reads as Record<string, unknown>
-        const over = state.interception
-        if (over?.reads)
-          state.interception = {
-            ...over,
-            reads: Object.fromEntries(Object.entries(over.reads).map(([level, own]) => [level, values[level] ?? own])),
+          return result
+        },
+        payload(shown, loaded) {
+          let values: Record<string, unknown> = { ...(shown.reads as DataReads), ...state.interception?.reads }
+          for (const { chain } of failures) for (const { name } of chain) delete values[name]
+          for (const part of parts) values = part.onto(values)
+          return {
+            ...shown,
+            reads: values,
+            status: statusWith(main, match, shown, loaded),
+            ...(failures.length
+              ? {
+                  slotErrors: {
+                    ...(shown.slotErrors as SlotErrors | undefined),
+                    ...Object.fromEntries(failures.map(({ key, shown }) => [key, shown])),
+                  },
+                }
+              : {}),
           }
-        reads.show(parts, values, state.screenKey, cacheTimes(meta).gcTime)
-      },
+        },
+        commit(shown, meta) {
+          const values = shown.reads as Record<string, unknown>
+          const over = state.interception
+          if (over?.reads)
+            state.interception = {
+              ...over,
+              reads: Object.fromEntries(
+                Object.entries(over.reads).map(([level, own]) => [level, values[level] ?? own]),
+              ),
+            }
+          reads.show(parts, values, state.screenKey, cacheTimes(meta).gcTime)
+        },
+      }
     }
+    return { lazy: reads.lazyOf(runs), send }
   }
 
   return {
@@ -592,9 +605,18 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     show(groups: PageReads[], shown: Payload, meta: ResolvedRoute["meta"]): void {
       reads.show(groups, shown.reads, state.screenKey, cacheTimes(meta).gcTime)
     },
-    /** The intercepting page closes, and what it still waits for ends. */
+    /** The intercepting page closes, and what it still waits for ends; the payload on screen has its values too. */
     uncovered(): void {
-      reads.show([], state.shownPayload.reads, state.screenKey, cacheTimes(state.currentRoute?.meta).gcTime)
+      const over = state.interception?.reads ?? {}
+      const left = Object.entries((state.shownPayload.reads as DataReads) ?? {}).filter(
+        ([level]) => !Object.hasOwn(over, level),
+      )
+      reads.show([], Object.fromEntries(left), state.screenKey, cacheTimes(state.currentRoute?.meta).gcTime)
+    },
+    /** The error page is on screen: what the page before it still waits for ends. */
+    async leaveToError(): Promise<void> {
+      await seeded()
+      if (state.errorPageRendered) reads.show([], undefined, state.screenKey, 0)
     },
     readRounds,
     gaveStatus,

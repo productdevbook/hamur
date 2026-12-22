@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test"
-import { markSettled, settledOf } from "../shared/deferred.ts"
+import { markSettled, settledOf, type Settled } from "../shared/deferred.ts"
 import type { ReadRecord } from "../shared/page-reads.ts"
-import { deciding } from "./deciding.ts"
+import { parse, type DeferredRead } from "../shared/serialize.ts"
+import { decided, deciding } from "./deciding.ts"
 import { createError } from "./error.ts"
 import { param, read, searchParam, type Reads } from "./read.ts"
-import { createPageReads, redirectHold, statusNote, type EarlyRuns, type ReadsRequest } from "./reads.ts"
+import {
+  createPageReads,
+  redirectHold,
+  statusNote,
+  type EarlyRuns,
+  type PageReads,
+  type ReadsRequest,
+} from "./reads.ts"
 import { hrefRedirect } from "./redirect.ts"
 import type { LayoutLoader, LazyRoute } from "./routes.ts"
 
@@ -67,6 +75,13 @@ function setup() {
 }
 
 const NONE = { type: "data", data: {} } as const
+
+/** The renewals of `group` so far; one of a lazy read still on its way comes later. */
+function renewals(group: PageReads): PageReads[] {
+  const all: PageReads[] = []
+  group.renew(new AbortController().signal, (again) => all.push(again))
+  return all
+}
 
 test("reads of one key share a call, which ends when the last reader lets go", async () => {
   const { engine, calls, called, request, route } = setup()
@@ -134,13 +149,13 @@ test("the screen, the history entry and staleTime decide what is taken; backgrou
   await shows("2", 2, "b")
   const restored = engine.open(request("1", { reuse: { ...reuse, historyKey: "a" } }))!
   expect(await restored.join(NONE)).toMatchObject({ reads: { page: { post: "post 1" } } })
-  expect(restored.renew(new AbortController().signal, false)).toBeUndefined()
+  expect(renewals(restored)).toEqual([])
   expect(calls).toHaveLength(2)
 
   const old = engine.open(request("1", { reuse: { ...reuse, background: true } }))!
   expect(await old.join(NONE)).toMatchObject({ reads: { page: { post: "post 1" } } })
   expect(calls).toHaveLength(2)
-  const again = old.renew(new AbortController().signal, false)!
+  const again = renewals(old)[0]!
   ;(await called(3)).answer("newer")
   expect(await again.join(NONE)).toMatchObject({ reads: { page: { post: "newer" } } })
 
@@ -162,7 +177,7 @@ test("every old value whose read is refused is forgotten, not only the first", a
   const background = { ...reuse, background: true }
   const old = engine.open(request("1", { chain, reuse: background }))!
   expect(await old.join(NONE)).toMatchObject({ reads: { page: { post: "post", list: "list" } } })
-  const again = old.renew(new AbortController().signal, false)!
+  const again = renewals(old)[0]!
   ;(await called(3)).fail(createError({ status: 403 }))
   ;(await called(4)).fail(createError({ status: 403 }))
   expect(await again.join(NONE)).toMatchObject({ type: "error", route: "page" })
@@ -235,9 +250,9 @@ test("a page that drops the cache on every read opens with the last value, which
   expect(reads).toEqual({ page: { post: "value 6" } })
   expect(group.outdated()).toBe(false)
   engine.show([group], reads, "a", 1000)
-  const again = group.renew(new AbortController().signal, false)!
+  const again = renewals(group)[0]!
   expect((await always(again, 7)).reads).toEqual({ page: { post: "value 12" } })
-  expect(again.renew(new AbortController().signal, false)).toBeUndefined()
+  expect(renewals(again)).toEqual([])
   expect(calls).toHaveLength(12)
   engine.open(request("1", { reuse: { ...reuse, historyKey: "a" } }))
   await called(13)
@@ -325,7 +340,27 @@ describe("a lazy read", () => {
       engine.show([group], result.reads, key, 1000)
       return { group, navigation, late: result.reads.page.late }
     }
-    return { ...made, page, holding, open, show }
+    /** The lazy read of the page on screen, on its way again. */
+    const refreshed = () =>
+      engine.refresh({
+        chain: [page],
+        shown: new URL("http://localhost/1"),
+        signal: new AbortController().signal,
+        covers: () => true,
+        lazy: { level: "page", name: "late" },
+        runs: () => true,
+      })!
+    /** Shows page 1 as the document brought it, with its lazy value on its way; `settle` is the document's answer. */
+    const document = () => {
+      const pending: DeferredRead = new Map()
+      const late = parse(JSON.stringify(["$Q", 0]), undefined, undefined, pending) as Promise<unknown>
+      const reads = { page: { late } }
+      const { layouts, place } = request("1")
+      const given = { sent: 0, file: false, old: false, asked: decided() }
+      engine.show([engine.served({ chain: [page], layouts, place }, reads, given)], reads, "a", 1000)
+      return { late, settle: (value: unknown) => pending.get(0)!({ status: "fulfilled", value } satisfies Settled) }
+    }
+    return { ...made, page, holding, open, show, refreshed, document }
   }
 
   test("does not hold the page, which shows its promise; the value is kept for the next page and for the way back", async () => {
@@ -359,17 +394,17 @@ describe("a lazy read", () => {
   })
 
   test("ends with the page that shows it, not with the navigation that opened it; its promise stays pending", async () => {
-    const { calls, called, show } = lazySetup()
+    const { engine, calls, called, show } = lazySetup()
     const { late, navigation } = await show("1", "a")
     const { signal } = await called(1)
     navigation.abort()
     expect(signal.aborted).toBe(false)
-    await show("2", "b")
+    engine.show([], {}, "b", 1000)
     expect(signal.aborted).toBe(true)
     calls[0]!.answer("one")
     expect(await now(late)).toBe(PENDING)
     await show("1", "a")
-    await called(3)
+    await called(2)
   })
 
   test("ends with a navigation that is left before it shows", async () => {
@@ -397,6 +432,58 @@ describe("a lazy read", () => {
     expect(signal.aborted).toBe(true)
     ;(await called(2)).answer("new")
     expect(await third.late).toBe("new")
+    expect(await first.late).toBe("new")
+  })
+
+  test("replaced by that of another param gives what the page shows last, and never its own answer", async () => {
+    const { calls, called, show } = lazySetup()
+    const shown: Array<{ late: Promise<unknown> }> = []
+    for (const id of ["1", "2", "3"]) {
+      shown.push(await show(id, `key ${id}`))
+      await called(shown.length)
+    }
+    expect(calls.map(({ signal }) => signal.aborted)).toEqual([true, true, false])
+    calls[0]!.answer("one")
+    calls[1]!.answer("two")
+    expect(await Promise.all(shown.map(({ late }) => now(late)))).toEqual([PENDING, PENDING, PENDING])
+    calls[2]!.answer("three")
+    expect(await Promise.all(shown.map(({ late }) => late))).toEqual(["three", "three", "three"])
+    expect(shown.map(({ late }) => settledOf(late))).toEqual(shown.map(() => ({ status: "fulfilled", value: "three" })))
+  })
+
+  test.each([
+    ["value", "two"],
+    ["refusal", undefined],
+  ])("replaced by the %s of a refresh that ended first gives that", async (_, value) => {
+    const { engine, called, show, refreshed } = lazySetup()
+    const { late } = await show("1", "a")
+    const first = await called(1)
+    const again = refreshed()
+    const second = await called(2)
+    if (value) second.answer(value)
+    else second.fail(createError({ status: 403 }))
+    await again.join(NONE)
+    engine.show([again], again.onto({ page: { late } }), "a", 1000)
+    if (value) expect(await late).toBe(value)
+    else await expect(late).rejects.toMatchObject({ status: 403 })
+    expect(first.signal.aborted).toBe(true)
+  })
+
+  test("that the next page took and a refresh replaced in the meantime shows the newer value there", async () => {
+    const { engine, calls, called, open, show, refreshed, reuse } = lazySetup()
+    const { late } = await show("1", "a")
+    await called(1)
+    const next = open("1", { reuse })
+    const { reads } = (await next.join(NONE)) as unknown as Shown
+    expect(reads.page.late).toBe(late)
+    const again = refreshed()
+    ;(await called(2)).answer("two")
+    await again.join(NONE)
+    engine.show([again], again.onto(reads), "a", 1000)
+    engine.show([next], reads, "b", 1000)
+    expect(await late).toBe("two")
+    expect(settledOf((await show("1", "c")).late)).toEqual({ status: "fulfilled", value: "two" })
+    expect(calls).toHaveLength(2)
   })
 
   test("whose value comes after code that may change who asks is shown and not kept", async () => {
@@ -406,8 +493,9 @@ describe("a lazy read", () => {
     deciding(() => {})
     first.answer("one")
     expect(await late).toBe("one")
-    await show("1", "b")
+    const { group } = await show("1", "b")
     await called(2)
+    expect(group.wanted[0]!.held!.later!.run!.fresh).toBe(true)
   })
 
   test("sent before a drop is asked again under the same promise, which never gives the value of before", async () => {
@@ -424,6 +512,25 @@ describe("a lazy read", () => {
     expect(await late).toBe("after")
     expect((await show("1", "b")).late).toBe(late)
     expect(calls).toHaveLength(3)
+  })
+
+  test("dropped each time it is asked shows its last value, which is not kept and is read once more after its page shows", async () => {
+    const { engine, calls, called, show } = lazySetup()
+    const { group, late } = await show("1", "a")
+    const again = renewals(group)
+    expect(again).toEqual([])
+    for (let count = 1; count <= 6; count++) {
+      const call = await called(count)
+      engine.drop()
+      call.answer(`value ${count}`)
+    }
+    expect(await late).toBe("value 6")
+    ;(await called(7)).answer("value 7")
+    expect(again).toHaveLength(1)
+    await again[0]!.join(NONE)
+    const { page } = again[0]!.onto({ page: { late } }) as unknown as Shown["reads"]
+    expect(settledOf(page.late)).toEqual({ status: "fulfilled", value: "value 7" })
+    expect(calls).toHaveLength(7)
   })
 
   test("that ended before a drop and before its page shows is asked again", async () => {
@@ -489,7 +596,7 @@ describe("a lazy read", () => {
         shown: new URL("http://localhost/1"),
         signal,
         covers: () => true,
-        lazy: true,
+        lazy: { level: "layout:team", name: "late" },
         runs: () => true,
       }),
     ).toBeUndefined()
@@ -508,8 +615,7 @@ describe("a lazy read", () => {
     const shown = (await old.join(NONE)) as unknown as Shown
     expect(settledOf(shown.reads.page.late)).toEqual({ status: "fulfilled", value: "one" })
     engine.show([old], shown.reads, "c", 1000)
-    const { signal } = new AbortController()
-    const [held, lazy] = [old.renew(signal, false)!, old.renew(signal, true)!]
+    const [held, lazy] = renewals(old) as [PageReads, PageReads]
     expect(held.wanted.map(({ name }) => name)).toEqual(["post"])
     expect(lazy.wanted.map(({ name }) => name)).toEqual(["late"])
     const joined = lazy.join(NONE)
@@ -525,13 +631,11 @@ describe("a lazy read", () => {
     [503, "one"],
     [403, undefined],
   ])("a refresh that fails with %d leaves %p on screen", async (status, value) => {
-    const { engine, called, page, show } = lazySetup()
+    const { called, show, refreshed } = lazySetup()
     const { late } = await show("1", "a")
     ;(await called(1)).answer("one")
     await late
-    const { signal } = new AbortController()
-    const shown = new URL("http://localhost/1")
-    const again = engine.refresh({ chain: [page], shown, signal, covers: () => true, lazy: true, runs: () => true })!
+    const again = refreshed()
     ;(await called(2)).fail(createError({ status }))
     expect(await again.join(NONE)).toMatchObject({ type: "data" })
     const { page: values } = again.onto({ page: { late } }) as unknown as Shown["reads"]
@@ -558,18 +662,60 @@ describe("a lazy read", () => {
   })
 
   test("the document's promise is kept while it is on its way and stored with its value", async () => {
-    const { engine, calls, page, request, reuse, open, show } = lazySetup()
-    const { promise, resolve } = Promise.withResolvers<unknown>()
-    const values = { page: { late: promise } }
-    const { layouts, place } = request("1")
-    const given = { sent: 0, file: false, old: false }
-    engine.show([engine.served({ chain: [page], layouts, place }, values, given)], values, "a", 1000)
-    resolve("one")
-    await promise
+    const { calls, document, reuse, open, show } = lazySetup()
+    const { late, settle } = document()
+    expect((await show("1", "a")).late).toBe(late)
+    settle("one")
+    expect(await late).toBe("one")
     await show("2", "b")
     const back = (await open("1", { reuse: { ...reuse, historyKey: "a" } }).join(NONE)) as unknown as Shown
     expect(await back.reads.page.late).toBe("one")
     expect(calls).toHaveLength(1)
+  })
+
+  test("the document's promise the next page has is asked again when the data is dropped before that shows", async () => {
+    const { engine, called, document, open, page, holding, reuse } = lazySetup()
+    const { late, settle } = document()
+    const next = open("1", { chain: [page, holding], reuse })
+    const joined = next.join(NONE)
+    const before = await called(1)
+    engine.drop()
+    before.answer("before")
+    ;(await called(2)).answer("after")
+    const { reads } = (await joined) as unknown as Shown
+    expect(reads).toMatchObject({ holding: { post: "after" } })
+    expect(reads.page.late).toBe(late)
+    engine.show([next], reads, "b", 1000)
+    settle("before")
+    const again = await called(3)
+    expect(await now(late)).toBe(PENDING)
+    again.answer("after too")
+    expect(await late).toBe("after too")
+  })
+
+  test("the document's value that comes while code that may change who asks runs is shown and not kept", async () => {
+    const { called, document, show } = lazySetup()
+    const { late, settle } = document()
+    const gate = Promise.withResolvers<void>()
+    const ran = deciding(() => gate.promise)
+    settle("one")
+    expect(await late).toBe("one")
+    gate.resolve()
+    await ran
+    expect((await show("1", "b")).late).not.toBe(late)
+    await called(1)
+  })
+
+  test("the document's promise another param replaced gives the new value, not the document's", async () => {
+    const { called, document, show } = lazySetup()
+    const { late, settle } = document()
+    const { late: newer } = await show("2", "b")
+    expect(newer).not.toBe(late)
+    const second = await called(1)
+    settle("one")
+    expect(await now(late)).toBe(PENDING)
+    second.answer("two")
+    expect(await late).toBe("two")
   })
 
   test("a payload file's settled promise is the page's, a rejected one too", async () => {
