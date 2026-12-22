@@ -1,9 +1,11 @@
 import { For } from "solid-js"
-import { Form, useAction, useData } from "@hamur/adapter-solid"
-import { addTodo, clearTodos } from "#server"
+import { Form, useAction, useData, read } from "@hamur/adapter-solid"
+import { addTodo, clearTodos, listTodos } from "#server"
+
+export const reads = { todos: read(listTodos) }
 
 export default function Database() {
-  const data = useData<{ todos: Array<{ id: number; title: string }> }>()
+  const data = useData(reads)
   const add = useAction(addTodo)
   const failure = add.failure
   return (

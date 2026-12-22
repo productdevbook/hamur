@@ -1,8 +1,15 @@
+<script module lang="ts">
+  import { listTodos } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { todos: read(listTodos) }
+</script>
+
 <script lang="ts">
   import { Form, useAction, useData } from "@hamur/adapter-svelte"
   import { addTodo, clearTodos } from "#server"
 
-  const data = useData<{ todos: Array<{ id: number; title: string }> }>()
+  const data = useData(reads)
   const add = useAction(addTodo)
   const failure = $derived(add.failure?.data.title)
 </script>

@@ -104,6 +104,7 @@ export function createBoundary(context: BoundaryContext) {
     state.shownDuringUpdate = undefined
     state.rendered = `${url.pathname}${url.search}`
     state.errorPageRendered = true
+    state.slotLoading?.abort()
     let painted: ReturnType<AdapterClientEntry["update"]>
     try {
       painted = runUpdate(

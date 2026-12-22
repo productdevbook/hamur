@@ -1,7 +1,10 @@
 import { Component } from "@angular/core"
-import { injectData } from "@hamur/adapter-angular"
+import { injectData, read } from "@hamur/adapter-angular"
+import { loadParentChild } from "#server"
 
-@Component({ template: `<p>Child data: {{ data().child }}</p>` })
+export const reads = { page: read(loadParentChild) }
+
+@Component({ template: `<p>Child data: {{ data().page.child }}</p>` })
 export default class Child {
-  readonly data = injectData<{ child: string }>()
+  readonly data = injectData(reads)
 }

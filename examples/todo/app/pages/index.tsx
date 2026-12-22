@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from "react"
-import { useData, useHead } from "@hamur/adapter-react"
-import { addTodo, removeTodo, toggleTodo } from "#server"
-import type { Route } from "./+types/index"
+import { useData, useHead, read } from "@hamur/adapter-react"
+import { addTodo, removeTodo, toggleTodo, loadTodos } from "#server"
+
+export const reads = { list: read(loadTodos) }
 
 export default function Todos() {
-  const data = useData<Route.Name>()
-  const [todos, setTodos] = useState(data.todos)
+  const { list } = useData(reads)
+  const [todos, setTodos] = useState(list.todos)
   const [title, setTitle] = useState("")
   const [error, setError] = useState<string>()
   useHead({ title: "Todos" })
 
-  const headers = { "x-csrf-token": data.csrf }
+  const headers = { "x-csrf-token": list.csrf }
 
   async function run(action: () => Promise<void>) {
     setError(undefined)
