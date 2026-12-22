@@ -198,4 +198,4 @@ A file may export `entries` without a `load`. The build logs `Prerender entries 
 
 - `meta.rules` is a route rule for the page's own path. A rule in `hamur.config.ts` on the same pattern wins over it.
 - There is no `meta.prerender`: it fails with [HAMUR_E1051](/errors/HAMUR_E1051).
-- On a server preset, `prerender.staticPages: true` writes every page whose layouts, parents and page have no `load`.
+- On a server preset, `prerender.staticPages: true` writes every page whose layouts, parents and page have no `load` and no `reads`.

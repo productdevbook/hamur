@@ -7,7 +7,13 @@ const q = JSON.stringify
 export default {
   id: "#hamur/layouts",
   source: (hamur) => (target) => {
-    const entries = hamur.layouts.map((layout) => `  ${q(layout.name)}: () => import(${q(layout.file)}),`)
+    const entries = hamur.layouts.map((layout) => {
+      const load = `() => import(${q(layout.file)})`
+      const name = q(layout.name)
+      if (!layout.reads) return `  ${name}: ${load},`
+      const handlers = target === "client" ? "" : `, readHandlers: readHandlers[${name}]`
+      return `  ${name}: Object.assign(${load}, { reads: reads[${name}]${handlers} }),`
+    })
     const withLoader = hamur.layouts.filter((layout) => layout.loader)
     const loaders =
       target === "client"
@@ -22,6 +28,6 @@ export default {
       target === "client"
         ? ""
         : `export const readHandlers = ${sourceOf(Object.fromEntries(reading.map((layout) => [layout.name, handlerLoads(readHandlersOf(layout))])))};\n`
-    return `${entries.length ? `export default {\n${entries.join("\n")}\n};\n` : "export default {};\n"}${loaders}${searchKeys}${sharedLoaders}${reads}${readHandlers}`
+    return `${reads}${readHandlers}${entries.length ? `export default {\n${entries.join("\n")}\n};\n` : "export default {};\n"}${loaders}${searchKeys}${sharedLoaders}`
   },
 } satisfies VirtualModuleSpec
