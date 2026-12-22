@@ -553,7 +553,7 @@ function rewriteTo(
   const target = new URL(`${url.origin}${baseURL.replace(/\/+$/, "")}${path}`)
   if (target.origin !== url.origin || stripBase(target.pathname, baseURL) === undefined)
     throw new DiagnosticError(HAMUR_E2109, { path, baseURL })
-  const goOn = (body: BodyInit | null | undefined) => targetPass(ctx, target, path, visited, body, status)
+  const goOn = (body: BodyInit | null | undefined) => targetPass(ctx, target, path, visited, body, within, status)
   if (request.method === "GET" || request.method === "HEAD") return goOn(undefined)
   const { rawBody } = eventInternals(event)
   if (rawBody) return rawBody.then((bytes) => goOn(bytes as BodyInit | undefined))
@@ -568,6 +568,7 @@ function targetPass(
   path: string,
   visited: string[],
   body: BodyInit | null | undefined,
+  within: PlanContext | undefined,
   status?: number,
 ): MaybePromise<Response> {
   const { context, request, event } = ctx
