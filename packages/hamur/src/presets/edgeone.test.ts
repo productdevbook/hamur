@@ -146,12 +146,12 @@ test("no route with a cache header matches a path under an access rule, and each
   expect(srcs({ "/_hamur/fn/**": { ipRestriction } })).toEqual([])
   expect(srcs({ "/**": { headers }, "/_hamur/fn/**": { ipRestriction } })).toEqual([])
   const found = srcs({ "/blog/**": { headers }, "/admin/**": { ipRestriction } })
-  expect(found).toHaveLength(3)
+  expect(found).toHaveLength(2)
   for (const src of found) {
     expect(src).not.toContain("(?!")
     for (const path of ["/admin", "/blog/%2e%2e/admin", "/blog/../admin", "/_hamur/../admin", "/_hamur/%2e%2e/admin"])
       expect([src, path, new RegExp(src).test(path)]).toEqual([src, path, false])
   }
   expect(found.some((src) => new RegExp(src).test("/blog/a"))).toBe(true)
-  expect(srcs({ "/blog/**": { headers } })).toContain("^/_hamur/.+$")
+  expect(srcs({ "/blog/**": { headers } }).some((src) => new RegExp(src).test("/_hamur/entry-1a2b3c4d.js"))).toBe(true)
 })
