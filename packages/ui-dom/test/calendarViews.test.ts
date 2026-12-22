@@ -255,41 +255,45 @@ function inForm() {
 }
 
 describe('syncHiddenInput', () => {
-  it('calls onFormReset when the form of a month root resets', () => {
+  it('calls onFormReset when the form of a month root resets', async () => {
     const onFormReset = vi.fn()
     const { controller } = setup({ unit: 'month', view: 'month', onFormReset })
     const { form, input } = inForm()
     controller.syncHiddenInput(input)
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onFormReset).toHaveBeenCalledTimes(1)
   })
 
-  it('does not listen to the form of a day root', () => {
+  it('does not listen to the form of a day root', async () => {
     const onFormReset = vi.fn()
     const { controller } = setup({ onFormReset })
     const { form, input } = inForm()
     controller.syncHiddenInput(input)
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onFormReset).not.toHaveBeenCalled()
   })
 
-  it('stops listening once disposed', () => {
+  it('stops listening once disposed', async () => {
     const onFormReset = vi.fn()
     const { controller } = setup({ unit: 'year', view: 'year', onFormReset })
     const { form, input } = inForm()
     controller.syncHiddenInput(input)
     controller.dispose()
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onFormReset).not.toHaveBeenCalled()
   })
 
-  it('moves the listener when the input leaves the form', () => {
+  it('moves the listener when the input leaves the form', async () => {
     const onFormReset = vi.fn()
     const { controller } = setup({ unit: 'month', view: 'month', onFormReset })
     const { form, input } = inForm()
     controller.syncHiddenInput(input)
     controller.syncHiddenInput(null)
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onFormReset).not.toHaveBeenCalled()
   })
 })

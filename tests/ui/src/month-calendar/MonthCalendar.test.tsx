@@ -40,6 +40,7 @@ import {
   spaced,
 } from '../neutral/calendarUnitSuite'
 import type { UnitCalendarProps } from '../neutral/calendarUnitSuite'
+import { cancelledReset } from '../neutral/formReset'
 import { realWait, settle, useWarningClock } from '../neutral/timing'
 
 const MonthCalendar = (MonthCalendarModule as Record<string, any>).MonthCalendar
@@ -845,6 +846,25 @@ describe.skipIf(!ported)('<MonthCalendar />', () => {
       await settle()
       expect(submitted(form)).toEqual([['billing', '2026-11']])
       expect(cell('2026-11')).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <form data-testid="form">
+          <Months rootProps={{ name: 'billing', defaultValue: '2026-11', onValueChange }} />
+          <button type="reset">reset</button>
+        </form>,
+      )
+      const form = screen.getByTestId('form') as HTMLFormElement
+      await user.click(cell('2026-05'))
+      expect(submitted(form)).toEqual([['billing', '2026-05']])
+
+      const reset = () => user.click(screen.getByRole('button', { name: 'reset' }))
+      expect(await cancelledReset(reset)).toBe(1)
+      expect(submitted(form)).toEqual([['billing', '2026-05']])
+      expect(cell('2026-05')).toHaveAttribute('aria-selected', 'true')
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
 
     it("gives '2026-11' to Field's validate and to Form", async () => {

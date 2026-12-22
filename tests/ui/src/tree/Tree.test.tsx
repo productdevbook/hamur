@@ -7,6 +7,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
+import { cancelledReset } from '../neutral/formReset'
 
 /**
  * The behavior tests of Tree. Upstream has no tree, so this file is the spec
@@ -2887,6 +2888,26 @@ describe('<Tree />', () => {
       expect(selected()).toEqual(['readme'])
       expect(item('reports')).toHaveAttribute('aria-expanded', 'true')
       expect(submitted(screen.getByTestId('form') as HTMLFormElement)).toEqual([['file', 'readme']])
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <form data-testid="form">
+          <Files rootProps={{ name: 'file', defaultValue: 'readme', onValueChange }} />
+          <button type="reset">Reset</button>
+        </form>,
+      )
+
+      await user.click(content('reports'))
+      expect(selected()).toEqual(['reports'])
+      const reset = () => user.click(screen.getByRole('button', { name: 'Reset' }))
+      expect(await cancelledReset(reset)).toBe(1)
+      expect(selected()).toEqual(['reports'])
+      expect(submitted(screen.getByTestId('form') as HTMLFormElement)).toEqual([
+        ['file', 'reports'],
+      ])
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
   })
 

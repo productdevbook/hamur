@@ -357,7 +357,7 @@ describe('CurrencyInputController', () => {
     typeText('9')
     request.mockClear()
     form.reset()
-    await Promise.resolve()
+    vi.advanceTimersByTime(0)
     render()
     vi.runAllTimers()
     expect(request.mock.calls[0][0]).toBe('1234.5')

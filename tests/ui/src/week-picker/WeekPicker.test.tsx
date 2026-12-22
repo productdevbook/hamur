@@ -2,6 +2,7 @@ import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createRenderer } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { cancelledReset } from '../neutral/formReset'
 import {
   LABEL,
   TODAY,
@@ -306,6 +307,18 @@ describe.skipIf(!ported)('<WeekPicker />', () => {
       await user.click(screen.getByTestId('reset'))
       await waitFor(() => expect(hiddenInput()).toHaveValue('2026-11-08'))
       expect(value().textContent).toBe(valueText('2026-11-08', '2026-11-14', 46))
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const { user } = await render(
+        <PickerForm fieldProps={{ name: 'week' }} rootProps={{ defaultValue: '2026-11-11' }} />,
+      )
+      await open(user)
+      await user.click(cell('2026-11-24'))
+      await waitFor(() => expect(dialog()).toBe(null))
+      expect(hiddenInput()).toHaveValue('2026-11-22')
+      expect(await cancelledReset(() => user.click(screen.getByTestId('reset')))).toBe(1)
+      expect(hiddenInput()).toHaveValue('2026-11-22')
     })
 
     it('submits one entry under the name while the calendar is open', async () => {

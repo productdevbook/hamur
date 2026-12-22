@@ -58,6 +58,7 @@ import {
 } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { INTERACTIVE_SELECTOR } from './interactive'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { linkFileUpload } from './file-upload-link'
 import type { FieldLike } from './primitive/fieldControl'
@@ -146,7 +147,7 @@ const LIVE_REGION_MARKER = '⁠'
  */
 export class FileUploadController {
   private input: HTMLInputElement | null = null
-  private form: HTMLFormElement | null = null
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
   private root: HTMLElement | null = null
   private status: HTMLElement | null = null
   private doc: Document | null = null
@@ -250,12 +251,7 @@ export class FileUploadController {
       this.listenToDocument(ownerDocument(this.root))
     }
     this.input = input
-    const form = input?.form ?? null
-    if (form !== this.form) {
-      this.form?.removeEventListener('reset', this.handleReset)
-      this.form = form
-      form?.addEventListener('reset', this.handleReset)
-    }
+    this.formReset.sync(input)
     this.writeInput()
   }
 
@@ -352,7 +348,7 @@ export class FileUploadController {
     })
   }
 
-  private handleReset = (event: Event) => {
+  private handleReset(event: Event) {
     const { model, defaultValue, commit, setRejections } = this.getParams()
     if (!areFileUploadFilesEqual(model.value, defaultValue)) {
       commit(
@@ -853,8 +849,7 @@ export class FileUploadController {
     this.tasks = []
     this.nameTimeout.clear()
     this.unlistenToDocument()
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = null
+    this.formReset.dispose()
   }
 }
 

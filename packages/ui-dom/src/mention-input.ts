@@ -48,6 +48,7 @@ import {
 } from './combobox-primitive'
 import type { ComboboxKind, ComboboxView } from './combobox-primitive'
 import type { ListboxRootApi } from './listbox-engine'
+import { FormReset } from './form-reset'
 import { LiveStatus } from './live-status'
 import type { ComboboxRuntime } from './popups/comboboxRuntime'
 import { findNonDisabledListIndex } from './popups/listIndex'
@@ -219,6 +220,7 @@ export class MentionInputController {
   private highlightToken = 0
   private readonly highlightFrame = new Frame()
   private readonly statusTimeout = new Timeout()
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
 
   constructor(private getParams: () => MentionInputControllerParams) {}
 
@@ -245,7 +247,7 @@ export class MentionInputController {
       options,
     )
     element.addEventListener('scroll', () => this.updateAnchor(), options)
-    element.form?.addEventListener('reset', (event) => this.handleReset(event), options)
+    this.formReset.sync(element)
     ownerWindow(element).addEventListener('resize', () => this.updateAnchor(), options)
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.updateAnchor())
@@ -255,6 +257,7 @@ export class MentionInputController {
       this.inputCount -= 1
       if (this.element === element) {
         abort.abort()
+        this.formReset.dispose()
         this.resizeObserver?.disconnect()
         this.resizeObserver = null
         this.abort = null
@@ -266,6 +269,7 @@ export class MentionInputController {
   dispose() {
     this.abort?.abort()
     this.abort = null
+    this.formReset.dispose()
     this.resizeObserver?.disconnect()
     this.resizeObserver = null
     this.statusTimeout.clear()

@@ -570,6 +570,7 @@ describe('ColorPicker: the idioms of the ColorPicker before the primitive', () =
     await key(input, 'Enter')
     expect(hiddenInput(container)!.value).toBe('#ff0000')
     ;(byId(container, 'form') as HTMLFormElement).reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await settle()
     expect(hiddenInput(container)!.value).toBe('#6699cc')
     expect(changes.at(-1)).toEqual(['#6699cc', 'none'])

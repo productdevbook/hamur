@@ -62,6 +62,7 @@ import { ownerDocument } from '@hamur/ui-utils/owner'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { Typeahead } from './popups/typeahead'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
@@ -320,7 +321,7 @@ export class TreeController {
   private pendingTimeout = new Timeout()
   private status = new LiveStatus()
   private root: HTMLElement | null = null
-  private form: HTMLFormElement | null = null
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
   /** The model before the commit whose items are unregistering, while that commit runs. */
   private commitModel: TreeModel | undefined = undefined
   private committing = false
@@ -1990,16 +1991,10 @@ export class TreeController {
 
   /** Call after every render with the hidden input: watches its form's `reset` (`null` lets go). */
   syncForm(input: HTMLInputElement | null) {
-    const form = input?.form ?? null
-    if (form === this.form) {
-      return
-    }
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = form
-    form?.addEventListener('reset', this.handleReset)
+    this.formReset.sync(input)
   }
 
-  private handleReset = (event: Event) => {
+  private handleReset(event: Event) {
     const params = this.getParams()
     const defaultValue = params.multiple
       ? (params.defaultValue ?? [])

@@ -6,6 +6,7 @@ import { Form } from '@base-ui/react/form'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer } from '#test-utils'
 import { fireEvent, screen } from '@mui/internal-test-utils'
+import { cancelledReset } from '../neutral/formReset'
 
 /**
  * The behavior tests of Rating. Upstream has no Rating, so this file is the spec
@@ -1176,6 +1177,22 @@ describe('<Rating />', () => {
       await user.click(screen.getByText('reset'))
       expect(checked()).toEqual(['star-2'])
       expect(submitted()).toEqual([['rating', '2']])
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <form data-testid="form">
+          <Stars rootProps={{ name: 'rating', defaultValue: 2, onValueChange }} />
+          <button type="reset">reset</button>
+        </form>,
+      )
+      await user.click(star(4))
+      expect(submitted()).toEqual([['rating', '4']])
+      expect(await cancelledReset(() => user.click(screen.getByText('reset')))).toBe(1)
+      expect(checked()).toEqual(['star-4'])
+      expect(submitted()).toEqual([['rating', '4']])
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
   })
 

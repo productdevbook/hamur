@@ -300,6 +300,7 @@ describe('FileUploadController', () => {
     expect(t.value).toHaveLength(2)
     expect(t.rejections).toHaveLength(1)
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(t.value).toEqual([a])
     expect(t.rejections).toEqual([])
     expect(t.onValueChange.mock.lastCall![1].reason).toBe('none')

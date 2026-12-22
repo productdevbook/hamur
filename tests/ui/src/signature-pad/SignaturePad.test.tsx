@@ -12,6 +12,7 @@ import {
 import { Fieldset } from '@base-ui/react/fieldset'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
+import { afterReset, cancelledReset } from '../neutral/formReset'
 import {
   Controlled,
   CURVE,
@@ -1762,12 +1763,29 @@ describe('<SignaturePad />', () => {
       await act(async () => {
         ;(screen.getByTestId('form') as HTMLFormElement).reset()
       })
+      await afterReset()
       expect(lastValue(onValueChange)).toEqual([LINE])
       expect(details(onValueChange).reason).toBe('form-reset')
       expect(pathData()).toEqual([getSignatureStrokePath(LINE, DEFAULT_WIDTHS)])
       expect(JSON.parse(hiddenInput().value)).toEqual([LINE])
       expect(undoButton()).toHaveAttribute('aria-disabled', 'true')
       expect(redoButton()).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      await renderPad(
+        <InForm rootProps={{ name: 'signature', defaultValue: [LINE], onValueChange }} />,
+      )
+
+      await draw(SCRIBBLE)
+      expect(paths()).toHaveLength(2)
+      expect(undoButton()).not.toHaveAttribute('aria-disabled')
+      const reset = () => act(async () => (screen.getByTestId('form') as HTMLFormElement).reset())
+      expect(await cancelledReset(reset)).toBe(1)
+      expect(paths()).toHaveLength(2)
+      expect(undoButton()).not.toHaveAttribute('aria-disabled')
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
 
     it('a form reset announces nothing', async () => {
@@ -1777,6 +1795,7 @@ describe('<SignaturePad />', () => {
       await act(async () => {
         ;(screen.getByTestId('form') as HTMLFormElement).reset()
       })
+      await afterReset()
       expect(paths()).toHaveLength(1)
       await settle()
       expect(announced()).toBe('')
@@ -1790,6 +1809,7 @@ describe('<SignaturePad />', () => {
       await act(async () => {
         ;(screen.getByTestId('form') as HTMLFormElement).reset()
       })
+      await afterReset()
       expect(paths()).toHaveLength(0)
       await pointer.up(140, 50)
       await settle()

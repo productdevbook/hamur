@@ -159,7 +159,10 @@ function compose(input: HTMLInputElement, eventType: 'compositionstart' | 'compo
 
 async function resetForm(form: HTMLFormElement) {
   form.reset()
-  await Promise.resolve()
+  // The request comes one task after the reset, and the write-back one task after the request.
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0)
+  })
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 0)
   })

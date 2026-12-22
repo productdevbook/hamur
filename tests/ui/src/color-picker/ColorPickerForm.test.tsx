@@ -5,6 +5,7 @@ import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { createRenderer } from '#test-utils'
 import { screen } from '@mui/internal-test-utils'
+import { cancelledReset } from '../neutral/formReset'
 import { BLUE, Inline, Parts, areaX, focus, root, submitted, textInput } from './fixtures'
 
 /**
@@ -92,6 +93,23 @@ describe('<ColorPicker /> in forms', () => {
       expect(submitted()).toEqual([['color', BLUE]])
       expect(areaX()).toHaveAttribute('aria-valuenow', '50')
       expect(textInput().value).toBe(BLUE)
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <form data-testid="form">
+          <Inline rootProps={{ name: 'color', defaultValue: BLUE, onValueChange }} />
+          <button type="reset">reset</button>
+        </form>,
+      )
+      await focus(areaX())
+      await user.keyboard('{ArrowRight}')
+      expect(submitted()).toEqual([['color', '#6498cc']])
+      expect(await cancelledReset(() => user.click(screen.getByText('reset')))).toBe(1)
+      expect(submitted()).toEqual([['color', '#6498cc']])
+      expect(textInput().value).toBe('#6498cc')
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
 
     it('exposes the hidden input through inputRef', async () => {

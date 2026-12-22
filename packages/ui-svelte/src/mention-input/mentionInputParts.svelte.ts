@@ -12,9 +12,8 @@ const inputRefKey = Symbol('MentionInputInputRef')
 
 /**
  * A Mention Input is a combobox with no selection: its field is the Root's own text, and its parts
- * are the Combobox's. The text is written at once, except in a form's `reset` event: the browser
- * resets the field after it, so the write waits for the next update. A server never commits, so
- * the runtime's effects stay held, as in a render that is not finished.
+ * are the Combobox's. The text is written at once. A server never commits, so the runtime's effects
+ * stay held, as in a render that is not finished.
  */
 export function useMentionInputRootOptions(options: () => Props, uid: string) {
   const supplied = useRootOptions(options, uid)
@@ -25,8 +24,7 @@ export function useMentionInputRootOptions(options: () => Props, uid: string) {
       renderer: {
         ...own.renderer,
         ...(BROWSER ? {} : { rendering: () => true }),
-        flushSync: (fn: () => void) =>
-          globalThis.window?.event?.type === 'reset' ? fn() : flushSync(fn),
+        flushSync: (fn: () => void) => flushSync(fn),
       },
     }
   }

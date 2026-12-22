@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
 import { Field } from '@base-ui/react/field'
+import { cancelledReset, realClick } from '../neutral/formReset'
 import {
   ArrayMask,
   BlurFormat,
@@ -1793,6 +1794,26 @@ describe.skipIf(!ported)('<MaskedInput />', () => {
       expect(hidden().value).toBe('5551')
       expect(reasons(onValueChange)).toEqual(['input-change'])
     })
+
+    it.skipIf(isJSDOM)(
+      'keeps the value and the undo history when an ancestor cancels the reset of a real press',
+      async () => {
+        const onValueChange = vi.fn()
+        await render(<InForm rootProps={{ defaultValue: '555', onValueChange }} />)
+        await focus(input())
+        await caretAtEnd(input())
+        await typeKeys(input(), '1')
+
+        expect(await cancelledReset(() => realClick(byTestId('reset')))).toBe(1)
+
+        expect(input().value).toBe('(555) 1')
+        expect(hidden().value).toBe('5551')
+        expect(reasons(onValueChange)).toEqual(['input-change'])
+        await focus(input())
+        await keyDown(input(), undoKeys(false))
+        expect(hidden().value).toBe('555')
+      },
+    )
 
     it('calls nothing for a reset with the value already at defaultValue', async () => {
       const onValueChange = vi.fn()

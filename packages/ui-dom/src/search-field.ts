@@ -35,6 +35,7 @@ import { ownerDocument } from '@hamur/ui-utils/owner'
 import { platform } from '@hamur/ui-utils/platform'
 import { activeElement, closest } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 
@@ -81,13 +82,13 @@ function isFocused(element: Element) {
 export class SearchFieldController {
   private input: HTMLInputElement | null = null
   private clear: HTMLElement | null = null
-  private form: HTMLFormElement | null = null
   private listeners: AbortController | null = null
   private connected = false
   private composing = false
   private compositionEndPending = false
   private compositionTimeout = new Timeout()
-  private resetTimeout = new Timeout()
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
+  private writeBackTimeout = new Timeout()
 
   constructor(private getParams: () => SearchFieldControllerParams) {}
 
@@ -124,8 +125,8 @@ export class SearchFieldController {
 
   /** Re-binds the reset listener when `input.form` changed (the `form` attribute, a move). */
   update() {
-    if (this.connected && (this.input?.form ?? null) !== this.form) {
-      this.bind()
+    if (this.connected) {
+      this.formReset.sync(this.input)
     }
   }
 
@@ -133,7 +134,6 @@ export class SearchFieldController {
     this.listeners?.abort()
     this.listeners = null
     const { input, clear } = this
-    this.form = input?.form ?? null
     if (!this.connected) {
       return
     }
@@ -148,9 +148,7 @@ export class SearchFieldController {
       clear.addEventListener('pointerdown', this.handleClearPress, { signal })
       clear.addEventListener('mousedown', this.handleClearPress, { signal })
     }
-    if (this.form) {
-      this.form.addEventListener('reset', this.handleReset, { signal })
-    }
+    this.formReset.sync(input)
   }
 
   // -------------------------------------------------------------------------------------------
@@ -287,26 +285,18 @@ export class SearchFieldController {
     }
   }
 
-  private handleReset = (event: Event) => {
-    queueMicrotask(() => {
-      if (!this.connected) {
-        return
-      }
-      if (!event.defaultPrevented) {
-        const { value, defaultValue } = this.getParams()
-        if (value !== defaultValue) {
-          this.request(defaultValue, createSearchFieldChangeDetails(REASONS.formReset, event))
-        }
-      }
-      // A reset by a user's press resets the controls after this microtask, so the write-back
-      // waits for the next task.
-      this.resetTimeout.start(0, () => this.writeValueBack())
-    })
+  private handleReset(event: Event) {
+    const { value, defaultValue } = this.getParams()
+    if (value !== defaultValue) {
+      this.request(defaultValue, createSearchFieldChangeDetails(REASONS.formReset, event))
+    }
+    // The write-back reads the value the adapter renders, which can come after this task.
+    this.writeBackTimeout.start(0, () => this.writeValueBack())
   }
 
   private writeValueBack() {
     const { input } = this
-    if (!this.connected || !input || this.composing) {
+    if (!input || this.composing) {
       return
     }
     const { value } = this.getParams()
@@ -332,11 +322,11 @@ export class SearchFieldController {
     this.connected = false
     this.listeners?.abort()
     this.listeners = null
-    this.form = null
+    this.formReset.dispose()
     this.composing = false
     this.compositionEndPending = false
     this.compositionTimeout.clear()
-    this.resetTimeout.clear()
+    this.writeBackTimeout.clear()
   }
 }
 

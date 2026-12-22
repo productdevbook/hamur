@@ -21,6 +21,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 interface Options {
   visible?: boolean
   controlled?: boolean
@@ -283,7 +285,7 @@ describe('PasswordInputController', () => {
       const { input, onVisibleChange } = setup()
       submit(input.form!)
       input.form!.reset()
-      await Promise.resolve()
+      await nextTask()
       pageShow(true)
       expect(onVisibleChange).not.toHaveBeenCalled()
     })
@@ -292,7 +294,7 @@ describe('PasswordInputController', () => {
       const { input, onVisibleChange } = setup({ visible: true })
       input.form!.reset()
       expect(onVisibleChange).not.toHaveBeenCalled()
-      await Promise.resolve()
+      await nextTask()
       expect(onVisibleChange).toHaveBeenCalledTimes(1)
       expect(onVisibleChange.mock.calls[0][1].reason).toBe('form-reset')
       expect(input.type).toBe('password')
@@ -302,7 +304,7 @@ describe('PasswordInputController', () => {
       const { input, onVisibleChange } = setup({ visible: true })
       document.addEventListener('reset', (event) => event.preventDefault(), { once: true })
       input.form!.reset()
-      await Promise.resolve()
+      await nextTask()
       expect(onVisibleChange).not.toHaveBeenCalled()
       expect(input.type).toBe('text')
     })
@@ -350,7 +352,7 @@ describe('PasswordInputController', () => {
       controller.dispose()
       submit(input.form!)
       input.form!.reset()
-      await Promise.resolve()
+      await nextTask()
       pageShow(true)
       input.focus()
       expect(pointerDown(toggle)).toBe(true)

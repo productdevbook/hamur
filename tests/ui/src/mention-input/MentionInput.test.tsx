@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { act, screen, waitFor } from '@mui/internal-test-utils'
 import { createRenderer, isJSDOM, waitForPositioned } from '#test-utils'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
+import { afterReset, cancelledReset } from '../neutral/formReset'
 import {
   Async,
   Basic,
@@ -1835,6 +1836,7 @@ describe.skipIf(!ported)('<MentionInput />', () => {
       await act(async () => {
         ;(screen.getByTestId('form') as HTMLFormElement).reset()
       })
+      await afterReset()
       await settle()
 
       expect(input().value).toBe('Hi')
@@ -1844,6 +1846,23 @@ describe.skipIf(!ported)('<MentionInput />', () => {
       expect(lastCall(onQueryChange)[0]).toBe(null)
       expect(lastCall(onQueryChange)[1].reason).toBe('none')
       expect(input()).toHaveFocus()
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      await render(<InField rootProps={{ defaultValue: 'Hi', onValueChange }} />)
+      await focus()
+      await caretAtEnd()
+      await type(' @al')
+      expect(isOpen()).toBe(true)
+      onValueChange.mockClear()
+
+      const reset = () => act(async () => (screen.getByTestId('form') as HTMLFormElement).reset())
+      expect(await cancelledReset(reset)).toBe(1)
+
+      expect(input().value).toBe('Hi @al')
+      expect(isOpen()).toBe(true)
+      expect(onValueChange).not.toHaveBeenCalled()
     })
 
     it('is named by the Field’s label', async () => {

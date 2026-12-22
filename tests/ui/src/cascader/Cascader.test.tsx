@@ -5,6 +5,7 @@ import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
+import { cancelledReset } from '../neutral/formReset'
 import {
   CHILDREN,
   DATA,
@@ -2209,6 +2210,24 @@ describe('<Cascader />', () => {
       expect(entries(screen.getByTestId('form') as HTMLFormElement)).toEqual([['city', 'paris']])
       expect(values(onValueChange)).toEqual(['lyon', 'paris'])
       expect(details(onValueChange).reason).toBe('form-reset')
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <form data-testid="form">
+          <Location rootProps={{ name: 'city', defaultValue: 'paris', onValueChange }} />
+          <button type="reset">Reset</button>
+        </form>,
+      )
+
+      await openOn(user, 'paris')
+      await user.keyboard('{ArrowDown}{Enter}')
+      expect(valueText()).toBe('Europe / France / Lyon')
+      expect(await cancelledReset(() => user.click(button('Reset')))).toBe(1)
+      expect(valueText()).toBe('Europe / France / Lyon')
+      expect(entries(screen.getByTestId('form') as HTMLFormElement)).toEqual([['city', 'lyon']])
+      expect(values(onValueChange)).toEqual(['lyon'])
     })
 
     it.each([

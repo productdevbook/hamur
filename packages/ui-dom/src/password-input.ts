@@ -16,6 +16,7 @@ import {
   ref,
 } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, Linked, ResolvedOptions } from '@hamur/ui-core/primitive/index'
+import { FormReset } from './form-reset'
 import { getOrCreate, registerInputIdFromApi, registerInputIdFromPart } from './root-input'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, closest } from '@hamur/ui-utils/shadowDom'
@@ -68,6 +69,7 @@ export class PasswordInputController {
   private input: HTMLInputElement | null = null
   private toggle: HTMLElement | null = null
   private form: HTMLFormElement | null = null
+  private readonly formReset = new FormReset((event) => this.hide(REASONS.formReset, event))
   private listeners: AbortController | null = null
   private connected = false
   private pointerPress = false
@@ -131,8 +133,8 @@ export class PasswordInputController {
     }
     if (this.form) {
       this.form.addEventListener('submit', this.handleSubmit, { signal })
-      this.form.addEventListener('reset', this.handleReset, { signal })
     }
+    this.formReset.sync(input)
     if (input) {
       ownerWindow(input).addEventListener('pageshow', this.handlePageShow, { signal })
     }
@@ -218,14 +220,6 @@ export class PasswordInputController {
     }
   }
 
-  private handleReset = (event: Event) => {
-    queueMicrotask(() => {
-      if (this.connected && !event.defaultPrevented) {
-        this.hide(REASONS.formReset, event)
-      }
-    })
-  }
-
   private handlePageShow = (event: PageTransitionEvent) => {
     if (event.persisted) {
       this.hide(REASONS.pageRestore, event)
@@ -250,6 +244,7 @@ export class PasswordInputController {
     this.listeners?.abort()
     this.listeners = null
     this.form = null
+    this.formReset.dispose()
     this.pointerPress = false
   }
 }

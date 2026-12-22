@@ -5,6 +5,7 @@ import { Field } from '@base-ui/react/field'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer } from '#test-utils'
 import { act, screen } from '@mui/internal-test-utils'
+import { cancelledReset } from '../neutral/formReset'
 
 /**
  * The behavior tests of ColorSwatchPicker. Upstream has no swatch picker, so this file is the spec
@@ -280,6 +281,22 @@ describe('<ColorSwatchPicker />', () => {
       await user.click(screen.getByText('reset'))
       expect(checked()).toEqual(['#ff0000'])
       expect(submitted()).toEqual([['preset', '#ff0000']])
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <form data-testid="form">
+          <Swatches rootProps={{ name: 'preset', defaultValue: '#ff0000', onValueChange }} />
+          <button type="reset">reset</button>
+        </form>,
+      )
+      await user.click(item('#00ff00'))
+      expect(checked()).toEqual(['#00ff00'])
+      expect(await cancelledReset(() => user.click(screen.getByText('reset')))).toBe(1)
+      expect(checked()).toEqual(['#00ff00'])
+      expect(submitted()).toEqual([['preset', '#00ff00']])
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
 
     it('takes the Field name and is labelled by Field.Label', async () => {

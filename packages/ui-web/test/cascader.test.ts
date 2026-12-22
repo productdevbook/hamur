@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../src/cascader/index'
 
 const isJSDOM = navigator.userAgent.includes('jsdom')
@@ -88,6 +88,20 @@ const columnTexts = (container: ParentNode) =>
     [...column.querySelectorAll('hamur-cascader-item-text')].map((text) => text.textContent),
   )
 
+/** Resets the form with an ancestor that cancels the `reset`, and waits for the task after it. */
+async function resetCancelled(form: HTMLFormElement) {
+  const cancel = vi.fn((event: Event) => event.preventDefault())
+  document.addEventListener('reset', cancel)
+  try {
+    form.reset()
+    await tick()
+    await tick()
+  } finally {
+    document.removeEventListener('reset', cancel)
+  }
+  expect(cancel).toHaveBeenCalledTimes(1)
+}
+
 describe('Cascader form association', () => {
   it('renders a column per level of the open path, with no hidden input, and submits the value', async () => {
     const { form, container } = mount('tokyo')
@@ -137,6 +151,16 @@ describe('Cascader form association', () => {
     await tick()
     expect(submitted(form)).toEqual([['place', 'tokyo']])
     expect(treeitem('Tokyo').getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('keeps the value when an ancestor calls preventDefault() on the reset', async () => {
+    const { form } = mount('tokyo')
+    await tick()
+    await press(treeitem('Osaka'))
+    await tick()
+    await resetCancelled(form)
+    expect(submitted(form)).toEqual([['place', 'osaka']])
+    expect(treeitem('Osaka').getAttribute('aria-selected')).toBe('true')
   })
 
   it('is invalid while required and empty', async () => {

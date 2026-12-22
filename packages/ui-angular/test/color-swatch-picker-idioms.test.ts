@@ -332,6 +332,7 @@ describe('ColorSwatchPicker idioms', () => {
     await user.click(screen.getByTestId('green'))
     expect(hidden.value).toBe('#00ff00')
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await flush()
     expect(screen.getByTestId('red')).toHaveAttribute('aria-checked', 'true')
     expect(changes.at(-1).value).toBe('#ff0000')

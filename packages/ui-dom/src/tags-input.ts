@@ -59,6 +59,7 @@ import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/sha
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { INTERACTIVE_SELECTOR } from './interactive'
+import { FormReset } from './form-reset'
 import { Frame, Timeout } from './popups/timeout'
 import type { FieldLike } from './primitive/fieldControl'
 import { GroupFieldLink } from './primitive/groupField'
@@ -147,7 +148,7 @@ export class TagsInputController {
   private root: HTMLElement | null = null
   private input: HTMLInputElement | null = null
   private editInput: HTMLInputElement | null = null
-  private form: HTMLFormElement | null = null
+  private readonly formReset = new FormReset(() => this.handleReset())
   private editing: EditSession | null = null
   private rejected: TagsInputError | null = null
   private composing = false
@@ -264,15 +265,10 @@ export class TagsInputController {
       this.input?.form ??
       (this.root ? (closest(this.root, 'form') as HTMLFormElement | null) : null) ??
       null
-    if (form === this.form) {
-      return
-    }
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = form
-    form?.addEventListener('reset', this.handleReset)
+    this.formReset.watch(form)
   }
 
-  private handleReset = () => {
+  private handleReset() {
     const params = this.getParams()
     this.editing = null
     this.rejected = null

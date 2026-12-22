@@ -23,9 +23,10 @@ import type {
   SlotDef,
 } from '@hamur/ui-core/primitive/index'
 import { ownerDocument } from '@hamur/ui-utils/owner'
-import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
+import { closest } from '@hamur/ui-utils/shadowDom'
 import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
 import { warn } from '@hamur/ui-utils/warn'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { radioPrimitive, radioTags } from './radio'
 import type { RadioView } from './radio'
@@ -103,7 +104,7 @@ export class SegmentGroupController {
   private readonly items = new Map<HTMLElement, ItemEntry>()
   private readonly indicators = new Set<HTMLElement>()
   private readonly observer = new TabsListObserver()
-  private readonly resetTimeout = new Timeout()
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
   private readonly warningTimeout = new Timeout()
   private readonly itemWarningTimeout = new Timeout()
   private readonly resizingFrame = AnimationFrame.create()
@@ -114,7 +115,6 @@ export class SegmentGroupController {
   private ticked = false
   private disconnectObserver: (() => void) | undefined
   private removeUpdateListener: (() => void) | undefined
-  private formElement: HTMLFormElement | null = null
   private formId: string | undefined
   private resetPending = false
   private itemsChanged = false
@@ -234,8 +234,7 @@ export class SegmentGroupController {
     this.disconnectObserver = undefined
     this.removeUpdateListener?.()
     this.removeUpdateListener = undefined
-    this.detachForm()
-    this.resetTimeout.clear()
+    this.formReset.dispose()
     this.warningTimeout.clear()
     this.itemWarningTimeout.clear()
     this.pendingNameChecks.clear()
@@ -330,11 +329,11 @@ export class SegmentGroupController {
   }
 
   private attachForm() {
-    this.detachForm()
     const params = this.getParams()
     this.formId = params.form
     const root = this.root
     if (!root) {
+      this.formReset.watch(null)
       return
     }
     let form: Element | null = null
@@ -347,34 +346,17 @@ export class SegmentGroupController {
     } else {
       form = closest(root, 'form')
     }
-    if (form?.tagName !== 'FORM') {
-      return
-    }
-    this.formElement = form as HTMLFormElement
-    this.formElement.addEventListener('reset', this.handleReset)
+    this.formReset.watch(form?.tagName === 'FORM' ? (form as HTMLFormElement) : null)
   }
 
-  private detachForm() {
-    this.formElement?.removeEventListener('reset', this.handleReset)
-    this.formElement = null
-  }
-
-  private handleReset = (event: Event) => {
-    if (getTarget(event) !== this.formElement) {
-      return
+  private handleReset(event: Event) {
+    const { value, defaultValue, setValue } = this.getParams()
+    const next = (defaultValue === undefined ? this.initialValue : defaultValue) ?? null
+    if (!Object.is(next, value ?? null)) {
+      setValue(next, createChangeEventDetails(REASONS.none, event))
     }
-    this.resetTimeout.start(0, () => {
-      if (event.defaultPrevented || !this.mounted) {
-        return
-      }
-      const { value, defaultValue, setValue } = this.getParams()
-      const next = (defaultValue === undefined ? this.initialValue : defaultValue) ?? null
-      if (!Object.is(next, value ?? null)) {
-        setValue(next, createChangeEventDetails(REASONS.none, event))
-      }
-      this.resetPending = true
-      this.syncInputs()
-    })
+    this.resetPending = true
+    this.syncInputs()
   }
 
   private syncInputs() {
