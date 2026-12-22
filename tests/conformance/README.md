@@ -118,6 +118,12 @@ echo in markup and `$async`; the client switch is in `BROWSER.md` · K26 the fix
 · K116 `defineOgImage` on a prerendered page writes the absolute `og:image`, its size, type and alt, and the Twitter card · K117 a page naming an `app/og/Card` template gets a versioned PNG URL · K118 – K120 the schema.org graph (`modules/seo.ts`): K118 `/blog/a` holds one `ld+json` script whose graph is the website, the web page and the article, and two calls with one `@id` are one node; K119 `defineArticle` and `defineBreadcrumbList` render their nodes; K120 `useBreadcrumbItems` lists one crumb per prefix, `hideRoot` and `overrides` change the list, and the graph gains one `BreadcrumbList`
 · K121 – K127 are browser only (`BROWSER.md`): K121 keyed and unkeyed `useHead` styles of `/styled`, K122 `Img` events, K123 `Icon` in SVG and CSS modes, K124 the PWA fixture's manifest and installability, K125 `useAppUpdate`, K126 `useScript` of two components, K127 the Intl hydration of the i18n fixture.
 
+## Page reads
+
+`page-reads.test.ts` builds `tests/fixtures/page-reads-<library>/`, for the libraries whose `useData(reads)` gives data (`html`), on bun, node and
+cloudflare: a page and its layout with one read name, a read both share, a 404, a 301, the title of the data in the head, one render, the
+handler's own middleware, and a page with `ssr: false` whose module throws on the server.
+
 ## Module checks
 
 A module adds checks without touching `suite.ts`: a file `modules/<name>.ts` exports `module` (the package, or an

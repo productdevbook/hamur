@@ -35,12 +35,20 @@ export interface DeferOptions {
 }
 
 /**
- * Replaces each promise at the top level of a route's data in `data` (the route's object is copied, never
- * changed), and a route's data that is itself a promise, with one that settles as it does, with the masked error
- * when it rejects, or with a 504 after `timeout`, and is marked when it settles. `undefined` when `data` holds no promise.
+ * Replaces each promise at the top level of a route's data in `data`, then of a level's values in `reads` (the object of
+ * the route or level is copied, never changed), and a route's data that is itself a promise, with one that settles as it
+ * does, with the masked error when it rejects, or with a 504 after `timeout`, and is marked when it settles. `undefined`
+ * when neither holds a promise.
  */
-export function deferValues(data: Record<string, unknown>, options: DeferOptions): DeferredValues | undefined {
-  const entries = deferredEntries(data)
+export function deferValues(
+  data: Record<string, unknown>,
+  options: DeferOptions,
+  reads: Record<string, unknown> = {},
+): DeferredValues | undefined {
+  const entries = [
+    ...deferredEntries(data).map((entry) => ({ ...entry, at: "payload.data", held: data })),
+    ...deferredEntries(reads).map((entry) => ({ ...entry, at: "payload.reads", held: reads })),
+  ]
   if (!entries.length) return undefined
   const values = settleWithin(
     entries.map(({ promise }) => promise),
@@ -48,22 +56,20 @@ export function deferValues(data: Record<string, unknown>, options: DeferOptions
   )
   const ids = new Map<Promise<unknown>, number>()
   const roots: string[] = []
-  const copies = new Map<string, Record<string, unknown>>()
-  entries.forEach(({ route, key }, id) => {
+  const copies = new Set<unknown>()
+  entries.forEach(({ route, key, at, held }, id) => {
     const promise = values.promises[id]!
     if (isHeld(entries[id]!.promise)) markHeld(promise)
     ids.set(promise, id)
     if (key === undefined) {
-      data[route] = promise
-      roots.push(formatPath("payload.data", [route]))
+      held[route] = promise
+      roots.push(formatPath(at, [route]))
       return
     }
-    let copy = copies.get(route)
-    if (!copy) copies.set(route, (copy = { ...(data[route] as Record<string, unknown>) }))
-    copy[key] = promise
-    roots.push(formatPath("payload.data", [route, key]))
+    if (!copies.has(held[route])) copies.add((held[route] = { ...(held[route] as Record<string, unknown>) }))
+    ;(held[route] as Record<string, unknown>)[key] = promise
+    roots.push(formatPath(at, [route, key]))
   })
-  for (const [route, copy] of copies) data[route] = copy
   return { ...values, ids, roots }
 }
 

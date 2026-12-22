@@ -1291,6 +1291,9 @@
 /errors/HAMUR_E3079
 /errors/HAMUR_E3080
 /errors/HAMUR_E3081
+/errors/HAMUR_E3082
+/errors/HAMUR_E3083
+/errors/HAMUR_E3084
 /errors/HAMUR_E4001
 /errors/HAMUR_E4002
 /errors/HAMUR_E4101
