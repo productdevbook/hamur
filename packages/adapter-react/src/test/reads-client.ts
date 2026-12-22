@@ -11,13 +11,18 @@ const { useData } = await import("../index.ts")
 type Context = Parameters<typeof update>[0]
 
 const dom = createFakeDom()
+// React cannot render a hook again after it threw, so each render of a page calls its hooks in a new instance.
+let renders = 0
+const Calls = ({ label }: { label: string }) => {
+  const text = shown(
+    label,
+    DECLARATIONS.map((reads) => () => useData(reads)),
+  )
+  return createElement("p", null, text)
+}
 const page = () =>
   function Page({ label }: { label: string }) {
-    const text = shown(
-      label,
-      DECLARATIONS.map((reads) => () => useData(reads)),
-    )
-    return createElement("p", null, text)
+    return createElement(Calls, { key: renders++, label })
   }
 const Layout = ({ children }: { children?: ReactNode }) => createElement("main", null, children)
 const Plain = () => createElement("p", null, "plain")
