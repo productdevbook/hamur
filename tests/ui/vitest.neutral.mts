@@ -177,6 +177,7 @@ const ROUTED_WHEN_PORTED = [
   'sticky',
   'color-mode',
   'header',
+  'link-card',
 ]
 
 /**

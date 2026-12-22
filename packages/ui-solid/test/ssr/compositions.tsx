@@ -107,6 +107,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1577,6 +1578,18 @@ export const compositions: Record<string, Composition> = {
           </BottomNavigation.Item>
         </BottomNavigation.List>
       </BottomNavigation.Root>
+    ),
+  },
+  LinkCard: {
+    covers: ['link-card'],
+    render: () => (
+      <LinkCard.Root>
+        <h3>
+          <LinkCard.Link href="/post">Title</LinkCard.Link>
+        </h3>
+        <p>Text</p>
+        <button type="button">Save</button>
+      </LinkCard.Root>
     ),
   },
   Marquee: {

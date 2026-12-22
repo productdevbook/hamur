@@ -1013,6 +1013,28 @@ without one. While a static Row holds the focus or an open popup, `--header-stat
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 
+## Link Card
+
+`link-card` exports `linkCardPrimitive` (Root, Link), `linkCardTags`, `linkCardDocs`,
+`linkCardTree` and `closestLinkCard(element)`, the card around an element across shadow roots.
+`data-linked` is set once a Link with an `href` is bound, never on the server. `api.press(event,
+root)` takes a `click` or `auxclick` of the Root: a primary click is stopped where the Root hears
+it and dispatched on the Link with its modifier keys; a middle press opens the `href` in a new tab.
+A renderer that hears it at the Root (Vue, Angular, Web Components) leaves an ancestor one click
+for one press. React, Svelte and Solid run the handlers inside the card later, and the Root waits
+for them because they may prevent the press: there an ancestor's handler in the framework hears one
+click, and its native listener may have heard the press already. WebKit follows a dispatched click in the same tab
+whatever its keys, so there a press with Shift, or with Ctrl (Cmd on Apple systems), clicks the
+Link with its default held and opens the tab unless the app prevented that click. A press is taken once, so a renderer whose handlers run
+at the document can also hand it over from a listener on the Root. The Root declares
+`eventsAfterParts` for both types, so a handler inside the card that prevents a press stops it, and
+`replaces`, so Solid runs a held press before the handlers of the ancestors. `PressOrigin` keeps a
+press that went down or up on a control from following, whose click the browser sends to the common
+ancestor. `surface-press.ts` holds it and the guards shared with Data Table, Treegrid and Grid List:
+`isInsideControl` (through slots and shadow roots) and `hasTextSelectionIn` (either end of the
+selection inside the root, read with `getComposedRanges` so a shadow root hides neither). `test/primitive/link-card.test.ts` and `test/surface-press.test.ts`
+cover them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and
@@ -1816,12 +1838,12 @@ mounts the parts through `bindPart`.
 `item-controls.ts` (Open UI `itemcontrols` over an item that is a Grid List row or a Data Table
 cell: `TabEntry`, the capture listeners that land a Tab entry on the tab stop; `getItemControls`,
 `getItemTabTarget` and `handleItemTab`, the Tab walk through an item's controls and out;
-`getTabbableOutside`; `isInsideControl`, the press guard) and `row-selection.ts` (`RowSelection`:
+`getTabbableOutside`) and `row-selection.ts` (`RowSelection`:
 the anchor, `toggle`, `selectRange` and `selectAll` over an index view, with `commit` and
 `announce` callbacks) are shared by Grid List and Data Table.
 
 `cell-controls.ts` (a row's cells, a cell's controls and its focus target, the keys on a control
-inside a cell, the text-selection guard of a press) is shared by Data Table and Treegrid, and
+inside a cell) is shared by Data Table and Treegrid, and
 `child-loader.ts` (`ChildLoader`: `canLoad`, `isLoading`, `hasError`, `abort`, `load` with an
 `AbortSignal` and `announceLoaded`, the loading, empty and error states and their announcements)
 by Tree and Treegrid.

@@ -302,6 +302,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
+  'link-card': /^(LinkCard|link-card\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -505,6 +506,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'link-card': ANGULAR_PRIMITIVE_ROOT,
     breadcrumb: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1227,6 +1229,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
+    'link-card': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1633,6 +1636,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'bottom-navigation': {
       file: 'packages/ui-svelte/src/bottom-navigation/parts/BottomNavigationRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'link-card': {
+      file: 'packages/ui-svelte/src/link-card/parts/LinkCardRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     breadcrumb: {

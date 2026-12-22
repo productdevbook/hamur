@@ -73,6 +73,7 @@ import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
 import { headerBuilders } from './header'
+import { linkCardBuilders } from './link-card'
 import { phoneInputBuilders } from './phone-input'
 import { treegridBuilders } from './treegrid'
 import { emojiPickerBuilders } from './emoji-picker'
@@ -746,6 +747,7 @@ export const builders: Record<string, WebBuilder> = {
   ...imageCompareBuilders(),
   ...bottomNavigationBuilders(),
   ...headerBuilders(),
+  ...linkCardBuilders(),
   ...phoneInputBuilders(),
   ...treegridBuilders(),
   ...emojiPickerBuilders(),

@@ -60,6 +60,7 @@ const anatomy = {
   'infinite-scroll': [K.infiniteScrollCover, K.infiniteScrollDrawing],
   input: [K.inputCover, K.inputDrawing],
   'json-tree-view': [K.jsonTreeViewCover, K.jsonTreeViewDrawing],
+  'link-card': [K.linkCardCover, K.linkCardDrawing],
   listbox: [K.listboxCover, K.listboxDrawing],
   marquee: [K.marqueeCover, K.marqueeDrawing],
   'agent-avatar': [K.agentAvatarCover, K.agentAvatarDrawing],

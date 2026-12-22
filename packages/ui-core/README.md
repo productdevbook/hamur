@@ -1069,6 +1069,16 @@ warnings (`getHeaderWarnings`, `HEADER_ROW_ERROR`). Hiding is `reduceScrollDirec
 ones while it is in one of them, before the browser scrolls the page to a control that is painted above the
 edge. `test/header.test.ts` covers them.
 
+## Link Card
+
+`link-card.ts` holds the decisions of Link Card, a surface that follows its link:
+`getLinkCardPress(facts)` gives `click` (a primary click, whatever its modifiers), `open` (an
+`auxclick` of the middle button) or `ignore` (prevented, not on the surface, on a control, with
+text selected, or no `href`), `getLinkCardOpenFeatures(rel)` the features of the new tab
+(`noopener`, and `noreferrer` when the link asks for it), and the warning about a second Link.
+`isModifiedClick(event)` (`events.ts`), a modifier key or a button other than the primary one, is
+shared with Pagination and Skip Nav Link. `test/link-card.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

@@ -71,6 +71,7 @@ import { BottomNavigation } from '@base-ui/react/bottom-navigation'
 import { Sticky } from '@base-ui/react/sticky'
 import { Header } from '@base-ui/react/header'
 import { PhoneInput } from '@base-ui/react/phone-input'
+import { LinkCard } from '@base-ui/react/link-card'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
 import { TagsInput } from '@base-ui/react/tags-input'
@@ -457,6 +458,7 @@ const components: Record<string, unknown> = {
   BottomNavigation,
   Sticky,
   Header,
+  LinkCard,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

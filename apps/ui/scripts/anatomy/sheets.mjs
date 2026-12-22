@@ -9449,5 +9449,53 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+// ════ Link Card ══════════════════════════════════════════════════════════════════════════════
+// Root a card whose whole surface follows the Link in its title; the text stays selectable and
+// the button in its footer is its own target
+export function linkCardDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 120 * S,
+    x0 = 84,
+    x1 = x0 + w,
+    top = 72,
+    pad = 16 * S,
+    ly = top + pad + 8
+  return frame({
+    name: 'Link Card',
+    total: 2,
+    scale: S,
+    parts: [
+      ['Root', 'div · data-linked'],
+      ['Link', 'a · one per Root'],
+    ],
+    body: [
+      rect(x0, top, w, h, 0, 'part'),
+      rect(x0 + 6, top + 6, w - 12, h - 12, 0, 'thin dashed'),
+      rect(x0 + pad - 4, ly - 10, 150, 20, 2, 'part tintp'),
+      bar(x0 + pad, ly, 136, 7, 'bar dk'),
+      bar(x0 + pad, ly + 34, w - pad * 2, 5),
+      bar(x0 + pad, ly + 50, w - pad * 2 - 60, 5),
+      rect(x1 - pad - 70, top + h - pad - 30, 70, 30, 0, 'part'),
+      bar(x1 - pad - 52, top + h - pad - 15, 34, 4),
+      text(x0, top - 14, '[data-linked]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + 90, 150],
+      [2, x0 + pad + 146, ly, 74],
+    ],
+  })
+}
+export function linkCardCover() {
+  const x0 = 70,
+    top = 14
+  return cover('Link Card', [
+    rect(x0, top, 140, 72, 0, 'part'),
+    rect(x0 + 8, top + 8, 86, 14, 2, 'part tintp'),
+    bar(x0 + 12, top + 15, 76, 5, 'bar dk'),
+    bar(x0 + 12, top + 34, 116, 4),
+    rect(x0 + 90, top + 48, 40, 16, 0, 'part'),
+    bar(x0 + 100, top + 56, 20, 3),
   ])
 }

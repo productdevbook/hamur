@@ -111,6 +111,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -1064,6 +1065,16 @@ export const compositions: Composition[] = [
           bottomNavigationItem('#inbox', 'Inbox', false, '3'),
           bottomNavigationItem('#profile', 'Profile', false),
         ]),
+      ]),
+    ],
+  },
+  {
+    name: 'LinkCard',
+    render: () => [
+      h(LinkCard.Root, null, () => [
+        h('h3', [h(LinkCard.Link, { href: '#post' }, () => 'Title')]),
+        h('p', 'Text'),
+        h('button', { type: 'button' }, 'Save'),
       ]),
     ],
   },

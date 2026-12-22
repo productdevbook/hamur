@@ -205,6 +205,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'prompt-input',
   'image-compare',
   'bottom-navigation',
+  'link-card',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */
