@@ -75,6 +75,19 @@ export function adapterContext(
   }
 }
 
+export const serverBuilds = new WeakMap<HamurContext, { plugins?: Bun.BunPlugin[]; trimming?: boolean }>()
+
+function adapterPlugins(hamur: HamurContext, target: BuildTarget, styleMarks: boolean): Bun.BunPlugin[] {
+  const scope = target === "server" && !styleMarks && !hamur.options.dev ? serverBuilds.get(hamur) : undefined
+  // An edge bundle between the first server pass and trim gets its own plugins.
+  if (scope?.trimming && scope.plugins) return scope.plugins
+  const created = libraryPlugins(hamur, (adapter) =>
+    adapterContext(hamur, target, hamur.options.dev, adapter, styleMarks),
+  )
+  if (scope && !scope.plugins) scope.plugins = created
+  return created
+}
+
 export function plugins(
   hamur: HamurContext,
   target: BuildTarget,
@@ -92,7 +105,7 @@ export function plugins(
       hamur.vfs.plugin(target),
       markdownPagePlugin(hamur),
       ...(target === "client" ? [cssModulesPlugin(hamur, "client")] : []),
-      ...libraryPlugins(hamur, (adapter) => adapterContext(hamur, target, hamur.options.dev, adapter, styleMarks)),
+      ...adapterPlugins(hamur, target, styleMarks),
       ...hamur.options.build.plugins,
       peerPlugin(hamur, { target: target === "client" ? "browser" : "bun", define: defines(hamur, target) }),
     ],

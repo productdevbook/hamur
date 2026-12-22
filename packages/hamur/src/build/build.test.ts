@@ -12,6 +12,7 @@ import {
 import { addRouteRules, defineModule } from "../kit/index.ts"
 import { build } from "./build.ts"
 import { listOutput } from "./report.ts"
+import { serverBuilds } from "./shared.ts"
 import { buildClient } from "./client.ts"
 import type { BuildReport } from "./route-report.ts"
 import { createContext } from "./context.ts"
@@ -238,7 +239,30 @@ for (const preset of ["bun", "node"] as const)
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", routeRules: { "/about": { prerender: true } } }));`,
     )
     await linkPackages(app.root)
-    const { report } = await build(await createContext({ rootDir: app.root }))
+    const hamur = await createContext({ rootDir: app.root })
+    let factories = 0
+    let setups = 0
+    const adapter = hamur.adapter
+    hamur.adapter = {
+      ...adapter,
+      plugins(ctx) {
+        const plugins = adapter.plugins?.(ctx) ?? []
+        if (ctx.target !== "server" || ctx.styleMarks) return plugins
+        factories++
+        return [
+          ...plugins,
+          {
+            name: "count-server-setups",
+            setup() {
+              setups++
+            },
+          },
+        ]
+      },
+    }
+    const { report } = await build(hamur)
+    expect({ factories, setups }).toEqual({ factories: 1, setups: 2 })
+    expect(serverBuilds.has(hamur)).toBe(false)
     expect(report.phases.trim.ms).toBeGreaterThan(0)
     expect(report.routes.map((route) => [route.path, route.serverModule])).toEqual([
       ["/", true],
