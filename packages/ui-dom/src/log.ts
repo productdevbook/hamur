@@ -29,7 +29,7 @@ import { warn } from '@hamur/ui-utils/warn'
 import { FollowController, scrollToInstantly } from './follow'
 import { Timeout } from './popups/timeout'
 import { getOrCreate } from './root-input'
-import { correctScrollAnchor, recordScrollAnchors } from './scroll-anchor'
+import { keepScrollAnchor, recordScrollAnchors } from './scroll-anchor'
 import type { ScrollAnchorRecord } from './scroll-anchor'
 import { watchVirtualizers } from './virtualizer-host'
 import type { VirtualizerHandle } from './virtualizer-host'
@@ -206,7 +206,11 @@ function createApi(context: Context<any, any>): LogApi {
   let stopKeys: (() => void) | null = null
   const virtual = () => (handle?.enabled ? handle : null)
 
-  const batch = new Set<Entry>()
+  /** The Items counted in `unread` that are still in the log. */
+  const arrived = new Set<Entry>()
+  /** What is announced next, with what identifies it: a row's key, else the Item. */
+  const batch = new Map<Entry, Entry>()
+  let rowKeys: readonly string[] = []
   const batchTimeout = new Timeout()
   const emptyTimeout = new Timeout()
   const checkTimeout = new Timeout()
@@ -234,12 +238,13 @@ function createApi(context: Context<any, any>): LogApi {
     records = place.records
   }
 
-  const keepPlace = () => {
+  const keepPlace = (laidOut: boolean) => {
     if (!viewport || virtual() || state.following) return
     const record = records.find((each) => each.element.isConnected)
-    if (record) correctScrollAnchor(record, { scroller: viewport, vertical: true })
+    const kept = record && keepScrollAnchor(record, viewport, laidOut)
     recordPlace()
-    follow.rest()
+    if (kept && !laidOut && Math.abs(kept.moved) >= 1) follow.readMoved(kept.grown)
+    else follow.rest()
   }
 
   const follow = new FollowController(() => ({
@@ -256,7 +261,7 @@ function createApi(context: Context<any, any>): LogApi {
       if (event) recordPlace()
       else check()
     },
-    onReleasedUpdate: keepPlace,
+    onReleasedUpdate: () => keepPlace(true),
     getWriter: () => {
       const current = virtual()
       return current && { read: () => current.readEnd(), write: () => current.scrollToEnd() }
@@ -266,7 +271,7 @@ function createApi(context: Context<any, any>): LogApi {
   const scrollToEnd = () => {
     change(true, REASONS.imperativeAction)
     follow.sync()
-    follow.jump()
+    if (state.following) follow.jump()
   }
 
   const showElement = (element: Element) => {
@@ -304,14 +309,23 @@ function createApi(context: Context<any, any>): LogApi {
     return all
   }
 
+  const identify = (entry: Entry) => {
+    if (typeof entry === 'string' || !virtual()) return entry
+    for (let index = rowKeys.length - 1; index >= 0; index -= 1) {
+      if (handle!.getRowElement(rowKeys[index])?.contains(entry)) return rowKeys[index]
+    }
+    return entry
+  }
+
   const enqueue = (entries: readonly Entry[]) => {
     if (options.announce === 'off' || options.announce === 'native') return
     for (const entry of entries) {
       const props = typeof entry === 'string' ? undefined : items.get(entry)?.()
       if (props && (props.announce === false || props.pending)) continue
       // A windowed row is in the batch by its key already.
-      if (props && virtual() && Array.from(batch, itemOf).includes(entry as Element)) continue
-      batch.add(entry)
+      if (props && virtual() && Array.from(batch.keys(), itemOf).includes(entry as Element))
+        continue
+      batch.set(entry, identify(entry))
     }
     if (batch.size > 0 && !batchTimeout.isStarted()) {
       batchTimeout.start(options.announceDelay, announceBatch)
@@ -326,13 +340,26 @@ function createApi(context: Context<any, any>): LogApi {
     if (quiet) return
     if (reset || refilled) {
       batch.clear()
+      arrived.clear()
       set('unread', 0)
       change(true, REASONS.imperativeAction)
       follow.sync()
       return
     }
-    for (const entry of dropped) batch.delete(entry)
-    if (!state.following) set('unread', Math.max(0, state.unread - dropped.length) + added.length)
+    const retracted = new Set(dropped)
+    for (const [entry, identity] of batch) if (retracted.has(identity)) batch.delete(entry)
+    if (!state.following) {
+      const unread = state.unread - dropped.filter((entry) => arrived.delete(entry)).length
+      if (arrived.size > 0) {
+        // The oldest that were trimmed stay in the count.
+        for (const entry of previous) {
+          if (next.includes(entry)) break
+          arrived.delete(entry)
+        }
+      }
+      for (const entry of added) arrived.add(entry)
+      set('unread', next.length === 0 ? 0 : unread + added.length)
+    }
     enqueue(added)
   }
 
@@ -345,7 +372,7 @@ function createApi(context: Context<any, any>): LogApi {
     const appended =
       known.length >= previous.length && previous.every((each, index) => known![index] === each)
     applyChange(previous, known, silent)
-    if (!appended) keepPlace()
+    if (!appended) keepPlace(false)
   }
 
   const schedule = () => {
@@ -383,7 +410,7 @@ function createApi(context: Context<any, any>): LogApi {
   }
 
   const announceBatch = () => {
-    const entries = Array.from(batch, itemOf).filter((item, index, all) => {
+    const entries = Array.from(batch.keys(), itemOf).filter((item, index, all) => {
       if (item && all.indexOf(item) !== index) return false
       const props = item && items.get(item)?.()
       return !props || (props.announce !== false && !props.pending)
@@ -428,6 +455,7 @@ function createApi(context: Context<any, any>): LogApi {
             !(writing && follow.hasUnreadMove()),
         )
         stopKeys = next.subscribeKeys((previous, keys) => {
+          rowKeys = keys
           if (virtual()) applyChange(previous, keys, silent)
         })
       }
@@ -487,6 +515,7 @@ function createApi(context: Context<any, any>): LogApi {
         }
         if ((view.state as LogView).following) {
           set('unread', 0)
+          arrived.clear()
           records = []
           // JumpToEnd goes away: focus must not fall back to the page.
           const focused = viewport && activeElement(ownerDocument(viewport))

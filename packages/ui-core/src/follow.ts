@@ -92,7 +92,10 @@ export function reduceFollow(
   const distance = getFollowDistance(next, kind)
   if (rules.following) {
     let { away } = last
-    if (byReader) away = kind === 'end' ? (delta < 0 ? away + delta : 0) : away + delta
+    if (byReader) {
+      away += delta
+      if (kind === 'end') away = distance < 1 ? 0 : Math.min(0, away)
+    }
     const released = byReader && Math.abs(away) > threshold && (kind !== 'end' || distance > 0)
     return { state: settleFollow(next, released ? 0 : away), change: released ? false : null }
   }

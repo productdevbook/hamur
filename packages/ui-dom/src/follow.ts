@@ -204,6 +204,21 @@ export class FollowController {
     if (reading) this.getParams().onRead?.(reading, undefined)
   }
 
+  /**
+   * After the component moved the position by `grown`, as much as the content before it grew: what
+   * is left of the move since the last reading is the reader's.
+   */
+  readMoved(grown: number) {
+    if (this.state) {
+      const { position, target, max, away } = this.state
+      this.state = settleFollow(
+        { position: position + grown, target: target + grown, max: max + grown },
+        away,
+      )
+    }
+    this.read()
+  }
+
   /** Reads the position after a scroll or a size change, and reports a release or a return. */
   read(event?: Event) {
     const reading = this.measure()

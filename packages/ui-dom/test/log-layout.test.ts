@@ -169,6 +169,48 @@ describe.skipIf(isJSDOM)('Log layout', () => {
       expect(document.activeElement).toBe(rendered.viewport)
     })
 
+    it('is released past the threshold after a small scroll back', async () => {
+      const rendered = await render()
+      const end = rendered.viewport.scrollTop
+      await scrollTo(rendered.viewport, end - 15)
+      await scrollTo(rendered.viewport, end - 14)
+      expect(following(rendered)).toBe(true)
+      await scrollTo(rendered.viewport, end - 20)
+      expect(following(rendered)).toBe(false)
+      rendered.line()
+      await frames()
+      expect(rendered.viewport.scrollTop).toBe(end - 20)
+    })
+
+    it.each([
+      { name: 'stays where it is when the change is canceled', cancels: true },
+      { name: 'goes to the end when it is not', cancels: false },
+    ])('scrollToEnd() $name', async ({ cancels }) => {
+      const actionsRef = { current: null as { scrollToEnd(): void } | null }
+      const onFollowingChange = (next: boolean, details: { cancel(): void }) => {
+        if (next && cancels) details.cancel()
+      }
+      const rendered = await render({
+        options: { actionsRef, defaultFollowing: false, onFollowingChange },
+      })
+      await scrollTo(rendered.viewport, 100)
+      actionsRef.current!.scrollToEnd()
+      await frames()
+      expect(following(rendered)).toBe(!cancels)
+      if (cancels) expect(rendered.viewport.scrollTop).toBe(100)
+      else expect(rendered.distance()).toBeLessThan(1)
+    })
+
+    it('scrollToEnd() catches up while following', async () => {
+      const rendered = await render()
+      await scrollTo(rendered.viewport, rendered.viewport.scrollTop - 10)
+      expect(rendered.distance()).toBeGreaterThan(5)
+      expect(following(rendered)).toBe(true)
+      rendered.api.scrollToEnd()
+      await frames()
+      expect(rendered.distance()).toBeLessThan(1)
+    })
+
     it('marks the start', async () => {
       const { viewport } = await render()
       expect(viewport.hasAttribute('data-at-start')).toBe(false)
@@ -301,6 +343,86 @@ describe.skipIf(isJSDOM)('Log layout', () => {
         await frames()
         expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
         expect(viewport.scrollTop).toBeGreaterThan(top)
+      })
+
+      it.each([
+        { name: 'back by the height of the new lines', to: 300 },
+        { name: 'back by less', to: 370 },
+        { name: 'on by less', to: 460 },
+      ])('keeps a scroll with no event yet on a prepend: $name', async ({ to }) => {
+        const { line, lines, viewport } = await render({ style })
+        await scrollTo(viewport, 400)
+        viewport.scrollTop = to
+        const seen = lines[25].element
+        const before = seen.getBoundingClientRect().top
+        for (let index = 0; index < 5; index += 1) line(undefined, {}, true)
+        await frames()
+        expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
+        expect(viewport.scrollTop).toBe(to + 100)
+        expect(viewport.style.getPropertyValue('overflow-anchor')).toBe(anchoring)
+      })
+
+      it('keeps the lines on a prepend whose layout was read before', async () => {
+        const { line, lines, viewport } = await render({ style })
+        await scrollTo(viewport, 400)
+        const seen = lines[25].element
+        const before = seen.getBoundingClientRect().top
+        for (let index = 0; index < 5; index += 1) line(undefined, {}, true)
+        expect(viewport.scrollHeight).toBeGreaterThan(1050)
+        await frames()
+        expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
+      })
+
+      it('keeps a scroll made in the frame a new line resizes the Content', async () => {
+        const { line, viewport } = await render({ style })
+        await scrollTo(viewport, 400)
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            viewport.scrollTop = 300
+            line()
+            resolve()
+          })
+        })
+        await frames()
+        expect(viewport.scrollTop).toBe(300)
+      })
+
+      it('keeps a scroll made in the frame a line above grows', async () => {
+        const { lines, viewport } = await render({ style })
+        await scrollTo(viewport, 400)
+        const seen = lines[25].element
+        let before = 0
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            viewport.scrollTop = 370
+            before = seen.getBoundingClientRect().top
+            lines[2].element.style.height = '120px'
+            resolve()
+          })
+        })
+        await frames()
+        expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
+      })
+
+      it('follows again on a scroll to the end with no event yet on a prepend', async () => {
+        const rendered = await render({ style })
+        await scrollTo(rendered.viewport, 400)
+        expect(following(rendered)).toBe(false)
+        rendered.viewport.scrollTop = rendered.viewport.scrollHeight
+        for (let index = 0; index < 5; index += 1) rendered.line(undefined, {}, true)
+        await frames()
+        expect(rendered.distance()).toBeLessThan(1)
+        expect(following(rendered)).toBe(true)
+      })
+
+      it('keeps the lines when so many above go that the end comes up', async () => {
+        const { lines, viewport } = await render({ style })
+        await scrollTo(viewport, 700)
+        const seen = lines[38].element
+        const before = seen.getBoundingClientRect().top
+        for (let index = 0; index < 20; index += 1) lines[index].remove()
+        await frames()
+        expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
       })
 
       it('keeps them when old lines go as new ones come', async () => {
@@ -495,6 +617,57 @@ describe.skipIf(isJSDOM)('Log layout', () => {
       rendered.items.get('a')!.update({ pending: false })
       await wait(350)
       expect(rendered.said()).toEqual(row.expected)
+    })
+
+    it('leaves a row retracted before its window ends out of the count and the Status', async () => {
+      const rendered = await renderVirtual({
+        options: { announceDelay: 1000, defaultFollowing: false },
+      })
+      await rendered.add('c', 'd')
+      expect(rendered.instance.state.unread).toBe(2)
+      expect(rendered.rows.has('d')).toBe(true)
+      rendered.params.collection = rendered.params.collection.filter((key) => key !== 'c')
+      rendered.controller.sync()
+      await frames(6)
+      expect(rendered.said()).toEqual([])
+      expect(rendered.instance.state.unread).toBe(1)
+      await wait(1000)
+      expect(rendered.said()).toEqual(['Message d'])
+    })
+
+    it('leaves out a row that was done and then retracted before its window ends', async () => {
+      const rendered = await renderVirtual(
+        { options: { announceDelay: 300 } },
+        {},
+        { pending: true },
+      )
+      await rendered.add('c', 'd')
+      await wait(350)
+      rendered.items.get('c')!.update({ pending: false })
+      rendered.items.get('d')!.update({ pending: false })
+      rendered.params.collection = rendered.params.collection.filter((key) => key !== 'c')
+      rendered.controller.sync()
+      await wait(350)
+      expect(rendered.said()).toEqual(['Message d'])
+    })
+
+    it.each([
+      { name: 'stays where it is when the change is canceled', cancels: true },
+      { name: 'goes to the end when it is not', cancels: false },
+    ])('scrollToEnd() $name', async ({ cancels }) => {
+      const onFollowingChange = (next: boolean, details: { cancel(): void }) => {
+        if (next && cancels) details.cancel()
+      }
+      const rendered = await renderVirtual({
+        options: { defaultFollowing: false, onFollowingChange },
+      })
+      await scrollTo(rendered.viewport, 2000)
+      const { scrollTop } = rendered.viewport
+      rendered.api.scrollToEnd()
+      await frames(6)
+      expect(following(rendered)).toBe(!cancels)
+      if (cancels) expect(rendered.viewport.scrollTop).toBe(scrollTop)
+      else expect(rendered.distance()).toBeLessThan(1)
     })
 
     it('holds the Virtualizer too while a pointer is down', async () => {

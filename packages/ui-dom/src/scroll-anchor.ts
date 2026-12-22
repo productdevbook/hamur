@@ -1,9 +1,12 @@
 import { ownerWindow } from '@hamur/ui-utils/owner'
+import { scrollToInstantly } from './follow'
 
 /** The reader's place: an element and its distance from the scroller's start edge. */
 export interface ScrollAnchorRecord {
   readonly element: HTMLElement
   offset: number
+  /** The scroll position it was recorded at, for `keepScrollAnchor`. */
+  readonly position?: number | undefined
 }
 
 export interface ScrollAnchorSpace {
@@ -68,7 +71,13 @@ export function recordScrollAnchors(
   for (let at = index; at < elements.length && records.length < limit; at += 1) {
     const rect = elements[at].getBoundingClientRect()
     if (rect.top >= box.bottom && records.length > 0) break
-    if (!isPast(elements[at])) records.push({ element: elements[at], offset: rect.top - box.top })
+    if (!isPast(elements[at])) {
+      records.push({
+        element: elements[at],
+        offset: rect.top - box.top,
+        position: scroller.scrollTop,
+      })
+    }
   }
   return { index, records }
 }
@@ -99,4 +108,42 @@ export function correctScrollAnchor(record: ScrollAnchorRecord, space: ScrollAnc
     scroller.scrollLeft += delta
   }
   record.offset = readOffset(element, space)
+}
+
+/**
+ * Scrolls by the distance the content before the recorded element grew, so a scroll of the reader's
+ * that has no event yet stays. `laidOut` says the change had its layout already, where a browser
+ * that anchors may have moved the position itself. Vertical only.
+ */
+export function keepScrollAnchor(
+  record: ScrollAnchorRecord,
+  scroller: HTMLElement,
+  laidOut: boolean,
+): { grown: number; moved: number } {
+  const anchoring = ownerWindow(scroller)
+    .getComputedStyle(scroller)
+    .getPropertyValue('overflow-anchor')
+  const anchors = anchoring !== '' && anchoring !== 'none'
+  const own = scroller.style.getPropertyValue('overflow-anchor')
+  // The next read lays the change out: without anchoring the position is still the reader's.
+  if (anchors && !laidOut) scroller.style.setProperty('overflow-anchor', 'none')
+  const position = scroller.scrollTop
+  const from = record.position ?? position
+  const max = scroller.scrollHeight - scroller.clientHeight
+  const grown =
+    readOffset(record.element, { scroller, vertical: true }) + position - record.offset - from
+  // The browser clamps the position when the content shrinks: that is not the reader's.
+  let moved = from > max && position >= max - 1 ? 0 : position - from
+  if (Math.abs(grown) >= 0.5) {
+    const anchored =
+      anchors &&
+      (Math.abs(position - from - grown) < 1 || (laidOut && position >= 1 && Math.abs(moved) >= 1))
+    if (anchored) moved = position - from - grown
+    else scrollToInstantly(scroller, from + moved + grown)
+  }
+  if (anchors && !laidOut) {
+    if (own) scroller.style.setProperty('overflow-anchor', own)
+    else scroller.style.removeProperty('overflow-anchor')
+  }
+  return { grown, moved }
 }

@@ -1047,7 +1047,8 @@ end is caught up with after that only if what was pressed stays in view (the con
 `hold()` and `pause()` do the same for a caller. While it keeps the end the scroller has
 `overflow-anchor: none`: a browser that anchors would leave the end when a line above goes.
 `scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
-moved, for Log and Infinite Scroll.
+moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
+event yet stays.
 
 ## Calendar Heatmap
 

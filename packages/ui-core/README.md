@@ -1074,8 +1074,8 @@ edge. `test/header.test.ts` covers them.
 `log.ts` holds the decisions of Log, a component upstream does not have: `LOG_DEFAULTS`, the texts
 (`DEFAULT_LOG_LABELS`, `getLogJumpLabel`, `getLogAddedLabel`; `added` is a text with `{count}` or a
 function that chooses one), what a changed list says (`diffLogItems`: the items after the last known
-one arrived, those before it are history or an insertion, items taken off the end are `dropped`, a
-trim of the oldest is nothing, and a list with no known item left is a `reset`), the messages of a
+one arrived, those before it are history or an insertion, items taken out after one that stays are
+`dropped`, a trim of the oldest is nothing, and a list with no known item left is a `reset`), the messages of a
 batch (`getLogAnnouncements`: each text up to the limit, else the count, which is also said when a
 text cannot be read), `LOG_IGNORE_ATTRIBUTE` (`data-log-ignore`) and the development warnings.
 `test/log.test.ts` covers them.
@@ -1083,7 +1083,7 @@ text cannot be read), `LOG_IGNORE_ATTRIBUTE` (`data-log-ignore`) and the develop
 `follow.ts` is the follow state machine, apart from Log so other components keep a scroller at its
 end or at an element with it. `reduceFollow` steps from one reading (`position`, `target`, `max`) to the
 next: the reader's scroll releases it once they are past `threshold` since they were last at the
-target, however slowly, and a size change never does, nor the position the browser clamps when the
+target, however slowly and less what they scrolled back toward it, and a size change never does, nor the position the browser clamps when the
 content shrinks. With `reattach` an arrival at the target follows again; a target the app released
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.

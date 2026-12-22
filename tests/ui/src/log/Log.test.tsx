@@ -266,6 +266,23 @@ describe.skipIf(!ported)('<Log />', () => {
       ])
     })
 
+    it.skipIf(isJSDOM)('stays where it is when the change is canceled', async () => {
+      const actionsRef: { current: any } = { current: null }
+      const onFollowingChange = (next: boolean, details: any) => {
+        if (next) details.cancel()
+      }
+      await render(
+        <Output lines={seq(1, 50)} rootProps={{ ...released, actionsRef, onFollowingChange }} />,
+      )
+      await scrollTo(100)
+
+      await act(async () => actionsRef.current.scrollToEnd())
+      await settle()
+
+      expect(following()).toBe(false)
+      expect(viewport().scrollTop).toBe(100)
+    })
+
     it('reports nothing while already following', async () => {
       const actionsRef: { current: any } = { current: null }
       const onFollowingChange = vi.fn()
@@ -342,6 +359,18 @@ describe.skipIf(!ported)('<Log />', () => {
       expect(jump()).toHaveAttribute('data-count', '2')
 
       await setProps({ lines: seq(1, 3) })
+      await flush()
+
+      expect(jump()).toHaveAttribute('data-count', '1')
+    })
+
+    it('takes an Item retracted before a newer one off the count', async () => {
+      const { setProps } = await render(<Output lines={seq(1, 2)} rootProps={rootProps} />)
+      await setProps({ lines: seq(1, 4) })
+      await flush()
+      expect(jump()).toHaveAttribute('data-count', '2')
+
+      await setProps({ lines: [...seq(1, 2), ...seq(4, 1)] })
       await flush()
 
       expect(jump()).toHaveAttribute('data-count', '1')
@@ -589,6 +618,17 @@ describe.skipIf(!ported)('<Log />', () => {
       await announced(500)
 
       expect(said()).toEqual(['Line 4'])
+    })
+
+    it('leaves out an Item retracted while a newer one stays', async () => {
+      const { setProps } = await render(<Output />)
+
+      await setProps({ lines: seq(1, 5) })
+      await announced(500)
+      await setProps({ lines: [...seq(1, 3), ...seq(5, 1)] })
+      await announced(500)
+
+      expect(said()).toEqual(['Line 5'])
     })
 
     it('empties the Status after a while', async () => {

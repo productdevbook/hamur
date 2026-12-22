@@ -45,6 +45,23 @@ describe('reduceFollow at the end', () => {
     expect(reduceFollow(state, at(1090, 1100), rules()).change).toBe(false)
   })
 
+  it('releases past the threshold after a small scroll back toward the end', () => {
+    expect(run(settleFollow(at(1000)), [at(985), at(986), at(984)])).toEqual([])
+    expect(run(settleFollow(at(1000)), [at(985), at(986), at(980)])).toEqual([false])
+  })
+
+  it('takes the way back off what small scrolls added up', () => {
+    const last = settleFollow(at(1100, 1100), -10)
+    const back = reduceFollow(settleFollow(at(1090, 1100), -20), at(1095, 1100), rules()).state
+    expect(back.away).toBe(-15)
+    expect(reduceFollow(last, at(1093, 1100), rules()).change).toBe(false)
+  })
+
+  it('starts over once the reader is back at the end', () => {
+    const start = settleFollow(at(1100, 1100), -10)
+    expect(run(start, [at(1095, 1100), at(1100, 1100), at(1090, 1100)])).toEqual([])
+  })
+
   it('stays while the content grows with no scroll', () => {
     expect(run(settleFollow(at(1000)), [at(1000, 5000)])).toEqual([])
   })

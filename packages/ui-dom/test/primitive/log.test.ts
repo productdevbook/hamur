@@ -155,6 +155,18 @@ describe.skipIf(!isJSDOM)('logPrimitive', () => {
       expect(said()).toEqual(['Kept', 'New'])
     })
 
+    it('is silent for an Item retracted while a newer one stays', async () => {
+      const { said, line } = await render({ lines: 2 })
+      const retracted = line('Typo')
+      line('Kept')
+      await microtasks()
+      vi.advanceTimersByTime(500)
+      retracted.remove()
+      await microtasks()
+      vi.advanceTimersByTime(500)
+      expect(said()).toEqual(['Kept'])
+    })
+
     it('is silent for older Items', async () => {
       const { said, line } = await render({ lines: 2 })
       line('Older', {}, true)
@@ -252,6 +264,40 @@ describe.skipIf(!isJSDOM)('logPrimitive', () => {
       last.remove()
       await microtasks()
       expect(instance.state.unread).toBe(1)
+    })
+
+    it('takes off an Item retracted while a newer one stays, and none that was read', async () => {
+      const { instance, line, lines } = await render({
+        lines: 3,
+        options: { defaultFollowing: false },
+      })
+      const retracted = line()
+      line()
+      await microtasks()
+      expect(instance.state.unread).toBe(2)
+      lines[1].remove()
+      await microtasks()
+      expect(instance.state.unread).toBe(2)
+      retracted.remove()
+      await microtasks()
+      expect(instance.state.unread).toBe(1)
+    })
+
+    it('counts nothing in a log that is cleared after unread Items were trimmed', async () => {
+      const { instance, line, lines } = await render({
+        lines: 1,
+        options: { defaultFollowing: false },
+      })
+      const added = [line(), line(), line()]
+      await microtasks()
+      lines[0].remove()
+      added[0].remove()
+      await microtasks()
+      expect(instance.state.unread).toBe(3)
+      added[1].remove()
+      added[2].remove()
+      await microtasks()
+      expect(instance.state.unread).toBe(0)
     })
 
     it('counts nothing while following', async () => {

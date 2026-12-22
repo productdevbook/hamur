@@ -64,7 +64,7 @@ export function getLogAddedLabel(labels: Partial<LogLabels> | undefined, count: 
 export interface LogChange<T> {
   /** The items after the last known one: what arrived. */
   added: readonly T[]
-  /** The items taken off the end (a retracted line); a trim of the oldest is not in it. */
+  /** The items taken out after one that stays (retracted lines); a trim of the oldest is not in it. */
   dropped: readonly T[]
   /** Nothing known is left: another conversation. */
   reset: boolean
@@ -81,9 +81,9 @@ export function diffLogItems<T>(previous: readonly T[], next: readonly T[]): Log
   while (last >= 0 && !known.has(next[last])) last -= 1
   if (last < 0) return { added: [], dropped: previous, reset: next.length > 0 }
   const kept = new Set(next)
-  let end = previous.length
-  while (!kept.has(previous[end - 1])) end -= 1
-  return { added: next.slice(last + 1), dropped: previous.slice(end), reset: false }
+  const oldest = previous.findIndex((item) => kept.has(item))
+  const dropped = previous.slice(oldest).filter((item) => !kept.has(item))
+  return { added: next.slice(last + 1), dropped, reset: false }
 }
 
 export interface LogBatch {
