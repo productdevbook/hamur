@@ -82,7 +82,7 @@ test("under draft mode a script of the page paints it again with other load data
   }
 })
 
-test("a refresh() asked while another is in flight, after its tick, runs once more when it ends, so data a later mutation changed is read", async () => {
+test("a refresh() asked while another is in flight, after its tick, sends the read of that one again and runs once more when it ends, so data a later mutation changed is read and the answer of before never shows", async () => {
   const first = gate()
   let reads = 0
   const { sent, updates, navigator } = actionSetup(() =>
@@ -105,8 +105,8 @@ test("a refresh() asked while another is in flight, after its tick, runs once mo
   first.release(routesAnswer({ todos: { items: ["stale"] } }))
   await Promise.all([running, later])
   await settle()
-  expect(sent).toHaveLength(2)
-  expect(updates.at(-1)!.data).toEqual({ todos: { items: ["after"] } })
+  expect(sent).toHaveLength(3)
+  expect(updates.map(({ data }) => data)).toEqual([{ todos: { items: ["after"] } }, { todos: { items: ["after"] } }])
 })
 
 test("a refresh during a navigation adds no data request; a navigation during a refresh aborts it and its data never commits", async () => {

@@ -567,7 +567,7 @@ describe("the redirect of a server function", () => {
     expect(updates.at(-1)).toBe("/c")
   })
 
-  test("that came while the other navigation still loads waits for it, then refreshes the page it opened", async () => {
+  test("that came while the other navigation still reads makes it read again, as the call may have changed that, then refreshes the page it opened", async () => {
     const release = heldAnswer(() => fnRedirect("/shop/posts"))
     const loads: Array<() => void> = []
     const { navigator, runs } = await shopSetup({
@@ -581,12 +581,14 @@ describe("the redirect of a server function", () => {
     await settle()
     expect(runs.c).toBe(1)
     loads[0]!()
-    await going
     await until(() => loads.length === 2)
     loads[1]!()
+    await going
+    await until(() => loads.length === 3)
+    loads[2]!()
     await settle()
     expect(location.href).toBe("http://localhost/c")
-    expect(runs).toEqual({ shop: 1, c: 2 })
+    expect(runs).toEqual({ shop: 1, c: 3 })
   })
 
   test("leaves a navigation that waits for a blocker's answer alone", async () => {
