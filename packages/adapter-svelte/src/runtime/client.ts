@@ -7,9 +7,6 @@ import type { Source } from "../store.ts"
 import Root from "../Root.svelte"
 import { whileHydratingPage } from "../hydrating.ts"
 import { devHydration } from "./hydration.ts"
-import { withServer } from "../server-component.ts"
-import ClientComponent from "../ClientComponent.svelte"
-import type { Component } from "svelte"
 
 export { installKeepAlive } from "../context.ts"
 
@@ -45,11 +42,4 @@ export function update(ctx: ClientContext): void {
   if (!source) throw new Error("update() called before hydrate() or mount()")
   source.set(appState(ctx))
   flushSync()
-}
-
-/** The client side of a client-only component: nothing in the hydration render, the file's chunk once mounted. */
-export function clientComponent(
-  load: () => Promise<{ default: Component<Record<string, unknown>> }>,
-): Component<Record<string, unknown>> {
-  return withServer(ClientComponent, { load })
 }

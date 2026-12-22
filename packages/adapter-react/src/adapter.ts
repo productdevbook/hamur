@@ -41,5 +41,11 @@ export default defineAdapter({
   serverComponent: {
     module: (component) => serverComponentModule(component, "@hamur/adapter-react/runtime/component"),
   },
-  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-react/runtime") },
+  clientComponent: {
+    module: (component) =>
+      clientComponentModule(
+        component,
+        component.target === "client" ? "@hamur/adapter-react/runtime/component" : "@hamur/adapter-react/runtime",
+      ),
+  },
 })

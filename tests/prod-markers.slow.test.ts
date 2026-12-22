@@ -726,6 +726,7 @@ describe("client features reach the client only when asked for", () => {
   const ENGINE = "app/navigator/engine.ts"
   /** The navigation engine's chunk: the parts of the navigator only a navigation, a page prefetch or a repaint runs, and the modules only they import. */
   const ENGINE_MODULES = [
+    "app/focus.ts",
     "app/navigator/attempt-steps.ts",
     "app/navigator/boundary.ts",
     "app/navigator/data-request.ts",
@@ -864,7 +865,12 @@ describe("client features reach the client only when asked for", () => {
 
   test("the navigator's navigations, repaints and page prefetches are a chunk the entry's closure does not import", async () => {
     const { metafile, closure } = await built("navigate", "")
-    for (const file of ["app/navigator/navigate.ts", "app/navigator/repaint.ts", "app/navigator/page-prefetch.ts"]) {
+    for (const file of [
+      "app/focus.ts",
+      "app/navigator/navigate.ts",
+      "app/navigator/repaint.ts",
+      "app/navigator/page-prefetch.ts",
+    ]) {
       const held = holders(metafile, file)
       expect({ file, lazy: held.length > 0, static: held.filter((path) => closure.has(path)) }).toEqual({
         file,

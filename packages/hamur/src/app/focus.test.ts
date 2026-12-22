@@ -64,7 +64,7 @@ afterEach(() => {
 const focus = (entering: Fake[], root = new Fake("main")) =>
   focusAfterNavigation({
     mode: "heading",
-    hash: "",
+    id: "",
     entering: entering as unknown as Element[],
     root: root as unknown as Element,
   })

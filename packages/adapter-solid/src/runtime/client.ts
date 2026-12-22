@@ -102,5 +102,3 @@ export function update(ctx: ClientContext): void | Promise<void> {
   setState(appState(ctx))
   flush()
 }
-
-export { clientComponent } from "../client-component.ts"
