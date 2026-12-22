@@ -685,7 +685,7 @@
           "type": "((value: SplitterValue, eventDetails: SplitterRootChangeEventDetails) => void)",
           "default": null,
           "required": false,
-          "description": "Event handler called on every change of the layout, including each move of a drag.\n`eventDetails.trigger` is the Separator that moved, if one did.",
+          "description": "Event handler called on every change of the layout, including each move of a drag.\n`eventDetails.trigger` is the Separator that moved, if one did, and\n`eventDetails.getSizeInPixels(panel)` a panel's size in px.",
           "kind": "event",
           "frameworks": {
             "react": {
@@ -818,10 +818,10 @@
         },
         {
           "name": "step",
-          "type": "number",
+          "type": "SplitterSize",
           "default": "1",
           "required": false,
-          "description": "The percent an arrow key moves a Separator by.",
+          "description": "How far an arrow key moves a Separator: a number in percent, or a string with `%`, `px`,\n`rem`, `em`, `vw` or `vh`.",
           "kind": "prop",
           "frameworks": {
             "react": {
@@ -852,10 +852,10 @@
         },
         {
           "name": "largeStep",
-          "type": "number",
+          "type": "SplitterSize",
           "default": "10",
           "required": false,
-          "description": "The percent Shift+Arrow, Page Up and Page Down move a Separator by.",
+          "description": "How far Shift+Arrow, Page Up and Page Down move a Separator, in percent or with a unit.",
           "kind": "prop",
           "frameworks": {
             "react": {

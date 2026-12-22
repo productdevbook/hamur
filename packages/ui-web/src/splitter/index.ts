@@ -11,7 +11,7 @@ const ROOT = `${ELEMENT_PREFIX}-splitter`
 const PANEL = `${ROOT}-panel`
 
 /** A size as an attribute holds it: a number (percent), else a length with its unit (`240px`). */
-const size = (text: string) => (/^-?\d+(?:\.\d+)?$/.test(text) ? Number(text) : text)
+const size = splitterPrimitive.options.step.parse
 const SIZES = ['defaultSize', 'minSize', 'maxSize', 'collapsedSize', 'collapseThreshold'].map(
   (key) => attributeOption(key, key, size),
 )

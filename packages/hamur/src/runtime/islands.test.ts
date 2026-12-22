@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setClientApp } from "../app/client-app.ts"
-import { navigateToHref } from "../app/redirect.ts"
+import { navigateToHref, setNavigateTarget } from "../app/redirect.ts"
 import { appGlobal } from "../shared/app-id.ts"
 import { resolveLinkTarget } from "../app/link.ts"
 import { setLinkPlugins } from "../app/island-link.ts"
@@ -891,6 +891,220 @@ test("a server element that leaves while it waits on its directive keeps its nod
     expect([first.getAttribute("uid"), first.hasAttribute("ssr")]).toEqual(["i1", true])
     expect([second.getAttribute("uid"), second.hasAttribute("ssr")]).toEqual(["c0", false])
     expect(calls).toEqual(["hydrate i2", "unmount i2", "mount c0"])
+  }))
+
+test("a changed props attribute calls updateIsland with the new props, and unmounts and mounts an island whose entry has none", async () => {
+  for (const updates of [true, false])
+    await onIslandPage(async ({ make, settle }) => {
+      const calls: unknown[] = []
+      const entry: AdapterIslandEntry = {
+        hydrateIsland: (_el, _component, props) => void calls.push(["hydrate", props]),
+        mountIsland: (_el, _component, props) => void calls.push(["mount", props]),
+        unmountIsland: () => void calls.push(["unmount"]),
+        ...(updates ? { updateIsland: (_el: Element, props: unknown) => void calls.push(["update", props]) } : {}),
+      }
+      // A remount reads stylesheets from whatever graph an earlier test installed, so this page installs one with none.
+      serveGraph(CART_GRAPH)
+      installPreload("#hamur-chunk/graph", false, async () => ({}))
+      islandDocument({})
+      defineIslands({ app: pageApp({ infos: [] }) }, async (specifier) =>
+        specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+      )
+      const el = make({ component: COUNTER, library: "vue", props: stringify({ start: 1 }, "props") })
+      await settle()
+      const next = stringify({ start: 2 }, "props")
+      el.setAttribute("props", next)
+      el.attributeChangedCallback!("props", stringify({ start: 1 }, "props"), next)
+      for (let left = 400; left > 0 && calls.length < (updates ? 2 : 3); left--) await settle()
+      el.attributeChangedCallback!("props", next, next)
+      await settle()
+      expect(calls).toEqual([
+        ["hydrate", { start: 1 }],
+        ...(updates ? [["update", { start: 2 }]] : [["unmount"], ["mount", { start: 2 }]]),
+      ])
+    })
+})
+
+test("a removed island element unmounts after a microtask, and one moved within the task keeps its root", () =>
+  onIslandPage(async ({ make, settle }) => {
+    const { entry, calls } = recordingEntry()
+    defineIslands({ app: pageApp({ infos: [] }) }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    const el = make({ component: COUNTER, library: "vue" })
+    await settle()
+    el.isConnected = false
+    el.disconnectedCallback()
+    el.isConnected = true
+    el.connectedCallback()
+    await settle()
+    expect(calls).toEqual(["hydrate i0"])
+    el.isConnected = false
+    el.disconnectedCallback()
+    expect(calls).toEqual(["hydrate i0"])
+    await Promise.resolve()
+    expect(calls).toEqual(["hydrate i0", "unmount i0"])
+  }))
+
+/** Writes `attributes` on `el` as a host does, calling the element's callback for each. */
+function rewrite(el: IslandElement, attributes: Record<string, string>): void {
+  for (const [name, value] of Object.entries(attributes)) {
+    const before = el.getAttribute(name)
+    el.setAttribute(name, value)
+    el.attributeChangedCallback!(name, before, value)
+  }
+}
+
+const TOGGLE = "#hamur-chunk/islands/react/Toggle"
+
+test("an element given another component unmounts the old island and mounts the new one, also after a failure and before a directive fired", async () => {
+  for (const [on, broken] of [
+    ["load", false],
+    ["load", true],
+    ["visible", false],
+  ] as const)
+    await onIslandPage(async ({ make, reports, settle }) => {
+      const calls: string[] = []
+      const directives: Array<() => Promise<void>> = []
+      const entry = (library: string): AdapterIslandEntry => ({
+        hydrateIsland: () => {
+          calls.push(`hydrate ${library}`)
+          if (broken) throw new Error("hydrate broke")
+        },
+        mountIsland: (_el, _component, props) => void calls.push(`mount ${library} ${props.start}`),
+        unmountIsland: () => void calls.push(`unmount ${library}`),
+        updateIsland: () => void calls.push(`update ${library}`),
+      })
+      serveGraph(CART_GRAPH)
+      installPreload("#hamur-chunk/graph", false, async () => ({}))
+      islandDocument({})
+      defineIslands({ app: pageApp(reports) }, async (specifier) => {
+        if (specifier.includes("island-libraries/")) return entry(specifier.split("/").pop()!) as never
+        if (specifier.includes("island-directives/"))
+          return { default: (load: () => Promise<void>) => void directives.push(load) }
+        return { default: () => {} }
+      })
+      const el = make({ component: COUNTER, library: "vue", on, props: stringify({ start: 1 }, "props") })
+      await settle()
+      rewrite(el, { component: TOGGLE, library: "react", props: stringify({ start: 2 }, "props") })
+      await settle()
+      if (on === "visible") {
+        await directives[0]!()
+        expect(calls).toEqual([])
+        await directives[1]!()
+      }
+      await settle()
+      expect(calls.filter((call) => call.startsWith("update"))).toEqual([])
+      expect(calls.at(-1)).toBe("mount react 2")
+      if (on === "visible") expect(calls).toEqual(["mount react 2"])
+      else expect(calls).toContain("unmount vue")
+      expect(reports.infos).toHaveLength(broken ? 1 : 0)
+      expect(el.hasAttribute("ssr")).toBe(false)
+    })
+})
+
+test("a click on a link inside an island of a fully hydrated page navigates on the client; one with a modifier, another target or outside an island does not", () =>
+  onIslandPage(async () => {
+    const g = globalThis as Record<string, unknown>
+    const saved = g.HTMLAnchorElement
+    let click: ((event: Event) => void) | undefined
+    g.window = { addEventListener: (_type: string, fn: (event: Event) => void) => void (click = fn) }
+    class Anchor {
+      constructor(private readonly attributes: Record<string, string>) {}
+      getAttribute(name: string): string | null {
+        return this.attributes[name] ?? null
+      }
+      hasAttribute(name: string): boolean {
+        return name in this.attributes
+      }
+    }
+    g.HTMLAnchorElement = Anchor
+    const navigated: string[] = []
+    setNavigateTarget({
+      origin: "http://localhost",
+      href: String,
+      navigator: { navigate: async (to: string) => void navigated.push(to) } as never,
+    })
+    try {
+      defineIslands({ app: pageApp({ infos: [] }) }, async () => ({ default: () => {} }))
+      const island = (library: string | null) => ({
+        localName: "hamur-island",
+        hasAttribute: (name: string) => name === "library" && library !== null,
+      })
+      const press = (path: unknown[], init: Partial<MouseEvent> = {}) => {
+        let prevented = false
+        click!({
+          button: 0,
+          defaultPrevented: false,
+          metaKey: false,
+          ctrlKey: false,
+          shiftKey: false,
+          altKey: false,
+          composedPath: () => path,
+          preventDefault: () => void (prevented = true),
+          ...init,
+        } as unknown as Event)
+        return prevented
+      }
+      const link = (href: string, extra: Record<string, string> = {}) => new Anchor({ href, ...extra })
+      expect(press([link("/next"), island("vue")])).toBe(true)
+      expect(press([link("/modified"), island("vue")], { metaKey: true })).toBe(false)
+      expect(press([link("/blank", { target: "_blank" }), island("vue")])).toBe(false)
+      expect(press([link("/outside"), { localName: "main" }])).toBe(false)
+      expect(press([link("/plain"), island(null)])).toBe(false)
+      expect(navigated).toEqual(["http://localhost/next"])
+    } finally {
+      setNavigateTarget(undefined)
+      if (saved === undefined) delete g.HTMLAnchorElement
+      else g.HTMLAnchorElement = saved
+    }
+  }))
+
+test("an element without ssr is mounted under c<n> when its directive calls for it, after its stylesheet link loaded", () =>
+  onIslandPage(async ({ make, settle }) => {
+    const links: Array<{ rel?: string; href?: string; listeners: Map<string, () => void> }> = []
+    const { entry, calls } = recordingEntry()
+    const directives: Array<() => Promise<void>> = []
+    serveGraph({
+      keys: ["islands/vue/Counter"],
+      imports: [[]],
+      dynamic: {},
+      files: ["0123456789abcdef"],
+      styles: ["fedcba9876543210"],
+      css: { "islands/vue/Counter": 0 },
+    })
+    installPreload("#hamur-chunk/graph", false, async () => ({}))
+    islandDocument({})
+    const doc = globalThis.document as unknown as Record<string, unknown>
+    doc.createElement = () => {
+      const listeners = new Map<string, () => void>()
+      return { listeners, addEventListener: (type: string, fn: () => void) => void listeners.set(type, fn) }
+    }
+    doc.head = { append: (link: (typeof links)[number]) => void links.push(link) }
+    doc.querySelectorAll = () => links.map((link) => ({ getAttribute: () => link.href }))
+    defineIslands({ app: pageApp({ infos: [] }) }, async (specifier) => {
+      if (specifier.includes("island-libraries/")) return entry as never
+      if (specifier.includes("island-directives/"))
+        return { default: (load: () => Promise<void>) => void directives.push(load) }
+      return { default: () => {} }
+    })
+    const el = make({ ...made({ start: 1 }), on: "visible" }, [])
+    await settle()
+    expect(el.getAttribute("uid")).toBe("c0")
+    expect(calls).toEqual([])
+    void directives[0]!()
+    for (let left = 400; left > 0 && links.length === 0; left--) await settle()
+    expect(links.map((link) => [link.rel, link.href])).toEqual([["stylesheet", "/_hamur/fedcba9876543210.css"]])
+    await settle()
+    expect(calls).toEqual([])
+    links[0]!.listeners.get("load")!()
+    await settle()
+    expect(calls).toEqual(["mount c0"])
+    const second = make({ ...made({ start: 2 }), on: "load" }, [])
+    await settle()
+    expect(second.getAttribute("uid")).toBe("c1")
+    expect(calls).toEqual(["mount c0", "mount c1"])
+    expect(links).toHaveLength(1)
   }))
 
 /** Sets the page's payload to `payload` and its import map to name the chunk graph `/_hamur/g.json`. */
