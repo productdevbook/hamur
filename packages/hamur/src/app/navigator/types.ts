@@ -9,7 +9,6 @@ import type {
   RouterErrorHandler,
 } from "../router-api.ts"
 import type { PrefetchOptions, PrefetchResult } from "../prefetch.ts"
-import type { HandlerReference } from "../async-data.ts"
 import type {
   AfterNavigateHook,
   BeforeNavigateHook,
@@ -143,14 +142,19 @@ export interface Navigator {
   /** `fn` as the leave or update guard of the route record `entry` (the leaf page on screen without one); returns its remover. */
   routeGuard(kind: RouteGuardKind, entry: string | undefined, fn: NavigationGuard): () => void
   /**
-   * re-reads the page: the `load` files, committed with no scroll and no history entry, then every live async-data
-   * entry. A call while a navigation runs refreshes the entries once it settled; on the error page it does nothing.
+   * re-reads the page: the `load` files and the `reads` on screen, committed with no scroll and no history entry, then
+   * every live async-data entry. A call while a navigation runs refreshes the entries once it settled; on the error page it does nothing.
    */
   refresh(): Promise<void>
   /** re-runs the `load` files with that dependency and refreshes those async-data entries. */
   refresh(key: string | readonly string[]): Promise<void>
-  /** Refreshes the entry of `fn` and `input`; every input of `fn` with no `input`. */
-  refresh(fn: HandlerReference, input?: unknown): Promise<void>
+  /**
+   * Runs the reads on screen and the async-data entries of `fn` and `input` again; every input of `fn` with no `input`. A value of
+   * them that is kept and not on screen is dropped. A function of `app/` matches nothing, as it does not run as a read.
+   */
+  refresh(fn: (...args: any[]) => unknown, input?: unknown): Promise<void>
+  /** `refresh(fn)` of each. */
+  refresh(fns: ReadonlyArray<(...args: any[]) => unknown>): Promise<void>
   /** The query string of `next` without the keys whose removal validates to the same search, by the `search` schemas of the page on screen; a schema that answers with a promise leaves it untrimmed. */
   searchQuery(next: Record<string, unknown>): string
   /** `searchQuery` that also waits for an asynchronous schema. */

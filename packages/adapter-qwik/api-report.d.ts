@@ -261,7 +261,10 @@ declare module "@hamur/adapter-qwik" {
   export { ReadInput } from "hamur/app"
   export { ReadSource } from "hamur/app"
   export { Reads } from "hamur/app"
-  type RefreshCall = (target?: string | readonly string[] | HandlerReference, input?: unknown) => Promise<void>
+  type RefreshCall = (
+    target?: string | readonly string[] | ((...args: any[]) => unknown) | ReadonlyArray<(...args: any[]) => unknown>,
+    input?: unknown,
+  ) => Promise<void>
   export const RouteAnnouncer: import("@qwik.dev/core/public.js").Component<RouteAnnouncerProps>
   export interface RouteAnnouncerProps {
     politeness?: RouteAnnouncerPoliteness

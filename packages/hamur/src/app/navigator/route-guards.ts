@@ -1,4 +1,5 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
+import { deciding } from "../deciding.ts"
 import type { RouteLocation } from "../location.ts"
 import type { RouteGuardKind } from "../navigation.ts"
 import type { Attempt, HookChain } from "./index.ts"
@@ -42,7 +43,7 @@ export function createRouteGuards(context: RouteGuardsState) {
     ] as const) {
       for (const entry of list) {
         for (const guard of routeGuards.filter((guard) => guard.kind === kind && guard.entry === entry.name)) {
-          const answer = await guard.fn(to, record.from)
+          const answer = await deciding(() => guard.fn(to, record.from))
           if (stale() || answer === false) return false
           if (typeof answer === "string" || isLocation(answer)) return redirectTo(answer)
         }

@@ -33663,7 +33663,8 @@ declare module "hamur/adapter" {
     routeGuard(kind: RouteGuardKind, entry: string | undefined, fn: NavigationGuard): () => void
     refresh(): Promise<void>
     refresh(key: string | readonly string[]): Promise<void>
-    refresh(fn: HandlerReference, input?: unknown): Promise<void>
+    refresh(fn: (...args: any[]) => unknown, input?: unknown): Promise<void>
+    refresh(fns: ReadonlyArray<(...args: any[]) => unknown>): Promise<void>
     searchQuery(next: Record<string, unknown>): string
     searchQueryAsync(next: Record<string, unknown>): Promise<string>
     navigationId(): number
@@ -36627,9 +36628,6 @@ declare module "hamur/adapter/dev" {
   interface HamurRuntimeEnv {}
   interface HamurSearch {}
   interface HamurSearchInput {}
-  type HandlerReference = ((...args: any[]) => unknown) & {
-    readonly id: string
-  }
   interface Head {
     push(input: HeadInput, options?: HeadPushOptions): HeadEntry
     render(): HeadRender
@@ -36954,7 +36952,8 @@ declare module "hamur/adapter/dev" {
     routeGuard(kind: RouteGuardKind, entry: string | undefined, fn: NavigationGuard): () => void
     refresh(): Promise<void>
     refresh(key: string | readonly string[]): Promise<void>
-    refresh(fn: HandlerReference, input?: unknown): Promise<void>
+    refresh(fn: (...args: any[]) => unknown, input?: unknown): Promise<void>
+    refresh(fns: ReadonlyArray<(...args: any[]) => unknown>): Promise<void>
     searchQuery(next: Record<string, unknown>): string
     searchQueryAsync(next: Record<string, unknown>): Promise<string>
     navigationId(): number

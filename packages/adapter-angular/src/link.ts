@@ -13,6 +13,7 @@ import {
   input,
   numberAttribute,
   output,
+  untracked,
   type InputSignal,
   type Signal,
 } from "@angular/core"
@@ -179,10 +180,18 @@ export class Link<T extends string = string> {
   })
 
   constructor() {
-    effect(() => {
-      const state = this.state()
-      setLinkState(this.element, state, (navigation) => this.beforeNavigate.emit(navigation))
-    })
+    const { beforeNavigate } = this
+    const subscribe = beforeNavigate.subscribe.bind(beforeNavigate)
+    let listened = false
+    const write = () =>
+      setLinkState(this.element, this.state(), listened ? (navigation) => beforeNavigate.emit(navigation) : undefined)
+    // An output does not tell whether it has a listener, and a link with a hook of its own fetches nothing ahead.
+    beforeNavigate.subscribe = (listener) => {
+      listened = true
+      untracked(write)
+      return subscribe(listener)
+    }
+    effect(write)
     inject(DestroyRef).onDestroy(() => setLinkState(this.element, undefined))
   }
 

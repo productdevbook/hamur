@@ -44,6 +44,20 @@ export function dropPrimedReads(): void {
 
 export const hasPrimedReads = (): boolean => primed.size > 0
 
+let pastCaches = 0
+
+/** Runs the start of the calls of a refresh: a stub called inside it asks the server, also while an answer in the browser's HTTP cache is young. */
+export function pastCache<T>(start: () => T): T {
+  pastCaches++
+  try {
+    return start()
+  } finally {
+    pastCaches--
+  }
+}
+
+export const isPastCache = (): boolean => pastCaches > 0
+
 let functionPage: FunctionPage | undefined
 
 /** Set by the navigator while it runs; `undefined` where nothing navigates (the server, a script-free page). */

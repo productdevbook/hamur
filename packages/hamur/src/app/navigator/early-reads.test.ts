@@ -3,14 +3,17 @@ import type { ClientContext } from "../../adapter/types.ts"
 import type { KnownMeta, ReadRecord, ReadWait } from "../../shared/page-reads.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { emptyClientPaths } from "../client-paths.ts"
+import { asyncDataKey } from "../async-data.ts"
 import { getCacheDropper, setBuildId } from "../data.ts"
+import { primedEpoch, primeReads } from "../function-page.ts"
 import { param, read, searchParam, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import { setSearchCodec } from "../search-codec.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
-import type { Navigator, NavigatorOptions } from "./index.ts"
+import { functionPageOf, type Navigator, type NavigatorOptions } from "./index.ts"
 import { addRouteMiddleware } from "../middleware.ts"
+import type { LoaderContext } from "../loader.ts"
 import { install, jsonResponse, makeNavigator, page, root, testApp, uninstall, until } from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
@@ -65,7 +68,9 @@ function site({
 } = {}) {
   const log: string[] = []
   const signals: Record<string, AbortSignal> = {}
+  const caches: Array<RequestCache | undefined> = []
   const answers: Record<string, (input: { id?: string } | undefined) => unknown> = {}
+  const statuses: Record<string, number> = {}
   const held = new Map(names.map((name) => [name, Promise.withResolvers<void>()]))
   const chunk = (name: string, module: object) => async () => {
     if (!log.includes(`chunk ${name}`)) log.push(`chunk ${name}`)
@@ -85,6 +90,7 @@ function site({
     const name = [`read ${id}`, ...Object.values(given ?? {}).filter((part) => part !== undefined)].join(" ")
     log.push(name)
     signals[name] = init!.signal!
+    caches.push(init!.cache)
     const left = new Promise<never>((_, reject) =>
       init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true }),
     )
@@ -92,7 +98,7 @@ function site({
       Promise.resolve(answers[id] ? answers[id](given ?? undefined) : name.slice(5)),
       left,
     ])
-    return new Response(stringify({ value }), { headers: { "x-hamur-fn": "value" } })
+    return new Response(stringify({ value }), { status: statuses[id] ?? 200, headers: { "x-hamur-fn": "value" } })
   }) as unknown as typeof fetch
   const routeOf = (name: string, path: string, { reads, records }: typeof POST, extra: Extra = {}): LazyRoute => ({
     ...page(name, path),
@@ -128,7 +134,9 @@ function site({
     navigator,
     log,
     signals,
+    caches,
     answers,
+    statuses,
     paints,
     chunk,
     routeOf,
@@ -640,6 +648,476 @@ describe("the levels around a page", () => {
   })
 })
 
+describe("a prefetch", () => {
+  test("sends the read beside the chunk, and once it ended the click sends nothing", async () => {
+    const { navigator, log, clicked, release, shown, paints } = site()
+    const hover = navigator.prefetch("/posts/2")
+    await clicked()
+    expect(log.toSorted()).toEqual(["chunk posts", "read post 2"])
+    release()
+    expect(await hover).toEqual({ type: "loaded", data: {} })
+    expect(paints).toEqual([])
+    await navigator.navigate("/posts/2")
+    expect(log).toHaveLength(2)
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test("sends the reads that wait for the page's code once that is there", async () => {
+    const { navigator, reads, clicked, release, shown } = site({ source: LIST, post: { waits: ["search"] } })
+    const hover = navigator.prefetch("/posts/2?page=3")
+    await clicked()
+    expect(reads()).toEqual(["read post 2"])
+    release()
+    await hover
+    expect(reads()).toEqual(["read post 2", "read list 3"])
+    await navigator.navigate("/posts/2?page=3")
+    expect(reads()).toHaveLength(2)
+    expect(shown()).toEqual({ posts: { post: "post 2", list: "list 3" } })
+  })
+
+  test("of the chunks alone sends no read", async () => {
+    const { navigator, reads, release } = site()
+    release()
+    expect(await navigator.prefetch("/posts/2", { data: false })).toEqual({ type: "chunks" })
+    expect(reads()).toEqual([])
+  })
+
+  test("still on its way is what the click waits for", async () => {
+    const { navigator, answers, reads, release, clicked, shown } = site()
+    const answer = Promise.withResolvers<string>()
+    answers.post = () => answer.promise
+    release()
+    void navigator.prefetch("/posts/2")
+    await clicked()
+    const done = navigator.navigate("/posts/2")
+    await Bun.sleep(10)
+    answer.resolve("shared")
+    await done
+    expect(reads()).toEqual(["read post 2"])
+    expect(shown()).toEqual({ posts: { post: "shared" } })
+  })
+
+  test.each<[what: string, set: Parameters<typeof site>[0], act: (made: Navigator) => unknown]>([
+    ["middleware of the page", { post: { waits: ["middleware"] } }, () => {}],
+    ["a guard", {}, (made) => made.beforeEach(() => {})],
+  ])("sends no read where %s runs at the click", async (_, set, act) => {
+    const { navigator, reads, release, shown } = site(set)
+    act(navigator)
+    release()
+    expect(await navigator.prefetch("/posts/2")).toEqual({ type: "chunks" })
+    expect(reads()).toEqual([])
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual(["read post 2"])
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test.each(["stays", "removes itself"])(
+    "is not shown after a guard registered since, which %s, switched the tenant",
+    async (guard) => {
+      const { navigator, answers, reads, release, shown } = site()
+      let tenant = "old"
+      answers.post = () => tenant
+      release()
+      await navigator.prefetch("/posts/2")
+      const remove = navigator.beforeEach(async () => {
+        if (guard === "removes itself") remove()
+        await fetch("/switch-tenant")
+        tenant = "new"
+      })
+      await navigator.navigate("/posts/2")
+      expect(reads()).toEqual(["read post 2", "read post 2"])
+      expect(shown()).toEqual({ posts: { post: "new" } })
+    },
+  )
+
+  test("is not shown after the middleware of another page switched the tenant and kept the page", async () => {
+    let tenant = "old"
+    const switches = async () => {
+      await fetch("/switch-tenant")
+      tenant = "new"
+      return false
+    }
+    const closed: LazyRoute = {
+      ...page("closed", "/closed"),
+      component: async () => ({ default: "closed", meta: { middleware: switches } }) as never,
+      waits: ["middleware"],
+    }
+    const { navigator, answers, release, shown } = site({ routes: [closed] })
+    answers.post = () => tenant
+    release()
+    await navigator.prefetch("/posts/2")
+    await navigator.navigate("/closed")
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  /** Two pages whose middleware is `run`: /here, which has a load and no reads, and /closed. */
+  const running = (run: () => unknown): LazyRoute[] =>
+    ["here", "closed"].map((name) => ({
+      ...page(name, `/${name}`, name === "here"),
+      component: async () => ({ default: name, meta: { middleware: async () => run() } }) as never,
+      waits: ["middleware"],
+      ...(name === "here"
+        ? {
+            sharedLoader: async () => ({
+              load: ({ depends }: LoaderContext) => {
+                depends("user")
+                return {}
+              },
+            }),
+          }
+        : {}),
+    }))
+
+  test("is not shown after a refresh of a key ran middleware that switched the tenant", async () => {
+    let tenant = "old"
+    let switches = false
+    const { navigator, answers, release, shown } = site({
+      routes: running(async () => {
+        if (!switches) return
+        await fetch("/switch-tenant")
+        tenant = "new"
+      }),
+    })
+    answers.post = () => tenant
+    release()
+    await navigator.navigate("/here")
+    await navigator.prefetch("/posts/2")
+    switches = true
+    await navigator.refresh("user")
+    expect(tenant).toBe("new")
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  test.each<[what: string, answer: false | undefined]>([
+    ["goes on", undefined],
+    ["keeps the page", false],
+  ])("is not shown when it was sent while a refresh ran middleware that %s", async (_, answer) => {
+    let tenant = "old"
+    let started = false
+    const gate = Promise.withResolvers<void>()
+    let switches = false
+    const { navigator, answers, release, shown } = site({
+      routes: running(async () => {
+        if (!switches) return undefined
+        started = true
+        await gate.promise
+        tenant = "new"
+        return answer
+      }),
+    })
+    answers.post = () => tenant
+    release()
+    await navigator.navigate("/here")
+    switches = true
+    const refreshed = navigator.refresh()
+    await until(() => started)
+    await navigator.prefetch("/posts/2")
+    gate.resolve()
+    await refreshed
+    switches = false
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  test.each<[what: string, to: string, options: object]>([
+    ["a hash", "/#part", {}],
+    ["a shallow navigation", "/?tab=1", { shallow: true }],
+    ["a document it cancels", "/about", { document: true }],
+  ])("is not shown after the hook of a link to %s switched the tenant", async (_, to, options) => {
+    const { navigator, answers, release, shown, paints } = site()
+    let tenant = "old"
+    answers.post = () => tenant
+    release()
+    await navigator.prefetch("/posts/2")
+    const linkBefore = async (nav: { cancel(): void }) => {
+      if ("document" in options) nav.cancel()
+      await fetch("/switch-tenant")
+      tenant = "new"
+    }
+    await navigator.navigate(to, { ...options, linkBefore } as never)
+    await until(() => tenant === "new")
+    expect(paints.some(({ route }) => route.path !== "/")).toBe(false)
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  test.each(["after it was left", "while it still runs"])(
+    "is not shown to a click when middleware of a page that was left ends its switch of the tenant %s",
+    async (when) => {
+      let tenant = "old"
+      let started = false
+      const gate = Promise.withResolvers<void>()
+      const { navigator, answers, release, shown } = site({
+        routes: running(async () => {
+          started = true
+          await gate.promise
+        }),
+      })
+      answers.post = () => tenant
+      release()
+      const left = navigator.navigate("/closed")
+      await until(() => started)
+      await navigator.navigate("/about")
+      await navigator.prefetch("/posts/2")
+      tenant = "new"
+      if (when === "after it was left") {
+        gate.resolve()
+        await Bun.sleep(1)
+      }
+      await navigator.navigate("/posts/2")
+      expect(shown()).toEqual({ posts: { post: "new" } })
+      gate.resolve()
+      await left
+    },
+  )
+
+  test("is not shown after meta.validate of a page that was left switched the tenant", async () => {
+    let tenant = "old"
+    let started = false
+    const gate = Promise.withResolvers<void>()
+    const checked: LazyRoute = {
+      ...page("checked", "/checked"),
+      component: async () =>
+        ({
+          default: "checked",
+          meta: {
+            validate: async () => {
+              started = true
+              await gate.promise
+              tenant = "new"
+              return true
+            },
+          },
+        }) as never,
+      waits: ["validate"],
+    }
+    const { navigator, answers, release, shown } = site({ routes: [checked] })
+    answers.post = () => tenant
+    release()
+    const left = navigator.navigate("/checked")
+    await until(() => started)
+    await navigator.navigate("/about")
+    await navigator.prefetch("/posts/2")
+    gate.resolve()
+    await left
+    await until(() => tenant === "new")
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  const switching: Array<[from: string, by: "middleware" | "validate"]> = [
+    ["a hover", "middleware"],
+    ["a hover", "validate"],
+    ["a refresh of the page on screen", "middleware"],
+    ["a refresh of the page on screen", "validate"],
+  ]
+  test.each(switching)("%s still on its way is not joined by a page whose %s switched the tenant", async (from, by) => {
+    let tenant = "old"
+    const switches = async () => {
+      await fetch("/switch-tenant")
+      tenant = "new"
+      return by === "validate" ? true : undefined
+    }
+    const guarded: LazyRoute = {
+      ...page("guarded", "/guarded/:id"),
+      component: async () => ({ default: "guarded", reads: POST.reads, meta: { [by]: switches } }) as never,
+      reads: POST.records,
+      waits: [by],
+    }
+    const { navigator, answers, reads, release, shown } = site({ routes: [guarded] })
+    release()
+    const refreshes = from !== "a hover"
+    if (refreshes) await navigator.navigate("/posts/2")
+    const before = reads().length
+    const slow = Promise.withResolvers<string>()
+    answers.post = () => (tenant === "old" ? slow.promise : tenant)
+    const sent = refreshes ? navigator.refresh(Object.assign(() => {}, { id: "post" })) : navigator.prefetch("/posts/2")
+    await until(() => reads().length > before)
+    const opened = navigator.navigate("/guarded/2")
+    await until(() => tenant === "new")
+    await Bun.sleep(10)
+    slow.resolve("old")
+    await opened
+    await sent
+    expect(shown()).toEqual({ guarded: { post: "new" } })
+    await navigator.navigate("/about")
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  test("from a resumed page sends no read, and the click sends each once", async () => {
+    const { navigator, reads, release, shown } = site({ options: { resumed: true } })
+    release()
+    expect(await navigator.prefetch("/posts/2")).toEqual({ type: "chunks" })
+    expect(reads()).toEqual([])
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual(["read post 2"])
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test.each<[what: string, act: (made: Navigator) => unknown]>([
+    ["a drop of the data", () => getCacheDropper()!()],
+    ["another page showed", (made) => made.navigate("/about")],
+    ["a refresh of its handler", (made) => made.refresh(Object.assign(() => {}, { id: "post" }))],
+  ])("is read again after %s", async (_, act) => {
+    const { navigator, reads, release } = site()
+    release()
+    await navigator.prefetch("/posts/2")
+    await act(navigator)
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual(["read post 2", "read post 2"])
+  })
+
+  test("keeps a redirect of a read as its result, and the click follows it", async () => {
+    const away = Object.assign(
+      async () => {
+        throw redirect("/about")
+      },
+      { id: "away" },
+    )
+    const { navigator, paints, release } = site({
+      source: reading({ away: read(away) }, { away: { h: "away", code: true } }),
+    })
+    release()
+    expect(await navigator.prefetch("/posts/2")).toEqual({ type: "redirect", location: "/about" })
+    expect([paints.length, location.href]).toEqual([0, "http://localhost/"])
+    await navigator.navigate("/posts/2")
+    expect(paints.at(-1)!.route.path).toBe("/about")
+  })
+
+  test.each(["before", "after"])("that fails %s the click shows nothing, and the click asks again", async (when) => {
+    const { navigator, answers, reads, clicked, release, shown, paints } = site({ options: { errorPage: "E" } })
+    const first = Promise.withResolvers<string>()
+    first.promise.catch(() => {})
+    let asked = 0
+    answers.post = () => (++asked === 1 ? first.promise : "again")
+    release()
+    const hover = navigator.prefetch("/posts/2")
+    await clicked()
+    if (when === "before") {
+      first.reject(new TypeError("offline"))
+      expect(await hover).toMatchObject({ type: "error" })
+    }
+    const done = navigator.navigate("/posts/2")
+    await Bun.sleep(10)
+    first.reject(new TypeError("offline"))
+    await done
+    expect(reads()).toEqual(["read post 2", "read post 2"])
+    expect(shown()).toEqual({ posts: { post: "again" } })
+    expect(paints.some(({ payload }) => payload.error !== undefined)).toBe(false)
+  })
+
+  test("is not aborted by a click that leaves for another link", async () => {
+    const { navigator, answers, signals, reads, clicked, release, shown } = site()
+    const answer = Promise.withResolvers<string>()
+    answers.post = (input) => (input?.id === "2" ? answer.promise : new Promise(() => {}))
+    void navigator.prefetch("/posts/2")
+    await clicked()
+    const left = navigator.navigate("/posts/2")
+    const other = navigator.navigate("/posts/3")
+    await until(() => reads().length === 2)
+    expect(signals["read post 2"]!.aborted).toBe(false)
+    const done = navigator.navigate("/posts/2")
+    expect(signals["read post 3"]!.aborted).toBe(true)
+    release()
+    answer.resolve("shared")
+    await Promise.all([left, other, done])
+    expect(reads()).toEqual(["read post 2", "read post 3"])
+    expect(shown()).toEqual({ posts: { post: "shared" } })
+  })
+})
+
+describe("a refresh", () => {
+  test("asks past the browser's HTTP cache, which a click does not", async () => {
+    const { navigator, caches, release } = site()
+    release()
+    await navigator.navigate("/posts/2")
+    await navigator.refresh()
+    await navigator.refresh(Object.assign(() => {}, { id: "post" }))
+    expect(caches).toEqual([undefined, "no-cache", "no-cache"])
+  })
+
+  test("a page that opens after a drop asks past the cache once, for what it asked before and for what it did not", async () => {
+    const { navigator, caches, release } = site({ options: { data: { staleReload: "blocking" } } })
+    release()
+    await navigator.navigate("/posts/2")
+    getCacheDropper()!()
+    for (const path of ["/about", "/posts/2", "/about", "/posts/2", "/posts/3"]) await navigator.navigate(path)
+    expect(caches).toEqual([undefined, "no-cache", undefined, "no-cache"])
+  })
+
+  test("a drop before the first navigation counts", async () => {
+    const { navigator, caches, release } = site()
+    release()
+    getCacheDropper()!()
+    await navigator.navigate("/posts/2")
+    expect(caches).toEqual(["no-cache"])
+  })
+
+  test("a read sent again for a drop while its page waited goes past the cache", async () => {
+    const { navigator, caches, clicked, release } = site()
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    getCacheDropper()!()
+    release()
+    await done
+    expect(caches).toEqual([undefined, "no-cache"])
+  })
+
+  test("a navigation with refreshAll, and the redirect of a handler, ask past the cache", async () => {
+    const { navigator, caches, clicked, release } = site()
+    const done = navigator.navigate("/posts/2", { refreshAll: true })
+    await clicked()
+    release()
+    await done
+    await navigator.navigate("/about")
+    await functionPageOf(navigator)!.openRedirect!("/posts/2", {})
+    expect(caches).toEqual(["no-cache", "no-cache"])
+  })
+
+  test("of a handler gives the page the status of its new answer", async () => {
+    const { navigator, statuses, paints, release } = site()
+    const post = Object.assign(() => {}, { id: "post" })
+    const status = () => paints.at(-1)!.payload.status
+    release()
+    await navigator.navigate("/posts/2")
+    expect(status()).toBeUndefined()
+    statuses.post = 202
+    await navigator.refresh(post)
+    expect(status()).toBe(202)
+    statuses.post = 200
+    await navigator.refresh(post)
+    expect(status()).toBeUndefined()
+  })
+
+  test("of a handler keeps the status another read gave the page", async () => {
+    const { navigator, statuses, paints, release } = site({ source: LIST })
+    release()
+    statuses.list = 203
+    await navigator.navigate("/posts/2")
+    await navigator.refresh(Object.assign(() => {}, { id: "post" }))
+    expect(paints.at(-1)!.payload.status).toBe(203)
+  })
+
+  test("takes the value a handler primed with no request, unless the data was dropped since", async () => {
+    const { navigator, reads, release, shown } = site()
+    release()
+    await navigator.navigate("/posts/2")
+    const prime = () => primeReads([[asyncDataKey({ id: "post" }, { id: "2" }), "primed"]], primedEpoch())
+    prime()
+    await navigator.refresh()
+    expect(reads()).toHaveLength(1)
+    expect(shown()).toEqual({ posts: { post: "primed" } })
+    prime()
+    getCacheDropper()!()
+    await navigator.refresh()
+    expect(reads()).toHaveLength(2)
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+})
+
 describe("a navigation that does not show its page", () => {
   test("aborts what it sent when a newer one replaces it, and keeps none of it", async () => {
     const { navigator, signals, reads, clicked, release, shown, answers } = site()
@@ -702,5 +1180,56 @@ describe("a navigation that does not show its page", () => {
     await done
     expect(reads()).toHaveLength(2)
     expect(shown()).toEqual({ posts: { post: "after" } })
+  })
+})
+
+describe("a thenable that runs its query at then", () => {
+  const lazy = (answer: unknown) => {
+    const query = { runs: 0 }
+    Object.defineProperty(query, "then", {
+      value(done: (answer: unknown) => void) {
+        query.runs++
+        done(answer)
+      },
+    })
+    return query
+  }
+
+  test.each<[what: string, answer: unknown, set: (made: Navigator, given: () => never) => unknown]>([
+    ["a guard", undefined, (made, given) => made.beforeEach(given)],
+    ["a blocker", false, (made, given) => made.block(given)],
+  ])("runs once from %s", async (_, answer, set) => {
+    const { navigator, paints } = site()
+    const query = lazy(answer)
+    set(navigator, () => query as never)
+    await navigator.navigate("/about")
+    expect(paints.at(-1)!.route.path).toBe("/about")
+    expect(query.runs).toBe(1)
+  })
+
+  test("runs once from the middleware and once from the meta.validate of a page", async () => {
+    const queries = [lazy(undefined), lazy(true)]
+    const asking: LazyRoute = {
+      ...page("asking", "/asking"),
+      component: async () =>
+        ({
+          default: "asking",
+          meta: { middleware: () => queries[0], validate: () => queries[1] },
+        }) as never,
+      waits: ["middleware", "validate"],
+    }
+    const { navigator, paints } = site({ routes: [asking] })
+    await navigator.navigate("/asking")
+    expect(paints.at(-1)!.route.path).toBe("/asking")
+    expect(queries.map(({ runs }) => runs)).toEqual([1, 1])
+  })
+
+  test("is left alone from a hook before a navigation, which nothing waits for", async () => {
+    const { navigator, paints } = site()
+    const query = lazy(undefined)
+    navigator.onBeforeNavigate(() => query as never)
+    await navigator.navigate("/about")
+    expect(paints.at(-1)!.route.path).toBe("/about")
+    expect(query.runs).toBe(0)
   })
 })

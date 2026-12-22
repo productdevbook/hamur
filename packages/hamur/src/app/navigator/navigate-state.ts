@@ -81,6 +81,7 @@ export interface NavigateState extends BaseFunctions {
   readonly focusMode: "heading" | "root" | "none"
   readonly rewrittenEntries: Set<string>
   readonly guards: Array<{ fn: NavigationGuard }>
+  readonly deciding: NavigatorHost["deciding"]
   readonly marks: Map<string, number>
   readonly matchPage: PageProbe
   readonly dataCache: DataCache

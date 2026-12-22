@@ -298,6 +298,20 @@ test("ctx.app and ctx.event let a middleware read the request cookie on the serv
   expect(seen).toEqual(["abc", "yes"])
 })
 
+test("a thenable a middleware returns runs its query once on the server, and its answer counts", async () => {
+  const event = createEvent(new Request("http://localhost/"))
+  let queries = 0
+  const query = Object.defineProperty({}, "then", {
+    value(done: (answer: unknown) => void) {
+      queries++
+      done(false)
+    },
+  })
+  const m = record("m", () => query as never)
+  expect(await runMiddleware([m], [], to, undefined, context(createServerCookieJar(event), event))).toBe(false)
+  expect(queries).toBe(1)
+})
+
 test("on the client ctx.app reads document.cookie and ctx.event is undefined", async () => {
   const doc = { cookie: "session=def" }
   let seen: unknown[] = []

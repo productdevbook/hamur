@@ -7,6 +7,7 @@ import { cacheDrops, getCacheDropper, setBuildId } from "../data.ts"
 import { createError } from "../error.ts"
 import { param, read, searchParam, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
+import { statusNote } from "../reads.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import {
@@ -253,7 +254,7 @@ describe("what a navigation sends", () => {
 
   test("one request for the reads of one handler and input", async () => {
     const { navigator, ids, last } = site()
-    await navigator.refresh()
+    getCacheDropper()!()
     await navigator.navigate("/twice")
     expect(ids().toSorted()).toEqual(["team", "who"])
     expect(last().payload.reads).toEqual({
@@ -478,16 +479,196 @@ describe("what a navigation sends", () => {
   })
 })
 
-test("a refresh and a shallow navigation, which stay on the page, keep its reads, and the next navigation reads all", async () => {
+test("a shallow navigation keeps the reads also after a drop of the data, and the next navigation reads all", async () => {
   const { navigator, calls, ids, given, last } = site()
-  await navigator.refresh()
-  expect(given()).toEqual(SERVED)
+  getCacheDropper()!()
   await navigator.navigate("/posts/1?tab=a", { shallow: true })
   expect(last().route.query).toEqual({ tab: "a" })
   expect(given()).toEqual(SERVED)
   expect(calls).toEqual([])
   await navigator.navigate("/posts/2")
   expect(ids().toSorted()).toEqual(["list", "post", "team", "who"])
+})
+
+describe("a refresh", () => {
+  const RENEWED = [{ team: "team" }, { post: "post 1", list: "list" }, { who: "who" }]
+  const named = (id: string) => Object.assign(() => {}, { id })
+
+  test("runs every read on screen, and the next page takes what it gave", async () => {
+    const { navigator, ids, given } = site()
+    await navigator.refresh()
+    expect(ids().toSorted()).toEqual(["list", "post", "team", "who"])
+    expect(given()).toEqual(RENEWED)
+    await navigator.navigate("/posts/2")
+    expect(ids().slice(4)).toEqual(["post"])
+  })
+
+  test("leaves the reads of a page whose shouldRefresh keeps them", async () => {
+    const { navigator, ids, given } = site({ module: { shouldRefresh: () => false } })
+    await navigator.refresh()
+    expect(ids().toSorted()).toEqual(["team", "who"])
+    expect(given()).toEqual([RENEWED[0], SERVED[1], RENEWED[2]])
+  })
+
+  test.each<[what: string, target: (navigator: Navigator) => Promise<void>, ran: string[]]>([
+    ["a handler", (made) => made.refresh(named("post")), ["post"]],
+    ["a handler and its input", (made) => made.refresh(named("post"), { id: "1" }), ["post"]],
+    ["a handler and another input", (made) => made.refresh(named("post"), { id: "7" }), []],
+    ["a list of handlers", (made) => made.refresh([named("post"), named("who")]), ["post", "who"]],
+    ["a function of the app", (made) => made.refresh(() => {}), []],
+  ])("of %s runs its reads alone", async (_, target, ran) => {
+    const { navigator, ids, paints } = site()
+    await target(navigator)
+    expect(ids().toSorted()).toEqual(ran)
+    expect(paints).toHaveLength(ran.length ? 1 : 0)
+  })
+
+  test("of a handler drops its values that are not on screen", async () => {
+    const { navigator, ids } = site({ meta: { staleTime: 60_000 }, ...FRESH })
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/about")
+    await navigator.refresh(named("post"))
+    expect(ids()).toEqual(["post"])
+    await navigator.navigate("/posts/2")
+    expect(ids()).toEqual(["post", "post"])
+  })
+
+  test("of a handler while a navigation reads it: the answer of before is not shown", async () => {
+    const { navigator, answers, ids, given, paints } = site()
+    const held = Promise.withResolvers<string>()
+    answers.post = () => held.promise
+    const navigation = navigator.navigate("/posts/2")
+    await until(() => ids().includes("post"))
+    void navigator.refresh(named("post"))
+    answers.post = () => "after"
+    held.resolve("before")
+    await navigation
+    expect((given()[1] as { post: string }).post).toBe("after")
+    expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
+  })
+
+  test("of two handlers at once shows both", async () => {
+    const { navigator, given } = site()
+    await Promise.all([navigator.refresh(named("post")), navigator.refresh(named("who"))])
+    expect(given()).toEqual([SERVED[0], { post: "post 1", list: "first" }, { who: "who" }])
+  })
+
+  test("keeps the status of the page's load whatever status a read of a slot has", async () => {
+    const { navigator, answers, given, last } = site({ payload: { status: 404 } })
+    answers.who = (_, signal) => {
+      statusNote(signal)!(202)
+      return "accepted"
+    }
+    await navigator.refresh(named("who"))
+    expect(last().payload.status).toBe(404)
+    await navigator.refresh(named("post"))
+    expect(given()).toEqual([SERVED[0], { post: "post 1", list: "first" }, { who: "accepted" }])
+    expect(last().payload.status).toBe(404)
+  })
+
+  test("of two handlers of one page at once shows both", async () => {
+    const { navigator, given } = site()
+    await Promise.all([navigator.refresh(named("post")), navigator.refresh(named("list"))])
+    expect(given()).toEqual([SERVED[0], { post: "post 1", list: "list" }, SERVED[2]])
+  })
+
+  test("of a handler that ends after a login never paints what the page showed when it started", async () => {
+    const { navigator, answers, ids, given, paints, back } = site({ meta: { staleTime: 60_000 } })
+    const first = history.state
+    let account = "first account"
+    for (const id of ["post", "list", "who", "team"]) answers[id] = () => `${id} of the ${account}`
+    await navigator.refresh()
+    const slow = Promise.withResolvers<string>()
+    answers.post = () => slow.promise
+    const asked = ids().length
+    const behind = navigator.refresh(named("post"))
+    await until(() => ids().length > asked)
+    account = "second account"
+    answers.post = () => `post of the ${account}`
+    const from = paints.length
+    getCacheDropper()!()
+    await navigator.refresh()
+    slow.resolve("post of the first account")
+    await behind
+    const second = [
+      { team: "team of the second account" },
+      { post: "post of the second account", list: "list of the second account" },
+      { who: "who of the second account" },
+    ]
+    expect(given()).toEqual(second)
+    await navigator.navigate("/about")
+    await back(first)
+    expect(given()).toEqual(second)
+    expect(JSON.stringify(paints.slice(from).map(({ payload }) => payload.reads))).not.toContain("first account")
+  })
+
+  test.each(["gives a value", "fails"])("of a handler that %s after a save leaves what the save shows", (how) =>
+    quiet(async () => {
+      const { navigator, answers, ids, given, back } = site({ meta: { staleTime: 60_000 } })
+      const first = history.state
+      const slow = Promise.withResolvers<string>()
+      answers.list = () => slow.promise
+      const poll = navigator.refresh(named("list"))
+      await until(() => ids().includes("list"))
+      answers.post = () => "saved"
+      await navigator.refresh(named("post"))
+      if (how === "fails") slow.reject(createError({ status: 503 }))
+      else slow.resolve("polled")
+      await poll
+      expect(given()[1]).toEqual({ post: "saved", list: how === "fails" ? "first" : "polled" })
+      answers.list = () => "asked again"
+      await navigator.navigate("/about")
+      await back(first)
+      expect(given()[1]).toEqual({ post: "saved", list: how === "fails" ? "asked again" : "polled" })
+    }),
+  )
+
+  test.each(["are there", "are on their way"])(
+    "of a handler while the reads of the app %s: the way back does not restore the value of before",
+    async (when) => {
+      const { navigator, given, back, last } = site(
+        when === "are there" ? {} : { navigator: { features: { reads: undefined } as never } },
+      )
+      const first = history.state
+      const refreshed = navigator.refresh(named("post"))
+      await navigator.navigate("/posts/2")
+      await refreshed
+      expect(last().route.path).toBe("/posts/2")
+      await back(first)
+      expect(given()[1]).toEqual({ post: "post 1", list: "first" })
+    },
+  )
+
+  test.each([createError({ status: 503 }), new TypeError("offline")])(
+    "that fails with %s keeps the value on screen",
+    (error) =>
+      quiet(async () => {
+        const { navigator, answers, given, last } = site()
+        answers.post = () => {
+          throw error
+        }
+        await navigator.refresh()
+        expect(given()).toEqual([RENEWED[0], { post: "one", list: "list" }, RENEWED[2]])
+        expect(last().payload.error).toBeUndefined()
+      }),
+  )
+
+  test("whose read answers 404 shows the error page, and a redirect is followed", () =>
+    quiet(async () => {
+      const { navigator, answers, last } = site()
+      answers.post = () => {
+        throw redirect("/about")
+      }
+      await navigator.refresh()
+      expect(last().route.path).toBe("/about")
+      delete answers.post
+      await navigator.navigate("/posts/1")
+      answers.post = () => {
+        throw createError({ status: 404 })
+      }
+      await navigator.refresh(named("post"))
+      expect(last().payload.error).toMatchObject({ status: 404 })
+    }))
 })
 
 describe("a drop of the cache", () => {

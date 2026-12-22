@@ -556,6 +556,13 @@ For a client navigation the browser calls the handlers itself, and the page show
 - The other hooks of the app and the events of the document do not hold a read back. Code there that signs a visitor in belongs in route middleware.
 - The first page of an app with `ssr: false` starts its reads in the same order.
 
+A hover, a focus, a tap and `router.prefetch(to)` send the reads of the page they lead to in the same order, those that wait for its code once that is there. A click then takes what was sent, finished or on its way, and sends nothing for it:
+
+- A page with route middleware or `meta.validate` gets its code alone, and so does every page while the app has one of the hooks that hold a read back. That code runs at the click and may change who asks, so the click sends the reads itself.
+- What a prefetch holds is used by one page, for 30 seconds or the page's `meta.staleTime` when that is longer. Showing another page and everything that drops the values of the reads end it. So does route middleware, `meta.validate`, a guard, a blocker or a hook before a navigation, each time one starts and each time it ends, also when that navigation changes the hash only, is cancelled or is left for another. While one runs, a hover gets the code alone and a click sends its reads after the page's code, so one that never ends, as middleware that waits for an answer that does not come, turns both off until the next full load.
+- A page Qwik resumed prefetches the code alone before its first navigation: which values it shows is not known until then.
+- A redirect or an error of a prefetched read shows nothing. The click asks again and handles what it gets.
+
 What the page then shows:
 
 - The value of a read is kept by its handler and input. A read whose handler and input are on screen keeps its value and sends nothing, so a layout's data stays while the page below it changes, and `?page=2` calls only the handlers that take `page`. Reads with the same handler and input share one request.
@@ -563,10 +570,13 @@ What the page then shows:
 - A value that left the screen is used again while it is younger than the page's `meta.staleTime`; one that came with the document is as old as its request. An older one shows at once and is read again after the page shows, or is read first with `app.data.staleReload: "blocking"`. It is held for `meta.gcTime` after it left the screen.
 - `shouldRefresh` of a page answers for all its reads.
 - A redirect of a handler is followed, and an error shows the error component or the error page, in the order of the document. A navigation that a newer one replaces aborts its requests and leaves the screen as it was.
-- These drop every value of the reads, as they do [the data of the load files](/api-reference/data-details#the-client-data-cache): `refresh()`, a `useAction` or `Form` that refreshes the page, a `$fetch` that is not a `GET`, a cookie the browser changes, and a handler that writes and answers with a redirect. A request sent before that is sent again, and the page shows no answer of before.
+- These drop every value of the reads, as they do [the data of the load files](/api-reference/data-details#the-client-data-cache): `refresh()` without arguments, a `useAction` or `Form` that refreshes the page, a `$fetch` that is not a `GET`, a cookie the browser changes, and a handler that writes and answers with a redirect. A request sent before that is sent again, and the page shows no answer of before.
 - A handler your code calls that writes and returns a value drops nothing. After a login or a logout made that way, `await router.refresh()`: without it the next pages may show values of the visitor before.
-- `refresh()` and a shallow navigation leave the values on screen as they are; the next navigation reads them again.
-- An older value stays on screen when reading it again fails on the network or with a 5xx, and the error is reported. Any other answer, such as a 401, a 404 or a redirect, is handled as on a navigation, and the old value is forgotten.
+- `refresh()` runs the reads on screen again, those of the layout and the slots too, after the page's route middleware and beside its load files. A page whose `shouldRefresh` answers `false` keeps its own. `refresh(getPost)` runs the reads of that handler, `refresh(getPost, { id })` the one with that input, and `refresh([getPost, listPosts])` those of each. A value of them that is kept and not on screen is dropped, so the next page that needs it asks for it. A refresh changes the values it asked for and no other: what another refresh or a save showed in the meantime stays. The page takes the status of the new answers.
+- A refresh sends its requests with `cache: "no-cache"`: after a save the page shows the new value, also when the handler's answer has a `max-age`. So does a read that is sent because the values were dropped, and every read of the page that a handler's redirect or `navigate(to, { refreshAll: true })` opens. A value that the save's handler sent with [`refresh(event, fn, input)`](/handlers#fresh-data-in-one-round-trip) is taken instead, with no request.
+- A function of `app/` does not run in the browser as a read yet, so `refresh` of one does nothing.
+- A shallow navigation leaves the values on screen as they are.
+- A value stays on screen when a refresh, or reading an older one again, fails on the network or with a 5xx, and the error is reported. Any other answer, such as a 401, a 404 or a redirect, is handled as on a navigation, and the old value is forgotten.
 - A page whose reads drop the values each time they run opens after five tries with the last answers. They are not kept, and are read once more after the page shows.
 - A prerendered page has the values in its [payload file](/build-output), those of a page with `ssr: false` on a static site too. A navigation to it takes them from there and calls no handler. On a site with a server, a page without such a file reads its own values again, so a visitor never sees there what the build read.
 

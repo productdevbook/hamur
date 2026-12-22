@@ -1,5 +1,6 @@
 import type { PageMeta, ResolvedRoute } from "../adapter/types.ts"
 import type { AppContext } from "./app.ts"
+import { deciding } from "./deciding.ts"
 import { createError, type CreateErrorOptions, type HamurError } from "./error.ts"
 import { inMiddleware, isRedirect, isRewrite, type HamurRedirect, type HamurRewrite } from "./redirect.ts"
 import { folderConfigsOf, pageNameOf, type BoundaryCatch, type PageModule } from "./routes.ts"
@@ -175,7 +176,7 @@ export async function runMiddleware(
       let result: unknown
       try {
         result = await watchSlow("middleware", step.name, to.path, () =>
-          timed("middleware", step.name, () => inMiddleware(async () => fn(to, from, ctx))),
+          timed("middleware", step.name, () => inMiddleware(async () => deciding(() => fn(to, from, ctx)))),
         )
       } catch (error) {
         if (isRedirect(error) || isRewrite(error)) return error

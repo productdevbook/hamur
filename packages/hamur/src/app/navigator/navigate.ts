@@ -69,6 +69,7 @@ export function createNavigate(context: NavigateState) {
     focusMode,
     rewrittenEntries,
     guards,
+    deciding,
     marks,
     dataCache,
     loaderCache,
@@ -323,7 +324,11 @@ export function createNavigate(context: NavigateState) {
         let { error } = result
         let paint: (() => Promise<void>) | undefined
         try {
-          if (!slot) paint = await painting.covering(result)
+          if (!slot)
+            paint = await painting.covering({
+              ...result,
+              ...(reads ? { reads: reads.onto(state.shownPayload.reads) } : {}),
+            })
         } catch (failure) {
           error = failure
         }
@@ -356,14 +361,20 @@ export function createNavigate(context: NavigateState) {
       const { data, reads: values } = result
       const failure = result.type === "error" ? result : undefined
       const above = { ...(shownPayload.reads as Record<string, unknown> | undefined) }
-      if (failure) for (const { name } of slot?.match.chain ?? []) delete above[name]
+      if (failure && slot) {
+        const { chain } = slot.match
+        const failed = chain.findIndex(({ name }) => name === failure.route)
+        for (const { name } of chain.slice(Math.max(0, failed))) delete above[name]
+      }
+      const moved = () => shownPayload !== state.shownPayload || !!rounds?.due()
       let committed = false
       await repaint(
-        () => counter !== state.counter || gone() || (!committed && !!rounds?.due()),
+        () => counter !== state.counter || gone() || (!committed && moved()),
         {
           ...shownPayload,
           data: { ...(shownPayload.data as Record<string, unknown>), ...data },
-          ...(values || failure ? { reads: { ...above, ...values } } : {}),
+          ...(values || failure ? { reads: reads ? reads.onto(above) : { ...above, ...values } } : {}),
+          ...(reads?.over && !slot ? { status: pageReads()!.statusWith(reads, match, shownPayload) } : {}),
           ...(shown ? { slotErrors: { ...(shownPayload.slotErrors as SlotErrors | undefined), [key!]: shown } } : {}),
         },
         () => {
@@ -377,7 +388,7 @@ export function createNavigate(context: NavigateState) {
           }
         },
       )
-      if (committed || (counter === state.counter && !rounds?.due())) return
+      if (committed || (counter === state.counter && !moved())) return
     }
   }
 
@@ -611,7 +622,7 @@ export function createNavigate(context: NavigateState) {
     let early: EarlyReads | undefined
     const commitHistory = () => {
       // The page is about to show, and code of the app may run from here on: a slot that still waits sends its own reads.
-      early?.end()
+      pageReads()?.leave(early)
       if (!state.unpainted && state.key === state.screenKey) saveScroll()
       state.visibleFiles = 0
       state.committedId = id
@@ -776,7 +787,8 @@ export function createNavigate(context: NavigateState) {
       url,
       hooked: record.linkBefore !== undefined,
       alone: !!intercepted,
-      reuse: !!intercepted || reuse,
+      reuse: intercepted ? !options.refreshAll : reuse,
+      fresh: options.refreshAll === true,
       signals: [current.signal, run.ended.signal],
     })
     if (intercepted)
@@ -861,7 +873,7 @@ export function createNavigate(context: NavigateState) {
     if (stale()) return
     try {
       for (const { fn } of redirect === undefined ? [...guards] : []) {
-        const answer = await fn(route, from)
+        const answer = await deciding(() => fn(route, from))
         if (stale()) return
         if (answer === false) redirect = false
         else if (typeof answer === "string" || isLocation(answer)) redirect = redirectTo(answer)
@@ -961,7 +973,8 @@ export function createNavigate(context: NavigateState) {
         (best, entry) => (!best || entry.loadedAt > best.loadedAt ? entry : best),
         undefined,
       )
-      const status = fromCache.size > 0 ? newest?.status : reading?.gaveStatus() ? undefined : state.shownPayload.status
+      const status =
+        fromCache.size > 0 ? newest?.status : reading?.gaveStatus(match) ? undefined : state.shownPayload.status
       return typeof status === "number" ? { status } : {}
     }
     const keptNow = () => new Set([...screenKept, ...fromCache.keys()])
@@ -1105,6 +1118,7 @@ export function createNavigate(context: NavigateState) {
         file: answer,
         covered: pageFile !== undefined,
         reuse,
+        fresh: options.refreshAll === true,
         historyKey: restoreKey,
         times,
         early,
