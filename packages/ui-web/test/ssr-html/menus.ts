@@ -145,14 +145,16 @@ function menuLike(
 }
 
 function menubar(): WebBuilder {
-  const bar = nameOf(menubarPrimitive.name)
+  const target = menubarPrimitive as unknown as Primitive
+  const bar = nameOf(target.name)
   const menu = menuLike(menuPrimitive, menuTags, 'menu')
   return {
     tags: { ...menu.tags, root: '', menubar: menubarTags.root },
     nameOf: (slot) => (slot === 'menubar' ? bar('root') : menu.nameOf(slot)),
-    authored: menu.authored,
+    authored: [...optionNames(target), ...(menu.authored ?? [])],
     transparent: menu.transparent,
-    properties: ({ defaultOpen }) => ({
+    properties: ({ defaultOpen, ...props }) => ({
+      [bar('root')]: authoredOf(target, props).properties,
       [menu.nameOf('root') + ':first-of-type']: defaultOpen ? { open: true } : {},
     }),
     markup({ menuDisabled, defaultOpen, inPlace, ...props }) {
@@ -181,6 +183,7 @@ function menubar(): WebBuilder {
         menubarTags.root,
         renderAttributes(menubarPrimitive, 'root' as never, props as never),
         menus,
+        authoredOf(target, props).attributes,
       )
     },
   }

@@ -205,6 +205,7 @@ function tree(): WebBuilder {
     tags: space.tags,
     nameOf: space.names,
     authored: [...optionNames(target), ...slotPropNames(target), 'keep-mounted', 'value'],
+    rootOptions: treeOptions,
     properties: (props) => ({ [root]: authoredOf(target, treeOptions(props)).properties }),
     markup(props) {
       const options = treeOptions(props)
@@ -248,6 +249,7 @@ function treeSelect(): WebBuilder {
       'value',
       'placeholder',
     ],
+    rootOptions: valueOptions,
     properties: ({ inPlace: _, ...props }) => ({
       [root]: authoredOf(target, valueOptions(props)).properties,
     }),
@@ -336,6 +338,7 @@ function cascader(): WebBuilder {
       ...[...optionNames(target), ...slotPropNames(target)].filter((name) => name !== 'aria-label'),
       'placeholder',
     ],
+    rootOptions: cascaderOptions,
     properties: ({ inPlace: _, inline: __, ...props }) => ({
       [root]: authoredOf(target, cascaderOptions(props)).properties,
     }),
@@ -473,6 +476,7 @@ function jsonTreeView(): WebBuilder {
     authored: [...optionNames(target), ...slotPropNames(target)].filter(
       (name) => name !== 'aria-label',
     ),
+    rootOptions: jsonOptions,
     properties: (props) => ({ [root]: authoredOf(target, jsonOptions(props)).properties }),
     markup(props) {
       const options = jsonOptions(props)
@@ -601,7 +605,7 @@ function jsonTreeView(): WebBuilder {
           `<template>${row}</template>` +
             (props.virtualized ? virtual() : rows(api.getRoots(), null)) +
             space.at('empty', attrsOf(instance, 'empty'), escapeText(api.getLabels().noMatches)),
-          'aria-label="Data"',
+          `${authoredOf(target, options).attributes} aria-label="Data"`.trim(),
         ) +
         space.at('status', attrsOf(instance, 'status')) +
         space.at('descriptions', attrsOf(instance, 'descriptions'), descriptions)

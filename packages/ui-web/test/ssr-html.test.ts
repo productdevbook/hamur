@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { commands } from 'vitest/browser'
-import { builders } from './ssr-html/builders'
+import { defaultKey } from '@hamur/ui-core/primitive/index'
+import { instanceOf } from '../src/internals/primitive'
+import { builders, webTemplate } from './ssr-html/builders'
 import { upgradeLogs } from './ssr-html/upgrade'
 import { fiveMarkup } from './ssr-html/five'
 
@@ -44,15 +46,34 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
       for (const message of upgradeLogs(records)) logged.push(message)
     })
     observer.observe(host, { attributes: true, attributeOldValue: true, subtree: true })
-    const template = document.createElement('template')
-    template.innerHTML = markup
-    for (const [selector, values] of Object.entries(build.properties?.(state.props) ?? {}))
-      for (const target of template.content.querySelectorAll(selector))
-        Object.assign(target, values)
+    const template = webTemplate(build, markup, state.props)
+    const element = template.content.querySelector(`hamur-${component}`)
+    if (!element) throw new Error(`${component} ${state.name}: missing root`)
     host.append(template.content)
     await settle()
     await settle()
     observer.disconnect()
+    const instance = instanceOf(element)
+    if (!instance) throw new Error(`${component} ${state.name}: root did not upgrade`)
+    const options = instance.options as Record<string, unknown>
+    const expected = build.rootOptions?.(state.props) ?? state.props
+    for (const [key, descriptor] of Object.entries(instance.primitive.options)) {
+      const prop = descriptor.controlled && expected[key] === undefined ? defaultKey(key) : key
+      const value = expected[prop]
+      if (value === undefined) continue
+      const label = `${component} ${state.name}: ${prop}`
+      if (component === 'toggle' && state.props.group && key === 'pressed') {
+        const button = element.querySelector('button')
+        expect(button?.getAttribute('aria-pressed'), label).toBe(String(value))
+        continue
+      }
+      const actual = options[descriptor.controlled ? defaultKey(key) : key]
+      // A filter or picker switch wraps the root with a provider that supplies the model.
+      if ((key === 'filter' || key === 'picker') && typeof value === 'boolean')
+        expect(Boolean(actual), label).toBe(value)
+      else if (typeof value === 'function') expect(actual, label).toBeTypeOf('function')
+      else expect(actual === undefined ? descriptor.default : actual, label).toEqual(value)
+    }
     host.remove()
     hydration[state.name] = logged
   }

@@ -331,6 +331,8 @@ test('a client transition never excuses a repeated attribute write', () => {
     ['menu', 'hamur-menu-checkbox-item-indicator', 'hidden'],
     ['context-menu', 'hamur-context-menu-radio-item-indicator', 'hidden'],
     ['menubar', 'hamur-menu-radio-item-indicator', 'hidden'],
+    ['menubar', 'hamur-menubar', 'aria-orientation'],
+    ['menubar', 'hamur-menubar', 'data-orientation'],
     ['editable', 'hamur-editable-preview', 'hidden'],
     ['emoji-picker', 'hamur-emoji-picker-list', 'style'],
     ['lightbox', 'button', 'data-popup-open'],

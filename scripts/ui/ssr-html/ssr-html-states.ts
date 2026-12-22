@@ -1021,7 +1021,7 @@ expectedLogs.spotlight.push({
 const WEB_ABSENT_PART =
   "an absent web part keeps its element, `hidden` (the README's known differences), where the five render nothing: a closed popup in place, an unchecked item's Indicator"
 const WEB_MENU_MEASURED =
-  "the popup layer positions and starts the transition of an open or kept popup in the browser (`style`, `data-align`, `data-side`, `data-uncentered`, `data-instant`, `data-starting-style`), and a menubar's roving focus writes its orientation and tab stops, as the five do in their effects after hydrating"
+  "the popup layer positions and starts the transition of an open or kept popup in the browser (`style`, `data-align`, `data-side`, `data-uncentered`, `data-instant`, `data-starting-style`), as the five do in their effects after hydrating"
 const WEB_MENU_ITEMS =
   "an item takes its checked state from the author's default (`default-checked`, `default-value`) and its disabled state from its group or menubar when it binds, and a part that was absent writes its attributes when it shows; the server template evaluates one part"
 const WEB_MENU_OPEN =
@@ -1087,7 +1087,7 @@ for (const id of ['menu', 'context-menu', 'menubar', 'navigation-menu']) {
         ]),
     {
       match:
-        /: the upgrade wrote (?:style|data-starting-style|data-align|data-side|data-uncentered|data-instant|aria-orientation|data-orientation) again$/,
+        /: the upgrade wrote (?:style|data-starting-style|data-align|data-side|data-uncentered|data-instant) again$/,
       states: () => true,
       reason: WEB_MENU_MEASURED,
     },
@@ -2575,7 +2575,7 @@ export const residues: Record<string, Residue> = {
   // and Count (and its Key with `keyed`), or an empty object with `empty`.
   'json-tree-view': {
     skip: { ...unsampled(['expanded']) },
-    single: ['queryTarget', 'virtualized', 'loopFocus'],
+    single: ['queryTarget', 'loopFocus'],
   },
   // A Header row (a SelectAllCheckbox with `checkboxes` and `multiple`, two sortable
   // ColumnHeaders), two body rows (a RowCheckbox with `checkboxes`, a RowHeader and a Cell) or the
