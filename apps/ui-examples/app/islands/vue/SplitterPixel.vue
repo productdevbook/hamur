@@ -3,7 +3,7 @@ import { Splitter } from '@hamur/ui-vue/splitter'
 </script>
 
 <template>
-  <Splitter.Root class="splitter splitter-resizable">
+  <Splitter.Root class="splitter splitter-resizable" step="10px" large-step="50px">
     <Splitter.Panel
       value="sidebar"
       aria-label="Sidebar"

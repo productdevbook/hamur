@@ -304,6 +304,28 @@ describe.skipIf(isJSDOM)('Splitter layout', () => {
       expect(reasons(onValueChange)).toEqual(['imperative-action'])
       expect(widthOf('a')).toBe(240)
     })
+
+    it('moves by a step and a largeStep with a unit', async () => {
+      const { user } = await setup({ rootProps: { step: '40px', largeStep: '250px' } })
+      await focus(separator())
+      await user.keyboard('{ArrowRight}')
+      expect(widthOf('a')).toBe(540)
+      expect(separator()).toHaveAttribute('aria-valuenow', '54')
+      await user.keyboard('{Shift>}{ArrowLeft}{/Shift}')
+      expect(widthOf('a')).toBe(290)
+    })
+
+    it('gives the size of a panel in px in the change details', async () => {
+      const onValueCommitted = vi.fn()
+      const actionsRef = { current: null as any }
+      await setup({ rootProps: { actionsRef, onValueCommitted } })
+      await act(async () => {
+        actionsRef.current.resize('a', '240px')
+      })
+      const details = onValueCommitted.mock.calls[0][1]
+      expect(details.getSizeInPixels('a')).toBeCloseTo(240)
+      expect(details.getSizeInPixels('b')).toBeCloseTo(760)
+    })
   })
 
   describe('container resize', () => {

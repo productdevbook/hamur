@@ -35,6 +35,11 @@ export function noteIslandFailing(el: Element): void {
   islandRun(el).failing = true
 }
 
+/** Forgets the island of `el`, as when the element is given another component. */
+export function resetIslandRun(el: Element): void {
+  islandRuns.delete(el)
+}
+
 /** True once the island of `el` failed: it is neither updated nor started again. */
 export function islandFailed(el: Element): boolean {
   const run = islandRuns.get(el)

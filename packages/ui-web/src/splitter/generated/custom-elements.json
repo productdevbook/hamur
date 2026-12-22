@@ -31,7 +31,7 @@
               "name": "step",
               "fieldName": "step",
               "type": {
-                "text": "number"
+                "text": "number | string"
               },
               "default": "1"
             },
@@ -39,7 +39,7 @@
               "name": "large-step",
               "fieldName": "largeStep",
               "type": {
-                "text": "number"
+                "text": "number | string"
               },
               "default": "10"
             }
@@ -84,7 +84,7 @@
               "kind": "field",
               "name": "step",
               "type": {
-                "text": "number"
+                "text": "number | string"
               },
               "default": "1",
               "attribute": "step",
@@ -94,7 +94,7 @@
               "kind": "field",
               "name": "largeStep",
               "type": {
-                "text": "number"
+                "text": "number | string"
               },
               "default": "10",
               "attribute": "large-step",

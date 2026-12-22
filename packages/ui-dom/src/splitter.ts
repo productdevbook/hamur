@@ -30,6 +30,7 @@ import type {
   Props,
   SplitterChangeEventDetails,
   SplitterChangeReason,
+  SplitterChangeSizes,
   SplitterMetrics,
   SplitterOrientation,
   SplitterPanelConstraints,
@@ -78,8 +79,8 @@ export interface SplitterControllerParams {
   orientation: SplitterOrientation
   rtl: boolean
   disabled: boolean
-  step: number
-  largeStep: number
+  step: SplitterSize
+  largeStep: SplitterSize
   /** Asks for another value: the adapter calls `onValueChange` and sets it unless canceled. */
   change(value: SplitterValue, details: SplitterChangeEventDetails): void
   /** `onValueCommitted`. */
@@ -130,6 +131,9 @@ function readFontSize(element: Element) {
   const size = parseFloat(ownerWindow(element).getComputedStyle(element).fontSize)
   return Number.isFinite(size) && size > 0 ? size : 16
 }
+
+const DEFAULT_STEP = 1
+const DEFAULT_LARGE_STEP = 10
 
 /**
  * Holds the Root, Panel and Separator elements of one Splitter, the measured metrics, the layout
@@ -483,11 +487,25 @@ export class SplitterController {
   private emit(value: SplitterValue, reason: SplitterChangeReason) {
     const known = this.known
     this.known = value
-    const details = createSplitterChangeDetails(reason)
+    const details = this.details(value, reason)
     this.report(() => this.getParams().change(value, details), details)
     if (details.isCanceled) {
       this.known = known
     }
+  }
+
+  /** The details of a change to `value`, which give its sizes in px at the space measured now. */
+  private details(
+    value: SplitterValue,
+    reason: SplitterChangeReason,
+    event?: Event,
+    trigger?: Element,
+  ): SplitterChangeEventDetails {
+    const shared = this.metrics?.size
+    const keys = this.getParams().panels.map((panel) => panel.key)
+    return createSplitterChangeDetails(reason, event, trigger, (panel) =>
+      shared == null || !keys.includes(panel) ? null : (value[panel] * shared) / 100,
+    )
   }
 
   /** Runs a report to the adapter and marks its value stale until it renders the new one. */
@@ -525,7 +543,7 @@ export class SplitterController {
     const { known, requested } = this
     this.known = value
     this.requested = { value, size: this.metrics?.size ?? null }
-    const details = createSplitterChangeDetails(reason, options.event, options.trigger)
+    const details = this.details(value, reason, options.event, options.trigger)
     this.report(() => params.change(value, details), details)
     if (details.isCanceled) {
       this.known = known
@@ -540,7 +558,7 @@ export class SplitterController {
       memory: this.expandSizes,
     })
     if (options.commit) {
-      params.commit(value, createSplitterChangeDetails(reason, options.event, options.trigger))
+      params.commit(value, this.details(value, reason, options.event, options.trigger))
     }
     return value
   }
@@ -695,7 +713,7 @@ export class SplitterController {
     const params = this.getParams()
     params.setDragging(null)
     if (drag.value) {
-      params.commit(drag.value, createSplitterChangeDetails(REASONS.drag, event, drag.element))
+      params.commit(drag.value, this.details(drag.value, REASONS.drag, event, drag.element))
     }
   }
 
@@ -715,8 +733,8 @@ export class SplitterController {
       shiftKey: event.shiftKey,
       orientation: params.orientation,
       rtl: params.rtl,
-      step: params.step,
-      largeStep: params.largeStep,
+      step: resolveSplitterSize(params.step, this.metrics) ?? DEFAULT_STEP,
+      largeStep: resolveSplitterSize(params.largeStep, this.metrics) ?? DEFAULT_LARGE_STEP,
       primaryPanel: separator.input.primaryPanel,
       sizes: this.getSizes(),
       constraints,
@@ -946,7 +964,7 @@ export function getSplitterPanelProps(options: {
 export function getSplitterSeparatorProps(options: {
   orientation: SplitterOrientation
   values: SplitterSeparatorValues | null
-  step: number
+  step: SplitterSize
   locale?: Intl.LocalesArgument | undefined
   getAriaValueText?: ((formattedValue: string, value: number) => string) | undefined
   /** The primary panel's id. */
@@ -989,6 +1007,14 @@ export function getSplitterSeparatorProps(options: {
 // ---------------------------------------------------------------------------------------------
 const EMPTY_VALUE: SplitterValue = {}
 
+const parseSize = (text: string | null): SplitterSize =>
+  /^-?\d+(?:\.\d+)?$/.test(text!) ? Number(text) : text!
+
+const stepOption = (percent: number) => ({
+  ...opt.value<SplitterSize>({ default: percent }),
+  parse: parseSize,
+})
+
 /** A Panel's sizing props, as `SplitterPanel` takes them. */
 export interface SplitterFallbackPanel {
   value?: string | undefined
@@ -1021,7 +1047,7 @@ export function getSplitterFallbackShare(
 }
 
 const splitterOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<SplitterValue>({
+  value: /* @__PURE__ */ opt.value<SplitterValue, string, SplitterChangeSizes>({
     controlled: true,
     default: EMPTY_VALUE,
     reasons: [
@@ -1042,8 +1068,8 @@ const splitterOptions = /* @__PURE__ */ defineOptions({
     default: 'horizontal' as SplitterOrientation,
   }),
   disabled: /* @__PURE__ */ opt.boolean({ default: false }),
-  step: /* @__PURE__ */ opt.number({ default: 1 }),
-  largeStep: /* @__PURE__ */ opt.number({ default: 10 }),
+  step: /* @__PURE__ */ stepOption(DEFAULT_STEP),
+  largeStep: /* @__PURE__ */ stepOption(DEFAULT_LARGE_STEP),
   locale: /* @__PURE__ */ opt.value<Intl.LocalesArgument | undefined>(),
   actionsRef: /* @__PURE__ */ opt.value<
     { current: SplitterActions | null } | ((actions: SplitterActions | null) => void) | undefined
@@ -1057,9 +1083,13 @@ const splitterOptions = /* @__PURE__ */ defineOptions({
 type SplitterOptions = ResolvedOptions<typeof splitterOptions>
 
 export interface SplitterActions {
+  /** Resizes a panel, by its `value`, to a size in percent or with a unit. */
   resize(panel: string, size: SplitterSize): void
+  /** Collapses a collapsible panel to its `collapsedSize`. */
   collapse(panel: string): void
+  /** Expands a collapsed panel to its size before collapsing. */
   expand(panel: string): void
+  /** Returns to `defaultValue` and the panels' `defaultSize`. */
   reset(): void
 }
 

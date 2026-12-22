@@ -3184,7 +3184,7 @@ const unsorted: ComponentInfo[] = [
     label: 'Splitter Pixel',
     group: 'Layout',
     blurb: 'A sidebar sized in pixels between 100 and 200.',
-    more: 'Sizes take px, rem, em, vw or vh; with resizeBehavior="preserve-pixel-size" the sidebar keeps its width when the box resizes.',
+    more: 'Sizes and steps take px, rem, em, vw or vh: the arrows move this line by 10 px. With resizeBehavior="preserve-pixel-size" the sidebar keeps its width when the box resizes.',
     parts: ['Root', 'Panel', 'Separator'],
     keys: [['Home End', 'Moves the sidebar to 100 or 200 px']],
   },

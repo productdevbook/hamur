@@ -433,6 +433,18 @@ describe('getSplitterSeparatorValues', () => {
     expect(roundSplitterSize(20.0461, 0.1)).toBe(20)
     expect(roundSplitterSize(20.0561, 0.01)).toBe(20.06)
     expect(roundSplitterSize(20.6, 0)).toBe(21)
+    expect(roundSplitterSize(20.66, '0.5%')).toBe(20.7)
+  })
+
+  it('rounds to a whole percent for a step with a unit other than percent', () => {
+    expect(roundSplitterSize(20.6, '10px')).toBe(21)
+    expect(roundSplitterSize(20.6, '0.5rem')).toBe(21)
+  })
+
+  it('gives no size in px with change details made without a measurement', () => {
+    expect(createSplitterChangeDetails(REASONS.drag).getSizeInPixels('a')).toBe(null)
+    const details = createSplitterChangeDetails(REASONS.drag, undefined, undefined, () => 120)
+    expect(details.getSizeInPixels('a')).toBe(120)
   })
 })
 

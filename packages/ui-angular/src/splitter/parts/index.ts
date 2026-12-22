@@ -45,8 +45,8 @@ export class SplitterRoot {
     { transform: toOrientation },
   )
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
-  readonly step = input<number, unknown>(1, { transform: toStep })
-  readonly largeStep = input<number, unknown>(10, { transform: toLargeStep })
+  readonly step = input<number | string, unknown>(1, { transform: toStep })
+  readonly largeStep = input<number | string, unknown>(10, { transform: toLargeStep })
   readonly locale = input<NonNullable<Options['locale']> | undefined>(undefined)
   readonly actionsRef = input<NonNullable<Options['actionsRef']> | undefined>(undefined)
   readonly valueChange = output<import('../index').SplitterValueChangeEvent>()
