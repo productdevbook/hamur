@@ -1,11 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
+import type { IncomingMessage } from "node:http"
 import { join } from "node:path"
 import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
+import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { build } from "../build/build.ts"
 import { createContext, type HamurContext } from "../build/context.ts"
+import { createAppHandler } from "../runtime/handler.ts"
+import { after } from "../server/after.ts"
+import type { HamurEvent } from "../server/event.ts"
+import { createStream } from "../server/stream.ts"
 import { edgeOneRoutes } from "./edgeone-output.ts"
+import serve from "./edgeone.ts"
 import { getPreset, selectPreset } from "./index.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -126,6 +133,43 @@ describe("the edgeone-pages preset", () => {
     }
   }, 30_000)
 })
+
+test("a streamed answer is sent before its after work, and ends once that work is done", async () => {
+  const log: string[] = []
+  const { handler } = serve(
+    createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      serverRoutes: rawRoutes([
+        {
+          name: "stream",
+          path: "/stream",
+          handler: async () => ({
+            default: (event: HamurEvent) => {
+              after(event, async () => {
+                await Bun.sleep(20)
+                log.push("after")
+              })
+              return createStream(event, async (s) => {
+                await s.write("a")
+                await s.write("b")
+              })
+            },
+          }),
+        },
+      ]),
+    }),
+  )
+  const response = await handler({
+    method: "GET",
+    url: "/stream",
+    headers: {},
+    rawHeaders: [],
+  } as unknown as IncomingMessage)
+  for await (const chunk of response.body!) log.push(new TextDecoder().decode(chunk))
+  expect(log).toEqual(["a", "b", "after"])
+}, 5_000)
 
 const ruleContext = (routeRules: unknown) =>
   ({

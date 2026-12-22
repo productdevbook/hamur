@@ -1508,6 +1508,7 @@ const keptByNone = (response: Response, { cdnCacheHeader, cdnTagHeader }: PlanFa
     ...[
       ...new Set([
         ...CDN_CACHE_HEADERS,
+        "x-accel-expires",
         ...(cdnCacheHeader ? [cdnCacheHeader.toLowerCase()] : []),
         ...(cdnTagHeader ? [cdnTagHeader] : []),
       ]),
@@ -1642,7 +1643,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
   answerStep("kept after the hook", asked, ({ context, event, state }, response) =>
     (
-      state.keptByNone
+      state.keptByNone && !eventInternals(event).answer.readNoStore
         ? sharedPastRule(context.cdnContext, response, event)
         : !cdnMayKeep(context.cdnContext, response, event)
     )

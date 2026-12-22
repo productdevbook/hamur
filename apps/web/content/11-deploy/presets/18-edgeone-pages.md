@@ -54,7 +54,7 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
     server/                            the server bundle
 ```
 
-`handler.js` builds the request from the Node `IncomingMessage`: the URL uses `x-forwarded-host` or `eo-pages-host` (the host EdgeOne forwards) when it is a valid host, and `x-forwarded-proto`; a body over `server.maxRequestBodySize` is answered `413`. The function serves no public file: EdgeOne answers them from `assets/` first.
+`handler.js` builds the request from the Node `IncomingMessage`: the URL uses `x-forwarded-host` or `eo-pages-host` (the host EdgeOne forwards) when it is a valid host, and `x-forwarded-proto`; a body over `server.maxRequestBodySize` is answered `413`. EdgeOne gives the function no `waitUntil`, so an answer is sent as the app writes it and ends once the work handed to `after`, `onDispose` and `waitUntil` is done; an answer without a body waits for that work. The function serves no public file: EdgeOne answers them from `assets/` first.
 
 `config.json` holds routes in Vercel's syntax: the `server.securityHeaders`, immutable `Cache-Control` for the build assets with a hash in their name and each route rule's `headers`, then `{ "handle": "filesystem" }` and a catch-all route to the function. Redirects are answered by the function, which keeps the request query: `/old/x?a=1` under `"/old/**": { redirect: "/new/**" }` goes to `/new/x?a=1`. The build writes no `meta.json`.
 
