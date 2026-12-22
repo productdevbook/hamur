@@ -57,9 +57,22 @@ describe('reduceScrollDirection', () => {
 
   it('keeps the bar as it is when only the range changes', () => {
     const [shown] = scroll([0, 40])
-    expect(reduceScrollDirection(shown, input(40, { max: 2000 }))).toBe(shown)
+    expect(reduceScrollDirection(shown, input(40, { max: 2000 }))).toEqual({ ...shown, max: 2000 })
     const [away] = scroll([0, 300])
-    expect(reduceScrollDirection(away, input(300, { max: 2000 }))).toBe(away)
+    expect(reduceScrollDirection(away, input(300, { max: 2000 }))).toEqual({ ...away, max: 2000 })
+  })
+
+  it('reads content added or removed before the reader as no travel', () => {
+    const [, shown] = scroll([0, 300, 280])
+    expect(shown.hidden).toBe(false)
+    const added = reduceScrollDirection(shown, input(480, { max: MAX + 200 }))
+    expect(added.hidden).toBe(false)
+    expect(reduceScrollDirection(added, input(480 + SIZE, { max: MAX + 200 })).hidden).toBe(false)
+    expect(reduceScrollDirection(added, input(481 + SIZE, { max: MAX + 200 })).hidden).toBe(true)
+    const [away] = scroll([0, 300])
+    const removed = reduceScrollDirection(away, input(200, { max: MAX - 100 }))
+    expect(removed.hidden).toBe(true)
+    expect(reduceScrollDirection(removed, input(189, { max: MAX - 100 })).hidden).toBe(false)
   })
 
   it('reads a range that shrank under the reader as no scroll back', () => {

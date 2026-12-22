@@ -131,7 +131,7 @@ describe('reduceBottomNavigationScroll', () => {
     let state = createBottomNavigationScrollState(reading(0, max))
     const collapsed = (distances: number[]) =>
       distances.map((away) => {
-        max += 30
+        max += 45
         return (state = reduceBottomNavigationScroll(state, reading(away, max))).collapsed
       })
     expect(collapsed([30, BAR, BAR + 1, 300])).toEqual([false, false, true, true])
@@ -143,6 +143,17 @@ describe('reduceBottomNavigationScroll', () => {
     expect(reduceBottomNavigationScroll(near, within(MAX + 500, 60)).collapsed).toBe(false)
     expect(reduceBottomNavigationScroll(past, within(MAX + 500, 201 + BAR)).collapsed).toBe(true)
     expect(reduceBottomNavigationScroll(past, within(100, 100)).collapsed).toBe(false)
+  })
+
+  it('stays expanded when a message arrives below a reader of older ones, with "up"', () => {
+    const reading = (max: number, away: number) => ({
+      ...within(max, max - away),
+      collapseOnScroll: 'up' as const,
+    })
+    const state = createBottomNavigationScrollState(reading(MAX, 300))
+    const grown = reduceBottomNavigationScroll(state, reading(MAX + 200, 500))
+    expect(grown.collapsed).toBe(false)
+    expect(reduceBottomNavigationScroll(grown, reading(MAX + 200, 501 + BAR)).collapsed).toBe(true)
   })
 
   it('needs the height again after an expansion from outside', () => {
