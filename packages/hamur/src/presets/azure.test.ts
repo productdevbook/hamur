@@ -8,6 +8,7 @@ import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { swaConfig } from "./azure-output.ts"
 import { toCookie, type AzureHttpRequest, type AzureHttpResponse } from "./azure.ts"
 import { DETECTION, getPreset, selectPreset } from "./index.ts"
+import { parseCookies, serializeCookie } from "../shared/cookie.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -89,6 +90,23 @@ describe("cookies", () => {
       expires: new Date("Wed, 21 Oct 2026 07:28:00 GMT"),
     })
     expect(toCookie("=x")).toBeUndefined()
+  })
+
+  test("a value reads the same after the host percent-encoded it", () => {
+    expect(toCookie(serializeCookie("a", "a b"))?.value).toBe("a b")
+    for (const line of [
+      serializeCookie("a", "a b/ü;=%20"),
+      "a=YWI+Yw==; Path=/",
+      "a=a%2520b",
+      "a=50%",
+      "a=a%20b%",
+      "a=%E9",
+      'a="q r"',
+      "a=",
+    ]) {
+      const sent = `a=${encodeURIComponent(toCookie(line)!.value)}`
+      expect([line, parseCookies(sent)]).toEqual([line, parseCookies(line.split(";")[0]!)])
+    }
   })
 })
 
