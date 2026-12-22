@@ -179,6 +179,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       return leave(error)
     }
     if (stale()) return
+    early?.end()
     state.navigated = true
     if (pop) {
       state.key = pop.hamurKey ?? state.key

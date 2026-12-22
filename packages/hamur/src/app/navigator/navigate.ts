@@ -8,6 +8,7 @@ import type { TakenPrefetch } from "./data-request.ts"
 import type { EntryState } from "./history.ts"
 import type { HookChain, Attempt, GoOptions, PopControl } from "./index.ts"
 import type { PageReads } from "../reads.ts"
+import type { EarlyReads } from "./reads.ts"
 import type { HamurRedirect, HamurRewrite, RedirectFlags } from "../redirect.ts"
 import type {
   PageModule,
@@ -607,7 +608,10 @@ export function createNavigate(context: NavigateState) {
       return fullLoad()
     }
 
+    let early: EarlyReads | undefined
     const commitHistory = () => {
+      // The page is about to show, and code of the app may run from here on: a slot that still waits sends its own reads.
+      early?.end()
       if (!state.unpainted && state.key === state.screenKey) saveScroll()
       state.visibleFiles = 0
       state.committedId = id
@@ -767,7 +771,7 @@ export function createNavigate(context: NavigateState) {
     }
     if (!popstate) saveScroll()
     const reuse = !(options.fresh || options.refreshAll || (!popstate && pageOf(url.href) === state.rendered))
-    const early = pageReads()?.start({
+    early = pageReads()?.start({
       match: intercepted?.match ?? match,
       url,
       hooked: record.linkBefore !== undefined,
@@ -1076,9 +1080,6 @@ export function createNavigate(context: NavigateState) {
     current.signal.addEventListener("abort", () => {
       if (state.committedId !== id) slotLoading.abort()
     })
-    run.ended.signal.addEventListener("abort", () => {
-      if (record.error !== undefined) slotLoading.abort()
-    })
     /** What the static build wrote for the page. */
     const readStatic = async (): Promise<DataResult> => {
       const source = await staticSource(match, loaders)
@@ -1152,7 +1153,6 @@ export function createNavigate(context: NavigateState) {
           result: Promise.resolve(NO_DATA),
         }
         run.result = load()
-        reading?.keep(early, slotLoading.signal, run.result)
         const end = () => {
           run.ended = true
         }

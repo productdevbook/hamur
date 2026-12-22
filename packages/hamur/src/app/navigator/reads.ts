@@ -60,14 +60,12 @@ export interface EarlyRequest {
 /** The reads a navigation sent beside the chunks. */
 export interface EarlyReads {
   runs: EarlyRuns
-  controller: AbortController
   /** Code that may change who asks was registered since the click, also when it has removed itself. */
   changed(): boolean
   /** The page asked for its reads: nothing is sent early any more. */
   closed: boolean
-  /** The slots that outlive the navigation and have not asked for their reads. */
-  waiting: number
-  ended: boolean
+  /** Lets go of the runs no part of the page took; from then on no read takes any of them. */
+  end(): void
 }
 
 export interface PageReadsRequest {
@@ -186,23 +184,21 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     const before = registered()
     const early: EarlyReads = {
       runs: new Map(),
-      controller,
       changed: () => asksApp() || registered() !== before,
       closed: false,
-      waiting: 0,
-      ended: false,
+      end() {
+        reads.disown(early.runs)
+        early.runs.clear()
+        controller.abort()
+      },
     }
-    const end = () => {
-      early.ended = true
-      if (!early.waiting) controller.abort()
-    }
-    for (const signal of signals) signal.addEventListener("abort", end, { once: true })
+    for (const signal of signals) signal.addEventListener("abort", early.end, { once: true })
     const asks = (record: LazyRoute): boolean => {
       const page = shownPages.get(record)
       return !page || page.shouldRefresh !== undefined
     }
     const send = (file: PayloadSource | undefined) => {
-      if (file !== undefined || early.closed || early.ended || early.changed()) return
+      if (file !== undefined || early.closed || controller.signal.aborted || early.changed()) return
       reads.early(targets, early.runs, controller.signal, reuse ? asks : undefined)
     }
     const seeding = seeded()
@@ -212,36 +208,18 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     return early
   }
 
-  /** Keeps what `start` sent for a slot that may still wait when the navigation ends, until its `result` is there or `signal` ends it. */
-  function keep(early: EarlyReads | undefined, signal: AbortSignal, result: Promise<unknown>): void {
-    if (!early) return
-    early.waiting++
-    const done = () => {
-      if (!--early.waiting && early.ended) early.controller.abort()
-    }
-    result.then(done, done)
-    signal.addEventListener("abort", () => early.controller.abort(), { once: true })
-  }
-
-  /**
-   * What `start` sent, unless code that may change who asks was registered since: then it is let go and sent after that code. Asked by
-   * each part as it opens, as a slot may open long after the page shows; a part that took its run before holds it on its own.
-   */
+  /** What `start` sent, unless code that may change who asks was registered since: then it is let go and sent after that code. */
   function sentBefore(early: EarlyReads | undefined): EarlyRuns | undefined {
     if (!early) return undefined
     early.closed = true
-    if (!early.changed()) return early.runs
-    reads.disown(early.runs)
-    early.runs.clear()
-    early.controller.abort()
-    return undefined
+    if (early.changed()) early.end()
+    return early.runs
   }
 
   return {
     /** The values of the document are kept as those of a navigation, before the first one changes the page; `undefined` once they are, and when there are none. */
     seeded,
     start,
-    keep,
     /** Whether the browser runs reads of `chain`. */
     needs: (chain: LazyRoute[]): boolean => chain.some((record) => runsInBrowser(record.reads)),
     open({
