@@ -4283,7 +4283,12 @@ const ANGULAR_NAMES: Record<
           input: "'horizontal' | 'vertical' | undefined",
           type: "'horizontal' | 'vertical'",
         },
-        step: { from: '../splitterParts', name: 'toStep', input: 'unknown', type: 'number | string' },
+        step: {
+          from: '../splitterParts',
+          name: 'toStep',
+          input: 'unknown',
+          type: 'number | string',
+        },
         largeStep: {
           from: '../splitterParts',
           name: 'toLargeStep',

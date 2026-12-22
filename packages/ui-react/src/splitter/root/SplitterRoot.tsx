@@ -74,7 +74,7 @@ export interface SplitterRootState {
   disabled: boolean
 }
 
-export type SplitterRootActions = SplitterActions
+export interface SplitterRootActions extends SplitterActions {}
 
 export interface SplitterRootProps extends Omit<
   BaseUIComponentProps<'div', SplitterRootState>,
