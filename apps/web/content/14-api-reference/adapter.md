@@ -738,7 +738,7 @@ function replayInteraction(el: Element): void
 
 ### `holdPendingParts`
 
-For a library that hydrates a page around a part whose code still loads. Call it before the page hydrates. `pending()` lists where such parts start: an element, or the comment that opens the part's range (`$` to `/$`, `&` to `/&`, `[` to `]`). A [tap on such a part](/recipes/hydration#taps-before-hydration) is then kept after the page hydrated too, and given back once `pending()` no longer lists the part. It is called on each tap until it lists nothing. A `<hamur-hydrate>` part is left out, since `replayInteraction` answers for it.
+For a library that hydrates a page around a part whose code still loads. Call it before the page hydrates. `pending()` lists where such parts start: an element, or the comment that opens the part's range (`$` to `/$`, `&` to `/&`, `[` to `]`). A [tap on such a part](/recipes/hydration#taps-before-hydration) is then kept after the page hydrated too, and given back once `pending()` no longer lists the part. It is called on each tap until it lists nothing. A start inside a `<hamur-hydrate>` part or an island is left out, since each says itself when it hydrated.
 
 ```ts
 function holdPendingParts(pending: () => Node[]): void

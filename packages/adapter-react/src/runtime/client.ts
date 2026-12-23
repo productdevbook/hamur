@@ -86,22 +86,26 @@ interface Fiber {
 // `Placement | Hydrating` of react-dom 19: a tree rendered and not committed yet, up to 300 ms later, whose events React drops.
 const UNCOMMITTED = 4098
 
-function hydrated(node: Element): boolean {
+function fiberOf(node: Node): Fiber | undefined {
   const key = Object.keys(node).find((name) => name.startsWith("__reactFiber$"))
-  let fiber = key ? (node as unknown as Record<string, Fiber>)[key] : undefined
+  return key ? (node as unknown as Record<string, Fiber>)[key] : undefined
+}
+
+function hydrated(node: Element): boolean {
+  let fiber: Fiber | null | undefined = fiberOf(node)
   if (!fiber) return false
-  for (; fiber && !fiber.alternate; fiber = fiber.return ?? undefined) if (fiber.flags & UNCOMMITTED) return false
+  for (; fiber && !fiber.alternate; fiber = fiber.return) if (fiber.flags & UNCOMMITTED) return false
   return true
 }
 
-/** The comments that open a boundary React has not hydrated. */
+/** The comments that open a boundary React has not hydrated. One in raw HTML or in an island of another library, as Solid writes, has no fiber. */
 function dehydrated(container: Element): Node[] {
   const starts: Node[] = []
   const comments = document.createTreeWalker(container, NodeFilter.SHOW_COMMENT)
   while (comments.nextNode()) {
     const comment = comments.currentNode as Comment
     const first = comment.nextElementSibling
-    if (/^[$&]/.test(comment.data) && first && !hydrated(first)) starts.push(comment)
+    if (/^[$&]/.test(comment.data) && fiberOf(comment) && first && !hydrated(first)) starts.push(comment)
   }
   return starts
 }

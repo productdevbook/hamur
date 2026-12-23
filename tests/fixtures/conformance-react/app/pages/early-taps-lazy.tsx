@@ -20,6 +20,7 @@ export default function EarlyTapsLazyPage() {
     <main>
       <h1>Early taps lazy</h1>
       <First />
+      <div dangerouslySetInnerHTML={{ __html: '<!--$--><button id="raw" type="button">Raw</button><!--/$-->' }} />
       <Suspense fallback={<p>Loading</p>}>
         <Part />
       </Suspense>

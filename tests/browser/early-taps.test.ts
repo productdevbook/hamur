@@ -122,6 +122,13 @@ browserDescribe("taps before hydration", () => {
             await page.settle()
             expect(await text(page, "part")).toBe("part: 1")
           }
+          if (library === "react") {
+            await page.evaluate(
+              `(window.__raw = 0, document.getElementById("raw").addEventListener("click", () => window.__raw++))`,
+            )
+            await tap(page, "raw")
+            expect(await page.evaluate("window.__raw"), "HTML of the app that looks like a boundary").toBe(1)
+          }
           expect(hydrationWarnings(page)).toEqual([])
           expect(page.problems()).toEqual([])
         },

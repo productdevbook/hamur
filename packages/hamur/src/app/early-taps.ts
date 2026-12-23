@@ -1,4 +1,4 @@
-import { appGlobal } from "../shared/app-id.ts"
+import { appGlobal, islandElement } from "../shared/app-id.ts"
 
 /** An event the inline script `holdTaps` stopped, and the element to give it to, of a submission its button; for a field's event, what the field held then: its value, and whether it, or each of its options, was chosen. */
 export type HeldTap = [target: HTMLElement, event: Event, value?: string, checked?: boolean | boolean[]]
@@ -57,8 +57,8 @@ export function holdPendingParts(pending: () => Node[]): void {
   const taps = earlyTaps()
   if (!taps) return
   taps.waits = (target) => {
-    // A `<hamur-hydrate>` part says itself when it hydrated.
-    const starts = pending().filter((start) => !start.parentElement?.closest("hamur-hydrate"))
+    // A `<hamur-hydrate>` part and an island say themselves when they hydrated.
+    const starts = pending().filter((start) => !start.parentElement?.closest(`hamur-hydrate,${islandElement()}`))
     if (!starts.length && document.readyState !== "loading") taps.waits = undefined
     return starts.some((start) => rangeHolds(start, target))
   }
