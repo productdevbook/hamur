@@ -97,6 +97,7 @@ import { Separator } from '../../src/separator'
 import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
+import { SaveBar } from '../../src/save-bar'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { LiveAnnouncer } from '../../src/live-announcer'
@@ -1556,6 +1557,18 @@ export const compositions: Composition[] = [
         h('button', { type: 'button' }, 'Buy'),
       ),
     ],
+  },
+  {
+    name: 'SaveBar',
+    render: () =>
+      h(SaveBar.Root, null, () => [
+        h(SaveBar.Bar, null, () => [
+          'Unsaved changes',
+          h(SaveBar.Discard, null, () => 'Discard'),
+          h(SaveBar.Save, null, () => 'Save'),
+        ]),
+        h(SaveBar.Status),
+      ]),
   },
   {
     name: 'Header',

@@ -1099,6 +1099,23 @@ hydrating: the overlay is then rendered shown, with no enter and no minimum time
 `tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link and Loading Overlay use
 it. `test/temporary-focus.test.ts` covers it.
 
+## Save Bar
+
+`save-bar` exports `saveBarPrimitive` (Bar, Status, Save and Discard; the Root has no element),
+`saveBarTags`, `saveBarDocs` and `saveBarTree`. It tracks the forms of `forms` (ids or elements) from
+the first bound part on. `form-baseline` keeps what each form was last saved with; the first baseline
+is the native default of a text input that has one, so text typed before is a change. Values are
+compared on `input`, `change`, a reset and a control's change, and once more a task later.
+Save validates every form with changes and focuses the first invalid field of all of them, then makes
+one call of `saveAction`, or `requestSubmit()`s each form and follows its `submitAction`. A form whose
+submit reports nothing back stays dirty until `actionsRef.commit()`. Discard resets the forms, then
+calls `onDiscard`. The Bar is a bottom layer of `sticky-layers` that covers nothing while it is hidden,
+so a renderer adds `STICKY_CSS` as Sticky does; focus leaves it before it is `inert`, and a focused
+field it covers when it appears is scrolled out. The `beforeunload` listener exists only while there
+are unsaved changes. The Status is rendered beside the Bar, not in it. A renderer passes
+`hydrating: true` while hydrating. `test/primitive/save-bar.test.ts` and, in a browser,
+`test/save-bar-browser.test.ts` cover it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

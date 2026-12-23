@@ -1501,6 +1501,7 @@ export const sliderPrimitive = /* @__PURE__ */ definePrimitive({
     /* @__PURE__ */ fieldControl({
       input: 'input',
       parts: ['label', 'value', 'control', 'track', 'thumb', 'indicator'],
+      formReset: true,
       value: (state: SliderView, options: SliderOptions) =>
         getSliderViewValues(state, options).fieldValue,
       labelable: () => 'input',

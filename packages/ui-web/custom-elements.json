@@ -64131,6 +64131,242 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/save-bar/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-save-bar",
+          "attributes": [
+            {
+              "name": "dirty",
+              "fieldName": "dirty",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether there are unsaved changes no form holds, such as a new order of a list. The changes of\n`forms` count beside it."
+            },
+            {
+              "name": "guard",
+              "fieldName": "guard",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the browser asks before the page is left with unsaved changes. A navigation of a client\nrouter is the app's to stop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "forms",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The forms to track: the `id` of each `<form>`, or the element."
+            },
+            {
+              "kind": "field",
+              "name": "dirty",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether there are unsaved changes no form holds, such as a new order of a list. The changes of\n`forms` count beside it.",
+              "attribute": "dirty",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "saveAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Saves the values of every form in one call. A rejection or returned `errors` keep the changes\nunsaved. Without it each form with changes is submitted."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when `saveAction` throws or rejects. Without it the error is reported to\nthe page."
+            },
+            {
+              "kind": "field",
+              "name": "onDiscard",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called after the forms were reset, to put back the values the app holds."
+            },
+            {
+              "kind": "field",
+              "name": "onDirtyChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when there are unsaved changes and when there are none again."
+            },
+            {
+              "kind": "field",
+              "name": "guard",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the browser asks before the page is left with unsaved changes. A navigation of a client\nrouter is the app's to stop.",
+              "attribute": "guard",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "hotkey",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"Mod+S\"",
+              "description": "The hotkey that saves, or `false` for none."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The name of the Bar and the announced texts, in English by default. An empty text announces\nnothing."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Bar",
+          "tagName": "hamur-save-bar-bar",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-save-bar-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Save",
+          "tagName": "hamur-save-bar-save",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render`\nprop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render`\nprop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Discard",
+          "tagName": "hamur-save-bar-discard",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render`\nprop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render`\nprop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-save-bar",
+          "declaration": {
+            "name": "Root",
+            "module": "src/save-bar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-save-bar-bar",
+          "declaration": {
+            "name": "Bar",
+            "module": "src/save-bar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-save-bar-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/save-bar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-save-bar-save",
+          "declaration": {
+            "name": "Save",
+            "module": "src/save-bar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-save-bar-discard",
+          "declaration": {
+            "name": "Discard",
+            "module": "src/save-bar/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

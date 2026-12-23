@@ -70,6 +70,7 @@ import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
 import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { Sticky } from '@base-ui/react/sticky'
+import { SaveBar } from '@base-ui/react/save-bar'
 import { Header } from '@base-ui/react/header'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { Log } from '@base-ui/react/log'
@@ -459,6 +460,7 @@ const components: Record<string, unknown> = {
   PhoneInput,
   BottomNavigation,
   Sticky,
+  SaveBar,
   Header,
   Log,
   LinkCard,

@@ -89,6 +89,7 @@ import { Select } from '../../src/select'
 import { Separator } from '../../src/separator'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
+import { SaveBar } from '../../src/save-bar'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { LiveAnnouncer } from '../../src/live-announcer'
@@ -1932,6 +1933,19 @@ export const compositions: Record<string, Composition> = {
           <button type="button">Buy</button>
         </Sticky>
       </>
+    ),
+  },
+  SaveBar: {
+    covers: ['save-bar'],
+    render: () => (
+      <SaveBar.Root>
+        <SaveBar.Bar>
+          Unsaved changes
+          <SaveBar.Discard>Discard</SaveBar.Discard>
+          <SaveBar.Save>Save</SaveBar.Save>
+        </SaveBar.Bar>
+        <SaveBar.Status />
+      </SaveBar.Root>
     ),
   },
   Header: {

@@ -1,0 +1,121 @@
+/*
+ * SaveBar: the component paints nothing. The bar is sticky at the bottom of the frame, after the
+ * forms, and hidden with `visibility` so the page does not move when it comes and goes.
+ */
+.save-bar-demo {
+  width: 100%;
+  max-width: 420px;
+  font-size: 14px;
+}
+.save-bar-frame {
+  height: 320px;
+  overflow: auto;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+.save-bar-frame:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.save-bar-forms {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 16px;
+}
+.save-bar-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.save-bar {
+  position: sticky;
+  bottom: var(--sticky-offset, 0px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 16px max(8px, env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+.save-bar[data-hidden] {
+  visibility: hidden;
+}
+.save-bar[data-failed] {
+  border-block-start-width: 3px;
+}
+.save-bar-message {
+  margin: 0;
+  margin-inline-end: auto;
+  font-weight: 500;
+}
+.save-bar-primary {
+  font-weight: 600;
+}
+.save-bar-log {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+}
+.save-bar-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  transition: opacity 0.2s;
+}
+.save-bar-backdrop[data-starting-style],
+.save-bar-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.save-bar-dialog {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.save-bar-dialog[data-starting-style],
+.save-bar-dialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.97);
+}
+.save-bar-dialog-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.save-bar-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.save-bar-views {
+  display: flex;
+  gap: 16px;
+  padding: 12px 16px 0;
+}
+.save-bar-view[aria-current='page'] {
+  font-weight: 600;
+  text-decoration: none;
+}
+.save-bar-view:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+hamur-save-bar-bar.save-bar:not(:defined) {
+  visibility: hidden;
+}

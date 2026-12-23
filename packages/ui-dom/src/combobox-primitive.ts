@@ -505,6 +505,7 @@ export function comboboxUses(kind: ComboboxKind) {
     /* @__PURE__ */ fieldControl({
       slot: 'input',
       parts: ['label', 'trigger'],
+      formReset: true,
       value: kind.selected as never,
       disabled: disabledOf,
       focusParts: true,

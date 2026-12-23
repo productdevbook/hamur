@@ -4,6 +4,7 @@ import {
   createChangeEventDetails,
   getSegmentIndicatorRenderState,
   getSegmentIndicatorTransition,
+  ownFormReset,
   serializeValue,
 } from '@hamur/ui-core'
 import type {
@@ -503,6 +504,7 @@ function controllerOf(instance: AnyInstance) {
       }
     })
     controllers.set(instance, controller)
+    ownFormReset(instance)
   }
   return controller
 }

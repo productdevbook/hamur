@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SaveBar } from '../../src/save-bar'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
@@ -2339,6 +2340,19 @@ export const compositions: Record<string, Type<unknown>> = {
     <div hamurSticky side="bottom" [revealTarget]="target"><button type="button">Buy</button></div>
     <p>after</p>`,
     { target: () => document.body },
+  ),
+  'save-bar': root(
+    [SaveBar],
+    `
+    <ng-container hamurSaveBarRoot>
+      <div hamurSaveBarBar>
+        Unsaved changes
+        <button hamurSaveBarDiscard>Discard</button>
+        <button hamurSaveBarSave>Save</button>
+      </div>
+      <div hamurSaveBarStatus></div>
+    </ng-container>
+    <p>after</p>`,
   ),
   header: root(
     [Header],

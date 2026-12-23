@@ -335,7 +335,12 @@ export interface CheckboxGroupApi {
 export const checkboxGroupPrimitive = /* @__PURE__ */ definePrimitive({
   name: 'checkbox-group',
   options: groupOptions,
-  uses: [/* @__PURE__ */ fieldControl({ value: (state: CheckboxGroupView) => state.value })],
+  uses: [
+    /* @__PURE__ */ fieldControl({
+      value: (state: CheckboxGroupView) => state.value,
+      formReset: true,
+    }),
+  ],
   state: groupState,
   api: (context): CheckboxGroupApi => {
     const state = context.state as unknown as CheckboxGroupView

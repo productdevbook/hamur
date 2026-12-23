@@ -9401,6 +9401,58 @@ export function stickyCover() {
   ])
 }
 
+// ════ SaveBar ════════════════════════════════════════════════════════════════════════════════
+// A scroll frame with a form, and the Bar at its bottom edge holding a message, Discard and Save;
+// the Status sits beside the Bar, visually hidden
+export function saveBarDrawing() {
+  const x0 = 130,
+    w = 240,
+    top = 76
+  return frame({
+    name: 'Save Bar',
+    total: 4,
+    scale: 1,
+    parts: [
+      ['Save', 'button · aria-disabled'],
+      ['Discard', 'button · reset()'],
+      ['Bar', 'region · inert'],
+      ['Status', 'role status'],
+    ],
+    body: [
+      rect(x0, top, w, 190, 4, 'thin'),
+      ...[0, 1, 2].flatMap((k) => [
+        bar(x0 + 14, top + 22 + k * 40, 50, 4),
+        rect(x0 + 14, top + 30 + k * 40, w - 28, 20, 4, 'ink'),
+      ]),
+      rect(x0, top + 146, w, 44, 0, 'part'),
+      bar(x0 + 14, top + 168, 80, 4),
+      rect(x0 + 122, top + 156, 50, 24, 4, 'ink'),
+      rect(x0 + 180, top + 156, 50, 24, 4, 'part fw'),
+      rect(x0, top + 204, w, 16, 3, 'thin dashed'),
+      text(x0, top - 28, '--sticky-offset', 'dim start'),
+      text(x0, top - 14, '[data-dirty] · [data-hidden]', 'dim start'),
+      dimV(x0 - 22, top + 146, top + 190, x0 - 4, '44'),
+    ],
+    bals: [
+      [1, x0 + 230, top + 168, top + 120],
+      [2, x0 + 160, top + 156, top + 92],
+      [3, x0 + w, top + 184],
+      [4, x0 + w, top + 212],
+    ],
+  })
+}
+export function saveBarCover() {
+  return cover('Save Bar', [
+    rect(70, 10, 140, 80, 4, 'thin'),
+    rect(80, 22, 120, 12, 3, 'ink'),
+    rect(80, 42, 120, 12, 3, 'ink'),
+    rect(70, 66, 140, 24, 0, 'part'),
+    bar(80, 78, 40, 3),
+    rect(140, 71, 28, 14, 3, 'ink'),
+    rect(172, 71, 30, 14, 3, 'part fw'),
+  ])
+}
+
 // ════ Header ═════════════════════════════════════════════════════════════════════════════════
 // A scroll frame with the Root at its top edge holding three Rows: a thin one that scrolls away,
 // the one that stays and one that hides

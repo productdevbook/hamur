@@ -29,6 +29,11 @@
     "angular:Root": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header.",
     "angular:Header:extra": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header."
   },
+  "save-bar": {
+    "angular:Root:onActionError:missing": "An input, not an output: without a callback the error is reported to the page, and an output cannot say whether a template listens to it.",
+    "angular:Root:onActionError:extra": "An input, not an output: without a callback the error is reported to the page, and an output cannot say whether a template listens to it.",
+    "web:Root:actionsRef:missing": "A property the element reads as it connects; the manifest declares the primitive's options only."
+  },
   "bottom-navigation": {
     "angular:Badge:id:extra": "The Badge is a target of the Link's `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
     "angular:Label:id:extra": "The Label is a target of the Link's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread."

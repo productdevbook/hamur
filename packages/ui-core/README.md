@@ -1109,6 +1109,28 @@ is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingO
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
 
+## Save Bar
+
+`save-bar.ts` holds the decisions of Save Bar, a component upstream does not have: `SAVE_BAR_DEFAULTS`,
+the texts (`DEFAULT_SAVE_BAR_LABELS`, `getSaveBarLabels`), the comparison of a form's submitted values
+with those it was last saved with (`getSaveBarValues`, by name and in order, a file by its name, size
+and time; `areSaveBarValuesEqual`), `mergeSaveBarValues` for one call over several forms, the state
+(`reduceSaveBar`: `dirty`, `pending` and `failed`, which stays until the next save, discard or change;
+`isSaveBarShown`), what the status region says of a change of it (`getSaveBarStatus`) and the
+development warnings. `test/save-bar.test.ts` covers them.
+
+`form-controls.ts` knows the controls of a `<form>` whose value is a primitive's. `fieldControl` tracks
+each one while it is bound, so every renderer has it. `captureFormControls(form)` reads their values
+and returns the function that makes them the baseline; a form reset puts the baseline back, else the
+default of a control declared with `formReset: true` (one whose own runtime does not answer the
+reset). `onFormReset` calls back once a reset is over, and `onFormControlChange` when a control's new
+value is in the form.
+
+`getFormOwner(element)` gives a Form from its element: `validate` without a move of focus, `values`,
+`applyErrors`, `capture`, `holdFocus` and `subscribe` to the runs of `submitAction`. A run that
+succeeded makes the values it sent the baseline of every Field; what was changed meanwhile stays
+dirty.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

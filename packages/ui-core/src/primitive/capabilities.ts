@@ -1,6 +1,7 @@
 import { toNativeEvent } from '../events'
+import { trackFormControl } from '../form-controls'
 import { ref } from './define'
-import type { AttrFn, Behavior, PartContext, SlotDef } from './types'
+import type { AnyInstance, AttrFn, Behavior, PartContext, SlotDef } from './types'
 
 type Get<T> = (state: any, options: any) => T
 
@@ -239,6 +240,7 @@ export interface FieldControlConfig<St = any, Op = any> {
    * whether the value fills it (NumberField's `0`). Default `true`: `Boolean(value)`.
    */
   readonly filled?: boolean | ((value: unknown) => boolean) | undefined
+  readonly formReset?: boolean | undefined
   /**
    * The control id when no labelable scope or `id` option gives one, from the base of the ids the
    * control generates. Default `` `${id}-control` ``; NumberField's input takes the base itself.
@@ -331,10 +333,18 @@ export function fieldControl<St = any, Op = any>(
         'aria-invalid': invalid,
         ...styled.attrs,
       },
-      ...(nativeValue && {
-        bind: (el, { api }) =>
-          (api as { attachControl(el: Element): () => void }).attachControl(el),
-      }),
+      bind(el, part) {
+        const detach =
+          nativeValue === undefined
+            ? undefined
+            : (part.api as { attachControl(el: Element): () => void }).attachControl(el)
+        const { instance } = part as { instance?: AnyInstance }
+        const untrack = instance && trackFormControl(instance, el as HTMLElement)
+        return () => {
+          untrack?.()
+          detach?.()
+        }
+      },
     },
     fieldLabel: { present: () => false },
     fieldDescription: { present: () => false },
@@ -367,6 +377,7 @@ export function fieldControl<St = any, Op = any>(
       idOnRoot: config.idOnRoot,
       focusParts: config.focusParts,
       filled: config.filled,
+      formReset: config.formReset,
       defaultControlId: config.defaultControlId,
     },
     state: () => ({

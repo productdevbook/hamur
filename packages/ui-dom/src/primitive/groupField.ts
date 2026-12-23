@@ -1,4 +1,5 @@
 import type { RegisteredInputs } from '@hamur/ui-core/field'
+import { notifyFormControlChange } from '@hamur/ui-core/form-controls'
 import type { AnyInstance, FieldControlApi } from '@hamur/ui-core/primitive/index'
 import { fieldStateOf } from './fieldControl'
 import type { FieldControlInput, FieldLike, LabelableLike } from './fieldControl'
@@ -125,7 +126,14 @@ export class GroupFieldLink {
       field.registerFieldControl(
         this.source,
         enabled
-          ? { controlRef: this.controlRef, id: next.id, name, value, getValue: this.getValue }
+          ? {
+              controlRef: this.controlRef,
+              id: next.id,
+              name,
+              value,
+              getValue: this.getValue,
+              isDirty: (current: unknown, initial: unknown) => kind.dirty(current, initial),
+            }
           : undefined,
       )
     }
@@ -144,6 +152,7 @@ export class GroupFieldLink {
       kind.beforeValidate?.(instance, value)
       field.validation.change(value)
       kind.changed?.(instance, value)
+      notifyFormControlChange(instance)
     }
     this.value = value
     this.register('fieldLabel', this.labelledBy(next))

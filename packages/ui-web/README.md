@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; `save-bar`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -1101,3 +1101,12 @@ The component writes no layout style, so the app positions the two:
   display: none;
 }
 ```
+
+## Save Bar
+
+`SaveBar` from `@hamur/ui-web/save-bar`: `<hamur-save-bar>` around a `<hamur-save-bar-bar>` and,
+beside it, an empty `<hamur-save-bar-status>`; `<hamur-save-bar-save>` and
+`<hamur-save-bar-discard>` wrap your `<button>`. Set `forms`, `saveAction`, `onDiscard`,
+`onActionError`, `labels`, `hotkey` and `actionsRef` (before the element connects) as properties.
+`dirtychange` is dispatched with `{ value, details }`. Position the Bar in your CSS and hide it with
+`[data-hidden]`.

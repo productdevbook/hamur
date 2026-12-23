@@ -46,6 +46,7 @@ export const components = [
   'radio-group',
   'rating',
   'rating-display',
+  'save-bar',
   'scroll-area',
   'search-field',
   'separator',

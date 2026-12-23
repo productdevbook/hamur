@@ -1344,3 +1344,13 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Save Bar
+
+`import { SaveBar } from '@hamur/ui-svelte/save-bar'`: `SaveBar.Root`, `.Bar`, `.Status`, `.Save` and
+`.Discard`. The Root renders no element; give it the forms to track in `forms`. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`. `actionsRef` gives `save`, `discard`, `check`, `commit` and `isDirty`.
+
+Its parts are generated over dom's `saveBarPrimitive` (`bun scripts/ui/gen-parts.ts save-bar
+--framework svelte`); the Bar is written by hand, for `STICKY_CSS` before it.

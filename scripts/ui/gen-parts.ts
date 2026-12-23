@@ -66,6 +66,8 @@ export interface PartsSpec {
         content?: Record<string, { from: string; name: string; props?: string[] }>
         exports?: string[]
         rtl?: boolean
+        /** The hook of a root with no element also gets `() => rest`. */
+        providerRest?: boolean
         sync?: boolean
         hidden?: string[]
         /** The public component name when it is not the primitive's name in Pascal case (`OTPField`). */
@@ -486,6 +488,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'save-bar',
 ] as const
 
 /**
@@ -661,6 +664,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'save-bar',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -971,6 +975,18 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     },
     exports: [
       "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
+    ],
+  },
+  'save-bar': {
+    typedRef: ['status', 'save', 'discard'],
+    skip: ['bar'],
+    before: { from: '../saveBarParts.svelte', name: 'useSaveBarRootOptions', rest: true },
+    hooks: { root: { from: '../saveBarParts.svelte', name: 'useSaveBarRoot' } },
+    providerRest: true,
+    exports: [
+      "export { default as Bar } from '../SaveBarBar.svelte'",
+      "export type { SaveBarRootProps, SaveBarBarProps, SaveBarBarState, SaveBarStatusProps, SaveBarStatusState, SaveBarSaveProps, SaveBarSaveState, SaveBarDiscardProps, SaveBarDiscardState } from '../types'",
+      "export type { SaveBarRootActions, SaveBarRootChangeEventReason, SaveBarRootSaveResult, SaveBarRootSaveEventDetails, SaveBarRootActionEventDetails, SaveBarRootDirtyChangeEventDetails } from '../types'",
     ],
   },
   'skip-nav-link': {
@@ -4481,6 +4497,31 @@ const ANGULAR_NAMES: Record<
       // `null` is reveal mode with no target yet; the generator's type drops it.
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
+  },
+  'save-bar': {
+    root: {
+      hooks: { from: '../saveBarParts', name: 'injectSaveBarRoot' },
+      exportAs: 'hamurSaveBarRoot',
+      injected: { actions: { from: '../saveBarParts', name: 'injectSaveBarActions' } },
+      transforms: { guard: defaultTrueBoolean },
+      payloads: { onDirtyChange: 'dirty' },
+      types: { onDiscard: "import('@hamur/ui-core').SaveBarActionEventDetails" },
+      inputs: {
+        onActionError: {
+          type: "((error: unknown, details: import('@hamur/ui-core').SaveBarSaveEventDetails) => void) | undefined",
+          initial: 'undefined',
+          doc: 'Called when `saveAction` throws or rejects. Without it the error is reported to the page.',
+        },
+        actionsRef: {
+          type: "RefInput<import('@hamur/ui-core').SaveBarActions>",
+          initial: 'undefined',
+          doc: 'A ref to imperative actions: `save`, `discard`, `check`, `commit` and `isDirty`.',
+        },
+      },
+    },
+    bar: { hooks: { from: '../saveBarParts', name: 'injectSaveBarBar' } },
+    save: { transforms: { nativeButton: defaultTrueBoolean } },
+    discard: { transforms: { nativeButton: defaultTrueBoolean } },
   },
   'loading-overlay': {
     root: {

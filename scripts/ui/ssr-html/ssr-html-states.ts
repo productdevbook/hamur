@@ -128,6 +128,19 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
     },
   ],
+  'save-bar': [
+    {
+      match: /^hamur-save-bar-bar: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+    {
+      match: /^hamur-save-bar-bar: the upgrade wrote (inert|data-hidden) again$/,
+      states: (state) => state.props.dirty === true,
+      reason: 'the Bar is shown once it binds, as the five show it in their effects after hydrating',
+    },
+  ],
   header: [
     {
       match: /^hamur-header: the upgrade wrote style again$/,
@@ -2400,6 +2413,8 @@ export const residues: Record<string, Residue> = {
   'skip-nav-link': {},
   // The text of `stickyTree`, on either edge, with no target or with a `revealTarget` of `null`.
   sticky: {},
+  // The Bar with its text, Discard and Save, and the Status beside it (`saveBarTree`).
+  'save-bar': {},
   // The three Rows of `headerTree`.
   header: {},
   // The hidden root and its two empty regions.

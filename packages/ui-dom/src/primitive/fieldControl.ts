@@ -1,4 +1,9 @@
-import { createFieldFocusTracker, getAriaLabelledBy } from '@hamur/ui-core'
+import {
+  createFieldFocusTracker,
+  getAriaLabelledBy,
+  isFieldValueDirty,
+  notifyFormControlChange,
+} from '@hamur/ui-core'
 import type { AnyInstance, FieldControlRegistration } from '@hamur/ui-core'
 import type { FieldState } from '@hamur/ui-core/primitive/index'
 import { Timeout } from '../popups/timeout'
@@ -100,16 +105,7 @@ type FieldControlCapability = {
   defaultControlId?: (id: string) => string
 }
 
-/**
- * Whether a field's value differs from its initial one; arrays (a range slider's) by their items,
- * an empty (`null`) value (NumberField's) to the initial value as it is.
- */
-export function isFieldValueDirty(value: unknown, initial: unknown) {
-  if (Array.isArray(value) && Array.isArray(initial)) {
-    return value.length !== initial.length || value.some((item, index) => item !== initial[index])
-  }
-  return value !== (value === null ? initial : (initial ?? ''))
-}
+export { isFieldValueDirty }
 
 /** What a native control's events read of its Field and Form. */
 export interface NativeControlScope {
@@ -554,6 +550,7 @@ export function fieldValueChanged(
 ) {
   form.clearErrors(field.name ?? name)
   field.setDirty(isFieldValueDirty(value, field.validityData.initialValue))
+  notifyFormControlChange(instance)
   const api = instance.api as { fieldChangeHeld(): boolean; holdFieldChange(held: boolean): void }
   if (api.fieldChangeHeld() && !field.shouldValidateOnChange?.()) api.holdFieldChange(false)
   else field.validation.change(value)

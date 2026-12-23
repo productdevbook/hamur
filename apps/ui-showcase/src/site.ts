@@ -6540,6 +6540,35 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'save-bar',
+    label: 'Save Bar',
+    group: 'Forms',
+    blurb: 'A bar that appears while forms have unsaved changes and offers to save or discard them.',
+    more: 'It validates every form, keeps what failed, hands focus back and asks before the page is left.',
+    parts: ['Root', 'Bar', 'Status', 'Save', 'Discard'],
+    keys: [
+      ['Ctrl+S ⌘S', 'Saves the changes'],
+    ],
+  },
+  {
+    id: 'save-bar-action',
+    label: 'Save Bar Action',
+    group: 'Forms',
+    blurb: 'One save for two forms, with errors returned to their fields.',
+    more: 'The values of both forms arrive in one call.',
+    parts: ['Root', 'Bar', 'Status', 'Save', 'Discard'],
+    keys: [['Ctrl+S ⌘S', 'Saves the changes']],
+  },
+  {
+    id: 'save-bar-leave',
+    label: 'Save Bar Leave',
+    group: 'Forms',
+    blurb: 'A view switch that asks before unsaved changes are left.',
+    more: 'The app asks whether there are changes and offers to stay, discard or save.',
+    parts: ['Root', 'Bar', 'Status', 'Save', 'Discard'],
+    keys: [['Tab', 'Moves through the form and the bar']],
+  },
+  {
     id: 'sticky',
     label: 'Sticky',
     group: 'Layout',
@@ -6697,6 +6726,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'save-bar',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6736,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

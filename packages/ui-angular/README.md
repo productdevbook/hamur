@@ -3260,3 +3260,12 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Save Bar
+
+`SaveBar` from `@hamur/ui-angular/save-bar` is the array of `SaveBarRoot` (`hamurSaveBarRoot`, on an
+`ng-container`), `SaveBarBar`, `SaveBarStatus`, `SaveBarSave` and `SaveBarDiscard`, with the outputs
+`discard` (the event details) and `dirtyChange` (`{ dirty, details }`); `onActionError` is an
+input. `#bar="hamurSaveBarRoot"` gives `bar.actions`, as `actionsRef` does. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`.

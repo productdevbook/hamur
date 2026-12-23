@@ -304,6 +304,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
   log: /^(Log|log\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
+  'save-bar': /^(SaveBar|save-bar\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -517,6 +518,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'link-card': ANGULAR_PRIMITIVE_ROOT,
+    'save-bar': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     breadcrumb: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1136,6 +1141,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'save-bar': react('packages/ui-react/src/save-bar/root/SaveBarRoot.tsx', 'SaveBarRoot'),
     'loading-overlay': react(
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
@@ -1245,6 +1251,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     header: VUE_PRIMITIVE_ROOT,
     log: VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
+    'save-bar': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
@@ -1660,6 +1667,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     log: {
       file: 'packages/ui-svelte/src/log/parts/LogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'save-bar': {
+      file: 'packages/ui-svelte/src/save-bar/parts/SaveBarRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'link-card': {

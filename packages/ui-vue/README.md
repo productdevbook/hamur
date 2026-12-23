@@ -707,3 +707,11 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Save Bar
+
+`import { SaveBar } from '@hamur/ui-vue/save-bar'`: `SaveBar.Root`, `.Bar`, `.Status`, `.Save` and
+`.Discard`. The Root renders no element; give it the forms to track in `forms`. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`. `actionsRef`, and a template ref of the Root, give `save`, `discard`, `check`,
+`commit` and `isDirty`.

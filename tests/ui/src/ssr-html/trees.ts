@@ -113,6 +113,7 @@ import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
+import { saveBarTree } from '../../../../packages/ui-dom/src/save-bar'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { logTree } from '../../../../packages/ui-dom/src/log'
@@ -231,6 +232,7 @@ export const trees: Record<string, PartTree> = {
   'image-compare': imageCompareTree,
   'bottom-navigation': bottomNavigationTree,
   sticky: stickyTree,
+  'save-bar': saveBarTree,
   header: headerTree,
   'link-card': linkCardTree,
   'phone-input': phoneInputTree,

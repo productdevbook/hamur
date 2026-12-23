@@ -1,6 +1,7 @@
 import type { FormRegistry, FormValidationMode } from './field'
 import type { ChangeAction } from './action'
 import { createGenericEventDetails, REASONS } from './events'
+import { captureFormControls } from './form-controls'
 import type { Ref } from './field'
 import { defineOptions, definePrimitive, opt, registeredActions } from './primitive'
 import type { Context } from './primitive'
@@ -204,6 +205,23 @@ export interface FormContextValue {
   readonly submitCountRef: Ref<number>
 }
 
+export type FormPhase = 'start' | 'success' | 'failure' | 'abort' | 'errors'
+
+export interface FormOwner {
+  readonly registry: FormRegistry
+  readonly pending: boolean
+  validate(): void
+  values(): Record<string, unknown>
+  applyErrors(errors: FormErrors): void
+  capture(): () => void
+  holdFocus(): () => void
+  subscribe(listener: (phase: FormPhase, hasErrors: boolean) => void): () => void
+}
+
+const owners = new WeakMap<Element, FormOwner>()
+
+export const getFormOwner = (form: Element): FormOwner | undefined => owners.get(form)
+
 export interface FormApi {
   /** The Form context of these state and options: the same object while they are equal. */
   context(state: unknown, options: unknown): FormContextValue
@@ -274,6 +292,22 @@ function createFormApi(context: FormCtx): FormApi {
   let submitted = false
   let committed: FormErrors | undefined
   let last: [FormErrors | undefined, FormContextValue] | undefined
+  const listeners = new Set<Parameters<FormOwner['subscribe']>[0]>()
+  let holds = 0
+  const emit = (phase: FormPhase, hasErrors = false) => {
+    for (const listener of Array.from(listeners)) listener(phase, hasErrors)
+  }
+  const capture = () => {
+    const commits = Array.from(formRef.current.fields.values(), (field) => field.capture?.())
+    if (elementRef.current) commits.push(captureFormControls(elementRef.current))
+    return () => {
+      for (const commit of commits) commit?.()
+    }
+  }
+  const setErrors = (errors: FormErrors) => {
+    context.set('errors', errors)
+    context.set('errorsFrom', context.options.errors)
+  }
   const clearErrors = (name: string | undefined) => {
     if (!name) return
     const { state, options } = context
@@ -283,19 +317,36 @@ function createFormApi(context: FormCtx): FormApi {
   }
   const applyErrors = (result: unknown) => {
     const errors = (result as FormSubmitResult | null | undefined)?.errors
-    if (errors && typeof errors === 'object') {
-      context.set('errors', errors)
-      context.set('errorsFrom', context.options.errors)
-    }
-    return result
+    const hasErrors = Boolean(errors) && typeof errors === 'object'
+    if (hasErrors) setErrors(errors as FormErrors)
+    return hasErrors && Object.keys(errors as FormErrors).length > 0
   }
   const submitAction = () => {
     const action = context.options.submitAction
     return (
       action &&
       ((values: Record<string, any>, details: FormSubmitEventDetails) => {
-        const result = action(values, details as never)
-        return isThenable(result) ? Promise.resolve(result).then(applyErrors) : applyErrors(result)
+        const commit = capture()
+        const { signal } = details as { signal?: AbortSignal }
+        const succeed = (result: unknown) => {
+          const hasErrors = applyErrors(result)
+          if (signal?.aborted) return
+          if (!hasErrors) context.instance.batch(commit)
+          emit(hasErrors ? 'failure' : 'success', hasErrors)
+        }
+        const fail = (error: unknown): never => {
+          if (!signal?.aborted) emit('failure')
+          throw error
+        }
+        signal?.addEventListener('abort', () => emit('abort'), { once: true })
+        emit('start')
+        let result: unknown
+        try {
+          result = action(values, details as never)
+        } catch (error) {
+          return fail(error)
+        }
+        return isThenable(result) ? Promise.resolve(result).then(succeed, fail) : succeed(result)
       })
     )
   }
@@ -320,6 +371,39 @@ function createFormApi(context: FormCtx): FormApi {
         submitted = true
       },
     })
+  }
+  const owner: FormOwner = {
+    get registry() {
+      return formRef.current
+    },
+    get pending() {
+      return context.state.pending
+    },
+    validate() {
+      // As a submit: from now on the fields validate as they change.
+      submitCountRef.current += 1
+      validateFormFields(formRef.current)
+    },
+    values: () => getFormValues(formRef.current),
+    applyErrors(errors) {
+      submitted = true
+      context.instance.batch(() => setErrors(errors))
+    },
+    capture,
+    holdFocus() {
+      holds += 1
+      let held = true
+      return () => {
+        if (held) holds -= 1
+        held = false
+      }
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
   }
   return {
     context(state, options) {
@@ -352,6 +436,10 @@ function createFormApi(context: FormCtx): FormApi {
       committed = errors
       if (!submitted) return
       submitted = false
+      if (holds > 0) {
+        emit('errors', true)
+        return
+      }
       // A renderer that commits a parent before its children (Angular) finds no field invalid yet.
       if (!focusFirstInvalid(formRef.current)) {
         queueMicrotask(() => focusFirstInvalid(formRef.current))
@@ -359,7 +447,9 @@ function createFormApi(context: FormCtx): FormApi {
     },
     attachForm(element) {
       elementRef.current = element as HTMLFormElement
+      owners.set(element, owner)
       return () => {
+        if (owners.get(element) === owner) owners.delete(element)
         if (elementRef.current === element) elementRef.current = null
       }
     },

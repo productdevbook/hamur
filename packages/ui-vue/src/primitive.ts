@@ -800,6 +800,8 @@ export type PartLife<X = {}, S = {}> = ((
   children?: (slot: Children) => Children
   /** Renders nothing when it says so of the part's node (a title with no content). */
   hidden?: (node: VNode) => boolean
+  /** Nodes that render before the part (a `<style>`). */
+  before?: () => (VNode | null)[]
   /** Nodes that render after the part (a prehydration script); a stable list keeps its element. */
   after?: () => (VNode | null)[]
 } | void) & {
@@ -982,8 +984,9 @@ export const partsOf = (use: typeof useBarePart) =>
                 : (slots.default as Children),
             )
             if (!node || life?.hidden?.(node)) return null
+            const before = life?.before?.()
             const after = life?.after?.()
-            return after ? [node, ...after] : node
+            return before || after ? [...(before ?? []), node, ...(after ?? [])] : node
           }
         },
       })

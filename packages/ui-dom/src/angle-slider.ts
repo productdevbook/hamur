@@ -545,6 +545,7 @@ export const angleSliderPrimitive = /* @__PURE__ */ definePrimitive({
     /* @__PURE__ */ fieldControl({
       input: 'input',
       parts: ['label', 'value', 'control', 'indicator', 'marker', 'thumb'],
+      formReset: true,
       value: getAngleSliderValue,
       labelable: () => 'input',
       ariaLabelWins: false,

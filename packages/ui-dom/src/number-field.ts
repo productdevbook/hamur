@@ -22,6 +22,7 @@ import {
   getNumberFieldWheelDirection,
   getSteppedValue,
   isNumberFieldAtBoundary,
+  onFormReset,
   parseNumber,
   resolveNumberFieldStep,
   resolveNumberFieldValue,
@@ -965,7 +966,11 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
         }
       }
       const stop = part.watchProps?.(update)
+      const stopReset = onFormReset(el, (form) => {
+        if (form === state.inputElement?.form) sync()
+      })
       return () => {
+        stopReset()
         stop?.()
         wheel.stop()
         focusField(false)
@@ -1321,6 +1326,7 @@ export const numberFieldPrimitive = /* @__PURE__ */ definePrimitive({
       labelable: () => 'control',
       ariaLabelWins: false,
       focusParts: true,
+      formReset: true,
       filled: (value) => value !== null,
       defaultControlId: (id) => id,
     }),

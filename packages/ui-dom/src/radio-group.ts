@@ -171,6 +171,7 @@ export const radioGroupPrimitive = /* @__PURE__ */ definePrimitive({
     }),
     /* @__PURE__ */ fieldControl({
       value: (state: RadioGroupView) => state.value,
+      formReset: true,
       disabled: isRadioGroupDisabled,
     }),
   ],
