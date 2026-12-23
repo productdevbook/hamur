@@ -905,7 +905,7 @@ export const next: MigrationSource = {
       ...["middleware.*", "proxy.*"].map((glob) => ({
         glob,
         hamur: "defineServer({ middleware })",
-        note: "a request step in `server/index.ts`; `NextResponse.rewrite(url)` becomes `return rewrite(path)`",
+        note: "a request step in `server/index.ts`; `NextResponse.rewrite(url)` becomes `return rewrite(path)` and `NextResponse.redirect(url)` `return redirect(to, 307)`; it does not run on a client navigation, so each handler that a guarded page reads checks the user too",
       })),
       {
         glob: "pages/_app.*",
@@ -950,6 +950,18 @@ export const next: MigrationSource = {
       status: "none",
       note: "remove it; every component renders on the server and hydrates in the browser",
       rewrite: { kind: "remove" },
+    },
+    ...["use cache", "use cache: remote", "use cache: private"].map((name): MigrationRow => ({
+      match: { kind: "directive", name },
+      hamur: code("cache"),
+      status: "manual",
+      note: "`cache: { maxAge }` on the `GET` handler that reads the data, or an `isr` or `prerender` route rule for the whole page; an answer that depends on who asks has no `cache`",
+    })),
+    {
+      match: { kind: "global", name: "process.env" },
+      hamur: code("app/env.ts"),
+      status: "manual",
+      note: "each variable is an entry of `defineEnv`, read from `#hamur/env/private` on the server; a `NEXT_PUBLIC_` one has `public: true` and comes from `#hamur/env/public`, since `process.env` in client code fails the build",
     },
     {
       match: { kind: "directive", name: "use server" },
@@ -1091,7 +1103,7 @@ export const next: MigrationSource = {
         name: "redirect",
         hamur: importedFrom("redirect", APP),
         status: "manual",
-        note: "thrown in a handler or route middleware, not in a component; another origin needs `{ external: true }`",
+        note: "thrown in a handler or route middleware, not in a component; 302 where Next answers 307, unless you give the status; another origin needs `{ external: true }`",
         rewrite: { kind: "transform", name: "redirect" },
       },
       {
@@ -1140,6 +1152,17 @@ export const next: MigrationSource = {
         status: "manual",
         note: "or `cache` on a `GET` handler",
       },
+      ...["cacheLife", "unstable_cacheLife"].map((name) => ({
+        name,
+        hamur: code("cache.maxAge"),
+        status: "manual" as const,
+        note: "seconds, with `swr` and `staleMaxAge`, in `cache` of the `GET` handler",
+      })),
+      ...["cacheTag", "unstable_cacheTag", "updateTag"].map((name) => ({
+        name,
+        status: "none" as const,
+        note: "re-read the data with `refresh(event, fn, input)` in the handler that changes it",
+      })),
     ]),
     ...imports("next/server", [
       {
@@ -1150,6 +1173,11 @@ export const next: MigrationSource = {
       },
       { name: "NextRequest", hamur: code("event.request"), status: "manual", note: "a plain `Request`, on the event" },
       { name: "after", status: "none", note: "run the work before the handler returns" },
+      {
+        name: "connection",
+        status: "none",
+        note: "remove it; a page renders on each request unless a route rule prerenders it",
+      },
     ]),
     ...imports("next/image", [
       {
@@ -1205,7 +1233,7 @@ export const next: MigrationSource = {
         key: "redirects",
         to: "routeRules",
         status: "manual",
-        note: "each `{ source, destination }` becomes `routeRules[source] = { redirect: destination }`, and `permanent: true` is `status: 308`",
+        note: "each `{ source, destination }` becomes `routeRules[source] = { redirect: destination }`, 307 as `permanent: false`, and `permanent: true` is `status: 308`; a target with no `**` or `:name` drops the query, which Next keeps",
       },
       { key: "headers", to: "routeRules", status: "manual", note: "`headers` on a rule" },
       { key: "env", to: "runtimeConfig.public", status: "manual", note: "read with `useRuntimeConfig()`" },
@@ -1234,6 +1262,17 @@ export const next: MigrationSource = {
         status: "manual",
         note: "the origins a form may post from besides the app's own",
       },
+      {
+        key: "trailingSlash",
+        to: "app.trailingSlash",
+        status: "manual",
+        note: '`true` is `"always"`, and Next\'s default is `"redirect"`',
+      },
+      ...["cacheComponents", "partialPrefetching"].map((key) => ({
+        key,
+        status: "none" as const,
+        note: "remove it; a page renders on each request, and `cache` of a handler or a route rule says what is kept",
+      })),
       { key: "reactStrictMode", status: "none", note: "remove it" },
     ]),
   ],

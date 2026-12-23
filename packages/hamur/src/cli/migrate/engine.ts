@@ -1713,7 +1713,7 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
   const texts = new Map<string, string>()
   for (const path of files) texts.set(path, await readFile(join(dir, path), "utf8"))
   const dependencies = dependencyNames(texts.get("package.json"))
-  const autoImports = source.rows.some((row) => row.match.kind === "global")
+  const autoImports = source.rows.some((row) => row.match.kind === "global" && !row.match.name.includes("."))
   const context: Context = {
     source,
     config,
