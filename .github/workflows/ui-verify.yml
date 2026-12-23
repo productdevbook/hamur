@@ -95,7 +95,8 @@ jobs:
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
   # Each heavy suite's Chromium run has a job of its own and the jsdom runs share a few. Within a job the jsdom runs go
-  # one at a time with the builds and checks beside them (four workers for one suite, three for a group or for neutral-angular, whose four were killed for memory on 8x16), then Chromium
+  # one at a time with the builds and checks beside them (four workers for one suite, three for a group's suites, two for
+  # neutral-angular, whose three were killed for memory on 8x16, as two suites of a group at once were), then Chromium
   # alone in four shards at once, which keeps the CPU busy where two left it idle; the single-frame tests do not survive
   # a browser sharing CPU with a build. The styled
   # layer's checks (a Vitest process over five projects beside five type checks), the site's build and the MCP test's own
@@ -133,9 +134,9 @@ jobs:
             jsdom: "neutral-solid neutral-svelte"
           - name: 7
             jsdom: "neutral-angular react-next-upstream"
-            workers: 3
+            workers: 2
           - name: 8
-            jsdom: "neutral-vue vue,svelte,solid,angular,core,dom,neutral-web"
+            jsdom: "neutral-vue neutral-web"
             checks: "docs,logic-budget,gen-parts"
           - name: 9
             checks: "ui,ui-tests"
@@ -145,6 +146,8 @@ jobs:
           - name: 11
             scripts: true
             checks: "docs-site-mcp"
+          - name: 12
+            jsdom: "vue,svelte,solid,angular,core,dom"
     steps:
       - run: apt-get update -qq && apt-get install -y -qq git >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -183,7 +186,7 @@ jobs:
             shift
             for only in "$@"; do
               extra=()
-              [ "$env" != jsdom ] || case $only in *,*) extra=(--workers 3) ;; *) extra=(--workers "${JSDOM_WORKERS:-4}") ;; esac
+              [ "$env" != jsdom ] || case $only in *,*) extra=(--workers 3 --jobs 1) ;; *) extra=(--workers "${JSDOM_WORKERS:-4}") ;; esac
               bun scripts/ui/test-all.ts --only "$only" --env "$env" --no-builds --max-reruns 2 "${args[@]}" "${extra[@]}" || status=1
             done
           }
