@@ -10,7 +10,7 @@ export default function PaymentCardFormExample() {
       className="stack"
       onFormSubmit={(_values, details) => {
         const form = details.event.target as HTMLFormElement
-        setSubmitted([...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&'))
+        setSubmitted(String(new FormData(form).get('card-number')).slice(-4))
       }}
     >
       <p className="muted">
@@ -76,7 +76,7 @@ export default function PaymentCardFormExample() {
           Reset
         </button>
       </div>
-      {submitted ? <pre className="output">{submitted}</pre> : null}
+      {submitted ? <p className="output">Card ending in {submitted} submitted.</p> : null}
     </Form>
   )
 }

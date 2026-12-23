@@ -64,7 +64,7 @@
       <button class="button" type="submit">Pay</button>
       <button class="button" type="reset">Reset</button>
     </div>
-    <pre class="output" id="result" hidden></pre>
+    <p class="output" id="result" hidden></p>
   </form>
 </hamur-form>
 
@@ -82,11 +82,12 @@
   ]
   const result = document.querySelector('#result')
   document.querySelector('#checkout').onFormSubmit = (_values, details) => {
-    const data = new FormData(details.event.target)
-    result.textContent = [...data].map(([key, value]) => `${key}=${value}`).join('&')
+    const number = String(new FormData(details.event.target).get('card-number'))
+    result.textContent = `Card ending in ${number.slice(-4)} submitted.`
     result.hidden = false
   }
   document.querySelector('#checkout form').addEventListener('reset', () => {
     result.hidden = true
+    result.textContent = ''
   })
 </script>

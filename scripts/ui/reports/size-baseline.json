@@ -304,6 +304,10 @@
       "min": 63795,
       "gzip": 20190
     },
+    "payment-card": {
+      "min": 103230,
+      "gzip": 32111
+    },
     "phone-input": {
       "min": 374142,
       "gzip": 106168
@@ -845,6 +849,10 @@
     "password-input": {
       "min": 67197,
       "gzip": 21317
+    },
+    "payment-card": {
+      "min": 104106,
+      "gzip": 32371
     },
     "phone-input": {
       "min": 388035,
@@ -1388,6 +1396,10 @@
       "min": 70324,
       "gzip": 21561
     },
+    "payment-card": {
+      "min": 111930,
+      "gzip": 33377
+    },
     "phone-input": {
       "min": 382424,
       "gzip": 106529
@@ -1929,6 +1941,10 @@
     "password-input": {
       "min": 79636,
       "gzip": 24041
+    },
+    "payment-card": {
+      "min": 127786,
+      "gzip": 37066
     },
     "phone-input": {
       "min": 446234,
@@ -2476,6 +2492,10 @@
       "min": 62528,
       "gzip": 20048
     },
+    "payment-card": {
+      "min": 100498,
+      "gzip": 31511
+    },
     "phone-input": {
       "min": 379140,
       "gzip": 108094
@@ -3021,6 +3041,10 @@
     "password-input": {
       "min": 76528,
       "gzip": 23436
+    },
+    "payment-card": {
+      "min": 115664,
+      "gzip": 35171
     },
     "phone-input": {
       "min": 360746,

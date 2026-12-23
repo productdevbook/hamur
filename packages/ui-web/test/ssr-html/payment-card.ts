@@ -18,7 +18,7 @@ const INPUTS = {
   cvc: [paymentCardCvcPrimitive as unknown as Primitive, 'Security code'],
 } as const
 
-const names = nameOf(ROOT.name)
+const names = (slot: string) => nameOf(ROOT.name)(slot)
 
 /** The tree of `paymentCardTree` without Fields: the Number, the Expiry and the Cvc. */
 function paymentCard(): WebBuilder {
@@ -26,12 +26,12 @@ function paymentCard(): WebBuilder {
     tags: { ...paymentCardTags, number: 'input', expiry: 'input', cvc: 'input' },
     nameOf: names,
     authored: optionNames(ROOT),
-    properties: ({ field: _, number: __, expiry: ___, ...props }) => ({
+    properties: ({ field: _, number: __, expiry: ___, cvc: ____, ...props }) => ({
       [names('root')]: authoredOf(ROOT, props).properties,
     }),
-    markup({ field: _, number, expiry, ...props }) {
+    markup({ field: _, number, expiry, cvc, ...props }) {
       const instance = serverInstance(ROOT, props)
-      const defaults: Record<string, unknown> = { number, expiry }
+      const defaults: Record<string, unknown> = { number, expiry, cvc }
       const inputs = Object.entries(INPUTS).map(([key, [target, label]]) => {
         const defaultValue = defaults[key]
         const own = serverInstance(target, { root: instance, defaultValue })

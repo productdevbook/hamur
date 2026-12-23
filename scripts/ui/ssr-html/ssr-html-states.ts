@@ -2702,6 +2702,7 @@ export const residues: Record<string, Residue> = {
     options: [
       { prop: 'number', values: [undefined, '4111111111111111'] },
       { prop: 'expiry', values: [undefined, '1229'] },
+      { prop: 'cvc', values: [undefined, '123'] },
     ],
     unrendered: [WEB_NO_FIELD],
   },

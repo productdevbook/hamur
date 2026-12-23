@@ -185,6 +185,38 @@ describe('MaskedInputController', () => {
     expect(request.mock.calls[0][1].reason).toBe('input-change')
   })
 
+  it('makes an edit whose `beforeinput` cannot be cancelled once, at its caret', () => {
+    const { input, state, request, typeText, beforeInput } = setup()
+    typeText('5551')
+    request.mockClear()
+    const native = (inputType: string, start: number, end: number, data: string | null) => {
+      expect(beforeInput(inputType, data, false)).toBe(false)
+      input.value = input.value.slice(0, start) + (data ?? '') + input.value.slice(end)
+      input.setSelectionRange(start + (data ?? '').length, start + (data ?? '').length)
+      input.dispatchEvent(new InputEvent('input', { inputType, data, bubbles: true }))
+    }
+    input.setSelectionRange(2, 2)
+    native('insertText', 2, 2, '5')
+    expect(state.value).toBe('55551')
+    expect(input.value).toBe('(555) 51')
+    expect(input.selectionStart).toBe(3)
+    input.setSelectionRange(6, 6)
+    native('deleteContentBackward', 5, 6, null)
+    expect(state.value).toBe('5551')
+    expect(input.value).toBe('(555) 1')
+    expect(request).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the caret of an `input` that no `beforeinput` came before', () => {
+    const { input, state, typeText } = setup()
+    typeText('5551')
+    input.value = '(5555) 1'
+    input.setSelectionRange(3, 3)
+    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '5' }))
+    expect(state.value).toBe('55551')
+    expect(input.selectionStart).toBe(3)
+  })
+
   it('composes from the saved text and inserts the committed data once', () => {
     const { input, state, request, typeText } = setup()
     typeText('55')

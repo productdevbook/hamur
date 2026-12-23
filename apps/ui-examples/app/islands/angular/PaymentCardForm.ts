@@ -55,7 +55,7 @@ import { PaymentCard } from '@hamur/ui-angular/payment-card'
         <button class="button" type="reset" (click)="submitted.set('')">Reset</button>
       </div>
       @if (submitted()) {
-        <pre class="output">{{ submitted() }}</pre>
+        <p class="output">Card ending in {{ submitted() }} submitted.</p>
       }
     </form>
   `,
@@ -66,6 +66,6 @@ export default class Example {
 
   onFormSubmit(event: Event) {
     const form = event.target as HTMLFormElement
-    this.submitted.set([...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&'))
+    this.submitted.set(String(new FormData(form).get('card-number')).slice(-4))
   }
 }

@@ -9,9 +9,8 @@ import {
   editPaymentCardCode,
   editPaymentCardExpiry,
   editPaymentCardNumber,
-  fitPaymentCardCode,
+  fitPaymentCardDigits,
   fitPaymentCardExpiry,
-  fitPaymentCardNumber,
   getPaymentCardBrandLabel,
   getPaymentCardCodeModel,
   getPaymentCardErrorMessage,
@@ -46,6 +45,7 @@ import type {
   PartTree,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { FormattedInputController } from './formatted-input'
 import { Timeout, commitOnEnter } from './formatted-input-parts'
 import type { FormattedInputChangeReason, FormattedInputResult } from './formatted-input'
@@ -288,7 +288,7 @@ export interface PaymentCardInputModel {
 
 /** What one of the three inputs decides; each reads the Root through the state it is given. */
 interface InputKind {
-  fit(value: string, state: PaymentCardInputView): string
+  fit(value: string): string
   model(
     value: string,
     state: PaymentCardInputView,
@@ -317,7 +317,7 @@ const numberModel = (value: string, state: PaymentCardInputView) =>
   })
 
 const numberKind: InputKind = {
-  fit: fitPaymentCardNumber,
+  fit: fitPaymentCardDigits,
   model: numberModel,
   error: (value, state) => numberModel(value, state).error,
   edit: (options, state) => editPaymentCardNumber(options, brandsOf(state)),
@@ -347,14 +347,14 @@ const expiryKind: InputKind = {
 }
 
 const cvcKind: InputKind = {
-  fit: (value, state) => fitPaymentCardCode(value, brandsOf(state)),
+  fit: fitPaymentCardDigits,
   model: (value, state) => getPaymentCardCodeModel(value, brandOf(state)),
   error: (value, state) => getPaymentCardCodeModel(value, brandOf(state)).error,
   edit: (options, state) => editPaymentCardCode(options, brandOf(state)),
 }
 
 const modelOf = (kind: InputKind, state: PaymentCardInputView): PaymentCardInputModel => {
-  const value = kind.fit(state.value, state)
+  const value = kind.fit(state.value)
   const { text, complete, pattern } = kind.model(value, state)
   return { value, text, complete, pattern }
 }
@@ -405,11 +405,13 @@ function createInputApi(
   const fieldApi = () => context.instance.api as unknown as FieldControlApi
   const model = () => modelOf(kind, state)
   const enter = new Timeout()
-  const advance = new Timeout()
 
   let hidden: HTMLInputElement | null = null
+  let form: HTMLFormElement | null = null
   let message = ''
-  let judged: { value: string; error: PaymentCardError | null } | undefined
+  let judged: { value: string; error: PaymentCardError | null; message: string } | undefined
+  /** What follows an edit of a controlled value, once the app takes it. */
+  let unconfirmed: { value: string; finish(): void } | undefined
   let changed: { value: string; reason: PaymentCardChangeEventReason; event: Event } | undefined
 
   const syncBrand = (silent = false) => {
@@ -435,11 +437,34 @@ function createInputApi(
       hidden.setCustomValidity(next)
     }
     const last = judged
-    judged = { value, error }
-    // The value's own change reaches the Field by itself; a change of brand does not.
-    if (!last || last.value !== value || last.error === error || state.field.valid === null) return
+    judged = { value, error, message }
+    // The value's own change reaches the Field by itself; a change of brand, month or label does not.
+    if (!last || last.value !== value || state.field.valid === null) return
+    if (last.error === error && last.message === message) return
     const field = fieldApi().fieldScope() as FieldLike | undefined
     void field?.validation.commit(value)
+  }
+
+  const watchForm = (next: HTMLFormElement | null) => {
+    if (next === form) return
+    form?.removeEventListener('submit', submitting, true)
+    form = next
+    form?.addEventListener('submit', submitting, true)
+  }
+  // On web, reading the form of the hidden input gives the form its new validity.
+  const judge = () => {
+    syncValidity()
+    watchForm(hidden?.form ?? null)
+  }
+  /** The browser validated the form before this event, with what the clock said at the last commit. */
+  const submitting = (event: Event) => {
+    const before = message
+    judge()
+    const { submitter } = event as SubmitEvent
+    if (message === before || !form || form.noValidate) return
+    if ((submitter as HTMLButtonElement | null)?.formNoValidate || form.reportValidity()) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
   }
 
   const controller = new FormattedInputController<
@@ -474,13 +499,16 @@ function createInputApi(
         return { value, text, formValue: value }
       },
       edit: (base, inputType, data) => resultOf(kind.edit({ ...base, inputType, data }, state)),
-      fallback({ value, previousText, text, typed, registration }) {
+      fallback({ value, previousText, text, caret, inputType, typed, registration }) {
         if (registration) {
-          const fitted = kind.fit(text, state)
-          return { ...endOf(fitted), reason: REASONS.inputChange }
+          return { ...endOf(kind.fit(text)), reason: REASONS.inputChange }
         }
         const edit = kind.edit(
-          { value, text: previousText, ...getPaymentCardInputEdit(previousText, text, typed) },
+          {
+            value,
+            text: previousText,
+            ...getPaymentCardInputEdit({ previousText, text, caret, inputType, typed }),
+          },
           state,
         )
         const shorter = edit.value.length < value.length
@@ -496,7 +524,7 @@ function createInputApi(
       }),
       outside: ({ value }) => detailsOf(REASONS.none, undefined, value),
       reset(event) {
-        const value = kind.fit(options.defaultValue ?? '', state)
+        const value = kind.fit(options.defaultValue ?? '')
         return value === model().value
           ? null
           : { value, details: detailsOf(REASONS.formReset, event, value) }
@@ -506,31 +534,34 @@ function createInputApi(
         createGenericEventDetails(reason, event) as PaymentCardInputEventDetails,
       applied(result, before, reason, event, edited) {
         if (!edited && reason !== REASONS.inputPaste) return
-        const next = kind.model(result.value, state)
+        const { value } = result
+        const next = kind.model(value, state)
         const wasComplete = kind.model(before.value, state).complete
-        if (resolveMaskedInputComplete({ complete: next.complete, wasComplete, reason })) {
-          options.onValueComplete?.(
-            result.value,
-            createGenericEventDetails(reason, event) as PaymentCardInputEventDetails,
-          )
-        }
-        if (
+        const completes = resolveMaskedInputComplete({
+          complete: next.complete,
+          wasComplete,
+          reason,
+        })
+        const advances =
           rootOptionsOf(state)?.autoAdvance &&
           isTyped(event) &&
-          result.value.length === before.value.length + 1 &&
+          value.length === before.value.length + 1 &&
           result.selectionEnd === result.text.length &&
           next.complete &&
           next.full &&
-          kind.error(result.value, state, options) === null
-        ) {
-          const move = () => {
-            const { element } = controller
-            if (element) rootApi()?.move(element, 1)
+          kind.error(value, state, options) === null
+        const finish = () => {
+          if (completes) {
+            options.onValueComplete?.(
+              value,
+              createGenericEventDetails(reason, event) as PaymentCardInputEventDetails,
+            )
           }
-          // The browser still puts an uncancelable character in the input that has focus.
-          if (event!.type === 'beforeinput' && !event!.cancelable) advance.start(0, move)
-          else move()
+          const { element } = controller
+          if (advances && element && controller.isFocused()) rootApi()?.move(element, 1)
         }
+        if (state.value === value) finish()
+        else unconfirmed = { value, finish }
       },
     },
   )
@@ -570,14 +601,14 @@ function createInputApi(
     if (!controller.element) return
     controller.flush()
     syncBrand()
-    syncValidity()
+    judge()
+    const edit = unconfirmed
+    unconfirmed = undefined
+    if (edit?.value === state.value) edit.finish()
   }
 
   context.onCommit(flush)
-  context.own(() => {
-    enter.clear()
-    advance.clear()
-  })
+  context.own(enter.clear)
 
   return {
     model,
@@ -591,7 +622,7 @@ function createInputApi(
       return () => {
         stop?.()
         leave?.()
-        advance.clear()
+        unconfirmed = undefined
         controller.dispose()
         controller.registerInput(null)
         if (kind.brand) rootApi()?.setBrand(null)
@@ -602,9 +633,18 @@ function createInputApi(
       message = ''
       judged = undefined
       controller.registerHidden(input)
-      syncValidity()
+      judge()
+      const page = ownerDocument(input)
+      const view = ownerWindow(input)
+      page.addEventListener('visibilitychange', judge)
+      view.addEventListener('focus', judge)
       return () => {
-        if (hidden === input) hidden = null
+        page.removeEventListener('visibilitychange', judge)
+        view.removeEventListener('focus', judge)
+        if (hidden === input) {
+          hidden = null
+          watchForm(null)
+        }
         controller.registerHidden(null)
       }
     },
@@ -687,8 +727,10 @@ const inputSlots = (kind: InputKind) => ({
       (part.api as PaymentCardInputApi).attach(el as HTMLInputElement, part),
     state: (state: PaymentCardInputView, options: InputOptions) => {
       const { value, complete } = modelOf(kind, state)
-      // Read so an edit the app did not take, which changes no value, renders again.
+      // Read so an edit the app did not take, and a change that only the error depends on, renders again.
       void state.version
+      void rootOptionsOf(state)?.labels
+      void options.maxYears
       return {
         brand: (state.root?.state as PaymentCardView | undefined)?.brand ?? null,
         complete,

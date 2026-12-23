@@ -776,7 +776,8 @@ what the input would.
   a custom element, so it cannot be a table row.
 - **Payment Card.** `<hamur-payment-card>` around `<hamur-payment-card-number>`, `-expiry` and
   `-cvc`, each wrapping your `<input>` and submitting its digits under its `name`, and
-  `<hamur-payment-card-brand>`.
+  `<hamur-payment-card-brand>`. `brandchange` reports the brand (`detail: { value, details }`), as does
+  the `onBrandChange` property.
 - **Bottom Navigation.** `<hamur-bottom-navigation>` (`role="navigation"`) with
   `<hamur-bottom-navigation-list>` and one `<hamur-bottom-navigation-item>` per destination, holding
   `<hamur-bottom-navigation-link>`, which wraps your `<a>`, and its `-icon`, `-label` and `-badge`.

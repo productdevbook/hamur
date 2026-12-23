@@ -15,7 +15,6 @@ import { createParts, injectInstance } from '../primitive'
 import type { PartLife, RootCapability } from '../primitive'
 import { formControl } from '../primitive-form'
 import type { InputRef } from '../primitive-form'
-import { isHydrating, isServerRendering } from '../server'
 
 export { PAYMENT_CARD_BRANDS } from '@hamur/ui-core'
 export type { PaymentCardBrandInfo, PaymentCardError, PaymentCardLabels } from '@hamur/ui-core'
@@ -71,6 +70,8 @@ export type PaymentCardCvcState = PaymentCardInputState
 /** The first text is the element's default; the controller writes every later one. */
 const paymentCardInput: RootCapability<{ inputRef?: InputRef | undefined }> = {
   ...formControl,
+  // The Number sets the brand as it binds: the parts beside it hydrate first.
+  late: true,
   props: { inputRef: formControl.props!.inputRef },
   outside:
     'Base UI: PaymentCardRootContext is missing. PaymentCard parts must be placed within <PaymentCard.Root>.',
@@ -85,18 +86,8 @@ const paymentCardInput: RootCapability<{ inputRef?: InputRef | undefined }> = {
   },
   setup(instance, props, attrs, expose, sync) {
     const control = formControl.setup(instance, props, attrs, expose, sync)
-    const fromServer = isServerRendering() || isHydrating()
     const text = (instance.api as unknown as PaymentCardInputApi).model().text
-    let written: Element | undefined
-    return {
-      ...control,
-      attrs: (rest) => control.attrs(fromServer ? { ...rest, defaultValue: text } : rest),
-      element(element) {
-        if (!element || element === written) return
-        written = element
-        if (!fromServer) (element as HTMLInputElement).value = text
-      },
-    }
+    return { ...control, attrs: (rest) => control.attrs({ ...rest, defaultValue: text }) }
   },
 }
 

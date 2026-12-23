@@ -388,6 +388,8 @@ const PROPS: Record<string, Record<string, unknown>> = {
   'meter-group': { value: [30, 20] },
   // The tree without its Portal, which `UNSHOWN` lists; the builder's default is the Portal path.
   toast: { inPlace: true },
+  // The Brand is in the Number's Field.Description.
+  'payment-card': { field: true },
   // JumpToEnd is rendered only while released.
   log: { defaultFollowing: false },
 }

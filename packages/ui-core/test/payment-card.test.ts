@@ -6,8 +6,8 @@ import {
   editPaymentCardCode,
   editPaymentCardExpiry,
   editPaymentCardNumber,
+  fitPaymentCardDigits,
   fitPaymentCardExpiry,
-  fitPaymentCardNumber,
   getPaymentCardBrandLabel,
   getPaymentCardCodeModel,
   getPaymentCardErrorMessage,
@@ -251,10 +251,23 @@ describe('getPaymentCardExpiryError', () => {
 
 describe('the values from outside', () => {
   it('keeps the digits', () => {
-    expect(fitPaymentCardNumber('4111-1111 1111 1111')).toBe('4111111111111111')
-    expect(fitPaymentCardNumber('4'.repeat(25))).toBe('4'.repeat(19))
+    expect(fitPaymentCardDigits('4111-1111 1111 1111')).toBe('4111111111111111')
     expect(fitPaymentCardExpiry('2029-12')).toBe('1229')
     expect(fitPaymentCardExpiry('1329')).toBe('1329')
+  })
+
+  it('cuts no digit of a value that is too long, which is invalid', () => {
+    const number = checked('400000000000000000') + '7'
+    expect(fitPaymentCardDigits(number)).toBe(number)
+    expect(getPaymentCardNumberModel(number)).toMatchObject({
+      text: '4000 0000 0000 0000 0067',
+      complete: false,
+      error: 'incomplete',
+    })
+    expect(getPaymentCardCodeModel(fitPaymentCardDigits('12345'), undefined).complete).toBe(false)
+    expect(fitPaymentCardExpiry('12/2945')).toBe('122945')
+    expect(getPaymentCardExpiryModel('122945')).toMatchObject({ text: '12/2945', complete: false })
+    expect(getPaymentCardExpiryError('122945', { year: 2026, month: 12 })).toBe('incomplete')
   })
 })
 
@@ -293,8 +306,18 @@ describe('editPaymentCardNumber', () => {
       text: '3782 82|2463 10005',
       rejected: true,
     })
-    expect(run(edit, '|', 'insertFromPaste', '3782822463100051')).toEqual({
-      text: amex + '|',
+  })
+
+  it('takes nothing of a paste that is too long', () => {
+    const none = { text: '|', rejected: true }
+    expect(run(edit, '|', 'insertFromPaste', '3782822463100051')).toEqual(none)
+    expect(run(edit, '|', 'insertFromPaste', checked('400000000000000000') + '7')).toEqual(none)
+    expect(run(edit, '37|', 'insertFromPaste', '4'.repeat(40))).toEqual({
+      text: '37|',
+      rejected: true,
+    })
+    expect(run(edit, '|4111 1|', 'insertFromPaste', '4'.repeat(40))).toEqual({
+      text: '4111 1|',
       rejected: true,
     })
   })
@@ -322,6 +345,7 @@ describe('editPaymentCardCode', () => {
     const visa: Edit = (options) => editPaymentCardCode(options, byId('visa'))
     expect(run(visa, '123|', 'insertText', '4')).toEqual({ text: '123|', rejected: true })
     expect(run(visa, '1234|', 'deleteContentBackward').text).toBe('123|')
+    expect(run(visa, '|', 'insertFromPaste', '1234')).toEqual({ text: '|', rejected: true })
     const unknown: Edit = (options) => editPaymentCardCode(options, undefined)
     expect(run(unknown, '123|', 'insertText', '4').text).toBe('1234|')
   })
@@ -373,20 +397,35 @@ describe('editPaymentCardExpiry', () => {
     expect(run(editPaymentCardExpiry, '12|', 'insertFromPaste', '29').text).toBe('12/29|')
   })
 
+  it('edits a value that is too long without cutting it', () => {
+    expect(run(editPaymentCardExpiry, '12/2945|', 'deleteContentBackward').text).toBe('12/294|')
+    expect(run(editPaymentCardExpiry, '12/2945|', 'insertText', '1').rejected).toBe(true)
+  })
+
   it('skips the slash with Backspace', () => {
     expect(run(editPaymentCardExpiry, '12/|29', 'deleteContentBackward').text).toBe('1|2/9')
   })
 })
 
 describe('getPaymentCardInputEdit', () => {
+  /** `after` with `|` at the caret the browser left. */
+  const edited = (previousText: string, after: string, inputType: string, typed = true) =>
+    getPaymentCardInputEdit({
+      previousText,
+      text: after.replace('|', ''),
+      caret: after.indexOf('|'),
+      inputType,
+      typed,
+    })
+
   it('reads typed text as the difference', () => {
-    expect(getPaymentCardInputEdit('4111', '41112', true)).toEqual({
+    expect(edited('4111', '41112|', 'insertText')).toEqual({
       selectionStart: 4,
       selectionEnd: 4,
       inputType: 'insertText',
       data: '2',
     })
-    expect(getPaymentCardInputEdit('4111 1', '4111 ', true)).toEqual({
+    expect(edited('4111 1', '4111 |', 'deleteContentBackward')).toEqual({
       selectionStart: 5,
       selectionEnd: 6,
       inputType: 'deleteContentBackward',
@@ -394,16 +433,35 @@ describe('getPaymentCardInputEdit', () => {
     })
   })
 
-  it('reads a deleted separator as a Backspace after it', () => {
-    expect(getPaymentCardInputEdit('12/29', '1229', true)).toMatchObject({
+  it('finds the edit among equal digits by the caret', () => {
+    expect(edited('4111 11', '411|11 11', 'insertText')).toMatchObject({
+      selectionStart: 2,
+      selectionEnd: 2,
+      data: '1',
+    })
+    expect(edited('4111 11', '4|11 11', 'deleteContentForward')).toMatchObject({
+      selectionStart: 1,
+      selectionEnd: 2,
+    })
+  })
+
+  it('reads a deleted separator as the key beside it', () => {
+    expect(edited('12/29', '12|29', 'deleteContentBackward')).toEqual({
       selectionStart: 3,
       selectionEnd: 3,
       inputType: 'deleteContentBackward',
+      data: null,
+    })
+    expect(edited('4111 1111', '4111|1111', 'deleteContentForward')).toEqual({
+      selectionStart: 5,
+      selectionEnd: 5,
+      inputType: 'deleteContentForward',
+      data: null,
     })
   })
 
   it('reads any other text as a replacement of the whole', () => {
-    expect(getPaymentCardInputEdit('1', '12/2029', false)).toEqual({
+    expect(edited('1', '12/2029|', '', false)).toEqual({
       selectionStart: 0,
       selectionEnd: 1,
       inputType: 'insertFromPaste',

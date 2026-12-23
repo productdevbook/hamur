@@ -266,6 +266,34 @@ describe.skipIf(!ported)('<PaymentCard />', () => {
       expect(onValueInvalid).toHaveBeenCalledTimes(1)
     })
 
+    it('takes nothing of a pasted number that is too long', async () => {
+      const onValueChange = vi.fn()
+      const onValueInvalid = vi.fn()
+      await render(<Card numberProps={{ onValueChange, onValueInvalid }} />)
+      await focus(number())
+
+      await paste(number(), '3782822463100059')
+
+      expect(number().value).toBe('')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(values(onValueInvalid)).toEqual(['3782822463100059'])
+    })
+
+    it('makes an edit of the browser that cannot be cancelled once, at its caret', async () => {
+      await render(<Card numberProps={{ defaultValue: '41111234' }} />)
+      await focus(number())
+      await select(number(), 2)
+
+      await edit(number(), 'insertText', { data: '1', cancelable: false })
+      expect(number().value).toBe('4111 1123 4')
+      expect(selection(number())).toEqual([3, 3])
+
+      await select(number(), 4)
+      await edit(number(), 'deleteContentForward', { cancelable: false })
+      expect(number().value).toBe('4111 1234')
+      expect(selection(number())).toEqual([5, 5])
+    })
+
     it('takes a pasted number with spaces and dashes', async () => {
       const onValueChange = vi.fn()
       await render(<Card numberProps={{ onValueChange }} />)
@@ -486,6 +514,28 @@ describe.skipIf(!ported)('<PaymentCard />', () => {
       expect(document.activeElement).not.toBe(expiry())
     })
 
+    it.each([{ frozen: false }, { frozen: true }])(
+      'moves only once the app takes the digit of a controlled value, frozen: $frozen',
+      async ({ frozen }) => {
+        const onValueComplete = vi.fn()
+        await render(
+          <ControlledNumber
+            initial={MASTERCARD.slice(0, 15)}
+            frozen={frozen}
+            rootProps={{ autoAdvance: true }}
+            numberProps={{ onValueComplete }}
+          />,
+        )
+
+        await type(number(), MASTERCARD.slice(15))
+        await settle()
+
+        expect(number().value).toBe(frozen ? '5555 5555 5555 444' : '5555 5555 5555 4444')
+        expect(document.activeElement).toBe(frozen ? number() : expiry())
+        expect(values(onValueComplete)).toEqual(frozen ? [] : [MASTERCARD])
+      },
+    )
+
     it('goes back from an empty input on Backspace and deletes with the next press', async () => {
       await render(<Card rootProps={{ autoAdvance: true }} />)
       await type(number(), MASTERCARD)
@@ -556,6 +606,37 @@ describe.skipIf(!ported)('<PaymentCard />', () => {
       expect(get('expiry-custom')).toHaveTextContent(message)
     })
 
+    it('shows a judged error in the language of new labels', async () => {
+      const { setProps } = await render(<Card />)
+      await type(expiry(), month(-1))
+      await click('submit')
+      expect(get('expiry-custom')).toHaveTextContent('This card has expired.')
+
+      await setProps({ rootProps: { labels: { expired: 'Diese Karte ist abgelaufen.' } } })
+      await settle()
+
+      expect(get('expiry-custom')).toHaveTextContent('Diese Karte ist abgelaufen.')
+    })
+
+    it('judges the expiry with the month of the submit', async () => {
+      const onFormSubmit = vi.fn()
+      try {
+        vi.setSystemTime(new Date(2026, 11, 22))
+        await render(<Card formProps={{ onFormSubmit }} />)
+        await type(expiry(), '1226')
+        await click('submit')
+        expect(onFormSubmit).toHaveBeenCalledTimes(1)
+
+        vi.setSystemTime(new Date(2027, 0, 1))
+        await click('submit')
+
+        expect(onFormSubmit).toHaveBeenCalledTimes(1)
+        expect(get('expiry-custom')).toHaveTextContent('This card has expired.')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('rejects a brand that is not accepted', async () => {
       await render(<Card rootProps={{ acceptedBrands: ['visa'] }} />)
       await type(number(), AMEX)
@@ -619,7 +700,7 @@ describe.skipIf(!ported)('<PaymentCard />', () => {
     })
 
     it('writes no digit of the card into any attribute but value', async () => {
-      await render(<Card named />)
+      await render(<Card named formProps={{ onFormSubmit: vi.fn() }} />)
 
       await type(number(), VISA)
       await type(expiry(), '1229')
@@ -749,6 +830,22 @@ describe.skipIf(!ported)('<PaymentCard />', () => {
       await settle()
       expect(document.activeElement).toBe(expiry())
       expect(expiry().value).toBe('12/29')
+    })
+
+    it('judges the expiry when Tab leaves it', async () => {
+      const { userEvent: browserUser } = await import('vitest/browser')
+      await render(<Card fieldProps={{ validationMode: 'onBlur' }} />)
+      await focus(expiry())
+      await act(async () => browserUser.keyboard('1220'))
+      await settle()
+      expect(get('expiry-field')).not.toHaveAttribute('data-touched')
+
+      await act(async () => browserUser.keyboard('{Tab}'))
+      await settle()
+
+      expect(document.activeElement).toBe(cvc())
+      expect(get('expiry-custom')).toHaveTextContent('This card has expired.')
+      expect(get('cvc-field')).toHaveAttribute('data-focused')
     })
 
     it('undoes and redoes a typed digit', async () => {

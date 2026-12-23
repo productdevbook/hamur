@@ -285,22 +285,15 @@ export function isLuhnValid(digits: string) {
 /** The digits of a text, in ASCII. */
 const digitsOf = (text: string) => toAsciiDigits(text).replace(/\D/g, '')
 
-/** What `value` is worth as a card number: its digits, up to the longest number. */
-export const fitPaymentCardNumber = (value: string) => digitsOf(value).slice(0, MAX_NUMBER_LENGTH)
+/**
+ * What `value` is worth as a card number or a security code: every digit of it. One that is too long
+ * is invalid; cut short, it could be another card's.
+ */
+export const fitPaymentCardDigits = digitsOf
 
-/** What `value` is worth as a security code, up to the longest code of the table. */
-export const fitPaymentCardCode = (
-  value: string,
-  brands: readonly PaymentCardBrandInfo[] = PAYMENT_CARD_BRANDS,
-) =>
-  digitsOf(value).slice(
-    0,
-    Math.max(...UNKNOWN_CODE_LENGTHS, ...brands.map((brand) => brand.codeLength)),
-  )
-
-/** What `value` is worth as an expiry: `MMYY` when it reads as one, else its first digits. */
+/** What `value` is worth as an expiry: `MMYY` when it reads as one, else every digit of it. */
 export const fitPaymentCardExpiry = (value: string) =>
-  parsePaymentCardExpiry(value) ?? digitsOf(value).slice(0, 4)
+  parsePaymentCardExpiry(value) ?? digitsOf(value)
 
 const isMonth = (month: string) => month >= '01' && month <= '12' && month.length === 2
 
@@ -423,7 +416,7 @@ export function getPaymentCardExpiryModel(value: string): PaymentCardExpiryModel
   const month = value.slice(0, 2)
   const complete = value.length === 4
   return {
-    text: formatMaskedInputValue(value, expiryParts()).text,
+    text: formatMaskedInputValue(value, expiryParts(value)).text,
     month: isMonth(month) ? Number(month) : null,
     year: complete ? 2000 + Number(value.slice(2)) : null,
     complete,
@@ -474,7 +467,7 @@ function partsOf(mask: string) {
 }
 const digitParts = (gaps: readonly number[], length: number) =>
   partsOf(Array.from({ length }, (_, index) => (gaps.includes(index) ? ' 9' : '9')).join(''))
-const expiryParts = () => partsOf('99/99')
+const expiryParts = (value: string) => partsOf('99/99'.padEnd(value.length + 1, '9'))
 
 const formatDigits = (digits: string, gaps: readonly number[]) =>
   formatMaskedInputValue(digits, digitParts(gaps, digits.length)).text
@@ -523,32 +516,28 @@ interface DigitsLayout {
 /**
  * An edit of a run of digits whose grouping and longest length follow the digits: the edit is made
  * in the grouping of the value it starts from, and the caret then stays by its digit in the new
- * one. No digit already there is dropped for a shorter limit.
+ * one. An insertion past the limit is refused whole, and no digit already there is dropped for a
+ * shorter limit.
  */
 function editDigits(
   options: PaymentCardEditOptions,
   layoutOf: (digits: string) => DigitsLayout,
-  slots: number,
 ): PaymentCardEdit {
   const { value, inputType } = options
   const { gaps } = layoutOf(value)
-  const parts = digitParts(gaps, Math.max(slots, value.length))
+  // One slot more than fits, so that a text too long shows as that.
+  const parts = digitParts(gaps, Math.max(MAX_NUMBER_LENGTH, value.length) + 1)
   const edit = getMaskedInputEdit({ ...options, parts, normalizeValue: withoutSeparators })
   if (!edit) return unchangedEdit(options, false)
   if (edit.value === value) return edit
-  let next = edit.value
-  let caret = mapMaskedInputCaret(edit.selectionStart, next, parts, true)
-  let { rejected } = edit
+  const next = edit.value
+  const caret = mapMaskedInputCaret(edit.selectionStart, next, parts, true)
   const inserted = MASKED_INPUT_INSERT_TYPES.has(inputType)
-  const { limit } = layoutOf(next)
-  if (inserted && next.length > limit && next.length > value.length) {
-    const cut = caret === next.length ? next.slice(0, limit) : value
-    if (cut.length <= value.length && value.startsWith(cut)) return unchangedEdit(options, true)
-    next = cut
-    caret = cut.length
-    rejected = true
+  const layout = layoutOf(next)
+  if (inserted && next.length > layout.limit && next.length > value.length) {
+    return unchangedEdit(options, true)
   }
-  const nextParts = digitParts(layoutOf(next).gaps, next.length)
+  const nextParts = digitParts(layout.gaps, next.length)
   const { text, slotOffsets } = formatMaskedInputValue(next, nextParts)
   const offset =
     inserted && caret > 0
@@ -559,7 +548,7 @@ function editDigits(
     text,
     selectionStart: offset,
     selectionEnd: offset,
-    rejected,
+    rejected: edit.rejected,
     attempted: edit.attempted,
   }
 }
@@ -568,29 +557,25 @@ export const editPaymentCardNumber = (
   options: PaymentCardEditOptions,
   brands?: readonly PaymentCardBrandInfo[] | undefined,
 ) =>
-  editDigits(
-    options,
-    (digits) => {
-      const { gaps, lengths } = numberLayout(digits, brands)
-      return { gaps, limit: Math.max(...lengths) }
-    },
-    MAX_NUMBER_LENGTH,
-  )
+  editDigits(options, (digits) => {
+    const { gaps, lengths } = numberLayout(digits, brands)
+    return { gaps, limit: Math.max(...lengths) }
+  })
 
 export const editPaymentCardCode = (
   options: PaymentCardEditOptions,
   brand: PaymentCardBrandInfo | undefined,
 ) => {
   const limit = Math.max(...codeLengths(brand))
-  return editDigits(options, () => ({ gaps: [], limit }), limit)
+  return editDigits(options, () => ({ gaps: [], limit }))
 }
 
 const SEPARATOR = /^[\s/.\p{Pd}\u2212]$/u
 
 /** One typed character in an expiry: the month pads and refuses, a separator ends a one-digit month. */
 function typeExpiry(options: PaymentCardEditOptions, char: string): PaymentCardEdit {
-  const parts = expiryParts()
   const { value, text, selectionStart, selectionEnd } = options
+  const parts = expiryParts(value)
   if (SEPARATOR.test(char)) {
     if (value.length !== 1 || value === '0' || selectionEnd !== text.length) {
       return unchangedEdit(options, false)
@@ -606,13 +591,14 @@ function typeExpiry(options: PaymentCardEditOptions, char: string): PaymentCardE
 }
 
 const expiryEnd = (value: string) => {
-  const { text } = formatMaskedInputValue(value, expiryParts())
+  const { text } = formatMaskedInputValue(value, expiryParts(value))
   return { value, text, selectionStart: text.length, selectionEnd: text.length }
 }
 
 export function editPaymentCardExpiry(options: PaymentCardEditOptions): PaymentCardEdit {
   if (!MASKED_INPUT_INSERT_TYPES.has(options.inputType)) {
-    return getMaskedInputEdit({ ...options, parts: expiryParts() }) ?? unchangedEdit(options, false)
+    const parts = expiryParts(options.value)
+    return getMaskedInputEdit({ ...options, parts }) ?? unchangedEdit(options, false)
   }
   const data = toAsciiDigits(options.data ?? '')
   const chars = Array.from(data)
@@ -628,33 +614,46 @@ export function editPaymentCardExpiry(options: PaymentCardEditOptions): PaymentC
   return { ...edit, attempted: unchangedEdit(options, false).attempted }
 }
 
+export interface PaymentCardInputOptions {
+  previousText: string
+  text: string
+  /** The caret the browser left in `text`. */
+  caret: number
+  inputType: string
+  /** Whether `text` is `previousText` with one edit; any other (autofill) replaces it whole. */
+  typed: boolean
+}
+
 /**
- * The edit behind an `input` event with no `beforeinput` that could be cancelled. Typed text gives
- * the difference with the text before it; any other (autofill) replaces the whole text.
+ * The edit behind an `input` event with no `beforeinput`. The text after the caret is the one the
+ * browser did not touch, which tells equal digits apart.
  */
 export function getPaymentCardInputEdit(
-  previousText: string,
-  text: string,
-  typed: boolean,
+  options: PaymentCardInputOptions,
 ): Omit<PaymentCardEditOptions, 'value' | 'text'> {
+  const { previousText, text, caret, inputType, typed } = options
   let start = 0
   let end = previousText.length
   let dataEnd = text.length
   if (typed) {
-    while (start < end && start < dataEnd && previousText[start] === text[start]) start += 1
-    while (end > start && dataEnd > start && previousText[end - 1] === text[dataEnd - 1]) {
-      end -= 1
-      dataEnd -= 1
+    if (previousText.endsWith(text.slice(caret))) {
+      end -= text.length - caret
+      dataEnd = caret
     }
+    while (start < end && start < dataEnd && previousText[start] === text[start]) start += 1
   }
   const data = text.slice(start, dataEnd)
-  // A deleted separator takes the digit before it, as Backspace does.
-  const separator = data === '' && end - start === 1 && /\D/.test(previousText[start])
+  if (data !== '') {
+    const type = typed ? 'insertText' : 'insertFromPaste'
+    return { selectionStart: start, selectionEnd: end, inputType: type, data }
+  }
+  // A deleted separator takes the digit beside it, as Backspace and Delete do.
+  const separator = end - start === 1 && /\D/.test(previousText[start])
   return {
     selectionStart: separator ? end : start,
     selectionEnd: end,
-    inputType: data === '' ? 'deleteContentBackward' : typed ? 'insertText' : 'insertFromPaste',
-    data: data === '' ? null : data,
+    inputType: inputType.endsWith('Forward') ? 'deleteContentForward' : 'deleteContentBackward',
+    data: null,
   }
 }
 

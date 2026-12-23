@@ -10,6 +10,7 @@ import { Combobox } from '../src/combobox'
 import { CurrencyInput } from '../src/currency-input'
 import { MaskedInput } from '../src/masked-input'
 import { OTPField } from '../src/otp-field'
+import { PaymentCard } from '../src/payment-card'
 import { Select } from '../src/select'
 import { PRESENCE, compositions } from './ssr/compositions'
 import {
@@ -241,6 +242,35 @@ describe('server rendering and hydration', () => {
       expect((document.querySelector('[data-testid="masked"]') as HTMLInputElement).value).toBe(
         '(617) 253-5702',
       )
+    } finally {
+      hydrated.destroy()
+    }
+  })
+
+  // Payment Card's `takes text put in the number before hydration`, for the same reason.
+  it('takes a card number filled in before hydration and reports it once with input-change', async () => {
+    @Component({
+      selector: 'app-root',
+      imports: [PaymentCard],
+      template: `
+        <div hamurPaymentCardRoot>
+          <input hamurPaymentCardNumber data-testid="card" (valueChange)="changes.push($event)" />
+        </div>
+      `,
+    })
+    class Root {
+      changes: { value: string; details: { reason: string } }[] = []
+    }
+    const { html } = await serverRender(Root)
+    const input = () => document.querySelector('[data-testid="card"]') as HTMLInputElement
+    const hydrated = await hydrate(Root, html, () => {
+      input().value = '4111-1111-1111-1111'
+    })
+    try {
+      const { changes } = hydrated.app.components[0].instance as Root
+      expect(changes.map((change) => change.value)).toEqual(['4111111111111111'])
+      expect(changes.map((change) => change.details.reason)).toEqual(['input-change'])
+      expect(input().value).toBe('4111 1111 1111 1111')
     } finally {
       hydrated.destroy()
     }

@@ -10,6 +10,7 @@ import {
   paymentCardTags,
 } from '@hamur/ui-dom/payment-card'
 import { followInstance, instanceOf, provideInstance } from '../internals/composite'
+import { changeEvents } from '../internals/events'
 import { defineControl } from '../internals/form'
 import { defaultContent, formattedControl } from '../internals/formatted-input'
 import { defineParts } from '../internals/primitive'
@@ -18,7 +19,10 @@ import type { PartHooks } from '../internals/primitive'
 // The root is defined first: an input reads its root's instance when it upgrades.
 const root = defineParts(paymentCardPrimitive, paymentCardTags, {
   parts: {
-    root: { bind: (_, instance, { host }) => provideInstance(host, instance) },
+    root: {
+      options: (host) => changeEvents(host, ['brand']),
+      bind: (_, instance, { host }) => provideInstance(host, instance),
+    },
     brand: defaultContent((instance, element) => {
       const text = element.ownerDocument.createTextNode('')
       element.append(text)

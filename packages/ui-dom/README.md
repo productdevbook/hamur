@@ -943,9 +943,12 @@ uncontrolled value and shows the Brand's slot state `label`. The inputs run on
 `FormattedInputController`, flushed on every commit. The Number writes the brand to the Root, in the
 event that changed it; `onBrandChange` is not called for the initial value. The clock is read only
 once an input is bound, so the error is in the event details and the validity, never in an attribute.
-A code the Field already validated is validated again when the brand changes what it is worth.
+A value the Field already validated is validated again when the brand, the month or the labels change
+its error or the error's message. The month is read again on every commit, on the page's
+`visibilitychange`, on the window's `focus` and in the capture phase of the form's `submit`, which is
+stopped, and the errors reported, when the browser had validated the form with the month before.
 `autoAdvance` moves on after a typed digit only, when no digit can follow, and back on Backspace in
-an empty input. `test/primitive/payment-card.test.ts` covers it.
+an empty input. It and `onValueComplete` wait for the commit in which a controlled value is taken. `test/primitive/payment-card.test.ts` covers it.
 
 ## Scroll direction
 
@@ -1745,7 +1748,8 @@ listener and timer and leaves the controller usable.
 
 `formatted-input` exports `FormattedInputController(getParams, model)`, the engine both
 controllers above and below are built on: registration, the listeners, `beforeinput`, the `input`
-fallback and the Android Backspace repair, composition, the history and its shortcuts, focus and
+fallback and the Android Backspace repair, a `beforeinput` that cannot be cancelled (the browser
+makes the edit, and the `input` after it is replaced by the controller's), composition, the history and its shortcuts, focus and
 blur, the write-and-select, `flush()`, the form's `reset` and `dispose()`. The model decides the
 edits (`edit`, `fallback`, `focusText`, `blurText`, `historyKey`, `fromHistory`, `outside`,
 `reset`, `changeDetails`, `invalidDetails`, and the optional `applied` and `writtenBack`).

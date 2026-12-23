@@ -4116,6 +4116,8 @@ const ANGULAR_NAMES: Record<
       selector: 'input[hamurPaymentCardNumber]',
       exportAs: 'hamurPaymentCardNumber',
       hooks: { from: '../paymentCardParts', name: 'injectPaymentCardNumber' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
     },
   },
   'payment-card-expiry': {
@@ -4124,6 +4126,8 @@ const ANGULAR_NAMES: Record<
       selector: 'input[hamurPaymentCardExpiry]',
       exportAs: 'hamurPaymentCardExpiry',
       hooks: { from: '../paymentCardParts', name: 'injectPaymentCardExpiry' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
     },
   },
   'payment-card-cvc': {
@@ -4132,6 +4136,8 @@ const ANGULAR_NAMES: Record<
       selector: 'input[hamurPaymentCardCvc]',
       exportAs: 'hamurPaymentCardCvc',
       hooks: { from: '../paymentCardParts', name: 'injectPaymentCardCvc' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
     },
   },
   tooltip: {

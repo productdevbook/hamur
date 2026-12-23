@@ -176,6 +176,26 @@ function setup(given: CardSetup = {}) {
       element.focus()
       for (const char of text) send(document.activeElement as HTMLInputElement, 'insertText', char)
     },
+    /** An edit the browser makes itself: its `beforeinput` cannot be cancelled, or never came. */
+    native(
+      element: HTMLInputElement,
+      inputType: string,
+      data: string | null = null,
+      announced = true,
+    ) {
+      if (announced) send(element, inputType, data, false)
+      const text = data ?? ''
+      let start = element.selectionStart!
+      let end = element.selectionEnd!
+      if (data === null && start === end) {
+        if (inputType.endsWith('Forward')) end += 1
+        else start -= 1
+      }
+      element.value = element.value.slice(0, start) + text + element.value.slice(end)
+      element.setSelectionRange(start + text.length, start + text.length)
+      element.dispatchEvent(new InputEvent('input', { inputType, data, bubbles: true }))
+      commitAll()
+    },
     /** An `input` with no `inputType`, as an autofill makes. */
     fill(element: HTMLInputElement, text: string) {
       element.value = text
@@ -363,6 +383,61 @@ describe('paymentCardPrimitive', () => {
       expect(expiry.hidden.value).toBe('1229')
     })
 
+    it.each([
+      { announced: true, name: 'after a `beforeinput` that cannot be cancelled' },
+      { announced: false, name: 'with no `beforeinput`' },
+    ])('makes an edit of the browser once, at its caret, $name', ({ announced }) => {
+      const onValueChange = vi.fn()
+      const { number, native } = setup({ number: { defaultValue: '41111234', onValueChange } })
+      const { input, hidden } = number
+      const edited = (at: number, inputType: string, data?: string) => {
+        input.setSelectionRange(at, at)
+        native(input, inputType, data ?? null, announced)
+        return [hidden.value, input.value, input.selectionStart]
+      }
+      expect(edited(2, 'insertText', '1')).toEqual(['411111234', '4111 1123 4', 3])
+      expect(edited(4, 'deleteContentForward')).toEqual(['41111234', '4111 1234', 5])
+      expect(edited(5, 'deleteContentBackward')).toEqual(['4111234', '4111 234', 3])
+      expect(edited(1, 'deleteContentForward')).toEqual(['411234', '4112 34', 1])
+      expect(onValueChange).toHaveBeenCalledTimes(4)
+    })
+
+    it.each([
+      { part: 'number', text: '3782822463100059', name: 'a number longer than its brand' },
+      { part: 'number', text: `${VISA}1105`, name: 'a number longer than any' },
+      { part: 'expiry', text: '12/2945', name: 'an expiry with a year too long' },
+      { part: 'cvc', text: '12345', name: 'a code longer than any' },
+    ] as const)('takes nothing of $name', ({ part, text }) => {
+      const onValueInvalid = vi.fn()
+      const card = setup({ [part]: { onValueInvalid } })
+      const { input, hidden } = card[part]
+      card.send(input, 'insertFromPaste', text)
+      expect(hidden.value).toBe('')
+      card.fill(input, text)
+      expect(input.value).toBe('')
+      expect(hidden.value).toBe('')
+      expect(onValueInvalid.mock.calls.map(([attempted]) => attempted)).toEqual([text, text])
+    })
+
+    it('keeps every digit of a value from outside that is too long, as an invalid value', () => {
+      const tooLong = `${VISA}1105`
+      const { number, expiry, cvc, send } = setup({
+        typed: { number: tooLong },
+        expiry: { defaultValue: '12/2945' },
+        cvc: { defaultValue: '12345' },
+      })
+      expect(number.hidden.value).toBe(tooLong)
+      expect(expiry.hidden.value).toBe('122945')
+      expect(expiry.input.value).toBe('12/2945')
+      expect(cvc.hidden.value).toBe('12345')
+      for (const { hidden } of [number, expiry, cvc]) {
+        expect(hidden.validity.patternMismatch).toBe(true)
+      }
+      expiry.input.setSelectionRange(7, 7)
+      send(expiry.input, 'deleteContentBackward')
+      expect(expiry.hidden.value).toBe('12294')
+    })
+
     it('takes the text typed before the inputs bound', () => {
       const onValueChange = vi.fn()
       const { number, card } = setup({ typed: { number: '37828' }, number: { onValueChange } })
@@ -476,6 +551,75 @@ describe('paymentCardPrimitive', () => {
       expect(cvc.valid()).toBe(true)
     })
 
+    describe('when the month ends with the page open', () => {
+      const nextMonth = () => vi.setSystemTime(new Date(2027, 0, 1))
+
+      it.each([
+        { name: 'shown', wake: () => document.dispatchEvent(new Event('visibilitychange')) },
+        { name: 'focused', wake: () => window.dispatchEvent(new Event('focus')) },
+      ])('judges the expiry again once the page is $name', ({ wake }) => {
+        const { expiry, type, commitAll } = setup({ field: { validationMode: 'onBlur' } })
+        type(expiry.input, '1226')
+        expiry.input.blur()
+        commitAll()
+        expect(expiry.valid()).toBe(true)
+        nextMonth()
+        wake()
+        expect(expiry.hidden.validationMessage).toBe('This card has expired.')
+        expect(expiry.valid()).toBe(false)
+      })
+
+      it('stops a submit the browser validated with the last month', () => {
+        const { form, expiry } = setup({ expiry: { defaultValue: '1226' } })
+        const submitted = vi.fn((event: Event) => event.preventDefault())
+        const invalid = vi.fn()
+        form.addEventListener('submit', submitted)
+        expiry.hidden.addEventListener('invalid', invalid)
+        form.requestSubmit()
+        expect(submitted).toHaveBeenCalledTimes(1)
+        nextMonth()
+        form.requestSubmit()
+        expect(submitted).toHaveBeenCalledTimes(1)
+        expect(invalid).toHaveBeenCalled()
+      })
+
+      it('is judged before the submit handler of a form that validates by itself', () => {
+        const { form, expiry } = setup({ expiry: { defaultValue: '1226' } })
+        form.noValidate = true
+        const messages: string[] = []
+        form.addEventListener('submit', (event) => {
+          event.preventDefault()
+          messages.push(expiry.hidden.validationMessage)
+        })
+        form.requestSubmit()
+        nextMonth()
+        form.requestSubmit()
+        expect(messages).toEqual(['', 'This card has expired.'])
+      })
+
+      it('stops watching once it is unbound', () => {
+        const { expiry } = setup({ expiry: { defaultValue: '1226' } })
+        for (const cleanup of cleanups.toReversed()) cleanup()
+        cleanups = []
+        nextMonth()
+        window.dispatchEvent(new Event('focus'))
+        expect(expiry.hidden.validationMessage).toBe('')
+      })
+    })
+
+    it('shows a judged error in the language of new labels', () => {
+      const { expiry, rootUpdate } = setup({
+        field: { validationMode: 'onBlur' },
+        expiry: { defaultValue: '0526' },
+      })
+      expiry.input.focus()
+      expiry.input.blur()
+      expect(expiry.error()).toBe('This card has expired.')
+      rootUpdate({ labels: { expired: 'Diese Karte ist abgelaufen.' } })
+      expect(expiry.hidden.validationMessage).toBe('Diese Karte ist abgelaufen.')
+      expect(expiry.error()).toBe('Diese Karte ist abgelaufen.')
+    })
+
     it('does not judge a code no one has validated', () => {
       const { number, cvc, type } = setup()
       type(cvc.input, '123')
@@ -538,17 +682,43 @@ describe('paymentCardPrimitive', () => {
     })
 
     it('waits for the character of a `beforeinput` that cannot be cancelled', () => {
-      const { expiry, cvc, send } = setup({
+      const { expiry, cvc, send, native } = setup({
         root: { autoAdvance: true },
         expiry: { defaultValue: '122' },
       })
       expiry.input.focus()
       expiry.input.setSelectionRange(4, 4)
       send(expiry.input, 'insertText', '9', false)
-      expect(document.activeElement).toBe(expiry.input)
       vi.advanceTimersByTime(1)
+      expect(document.activeElement).toBe(expiry.input)
+      expect(expiry.input.value).toBe('12/2')
+      native(expiry.input, 'insertText', '9')
+      expect(expiry.input.value).toBe('12/29')
       expect(document.activeElement).toBe(cvc.input)
     })
+
+    it.each([{ takes: true }, { takes: false }])(
+      'waits for the app to take the digit of a controlled value, takes: $takes',
+      ({ takes }) => {
+        const onValueComplete = vi.fn()
+        const { expiry, cvc, commitAll } = setup({
+          root: { autoAdvance: true },
+          expiry: { value: '122', onValueComplete },
+        })
+        expiry.input.focus()
+        expiry.input.dispatchEvent(
+          new InputEvent('beforeinput', { inputType: 'insertText', data: '9', cancelable: true }),
+        )
+        expect(expiry.input.value).toBe('12/29')
+        expect(document.activeElement).toBe(expiry.input)
+        expect(onValueComplete).not.toHaveBeenCalled()
+        if (takes) expiry.update({ value: '1229' })
+        else commitAll()
+        expect(expiry.input.value).toBe(takes ? '12/29' : '12/2')
+        expect(document.activeElement).toBe(takes ? cvc.input : expiry.input)
+        expect(onValueComplete).toHaveBeenCalledTimes(takes ? 1 : 0)
+      },
+    )
 
     it('goes back from an empty input on Backspace, deleting nothing', () => {
       const { expiry, cvc, key } = setup({

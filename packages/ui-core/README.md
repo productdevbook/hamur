@@ -1033,9 +1033,11 @@ of every candidate, the longest winning; `isLuhnValid`; `getPaymentCardNumberMod
 whether a digit can follow); `parsePaymentCardExpiry` (`MM/YY`, `MM/YYYY`, `YYYY-MM`, `MMYY`,
 `MMYYYY`, `YYYYMM`) and `getPaymentCardExpiryError`, which is given the current month; the edits
 `editPaymentCardNumber`, `editPaymentCardCode` and `editPaymentCardExpiry`, on Masked Input's
-`getMaskedInputEdit`, which keep the caret by its digit when the brand regroups the number and drop
-no digit for a shorter limit; `getPaymentCardInputEdit` (the edit behind an `input` without a
-cancelled `beforeinput`); and the labels, `getPaymentCardBrandLabel` and
+`getMaskedInputEdit`, which keep the caret by its digit when the brand regroups the number, refuse a
+text past the limit whole and drop no digit for a shorter limit; `fitPaymentCardDigits` and
+`fitPaymentCardExpiry`, which keep every digit of a value from outside, so one that is too long is
+invalid; `getPaymentCardInputEdit` (the edit behind an `input` without a cancelled `beforeinput`, read
+from the caret the browser left); and the labels, `getPaymentCardBrandLabel` and
 `getPaymentCardErrorMessage`. `test/payment-card.test.ts` covers them.
 
 ## Scroll direction

@@ -475,6 +475,11 @@ export const maskedInputDivergences = [
   '<MaskedInput /> > server and hydration > conforms a text set in the server-rendered Input before hydration and reports it once with input-change',
 ]
 
+/** The same new Input when hydrating; translated in `test/ssr.test.ts`. */
+export const paymentCardDivergences = [
+  '<PaymentCard /> > server and hydration > takes text put in the number before hydration',
+]
+
 /**
  * CurrencyInput tests the neutral layer cannot run as written, for Masked Input's reasons. The
  * renderer subscribes to every output a part definition names, so a Root without `onValueChange`
@@ -1018,6 +1023,7 @@ export const knownDivergences = [
   ...segmentGroupDivergences,
   ...transferListDivergences,
   ...maskedInputDivergences,
+  ...paymentCardDivergences,
   ...currencyInputDivergences,
   ...monthYearDivergences,
   ...textareaAutosizeDivergences,

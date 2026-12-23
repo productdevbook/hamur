@@ -7,7 +7,7 @@ import { PaymentCard } from '@hamur/ui-vue/payment-card'
 const submitted = ref('')
 function onFormSubmit(_values: unknown, details: { event: Event }) {
   const form = details.event.target as HTMLFormElement
-  submitted.value = [...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&')
+  submitted.value = String(new FormData(form).get('card-number')).slice(-4)
 }
 </script>
 
@@ -62,6 +62,6 @@ function onFormSubmit(_values: unknown, details: { event: Event }) {
       <button class="button" type="submit">Pay</button>
       <button class="button" type="reset" @click="submitted = ''">Reset</button>
     </div>
-    <pre v-if="submitted" class="output">{{ submitted }}</pre>
+    <p v-if="submitted" class="output">Card ending in {{ submitted }} submitted.</p>
   </Form>
 </template>

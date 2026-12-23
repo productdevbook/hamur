@@ -39,10 +39,10 @@ export function Card(props: CardProps) {
 
   const field = (id: string, label: string, control: React.ReactNode, hint: React.ReactNode) => (
     <Field.Root
+      key={id}
       {...(named ? { name: id } : {})}
       {...fieldProps}
       data-testid={`${id}-field`}
-      key={id}
     >
       <Field.Label>{label}</Field.Label>
       {control}
@@ -99,11 +99,12 @@ export interface ControlledCardProps extends CardProps {
   onNumberChange?: (value: string, details: any) => void
   /** Ignores every change. */
   frozen?: boolean
+  initial?: string
 }
 
 export function ControlledNumber(props: ControlledCardProps) {
-  const { onNumberChange, frozen = false, ...rest } = props
-  const [value, setValue] = React.useState('')
+  const { onNumberChange, frozen = false, initial = '', numberProps, ...rest } = props
+  const [value, setValue] = React.useState(initial)
   return (
     <React.Fragment>
       <button type="button" data-testid="set-amex" onClick={() => setValue(AMEX)}>
@@ -112,6 +113,7 @@ export function ControlledNumber(props: ControlledCardProps) {
       <Card
         {...rest}
         numberProps={{
+          ...numberProps,
           value,
           onValueChange: (next: string, details: any) => {
             onNumberChange?.(next, details)

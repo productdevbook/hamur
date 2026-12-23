@@ -463,6 +463,9 @@ const components = [
   'PhoneInput',
   'PhoneInputForm',
   'PhoneInputCountries',
+  'PaymentCard',
+  'PaymentCardAutoAdvance',
+  'PaymentCardForm',
   'BottomNavigation',
   'Sticky',
   'StickyStacked',
@@ -3366,6 +3369,33 @@ const attributeIs = (el: Scope, name: string, want: string | null, step: string)
     want,
     (got) => `${step}: ${name} is ${got}, expected ${want}`,
   )
+/** The inputs of a PaymentCard example, by their autofill tokens. */
+const cardParts = (page: Page) => {
+  const input = (token: string) => page.locator(`.host input[autocomplete=${token}]`)
+  return {
+    number: input('cc-number'),
+    expiry: input('cc-exp'),
+    cvc: input('cc-csc'),
+    brand: page.locator('.host .payment-card-brand-line'),
+    error: (text: string, step: string) =>
+      page
+        .locator('.host .error:visible', { hasText: text })
+        .waitFor({ timeout: 3000 })
+        .catch(() => {
+          throw new Error(`${step}: no message "${text}"`)
+        }),
+    focusIs: (el: Scope, step: string) =>
+      until(
+        page,
+        () =>
+          el.evaluate((node) => node === (node as unknown as MaskedNode).ownerDocument.activeElement),
+        true,
+        () => `${step}: focus is elsewhere`,
+      ),
+  }
+}
+/** A date a year from now, as the expiry input shows it. */
+const cardExpiry = () => `12/${String(new Date().getFullYear() + 1).slice(2)}`
 const panelWidthNear = (panel: Scope, want: number, step: string) =>
   until(
     panel.page(),
@@ -16967,6 +16997,70 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.insertText('+39 06 1234567')
     await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
     return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
+  },
+  async PaymentCard(page) {
+    const { number, expiry, cvc, brand, error } = cardParts(page)
+    await inputValueIs(number, '', 'on mount')
+    await attributeIs(expiry, 'placeholder', 'MM/YY', 'on mount')
+    await number.click()
+    await page.keyboard.type('4111111111111111')
+    await inputValueIs(number, '4111 1111 1111 1111', 'typing a Visa number')
+    await textIs(brand, 'Visa', 'typing a Visa number')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.insertText('378282246310005')
+    await inputValueIs(number, '3782 822463 10005', 'an American Express number over it')
+    await textIs(brand, 'American Express', 'an American Express number over it')
+    await cvc.click()
+    await page.keyboard.type('12345')
+    await inputValueIs(cvc, '1234', 'typing five digits of code')
+    await expiry.click()
+    await page.keyboard.type('120')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('20')
+    await inputValueIs(expiry, '12/20', 'typing 120, Backspace and 20')
+    await page.keyboard.press('Tab')
+    await error('This card has expired.', 'leaving a past date')
+    return '4111 1111 1111 1111 reads Visa and 3782 822463 10005 American Express, whose code takes 4 digits; 12/20 shows "This card has expired." on blur'
+  },
+  async PaymentCardAutoAdvance(page) {
+    const { number, expiry, cvc, focusIs } = cardParts(page)
+    await number.click()
+    await page.keyboard.type('378282246310005')
+    await focusIs(expiry, 'an American Express number')
+    await page.locator('.host', { hasText: 'On the front of the card, 4 digits.' }).waitFor({
+      timeout: 3000,
+    })
+    await page.keyboard.type(cardExpiry())
+    await focusIs(cvc, 'the expiry')
+    await page.keyboard.press('Backspace')
+    await focusIs(expiry, 'Backspace in the empty code')
+    await inputValueIs(expiry, cardExpiry(), 'Backspace in the empty code')
+    return 'a full American Express number moves to the expiry and changes the hint of the code, the expiry moves to the code, and Backspace in the empty code goes back without deleting'
+  },
+  async PaymentCardForm(page) {
+    const { number, expiry, cvc, error } = cardParts(page)
+    const output = page.locator('.host .output:visible')
+    const pay = page.locator('.host button[type=submit]')
+    await pay.click()
+    await error('Enter the card number.', 'Pay with nothing')
+    if (await output.count()) throw new Error('submitted with nothing')
+    await number.click()
+    await page.keyboard.type('4111111111111111')
+    await expiry.click()
+    await page.keyboard.type(cardExpiry())
+    await cvc.click()
+    await page.keyboard.type('123')
+    await pay.click()
+    await textIs(output, 'Card ending in 1111 submitted.', 'Pay with a full card')
+    await page.locator('.host button[type=reset]').click()
+    await until(
+      page,
+      () => output.count(),
+      0,
+      () => 'the confirmation stays after Reset',
+    )
+    await inputValueIs(number, '', 'Reset')
+    return 'Pay with nothing shows "Enter the card number."; a full card submits and only its last four digits are shown; Reset empties the number and the confirmation'
   },
   async BottomNavigation(page) {
     const nav = page.locator('.host .bottom-navigation')

@@ -6,7 +6,7 @@
   let submitted = $state('')
   function onFormSubmit(_values: unknown, details: { event: Event }) {
     const form = details.event.target as HTMLFormElement
-    submitted = [...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&')
+    submitted = String(new FormData(form).get('card-number')).slice(-4)
   }
 </script>
 
@@ -52,6 +52,6 @@
     <button class="button" type="reset" onclick={() => (submitted = '')}>Reset</button>
   </div>
   {#if submitted}
-    <pre class="output">{submitted}</pre>
+    <p class="output">Card ending in {submitted} submitted.</p>
   {/if}
 </Form>

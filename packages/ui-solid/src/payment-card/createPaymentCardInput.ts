@@ -13,13 +13,18 @@ const inputControl: RootCapability = (instance: AnyInstance, options, rest) => {
   const control = formControl(instance, options, rest)!
   const text = untrack(() => (instance.api as unknown as PaymentCardInputApi).model().text)
   const adopting = isHydrating()
+  const own = control.props as Record<string, any>
+  // Solid adds a lone handler again on each render, so one the controller makes mid-event drops it.
+  const pair = (name: string) => [(_: null, event: FocusEvent) => own[name](event), null]
   return {
     ...control,
     props: merge(control.props, {
+      onFocus: pair('onFocus'),
+      onBlur: pair('onBlur'),
       [isServer ? 'value' : 'prop:defaultValue']: text,
       get ref() {
         return [
-          (control.props as Record<string, unknown>).ref,
+          own.ref,
           (element: HTMLInputElement) => {
             if (!adopting && element.value !== text) element.value = text
           },

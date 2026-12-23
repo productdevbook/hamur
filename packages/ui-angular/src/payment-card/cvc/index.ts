@@ -46,6 +46,7 @@ export type PaymentCardCvcState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-focused]': "part.attr('data-focused')",
     '[attr.autocomplete]': "part.attr('autocomplete')",
     '[attr.id]': 'part.id()',
+    '[attr.value]': "part.attr('value')",
   },
 })
 export class PaymentCardCvc {
@@ -69,7 +70,10 @@ server; leave it out to keep it in the page. */
     value: NonNullable<Options['value']>
     details: ChangeDetailsOf<PrimitiveOptions<typeof PRIMITIVE>['value']>
   }>()
-  readonly valueComplete = output<boolean>()
+  readonly valueComplete = output<{
+    value: Parameters<NonNullable<Options['onValueComplete']>>[0]
+    details: Parameters<NonNullable<Options['onValueComplete']>>[1]
+  }>()
   readonly valueInvalid = output<{
     value: Parameters<NonNullable<Options['onValueInvalid']>>[0]
     details: Parameters<NonNullable<Options['onValueInvalid']>>[1]
