@@ -6,6 +6,18 @@ import type { ObjectName } from "../../lib/objects.ts"
 /** The width of the title's column, beside the drawing. */
 const COLUMN = 780
 
+/** The colours of a drawing that fade into the yellow wall, and what the pictures draw instead. */
+const ON_WALL: Partial<Record<ObjectName, Record<string, string>>> = {
+  "m-auth": { "#f0a830": "#3a78d8" },
+  "m-notifications": { "#f0a830": "#e4574c" },
+  "m-icon": { "#f0a830": "#7c5cd6" },
+  "p-deploy": { "#f5b542": "#e4574c", "#d98a1d": "#c9574c" },
+  "p-island": { "#f0c878": "#b9794a" },
+}
+
+export const drawingOnWall = (name: ObjectName): string =>
+  Object.entries(ON_WALL[name] ?? {}).reduce((svg, [from, to]) => svg.replaceAll(from, to), object(name))
+
 /** The runs of a title that a line never splits: words, and the parts of a package name. */
 const runsOf = (word: string): string[] => word.split(/(?<=\/)/)
 
@@ -31,7 +43,7 @@ const titleHtml = (title: string): string =>
 
 export default defineOgTemplate(
   ({ title, path, drawing }: { title: string; path: string; drawing: ObjectName }) => `<style>
-  body { position: relative; background: #ffcb45; color: #14213d; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; --wall: #ffcb45; --hole: #ffcb45 }
+  body { position: relative; background: #ffcb45; color: #14213d; font-family: "Inter Latin Opsz", sans-serif; -webkit-font-smoothing: antialiased; --wall: #ffcb45; --hole: #ffcb45 }
   .brand { position: absolute; left: 70px; top: 56px; display: flex; align-items: center; gap: 18px; font-size: 50px; font-weight: 700; letter-spacing: -0.03em }
   .brand svg { width: 76px; height: 56px; color: #14213d }
   h1 { position: absolute; left: 70px; bottom: 156px; width: ${COLUMN}px; margin: 0; font-weight: 700; letter-spacing: -0.03em; line-height: 1.04; text-wrap: balance }
@@ -44,6 +56,6 @@ export default defineOgTemplate(
 </style>
 <div class="brand">${MARK}hamur</div>
 <h1 style="font-size:${sizeOf(title)}px">${titleHtml(title)}</h1>
-<div class="drawing">${object(drawing)}</div>
+<div class="drawing">${drawingOnWall(drawing)}</div>
 <div class="line"><b class="verb">GET</b><span>${escapeHtml(path)}</span><b class="stat">200</b></div>`,
 )
