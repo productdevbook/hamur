@@ -125,7 +125,6 @@ export const marked = (attribute: string) =>
 export const tabStops = () => [...grid().querySelectorAll<HTMLElement>('[tabindex="0"]')]
 
 export const status = () => root().querySelector('[role="status"]')!
-export const hiddenInput = () => root().querySelector<HTMLInputElement>(':scope > input')!
 
 /** Locale data writes narrow and thin spaces before the day period. */
 export const plain = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()

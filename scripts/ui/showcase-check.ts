@@ -19342,7 +19342,12 @@ const INTERACTIVE = 'button, input, select, textarea, a[href], [role=button], [t
  * moves custom elements out of a `<table>`, so no server HTML can hold the rows (as with the
  * calendars' grids), and the first control appears when the Grid upgrades.
  */
-const CLIENT_ROWS = new Set(['html/CalendarHeatmap', 'html/CalendarHeatmapRange'])
+const CLIENT_ROWS = new Set([
+  'html/AvailabilityGrid',
+  'html/AvailabilityGridPoll',
+  'html/CalendarHeatmap',
+  'html/CalendarHeatmapRange',
+])
 
 /**
  * Marks the page's island `.host`, which the interactions find the example in, and, before any

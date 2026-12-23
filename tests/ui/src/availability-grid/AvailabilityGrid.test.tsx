@@ -25,7 +25,6 @@ import {
   drag,
   focus,
   grid,
-  hiddenInput,
   key,
   layout,
   marked,
@@ -571,6 +570,30 @@ describe('<AvailabilityGrid />', () => {
       expect(await key('Escape')).toBe(true)
     })
 
+    it('leaves a value the app replaced to it on Escape', async () => {
+      const replaced = [range(3, '11:00', '11:30')]
+      function Controlled() {
+        const [value, setValue] = React.useState([] as unknown[])
+        return (
+          <React.Fragment>
+            <Schedule rootProps={{ value, onValueChange: setValue }} />
+            <button type="button" data-testid="replace" onClick={() => setValue(replaced)}>
+              Replace
+            </button>
+          </React.Fragment>
+        )
+      }
+      await renderGrid(<Controlled />)
+      await focus(cell(1, '09:00'))
+      await key('ArrowDown', { shiftKey: true })
+      expect(marked('data-selected')).toEqual(['1 09:00', '1 09:30'])
+      await click(byId('replace'))
+      expect(cell(1, '09:30')).toHaveFocus()
+
+      expect(await key('Escape')).toBe(true)
+      expect(marked('data-selected')).toEqual(['3 11:00'])
+    })
+
     it('leaves Escape to the page after a plain move', async () => {
       await renderGrid(<Schedule />)
       await focus(cell(1, '09:00'))
@@ -691,6 +714,17 @@ describe('<AvailabilityGrid />', () => {
       expect(cell(1, '09:30')).toHaveFocus()
       expect(cell(1, '09:30')).toHaveAttribute('aria-selected', 'false')
     })
+
+    it('stays in the tab order after a header took focus', async () => {
+      const { user } = await renderGrid(<Schedule rootProps={{ readOnly: true }} />)
+      await focus(dayButton(2))
+      expect(dayButton(2)).toHaveFocus()
+      expect(tabStops().map(slotId)).toEqual(['1 09:00'])
+
+      await focus(after())
+      await user.tab({ shift: true })
+      expect(cell(1, '09:00')).toHaveFocus()
+    })
   })
 
   describe('prop: disabled', () => {
@@ -743,6 +777,8 @@ describe('<AvailabilityGrid />', () => {
       await renderGrid(<Schedule rootProps={rootProps} />)
 
       expect(byId('level-0')).toHaveTextContent('None')
+      expect(plain(byId('level-1').textContent)).toBe('')
+      expect(plain(byId('level-2').textContent)).toBe('')
       expect(byId('level-3')).toHaveTextContent('1')
       expect(byId('level-4')).toHaveTextContent('2')
       expect(byId('level-4')).toHaveAttribute('data-level', '4')
@@ -780,6 +816,10 @@ describe('<AvailabilityGrid />', () => {
       await user.hover(cell(3, '10:00'))
 
       expect(plain(byId('active').textContent)).toContain('Wednesday')
+
+      await user.hover(dayButton(2))
+
+      expect(plain(byId('active').textContent)).toContain('Monday')
     })
   })
 
@@ -816,7 +856,38 @@ describe('<AvailabilityGrid />', () => {
 
       expect(marked('data-selected')).toEqual(['1 09:00'])
       expect(reasons(onValueChange)).toEqual(['pointer', 'form-reset'])
-      expect(hiddenInput().value).toBe(JSON.stringify(hours))
+      expect(new FormData(byId('form') as HTMLFormElement).get('free')).toBe(JSON.stringify(hours))
+    })
+
+    it('follows the form prop to another form', async () => {
+      function Moved() {
+        const [form, setForm] = React.useState('first')
+        return (
+          <React.Fragment>
+            <form id="first" data-testid="first" />
+            <form id="second" data-testid="second" />
+            <Schedule rootProps={{ name: 'free', form, defaultValue: hours }} />
+            <button type="button" data-testid="move" onClick={() => setForm('second')}>
+              Move
+            </button>
+          </React.Fragment>
+        )
+      }
+      const reset = async (id: string) => {
+        await act(async () => {
+          ;(byId(id) as HTMLFormElement).reset()
+        })
+        await afterReset()
+      }
+      await renderGrid(<Moved />)
+      await click(cell(2, '09:00'))
+      await click(byId('move'))
+      expect(new FormData(byId('second') as HTMLFormElement).has('free')).toBe(true)
+
+      await reset('first')
+      expect(marked('data-selected')).toEqual(['1 09:00', '2 09:00'])
+      await reset('second')
+      expect(marked('data-selected')).toEqual(['1 09:00'])
     })
 
     it('is invalid while required and empty', async () => {
@@ -860,6 +931,40 @@ describe('<AvailabilityGrid />', () => {
       await user.click(screen.getByText('Free times'))
 
       expect(cell(1, '09:00')).toHaveFocus()
+    })
+
+    it('is touched and validated by the Field when focus leaves it, not on a move inside', async () => {
+      const validate = vi.fn(() => null)
+      await renderGrid(
+        <Field.Root validationMode="onBlur" validate={validate}>
+          <Schedule />
+        </Field.Root>,
+      )
+
+      await focus(cell(1, '09:00'))
+      await key('ArrowDown')
+      expect(root()).toHaveAttribute('data-focused')
+      expect(root()).not.toHaveAttribute('data-touched')
+      expect(validate).not.toHaveBeenCalled()
+
+      await focus(after())
+      expect(root()).toHaveAttribute('data-touched')
+      expect(root()).not.toHaveAttribute('data-focused')
+      expect(validate).toHaveBeenCalledTimes(1)
+    })
+
+    it('is disabled by its Field', async () => {
+      await renderGrid(
+        <Field.Root disabled>
+          <Schedule />
+        </Field.Root>,
+      )
+
+      await click(cell(1, '09:00'))
+
+      expect(marked('data-selected')).toEqual([])
+      expect(tabStops()).toEqual([])
+      expect(root()).toHaveAttribute('data-disabled')
     })
 
     it('gives a Form its value by the Field name and shows the Field error', async () => {

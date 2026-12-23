@@ -335,12 +335,12 @@ describe('availabilityGridPrimitive', () => {
     })
 
     it('shows the slot under the pointer', () => {
-      const { cells, instance, table } = render()
+      const { cells, instance } = render()
       const text = () => s.getAvailabilityGridActiveText(instance.state, instance.options)
       expect(text()).toBe('')
       cells[2][0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
       expect(text()).toContain('Wednesday')
-      table.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+      cells[2][0].dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
       expect(text()).toBe('')
     })
   })
@@ -442,6 +442,27 @@ describe('availabilityGridPrimitive', () => {
       expect(key('Escape').defaultPrevented).toBe(false)
     })
 
+    it('leaves a value the application replaced to it on Escape', () => {
+      const { cells, changes, update, value } = render({ value: [] })
+      cells[0][0].focus()
+      key('ArrowDown', { shiftKey: true })
+      update({ value: changes[0].value })
+      expect(value()).toEqual([range(1, '09:00', '10:00')])
+      update({ value: [range(3, '11:00', '11:30')] })
+      expect(key('Escape').defaultPrevented).toBe(false)
+      expect(changes).toHaveLength(1)
+    })
+
+    it('undoes nothing once the grid is read-only', () => {
+      const { cells, changes, update, value } = render()
+      cells[0][0].focus()
+      key('ArrowDown', { shiftKey: true })
+      update({ readOnly: true })
+      expect(key('Escape').defaultPrevented).toBe(false)
+      expect(changes).toHaveLength(1)
+      expect(value()).toEqual([range(1, '09:00', '10:00')])
+    })
+
     it('keeps the rectangle after a plain move', () => {
       const { cells, value } = render()
       cells[0][0].focus()
@@ -538,6 +559,21 @@ describe('availabilityGridPrimitive', () => {
       expect(Array.from(table.querySelectorAll('[tabindex="0"]'))).toEqual([cells[0][0]])
     })
 
+    it('leaves the tab stop on a slot when a header that cannot act takes focus', () => {
+      const { cells, dayButtons, update, table } = render({ readOnly: true })
+      const stops = () => Array.from(table.querySelectorAll('[tabindex="0"]'))
+      dayButtons[1].focus()
+      expect(document.activeElement).toBe(dayButtons[1])
+      expect(stops()).toEqual([cells[0][0]])
+      cells[1][1].focus()
+      expect(marked(cells, 'data-highlighted')).toEqual(['2-09:30'])
+      dayButtons[1].focus()
+      expect(stops()).toEqual([cells[1][1]])
+      expect(marked(cells, 'data-highlighted')).toEqual([])
+      update({ readOnly: true, days: [1, 2] })
+      expect(stops()).toEqual([cells[0][0]])
+    })
+
     it('drops a drag when the grid becomes read-only', () => {
       const { cells, changes, update } = render()
       fire(cells[0][0], 'pointerdown', [0, 0])
@@ -565,6 +601,22 @@ describe('availabilityGridPrimitive', () => {
       expect(input.value).toBe(JSON.stringify([range(1, '09:00', '09:30')]))
     })
 
+    it('follows its input to another form', async () => {
+      const { cells, form, update, value } = render({ defaultValue: [range(1, '09:00', '09:30')] })
+      const other = document.createElement('form')
+      other.id = 'other'
+      document.body.append(other)
+      cells[0][1].click()
+      update({ form: 'other' })
+      await vi.advanceTimersByTimeAsync(0)
+      form.reset()
+      vi.advanceTimersByTime(10)
+      expect(value()).toEqual([range(1, '09:00', '10:00')])
+      other.reset()
+      vi.advanceTimersByTime(10)
+      expect(value()).toEqual([range(1, '09:00', '09:30')])
+    })
+
     it('is invalid while required and empty', () => {
       const { cells, form } = render({ name: 'free', required: true })
       expect(form.checkValidity()).toBe(false)
@@ -576,6 +628,132 @@ describe('availabilityGridPrimitive', () => {
       const { cells, input } = render({ defaultValue: [range(2, '09:30', '10:00')] })
       input.focus()
       expect(document.activeElement).toBe(cells[1][1])
+    })
+  })
+
+  describe('AvailabilityGridFieldLink', () => {
+    const inField = (
+      options: Record<string, unknown> = {},
+      given: Record<string, unknown> = {},
+    ) => {
+      const grid = render(options)
+      const label = document.createElement('div')
+      label.id = 'label'
+      const labelText = document.createElement('span')
+      const labelButton = document.createElement('button')
+      label.append(labelText, labelButton)
+      document.body.append(label)
+      const field = {
+        disabled: false as boolean | undefined,
+        name: undefined as string | undefined,
+        state: { touched: false, dirty: false, valid: null, filled: false, focused: false },
+        validityData: { initialValue: options.defaultValue ?? [] },
+        validationMode: 'onBlur',
+        focusOwnerRef: { current: null },
+        validation: {
+          change: vi.fn(),
+          commit: vi.fn(),
+          getInputControl: () => null,
+          registeredInputs: new Map(),
+        },
+        registerFieldControl: vi.fn(),
+        setFocused: vi.fn(),
+        setFilled: vi.fn(),
+        setDirty: vi.fn(),
+        setTouched: vi.fn(),
+        ...given,
+      }
+      const form = { clearErrors: vi.fn(), elementRef: { current: null } }
+      const link = new s.AvailabilityGridFieldLink(grid.instance as never)
+      const commit = (labelId: string | undefined = 'label') => {
+        const input = {
+          id: 'grid-root',
+          field,
+          form,
+          labelable: { labelId, getDescriptionProps: () => ({ 'aria-describedby': 'help' }) },
+          scope: undefined,
+        }
+        link.write(input as never)
+        link.sync(input as never)
+      }
+      commit()
+      const registration = () => field.registerFieldControl.mock.lastCall![1]
+      return { ...grid, label, labelText, labelButton, field, form, link, commit, registration }
+    }
+
+    it('registers the ranges under the name and focuses the tab stop', () => {
+      const value = [range(2, '09:30', '10:00')]
+      const { cells, table, field, registration } = inField({ name: 'free', defaultValue: value })
+      expect(registration()).toMatchObject({ id: 'grid-root', name: 'free', value })
+      expect(registration().getValue()).toEqual(value)
+      expect(registration().controlRef.current).toBe(cells[1][1])
+      expect(field.setFilled).toHaveBeenLastCalledWith(true)
+      expect(table.getAttribute('aria-labelledby')).toBe('label')
+      expect(table.getAttribute('aria-describedby')).toBe('help')
+    })
+
+    it.each([
+      { name: 'its own', options: { disabled: true }, given: {} },
+      { name: "the Field's", options: {}, given: { disabled: true } },
+    ])('registers nothing while disabled by $name', ({ options, given }) => {
+      const { registration, table } = inField(options, given)
+      expect(registration()).toBe(undefined)
+      expect(table.getAttribute('aria-disabled')).toBe('true')
+    })
+
+    it('tells the Field of a change: filled, dirty, its errors and the validation', () => {
+      const { cells, field, form, commit, registration } = inField({ name: 'free' })
+      expect(field.setFilled).toHaveBeenLastCalledWith(false)
+      cells[0][0].click()
+      commit()
+      const value = [range(1, '09:00', '09:30')]
+      expect(registration().value).toEqual(value)
+      expect(field.setFilled).toHaveBeenLastCalledWith(true)
+      expect(field.setDirty).toHaveBeenLastCalledWith(true)
+      expect(field.validation.change.mock.calls).toEqual([[value]])
+      expect(form.clearErrors.mock.calls).toEqual([['free']])
+      cells[0][0].click()
+      commit()
+      expect(field.setFilled).toHaveBeenLastCalledWith(false)
+      expect(field.setDirty).toHaveBeenLastCalledWith(false)
+    })
+
+    it('is focused as one control, and touched and validated when focus leaves it', async () => {
+      const { cells, field } = inField()
+      cells[0][0].focus()
+      cells[1][1].focus()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(field.setFocused.mock.calls).toEqual([[true]])
+      expect(field.setTouched).not.toHaveBeenCalled()
+      cells[1][1].blur()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(field.setFocused).toHaveBeenLastCalledWith(false)
+      expect(field.setTouched.mock.calls).toEqual([[true]])
+      expect(field.validation.commit.mock.calls).toEqual([[[]]])
+    })
+
+    it('focuses the tab stop on a press of the label, not of a control in it', () => {
+      const { cells, label, labelText, labelButton, commit } = inField()
+      labelButton.click()
+      expect(document.activeElement).toBe(document.body)
+      labelText.click()
+      expect(document.activeElement).toBe(cells[0][0])
+      cells[0][0].blur()
+      const next = document.createElement('div')
+      next.id = 'next-label'
+      document.body.append(next)
+      commit('next-label')
+      label.click()
+      expect(document.activeElement).toBe(document.body)
+      next.click()
+      expect(document.activeElement).toBe(cells[0][0])
+    })
+
+    it('takes itself out of the Field when it is disposed', () => {
+      const { link, registration } = inField()
+      expect(registration()).not.toBe(undefined)
+      link.dispose()
+      expect(registration()).toBe(undefined)
     })
   })
 })

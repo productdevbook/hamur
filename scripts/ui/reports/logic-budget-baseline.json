@@ -239,6 +239,54 @@
       }
     }
   },
+  "availability-grid": {
+    "core": 856,
+    "dom": 1527,
+    "packages": {
+      "react-next": {
+        "lines": 572,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "vue": {
+        "lines": 246,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "svelte": {
+        "lines": 511,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "angular": {
+        "lines": 674,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "solid": {
+        "lines": 482,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "web": {
+        "lines": 194,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      }
+    }
+  },
   "avatar": {
     "core": 92,
     "dom": 401,
@@ -480,7 +528,7 @@
     }
   },
   "calendar-heatmap": {
-    "core": 827,
+    "core": 798,
     "dom": 949,
     "packages": {
       "react-next": {
@@ -4368,8 +4416,8 @@
     }
   },
   "scheduler": {
-    "core": 2133,
-    "dom": 1594,
+    "core": 2083,
+    "dom": 1477,
     "packages": {
       "react-next": {
         "lines": 1194,
@@ -4849,7 +4897,7 @@
   },
   "sortable-list": {
     "core": 544,
-    "dom": 2257,
+    "dom": 2135,
     "packages": {
       "react-next": {
         "lines": 641,
@@ -6594,21 +6642,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3405,
+        "lines": 3406,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4845,
+        "lines": 4846,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4625,
+        "lines": 4626,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,

@@ -88,6 +88,14 @@ const ROVING_STOP =
   'the items register with the roving focus when they bind: the index each one gets and the tab stop are written then, as the five do in their effects after hydrating'
 
 export const expectedLogs: Record<string, ExpectedLog[]> = {
+  'availability-grid': [
+    {
+      match: /^hamur-availability-grid-grid-header: the upgrade wrote style again$/,
+      states: (state) => state.props.readOnly !== true && state.props.disabled !== true,
+      reason:
+        "the parser moves the parts written inside the `<table>` out before it, so the Grid takes its GridHeader for the table and writes its gesture style beside the header's own `display: contents`; a page writes the `<table>` empty",
+    },
+  ],
   log: [
     {
       match: /^hamur-log-viewport: the upgrade wrote style again$/,
@@ -698,6 +706,16 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       reason:
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM drops the vendor `-webkit-user-select` and `-webkit-touch-callout` and writes `top`, `right`, `bottom` and `left` as `inset: 0`, where the other frameworks keep the strings the primitive gives",
     },
+  ],
+  'availability-grid': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM drops the vendor `-webkit-user-select` and `-webkit-touch-callout` and writes `top`, `right`, `bottom` and `left` as `inset: 0`, where the other frameworks keep the strings the primitive gives",
+    },
+    GENERATED_CONTROL_ID,
+    NO_HIDDEN_INPUT,
   ],
   'meter-group': [
     {

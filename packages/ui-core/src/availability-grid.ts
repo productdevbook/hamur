@@ -14,7 +14,7 @@ import {
   getHeatLevel,
   getHeatLevelCount,
 } from './heat-level'
-import type { GetHeatLevel } from './heat-level'
+import type { GetHeatLevel, HeatLegendLevel } from './heat-level'
 import { formatPaginationLabel } from './pagination'
 import {
   DAY_MINUTES,
@@ -322,6 +322,8 @@ export interface AvailabilityGridInput {
 export interface AvailabilityGridModel extends AvailabilityGridLayout {
   input: AvailabilityGridInput
   layout: AvailabilityGridLayout
+  /** What the layout is made of. */
+  layoutKey: string
   value: AvailabilityRange[]
   labels: AvailabilityGridLabels
   rtl: boolean
@@ -386,12 +388,15 @@ function getDays(input: AvailabilityGridInput): AvailabilityDay[] {
 }
 
 /** The same object while what it is made of holds, so a renderer keeps its cells and their focus. */
-function getLayout(input: AvailabilityGridInput): AvailabilityGridLayout {
+function getLayout(
+  input: AvailabilityGridInput,
+  previous: AvailabilityGridModel | null | undefined,
+): Pick<AvailabilityGridModel, 'layout' | 'layoutKey'> {
   const { min, max, duration } = getWindow(input)
   const days = getDays(input)
-  const key = [input.locale, min, max, duration, ...days].join('|')
-  const cached = layouts.get(key)
-  if (cached) return cached
+  const layoutKey = [input.locale, min, max, duration, ...days].join('|')
+  const kept = previous?.layoutKey === layoutKey ? previous.layout : layouts.get(layoutKey)
+  if (kept) return { layout: kept, layoutKey }
   const layout: AvailabilityGridLayout = {
     days: days.map((day, index) => ({ day, index, ...dayTexts(input.locale, day) })),
     rows: Array.from({ length: Math.ceil((max - min) / duration) }, (_, index) => {
@@ -406,21 +411,22 @@ function getLayout(input: AvailabilityGridInput): AvailabilityGridLayout {
     }),
   }
   if (layouts.size >= LAYOUTS_KEPT) layouts.clear()
-  layouts.set(key, layout)
-  return layout
+  layouts.set(layoutKey, layout)
+  return { layout, layoutKey }
 }
 
-/** The model of the input; `previous` lends what the same responses were read as. */
+/** The model of the input; `previous` lends its layout and what the same responses were read as. */
 export function resolveAvailabilityGridModel(
   input: AvailabilityGridInput,
   previous?: AvailabilityGridModel | null,
 ): AvailabilityGridModel {
-  const layout = getLayout(input)
+  const { layout, layoutKey } = getLayout(input, previous)
   const same = previous && previous.layout === layout ? previous : null
   const intervals = toDays(input.value)
   const model: AvailabilityGridModel = {
     input,
     layout,
+    layoutKey,
     days: layout.days,
     rows: layout.rows,
     value: toRanges(intervals),
@@ -832,10 +838,7 @@ export function getAvailabilityActiveCell(
   }
 }
 
-export interface AvailabilityLegendLevel {
-  level: number
-  min: number | null
-  max: number | null
+export interface AvailabilityLegendLevel extends HeatLegendLevel {
   text: string
 }
 
@@ -851,6 +854,7 @@ export function getAvailabilityLegend(model: AvailabilityGridModel): Availabilit
   }).map((entry) => {
     const { level, min, max } = entry
     if (level === 0) return { ...entry, text: labels.levelEmpty }
+    if (entry.empty) return { ...entry, text: '' }
     if (min === null || max === null) return { ...entry, text: format(level) }
     if (min === max) return { ...entry, text: format(min) }
     return {

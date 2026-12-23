@@ -7,7 +7,7 @@ describe('autoScrollOnDrag: inset', () => {
   let element: HTMLElement
   beforeEach(() => {
     scroller = document.createElement('div')
-    scroller.style.overflow = 'auto'
+    scroller.style.cssText = 'overflow: auto; width: 200px; height: 200px'
     Object.defineProperties(scroller, {
       clientHeight: { value: 200 },
       scrollHeight: { value: 1000 },
@@ -16,6 +16,7 @@ describe('autoScrollOnDrag: inset', () => {
     })
     scroller.getBoundingClientRect = () => new DOMRect(0, 100, 200, 200)
     element = document.createElement('div')
+    element.style.height = '1000px'
     scroller.append(element)
     document.body.append(scroller)
     scroller.scrollTop = 500

@@ -10,6 +10,8 @@ The value is a list of ranges, `{ day, start, end }`, sorted and with touching r
 
 A press previews and the release commits, so `onValueChange` runs once per drag. The first slot decides whether a drag adds or removes, unless `paintMode` says which. A finger swipes to scroll and holds, then drags, to paint; `touchMode="drag"` paints at once and stops the grid from scrolling under the finger. With `responses` each slot gets a level from how many are free, and `readOnly` leaves the grid for reading.
 
+
+
 ## Pattern
 
 Data grid with selectable cells (APG), one tab stop

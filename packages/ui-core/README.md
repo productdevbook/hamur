@@ -1133,7 +1133,7 @@ the data and value types, `CALENDAR_HEATMAP_DEFAULTS`, the texts (`DEFAULT_CALEN
 `getCalendarHeatmapLabels`, `getCalendarHeatmapDayText`, `getCalendarHeatmapGridLabel`), the
 warnings, the range (`getCalendarHeatmapRange`: the year that ends on `end`, else on `today`), the
 levels (`getCalendarHeatmapStats`, `getDefaultCalendarHeatmapLevel`, `getCalendarHeatmapLevel` with
-`getLevel` rounded and clamped, `getCalendarHeatmapLegend` for the values each level covers),
+`getLevel` rounded and clamped, `getCalendarHeatmapLegend` for the values each level covers, `empty` for one none reaches),
 `resolveCalendarHeatmapModel` over Calendar's model (its key map, selection and status texts), the
 layout (`getCalendarHeatmapLayout`: weeks, months with their span, weekdays and the body's rows in
 either orientation), the tab stop, the cell, header and grid attributes and

@@ -26,7 +26,7 @@ import {
   getHeatLevel as getCalendarHeatmapLevel,
   getHeatLevelCount as getCalendarHeatmapLevelCount,
 } from './heat-level'
-import type { GetHeatLevel } from './heat-level'
+import type { GetHeatLevel, HeatLegendLevel } from './heat-level'
 import type { Props } from './props'
 
 /**
@@ -259,11 +259,7 @@ export function formatCalendarHeatmapRange(locale: string, range: CalendarHeatma
 }
 
 /** One level of the legend: the values it covers under the default mapping, and its text. */
-export interface CalendarHeatmapLegendLevel {
-  level: number
-  /** The smallest value of the level, `null` when the mapping is the application's or no day has a value. */
-  min: number | null
-  max: number | null
+export interface CalendarHeatmapLegendLevel extends HeatLegendLevel {
   text: string
 }
 
@@ -561,6 +557,7 @@ export function getCalendarHeatmapLegend(
     (entry) => {
       const { level, min, max } = entry
       if (level === 0) return { ...entry, text: labels.levelEmpty }
+      if (entry.empty) return { ...entry, text: '' }
       if (min === null || max === null) return { ...entry, text: format(level) }
       const text = labels.level.replace('{min}', format(min)).replace('{max}', format(max))
       return { ...entry, text }

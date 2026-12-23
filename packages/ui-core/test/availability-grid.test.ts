@@ -143,6 +143,13 @@ describe('layout', () => {
     expect(model({ days: [1, 3] }).layout).not.toBe(first.layout)
   })
 
+  it('keeps the layout object of its model however many other layouts were made', () => {
+    const first = model({ days: [1, 2] })
+    for (let duration = 1; duration <= 40; duration += 1) model({ slotDuration: duration })
+    const next = resolveAvailabilityGridModel({ ...first.input, value: [] }, first)
+    expect(next.layout).toBe(first.layout)
+  })
+
   it.each([
     {
       name: 'a range over midnight',
@@ -359,6 +366,17 @@ describe('texts', () => {
       '2 to 3',
       '4 to 5',
       '6 to 8',
+    ])
+  })
+
+  it('gives a level no count reaches no text', () => {
+    const people = ['a', 'b'].map((id) => ({ id, value: [] }))
+    expect(getAvailabilityLegend(model({ responses: people })).map(({ text }) => text)).toEqual([
+      'None',
+      '',
+      '',
+      '1',
+      '2',
     ])
   })
 })

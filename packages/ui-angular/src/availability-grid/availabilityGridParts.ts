@@ -194,7 +194,8 @@ export function injectAvailabilityGridGrid(owner: Owner): PartHooks {
     },
     () => typeof owner['children']() === 'function',
   )
-  return {}
+  // The Grid is the control of the Field, which the Root's link registers.
+  return { ownField: true }
 }
 
 /** The layout of a Grid: `days` and `rows`. */

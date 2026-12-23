@@ -762,7 +762,9 @@ what the input would.
   `<table>` renders its own header and body from the layout; a `-day-header` takes `day` and a
   `-time-header` `time`, and each puts what you wrote in its `<th>` in a `<button>`. `value`,
   `days`, `responses`, `labels`, `isSlotUnavailable` and `getLevel` are properties; `valuechange`
-  reports the changes. Form-associated: the form gets the free times under the Root's `name`.
+  reports the changes. Form-associated: the form gets the free times under the Root's `name`. A
+  Caption cannot be written inside the `<table>` in HTML (the parser moves it out), so
+  `labels.grid` names the grid.
 - **Prompt Input.** `<hamur-prompt-input>` wraps a `<form>`, `<hamur-prompt-input-input>` a
   `<textarea>` and `<hamur-prompt-input-submit>` a `<button>`. `onSubmit`, `submitAction`,
   `onActionError`, `onStop`, `history` and `labels` are properties of the Root. The Input adds the

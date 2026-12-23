@@ -39,6 +39,21 @@ describe('heat levels', () => {
     }
   })
 
+  it('marks a level no integer reaches as empty', () => {
+    expect(getHeatLegend({ levels: 5, max: 2, integer: true })).toEqual([
+      { level: 0, min: null, max: 0 },
+      { level: 1, min: null, max: null, empty: true },
+      { level: 2, min: null, max: null, empty: true },
+      { level: 3, min: 1, max: 1 },
+      { level: 4, min: 2, max: 2 },
+    ])
+    expect(getHeatLegend({ levels: 5, max: 2, integer: false })[1]).toEqual({
+      level: 1,
+      min: 0,
+      max: 0.5,
+    })
+  })
+
   it('has no bounds for a mapping it does not know', () => {
     const [none, one] = getHeatLegend({ levels: 3, max: 9, integer: true, getLevel: () => 1 })
     expect(none).toEqual({ level: 0, min: null, max: 0 })

@@ -256,8 +256,15 @@ export class AvailabilityGridController {
   }
 
   attachInput(element: HTMLInputElement) {
-    this.formReset.sync(element)
-    return () => this.formReset.sync(null)
+    const sync = () => this.formReset.sync(element)
+    sync()
+    // The renderer writes a changed `form` option after the controller read it.
+    const observer = new (ownerWindow(element).MutationObserver)(sync)
+    observer.observe(element, { attributeFilter: ['form'] })
+    return () => {
+      observer.disconnect()
+      this.formReset.sync(null)
+    }
   }
 
   /** The element that holds the tab stop. */
@@ -298,6 +305,13 @@ export class AvailabilityGridController {
     return day === null || row === null ? null : { day, row }
   }
 
+  /** Where the tab stop follows focus: not to a header that cannot act, which has none. */
+  private stopAt(target: EventTarget | null) {
+    const position = this.positionOf(target)
+    const isHeader = position && (position.day < 0 || position.row < 0)
+    return isHeader && !this.getParams().model.editable ? null : position
+  }
+
   private find(position: AvailabilityPosition): HTMLElement | null {
     const elements = position.day < 0 || position.row < 0 ? this.buttons : this.cells
     for (const element of elements.keys()) {
@@ -327,7 +341,7 @@ export class AvailabilityGridController {
     const { current } = this
     if (current) {
       const root = this.grid && ownerDocument(this.grid)
-      this.current = root ? this.positionOf(activeElement(root)) : null
+      this.current = root ? this.stopAt(activeElement(root)) : null
       const active = this.current && getAvailabilitySlotKey(this.current)
       this.getParams().update({ active, focused: active, hovered: null })
     } else {
@@ -534,7 +548,7 @@ export class AvailabilityGridController {
     const { key, shiftKey } = event
     const ctrlKey = event.ctrlKey || event.metaKey
     if (key === 'Escape') {
-      this.undoRectangle(event)
+      this.undoRectangle(from, event)
       return
     }
     if (model.editable && this.paintKey(event, from, ctrlKey)) {
@@ -568,9 +582,7 @@ export class AvailabilityGridController {
     if (from.day < 0 || from.row < 0) return false
     if (key === 'Delete' || key === 'Backspace') {
       if (ctrlKey || shiftKey) return false
-      const { rectangle } = this
-      const anchor =
-        rectangle && isSameAvailabilitySlot(rectangle.head, from) ? rectangle.anchor : from
+      const anchor = this.rectangleAt(from)?.anchor ?? from
       this.rectangle = null
       this.paint(getAvailabilityRectangle(anchor, from), 'remove', REASONS.keyboard, event)
       return true
@@ -596,15 +608,23 @@ export class AvailabilityGridController {
     this.rectangle = { anchor: slot, head: slot, paint, base, restore: last, last }
   }
 
+  /** The rectangle that ends at the slot, while what it made is still the value. */
+  private rectangleAt(slot: AvailabilitySlot) {
+    const { rectangle } = this
+    const { model } = this.getParams()
+    return rectangle &&
+      model.editable &&
+      isSameAvailabilitySlot(rectangle.head, slot) &&
+      isSameAvailability(rectangle.last, model.value)
+      ? rectangle
+      : null
+  }
+
   private extend(from: AvailabilitySlot, target: AvailabilitySlot, event: KeyboardEvent) {
     const { model, setValue } = this.getParams()
     const { value } = model
-    let { rectangle } = this
-    if (
-      !rectangle ||
-      !isSameAvailabilitySlot(rectangle.head, from) ||
-      !isSameAvailability(rectangle.last, value)
-    ) {
+    let rectangle = this.rectangleAt(from)
+    if (!rectangle) {
       const paint = this.paintFor(getAvailabilityRectangle(from, from))
       rectangle = { anchor: from, head: from, paint, base: value, restore: value, last: value }
       this.rectangle = rectangle
@@ -622,8 +642,8 @@ export class AvailabilityGridController {
     this.focus(target)
   }
 
-  private undoRectangle(event: KeyboardEvent) {
-    const { rectangle } = this
+  private undoRectangle(from: AvailabilityPosition, event: KeyboardEvent) {
+    const rectangle = this.rectangleAt(from)
     if (!rectangle || isSameAvailabilitySlot(rectangle.anchor, rectangle.head)) return
     event.preventDefault()
     event.stopPropagation()
@@ -693,8 +713,11 @@ export class AvailabilityGridController {
   }
 
   focusin(target: EventTarget | null) {
-    const position = this.positionOf(target)
-    if (!position) return
+    const position = this.stopAt(target)
+    if (!position) {
+      this.getParams().update({ focused: null })
+      return
+    }
     this.current = position
     const key = getAvailabilitySlotKey(position)
     this.getParams().update({ active: key, focused: key })
@@ -1236,9 +1259,6 @@ export const availabilityGridPrimitive = /* @__PURE__ */ definePrimitive({
             toNativeEvent(event) as PointerEvent,
           )
         },
-        pointerleave(_, { api }) {
-          ;(api as unknown as AvailabilityGridApi).controller.hover(null)
-        },
         focusin(event, { api }) {
           ;(api as unknown as AvailabilityGridApi).controller.focusin(
             getTarget(toNativeEvent(event)),
@@ -1328,6 +1348,9 @@ export const availabilityGridPrimitive = /* @__PURE__ */ definePrimitive({
         pointerenter(event, { el, api }) {
           if (event.pointerType === 'touch') return
           ;(api as unknown as AvailabilityGridApi).controller.hover(el)
+        },
+        pointerleave(_, { api }) {
+          ;(api as unknown as AvailabilityGridApi).controller.hover(null)
         },
       },
       bind: (el, part) =>

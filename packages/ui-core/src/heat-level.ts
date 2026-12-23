@@ -62,13 +62,22 @@ export interface HeatLegendInput {
   getLevel?: GetHeatLevel | undefined
 }
 
+export interface HeatLegendLevel {
+  level: number
+  /** The smallest value of the level; `null` for one the mapping does not tell. */
+  min: number | null
+  max: number | null
+  /** No value of the scale reaches the level: 5 levels for the counts 0 to 2. */
+  empty?: true
+}
+
 /** The values each level covers; `null` where the mapping is the application's or `max` is 0. */
 export function getHeatLegend({
   levels,
   max: top,
   integer,
   getLevel,
-}: HeatLegendInput): { level: number; min: number | null; max: number | null }[] {
+}: HeatLegendInput): HeatLegendLevel[] {
   const known = !getLevel && top > 0
   const levelOf = (value: number) => getDefaultHeatLevel(value, top, levels)
   return Array.from({ length: levels }, (_, index) => {
@@ -85,10 +94,11 @@ export function getHeatLegend({
       let last = index === levels - 1 ? top : Math.max(first, Math.ceil(high) - 1)
       while (last > first && levelOf(last) > index) last -= 1
       while (last < top && levelOf(last + 1) === index) last += 1
-      if (first <= last && levelOf(first) === index && levelOf(last) === index) {
-        min = first
-        max = last
+      if (first > last || levelOf(first) !== index || levelOf(last) !== index) {
+        return { level: index, min: null, max: null, empty: true }
       }
+      min = first
+      max = last
     }
     return { level: index, min, max }
   })

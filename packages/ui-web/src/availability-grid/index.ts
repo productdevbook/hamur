@@ -11,7 +11,6 @@ import {
 } from '@hamur/ui-dom/availability-grid'
 import { inner, made, makePart } from '../internals/calendar'
 import { addStatus } from '../internals/commit'
-import { changeEvents } from '../internals/events'
 import { groupRoot, isRtl } from '../internals/field'
 import { listForm } from '../internals/list-form'
 import { ELEMENT_PREFIX } from '../internals/prefix'
@@ -134,10 +133,7 @@ const parts: Elements<typeof availabilityGridPrimitive, typeof availabilityGridT
       // The Root is its Field's control through its link; the status region is its last child.
       root: {
         ...group,
-        options: (host) => ({
-          direction: isRtl(host) ? 'rtl' : 'ltr',
-          ...changeEvents(host, ['value']),
-        }),
+        options: (host) => ({ direction: isRtl(host) ? 'rtl' : 'ltr' }),
         bind(element, instance, part) {
           const stop = group.bind!(element, instance, part)
           const unstatus = addStatus(part.host, tag('status'), 'append')
