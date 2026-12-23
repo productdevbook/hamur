@@ -308,12 +308,15 @@ function treeSelect(): WebBuilder {
 
 const PLACES: Record<string, string[]> = { asia: ['japan'], japan: ['tokyo'], europe: ['paris'] }
 
+const getItemChildren = (item: string) => PLACES[item]
+const itemToStringLabel = (item: string) => item.toUpperCase()
+
 /** The neutral builder's Cascader options for a state. */
 const cascaderOptions = (props: Props) => ({
   ...valueOptions(props),
   items: ['asia', 'europe'],
-  getItemChildren: (item: string) => PLACES[item],
-  itemToStringLabel: (item: string) => item.toUpperCase(),
+  getItemChildren,
+  itemToStringLabel,
 })
 
 /**
