@@ -770,6 +770,47 @@ describe('<FileUpload />', () => {
       expect(onValueChange).toHaveBeenCalledTimes(1)
     })
 
+    it('adds to the given files after a controlled value was emptied with the same array', async () => {
+      const onValueChange = vi.fn()
+      const none: File[] = []
+      const a = makeFile('a.pdf')
+      const b = makeFile('b.pdf')
+      const { setProps } = await render(
+        <Upload rootProps={{ multiple: true, value: none, onValueChange }} />,
+      )
+      await pick([a])
+      await setProps({ rootProps: { multiple: true, value: [a], onValueChange } })
+      await setProps({ rootProps: { multiple: true, value: none, onValueChange } })
+
+      await pick([b])
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [b]])
+    })
+
+    it('leaves out a file the controlled value did not take from the next change', async () => {
+      const onValueChange = vi.fn()
+      const a = makeFile('a.pdf')
+      const b = makeFile('b.pdf')
+      await render(<Upload rootProps={{ multiple: true, value: [], onValueChange }} />)
+      await pick([a])
+      expect(names()).toEqual([])
+
+      await pick([b])
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [b]])
+    })
+
+    it('adds files to those added just before in the same task', async () => {
+      const actionsRef = { current: null as { add(files: File[]): void } | null }
+      const onValueChange = vi.fn()
+      const a = makeFile('a.pdf')
+      const b = makeFile('b.pdf')
+      await render(<Upload rootProps={{ actionsRef, multiple: true, value: [], onValueChange }} />)
+      await act(async () => {
+        actionsRef.current!.add([a])
+        actionsRef.current!.add([b])
+      })
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [a, b]])
+    })
+
     it.skipIf(isJSDOM)(
       'keeps the input files at a controlled value that did not change',
       async () => {

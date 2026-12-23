@@ -259,6 +259,22 @@ describe('timer', () => {
         applyTimerAction({ elapsed: 0, startedAt: null }, 'start', 0, { ...options, target: true }),
       ).toBe(null)
     })
+
+    it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('returns null for adding %s', (amount) => {
+      const options = { mode: 'countdown', target: false, amount } as const
+      expect(
+        applyTimerAction({ elapsed: 650, startedAt: 10 }, 'add', 900, {
+          ...options,
+          status: 'running',
+        }),
+      ).toBe(null)
+      expect(
+        applyTimerAction({ elapsed: 650, startedAt: null }, 'add', 900, {
+          ...options,
+          status: 'paused',
+        }),
+      ).toBe(null)
+    })
   })
 
   describe('units and format', () => {

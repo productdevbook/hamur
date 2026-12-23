@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getFileUploadModel, getFileUploadPath } from '@hamur/ui-core'
 import type { FileUploadDragVerdict, FileUploadInput, FileUploadRejection } from '@hamur/ui-core'
 import {
@@ -46,6 +46,8 @@ function listen(element: EventTarget, props: Record<string, unknown>) {
 type Options = Partial<FileUploadInput> & {
   validate?: FileUploadValidate
   cancel?: boolean
+  /** The app has not taken the change: the value stays as it was. */
+  held?: boolean
   defaultValue?: File[]
   preventDocumentDrop?: boolean
 }
@@ -82,7 +84,7 @@ function setup(options: Options = {}) {
       if (options.cancel) {
         details.cancel()
       }
-      if (!details.isCanceled) {
+      if (!details.isCanceled && !options.held) {
         value = next
         rebuild()
       }
@@ -252,6 +254,41 @@ describe('FileUploadController', () => {
     await flush()
     expect(t.onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [a, b]])
     expect(t.flags.processing).toBe(false)
+  })
+
+  it('builds queued attempts on each other while the value is not rendered yet', async () => {
+    let resolve!: (result: string | null) => void
+    const validate: FileUploadValidate = (candidate) =>
+      candidate.name === 'b.pdf' ? new Promise((done) => (resolve = done)) : null
+    const t = setup({ multiple: true, held: true, validate })
+    const [a, b, c] = [file('a.pdf'), file('b.pdf'), file('c.pdf')]
+    pick(t.fileInput, [a])
+    pick(t.fileInput, [b])
+    pick(t.fileInput, [c])
+    resolve(null)
+    await flush()
+    expect(t.onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [a, b], [a, b, c]])
+  })
+
+  it('builds a later attempt on the value alone when the change was not taken', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    const t = setup({ multiple: true, held: true })
+    const [a, b] = [file('a.pdf'), file('b.pdf')]
+    pick(t.fileInput, [a])
+    vi.advanceTimersByTime(0)
+    pick(t.fileInput, [b])
+    expect(t.onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [b]])
+  })
+
+  it('leaves no timer behind on dispose', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    const t = setup({ multiple: true })
+    pick(t.fileInput, [file('a.pdf')])
+    expect(vi.getTimerCount()).toBe(1)
+    t.controller.dispose()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('rejects a file whose validate throws, with the error message', () => {

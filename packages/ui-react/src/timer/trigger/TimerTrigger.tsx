@@ -38,7 +38,7 @@ export interface TimerTriggerProps
    */
   action: TimerAction
   /**
-   * The milliseconds an `add` button adds.
+   * The milliseconds an `add` button adds. A negative amount changes nothing.
    * @default 60000
    */
   amount?: number | undefined
