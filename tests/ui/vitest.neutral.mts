@@ -197,6 +197,21 @@ export const UPSTREAM_BROWSER_RACES = [
   '<Menu.Popup /> filter input focus > leaves focus on the list when the input did not have it',
 ]
 
+/**
+ * Upstream drives the long press of ContextMenu.Trigger with touch events; it listens to Pointer
+ * Events here (`apps/ui/BREAKING.md`). `src/context-menu/ContextMenuLongPress.test.tsx` has the
+ * pointer version of each.
+ */
+export const RETIRED_TOUCH_LONG_PRESS = [
+  'should open menu on long press on touchscreen devices',
+  'should cancel long press when touch moves beyond threshold',
+  'keeps a pending long press when touch movement stays within the threshold',
+  'cancels a pending long press when the touch ends',
+  'cancels a pending long press when the gesture becomes multi-touch',
+  'delays outside-press dismissal after opening from a long press',
+  'does not open on long press when disabled',
+].map((name) => `<ContextMenu.Trigger /> > long press > ${name}`)
+
 export function skipPattern(names: string[]) {
   return names.length
     ? `^(?!.*(?:${names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})).*$`
@@ -339,6 +354,7 @@ export function neutralProject(options: NeutralProjectOptions) {
     test: {
       name: options.name,
       testNamePattern: skipPattern([
+        ...RETIRED_TOUCH_LONG_PRESS,
         ...(options.knownDivergences ?? []),
         ...(getBrowserConfig() ? UPSTREAM_BROWSER_RACES : []),
       ]),
