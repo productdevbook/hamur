@@ -41,11 +41,12 @@ If nothing is open, say the plan in a few lines and start. Hamur runs React, Vue
 
 Create the branch, then install `hamur`, `@hamur/adapter-<library>` and the versions of the UI library it needs in one command, with the app's package manager. `npm view @hamur/adapter-<library> peerDependencies` prints those versions.
 
-An old framework that needs an older version of the library cannot stay installed beside them, and npm stops with `ERESOLVE`. Then remove it and its plugins first, and tell the user that the old app runs only on its own branch from here on. Do not install with `--force` or `--legacy-peer-deps`. This is so for:
+An old framework that needs an older version of the library cannot stay installed beside them, and npm stops with `ERESOLVE`. Then remove it and its plugins first, and tell the user that the old app runs only on its own branch from here on. Do not install with `--force` or `--legacy-peer-deps`. This is so for two:
 
 - Gatsby 5: it needs React 18, and Hamur React 19.3.1 or newer. Remove `gatsby` and each `gatsby-*` package.
 - SolidStart: it needs Solid 1, and Hamur Solid 2. The guide of SolidStart has the commands.
-- Fresh: move the `node_modules` that Deno made out of the project before the install. With it in place two copies of Preact are loaded and every page is empty.
+
+In a Fresh app, move the `node_modules` that Deno made out of the project before the install. With it in place two copies of Preact are loaded and every page is empty.
 
 Commit.
 
@@ -90,7 +91,7 @@ When you do not know a name, search `node_modules/hamur/docs/`. Never carry a na
 - **A package that picks its web build under Bun.** A call can fail that worked on Node, as Stripe's `webhooks.constructEvent` does; use the async variant (`constructEventAsync`) and test a real webhook.
 - **Too much data.** Whatever a handler returns is sent to the browser. A Server Component could read a whole row and show one field; a handler must return only that field.
 - **Open handlers.** Anyone can call a handler that a page uses. The old middleware or layout that guarded the page does not guard it: check the user in the handler (`docs/sessions-and-security.md`).
-- **Posts from outside.** A form post from another site gets a 403 `Cross-origin request blocked`. Look at each endpoint that another site or service posts a form to, and list its origin in `server.originCheck.allow` (`docs/sessions-and-security.md`).
+- **Form posts from another site.** A browser that posts a form from another site, as an identity provider's callback does, gets a 403 `Cross-origin request blocked`. A server that calls an endpoint is not refused. List the site's origin on the route it posts to: `routeRules: { "/callback": { originCheck: { allow: ["https://…"] } } }` (`docs/sessions-and-security.md`).
 - **Copied types.** Do not write types for what a handler returns, and do not make a `shared/types.ts`. They are inferred (`docs/typescript.md`).
 - **Environment variables** keep their value but may change their name (`docs/environment.md`). Write down each new name: the host needs it before the first deploy.
 
