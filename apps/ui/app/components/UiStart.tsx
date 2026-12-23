@@ -6,9 +6,11 @@
 import { Menu } from '@hamur/ui-react/menu'
 import { Slider } from '@hamur/ui-react/slider'
 import { Switch } from '@hamur/ui-react/switch'
-import { Suspense, lazy, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/shared'
 import { byBoardOrder, named } from '../lib/live'
+import { later } from '../lib/later'
+import { styledStart } from '../lib/shapes/start'
 import { useShortcuts } from '../lib/shortcuts'
 import { useTheme } from '../lib/theme'
 import {
@@ -28,9 +30,10 @@ import { Cap } from './Cap'
 import { Case, CodeBlock, Command, Section, Wall } from './parts'
 import { Article, type TocItem } from './Shell'
 import { SwitchDrawing } from './SwitchDrawing'
+import { Wait } from './Wait'
 import { UiLayout, UiPager, addCommand, registryDir, uiLinks } from './UiLayout'
 
-const StyledParts = lazy(() => import('./UiStartStyled'))
+const StyledParts = later(() => import('./UiStartStyled'))
 
 const TOC: TocItem[] = [
   { id: 'what', label: 'What you copy' },
@@ -110,9 +113,9 @@ export function UiStart({
               <div className="ui-screen" data-ui-landing-step={step}>
                 {step === 'bare' && <BareParts />}
                 {step === 'kit' && (
-                  <Suspense fallback={null}>
+                  <Wait shape={styledStart}>
                     <StyledParts fw={fw} />
-                  </Suspense>
+                  </Wait>
                 )}
                 {step === 'file' && <OwnFile fw={fw} item={switchItem[fw.id]} />}
               </div>

@@ -496,6 +496,7 @@ test("the client build's island entries are each island file, each built-in dire
     "island-app",
     "chunk-graph",
     "island-waiting",
+    "replay-taps",
   ])
   for (const entry of entries.slice(1)) expect(existsSync(entry.file), entry.file).toBe(true)
   expect(islandChunkEntries(hamur(false))).toEqual([])

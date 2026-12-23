@@ -30,5 +30,8 @@ export const ISLANDS_START_CHUNK = "islands-start"
 /** The chunk key of the chunk graph module an island page imports for a chunk its chunk table does not name. */
 export const CHUNK_GRAPH_CHUNK = "chunk-graph"
 
+/** The chunk key of the code that gives an island page's held taps back (`src/app/replay-taps.ts`). */
+export const REPLAY_TAPS_CHUNK = "replay-taps"
+
 /** The built-in directives that have a module, `src/runtime/island-<name>.ts`; `media` and `time` take the text after `<name>:` as their options. */
 export const BUILT_IN_DIRECTIVES = ["idle", "visible", "interaction", "media", "time"] as const

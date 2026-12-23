@@ -24,6 +24,22 @@ test("fence meta gives language, filename, highlights and meta on the pre node",
   ])
 })
 
+test("a file name keeps the brackets of its route params", async () => {
+  const filenameOf = async (meta: string) =>
+    (
+      (await parseMarkdown(`\`\`\`tsx ${meta}\nx\n\`\`\`\n`, { highlight: false })).ast[2] as [
+        string,
+        { filename?: string },
+      ]
+    )[1].filename
+  expect(await filenameOf("[app/pages/[city].tsx]")).toBe("app/pages/[city].tsx")
+  expect(await filenameOf("[[city].tsx] {1}")).toBe("[city].tsx")
+  expect(await filenameOf("{1} [docs/[[...path]].tsx]")).toBe("docs/[[...path]].tsx")
+  expect(await filenameOf("[[a]/[b].tsx] [other]")).toBe("[a]/[b].tsx")
+  expect(await filenameOf("[a[b.ts]")).toBe("a[b.ts")
+  expect(await filenameOf("[a.ts")).toBeUndefined()
+})
+
 test("a line list that is not numbers and ranges fails with the fence's line", async () => {
   await expect(parseMarkdown("text\n\n```ts {1,a}\nx\n```\n", { file: "post.md" })).rejects.toThrow(
     'post.md:3: HAMUR_E1324 fence {1,a}: a line list holds numbers and ranges (got "a")',

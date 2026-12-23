@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
-import { hydrateOnAttribute, hydrateWrapper, parseHydrateOn, replayInteraction, whenTriggered } from "./hydrate-on.ts"
+import { hydrateOnAttribute, hydrateWrapper, parseHydrateOn, whenTriggered } from "./hydrate-on.ts"
 import type { HydrateOn } from "./hydrate-on.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -299,19 +299,39 @@ test('"visible" of an empty element with display: contents observes an absolutel
   expect(appended[0]).toMatchObject({ removed: true })
 })
 
-test('"interaction" fires on the first of pointerenter, focusin and click, listening until the replay', async () => {
+test('"interaction" fires on the first of pointerenter, focusin and click, stops none of them, and then listens no more', async () => {
   for (const type of ["pointerenter", "focusin", "click"]) {
     const el = element()
     const fired = counted(whenTriggered(asElement(el), "interaction"))
     expect([...win.listeners.keys()]).toEqual(["focusin", "click"])
     expect([...el.listeners.keys()]).toEqual(["pointerenter"])
-    reach(inside(el), new Event(type, { cancelable: true }))
-    reach(inside(el), new Event(type, { cancelable: true }))
+    const event = reach(inside(el), new Event(type, { cancelable: true }))
+    expect(event.defaultPrevented).toBe(false)
     await flush()
     expect(fired.count).toBe(1)
-    expect(listening(el)).toBe(3)
-    replayInteraction(asElement(el))
     expect(listening(el)).toBe(0)
+  }
+})
+
+test('"interaction" fires at once when the page already holds a tap for the part, which it then waits for', async () => {
+  const el = element()
+  const other = element()
+  const taps = {
+    held: [[inside(el), clickEvent()]],
+    done: new WeakSet(),
+    lazy: new WeakSet<object>(),
+    rootOf: (target: FakeElement) => target.parentElement,
+  }
+  const globals = globalThis as { __hamur_taps?: unknown }
+  globals.__hamur_taps = taps
+  try {
+    const fired = counted(whenTriggered(asElement(el), "interaction"))
+    const waits = counted(whenTriggered(asElement(other), "interaction"))
+    await flush()
+    expect([fired.count, waits.count]).toEqual([1, 0])
+    expect(taps.lazy.has(el)).toBe(true)
+  } finally {
+    delete globals.__hamur_taps
   }
 })
 
@@ -335,68 +355,7 @@ test('"interaction" listens to the events given', async () => {
   reach(inside(el), new Event("keydown"))
   await flush()
   expect(fired.count).toBe(1)
-  replayInteraction(asElement(el))
   expect(listening(el)).toBe(0)
-})
-
-test("a click caught at window capture before hydration is held and replayed once on its target", async () => {
-  const el = element()
-  const fired = counted(whenTriggered(asElement(el), "interaction"))
-  const click = reach(inside(el), clickEvent())
-  expect(click.defaultPrevented).toBe(true)
-  await flush()
-  expect(fired.count).toBe(1)
-  const received: Event[] = []
-  inside(el).addEventListener("click", (event) => received.push(event))
-  replayInteraction(asElement(el))
-  replayInteraction(asElement(el))
-  expect(received).toHaveLength(1)
-  expect(received[0]!.type).toBe("click")
-  expect(received[0]!.bubbles).toBe(true)
-  expect(received[0]!.defaultPrevented).toBe(false)
-  expect(listening(el)).toBe(0)
-})
-
-test("a hover that fires the trigger keeps recording, so a click before the load is replayed once", async () => {
-  const el = element()
-  const fired = counted(whenTriggered(asElement(el), "interaction"))
-  reach(inside(el), new Event("pointerenter"))
-  await flush()
-  expect(fired.count).toBe(1)
-  const first = reach(inside(el), clickEvent())
-  const second = reach(inside(el), clickEvent())
-  expect(first.defaultPrevented).toBe(true)
-  expect(second.defaultPrevented).toBe(true)
-  let clicks = 0
-  inside(el).addEventListener("click", () => clicks++)
-  replayInteraction(asElement(el))
-  expect(clicks).toBe(1)
-  expect(listening(el)).toBe(0)
-  const after = reach(inside(el), clickEvent())
-  expect(after.defaultPrevented).toBe(false)
-  replayInteraction(asElement(el))
-  expect(clicks).toBe(1)
-})
-
-test("pointerenter and focusin are not replayed, and a click on a removed target is dropped", async () => {
-  const el = element()
-  void whenTriggered(asElement(el), "interaction")
-  reach(inside(el), new Event("pointerenter"))
-  reach(inside(el), new Event("focusin"))
-  await flush()
-  let events = 0
-  for (const type of ["click", "pointerenter", "focusin"]) inside(el).addEventListener(type, () => events++)
-  replayInteraction(asElement(el))
-  expect(events).toBe(0)
-
-  const gone = element()
-  void whenTriggered(asElement(gone), "interaction")
-  reach(inside(gone), clickEvent())
-  inside(gone).isConnected = false
-  let goneClicks = 0
-  inside(gone).addEventListener("click", () => goneClicks++)
-  replayInteraction(asElement(gone))
-  expect(goneClicks).toBe(0)
 })
 
 test("{ media } resolves at once when it matches, else on the change that makes it match", async () => {
@@ -456,23 +415,19 @@ test("an abort before the trigger releases every timer, listener and observer an
   expect(late.defaultPrevented).toBe(false)
 })
 
-test("an aborted signal and an abort after firing hold nothing", async () => {
+test("an aborted signal and an abort after firing leave no listener", async () => {
   const el = element()
   const pending = counted(whenTriggered(asElement(el), "interaction", { signal: AbortSignal.abort() }))
   expect(listening(el)).toBe(0)
   const controller = new AbortController()
   const fired = counted(whenTriggered(asElement(el), "interaction", { signal: controller.signal }))
-  reach(inside(el), new Event("focusin"))
   expect(listening(el)).toBe(3)
+  reach(inside(el), new Event("focusin"))
   controller.abort()
   await flush()
   expect(pending.count).toBe(0)
   expect(fired.count).toBe(1)
   expect(listening(el)).toBe(0)
-  let clicks = 0
-  inside(el).addEventListener("click", () => clicks++)
-  replayInteraction(asElement(el))
-  expect(clicks).toBe(0)
 })
 
 test("an unknown trigger and a bad time throw the documented TypeErrors", () => {

@@ -44,6 +44,12 @@ export const tr: Copy = {
     fonts: 'Yazı tipleri',
     snow: 'Kar yağsın',
   },
+  wait: {
+    slow: 'Hâlâ yükleniyor',
+    gone: 'Bu bölüm yüklenmedi.',
+    offline: 'Çevrimdışısın.',
+    again: 'Tekrar dene',
+  },
   ci: {
     label: 'Bu sitenin CI koşusu',
     run: 'CI’ı yeniden oynat',

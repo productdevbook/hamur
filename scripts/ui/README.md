@@ -18,6 +18,8 @@ The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase 
 | `logic-budget.ts` | Adapter logic must not grow past `scripts/ui/reports/` baseline. |
 | `gen-parts.ts`, `gen-parts/` | Writes a component's parts for each framework from its primitive. |
 | `docs/` | Generates and checks the per-component reference (`scripts/ui/reports/docs`); see `docs/README.md`. |
+| `docs/shapes.ts` | Measures the parts of the built site and writes what stands for each while it loads (`apps/ui/app/lib/shapes`); `--check` fails when a part has none or its height is off by more than a pixel. |
+| `docs/wait-check.ts` | Checks the built site while a page or a part of one is on its way, and when it did not come. |
 | `ssr-html/` | Compare server HTML and check hydration across the adapters, including Web Component upgrades. |
 | `vitest.config.mts`, `vitest.shared.mts` | The Vitest projects of every UI package; `bun run ui:test` and `bunx vitest --config scripts/ui/vitest.config.mts` read them. |
 | `pack-check.ts` | Packs the packages and bundles one component per framework in a fresh app. |

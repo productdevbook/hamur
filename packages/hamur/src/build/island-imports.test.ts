@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { HamurContext } from "./context.ts"
-import { libraryGlobFiles } from "./island-imports.ts"
+import { libraryGlobFiles, SPECIFIERS } from "./island-imports.ts"
 
 let root = ""
 const at = (file: string) => join(root, file)
@@ -35,6 +35,12 @@ beforeAll(async () => {
   await writeFile(at("package.json"), JSON.stringify({ name: "app" }))
 })
 afterAll(() => rm(root, { recursive: true, force: true }))
+
+test("a specifier after a string that ends in the word import is read", () => {
+  const code = `import a from "./a.ts"; show("An import", import("./b.ts"), 'from', import('./c.ts'))`
+  const read = [...code.matchAll(SPECIFIERS)].map((found) => found[2]!).filter((specifier) => specifier.startsWith("."))
+  expect(read).toEqual(["./a.ts", "./b.ts", "./c.ts"])
+})
 
 test("a glob from outside a library folder holds its islands and none of its other files", () => {
   expect(held("app/pages/pick.tsx", [...SOLID, ...OTHER])).toEqual(["app/islands/solid/Counter.tsx", ...OTHER].map(at))

@@ -1,6 +1,8 @@
 import { Outlet, useHead, useRoute } from "@hamur/adapter-react"
 import type { HeadInput } from "hamur/app"
+import { PageWait } from "../../ui/app/components/PageWait.tsx"
 import { PageToasts } from "../../ui/app/components/Toasts.tsx"
+import { ENGLISH } from "../../ui/app/lib/wait-words.ts"
 import { SITE_URL } from "../data/frameworks.ts"
 import { infoOf } from "./lib/pages.ts"
 import "../../ui/app/tokens.css"
@@ -55,6 +57,7 @@ export default function App() {
   return (
     <PageToasts>
       <Outlet />
+      <PageWait words={ENGLISH} />
     </PageToasts>
   )
 }

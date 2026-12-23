@@ -24,6 +24,7 @@ import { Keyboard } from './Keyboard'
 import { useMountedMs } from './mounted'
 import { CodeBlock, CopyButton } from './parts'
 import { Stage } from './Stage'
+import { useServed, Wait } from './Wait'
 
 /** A copy of code counts as the showcase's `code_copy`. */
 const counted = (ctx: Ctx) => () =>
@@ -33,10 +34,12 @@ export function Preview({
   ctx,
   fw,
   raw,
+  shape,
   keys,
   ids,
 }: {
   ctx: Ctx
+  shape: string[]
   /** The page's framework: the context's, or Web, whose data is the context's (React's). */
   fw: DocsFramework
   raw: string
@@ -46,6 +49,7 @@ export function Preview({
   ids: string[]
 }) {
   const web = isWeb(fw)
+  const served = useServed()
   const id = ctx.comp.id
   const data = web ? null : ctx.data
   const file =
@@ -96,7 +100,9 @@ export function Preview({
           ref={stage}
         >
           {ctx.comp.file && (
-            <Stage page={id} file={ctx.comp.file} library={fw.id} className="cp-mount" />
+            <Wait shape={shape} served={served}>
+              <Stage page={id} file={ctx.comp.file} library={fw.id} className="cp-mount" />
+            </Wait>
           )}
           {!file && (
             <p className="cp-stage-note">
@@ -188,8 +194,9 @@ export function PreviewCode({ ctx, fw, raw }: { ctx: Ctx; fw: DocsFramework; raw
  * state read from its triggers' `aria-expanded` (the play marks are the preview's), and its code
  * clamped to 148px with Show code / Hide code.
  */
-export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
+export function ExampleBlock({ ctx, tab, shape }: { ctx: Ctx; tab: ExampleTab; shape: string[] }) {
   const fw = ctx.fw
+  const served = useServed()
   const hostRef = useRef<HTMLDivElement>(null)
   const codeId = useId()
   const [expanded, setExpanded] = useState(false)
@@ -230,7 +237,9 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
     <div className="cp-example" data-example={tab.key}>
       <div ref={hostRef} className="cp-stage cp-stage-example" data-ex-stage={tab.key}>
         {tab.extra && (
-          <Stage page={ctx.comp.id} file={tab.extra.file} library={fw.id} className="cp-mount" />
+          <Wait shape={shape} served={served}>
+            <Stage page={ctx.comp.id} file={tab.extra.file} library={fw.id} className="cp-mount" />
+          </Wait>
         )}
         {!file && <p className="cp-stage-note">Not built yet for {fw.label}</p>}
         {file && open != null && (

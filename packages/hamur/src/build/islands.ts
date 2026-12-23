@@ -5,7 +5,13 @@ import type { Adapter } from "../adapter/types.ts"
 import { hydrateOf, metaLiteralsOf, ssrOf, type SsrLiteral } from "../scan/page-meta.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanIslands, type IslandEntry } from "../scan/islands.ts"
-import { CHUNK_GRAPH_CHUNK, ISLAND_PLUGINS_CHUNK, ISLANDS_START_CHUNK, WAITING_CHUNK } from "../app/island-keys.ts"
+import {
+  CHUNK_GRAPH_CHUNK,
+  ISLAND_PLUGINS_CHUNK,
+  ISLANDS_START_CHUNK,
+  REPLAY_TAPS_CHUNK,
+  WAITING_CHUNK,
+} from "../app/island-keys.ts"
 import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../app/island.ts"
 import { kitState } from "../kit/context.ts"
 import { ScanError } from "../scan/pages.ts"
@@ -27,6 +33,7 @@ const ISLAND = join(import.meta.dir, "../app/island.ts")
 const RUNTIME = join(import.meta.dir, "../runtime/islands.ts")
 const DEFINE_ISLANDS = join(import.meta.dir, "../runtime/define-islands.ts")
 const ISLAND_APP = join(import.meta.dir, "../runtime/island-app.ts")
+const REPLAY_TAPS = join(import.meta.dir, "../app/replay-taps.ts")
 const ISLAND_PLUGINS = join(import.meta.dir, "../runtime/island-plugins.ts")
 const ISLAND_CHUNK_GRAPH = join(import.meta.dir, "../runtime/island-chunk-graph.ts")
 const ISLAND_WAITING = join(import.meta.dir, "../runtime/waiting-chunks.ts")
@@ -347,7 +354,7 @@ export const islandDirectivesOption = (hamur: HamurContext): string[] => {
 /**
  * The client build's entries beside `#hamur/islands`, by chunk key: each island file, the island entry of the app's own library
  * (`ownIslandLibrary`) and of each second library, each
- * built-in directive module, the swap module, each module's directive, with an island page `island-app`, `island-plugins` where the app
+ * built-in directive module, the swap module, each module's directive, with an island page `island-app`, `replay-taps`, `island-plugins` where the app
  * has a client plugin and, but under `hamur dev`, `chunk-graph` and `island-waiting`, and, with an island of a library folder, `islands-runtime` and, when the client entry waits for an event
  * (`startsOnEvent`), `islands-start`; empty unless `buildsIslands`.
  */
@@ -378,6 +385,7 @@ export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; fi
           { key: WAITING_CHUNK, file: ISLAND_WAITING },
         ]
       : []),
+    ...(buildsIslandPages(hamur) ? [{ key: REPLAY_TAPS_CHUNK, file: REPLAY_TAPS }] : []),
     ...moduleDirectives(hamur).map(({ name, entry }) => ({ key: `${DIRECTIVE_CHUNKS}${name}`, file: entry })),
   ]
 }

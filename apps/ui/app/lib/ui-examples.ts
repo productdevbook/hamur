@@ -8,6 +8,7 @@ import { Island } from '@hamur/adapter-react'
 import type { IslandComponent } from 'hamur/adapter'
 import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
+import { tried } from './later'
 
 export type UiLibrary = FrameworkInfo['id']
 
@@ -64,13 +65,16 @@ export function uiExampleOf(library: UiLibrary, id: string): LazyExoticComponent
   const at = `${library}/${key}`
   let component = loaded.get(at)
   if (!component) {
-    component =
-      library === 'react'
-        ? lazy(async () => ({ default: (await load()) as ComponentType }))
-        : lazy(async () => {
-            const island = (await load()) as IslandComponent
-            return { default: () => createElement(Island, { component: island, on: 'only' }) }
-          })
+    const read = async () => {
+      const example = await load()
+      return {
+        default:
+          library === 'react'
+            ? (example as ComponentType)
+            : () => createElement(Island, { component: example as IslandComponent, on: 'only' }),
+      }
+    }
+    component = lazy(() => tried(read, () => loaded.delete(at)))
     loaded.set(at, component)
   }
   return component

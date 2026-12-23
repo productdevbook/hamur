@@ -34,6 +34,7 @@ import { runtimeVersion } from './runtimes'
 import { playableParts, shownSource } from './source'
 import { opensBeside } from './stage'
 import { hasWebExample, readWebExample, webFramework } from './web'
+import { shapes } from './shapes/compare'
 
 const FIVE = ORDER.map((id) => frameworks.find((f) => f.id === id)!)
 
@@ -195,6 +196,7 @@ export async function loadCompare(id: string): Promise<CompareData | null> {
     id,
     label: comp.label,
     example: file,
+    shape: shapes[id] ?? [],
     modal: root.props.some((prop) => prop.name === 'modal' && prop.kind === 'prop'),
     enter: opensByEnter(data),
     beside: opensBeside(data),

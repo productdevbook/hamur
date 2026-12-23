@@ -12,7 +12,7 @@ import {
   withEventReplay,
   withNoHttpTransferCache,
 } from "@angular/platform-browser"
-import { reportClientError, setAdapterInstance } from "hamur/adapter"
+import { holdPendingParts, reportClientError, setAdapterInstance } from "hamur/adapter"
 import type { ClientContext } from "hamur/adapter"
 import type { AppContext, HamurError } from "hamur/app"
 import { pushAppHost } from "../app-host.ts"
@@ -106,6 +106,12 @@ async function start(ctx: ClientContext, hydrating: boolean): Promise<void> {
   })
   bootstrapped(appRef.injector)
   running = { appRef, state }
+  if (hydrating) {
+    let stable = false
+    appRef.isStable.subscribe((value) => (stable = value))
+    // Angular listens in a `@defer` part before the render that sets its inputs, and is not stable in between; `ngb` marks what is in a part until it hydrated.
+    holdPendingParts(() => (stable ? [] : [...ctx.root.querySelectorAll("[ngb]")]))
+  }
   let host = ctx.root.querySelector(`:scope > ${HOST}`)
   if (!hydrating || !host) {
     host?.remove()

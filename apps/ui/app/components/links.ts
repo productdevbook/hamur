@@ -4,6 +4,7 @@ import { useCallback, type MouseEvent } from 'react'
 import { track } from '../../../ui-showcase/src/api'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/shared'
 import { PREFIXED } from '../home/lang'
+import { pageWait } from '../lib/page-wait-ahead'
 import { hasWebExample, webFramework, type DocsFramework } from '../lib/web'
 
 const IN_APP = new RegExp(
@@ -47,11 +48,12 @@ export function useFrameworkParam(): readonly [DocsFramework, (id: string) => vo
     (id: string) => {
       const url = new URL(window.location.href)
       url.searchParams.set('framework', id)
+      pageWait()?.begin()
       void navigate(url.pathname + url.search + url.hash, {
         replace: true,
         shallow: true,
         scroll: false,
-      })
+      }).finally(() => pageWait()?.end())
       track('framework_switch', { framework: id })
     },
     [navigate],

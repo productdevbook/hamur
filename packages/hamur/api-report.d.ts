@@ -36003,6 +36003,7 @@ declare module "hamur/adapter" {
   }
   export const headOf: (app: AppContext) => Head
   export function hideAnnouncer(element: HTMLElement): void
+  export function holdPendingParts(pending: () => Node[]): void
   export function hydrateOnAttribute(on: HydrateOn): string
   export function hydrateWrapper(on: HydrateOn, html: string): string
   export function isHandlerReference(value: unknown): boolean
