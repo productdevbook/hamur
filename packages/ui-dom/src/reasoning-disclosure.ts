@@ -58,7 +58,7 @@ import { LiveStatus } from './live-status'
 import { Frame, Timeout } from './popups/timeout'
 import { getOrCreate } from './root-input'
 import { isScrollableX, isScrollableY } from './scrollable'
-import { hasTextSelectionIn } from './surface-press'
+import { isInTextSelection } from './surface-press'
 
 const reasoningDisclosureOptions = /* @__PURE__ */ defineOptions({
   status: /* @__PURE__ */ opt.enum(REASONING_DISCLOSURE_STATUSES, {
@@ -194,12 +194,16 @@ function createRuntime(context: Context<any, any>): Runtime {
   let wasOpen = isOpen(state, options)
   let revealed = false
   let bound = false
+  /** Whether the parts that attach were rendered open, on a server maybe: the reader may have used them. */
+  let rendered = wasOpen
   let attached = false
 
   let panel: HTMLElement | null = null
   let viewport: HTMLElement | null = null
   let viewportProps: () => { endThreshold?: number | undefined } = () => ({})
   let last: FollowReading | null = null
+  /** Whether the reader was at the end of what was there: content that grows does not change it. */
+  let atEnd = true
   /** Whether a run writes the scroll: from its start until the frame that shows its end. */
   let active = false
 
@@ -226,7 +230,7 @@ function createRuntime(context: Context<any, any>): Runtime {
     const watches = attached && panel !== null && policy.opened && !policy.chosen
     if (watches && !stopSelection) {
       stopSelection = addEventListener(ownerDocument(panel), 'selectionchange', () => {
-        if (hasTextSelectionIn(panel)) engage()
+        if (panel && isInTextSelection(panel)) engage()
       })
     } else if (!watches) {
       stopSelection?.()
@@ -240,9 +244,8 @@ function createRuntime(context: Context<any, any>): Runtime {
     watchSelection()
   }
 
-  const isInUse = () =>
-    panel !== null &&
-    (contains(panel, activeElement(ownerDocument(panel))) || hasTextSelectionIn(panel))
+  const isInUse = (element: HTMLElement) =>
+    contains(element, activeElement(ownerDocument(element))) || isInTextSelection(element)
 
   // -------------------------------------------------------------------------------------------
   // The Viewport
@@ -268,22 +271,30 @@ function createRuntime(context: Context<any, any>): Runtime {
       set('following', following)
       if (!following) engage()
     },
-    onRead(reading, event) {
+    onRead(reading) {
       if (!viewport) return
       set('atStart', viewport.scrollTop < 1)
       readOverflow()
-      const left =
-        event &&
-        last &&
-        getFollowReaderMove(last, reading, 'end') <= -0.5 &&
-        getFollowDistance(reading) > endThreshold()
+      const moved = last ? getFollowReaderMove(last, reading, 'end') : 0
+      const end = Math.min(last?.max ?? reading.max, reading.max)
+      const stayed = last !== null && Math.abs(moved) < 0.5
+      atEnd = (atEnd && stayed) || end - reading.position <= endThreshold()
+      const left = moved <= -0.5 && getFollowDistance(reading) > endThreshold()
       last = reading
       if (left && policy.closing) engage()
     },
   }))
 
   /** Before the opened block is shown: at its end during a run, unless a page search opened it. */
-  const startView = () => set('following', !revealed)
+  const startView = () => {
+    last = null
+    set('following', !revealed)
+  }
+
+  /** Whether the reader scrolled back in the rendered text, or uses it, before the first write. */
+  const isReadBack = (element: HTMLElement) =>
+    element.scrollHeight - element.clientHeight - element.scrollTop > endThreshold() &&
+    (element.scrollTop > 0 || isInUse(element))
 
   // -------------------------------------------------------------------------------------------
   // The time
@@ -318,10 +329,9 @@ function createRuntime(context: Context<any, any>): Runtime {
     )
 
   const closeDue = () => {
-    if (isInUse()) {
-      engage()
-      return
-    }
+    // A scroll moves the position before its event comes.
+    follow.read()
+    if (panel && isInUse(panel)) engage()
     const request = dispatch({
       type: 'close-due',
       open: isOpen(state, options),
@@ -336,11 +346,12 @@ function createRuntime(context: Context<any, any>): Runtime {
     settleFrame.cancel()
     startClock()
     set('measured', undefined)
-    active = true
     if (bound && viewport && wasOpen) {
       // A reader who is up in the finished text is left there.
-      set('following', follow.getDistance() <= endThreshold())
+      follow.read()
+      set('following', atEnd)
     }
+    active = true
   }
 
   const endRun = (ended: Exclude<ReasoningDisclosureRunStatus, 'running'>, witnessed: boolean) => {
@@ -351,6 +362,7 @@ function createRuntime(context: Context<any, any>): Runtime {
     set('measured', measured)
     // The last output comes with the end of the run: it is followed too.
     settleFrame.request(() => {
+      follow.update()
       active = false
       follow.sync()
     })
@@ -387,6 +399,7 @@ function createRuntime(context: Context<any, any>): Runtime {
     const open = isOpen(state, options)
     if (open !== wasOpen) {
       wasOpen = open
+      rendered = false
       dispatch({ type: 'open-change', open })
       if (open) {
         startView()
@@ -460,9 +473,11 @@ function createRuntime(context: Context<any, any>): Runtime {
       const stopFocus = addEventListener(element, 'focusin', () => {
         if (policy.opened) engage()
       })
+      if (rendered && policy.opened && isInUse(element)) engage()
       watchSelection()
       return () => {
         stopFocus()
+        rendered = false
         if (panel === element) panel = null
         watchSelection()
       }
@@ -481,6 +496,10 @@ function createRuntime(context: Context<any, any>): Runtime {
       last = null
       if (options.status === 'running') active = true
       if (!wasOpen) startView()
+      else if (rendered && active && isReadBack(element)) {
+        set('following', false)
+        engage()
+      }
       follow.setViewport(element)
       const stopContent = observeContent(element, () => follow.update())
       const stopFocus = addEventListener(element, 'focusout', readOverflow)

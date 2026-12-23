@@ -49,7 +49,10 @@ export function ReasoningDisclosureRoot(props: ReasoningDisclosureRootProps): JS
 export interface ReasoningDisclosureRootProps
   extends
     PartProps<ReasoningDisclosureRootState>,
-    Omit<JSX.HTMLAttributes<HTMLDivElement>, 'class' | 'style' | 'ref' | 'children'> {
+    Omit<
+      JSX.HTMLAttributes<HTMLDivElement>,
+      'class' | 'style' | 'ref' | 'children' | 'onDurationChange'
+    > {
   /**
    * Where the work stands: `running` while output streams in, then `done` or `error`.
    * @default 'done'

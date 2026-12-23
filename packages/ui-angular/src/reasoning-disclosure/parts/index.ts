@@ -13,6 +13,7 @@ import { toTrueBoolean } from '../../internals/defaultInputs'
 import {
   injectReasoningDisclosureTime,
   injectReasoningDisclosurePanel,
+  toOptionalBoolean,
 } from '../reasoningDisclosureParts'
 
 type Options = OptionsOf<PrimitiveOptions<typeof PRIMITIVE>>
@@ -147,7 +148,9 @@ export class ReasoningDisclosurePanel {
   /** Allows the browser's built-in page search to find and expand the panel contents. */
   readonly hiddenUntilFound = input<boolean, unknown>(false, { transform: booleanAttribute })
   /** Whether to keep the element in the DOM while the panel is hidden. */
-  readonly keepMounted = input<boolean, unknown>(false, { transform: booleanAttribute })
+  readonly keepMounted = input<boolean | undefined, unknown>(undefined, {
+    transform: toOptionalBoolean,
+  })
   readonly id = input<string | undefined>(undefined)
   readonly className = input<ClassNameInput<ReasoningDisclosurePanelState>>(undefined)
   readonly styleFn = input<StyleInput<ReasoningDisclosurePanelState>>(undefined)

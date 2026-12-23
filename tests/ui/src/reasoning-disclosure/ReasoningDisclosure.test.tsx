@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { act } from '@mui/internal-test-utils'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { frames, reasons, settle, tick, values } from '../neutral/timing'
@@ -595,7 +596,9 @@ describe.skipIf(!ported)('<ReasoningDisclosure />', () => {
       await setProps({ status: 'done' })
 
       await vi.waitFor(() => expect(status().textContent).not.toBe(''))
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+      })
       await frames(4)
       expect(expanded()).toBe(open)
     })
@@ -615,6 +618,21 @@ describe.skipIf(!ported)('<ReasoningDisclosure />', () => {
       await setProps({ lines: 40 })
       await frames(4)
       expect(viewport().scrollTop).toBe(scrollTop)
+    })
+
+    it('follows another run whose first output comes with it', async () => {
+      const { setProps } = await render(
+        <Block status="running" lines={20} rootProps={{ closeWhenDone: false }} />,
+      )
+      await setProps({ status: 'done' })
+      await frames(4)
+      expect(distance()).toBeLessThan(1)
+
+      await setProps({ status: 'running', lines: 30 })
+      await frames(4)
+
+      expect(distance()).toBeLessThan(1)
+      expect(viewport()).toHaveAttribute('data-following')
     })
 
     it('opens a finished block at its start', async () => {
@@ -649,6 +667,20 @@ describe.skipIf(!ported)('<ReasoningDisclosure />', () => {
       const { container } = await renderToString(<Block rootProps={{ duration: 4200 }} />)
 
       expect(part(container, 'time')!.textContent).toBe('5 seconds')
+    })
+
+    it.skipIf(isJSDOM).each([
+      { name: 'scrolled', top: 50, end: false },
+      { name: 'did not scroll', top: 0, end: true },
+    ])('is at its end: $end, for a reader who $name before hydration', async ({ top, end }) => {
+      const { container, hydrate } = await renderToString(<Block status="running" lines={20} />)
+      part(container, 'viewport')!.scrollTop = top
+
+      await hydrate()
+      await frames(4)
+
+      if (!end) expect(viewport().scrollTop).toBe(top)
+      expect(distance() < 1).toBe(end)
     })
 
     it.each(['running', 'done'] as const)(

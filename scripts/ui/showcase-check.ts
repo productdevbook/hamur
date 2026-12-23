@@ -490,6 +490,8 @@ const components = [
   'LogChat',
   'LogSearch',
   'LogGroups',
+  'ReasoningDisclosure',
+  'ReasoningDisclosureChat',
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
@@ -17157,6 +17159,51 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       () => 'the last card is under the bar at the end of the page',
     )
     return 'a rounded bar 12px from both sides and the bottom; a scroll down fades the labels to icons and keeps the gap, the four Links and the end of the page clears the bar by the height plus the gap'
+  },
+  async ReasoningDisclosure(page) {
+    const host = page.locator('.host')
+    const trigger = host.locator('.reasoning-trigger')
+    const viewport = host.locator('.reasoning-viewport')
+    const said = async () => (await host.locator('[role=status]').textContent())!.trim()
+    await attributeIs(trigger, 'aria-expanded', 'false', 'on mount')
+    if (!(await trigger.textContent())!.includes('12 seconds'))
+      throw new Error(`the stored time reads "${await trigger.textContent()}"`)
+    await host.getByRole('button', { name: 'Run', exact: true }).click()
+    await attributeIs(trigger, 'data-status', 'running', 'a click on Run')
+    await attributeIs(trigger, 'aria-expanded', 'true', 'a run')
+    await viewport.locator('.reasoning-step').nth(5).waitFor({ timeout: 8000 })
+    await attributeIs(viewport, 'data-following', '', 'a run with six steps')
+    await host.locator('.reasoning-trigger[data-status=done]').waitFor({ timeout: 8000 })
+    await until(
+      page,
+      async () => (await said()).startsWith('Finished after'),
+      true,
+      () => 'the end of the run is not announced',
+    )
+    await attributeIs(trigger, 'aria-expanded', 'false', 'the delay after the run')
+    await host.getByRole('button', { name: 'Run and fail' }).click()
+    await host.locator('.reasoning-trigger[data-status=error]').waitFor({ timeout: 8000 })
+    await page.waitForTimeout(1500)
+    await attributeIs(trigger, 'aria-expanded', 'true', 'after a run that failed')
+    return 'a run opens the block, follows its steps, is announced and closes; a failed one stays open'
+  },
+  async ReasoningDisclosureChat(page) {
+    const host = page.locator('.host')
+    const triggers = host.locator('.reasoning-trigger')
+    const panels = host.locator('.reasoning-panel')
+    await countIs(triggers, 1, 'the blocks on mount')
+    await attributeIs(triggers.nth(0), 'aria-expanded', 'false', 'on mount')
+    await attributeIs(panels.nth(0), 'hidden', 'until-found', 'on mount')
+    await triggers.nth(0).click()
+    await attributeIs(triggers.nth(0), 'aria-expanded', 'true', 'a click on the Trigger')
+    await host.locator('.reasoning-input').fill('Is it fixed?')
+    await host.locator('.reasoning-input').press('Enter')
+    await countIs(triggers, 2, 'the blocks after a message')
+    await attributeIs(triggers.nth(1), 'aria-expanded', 'true', 'while the search runs')
+    await host.locator('.reasoning-trigger[data-status=done]').nth(1).waitFor({ timeout: 8000 })
+    await attributeIs(triggers.nth(1), 'aria-expanded', 'false', 'the delay after the search')
+    await attributeIs(triggers.nth(0), 'aria-expanded', 'true', 'the block the reader opened')
+    return 'a message runs a search in its own block, which closes, and the block the reader opened stays open'
   },
   async LinkCard(page) {
     const host = page.locator('.host')

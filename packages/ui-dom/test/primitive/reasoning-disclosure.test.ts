@@ -290,6 +290,15 @@ describe.skipIf(!isJSDOM)('reasoningDisclosurePrimitive', () => {
             select(document.head)
           },
         },
+        {
+          name: 'a selection that ran across the panel',
+          act: (rendered: ReturnType<typeof render>) => {
+            rendered.root.before('Question')
+            rendered.root.after('Answer')
+            select(document.body)
+            select(document.head)
+          },
+        },
       ])('is not overridden after $name', async ({ act }) => {
         expect(await use(act)).toBe(true)
       })

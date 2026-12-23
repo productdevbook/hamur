@@ -110,7 +110,7 @@ export const ungated = {
   popover: 'Web rewrites hidden on positioner',
   'preview-card': 'Web rewrites hidden on positioner',
   'range-calendar': 'Full adapter comparison pending',
-  'reasoning-disclosure': 'Full adapter comparison pending',
+  'reasoning-disclosure': 'Web rewrites style on panel',
   scheduler: 'Full adapter comparison pending',
   'segment-group': 'Full adapter comparison pending',
   select: 'Full adapter comparison pending',
@@ -157,9 +157,7 @@ export function shard(ids: string[], index: number, count: number, sizeOf = stat
     index < 0 ||
     index >= count
   ) {
-    throw new Error(
-      `Invalid SSR shard index ${index} for ${count} shards and ${ids.length} components`,
-    )
+    throw new Error(`Invalid SSR shard index ${index} for ${count} shards and ${ids.length} components`)
   }
   const jobs = ids.map((id) => ({ id, size: sizeOf(id) }))
   const groups = Array.from({ length: count }, () => ({ ids: [] as string[], size: 0 }))
@@ -186,8 +184,7 @@ if (import.meta.main) {
       throw new Error(`${result.id}: incomplete SSR coverage, expected ${expected.join(', ')}`)
     }
     if (failed(result)) console.error(result.lines.join('\n'))
-    else
-      console.log(`${result.id}: ${result.total} states passed (${result.frameworks.join(', ')})`)
+    else console.log(`${result.id}: ${result.total} states passed (${result.frameworks.join(', ')})`)
   }
   process.exitCode = results.some(failed) ? 1 : 0
 }

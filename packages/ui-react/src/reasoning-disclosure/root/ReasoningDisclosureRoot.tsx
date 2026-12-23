@@ -53,9 +53,9 @@ export type ReasoningDisclosureRootOpenChangeEventDetails =
 export type ReasoningDisclosureRootDurationChangeEventDetails =
   ReasoningDisclosureDurationChangeEventDetails
 
-export interface ReasoningDisclosureRootProps extends BaseUIComponentProps<
-  'div',
-  ReasoningDisclosureRootState
+export interface ReasoningDisclosureRootProps extends Omit<
+  BaseUIComponentProps<'div', ReasoningDisclosureRootState>,
+  'onDurationChange'
 > {
   /**
    * Where the work stands: `running` while output streams in, then `done` or `error`.

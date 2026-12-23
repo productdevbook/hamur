@@ -26,6 +26,8 @@ export function renderReasoningDisclosure(
     viewportStyle = '',
     container = document.body as Element,
     deferred = false,
+    /** Uses the parts as a server rendered them, open, before the block is attached. */
+    before = undefined as ((viewport: HTMLElement) => void) | undefined,
   } = {},
 ) {
   const instance = k.kernel.createInstance(module.reasoningDisclosurePrimitive, {
@@ -65,7 +67,7 @@ export function renderReasoningDisclosure(
     if (!bound || present === placed) return
     placed = present
     if (present) {
-      parts.trigger.after(parts.panel)
+      if (!parts.panel.isConnected) parts.trigger.after(parts.panel)
       bind('viewport')
       bind('panel')
     } else {
@@ -133,6 +135,10 @@ export function renderReasoningDisclosure(
       parts.time.textContent = module.reasoningDisclosureTimeText(view.state, view.options)
     }),
   )
+  if (before) {
+    parts.trigger.after(parts.panel)
+    before(parts.viewport)
+  }
   attach()
 
   return {

@@ -1,4 +1,4 @@
-import { ElementRef, inject } from '@angular/core'
+import { ElementRef, booleanAttribute, inject } from '@angular/core'
 import {
   getReasoningDisclosurePanelAnimationOverride,
   reasoningDisclosurePrimitive,
@@ -8,6 +8,10 @@ import { useContent } from '../internals/content'
 import { injectModel } from '../internals/instanceModel'
 import { injectRoot, instanceOf } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
+
+/** An input the template leaves out stays unset: the Panel warns about a `keepMounted` of false. */
+export const toOptionalBoolean = (value: unknown) =>
+  value === undefined ? undefined : booleanAttribute(value)
 
 /** The Time says how long the work has taken unless the template gave it content. */
 export function injectReasoningDisclosureTime(_owner: object): PartHooks {

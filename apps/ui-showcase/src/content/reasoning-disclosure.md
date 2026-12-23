@@ -8,22 +8,22 @@ The platform alone is often enough. Output that is complete before anyone reads 
 
 The work is yours: set `status` to `running`, then to `done` or `error`. A block opens when it runs and closes `closeDelay` after it is done; it stays open on `error`. A block that mounts finished stays closed, announces nothing and shows a time only from `duration`. A run that should start fresh, with no memory of what the reader did, is a new `key`.
 
-| Root prop | Default | |
-| --- | --- | --- |
-| `status` | `'done'` | `'running'`, `'done'` or `'error'` |
-| `open`, `defaultOpen`, `onOpenChange` | `false` | as Collapsible; the reasons are `trigger-press`, `none` (find in page), `run-start` and `run-end` |
-| `openWhileRunning` | `true` | whether a run opens the block |
-| `closeWhenDone` | `true` | whether a block that a run opened closes when it is done |
-| `closeDelay` | `1000` | milliseconds before it closes |
-| `duration` | | how long the work took, in milliseconds; it wins over the measured time, so a stored message shows its own |
-| `startedAt` | | when the run started, in milliseconds since the epoch, for a run that began before the block was mounted |
-| `onDurationChange` | | called once when a run ends, with the measured time: store it with the message |
-| `labels` | English | `done`, `error`, `doneUntimed`, `errorUntimed`; `{time}` is replaced and an empty text says nothing |
-| `locale` | runtime | the language of the time |
+What Root takes:
+
+- `status` is `done` by default.
+- `open`, `defaultOpen` and `onOpenChange` work as in Collapsible. The reasons are `trigger-press`, `none` (find in page), `run-start` and `run-end`.
+- `openWhileRunning` and `closeWhenDone`, both on by default, are whether a run opens the block and whether a block that a run opened closes when it is done. `closeDelay` (1000) is the milliseconds before it closes.
+- `duration` is how long the work took, in milliseconds. It wins over the measured time, so a stored message shows its own.
+- `startedAt` is when the run started, in milliseconds since the epoch, for a run that began before the block was mounted.
+- `onDurationChange` is called once when a run ends, with the measured time: store it with the message.
+- `labels` are the texts of the announcement, in English by default: `done`, `error`, `doneUntimed` and `errorUntimed`. `{time}` is replaced and an empty text says nothing.
+- `locale` is the language of the time, the runtime's by default. A list is tried in order.
 
 `Trigger` holds your label, and `Time` inside it writes the elapsed time in whole seconds. `Panel` is the collapsible part, with `hiddenUntilFound` and `keepMounted`. `Viewport` is optional: a scroller that stays at its end while the work runs, until the reader scrolls back; `endThreshold` (16) is how close counts as the end. `Status` is the announcement.
 
 A controlled `open` is asked for with `run-start` and `run-end`, and no more once the reader has chosen; `cancel()` on the event details refuses. A change you make yourself is not the reader's choice.
+
+
 
 ## Pattern
 

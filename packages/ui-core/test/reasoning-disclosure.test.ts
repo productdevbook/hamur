@@ -55,6 +55,13 @@ function block({
   }
 }
 
+it('writes the time in the first locale of a list', () => {
+  expect(getReasoningDisclosureTimeText(5000, ['de-DE', 'en-US'])).toBe('5 Sekunden')
+  expect(getReasoningDisclosureTimeText(5000, [])).toBe(
+    getReasoningDisclosureTimeText(5000, undefined),
+  )
+})
+
 describe('reduceReasoningDisclosure', () => {
   it('opens for a run and closes once the delay after it has passed', () => {
     const run = block()

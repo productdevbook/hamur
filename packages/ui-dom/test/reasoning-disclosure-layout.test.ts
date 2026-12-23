@@ -142,6 +142,42 @@ describe.skipIf(typeof document === 'undefined')('ReasoningDisclosure in a brows
       expect(rendered.isOpen()).toBe(open)
     })
 
+    it.each([
+      { name: 'a scroll whose event has not come', unread: true },
+      { name: 'a scroll read with new output before its event', unread: false },
+    ])('stays open after $name', async ({ unread }) => {
+      const rendered = await render({ status: 'running', closeDelay: 400 })
+      rendered.update({ status: 'done' })
+      await frames()
+      expect(rendered.distance()).toBeLessThan(1)
+      if (unread) {
+        const hold = (event: Event) => event.stopImmediatePropagation()
+        window.addEventListener('scroll', hold, true)
+        cleanups.push(() => window.removeEventListener('scroll', hold, true))
+      } else {
+        rendered.viewport.append(document.createElement('br'))
+      }
+      rendered.viewport.scrollTop = 50
+      await wait(500)
+      await frames()
+      expect(rendered.isOpen()).toBe(true)
+    })
+
+    it.each([
+      { name: 'with the run', early: false },
+      { name: 'before the run', early: true },
+    ])('follows another run from the end, for output that comes $name', async ({ early }) => {
+      const rendered = await render({ status: 'running', closeWhenDone: false })
+      rendered.update({ status: 'done' })
+      await frames()
+      const growing = grow(rendered)
+      if (early) await growing
+      rendered.update({ status: 'running' })
+      await growing
+      expect(rendered.distance()).toBeLessThan(1)
+      expect(rendered.viewport.hasAttribute('data-following')).toBe(true)
+    })
+
     it('does not start with a reader who is up in the finished text', async () => {
       const rendered = await render({ defaultOpen: true })
       expect(rendered.viewport.scrollTop).toBe(0)
@@ -168,6 +204,50 @@ describe.skipIf(typeof document === 'undefined')('ReasoningDisclosure in a brows
       expect(rendered.viewport.scrollTop).toBe(0)
     },
   )
+
+  describe('rendered open by a server', () => {
+    const link = '<a href="#a">source</a>' + LINES
+    it.each([
+      {
+        name: 'scrolled',
+        before: (viewport: HTMLElement) => void (viewport.scrollTop = 100),
+        top: 100,
+      },
+      {
+        name: 'focused a link of',
+        before: (viewport: HTMLElement) =>
+          viewport.querySelector('a')!.focus({ preventScroll: true }),
+        top: 0,
+      },
+      {
+        name: 'selected text of',
+        before: (viewport: HTMLElement) =>
+          document.getSelection()!.selectAllChildren(viewport.querySelector('a')!),
+        top: 0,
+      },
+    ])('stays with a reader who $name the output before it is attached', async (given) => {
+      const rendered = await render({ status: 'running' }, { content: link, before: given.before })
+      await grow(rendered)
+      expect(rendered.viewport.scrollTop).toBe(given.top)
+      expect(rendered.viewport.hasAttribute('data-following')).toBe(false)
+      document.getSelection()!.removeAllRanges()
+      rendered.link.blur()
+      rendered.update({ status: 'done' })
+      await wait(250)
+      await frames()
+      expect(rendered.isOpen()).toBe(true)
+    })
+
+    it('goes to the end and closes for a reader who did nothing', async () => {
+      const rendered = await render({ status: 'running' }, { content: link, before() {} })
+      expect(rendered.viewport.scrollTop).toBeGreaterThan(0)
+      expect(rendered.distance()).toBeLessThan(1)
+      rendered.update({ status: 'done' })
+      await wait(250)
+      await frames()
+      expect(rendered.isOpen()).toBe(false)
+    })
+  })
 
   describe('the tab stop of the Viewport', () => {
     const stop = ({ viewport }: Rendered) => [

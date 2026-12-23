@@ -10,6 +10,7 @@ import { Combobox } from '../src/combobox'
 import { CurrencyInput } from '../src/currency-input'
 import { MaskedInput } from '../src/masked-input'
 import { OTPField } from '../src/otp-field'
+import { ReasoningDisclosure } from '../src/reasoning-disclosure'
 import { Select } from '../src/select'
 import { PRESENCE, compositions } from './ssr/compositions'
 import {
@@ -282,6 +283,47 @@ describe('server rendering and hydration', () => {
       expect(hidden.value).toBe('1234')
     } finally {
       hydrated.destroy()
+    }
+  })
+
+  // The shared `is at its end: false, for a reader who scrolled before hydration`, on the Viewport
+  // Angular hydrates (the neutral layer renders a new one when hydrating).
+  it('leaves a Reasoning Disclosure scrolled before hydration where it is', async () => {
+    @Component({
+      selector: 'app-root',
+      imports: [ReasoningDisclosure],
+      template: `
+        <div hamurReasoningDisclosureRoot status="running">
+          <button hamurReasoningDisclosureTrigger>Thinking</button>
+          <div hamurReasoningDisclosurePanel>
+            <div hamurReasoningDisclosureViewport data-testid="viewport">Reading the question.</div>
+          </div>
+        </div>
+      `,
+    })
+    class Root {}
+    const viewport = () => document.querySelector('[data-testid="viewport"]') as HTMLElement
+    const { html } = await serverRender(Root)
+    const heights = [
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100),
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(400),
+    ]
+    const read = await hydrate(Root, html, () => {
+      viewport().scrollTop = 50
+    })
+    try {
+      expect(viewport().scrollTop).toBe(50)
+      expect(viewport().hasAttribute('data-following')).toBe(false)
+    } finally {
+      read.destroy()
+    }
+    const untouched = await hydrate(Root, html)
+    try {
+      expect(viewport().scrollTop).toBe(300)
+      expect(viewport().hasAttribute('data-following')).toBe(true)
+    } finally {
+      untouched.destroy()
+      for (const height of heights) height.mockRestore()
     }
   })
 

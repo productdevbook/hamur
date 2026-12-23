@@ -15,6 +15,7 @@ export const ReasoningDisclosure = {
     tag: 'div',
     outputs: {
       onOpenChange: ['openChange', (event) => [event.open, event.details]],
+      onDurationChange: ['durationChange', (event) => [event.value, event.details]],
     },
   } satisfies PartDef,
   Trigger: {

@@ -1,5 +1,9 @@
 <div class="stack">
   <div id="run"></div>
+  <div class="row">
+    <button type="button" class="button" id="start">Run</button>
+    <button type="button" class="button" id="fail">Run and fail</button>
+  </div>
   <template id="block">
     <hamur-reasoning-disclosure class="reasoning-box">
       <hamur-reasoning-disclosure-trigger>
@@ -16,10 +20,6 @@
       <hamur-reasoning-disclosure-status></hamur-reasoning-disclosure-status>
     </hamur-reasoning-disclosure>
   </template>
-  <div class="row">
-    <button type="button" class="button" id="start">Run</button>
-    <button type="button" class="button" id="fail">Run and fail</button>
-  </div>
 </div>
 
 <style>
@@ -48,27 +48,29 @@
   const template = document.querySelector('#block')
   let timer
 
-  const write = (block, step) => {
+  const write = (viewport, step) => {
     const line = document.createElement('p')
     line.className = 'reasoning-step'
     line.textContent = step
-    block.querySelector('hamur-reasoning-disclosure-viewport').append(line)
+    viewport.append(line)
   }
   const show = (status, duration) => {
     const block = template.content.firstElementChild.cloneNode(true)
     block.status = status
     if (duration !== undefined) block.duration = duration
     block.querySelector('.reasoning-label').textContent = labels[status]
+    // A closed Panel is out of the page, with the Viewport in it.
+    const viewport = block.querySelector('hamur-reasoning-disclosure-viewport')
     slot.replaceChildren(block)
-    return block
+    return { block, viewport }
   }
   const start = (outcome) => {
     clearInterval(timer)
     const last = outcome === 'error' ? 4 : steps.length
-    const block = show('running')
+    const { block, viewport } = show('running')
     let count = 0
     timer = setInterval(() => {
-      write(block, steps[count])
+      write(viewport, steps[count])
       count += 1
       if (count === last || !block.isConnected) {
         clearInterval(timer)
@@ -79,7 +81,7 @@
   }
 
   const stored = show('done', 12000)
-  for (const step of steps) write(stored, step)
+  for (const step of steps) write(stored.viewport, step)
   document.querySelector('#start').addEventListener('click', () => start('done'))
   document.querySelector('#fail').addEventListener('click', () => start('error'))
 </script>

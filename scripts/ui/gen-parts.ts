@@ -8020,6 +8020,15 @@ const ANGULAR_NAMES: Record<
     time: { hooks: { from: '../reasoningDisclosureParts', name: 'injectReasoningDisclosureTime' } },
     panel: {
       hooks: { from: '../reasoningDisclosureParts', name: 'injectReasoningDisclosurePanel' },
+      transforms: {
+        keepMounted: {
+          from: '../reasoningDisclosureParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
     },
   },
   log: {
