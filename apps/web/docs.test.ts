@@ -11,11 +11,22 @@ import { documentedNames, entryPoints, exportNames } from "../../scripts/check-a
 import { docsEntries } from "./build/docs-loader.ts"
 import { moduleSteps } from "./build/module-samples.ts"
 import registry from "./data/modules.json" with { type: "json" }
+import { appFile } from "./lib/app-file.ts"
 import { publishedId } from "./lib/heading-id.ts"
 import { firstPartySentence, type RegistryEntry } from "./lib/module-list.ts"
 import { SECTIONS, pagesOf, sectionOf } from "./lib/nav-groups.ts"
 
 const docsSite = import.meta.dir
+
+test.each([
+  ["data/tasks-define.ts", "server/tasks/reports/clean.ts"],
+  ["server/mcp-posts.ts", "server/mcp-posts.ts"],
+  ["modules/runtime/server.ts", "modules/runtime/server.ts"],
+  ["recipes/file-uploads-client.ts", "app/send-image.ts"],
+])("the caption of %s uses the sample's own path before a path in the preceding paragraph", async (file, path) => {
+  const code = await Bun.file(join(docsSite, "samples", file)).text()
+  expect(appFile(file, code)).toBe(path)
+})
 
 let fixture = ""
 
