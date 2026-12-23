@@ -38,10 +38,6 @@ export type {
 
 const searchHighlightRoot: RootCapability = {
   props: {},
-  before() {
-    provideDefaultContexts()
-    return () => ({})
-  },
   setup(instance) {
     const status = usePart(instance, 'status', 'div')
     return {
@@ -54,7 +50,10 @@ const searchHighlightRoot: RootCapability = {
 
 const countLife: PartLife = (instance) => {
   const text = useOption(instance, searchHighlightCountText)
-  return { children: (slot) => slot ?? (() => [createTextVNode(text.value)]) }
+  return {
+    children: (slot) =>
+      slot ? ({ state }) => slot({ ...state, state }) : () => [createTextVNode(text.value)],
+  }
 }
 
 /** The `aria-*` names are attributes to Vue; the slot takes them as props. */
@@ -101,6 +100,8 @@ export const SearchHighlightSearch = /* @__PURE__ */ defineComponent({
         'Base UI: SearchHighlightRootContext is missing. SearchHighlight parts must be placed within <SearchHighlight.Root>.',
       )
     }
+    // The search is no field of a form: it takes nothing of a Field, Form or Fieldset around it.
+    provideDefaultContexts()
     const query = useOption(instance, selectQuery)
     return () => {
       void query.value

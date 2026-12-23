@@ -10,13 +10,12 @@ type Props = Record<string | symbol, any>
 
 nameComponent('search-highlight', 'SearchHighlight')
 
-/** The Root's controls are its own: they take nothing of a Field, Form or Fieldset around it. */
-export function useSearchHighlightRoot(_uid: string) {
+/** The search is no field of a form: it takes nothing of a Field, Form or Fieldset around it. */
+export function provideSearchBoundary() {
   provideDefaultFieldContext()
   provideDefaultLabelableContext()
   provideDefaultFormContext()
   provideNoFieldset()
-  return () => ({})
 }
 
 export function useSearchHighlightStep(slotProps: () => Props, restProps: () => Props) {

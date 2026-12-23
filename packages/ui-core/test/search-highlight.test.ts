@@ -44,6 +44,12 @@ describe('search highlight', () => {
     expect(getSearchHighlightStep(-1, 0, 1, true)).toBe(-1)
   })
 
+  it('steps on to the match that is still folded, and back past it', () => {
+    expect(getSearchHighlightStep(1, 3, 1, true, true)).toBe(1)
+    expect(getSearchHighlightStep(2, 3, 1, false, true)).toBe(2)
+    expect(getSearchHighlightStep(1, 3, -1, true, true)).toBe(0)
+  })
+
   it('finds the nearest match after a place, else the last', () => {
     const at = (place: number) => getSearchHighlightNearest([2, 5, 9], (match) => match >= place)
     expect([at(0), at(2), at(3), at(9), at(10)]).toEqual([0, 0, 1, 2, 2])

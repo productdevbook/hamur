@@ -1183,16 +1183,19 @@ committing the Field's validation through `NativeControl`, and its id registered
 `status` the Root renders as its last child), `searchHighlightTags`, `searchHighlightDocs`,
 `searchHighlightTree`, `searchHighlightCountText` (the Count's text when the app gives none) and
 `searchHighlightSearch`, the bound options of the Search part, which is Search Field's Root. A
-renderer provides a `createFieldBoundary()` at the Root, so the input does not join a Field or Form
-around it. The Content is searched once the Root and it are bound: the server renders no count.
+renderer provides a `createFieldBoundary()` around that Search Field, so the input does not join a
+Field or Form around it; the Content's own fields still do. The Content is searched once the Root and it are bound: the server renders no count.
 
 A change of the query or an option searches again after the Root's commit, and a changed Content once
 per frame (`MutationObserver`: nodes, text, `hidden`, `inert`, `open`, `data-index` and
-`data-search-highlight-ignore`; `refresh()` for a class or a style). The current match stays by its
+`data-search-highlight-ignore`; `refresh()` for a class or a style). The next query reads the same
+text again, and a changed Content only its changed elements. The current match stays by its range or
 text node, else the nearest following one takes its place, in silence. Typing picks the first match in
 view and scrolls only to one that is not. A step opens the folds around its match, calls `onReveal`
 with the element that holds it, and scrolls; an open the owner cancels leaves the match where it is,
-and the next step goes past it. A controlled `index` is shown when the app gives it back.
+and the next step goes past it. Until then a step on, and Next without `loop`, stays with the folded
+match (the `folded` state). A reader who scrolls while a row or a fold is waited for is not scrolled
+back (`onReaderScroll`). Without the Content the search has no matches and holds none of its nodes. A controlled `index` is shown when the app gives it back.
 
 With a `source` the data is searched, a step to a row that is not rendered calls `scrollToIndex` and
 waits for its `[data-index]`, and only rendered rows are marked. `test/primitive/search-highlight.test.ts`
@@ -1202,13 +1205,15 @@ browser (`VITEST_ENV=chromium`).
 What it is built on is for other components too:
 
 - `text-walk`: `walkText(root)` reads the rendered text of a region as one string with `TEXT_BREAK`
-  between blocks, with what a find can open and without what is not rendered or `inert`;
+  between blocks, with what a find can open and without what is not rendered or `inert`. No match
+  goes across an `inert` or ignored element. A `cache` keeps what was read for the next walk, and
+  `forgetText` drops a changed node from it;
   `createTextRange` makes a `Range` of two offsets and `getTextOffset` goes back.
 - `highlight-registry`: `createTextHighlight(window, name, priority)` marks ranges in the page's one
-  highlight of that name. Each owner adds and removes only its own, the last one takes the highlight
+  highlight of that name. Each owner adds and removes only its own, the last mark takes the highlight
   away, and without the API nothing is marked.
 - `scroll-range`: `scrollRangeIntoView(range, { insetBlock })` through every scroll box around it, at
-  once; `isRangeInView`, `getScrollers` and `getScrollerView`.
+  once; `isRangeInView`, `getScrollers`, `getScrollerView` and `onReaderScroll`.
 - `reveal`: `getFolds` and `revealNode` open `hidden="until-found"` (with a `beforematch`) and
   `<details>` around a node.
 - `bound-root`: a part that is another component's Root. The owner's module exports a `BoundRoot`, the

@@ -4,8 +4,6 @@ import { renderPart } from './render-part'
 import { loadSearchHighlight, renderSearchHighlight } from './search-highlight-fixture'
 import type { LoadedSearchHighlight } from './search-highlight-fixture'
 
-const isJSDOM = typeof navigator === 'undefined' || /jsdom/.test(navigator.userAgent)
-
 const frames = async (count = 4) => {
   for (let index = 0; index < count; index += 1) {
     await new Promise((resolve) => {
@@ -25,7 +23,7 @@ const marks = (name = 'search-highlight') =>
   Array.from((CSS as unknown as Registry).highlights.get(name) ?? [])
 const current = () => marks('search-highlight-current')[0]
 
-describe.skipIf(isJSDOM)('SearchHighlight in a browser', () => {
+describe.skipIf(typeof document === 'undefined')('SearchHighlight in a browser', () => {
   let s: LoadedSearchHighlight
   let collapsible: typeof import('../src/collapsible')
   let accordion: typeof import('../src/accordion')
@@ -386,6 +384,71 @@ describe.skipIf(isJSDOM)('SearchHighlight in a browser', () => {
     expect(rowOf()).toBe(10)
     expect(isShown(current(), box())).toBe(true)
     expect(marks().length).toBeLessThan(8)
+  })
+
+  describe('a reader who scrolls while a match is on its way', () => {
+    const rows = ['cat', ...Array.from({ length: 20 }, (_, index) => `row ${index}`), 'cat']
+    const renderRows = () => {
+      const rendered = render(`<div data-index="0">cat</div>${space(4000)}`, {
+        source: {
+          count: rows.length,
+          getText: (index: number) => rows[index],
+          scrollToIndex() {},
+        },
+      })
+      rendered.type('cat')
+      rendered.press('Enter')
+      return {
+        ...rendered,
+        show() {
+          const row = document.createElement('div')
+          row.dataset.index = '21'
+          row.textContent = 'cat'
+          rendered.content.append(row)
+        },
+      }
+    }
+
+    it('is taken to the row when they do not scroll', async () => {
+      const { show, content } = renderRows()
+      await frames(2)
+      content.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))
+      show()
+      await frames()
+      expect(window.scrollY).toBeGreaterThan(3000)
+    })
+
+    it.each([
+      { name: 'the wheel', event: () => new WheelEvent('wheel', { bubbles: true, deltaY: 1 }) },
+      { name: 'a finger', event: () => new Event('touchmove', { bubbles: true }) },
+      { name: 'the scrollbar', event: () => new PointerEvent('pointerdown', { bubbles: true }) },
+      {
+        name: 'a key',
+        event: () => new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }),
+      },
+    ])('is left where $name took them', async ({ event }) => {
+      const { show, content, instance } = renderRows()
+      await frames(2)
+      content.dispatchEvent(event())
+      show()
+      await frames()
+      expect(window.scrollY).toBe(0)
+      expect(instance.state.index).toBe(1)
+      expect(current().startContainer.parentElement!.dataset.index).toBe('21')
+    })
+
+    it('is left where they are while a fold opens', async () => {
+      const { type, press, content } = render(
+        `<p>cat</p>${space(3000)}<details><summary>s</summary>cat</details>`,
+      )
+      type('cat')
+      press('Enter')
+      content.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 }))
+      await wait(50)
+      await frames()
+      expect(content.querySelector('details')!.open).toBe(true)
+      expect(window.scrollY).toBe(0)
+    })
   })
 
   it('searches a long document in a frame or two', () => {

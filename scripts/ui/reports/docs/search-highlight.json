@@ -1414,6 +1414,12 @@
             "reason": "bindable element ref"
           }
         ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
         "solid": [
           {
             "name": "class",

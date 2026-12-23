@@ -525,6 +525,12 @@ export const logDivergences = [
   '<Log /> > the place while released, overflow-anchor none > keeps ',
 ]
 
+export const searchHighlightDivergences = [
+  // The same unkeyed `{#each}`: with a line added above, the match's text node shows another line.
+  // `search-highlight-idioms.svelte.test.ts` checks this case with a keyed one.
+  '<SearchHighlight /> > on a clock > changing content > keeps the current match when text comes before and after it',
+]
+
 /**
  * Decision 91: a Positioner written without its Portal renders in place in the top layer, so the
  * "Portal is missing" throw these tests assert is gone (`BREAKING.md`).
@@ -551,6 +557,7 @@ export const knownDivergences = [
   ...decision91TopLayer,
   ...infiniteScrollDivergences,
   ...logDivergences,
+  ...searchHighlightDivergences,
   ...compositeDivergences,
   ...splitterDivergences,
   ...clipboardDivergences,

@@ -9,10 +9,8 @@ import type {
   SearchHighlightSource,
   SearchHighlightState as CoreSearchHighlightState,
 } from '@hamur/ui-core'
-import { FieldsetRootContext } from '../fieldset/context'
 import type { PartProps } from '../internals/Element'
 import { followedBy } from '../internals/children'
-import { FieldRootContext, FormRootContext, LabelableRootContext } from '../internals/field'
 import { createParts, usePart } from '../internals/primitive'
 import type { RootCapability } from '../internals/primitive'
 import { withProps } from '../internals/withProps'
@@ -23,17 +21,7 @@ const searchHighlightRoot: RootCapability = (instance, _options, props) => {
   return {
     props: withProps(props, {
       children: {
-        get: () => (
-          <FieldsetRootContext value={null as never}>
-            <FormRootContext value={null}>
-              <LabelableRootContext value={null}>
-                <FieldRootContext value={null}>
-                  {followedBy(props.children, status) as JSX.Element}
-                </FieldRootContext>
-              </LabelableRootContext>
-            </FormRootContext>
-          </FieldsetRootContext>
-        ),
+        get: () => followedBy(props.children, status) as JSX.Element,
         enumerable: true,
       },
     }),

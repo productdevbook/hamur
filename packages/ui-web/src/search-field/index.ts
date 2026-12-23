@@ -59,7 +59,11 @@ const input = defineControl(searchFieldInputPrimitive, searchFieldInputTags, {
       }),
       bind(element, instance, part) {
         const stops = [
-          followInstance(part.host, 'search-field', part.refresh),
+          followInstance(part.host, 'search-field', () =>
+            (instance.api as { setRoot(root: unknown): void }).setRoot(
+              instanceOf(part.host, 'search-field'),
+            ),
+          ),
           textControl.bind!(element, instance, part),
         ]
         return () => {

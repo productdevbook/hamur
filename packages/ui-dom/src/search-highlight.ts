@@ -4,7 +4,7 @@ import {
   SEARCH_HIGHLIGHT_DEFAULTS,
   SEARCH_HIGHLIGHT_IGNORE_ATTRIBUTE,
   createGenericEventDetails,
-  findTextMatches,
+  createTextMatcher,
   getSearchHighlightAnnouncement,
   getSearchHighlightCountText,
   getSearchHighlightLabels,
@@ -24,6 +24,7 @@ import type {
   SearchHighlightSource,
   SearchHighlightState,
   SearchHighlightStepState,
+  TextFinder,
 } from '@hamur/ui-core'
 import { defineOptions, definePrimitive, opt, pressable } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, PartTree, ResolvedOptions } from '@hamur/ui-core/primitive/index'
@@ -38,10 +39,16 @@ import { LiveStatus } from './live-status'
 import { Frame, Timeout } from './popups/timeout'
 import { getFolds, revealNode } from './reveal'
 import { getOrCreate } from './root-input'
-import { getScrollerView, getScrollers, isRangeInView, scrollRangeIntoView } from './scroll-range'
+import {
+  getScrollerView,
+  getScrollers,
+  isRangeInView,
+  onReaderScroll,
+  scrollRangeIntoView,
+} from './scroll-range'
 import { searchFieldPrimitive } from './search-field'
-import { createTextRange, getTextOffset, walkText } from './text-walk'
-import type { WalkedText } from './text-walk'
+import { createTextRange, forgetText, getTextOffset, walkText } from './text-walk'
+import type { TextWalkCache, WalkedText } from './text-walk'
 
 export interface SearchHighlightActions {
   /** Goes to the next match. */
@@ -144,6 +151,8 @@ export interface SearchHighlightView {
   readonly limited: boolean
   /** Whether the Content has been searched: not on the server. */
   readonly searched: boolean
+  /** Whether the current match is in a fold that a step on opens. */
+  readonly folded: boolean
 }
 
 export interface SearchHighlightApi {
@@ -208,6 +217,7 @@ function createSearchHighlightRuntime(context: {
   const settle = new Timeout()
   const frame = new Frame()
   const mutation = new Frame()
+  const gone = new Timeout()
 
   let attached = false
   let content: Element | null = null
@@ -217,6 +227,8 @@ function createSearchHighlightRuntime(context: {
   let matches: readonly Match[] = []
   /** The Content's text, or the rendered rows' by index. */
   let walked: WalkedText | null = null
+  let cache: TextWalkCache = new WeakMap()
+  let matcher: { key: string; match: (query: string) => TextFinder } | undefined
   let rows = new Map<number, { element: Element; walked: WalkedText; ranges: Range[] }>()
   let ranges: (Range | undefined)[] = []
 
@@ -231,6 +243,9 @@ function createSearchHighlightRuntime(context: {
   /** The match whose fold did not open: the next step goes past it. */
   let refused: number | undefined
   let run = 0
+  /** What is being shown: its row, its fold or an animation is waited for. */
+  let pending: 'step' | 'query' | undefined
+  let stopReader: (() => void) | undefined
   /** Whether the Content changed since it was searched. */
   let dirty = false
 
@@ -247,14 +262,36 @@ function createSearchHighlightRuntime(context: {
     options.source,
   ]
 
-  const matchOptions = (limit: number) => ({
-    caseSensitive: options.caseSensitive,
-    accentSensitive: options.accentSensitive,
-    wholeWord: options.wholeWord,
-    locale:
-      options.locale ?? ((content && ownerDocument(content).documentElement.lang) || undefined),
-    limit,
-  })
+  const createFinder = () => {
+    const given = {
+      caseSensitive: options.caseSensitive,
+      accentSensitive: options.accentSensitive,
+      wholeWord: options.wholeWord,
+      locale:
+        options.locale ?? ((content && ownerDocument(content).documentElement.lang) || undefined),
+    }
+    const key = Object.values(given).join()
+    if (matcher?.key !== key) matcher = { key, match: createTextMatcher(given) }
+    return matcher.match(state.query)
+  }
+
+  const forget = () => {
+    cache = new WeakMap()
+    dirty = true
+  }
+
+  /** What the DOM changes of the Content make stale in what was read of it. */
+  const noteChanges = (records: readonly MutationRecord[] = observer?.takeRecords() ?? []) => {
+    if (records.length === 0) return
+    dirty = true
+    for (const { type, target, addedNodes } of records) {
+      if (type === 'childList') forgetText(cache, target)
+      // An attribute styles what is inside too, and so does another place in the tree.
+      if (type === 'attributes' || Array.from(addedNodes).some((node) => cache.has(node))) {
+        cache = new WeakMap()
+      }
+    }
+  }
 
   // -------------------------------------------------------------------------------------------
   // The matches and their ranges
@@ -263,6 +300,7 @@ function createSearchHighlightRuntime(context: {
     rows = new Map()
     const { source } = options
     if (!content || !source || !isSearching()) return
+    const find = createFinder()
     for (const element of content.querySelectorAll('[data-index]')) {
       const outer = element.parentElement?.closest('[data-index]')
       if (outer && contains(content, outer)) continue
@@ -270,7 +308,7 @@ function createSearchHighlightRuntime(context: {
       if (!Number.isInteger(index) || index < 0 || index >= source.count || rows.has(index))
         continue
       const text = walkText(element, WALK)
-      const found = findTextMatches(text.text, state.query, matchOptions(options.maxMatches))
+      const found = find(text.text, options.maxMatches)
       rows.set(index, {
         element,
         walked: text,
@@ -288,24 +326,28 @@ function createSearchHighlightRuntime(context: {
 
   const readMatches = () => {
     const { source, maxMatches } = options
+    noteChanges()
+    const read = dirty ? null : walked
+    dirty = false
     walked = null
     ranges = []
-    if (!content || !isSearching()) return { found: [] as Match[], limited: false }
+    if (!content || !isSearching()) {
+      cache = new WeakMap()
+      matcher = undefined
+      return { found: [] as Match[], limited: false }
+    }
+    const find = createFinder()
     const found: Match[] = []
     // One more than the cap tells whether it was hit.
     const limit = maxMatches + 1
     if (source) {
       for (let row = 0; row < source.count && found.length < limit; row += 1) {
-        const each = findTextMatches(
-          source.getText(row),
-          state.query,
-          matchOptions(limit - found.length),
-        )
+        const each = find(source.getText(row), limit - found.length)
         each.forEach(([start, end], ordinal) => found.push({ start, end, row, ordinal }))
       }
     } else {
-      walked = walkText(content, WALK)
-      const each = findTextMatches(walked.text, state.query, matchOptions(limit))
+      walked = read ?? walkText(content, { ...WALK, cache })
+      const each = find(walked.text, limit)
       each.forEach(([start, end], ordinal) => found.push({ start, end, row: 0, ordinal }))
     }
     const limited = found.length > maxMatches
@@ -317,9 +359,26 @@ function createSearchHighlightRuntime(context: {
     return { found, limited }
   }
 
+  const write = (key: 'count' | 'limited' | 'searched' | 'folded', value: unknown) =>
+    context.set(key, value)
+
+  const isFolded = () => {
+    const range = refused === state.index ? undefined : rangeOf(state.index)
+    return Boolean(range && content && getFolds(range.startContainer, content).length > 0)
+  }
+
   const paint = () => {
     const name = options.highlightName
     if (marks && marks.name !== name) dropMarks()
+    const current = rangeOf(state.index)
+    const node = current?.startContainer
+    place =
+      current && node?.nodeType === 3
+        ? { node: node as Text, offset: current.startOffset, range: current }
+        : undefined
+    const match = matches[state.index]
+    placeInRow = match && { row: match.row, ordinal: match.ordinal }
+    write('folded', isFolded())
     if (!content || !attached) return
     if (!marks) {
       const win = ownerWindow(content)
@@ -329,20 +388,8 @@ function createSearchHighlightRuntime(context: {
         current: createTextHighlight(win, `${name}-current`, 1),
       }
     }
-    const current = rangeOf(state.index)
-    marks.all.set(
-      options.source
-        ? Array.from(rows.values()).flatMap((row) => row.ranges)
-        : ranges.filter((range) => range !== undefined),
-    )
+    marks.all.set(matches.flatMap((_, index) => rangeOf(index) ?? []))
     marks.current.set(current ? [current] : [])
-    const node = current?.startContainer
-    place =
-      current && node?.nodeType === 3
-        ? { node: node as Text, offset: current.startOffset, range: current }
-        : undefined
-    const match = matches[state.index]
-    placeInRow = match && { row: match.row, ordinal: match.ordinal }
   }
 
   const dropMarks = () => {
@@ -399,6 +446,12 @@ function createSearchHighlightRuntime(context: {
     }
     if (!place || !walked || !content?.contains(place.range.startContainer)) return findVisible()
     const { node, offset, range } = place
+    if (!range.collapsed) {
+      // Its end: text put right before the match goes into the range.
+      const end = getTextOffset(walked, range.endContainer, range.endOffset)
+      const same = matches.findIndex((match) => match.end === end)
+      if (same !== -1) return same
+    }
     const at = walked.nodes.includes(node)
       ? walked.starts[walked.nodes.indexOf(node)] + offset
       : getTextOffset(walked, range.startContainer, range.startOffset)
@@ -415,22 +468,20 @@ function createSearchHighlightRuntime(context: {
     index === state.index ||
     context.change('index', index, { reason, event, trigger, details: { range: rangeOf(index) } })
 
-  const write = (key: 'count' | 'limited' | 'searched', value: unknown) => context.set(key, value)
-
   const searchContent = (reason: 'query' | 'content') => {
     const first = !state.searched
     inputs = readInputs()
-    dirty = false
+    mutation.cancel()
     const { found, limited } = readMatches()
     matches = found
     readRows()
-    const changed = found.length !== state.count
+    const changed = found.length !== state.count || limited !== state.limited
     const keepsIndex = first && state.index >= 0 && state.index < found.length
     const next = keepsIndex ? state.index : reason === 'query' ? findVisible() : findKept()
     instance.batch(() => {
       write('count', found.length)
       write('limited', limited)
-      write('searched', true)
+      write('searched', content !== null)
       if (changed) {
         options.onCountChange?.(
           found.length,
@@ -441,12 +492,15 @@ function createSearchHighlightRuntime(context: {
       }
       // A match the reader did not ask for is marked, not scrolled to.
       const kind = first ? 'content' : reason
-      if (kind === 'query') refused = undefined
+      refused = kind === 'content' && refused === state.index ? next : undefined
       if (kind === 'query' || next !== state.index) request = { index: next, kind }
       changeIndex(next, reason)
     })
     paint()
+    const waiting = run
     show()
+    // The row that is waited for may be another one now.
+    if (pending && options.source && run === waiting) showMatch(state.index, pending)
   }
 
   // -------------------------------------------------------------------------------------------
@@ -454,8 +508,17 @@ function createSearchHighlightRuntime(context: {
 
   const stopShowing = () => {
     run += 1
+    pending = undefined
+    stopReader?.()
+    stopReader = undefined
     frame.cancel()
     settle.clear()
+  }
+
+  /** Until `stopShowing`, which a reader who scrolls away calls too. */
+  const startWaiting = (kind: 'step' | 'query') => {
+    pending = kind
+    if (content) stopReader ??= onReaderScroll(content, stopShowing)
   }
 
   const scrollTo = (range: Range) =>
@@ -470,12 +533,16 @@ function createSearchHighlightRuntime(context: {
     const animations = folds
       .flatMap((fold) => fold.getAnimations?.({ subtree: true }) ?? [])
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-    if (animations.length === 0) return
+    if (animations.length === 0) {
+      stopShowing()
+      return
+    }
     const current = run
     const read = () => getScrollers(range.startContainer).map((each) => each.scrollTop)
     const places = read()
     void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
       if (current !== run) return
+      stopShowing()
       const now = rangeOf(state.index)
       if (now && read().every((top, each) => top === places[each])) scrollTo(now)
     })
@@ -494,25 +561,25 @@ function createSearchHighlightRuntime(context: {
     if (holder) onReveal?.(holder)
     if (folds.length === 0 && !onReveal) {
       refused = undefined
+      stopShowing()
       scrollTo(range)
       return
     }
+    startWaiting('step')
     afterReveal(() => {
       // The app may have rendered the match again.
       if (options.source) readRows()
       else if (!range.startContainer.isConnected || range.collapsed) searchContent('content')
       const now = rangeOf(state.index)
-      if (!now || !content) return
-      if (getFolds(now.startContainer, content).length > 0) {
-        refused = state.index
-        return
-      }
       refused = undefined
-      scrollAfter(now, folds)
+      if (isFolded()) refused = state.index
+      write('folded', false)
+      if (now && refused === undefined) scrollAfter(now, folds)
+      else stopShowing()
     })
   }
 
-  const withRow = (index: number, fn: (range: Range) => void) => {
+  const withRow = (index: number, kind: 'step' | 'query', fn: (range: Range) => void) => {
     const match = matches[index]
     const { source } = options
     if (!match || !source) return
@@ -523,7 +590,9 @@ function createSearchHighlightRuntime(context: {
         paint()
         fn(range)
       } else if (left > 0) frame.request(() => wait(left - 1))
+      else stopShowing()
     }
+    startWaiting(kind)
     source.scrollToIndex(match.row)
     frame.request(() => wait(ROW_FRAMES))
   }
@@ -536,11 +605,16 @@ function createSearchHighlightRuntime(context: {
     if (kind === 'query') {
       if (range) {
         if (content && getFolds(range.startContainer, content).length === 0) scrollTo(range)
-      } else withRow(index, scrollTo)
+      } else {
+        withRow(index, kind, (shown) => {
+          stopShowing()
+          scrollTo(shown)
+        })
+      }
       return
     }
     if (range && (!options.source || isInView(range))) revealMatch(range)
-    else withRow(index, revealMatch)
+    else withRow(index, kind, revealMatch)
   }
 
   /** Shows the current match once it is the one that was asked for, or one the app chose. */
@@ -551,9 +625,11 @@ function createSearchHighlightRuntime(context: {
     request = undefined
     seen = index
     paint()
-    if (asked?.kind === 'content') return
+    const waiting = options.source ? pending : undefined
+    const kind = asked?.kind === 'content' ? waiting : (asked?.kind ?? 'step')
+    if (!kind) return
     if (asked?.kind === 'step') announceStep(index)
-    if (matches[index]) showMatch(index, asked?.kind ?? 'step')
+    if (matches[index]) showMatch(index, kind)
     else stopShowing()
   }
 
@@ -581,9 +657,9 @@ function createSearchHighlightRuntime(context: {
 
   /** Reads the Content again; the data of a `source` is the same. */
   const update = () => {
-    dirty = false
-    mutation.cancel()
     if (options.source) {
+      dirty = false
+      mutation.cancel()
       readRows()
       paint()
     } else searchContent('content')
@@ -591,7 +667,8 @@ function createSearchHighlightRuntime(context: {
 
   /** Searches again before a step when the DOM changed in this frame. */
   const catchUp = () => {
-    if (observer && (observer.takeRecords().length > 0 || dirty)) update()
+    noteChanges()
+    if (dirty) update()
     sync()
   }
 
@@ -607,20 +684,9 @@ function createSearchHighlightRuntime(context: {
     })
   }
 
-  const isFolded = (index: number) => {
-    const range = rangeOf(index)
-    return Boolean(range && content && getFolds(range.startContainer, content).length > 0)
-  }
-
   const step = (direction: 1 | -1, reason: StepReason, event?: Event, trigger?: Element) => {
     catchUp()
-    const { index } = state
-    // Typing leaves the match in its fold: the first step on opens it instead of passing it.
-    const next =
-      direction === 1 && refused !== index && isFolded(index)
-        ? index
-        : getSearchHighlightStep(index, matches.length, direction, options.loop)
-    goTo(next, reason, event, trigger)
+    goTo(getStep(state, options, direction), reason, event, trigger)
   }
 
   // -------------------------------------------------------------------------------------------
@@ -652,15 +718,17 @@ function createSearchHighlightRuntime(context: {
   const start = () => {
     if (!attached || !content || observer) return
     const { MutationObserver: Observer } = ownerWindow(content) as unknown as typeof globalThis
-    observer = new Observer(() => {
-      dirty = true
+    observer = new Observer((records) => {
+      noteChanges(records)
       mutation.request(update)
     })
     observer.observe(content, OBSERVED)
+    forget()
     searchContent(state.searched ? 'content' : 'query')
   }
 
   const halt = () => {
+    gone.clear()
     observer?.disconnect()
     observer = undefined
     mutation.cancel()
@@ -676,7 +744,9 @@ function createSearchHighlightRuntime(context: {
       goTo(index, REASONS.imperativeAction)
     },
     refresh() {
-      if (attached && content) searchContent('content')
+      if (!attached || !content) return
+      forget()
+      searchContent('content')
     },
   }
 
@@ -718,12 +788,19 @@ function createSearchHighlightRuntime(context: {
       }
     },
     attachContent(element) {
+      gone.clear()
       content = element
       start()
       return () => {
         if (content !== element) return
         halt()
         content = null
+        if (!attached) return
+        // Not at once: StrictMode binds it again.
+        gone.start(0, () => {
+          pause.clear()
+          searchContent('content')
+        })
       }
     },
     attachStatus(element) {
@@ -754,12 +831,15 @@ const partState = (
   searching: isSearched(state, options),
 })
 
-/** Whether there is no match in `direction`. */
+const getStep = (state: SearchHighlightView, options: SearchHighlightOptions, direction: 1 | -1) =>
+  getSearchHighlightStep(state.index, state.count, direction, options.loop, state.folded)
+
+/** Whether a step in `direction` has nothing to go to or to open. */
 const isStepDisabled = (
   state: SearchHighlightView,
   options: SearchHighlightOptions,
   direction: 1 | -1,
-) => getSearchHighlightStep(state.index, state.count, direction, options.loop) === -1
+) => getStep(state, options, direction) === -1
 
 /** The Count's text when the app gives none: empty without a query, and before the search. */
 export function searchHighlightCountText(state: unknown, options: unknown) {
@@ -791,7 +871,7 @@ const searchAttrs = {
     on(state.searched && state.count === 0 && isSearched(state, options)),
 }
 
-interface StepProps {
+export interface SearchHighlightStepProps {
   nativeButton?: boolean | undefined
   'aria-label'?: string | undefined
   'aria-labelledby'?: string | undefined
@@ -802,7 +882,7 @@ const stepButton = (slot: 'previous' | 'next', direction: 1 | -1) =>
     slot,
     disabled: (state: SearchHighlightView, options: SearchHighlightOptions) =>
       isStepDisabled(state, options, direction),
-    native: (_: unknown, props: StepProps) => props.nativeButton ?? true,
+    native: (_: unknown, props: SearchHighlightStepProps) => props.nativeButton ?? true,
     focusableWhenDisabled: () => true,
   })
 
@@ -816,13 +896,20 @@ const stepProps = () => ({
 })
 
 const stepAttrs = (slot: 'previous' | 'next', direction: 1 | -1) => ({
-  'aria-label': (_: SearchHighlightView, options: SearchHighlightOptions, props: StepProps) =>
+  'aria-label': (
+    _: SearchHighlightView,
+    options: SearchHighlightOptions,
+    props: SearchHighlightStepProps,
+  ) =>
     props['aria-label'] ??
     (props['aria-labelledby'] === undefined
       ? getSearchHighlightLabels(options.labels)[slot]
       : undefined),
-  'aria-labelledby': (_: SearchHighlightView, __: SearchHighlightOptions, props: StepProps) =>
-    props['aria-labelledby'],
+  'aria-labelledby': (
+    _: SearchHighlightView,
+    __: SearchHighlightOptions,
+    props: SearchHighlightStepProps,
+  ) => props['aria-labelledby'],
   'aria-disabled': (state: SearchHighlightView, options: SearchHighlightOptions) =>
     isStepDisabled(state, options, direction) ? 'true' : undefined,
   'data-disabled': (state: SearchHighlightView, options: SearchHighlightOptions) =>
@@ -847,7 +934,7 @@ export const searchHighlightPrimitive = /* @__PURE__ */ definePrimitive({
   name: 'search-highlight',
   options: searchHighlightOptions,
   uses: [/* @__PURE__ */ stepButton('previous', -1), /* @__PURE__ */ stepButton('next', 1)],
-  state: () => ({ count: 0, limited: false, searched: false }),
+  state: () => ({ count: 0, limited: false, searched: false, folded: false }),
   api: (context): SearchHighlightApi => {
     const runtime = getOrCreate(runtimes, context.instance, () =>
       createSearchHighlightRuntime(context as never),

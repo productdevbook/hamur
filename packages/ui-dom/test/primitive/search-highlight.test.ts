@@ -220,6 +220,17 @@ describe.skipIf(!isJSDOM)('searchHighlightPrimitive', () => {
     expect(instance.state).toMatchObject({ index: 1, count: 3 })
   })
 
+  it('stays on the match that text put before it in its node moves', async () => {
+    const { type, press, content, instance } = render('<p>cat A cat B cat C</p>')
+    type('cat')
+    press('Enter')
+    await mutate(() => (content.querySelector('p')!.firstChild as Text).insertData(0, 'cat X '))
+    expect(instance.state).toMatchObject({ index: 2, count: 4 })
+    await mutate(() => (content.querySelector('p')!.firstChild as Text).insertData(12, 'cat Y '))
+    expect(instance.state).toMatchObject({ index: 3, count: 5 })
+    expect(current().startOffset).toBe(18)
+  })
+
   it('takes the nearest following match when the current one goes', async () => {
     const { type, press, content, instance } = render(
       '<p>cat a</p><p>cat b</p><p>cat c</p><p>cat d</p>',
@@ -273,6 +284,108 @@ describe.skipIf(!isJSDOM)('searchHighlightPrimitive', () => {
     expect(instance.state.count).toBe(1)
   })
 
+  it.each(['hidden', 'inert', 'data-search-highlight-ignore'])(
+    'searches nothing while the Content is %s',
+    async (attribute) => {
+      const { type, content, instance } = render('<p>cat</p>')
+      type('cat')
+      expect(instance.state.count).toBe(1)
+      await mutate(() => content.setAttribute(attribute, ''))
+      expect(instance.state.count).toBe(0)
+      await mutate(() => content.removeAttribute(attribute))
+      expect(instance.state.count).toBe(1)
+    },
+  )
+
+  it('lets go of a Content that is taken away, and searches the next one', async () => {
+    const onCountChange = vi.fn()
+    const { type, press, instance, countText, status, content, removeContent, addContent } = render(
+      '<p>cat cat</p>',
+      { onCountChange },
+    )
+    type('cat')
+    press('Enter')
+    type('cat ')
+    removeContent()
+    vi.advanceTimersByTime(1000)
+    expect(instance.state).toMatchObject({ index: -1, count: 0 })
+    expect(onCountChange.mock.calls.at(-1)![0]).toBe(0)
+    expect(countText()).toBe('')
+    expect(status.textContent).toBe('2 of 2: cat cat')
+    press('Enter')
+    expect(instance.state.index).toBe(-1)
+    content.innerHTML = '<p>one cat and two</p>'
+    addContent()
+    expect(instance.state).toMatchObject({ index: 0, count: 1 })
+    expect(marked()).toEqual(['cat '])
+  })
+
+  describe('work', () => {
+    const lines = (count: number) =>
+      Array.from({ length: count }, (_, index) => `<p>line ${index}</p>`).join('')
+
+    it('reads the Content once for the queries typed, and a change alone', async () => {
+      const { type, content, instance } = render(lines(100))
+      const spy = vi.spyOn(window, 'getComputedStyle')
+      cleanups.push(() => spy.mockRestore())
+      /** How many paragraphs were read since the last call. */
+      const read = () => {
+        const count = spy.mock.calls.filter(([element]) => element.localName === 'p').length
+        spy.mockClear()
+        return count
+      }
+      type('l')
+      expect(read()).toBeGreaterThan(99)
+      type('li')
+      type('lin')
+      // The one it scrolls to.
+      expect(read()).toBeLessThan(3)
+      await mutate(() => content.insertAdjacentHTML('beforeend', '<p>line <b>100</b></p>'))
+      expect(instance.state.count).toBe(101)
+      expect(read()).toBe(1)
+      await mutate(() => {
+        ;(content.children[3].firstChild as Text).data = 'lane'
+      })
+      expect(instance.state.count).toBe(100)
+      expect(read()).toBe(0)
+    })
+
+    it('reads the Content again for a new search, and when it is told to', () => {
+      const actionsRef = { current: null as any }
+      const { type, content, instance } = render('<p>cat</p><p>cat</p>', { actionsRef })
+      type('cat')
+      expect(instance.state.count).toBe(2)
+      content.querySelector('p')!.style.display = 'none'
+      actionsRef.current.refresh()
+      expect(instance.state.count).toBe(1)
+      content.querySelector('p')!.style.display = ''
+      type('')
+      type('cat')
+      expect(instance.state.count).toBe(2)
+    })
+
+    it('makes one segmenter for a search of many rows', () => {
+      const made = vi.fn()
+      const { Segmenter } = Intl
+      vi.stubGlobal('Intl', {
+        ...Intl,
+        Segmenter: class extends Segmenter {
+          constructor(...given: ConstructorParameters<typeof Segmenter>) {
+            super(...given)
+            made()
+          }
+        },
+      })
+      const { type, instance } = render('', {
+        wholeWord: true,
+        source: { count: 200, getText: () => 'caf\u00e9 cat', scrollToIndex() {} },
+      })
+      type('cat')
+      expect(instance.state.count).toBe(200)
+      expect(made.mock.calls.length).toBeLessThan(3)
+    })
+  })
+
   it('searches again when an option changes', () => {
     const { type, update, instance } = render('<p>Cat caf\u00e9 cat concat</p>')
     type('cat')
@@ -304,6 +417,19 @@ describe.skipIf(!isJSDOM)('searchHighlightPrimitive', () => {
     expect(instance.state).toMatchObject({ count: 3, limited: true })
     expect(countText()).toBe('1/3+')
     expect(marked()).toHaveLength(3)
+  })
+
+  it('reports that there are more than maxMatches, and that there are not', async () => {
+    const onCountChange = vi.fn()
+    const { type, content } = render('<p>a</p><p>a</p>', { maxMatches: 2, onCountChange })
+    type('a')
+    await mutate(() => content.insertAdjacentHTML('beforeend', '<p>a</p>'))
+    await mutate(() => content.lastElementChild!.remove())
+    expect(onCountChange.mock.calls.map(([count, { limited }]) => [count, limited])).toEqual([
+      [2, false],
+      [2, true],
+      [2, false],
+    ])
   })
 
   it('marks under another name', () => {
@@ -432,6 +558,37 @@ describe.skipIf(!isJSDOM)('searchHighlightPrimitive', () => {
     })
   })
 
+  describe('folds without loop', () => {
+    const only = '<details><summary>s</summary>cat</details>'
+
+    it('opens the only match with Next, which then has nowhere to go', async () => {
+      const { type, next, content, instance } = render(only, { loop: false })
+      type('cat')
+      expect(instance.state.index).toBe(0)
+      expect(next.hasAttribute('aria-disabled')).toBe(false)
+      next.click()
+      expect(content.querySelector('details')!.open).toBe(true)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(next.getAttribute('aria-disabled')).toBe('true')
+      await mutate(() => content.querySelector('details')!.removeAttribute('open'))
+      expect(next.hasAttribute('aria-disabled')).toBe(false)
+    })
+
+    it('has nowhere to go once the fold is refused', async () => {
+      const { type, next, content } = render('<div hidden="until-found">cat</div>', { loop: false })
+      const panel = content.querySelector('div')!
+      panel.addEventListener('beforematch', () =>
+        setTimeout(() => requestAnimationFrame(() => panel.setAttribute('hidden', 'until-found'))),
+      )
+      type('cat')
+      expect(next.hasAttribute('aria-disabled')).toBe(false)
+      next.click()
+      await vi.advanceTimersByTimeAsync(100)
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(next.getAttribute('aria-disabled')).toBe('true')
+    })
+  })
+
   describe('with a source', () => {
     const texts = ['cat', 'dog', 'cat and cat', 'bird', 'cat']
     const renderRows = (options: Record<string, unknown> = {}, shown = [0, 1]) => {
@@ -478,6 +635,39 @@ describe.skipIf(!isJSDOM)('searchHighlightPrimitive', () => {
       await vi.advanceTimersByTimeAsync(5000)
       expect(vi.getTimerCount()).toBe(0)
       expect(instance.state.index).toBe(1)
+    })
+
+    it('marks no match past maxMatches', () => {
+      const { type, instance } = renderRows({ maxMatches: 2 }, [0, 2, 4])
+      type('cat')
+      expect(instance.state).toMatchObject({ count: 2, limited: true })
+      expect(marked()).toEqual(['cat', 'cat'])
+      expect([...highlights.get('search-highlight')!].map((range) => range.startOffset)).toEqual([
+        0, 0,
+      ])
+    })
+
+    it('goes for the row of the match that a change made current', async () => {
+      const { type, press, update, content, instance } = renderRows()
+      type('cat')
+      const scrolled: number[] = []
+      const sourceOf = (rows: string[]) => ({
+        count: rows.length,
+        getText: (index: number) => rows[index],
+        scrollToIndex: (index: number) => {
+          scrolled.push(index)
+        },
+      })
+      update({ source: sourceOf(texts) })
+      press('Enter')
+      expect(scrolled).toEqual([2])
+      update({ source: sourceOf(['cat', 'dog', 'bird', 'fish', 'cat']) })
+      expect(instance.state).toMatchObject({ index: 1, count: 2 })
+      expect(scrolled).toEqual([2, 4])
+      content.innerHTML = '<div data-index="4">cat</div>'
+      await vi.advanceTimersByTimeAsync(100)
+      expect(current().startContainer.parentElement!.dataset.index).toBe('4')
+      expect(vi.getTimerCount()).toBe(0)
     })
 
     it('keeps the match when rows are added', () => {

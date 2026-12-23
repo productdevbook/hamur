@@ -34,7 +34,7 @@ const users = new WeakMap<RegistryLike, Map<string, Shared>>()
 export interface TextHighlight {
   /** Marks these ranges and no other of this owner. */
   set(ranges: Iterable<AbstractRange>): void
-  /** Takes this owner's marks away; the last owner of the name takes the highlight with it. */
+  /** Takes this owner's marks away; the last mark takes the highlight with it. */
   dispose(): void
 }
 
@@ -81,7 +81,9 @@ export function createTextHighlight(win: Window, name: string, priority = 0): Te
       owned.count -= 1
       if (owned.count > 0) return
       if (names.get(name) === owned) names.delete(name)
-      if (!owned.isForeign && registry.get(name) === owned.highlight) registry.delete(name)
+      // The app may have marked with it too.
+      const isOurs = !owned.isForeign && registry.get(name) === owned.highlight
+      if (isOurs && owned.highlight.size === 0) registry.delete(name)
     },
   }
 }

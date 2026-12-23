@@ -1158,6 +1158,7 @@ and `content` are in `reasons.ts`. `test/search-highlight.test.ts` covers them.
 signs, kana voicing). A run of whitespace equals one space, a soft hyphen is passed, matches do not
 overlap, and none ends inside a grapheme. `wholeWord` asks `Intl.Segmenter`, so it knows the words of
 scripts without spaces. No match crosses `TEXT_BREAK`, which dom's text walk puts between blocks.
+`createTextMatcher(options)` gives the same to many queries and texts, and prepares once.
 `getTextMatchContext` is the text around a match in its block. `test/text-match.test.ts` covers both.
 
 ## Tour

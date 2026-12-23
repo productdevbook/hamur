@@ -4,6 +4,7 @@
   import { useInstance, useSelect } from '../internals/primitive.svelte'
   import SearchFieldRoot from '../search-field/parts/SearchFieldRoot.svelte'
   import type { SearchFieldRootProps } from '../search-field/types'
+  import { provideSearchBoundary } from './searchHighlightParts.svelte'
   import type { SearchHighlightSearchProps } from './types'
 
   let { ref = $bindable(null), ...rest }: SearchHighlightSearchProps = $props()
@@ -13,6 +14,7 @@
       'Base UI: SearchHighlightRootContext is missing. SearchHighlight parts must be placed within <SearchHighlight.Root>.',
     )
   }
+  provideSearchBoundary()
   const query = useSelect(instance, (state) => state.query as string)
   const merged = $derived({
     ...rest,

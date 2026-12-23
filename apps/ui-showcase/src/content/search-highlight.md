@@ -24,37 +24,29 @@ Matches are painted with the [CSS Custom Highlight API](https://drafts.csswg.org
 
 Make the current match differ by more than its color. Safari paints no highlight on text under `user-select: none`. In a browser without the API there are no marks, and counting, stepping and scrolling still work.
 
-| Prop | Default | |
-| --- | --- | --- |
-| `query`, `defaultQuery`, `onQueryChange` | `''` | The searched text. |
-| `index`, `defaultIndex`, `onIndexChange` | `-1` with no match | The current match, from 0. The details carry its `range` while it is rendered. |
-| `onCountChange` | | The number of matches; the details say whether there are more than `maxMatches`. |
-| `caseSensitive`, `accentSensitive`, `wholeWord` | `false` | How text is matched. |
-| `locale` | the document's | The language whose lower case and words are used. |
-| `minLength` | `1` | A shorter query matches nothing. |
-| `maxMatches` | `1000` | With more, the count reads `1000+`. |
-| `loop` | `true` | Whether the first match follows the last. |
-| `scrollInsetBlock` | `0` | Space kept clear above and below a match, for sticky bars. |
-| `source` | | The data of a windowed list. |
-| `onReveal` | | Open what only your app can open, such as a tab. |
-| `highlightName` | `search-highlight` | The name for `::highlight()`; the current match adds `-current`. |
-| `labels` | English | `previous`, `next`, `noResults`, `count`, `results`, `announcement`. |
-| `actionsRef` | | `next()`, `previous()`, `goTo(index)`, `refresh()`. |
-
-## What is searched
+- `query`, `defaultQuery`, `onQueryChange` (default `''`): The searched text.
+- `index`, `defaultIndex`, `onIndexChange` (default `-1` with no match): The current match, from 0. The details carry its `range` while it is rendered.
+- `onCountChange`: The number of matches; the details say whether there are more than `maxMatches`.
+- `caseSensitive`, `accentSensitive`, `wholeWord` (default `false`): How text is matched.
+- `locale` (default the document's): The language whose lower case and words are used.
+- `minLength` (default `1`): A shorter query matches nothing.
+- `maxMatches` (default `1000`): With more, the count reads `1000+`.
+- `loop` (default `true`): Whether the first match follows the last.
+- `scrollInsetBlock` (default `0`): Space kept clear above and below a match, for sticky bars.
+- `source`: The data of a windowed list.
+- `onReveal`: Open what only your app can open, such as a tab.
+- `highlightName` (default `search-highlight`): The name for `::highlight()`; the current match adds `-current`.
+- `labels` (default English): `previous`, `next`, `noResults`, `count`, `results`, `announcement`.
+- `actionsRef`: `next()`, `previous()`, `goTo(index)`, `refresh()`.
 
 - Text across inline elements is one text; no match runs from one block into the next.
 - Case and accents are folded, and a run of white space counts as one space.
-- Left out: `script`, `style`, `inert`, `hidden` and unrendered content, and any element with `data-search-highlight-ignore`, such as a column of line numbers.
+- Left out: `script`, `style`, `inert`, `hidden` and unrendered content, and any element with `data-search-highlight-ignore`, such as a column of line numbers. No match runs across an `inert` or ignored element.
 - Searched although folded: `hidden="until-found"` content and a closed `<details>`.
 - Not reached: the values of form controls, shadow roots, frames and text that CSS generates.
 - The content is watched: added and removed text changes the count, without an announcement. A change of class or style is not seen; call `refresh()`.
 
-## Folded content
-
-Typing opens nothing. The step that reaches a folded match opens it: `hidden="until-found"` elements get the same `beforematch` event the browser's find sends, so [Collapsible](collapsible), [Accordion](accordion) and [Tree](tree) with `hiddenUntilFound` open themselves, and a `<details>` is opened. After typing, the first Enter opens the current match rather than moving past it. If an owner cancels the change, the match stays counted and the next step goes past it. For tabs, dialogs and anything else, open it in `onReveal(element)`.
-
-## Windowed lists
+Typing opens nothing. The step that reaches a folded match opens it: `hidden="until-found"` elements get the same `beforematch` event the browser's find sends, so [Collapsible](collapsible), [Accordion](accordion) and [Tree](tree) with `hiddenUntilFound` open themselves, and a `<details>` is opened. After typing, the first Enter opens the current match rather than moving past it. Without `loop`, Next stays enabled for that. If an owner cancels the change, the match stays counted and the next step goes past it. For tabs, dialogs and anything else, open it in `onReveal(element)`.
 
 A windowed list renders only some rows, so give the Root the data:
 
@@ -94,6 +86,8 @@ No shortcut is bound on the page. To focus the field with one, use [Hotkeys](hot
 
 - A highlight is visual only. After typing pauses, the status says how many results there are; on a step it says the position and the text around the match. Drop `{context}` from `labels.announcement` if that text must not be spoken.
 - Typing scrolls only when the first match from what is in view is not visible.
+- A reader who scrolls while a match is on its way is not scrolled back to it.
+- The search belongs to no form. Fields in the content keep their Field, Form and Fieldset.
 - Focus and the selection are never moved.
 - Give Previous and Next at least 24 by 24 CSS px.
 - A content region that scrolls needs `tabindex="0"` and a name, so the keyboard can scroll it.

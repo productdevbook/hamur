@@ -14,8 +14,10 @@ const ROOT = searchHighlightPrimitive as unknown as Primitive
 
 /** The tree of `searchHighlightTree`, on the server: nothing is searched yet. */
 function searchHighlight(): WebBuilder {
-  const names = nameOf(ROOT.name)
-  const tags = searchHighlightTags as Record<string, string>
+  const own = nameOf(ROOT.name)
+  // The Search's Input is Search Field's element.
+  const names = (slot: string) => (slot === 'input' ? 'hamur-search-field-input' : own(slot))
+  const tags: Record<string, string> = { ...searchHighlightTags, search: 'div', input: 'input' }
   return {
     tags,
     nameOf: names,
@@ -37,13 +39,9 @@ function searchHighlight(): WebBuilder {
         attributesOf(instance, 'root'),
         element(
           names('search'),
-          'div',
+          tags.search,
           attributesOf(search, 'root'),
-          element(
-            'hamur-search-field-input',
-            'input',
-            `aria-label="Find" ${attributesOf(input, 'root')}`,
-          ),
+          element(names('input'), tags.input, `aria-label="Find" ${attributesOf(input, 'root')}`),
         ) +
           part('count') +
           part('previous', 'Previous') +

@@ -9,6 +9,7 @@ import {
   Folded,
   InAccordion,
   InField,
+  InForm,
   Scrolled,
   Two,
   Virtualized,
@@ -608,6 +609,25 @@ describe.skipIf(!ported)('<SearchHighlight />', () => {
       })
     })
 
+    it('opens the only match with Next, which then has nowhere to go', async () => {
+      await render(
+        <Find rootProps={{ loop: false }}>
+          <details data-testid="details">
+            <summary>More</summary>
+            <p>detailed needle</p>
+          </details>
+        </Find>,
+      )
+      await type('needle')
+      expect(next()).not.toHaveAttribute('aria-disabled')
+
+      await click(next())
+      await shown()
+
+      expect(byTestId('details')).toHaveAttribute('open')
+      expect(next()).toHaveAttribute('aria-disabled', 'true')
+    })
+
     describe('with a source', () => {
       it('counts every row, marks the rendered ones and renders the row of a step', async () => {
         const scrolls = vi.fn()
@@ -632,10 +652,26 @@ describe.skipIf(!ported)('<SearchHighlight />', () => {
       })
     })
 
+    it('leaves a field in the Content to the form around it', async () => {
+      const onFormSubmit = vi.fn()
+      await render(<InForm onFormSubmit={onFormSubmit} />)
+      expect(byTestId('city-label')).toHaveAttribute('for', byTestId('city').id)
+
+      await click(byTestId('submit'))
+      expect(values(onFormSubmit)).toEqual([{ city: 'Van' }])
+
+      await act(async () => {
+        fireEvent.change(byTestId('city'), { target: { value: '' } })
+      })
+      await click(byTestId('submit'))
+      expect(onFormSubmit).toHaveBeenCalledTimes(1)
+      expect(byTestId('city')).toHaveAttribute('aria-invalid', 'true')
+    })
+
     it('is not tied to a Field around it', async () => {
       await render(<InField />)
 
-      expect(input()).not.toBeDisabled()
+      expect(input()).not.toHaveAttribute('disabled')
       expect(input()).not.toHaveAttribute('aria-labelledby')
       expect(byTestId('outer-label').getAttribute('for')).not.toBe(input().id || 'none')
       await type('cat')

@@ -47,6 +47,16 @@ describe('createTextHighlight', () => {
     expect(highlights.get('find-current')!.priority).toBe(1)
   })
 
+  it('leaves the highlight it made while the app marks with it', () => {
+    const { win, highlights } = createWindow()
+    const marks = createTextHighlight(win, 'find')
+    marks.set([range('a')])
+    const own = range('app')
+    highlights.get('find')!.add(own)
+    marks.dispose()
+    expect([...highlights.get('find')!]).toEqual([own])
+  })
+
   it("adds to the app's own highlight and leaves it", () => {
     const { win, highlights } = createWindow()
     const own = new FakeHighlight([range('app')])

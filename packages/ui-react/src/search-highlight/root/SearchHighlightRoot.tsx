@@ -1,7 +1,6 @@
 'use client'
 import * as React from 'react'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
-import { createFieldBoundary } from '@hamur/ui-dom/field-boundary'
 import { searchHighlightPrimitive, searchHighlightTags } from '@hamur/ui-dom/search-highlight'
 import type { SearchHighlightActions } from '@hamur/ui-dom/search-highlight'
 import type {
@@ -11,10 +10,6 @@ import type {
   SearchHighlightSource,
   SearchHighlightState as CoreSearchHighlightState,
 } from '@hamur/ui-core'
-import { FieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
-import { FieldRootContext } from '../../internals/field-root-context/FieldRootContext'
-import { FormContext } from '../../internals/form-context/FormContext'
-import { LabelableContext } from '../../internals/labelable-provider/LabelableContext'
 import { createParts, usePart } from '../../internals/primitive'
 import type { RootCapability } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -24,29 +19,14 @@ function Status(props: { instance: AnyInstance }) {
   return usePart(props.instance, 'status', {}, 'div')
 }
 
-function Boundary(props: { children?: React.ReactNode }) {
-  const [boundary] = React.useState(() => createFieldBoundary())
-  return (
-    <FieldsetRootContext.Provider value={boundary.fieldsetDisabled}>
-      <FormContext.Provider value={boundary.form as unknown as FormContext}>
-        <LabelableContext.Provider value={boundary.labelable as unknown as LabelableContext}>
-          <FieldRootContext.Provider value={boundary.field as unknown as FieldRootContext}>
-            {props.children}
-          </FieldRootContext.Provider>
-        </LabelableContext.Provider>
-      </FormContext.Provider>
-    </FieldsetRootContext.Provider>
-  )
-}
-
 const searchHighlightRoot: RootCapability = (instance, _options, props) => ({
   props: {
     ...props,
     children: (
-      <Boundary>
+      <React.Fragment>
         {props.children as React.ReactNode}
         <Status instance={instance} />
-      </Boundary>
+      </React.Fragment>
     ),
   },
 })

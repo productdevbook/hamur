@@ -482,6 +482,9 @@ const components = [
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
+  'SearchHighlight',
+  'SearchHighlightFolded',
+  'SearchHighlightVirtualized',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -3962,6 +3965,27 @@ const loadingOverlayOf = (page: Page) => {
     overlay: root.locator('.loading-overlay-veil, .loading-overlay-veil-tall'),
     status: root.locator('[role=status]'),
     note: page.locator('.host .loading-overlay-note').last(),
+  }
+}
+const findBoxOf = (page: Page) => {
+  const root = page.locator('.host .find-box')
+  return {
+    root,
+    input: root.locator('.find-input'),
+    count: root.locator('.find-count'),
+    previous: root.locator('.find-step').first(),
+    next: root.locator('.find-step').last(),
+    /** Waits until the current mark is in an element that reads `want`. */
+    currentIs: (want: string, step: string) =>
+      until(
+        page,
+        () =>
+          page.evaluate<string | undefined>(
+            "[...(CSS.highlights.get('search-highlight-current') ?? [])][0]?.startContainer.parentElement.textContent.trim()",
+          ),
+        want,
+        (got) => `${step}: the current mark is in "${got}", expected "${want}"`,
+      ),
   }
 }
 const headerOf = (page: Page) => ({
@@ -17418,6 +17442,63 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(note, 'Imported 120 contacts.', 'a whole import')
     await focusIs(start, true, 'a whole import')
     return 'Tab goes from the blocked region to Cancel, which ends the import and returns focus to its button; a second import moves the progress bar and finishes'
+  },
+  async SearchHighlight(page) {
+    const { root, input, count, previous, next, currentIs } = findBoxOf(page)
+    await textIs(count, '', 'on mount')
+    await attributeIs(next, 'aria-disabled', 'true', 'on mount')
+    await input.fill('turn')
+    await textIs(count, '1/2', 'typing turn')
+    await currentIs('Turn off the oven, brush out the deck and leave its door ajar.', 'typing turn')
+    await next.click()
+    await textIs(count, '2/2', 'Next')
+    await currentIs('Feed the starter, date the jar and return it to the cold room.', 'Next')
+    await previous.click()
+    await textIs(count, '1/2', 'Previous')
+    await input.press('Enter')
+    await textIs(count, '2/2', 'Enter in the field')
+    await root.locator('.find-option').click()
+    await textIs(count, '1/1', 'Match case')
+    await currentIs('Feed the starter, date the jar and return it to the cold room.', 'Match case')
+    await input.fill('flour')
+    await textIs(count, 'No results', 'typing flour with Match case')
+    await root.locator('.find-option').click()
+    await textIs(count, '1/1', 'Match case off')
+    await root.locator('.find-clear').click()
+    await textIs(count, '', 'the Clear')
+    return 'typing marks the matches and counts them, Next, Previous and Enter move the current one, Match case leaves the one in that case, and the Clear ends the search'
+  },
+  async SearchHighlightFolded(page) {
+    const { root, input, count, next, currentIs } = findBoxOf(page)
+    const trigger = root.locator('.find-fold button')
+    const details = root.locator('details')
+    await attributeIs(trigger, 'aria-expanded', 'false', 'on mount')
+    await input.fill('rye')
+    await textIs(count, '1/3', 'typing rye')
+    await attributeIs(trigger, 'aria-expanded', 'false', 'typing rye')
+    await next.click()
+    await textIs(count, '2/3', 'Next')
+    await attributeIs(trigger, 'aria-expanded', 'true', 'Next')
+    await currentIs('Order a whole rye loaf by noon and collect it the next day.', 'Next')
+    await attributeIs(details, 'open', null, 'Next')
+    await next.click()
+    await textIs(count, '3/3', 'a second Next')
+    await attributeIs(details, 'open', '', 'a second Next')
+    return 'the folded text is counted; a step to it opens the Collapsible, then the details'
+  },
+  async SearchHighlightVirtualized(page) {
+    const { root, input, count, previous, next, currentIs } = findBoxOf(page)
+    await root.locator('.find-row').first().waitFor()
+    await input.fill('500')
+    await textIs(count, '1/30', 'typing 500')
+    await previous.click()
+    await textIs(count, '30/30', 'Previous from the first')
+    await currentIs('9970 GET /assets/app.js 500', 'Previous from the first')
+    await root.locator('.find-row', { hasText: '9970 GET' }).waitFor()
+    await next.click()
+    await textIs(count, '1/30', 'Next from the last')
+    await currentIs('500 GET /api/projects 200', 'Next from the last')
+    return 'the matches of all 10,000 rows are counted; a step scrolls to a row that was not rendered and marks it there'
   },
   async Sticky(page) {
     const header = page.locator('.host .sticky-bar')

@@ -20,7 +20,6 @@ import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import {
   injectSearchHighlightRoot,
-  searchHighlightBoundary,
   appendSearchHighlightStatus,
   injectSearchHighlightCount,
   injectSearchHighlightStep,
@@ -89,7 +88,7 @@ export type SearchHighlightRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
 @Directive({
   selector: '[hamurSearchHighlightRoot]',
   exportAs: 'hamurSearchHighlightRoot',
-  providers: [providePrimitive(PRIMITIVE), searchHighlightBoundary],
+  providers: [providePrimitive(PRIMITIVE)],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.data-searching]': "part.attr('data-searching')",
@@ -184,6 +183,10 @@ export type SearchHighlightCountState = SlotStateOf<typeof PRIMITIVE, 'count'>
   },
 })
 export class SearchHighlightCount {
+  /** A function of the state whose result is the text. In a template, read `state()` instead. */
+  readonly children = input<
+    ((state: import('@hamur/ui-core').SearchHighlightState) => unknown) | undefined
+  >(undefined)
   readonly className = input<ClassNameInput<SearchHighlightCountState>>(undefined)
   readonly styleFn = input<StyleInput<SearchHighlightCountState>>(undefined)
   protected readonly part = injectPart(PRIMITIVE, 'count', this, injectSearchHighlightCount(this))

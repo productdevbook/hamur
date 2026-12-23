@@ -88,6 +88,7 @@ export function renderSearchHighlight(
     ]
   }
   let unbinds = bindOrder()
+  const CONTENT = 5
   const unbind = () => {
     for (const each of unbinds.splice(0)) each()
   }
@@ -120,6 +121,16 @@ export function renderSearchHighlight(
       instance.destroy()
       unbinds = bindOrder()
       instance.keep()
+    },
+    /** Takes the Content away and leaves the Root, as a conditional render does. */
+    removeContent() {
+      unbinds[CONTENT]()
+      unbinds[CONTENT] = () => {}
+      content.remove()
+    },
+    addContent() {
+      status.before(content)
+      unbinds[CONTENT] = renderPart(s.bindPart, instance as never, 'content', content)
     },
     unmount() {
       unbind()

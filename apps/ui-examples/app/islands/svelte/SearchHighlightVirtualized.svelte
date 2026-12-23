@@ -34,6 +34,7 @@
     <Virtualizer
       actionsRef={list}
       class="find-log"
+      style="height: 240px"
       role="list"
       aria-label="Server requests"
       tabindex={0}

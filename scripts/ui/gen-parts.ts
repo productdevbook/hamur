@@ -978,7 +978,6 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   'search-highlight': {
     typedRef: true,
     skip: ['status'],
-    before: { from: '../searchHighlightParts.svelte', name: 'useSearchHighlightRoot' },
     hooks: {
       previous: { from: '../searchHighlightParts.svelte', name: 'useSearchHighlightStep' },
       next: { from: '../searchHighlightParts.svelte', name: 'useSearchHighlightStep' },
@@ -4517,11 +4516,19 @@ const ANGULAR_NAMES: Record<
   'search-highlight': {
     root: {
       hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightRoot' },
-      providers: [{ from: '../searchHighlightParts', name: 'searchHighlightBoundary' }],
       types: { onReveal: '{ value: Element }' },
       afterContent: { from: '../searchHighlightParts', name: 'appendSearchHighlightStatus' },
     },
-    count: { hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightCount' } },
+    count: {
+      hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightCount' },
+      inputs: {
+        children: {
+          type: "((state: import('@hamur/ui-core').SearchHighlightState) => unknown) | undefined",
+          initial: 'undefined',
+          doc: 'A function of the state whose result is the text. In a template, read `state()` instead.',
+        },
+      },
+    },
     previous: { hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightStep' } },
     next: { hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightStep' } },
     status: { skip: true },

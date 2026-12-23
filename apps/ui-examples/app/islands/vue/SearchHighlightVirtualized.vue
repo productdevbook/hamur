@@ -36,6 +36,7 @@ const source = {
       <Virtualizer
         ref="list"
         class="find-log"
+        style="height: 240px"
         role="list"
         aria-label="Server requests"
         tabindex="0"

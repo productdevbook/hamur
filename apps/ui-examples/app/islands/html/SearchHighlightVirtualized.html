@@ -23,6 +23,7 @@
   <hamur-search-highlight-content>
     <hamur-virtualizer
       class="find-log"
+      style="height: 240px"
       id="request-log"
       role="list"
       aria-label="Server requests"
@@ -58,7 +59,9 @@
   const line = (index) =>
     `${index + 1} ${requests[index % requests.length]} ${index % 997 === 996 ? 500 : 200}`
   const log = document.querySelector('#request-log')
+  const list = { current: null }
 
+  log.actionsRef = list
   log.estimatedItemHeight = 24
   log.renderItem = (row, item) => {
     row.textContent = line(item)
@@ -68,6 +71,6 @@
   document.querySelector('#requests').source = {
     count: rows.length,
     getText: line,
-    scrollToIndex: (index) => log.scrollToIndex(index, { align: 'center' }),
+    scrollToIndex: (index) => list.current?.scrollToIndex(index, { align: 'center' }),
   }
 </script>

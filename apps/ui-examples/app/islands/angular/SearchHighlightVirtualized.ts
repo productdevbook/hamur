@@ -32,6 +32,7 @@ const line = (index: number) =>
           hamurVirtualizer
           #list="hamurVirtualizer"
           class="find-log"
+          style="height: 240px"
           role="list"
           aria-label="Server requests"
           tabindex="0"

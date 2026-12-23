@@ -2,9 +2,8 @@ import { Directive, booleanAttribute, input } from '@angular/core'
 import type { OptionsOf, PrimitiveOptions, SlotStateOf } from '@hamur/ui-core/primitive/index'
 import { searchFieldPrimitive } from '@hamur/ui-dom/search-field'
 import type { ClassNameInput, StyleInput } from '../internals/hostProps'
-import { provideScopedLabelable } from '../internals/labelable'
 import { injectPart, providePrimitive } from '../internals/primitive'
-import { injectSearchHighlightSearch } from './searchHighlightParts'
+import { injectSearchHighlightSearch, searchBoundary } from './searchHighlightParts'
 
 type Options = OptionsOf<PrimitiveOptions<typeof searchFieldPrimitive>>
 
@@ -17,7 +16,7 @@ export type SearchHighlightSearchState = SlotStateOf<typeof searchFieldPrimitive
 @Directive({
   selector: '[hamurSearchHighlightSearch]',
   exportAs: 'hamurSearchHighlightSearch',
-  providers: [providePrimitive(searchFieldPrimitive), provideScopedLabelable],
+  providers: [providePrimitive(searchFieldPrimitive), searchBoundary],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.data-filled]': "part.attr('data-filled')",

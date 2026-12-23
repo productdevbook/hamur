@@ -11,15 +11,14 @@ import '../search-field/index'
 import { addStatus } from '../internals/commit'
 import { followInstance, instanceOf, provideInstance } from '../internals/composite'
 import { changeEvents } from '../internals/events'
-import { fieldOf } from '../internals/field'
-import { FIELD, FIELDSET, FORM, LABELABLE, followContext, provide } from '../internals/form'
+import { FIELD, FIELDSET, FORM, LABELABLE, provide } from '../internals/form'
 import { authorNamed } from '../internals/labels'
 import { ELEMENT_PREFIX } from '../internals/prefix'
-import { defineParts } from '../internals/primitive'
+import { attach, defineParts } from '../internals/primitive'
 import type { Elements } from '../internals/primitive'
 import { fallbackText } from '../internals/text'
 
-/** The Root's controls are its own: they take nothing of a Field, Form or Fieldset around it. */
+/** The search is no field of a form: it takes nothing of a Field, Form or Fieldset around it. */
 function provideBoundary(host: Element) {
   const boundary = createFieldBoundary()
   const stops = [
@@ -39,10 +38,9 @@ const root: Elements<typeof searchHighlightPrimitive, typeof searchHighlightTags
   {
     parts: {
       root: {
-        options: (host) => changeEvents(host, ['query', 'index', 'count']),
+        options: (host) => changeEvents(host, ['count']),
         bind(_, instance, { host }) {
           const stops = [
-            provideBoundary(host),
             provideInstance(host, instance),
             addStatus(host, `${ELEMENT_PREFIX}-search-highlight-status`, 'append'),
           ]
@@ -58,6 +56,8 @@ const root: Elements<typeof searchHighlightPrimitive, typeof searchHighlightTags
   },
 )
 
+const FIELD_PARTS = ['clear', 'icon'].map((slot) => `${ELEMENT_PREFIX}-search-field-${slot}`).join()
+
 // A Search Field Root of its own element name, whose value is the owner's query.
 const search = defineParts(
   searchFieldPrimitive,
@@ -71,10 +71,7 @@ const search = defineParts(
       root: {
         options(host) {
           const owner = instanceOf(host, 'search-highlight')
-          return {
-            fieldDisabled: Boolean(fieldOf(host).disabled),
-            ...(owner && getBoundOptions(owner, searchHighlightSearch)),
-          }
+          return owner ? getBoundOptions(owner, searchHighlightSearch) : {}
         },
         bind(_, instance, { host, refresh }) {
           let stopQuery: (() => void) | undefined
@@ -88,13 +85,15 @@ const search = defineParts(
           }
           follow()
           const stops = [
+            provideBoundary(host),
             provideInstance(host, instance),
-            followContext(host, FIELD, refresh),
             followInstance(host, 'search-highlight', () => {
               follow()
               refresh()
             }),
           ]
+          // Search Field's parts upgrade first when the page imports it first: they found no Root.
+          for (const part of host.querySelectorAll(FIELD_PARTS)) attach(part)
           return () => {
             stopQuery?.()
             for (const stop of stops) stop()

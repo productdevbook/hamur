@@ -86,7 +86,6 @@
 .find-log {
   box-sizing: border-box;
   width: 100%;
-  height: 240px;
   overflow-y: auto;
   border: 1px solid var(--demo-border-strong);
   background: var(--demo-surface);

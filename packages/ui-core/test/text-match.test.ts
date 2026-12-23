@@ -126,6 +126,19 @@ describe('findTextMatches', () => {
     }
   })
 
+  it('reads no more blocks than the limit needs', () => {
+    const normalize = vi.spyOn(String.prototype, 'normalize')
+    try {
+      const text = Array.from({ length: 100 }, (_, index) =>
+        String.fromCharCode(0x4e00 + index, 0x61),
+      ).join(TEXT_BREAK)
+      expect(findTextMatches(text, 'a', { limit: 3 })).toHaveLength(3)
+      expect(normalize.mock.calls.length).toBeLessThan(20)
+    } finally {
+      normalize.mockRestore()
+    }
+  })
+
   it('stops at the limit', () => {
     expect(findTextMatches('a'.repeat(50), 'a', { limit: 3 })).toHaveLength(3)
     expect(findTextMatches('aa', 'a', { limit: 0 })).toEqual([])

@@ -3258,8 +3258,8 @@ whose value is the query: put the Search Field's input, icon and clear inside), 
 Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
 Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
 and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
-status region that announces the number of matches. A Field, Form or Fieldset around the Root has no
-effect on it. An element with `data-search-highlight-ignore` is not searched.
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
 
 The page styles the two highlights:
 

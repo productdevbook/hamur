@@ -1347,6 +1347,18 @@ expectedLogs['search-field'] = [
       'the Clear of a filled field starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
+knownDivergences['search-highlight'] = [
+  ...(knownDivergences['search-highlight'] ?? []),
+  { framework: 'web', attribute: 'id', reason: WEB_TEXT_REFS },
+]
+expectedLogs['search-highlight'] = [
+  {
+    match: /^button: the upgrade wrote (?:aria|data)-disabled again$/,
+    states: (state) => Boolean(state.props.query ?? state.props.defaultQuery),
+    reason:
+      'the Content is searched once it binds, so Previous and Next lose the disabled state of a search with no matches, as the five do in their effects after hydrating',
+  },
+]
 for (const id of ['masked-input', 'currency-input', 'textarea-autosize', 'editable'])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),

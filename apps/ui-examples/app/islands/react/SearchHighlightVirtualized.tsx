@@ -37,6 +37,7 @@ export default function SearchHighlightVirtualizedExample() {
         <Virtualizer
           actionsRef={list}
           className="find-log"
+          style={{ height: 240 }}
           role="list"
           aria-label="Server requests"
           tabIndex={0}

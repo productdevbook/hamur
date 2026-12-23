@@ -18,13 +18,26 @@ export interface WalkedText {
 export interface TextWalkOptions {
   /** An element with this attribute, and all it holds, is left out. */
   ignoreAttribute?: string | undefined
+  /** Where the elements read are kept, so the next walk reads the changed ones alone. */
+  cache?: TextWalkCache | undefined
 }
 
-const SKIPPED = new Set([
-  'script',
-  'style',
-  'template',
-  'noscript',
+/** What an element adds to the text: its nodes and its children's pieces, `null` for a break. */
+type TextPiece = readonly (Text | TextPiece | null)[]
+
+/** The pieces of the elements read before. A new one makes the next walk read every element. */
+export type TextWalkCache = WeakMap<Node, TextPiece>
+
+/** Makes the next walk read `node` and what is around it again, and not the rest inside it. */
+export function forgetText(cache: TextWalkCache, node: Node) {
+  for (let each: Node | null = node; each; each = each.parentNode) cache.delete(each)
+}
+
+const UNRENDERED = new Set(['script', 'style', 'template', 'noscript'])
+/** What stands in the text without being part of it: no match goes across. */
+const BREAKS = new Set([
+  'br',
+  'hr',
   'textarea',
   'select',
   'iframe',
@@ -33,7 +46,8 @@ const SKIPPED = new Set([
   'video',
   'canvas',
 ])
-const BREAKS = new Set(['br', 'hr'])
+const NOTHING: TextPiece = []
+const BREAK: TextPiece = [null]
 
 /** Whether `element` is folded in a way the browser's own find opens: `hidden="until-found"`. */
 export const isUntilFound = (element: Element) =>
@@ -44,61 +58,77 @@ const isInline = (display: string) =>
 
 /**
  * Reads the text of `root`. What is not rendered is left out (`hidden`, `display: none`,
- * `visibility: hidden`), and so is what is `inert`; what a find can open is kept
- * (`hidden="until-found"` and a closed `<details>`).
+ * `visibility: hidden`), and so is what is `inert` or ignored, which breaks the text where it
+ * stands; what a find can open is kept (`hidden="until-found"` and a closed `<details>`).
  */
-export function walkText(root: Element, { ignoreAttribute }: TextWalkOptions = {}): WalkedText {
+export function walkText(
+  root: Element,
+  { ignoreAttribute, cache }: TextWalkOptions = {},
+): WalkedText {
   const win = ownerWindow(root)
+  const read = (element: Element): TextPiece => {
+    const { localName } = element
+    if (UNRENDERED.has(localName)) return NOTHING
+    const isFolded = isUntilFound(element)
+    const { display, visibility } = win.getComputedStyle(element)
+    // A browser without `until-found` does not render it.
+    if (display === 'none' && !isFolded) return NOTHING
+    if (
+      BREAKS.has(localName) ||
+      element.hasAttribute('inert') ||
+      (element.hasAttribute('hidden') && !isFolded) ||
+      (ignoreAttribute !== undefined && element.hasAttribute(ignoreAttribute))
+    ) {
+      return BREAK
+    }
+    const isVisible = visibility === '' || visibility === 'visible'
+    const isBlock = element !== root && !isInline(display)
+    const piece: (Text | TextPiece | null)[] = isBlock ? [null] : []
+    for (let node = element.firstChild; node; node = node.nextSibling) {
+      if (node.nodeType === 3) {
+        if (isVisible) piece.push(node as Text)
+      } else if (node.nodeType === 1) {
+        piece.push(pieceOf(node as Element))
+      }
+    }
+    if (isBlock) piece.push(null)
+    return piece
+  }
+  const pieceOf = (element: Element) => {
+    let piece = cache?.get(element)
+    if (!piece) {
+      piece = read(element)
+      cache?.set(element, piece)
+    }
+    return piece
+  }
+
   const parts: string[] = []
   const nodes: Text[] = []
   const starts: number[] = []
   let length = 0
   let isBroken = true
-  const breakText = () => {
-    if (isBroken) return
-    parts.push(TEXT_BREAK)
-    length += 1
-    isBroken = true
-  }
-  const walk = (parent: Element, isVisible: boolean) => {
-    for (let node = parent.firstChild; node; node = node.nextSibling) {
-      if (node.nodeType === 3) {
-        const { data } = node as Text
-        if (!isVisible || data === '') continue
-        nodes.push(node as Text)
+  const add = (piece: TextPiece) => {
+    for (const each of piece) {
+      if (each === null) {
+        if (isBroken) continue
+        parts.push(TEXT_BREAK)
+        length += 1
+        isBroken = true
+      } else if (Array.isArray(each)) {
+        add(each)
+      } else {
+        const node = each as Text
+        if (node.data === '') continue
+        nodes.push(node)
         starts.push(length)
-        parts.push(data)
-        length += data.length
+        parts.push(node.data)
+        length += node.data.length
         isBroken = false
-      } else if (node.nodeType === 1) {
-        enter(node as Element)
       }
     }
   }
-  const enter = (element: Element) => {
-    if (BREAKS.has(element.localName)) {
-      breakText()
-      return
-    }
-    const untilFound = isUntilFound(element)
-    if (
-      SKIPPED.has(element.localName) ||
-      element.hasAttribute('inert') ||
-      (element.hasAttribute('hidden') && !untilFound) ||
-      (ignoreAttribute !== undefined && element.hasAttribute(ignoreAttribute))
-    ) {
-      return
-    }
-    const { display, visibility } = win.getComputedStyle(element)
-    // A browser without `until-found` does not render it.
-    if (display === 'none' && !untilFound) return
-    const isBlock = !isInline(display)
-    if (isBlock) breakText()
-    walk(element, visibility === '' || visibility === 'visible')
-    if (isBlock) breakText()
-  }
-  const { visibility } = win.getComputedStyle(root)
-  walk(root, visibility === '' || visibility === 'visible')
+  add(pieceOf(root))
   return { text: parts.join(''), nodes, starts }
 }
 

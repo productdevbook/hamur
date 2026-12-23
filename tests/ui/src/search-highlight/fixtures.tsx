@@ -4,6 +4,7 @@ import { SearchField } from '@base-ui/react/search-field'
 import { Accordion } from '@base-ui/react/accordion'
 import { Collapsible } from '@base-ui/react/collapsible'
 import { Field } from '@base-ui/react/field'
+import { Form } from '@base-ui/react/form'
 import { Virtualizer } from '@base-ui/react/virtualizer'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { isJSDOM } from '#test-utils'
@@ -341,6 +342,23 @@ export function Scrolled({
         </p>
       ))}
     </Find>
+  )
+}
+
+/** A form whose field is in the Content. */
+export function InForm({ onFormSubmit }: { onFormSubmit?: (values: object) => void }) {
+  return (
+    <Form onFormSubmit={onFormSubmit}>
+      <Find>
+        <Field.Root name="city">
+          <Field.Label data-testid="city-label">City</Field.Label>
+          <Field.Control data-testid="city" required defaultValue="Van" />
+        </Field.Root>
+      </Find>
+      <button type="submit" data-testid="submit">
+        Save
+      </button>
+    </Form>
   )
 }
 

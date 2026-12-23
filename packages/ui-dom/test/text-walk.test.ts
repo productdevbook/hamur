@@ -50,7 +50,31 @@ describe.skipIf(typeof document === 'undefined')('text walk', () => {
   it('leaves out what has the attribute, when it is given one', () => {
     const root = region('a<b data-skip>x</b>b')
     expect(walkText(root).text).toBe('axb')
-    expect(walkText(root, { ignoreAttribute: 'data-skip' }).text).toBe('ab')
+    expect(walkText(root, { ignoreAttribute: 'data-skip' }).text).toBe(`a${TEXT_BREAK}b`)
+  })
+
+  it.each([
+    { name: 'inert text', html: '<b inert>x</b>', parts: ['a', 'b'] },
+    { name: 'a text area', html: '<textarea>x</textarea>', parts: ['a', 'b'] },
+    { name: 'a line break', html: '<br>', parts: ['a', 'b'] },
+    { name: 'a hidden element', html: '<b hidden>x</b>', parts: ['ab'] },
+    { name: 'a hidden line break', html: '<br hidden>', parts: ['ab'] },
+    { name: 'a hidden inert element', html: '<b hidden inert>x</b>', parts: ['ab'] },
+    { name: 'a script', html: '<script>x</script>', parts: ['ab'] },
+  ])('gives $parts around $name', ({ html, parts }) => {
+    expect(read(`a${html}b`)).toEqual(parts)
+  })
+
+  it.each([
+    { name: 'hidden', attributes: { hidden: '' }, text: '' },
+    { name: 'inert', attributes: { inert: '' }, text: '' },
+    { name: 'ignored', attributes: { 'data-skip': '' }, text: '' },
+    { name: 'not displayed', attributes: { style: 'display:none' }, text: '' },
+    { name: 'folded', attributes: { hidden: 'until-found' }, text: 'a' },
+  ])('reads "$text" of a region that is $name', ({ attributes, text }) => {
+    const root = region('a')
+    for (const [name, value] of Object.entries(attributes)) root.setAttribute(name, value)
+    expect(walkText(root, { ignoreAttribute: 'data-skip' }).text).toBe(text)
   })
 
   it('keeps what a find can open, and aria-hidden text', () => {

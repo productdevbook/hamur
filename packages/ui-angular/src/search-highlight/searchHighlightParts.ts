@@ -1,4 +1,5 @@
 import { ElementRef, computed, inject } from '@angular/core'
+import type { SearchHighlightState } from '@hamur/ui-core'
 import { fieldsetPrimitive } from '@hamur/ui-core/fieldset'
 import { getBoundOptions } from '@hamur/ui-dom/bound-root'
 import {
@@ -8,7 +9,6 @@ import {
 } from '@hamur/ui-dom/search-highlight'
 import { provideMutedField } from '../date-picker/context'
 import { useContent } from '../internals/content'
-import { injectFieldContext } from '../internals/fieldContext'
 import { DEFAULT_FORM_CONTEXT, FORM_CONTEXT } from '../internals/formContext'
 import { injectModel } from '../internals/instanceModel'
 import { useObservedAttribute } from '../internals/labelableHooks'
@@ -16,8 +16,8 @@ import { injectRoot, instanceOf, tokenOf } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { injectSlotElement } from '../internals/slotElement'
 
-/** The Root's controls are its own: they take nothing of a Field, Form or Fieldset around it. */
-export const searchHighlightBoundary = [
+/** The search is no field of a form: it takes nothing of a Field, Form or Fieldset around it. */
+export const searchBoundary = [
   ...provideMutedField(false),
   { provide: FORM_CONTEXT, useValue: DEFAULT_FORM_CONTEXT },
   { provide: tokenOf(fieldsetPrimitive), useValue: null },
@@ -35,14 +35,23 @@ export function injectSearchHighlightRoot(_owner?: object): PartHooks {
 export const appendSearchHighlightStatus = (host: HTMLElement) =>
   host.appendChild(statuses.get(host)!)
 
-export function injectSearchHighlightCount(_owner?: object): PartHooks {
+export function injectSearchHighlightCount(owner: {
+  children(): ((state: SearchHighlightState) => unknown) | undefined
+  state(): SearchHighlightState
+}): PartHooks {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
   const text = injectModel(injectRoot(searchHighlightPrimitive), searchHighlightCountText)
-  let managed: boolean | undefined
+  let hasContent: boolean | undefined
   useContent(
     host,
-    () => text().value,
-    () => (managed ??= host.childNodes.length === 0),
+    () => {
+      const children = owner.children()
+      return children ? children(owner.state()) : text().value
+    },
+    () => {
+      hasContent ??= host.childNodes.length > 0
+      return owner.children() !== undefined || !hasContent
+    },
   )
   return {}
 }
@@ -57,11 +66,10 @@ export function injectSearchHighlightStep(_owner?: object): PartHooks {
 
 export function injectSearchHighlightSearch(): PartHooks {
   const owner = injectRoot(searchHighlightPrimitive)
-  const field = injectFieldContext()
   const query = injectModel(owner, (state) => (state as { query: string }).query)
   const bound = computed(() => {
     query()
     return getBoundOptions(instanceOf(owner), searchHighlightSearch)
   })
-  return { options: () => ({ fieldDisabled: Boolean(field.disabled()), ...bound() }) }
+  return { options: bound }
 }

@@ -1142,7 +1142,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
     'search-highlight': react(
-      'packages/ui-react/src/search-highlight/root/SearchHighlightRoot.tsx',
+      'packages/ui-react/src/search-highlight/search/SearchHighlightSearch.tsx',
       'Boundary',
     ),
     'loading-overlay': react(

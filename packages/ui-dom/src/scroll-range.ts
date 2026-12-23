@@ -1,4 +1,8 @@
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
+import { getTarget } from '@hamur/ui-utils/shadowDom'
+import { EDITABLE_SELECTOR } from './editable-target'
 import { isPageScroller } from './scroll-direction'
 
 /** Scrolling a range of text into view, through every scroll box around it. */
@@ -117,4 +121,24 @@ export function scrollRangeIntoView(range: Range, { insetBlock = 0 }: ScrollRang
       })
     }
   }
+}
+
+const isScrollKey = (event: KeyboardEvent) =>
+  /^Page(Up|Down)$/.test(event.key) ||
+  (/^(ArrowUp|ArrowDown|Home|End| )$/.test(event.key) &&
+    !(getTarget(event) as Element | null)?.closest?.(EDITABLE_SELECTOR))
+
+/**
+ * Calls `fn` when the reader is about to scroll: the wheel, a finger, a press (a scrollbar's too) or
+ * a key. A script's scroll, such as a virtualizer's, does not call it. Returns the stop.
+ */
+export function onReaderScroll(node: Node, fn: () => void) {
+  const win = ownerWindow(node)
+  const options = { capture: true, passive: true }
+  return mergeCleanups(
+    addEventListener(win, 'wheel', fn, options),
+    addEventListener(win, 'touchmove', fn, options),
+    addEventListener(win, 'pointerdown', fn, options),
+    addEventListener(win, 'keydown', (event) => isScrollKey(event) && fn(), options),
+  )
 }

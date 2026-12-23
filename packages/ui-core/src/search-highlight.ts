@@ -161,14 +161,19 @@ export function getSearchHighlightAnnouncement(
     : formatPaginationLabel(announcement, { current, total, context })
 }
 
-/** The match `direction` leads to, `-1` when there is none. */
+/**
+ * The match `direction` leads to, `-1` when there is none. The one after a match that is still
+ * folded (`isFolded`) is the match itself: a step on opens it instead of passing it.
+ */
 export function getSearchHighlightStep(
   index: number,
   count: number,
   direction: 1 | -1,
   loop: boolean,
+  isFolded = false,
 ) {
   if (count === 0) return -1
+  if (isFolded && direction === 1) return index
   if (index < 0) return direction === 1 ? 0 : count - 1
   const next = index + direction
   if (next >= 0 && next < count) return next
