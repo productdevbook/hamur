@@ -17,6 +17,7 @@
     "@hamur/adapter-html": "workspace:*",
     "@hamur/content": "workspace:*",
     "@hamur/fonts": "workspace:*",
+    "@hamur/og-image": "workspace:*",
     "@hamur/seo": "workspace:*",
     "hamur": "workspace:*"
   },

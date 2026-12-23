@@ -83,3 +83,49 @@ export default definePlugin((app) => {
     },
   )
 })
+
+browserDescribe("hamur dev, a Vue data refresh after a template edit", () => {
+  let server: Awaited<ReturnType<typeof dev>>
+  const component = "app/pages/message.vue"
+  beforeAll(async () => {
+    server = await dev("vue", async (root) => {
+      await Bun.write(join(root, file), handler("Original"))
+      await editFile(root, "server/index.ts", (text) => text + '\nexport { message } from "./message.ts"\n')
+      await Bun.write(
+        join(root, component),
+        `<script lang="ts">
+import { read } from "@hamur/adapter-vue"
+import { message } from "#server"
+export const reads = { message: read(message) }
+</script>
+<script setup lang="ts">
+import { useData } from "@hamur/adapter-vue"
+import { ref } from "vue"
+const data = useData(reads)
+const count = ref(0)
+</script>
+<template><main><h1>First {{ data.message.text }}</h1><button @click="count++">Count {{ count }}</button><input id="draft"></main></template>
+`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+
+  browserTest(
+    "the first handler save after a template edit keeps the mounted page",
+    { label: "vue-handler-after-template", origin: () => server.origin, output: () => server?.output() ?? "" },
+    async (page) => {
+      await page.goto("/message")
+      await page.click("Count 0")
+      await page.waitForText("Count 1")
+      await page.evaluate('document.getElementById("draft").value = "unsaved"')
+      await editFileAtomically(server.root, component, (text) => text.replace("First", "Second"))
+      await page.waitForPage("Second Original", "/message")
+      await editFileAtomically(server.root, file, () => handler("Updated"))
+      await page.waitForPage("Second Updated", "/message")
+      expect(await page.text()).toContain("Count 1")
+      expect(await page.evaluate('document.getElementById("draft").value')).toBe("unsaved")
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+})

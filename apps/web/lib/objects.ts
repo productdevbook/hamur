@@ -78,8 +78,10 @@ export type ObjectName = keyof typeof OBJECTS
 
 export const object = (name: ObjectName): string => `<svg viewBox="0 0 64 64" aria-hidden="true">${OBJECTS[name]}</svg>`
 
-export const moduleObject = (name: string): string =>
-  object((`m-${name}` in OBJECTS ? `m-${name}` : "p-page") as ObjectName)
+export const moduleDrawing = (name: string): ObjectName =>
+  (`m-${name}` in OBJECTS ? `m-${name}` : "p-page") as ObjectName
+
+export const moduleObject = (name: string): string => object(moduleDrawing(name))
 
 /** The objects side by side on the floor of a page head. */
 export const stand = (...names: ObjectName[]): string =>

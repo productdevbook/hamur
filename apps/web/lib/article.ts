@@ -4,7 +4,7 @@ import { appFile } from "./app-file.ts"
 import type { CodeFile, LibraryFile } from "./code.ts"
 import { publishedId } from "./heading-id.ts"
 import { menuPages, sideNav } from "./nav.ts"
-import { stand } from "./objects.ts"
+import { moduleDrawing, stand } from "./objects.ts"
 import type { ObjectName } from "./objects.ts"
 import { pageFoot, pageHead, requestLine, toc, tocOf } from "./page.ts"
 import { render } from "./render.ts"
@@ -95,6 +95,12 @@ const OBJECTS: Record<string, ObjectName> = {
   "Guide details": "o-api",
   Project: "o-book",
 }
+
+const groupOf = (path: string): string => menuPages().find((entry) => entry.path === path)?.group.title ?? ""
+
+/** The one drawing that stands for a page. */
+export const drawingOf = ({ path, module }: DocPage): ObjectName =>
+  module ? moduleDrawing(module.name) : (OBJECTS[groupOf(path)] ?? "p-page")
 
 const LIBRARY_LINE = /^(React|Vue|Preact|Svelte|Solid|Angular|Qwik|HTML|html):$/
 const extension = (name: string): string => /\.(\w+)$/.exec(name)?.[1] ?? ""
@@ -239,12 +245,11 @@ export function articlePage(page: DocPage, article: Article, variant: Variant = 
   const { wide = false, className = "", before = "", rail = "", band = "", tools = "" } = variant
   const html = render(largeFirst(variant.nodes ?? article.nodes))
   const contents = toc(tocOf(html), variant.tocTitle)
-  const group = menuPages().find((entry) => entry.path === path)?.group.title ?? ""
   return `${pageHead(path, {
     title: article.title,
     id: article.id,
     lead: variant.lead,
-    object: variant.object ?? stand(OBJECTS[group] ?? "p-page"),
+    object: variant.object ?? stand(OBJECTS[groupOf(path)] ?? "p-page"),
   })}
 ${requestLine(path, { toc: contents !== "", tools })}
 ${band}

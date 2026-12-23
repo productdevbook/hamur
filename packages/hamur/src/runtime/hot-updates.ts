@@ -112,6 +112,8 @@ export function skipUnchangedModules(bundle: Promise<string>): { stop(): void } 
       const tokens = shape(module)
       const before = tokens && had(id, tokens)
       if (tokens && before && sameCode(tokens, before)) continue
+      // A deleted page belongs to the old route table. Its replacement arrives with the document.
+      if (tokens?.includes("\0__hamurRemovedPage")) continue
       // A new reads declaration belongs to the next route tree. The runner reloads the document
       // when it publishes that tree. Never run this component against the old payload in between.
       const reads = tokens?.find(

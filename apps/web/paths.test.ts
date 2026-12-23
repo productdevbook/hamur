@@ -72,6 +72,36 @@ test("every page has one canonical link and one of og:title, og:description, og:
 
 const isErrorCode = (path: string) => /^\/errors\/[^/]+$/.test(path)
 
+const SHARED_PICTURE = `${origin}/opengraph-image.png`
+
+const metaOf = (html: string, name: string): string[] =>
+  [...html.matchAll(new RegExp(`<meta\\b[^>]*\\b(?:property|name)="${name}"[^>]*>`, "g"))].map(
+    (match) => /\bcontent="([^"]*)"/.exec(match[0])![1]!,
+  )
+
+test("each page has one set of picture tags: its own picture in the build, or the shared one for the home page and the error codes", async () => {
+  const own: string[] = []
+  for (const path of paths) {
+    const html = await output(pageFile(path))
+    const at = `${path}: `
+    const names = ["og:image", "og:image:width", "og:image:height", "og:image:type", "og:image:alt", "twitter:image"]
+    for (const name of names) expect(`${at}${name} ${metaOf(html, name).length}`).toBe(`${at}${name} 1`)
+    expect(at + metaOf(html, "twitter:card").join()).toBe(`${at}summary_large_image`)
+    const [url] = metaOf(html, "og:image") as [string]
+    expect(at + metaOf(html, "twitter:image")[0]).toBe(at + url)
+    expect(await Bun.file(join(docsSite, ".output/public", new URL(url).pathname)).exists()).toBe(true)
+    if (path === "/" || isErrorCode(path)) expect(at + url).toBe(at + SHARED_PICTURE)
+    else {
+      expect(at + url).toMatch(/: https:\/\/server\.hamur\.dev\/_hamur\/og\/[0-9a-f]{16}\.png$/)
+      const title = metaOf(html, "og:title")[0]!
+      expect(at + metaOf(html, "og:image:alt")[0]).toBe(`${at}${title}, on Hamur`)
+      own.push(url)
+    }
+  }
+  expect(own.length).toBeGreaterThan(0)
+  expect(new Set(own).size).toBe(own.length)
+}, 600_000)
+
 async function listedPaths(): Promise<string[]> {
   return [...(await output("llms.txt")).matchAll(/^- \[.*\]\(https:\/\/server\.hamur\.dev(\/[^)]*)\)/gm)].map(
     (match) => match[1]!,
