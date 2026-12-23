@@ -91,6 +91,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { RollingNumber } from '../../src/rolling-number'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -1953,6 +1954,19 @@ export const compositions: Record<string, Composition> = {
         <LoadingOverlay.Content>Saved addresses</LoadingOverlay.Content>
         <LoadingOverlay.Overlay>Saving</LoadingOverlay.Overlay>
       </LoadingOverlay.Root>
+    ),
+  },
+  RollingNumber: {
+    covers: ['rolling-number'],
+    render: () => (
+      <p>
+        <RollingNumber
+          value={1234.5}
+          locale="en-US"
+          format={{ style: 'currency', currency: 'USD' }}
+          announce
+        />
+      </p>
     ),
   },
   LiveAnnouncer: {

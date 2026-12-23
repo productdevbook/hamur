@@ -519,6 +519,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "The Tabs reader: Angular's Indicator writes its `--active-tab-*` variables on the server (effects run there); the others write them in the client",
     },
   ],
+  'rolling-number': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom drops the vendor `-webkit-user-select` there, where the other frameworks keep the string the primitive gives",
+    },
+  ],
   'number-field': [
     {
       framework: 'angular',
@@ -2703,6 +2711,11 @@ export const residues: Record<string, Residue> = {
   'link-card': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
+  // The parts the Root renders (`rollingNumberTree`): a currency, so a text stands before the run.
+  'rolling-number': {
+    fixed: { locale: 'en-US', format: { style: 'currency', currency: 'USD' } },
+    modes: [{ prop: 'value', values: [1234.5, -5] }],
+  },
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],

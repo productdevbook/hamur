@@ -1109,6 +1109,20 @@ is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingO
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
 
+## Rolling Number
+
+`rolling-number.ts` holds the decisions of Rolling Number, a component upstream does not have:
+`ROLLING_NUMBER_DEFAULTS`, the places of a value (`getRollingNumberView`: the parts of
+`formatToParts`, with the digit run apart from what is before and after it, an integer digit keyed by
+its distance from the decimal separator, a group separator by the digits after it, a fraction digit by
+its distance on the other side), the direction (`getRollingNumberDirection`) and the steps of a roll:
+`rollRollingNumber` puts the new glyph beside the old one in each digit that differs, two at most, and
+keeps the digits that are no longer there, and the separators among them, on their way out;
+`startRollingNumber` takes the starting style away a frame later; `finishRollingNumberDigit` drops a
+digit's old glyph once it has left. A text that holds bidi controls or right-to-left letters is
+`plain`: one text, with no digits and no movement, since its order is worked out over the whole string.
+`test/rolling-number.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

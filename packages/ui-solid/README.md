@@ -513,3 +513,45 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Rolling Number
+
+`import { RollingNumber } from '@hamur/ui-solid/rolling-number'`: one part, a `<span>`; `render` gives
+another element. It takes no children.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `animated={false}` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+}
+```

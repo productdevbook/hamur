@@ -100,6 +100,10 @@ cases run in the browsers only.
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,
 click and read the hidden input) and its cases in `src/phone-input/PhoneInput.test.tsx`.
+`rolling-number` has its fixture in `src/rolling-number/fixtures.tsx` (a Root in a wrapper, readers of its
+slots and glyphs, a log of an element's texts and an animation the test ends) and its cases in
+`src/rolling-number/RollingNumber.test.tsx`; the transition, baseline, order, box and copy cases run in the
+browsers only.
 `treegrid` has its fixture in `src/treegrid/fixtures.tsx` (a file tree with a parent whose children
 are not loaded, a Name column whose RowHeader holds the RowToggle and an optional RowCheckbox, a
 Size column, an optional Actions column with two buttons, and a virtualized grid of a hundred files

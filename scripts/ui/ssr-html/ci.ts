@@ -27,6 +27,7 @@ export const components = [
   'link-card',
   'live-announcer',
   'loading-overlay',
+  'rolling-number',
   'marquee',
   'masked-input',
   'media-player',

@@ -385,6 +385,7 @@ const UNSHOWN: Record<string, string[]> = {
 /** Props a tree needs beyond its defaults (a value to draw). */
 const PROPS: Record<string, Record<string, unknown>> = {
   'qr-code': { value: 'https://base-ui.com' },
+  'rolling-number': { value: 1234 },
   'meter-group': { value: [30, 20] },
   // The tree without its Portal, which `UNSHOWN` lists; the builder's default is the Portal path.
   toast: { inPlace: true },

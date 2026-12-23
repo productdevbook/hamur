@@ -2054,6 +2054,33 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'rolling-number',
+    label: 'Rolling Number',
+    group: 'Display',
+    blurb: 'A formatted number whose digits move when the value changes.',
+    more: 'Only the places that differ move; screen readers get the newest value as text.',
+    parts: ['RollingNumber'],
+    keys: [['—', 'Nothing to press']],
+  },
+  {
+    id: 'rolling-number-format',
+    label: 'Rolling Number Format',
+    group: 'Display',
+    blurb: 'A compact count, euros, a percentage and Indian digit grouping.',
+    more: 'locale and format decide the places; only the digits roll.',
+    parts: ['RollingNumber'],
+    keys: [['Enter Space', 'Shows the next week']],
+  },
+  {
+    id: 'rolling-number-live',
+    label: 'Rolling Number Live',
+    group: 'Display',
+    blurb: 'A price that updates by itself, with a button that pauses it.',
+    more: 'data-direction says which way it goes, to move and colour it.',
+    parts: ['RollingNumber'],
+    keys: [['Enter Space', 'Starts or pauses the updates']],
+  },
+  {
     id: 'meter',
     label: 'Meter',
     group: 'Feedback',
@@ -6697,6 +6724,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'rolling-number',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6734,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

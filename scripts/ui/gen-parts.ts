@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'rolling-number',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'rolling-number',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -716,6 +718,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
  * binds: the HTML parser moves a custom element out of a `<table>`.
  */
 const WEB_NATIVE: Record<string, readonly string[]> = {
+  'rolling-number': ['value', 'display', 'number', 'text', 'digit', 'glyph', 'status'],
   virtualizer: ['padding'],
   'data-table': [
     'caption',
@@ -971,6 +974,16 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     },
     exports: [
       "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
+    ],
+  },
+  'rolling-number': {
+    typedRef: true,
+    skip: ['value', 'display', 'number', 'text', 'digit', 'glyph', 'status'],
+    content: {
+      root: { from: '../RollingNumberRootContent.svelte', name: 'RollingNumberRootContent' },
+    },
+    exports: [
+      "export type { RollingNumberProps, RollingNumberState, RollingNumberDirection, RollingNumberTrend } from '../types'",
     ],
   },
   'skip-nav-link': {
@@ -10085,6 +10098,7 @@ const SHARED_MODULES: Record<
   combobox: { module: 'combobox-primitive' },
   calendar: { module: 'calendar-primitive' },
   scheduler: { module: 'scheduler-primitive' },
+  'rolling-number': { module: 'rolling-number', frameworks: ['svelte', 'web'] },
   treegrid: { module: 'treegrid-primitive', frameworks: ['svelte', 'angular', 'web'] },
   'transfer-list': { module: 'transfer-list-primitive' },
   'transfer-list-list': {

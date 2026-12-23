@@ -9449,6 +9449,9 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+  ])
+}
+
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
@@ -9504,6 +9507,9 @@ export function logCover() {
     ...[110, 80, 120, 66].flatMap((length, k) => [bar(x0 + 10, 20 + 14 * k, length, 4)]),
     rect(x0 + 38, 70, 64, 15, 7.5, 'part tintp'),
     bar(x0 + 54, 77.5, 32, 3.5, 'bar dk'),
+  ])
+}
+
 // ════ Link Card ══════════════════════════════════════════════════════════════════════════════
 // Root a card whose whole surface follows the Link in its title; the text stays selectable and
 // the button in its footer is its own target
@@ -9597,5 +9603,70 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+// ════ Rolling Number ═════════════════════════════════════════════════════════════════════════
+// Root one line: a currency sign, then digit boxes of the run; the last box is rolling, its old
+// glyph leaving upwards and the new one entering from below
+export function rollingNumberDrawing() {
+  const x0 = 100,
+    w = 46,
+    gap = 6,
+    top = 120,
+    h = 76,
+    x = (k) => x0 + k * (w + gap),
+    mid = top + h / 2,
+    glyph = (cx, cy, t, cls = 'glyph') =>
+      `<text class="${cls}" x="${f(cx)}" y="${f(cy + 11)}" style="font-size:32px">${t}</text>`
+  return frame({
+    name: 'Rolling Number',
+    total: 7,
+    scale: 1,
+    parts: [
+      ['Root', 'span · data-changing'],
+      ['Value', 'the text · hidden'],
+      ['Display', 'aria-hidden · ltr'],
+      ['Number', 'bdi · digit run'],
+      ['Digit', 'clips its glyphs'],
+      ['Glyph', 'data-ending-style'],
+      ['Status', 'only with announce'],
+    ],
+    body: [
+      rect(x0 - 12, 56, x(5) - x0 + 18, 28, 4, 'thin dashed'),
+      text(x0, 74, '$1,285', 'dim start'),
+      rect(x0 - 12, top - 14, x(5) - x0 + 18, h + 28, 6, 'part'),
+      rect(x(1) - 3, top - 6, x(5) - x(1), h + 12, 4, 'thin dashed'),
+      glyph(x(0) + w / 2, mid, '$'),
+      ...[1, 2, 3].map((k) => rect(x(k), top, w, h, 4, 'ink')),
+      ...['1', '2', '8'].map((t, k) => glyph(x(k + 1) + w / 2, mid, t)),
+      rect(x(4), top, w, h, 4, 'part tintp'),
+      glyph(x(4) + w / 2, top + 20, '4'),
+      glyph(x(4) + w / 2, top + h - 20, '5'),
+      rect(x0 - 12, 232, x(5) - x0 + 18, 28, 4, 'thin dashed'),
+      text(x0, 250, 'role="status"', 'dim start'),
+    ],
+    bals: [
+      [1, x(5) + 6, top - 8, 46],
+      [2, x(5) + 6, 70],
+      [3, x(5) + 6, top + 8, 106],
+      [4, x(5) - 3, top + h + 6, 196],
+      [5, x(4) + w, mid - 10, 136],
+      [6, x(4) + w / 2 + 9, top + h - 20, 166],
+      [7, x(5) + 6, 246],
+    ],
+  })
+}
+export function rollingNumberCover() {
+  const box = (k) => 68 + k * 38
+  return cover('Rolling Number', [
+    ...[0, 1, 2].map((k) => rect(box(k), 22, 32, 56, 4, 'part')),
+    rect(box(3), 22, 32, 56, 4, 'part tintp'),
+    ...['1', '2', '8'].map(
+      (t, k) =>
+        `<text class="glyph" x="${box(k) + 16}" y="59" style="font-size:26px">${t}</text>`,
+    ),
+    `<text class="glyph" x="${box(3) + 16}" y="42" style="font-size:22px">4</text>`,
+    `<text class="glyph" x="${box(3) + 16}" y="74" style="font-size:22px">5</text>`,
   ])
 }

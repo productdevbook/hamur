@@ -1515,6 +1515,23 @@
       "issues": []
     },
     {
+      "id": "rolling-number",
+      "component": "RollingNumber",
+      "parts": 1,
+      "props": 10,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "scheduler",
       "component": "Scheduler",
       "parts": 22,

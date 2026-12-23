@@ -31,7 +31,7 @@
  *     [--browser chromium|webkit|all]
  */
 import { withTypescript6 } from './lib/sources'
-import { chromium, type Page } from '@playwright/test'
+import { chromium, type Locator, type Page } from '@playwright/test'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -482,6 +482,9 @@ const components = [
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
+  'RollingNumber',
+  'RollingNumberFormat',
+  'RollingNumberLive',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -3964,6 +3967,22 @@ const loadingOverlayOf = (page: Page) => {
     note: page.locator('.host .loading-overlay-note').last(),
   }
 }
+const rollingNumberIs = (page: Page, root: Locator, text: string) =>
+  until(
+    page,
+    () =>
+      root.evaluate((el) =>
+        el.hasAttribute('data-changing')
+          ? 'moving'
+          : [
+              el.querySelector('[data-slot=rolling-number-value]')?.textContent,
+              el.querySelector('[data-slot=rolling-number-display]')?.textContent?.replace(/\s/g, ''),
+            ].join('|'),
+      ),
+    `${text}|${text}`,
+    (got) => `the rolling number reads ${got}`,
+  )
+
 const headerOf = (page: Page) => ({
   frame: page.locator('.host .header-frame'),
   rows: page.locator('.host .header-row'),
@@ -17333,6 +17352,38 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await scrollFrame(frame, 150)
     await attributeIs(rows.nth(1), 'data-hidden', null, 'a scroll up')
     return 'in a view taller than the media query the header hides and returns'
+  },
+  async RollingNumber(page) {
+    const total = page.locator('.host .rolling-number-large')
+    await rollingNumberIs(page, total, '$50.00')
+    await page.locator('.host').getByRole('button', { name: 'Add a seat' }).click()
+    await rollingNumberIs(page, total, '$62.50')
+    await until(
+      page,
+      () => total.locator('[role=status]').textContent(),
+      '$62.50',
+      (got) => `the status says ${got}`,
+    )
+    return 'a seat more rolls the total, which is then announced'
+  },
+  async RollingNumberFormat(page) {
+    const numbers = page.locator('.host .rolling-number')
+    await rollingNumberIs(page, numbers.first(), '12.8K')
+    await page.locator('.host').getByRole('button', { name: 'Next week' }).click()
+    await rollingNumberIs(page, numbers.first(), '13.2K')
+    await rollingNumberIs(page, numbers.nth(3), '13,00,002')
+    return 'compact and Indian grouping roll to the next values'
+  },
+  async RollingNumberLive(page) {
+    const quote = page.locator('.host .rolling-number')
+    const host = page.locator('.host')
+    await rollingNumberIs(page, quote, '$184.20')
+    await host.getByRole('button', { name: 'Start updates' }).click()
+    await rollingNumberIs(page, quote, '$184.95')
+    await host.getByRole('button', { name: 'Pause updates' }).click()
+    await page.waitForTimeout(2000)
+    await rollingNumberIs(page, quote, '$184.95')
+    return 'updates start, move the digits and stop when paused'
   },
   async LoadingOverlay(page) {
     const { root, content, overlay, status, note } = loadingOverlayOf(page)

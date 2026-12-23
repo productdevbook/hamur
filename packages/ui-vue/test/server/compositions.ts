@@ -99,6 +99,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { RollingNumber } from '../../src/rolling-number'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -1564,6 +1565,18 @@ export const compositions: Composition[] = [
         h(Header.Row, { scrollPolicy: 'static' }, () => 'Free shipping'),
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
+      ]),
+  },
+  {
+    name: 'RollingNumber',
+    render: () =>
+      h('p', null, [
+        h(RollingNumber, {
+          value: 1234.5,
+          locale: 'en-US',
+          format: { style: 'currency', currency: 'USD' },
+          announce: true,
+        }),
       ]),
   },
   {

@@ -90,6 +90,7 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { RollingNumber } from '../../src/rolling-number'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
@@ -2386,6 +2387,10 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurLoadingOverlayOverlay>Saving</div>
     </div>
     <p>after</p>`,
+  ),
+  'rolling-number': root(
+    [RollingNumber],
+    `<p><span hamurRollingNumber [value]="1234.5" locale="en-US" announce></span></p>`,
   ),
   'sortable-list': root(
     [SortableList],

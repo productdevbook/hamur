@@ -1099,6 +1099,24 @@ hydrating: the overlay is then rendered shown, with no enter and no minimum time
 `tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link and Loading Overlay use
 it. `test/temporary-focus.test.ts` covers it.
 
+## Rolling Number
+
+`rolling-number` exports `rollingNumberPrimitive` (one public part, the Root, which renders the slots
+`value`, `display`, `number`, `text`, `digit`, `glyph` and `status`), `rollingNumberTags`,
+`rollingNumberDocs`, `rollingNumberTree`, `getRollingNumberText` (the text of `value`, always the newest)
+and `getRollingNumberDisplay` (the places to render in `display`: `before`, `number` inside the `number`
+slot, `after`). A renderer keys a place by its `key` within its list and a glyph by its `id`, and passes
+`place` to a `text` or a `digit` and `glyph` to a `glyph`. The roll follows from the Root's commit
+(`watchProps`), so a renderer calls nothing. A digit's old glyph goes when the animations of the digit
+have finished, or at once when there are none. The first render, another locale or format, reduced
+motion, `animated={false}`, a hidden page and an element without a box swap the glyphs with no second
+one. `display` is `dir="ltr"` and each `text` is isolated, or a separator next to a digit's box would
+take another order; a `plain` text has the direction of the page. A digit is an inline block, not a
+grid: Chrome puts a line break into a copy after a grid. With `announce` the status region gets the last
+value of a burst after `announceDelay` and is emptied 7 seconds later.
+`test/primitive/rolling-number.test.ts` and, in a browser, `test/rolling-number-browser.test.ts`
+(`VITEST_ENV=all-browsers`) cover it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and
