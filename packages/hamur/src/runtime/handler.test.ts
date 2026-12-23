@@ -6682,7 +6682,7 @@ describe("kept imports", () => {
     expect(on.imports()).toBe(1)
   })
 
-  test("app plugin imports are kept only in production and setup always sees the new app", async () => {
+  test("app plugin imports retry after failure and only production reuses the module across fresh apps", async () => {
     for (const production of [false, true]) {
       keepImports(production)
       let imports = 0
@@ -6696,18 +6696,18 @@ describe("kept imports", () => {
           {
             name: "service",
             load: async () => {
-              imports++
+              if (++imports === 1) throw new Error("plugin chunk failed")
               return { default: (app: AppContext) => void apps.push(app) }
             },
           },
         ],
       })
-      for (let i = 0; i < 2; i++) {
+      for (const status of [500, 200, 200]) {
         const response = await handler.fetch(new Request("http://localhost/"))
-        expect(response.status).toBe(200)
+        expect(response.status).toBe(status)
         await response.text()
       }
-      expect(imports).toBe(production ? 1 : 2)
+      expect(imports).toBe(production ? 2 : 3)
       expect(apps).toHaveLength(2)
       expect(apps[0]).not.toBe(apps[1])
     }
