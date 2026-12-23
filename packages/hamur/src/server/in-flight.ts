@@ -127,13 +127,16 @@ export function once<T>(start: () => Promise<T>): () => Promise<T> {
   return () => {
     if (done) return Promise.resolve(done.value)
     if (perRequest) return lock("", async () => (done ??= { value: await start() }).value)
-    return (shared ??= start().then(
-      (value) => (done = { value }).value,
-      (error: unknown) => {
-        shared = undefined
-        throw error
-      },
-    ))
+    // Publish the shared promise before start runs. A plugin can subscribe to readiness during its own setup.
+    return (shared ??= Promise.resolve()
+      .then(start)
+      .then(
+        (value) => (done = { value }).value,
+        (error: unknown) => {
+          shared = undefined
+          throw error
+        },
+      ))
   }
 }
 
