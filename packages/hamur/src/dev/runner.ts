@@ -293,6 +293,7 @@ export async function runDev(
   )
   const routeTable = routeTableFile(hamur.options)
   const documentDirs = layered.map((dirs) => join(dirs.srcDir, "documents"))
+  const middlewareDirs = layered.map((dirs) => join(dirs.srcDir, "middleware"))
   const structure = new FileSet([
     ...layered.flatMap((dirs) => [
       ...pagesDirs(hamur.options, dirs.srcDir),
@@ -1342,6 +1343,13 @@ export async function runDev(
       operations ||
       namesChanged ||
       restyled ||
+      // Component HMR does not run route middleware again for the open page.
+      server.some(
+        (file) =>
+          middlewareDirs.some((dir) => isInside(file, dir)) ||
+          hamur.middleware.some((entry) => entry.path === file) ||
+          middlewareFiles(hamur).includes(file),
+      ) ||
       files.some((file) => reloadConfigFiles.has(file) || serverPageFiles(hamur).has(file))
     ) {
       await virtual.reload()
