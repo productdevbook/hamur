@@ -1,3 +1,4 @@
+import { createLock } from "./lock.ts"
 import { DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E5537 } from "../diagnostics/HAMUR_E5537.ts"
 import { withSpan } from "hamur/server"
@@ -91,18 +92,6 @@ const answered = <T>(work: Promise<T>, refused: Refused | undefined): Promise<T>
     : work
 
 const SYSTEM: Record<Dialect, string> = { sqlite: "sqlite", postgres: "postgresql", mysql: "mysql" }
-
-function createLock(): <T>(fn: () => Promise<T>) => Promise<T> {
-  let tail: Promise<unknown> = Promise.resolve()
-  return (fn) => {
-    const result = tail.then(fn)
-    tail = result.then(
-      () => {},
-      () => {},
-    )
-    return result
-  }
-}
 
 class SqlQuery<R> implements Query<R> {
   readonly text: string
