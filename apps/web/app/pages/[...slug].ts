@@ -1,5 +1,4 @@
 import { useHead } from "@hamur/adapter-html"
-import type { PageScript } from "@hamur/adapter-html"
 import { useContentPage } from "@hamur/content/html"
 import { articlePage, readArticle } from "../../lib/article.ts"
 import type { Article, DocPage, Variant } from "../../lib/article.ts"
@@ -41,7 +40,7 @@ function kindOf({ path, module, error }: DocPage): Kind {
 }
 
 /** The script of a page, by what its HTML has. */
-const SCRIPTS: [mark: string, script: PageScript][] = [
+const SCRIPTS: [mark: string, script: typeof seek][] = [
   ['role="tablist"', libraryTabs],
   ["data-seek=", seek],
   ["data-error-search", errorList],

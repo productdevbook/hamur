@@ -6,7 +6,7 @@ const KEYWORDS =
 
 const SCRIPT = new RegExp(
   [
-    String.raw`(?<c>//.*$|/\*[^]*?\*/)`,
+    String.raw`(?<c>(?<!:)//.*$|/\*[^]*?\*/)`,
     String.raw`(?<s>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`[^`\\n]*`)",
     String.raw`(?<t></?[A-Za-z][\w.:-]*|/?>)`,
     String.raw`(?<k>\b(?:${KEYWORDS})\b)`,

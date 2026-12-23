@@ -80,7 +80,7 @@ export default defineConfig(() => ({
     home,
     public: { docsMissingPages, docsVersion, ...(older && { docsOlderMajor: older }) },
   },
-  routeRules: { "/roadmap": { redirect: { to: "/changelog", status: 308 } } },
+  ...(!older && { routeRules: { "/roadmap": { redirect: { to: "/changelog", status: 308 } } } }),
   hooks: {
     // @hamur/seo adds these two only on the preset named static.
     "prerender:routes": (routes) => {
