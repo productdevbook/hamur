@@ -1,5 +1,4 @@
 import { DiagnosticError, diagnostic, type DiagnosticCode } from "../shared/diagnostics/index.ts"
-import { watch, type FSWatcher } from "node:fs"
 import { rm, stat } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 import { loadedFromDotenv } from "../config/dotenv.ts"
@@ -230,32 +229,6 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
     return undefined
   }
 
-  let saves = 0
-  const watchers = new Map<string, FSWatcher>()
-  let watching = false
-  const watchRestartFiles = () => {
-    watching = true
-    const dirs = plan?.restartOn ?? {}
-    for (const dir of Object.keys(dirs)) {
-      if (watchers.has(dir)) continue
-      try {
-        watchers.set(
-          dir,
-          watch(dir, (_event, name) => {
-            if (!name || !plan?.restartOn[dir]?.includes(String(name))) return
-            saves++
-            wake?.()
-          }),
-        )
-      } catch {}
-    }
-    for (const [dir, watcher] of watchers) {
-      if (Object.hasOwn(dirs, dir)) continue
-      watcher.close()
-      watchers.delete(dir)
-    }
-  }
-
   const supervise = async (): Promise<number> => {
     // Bun never overrides a set variable, so the runner, which starts in rootDir, reads rootDir's dotenv files fresh only without these.
     const env: Record<string, string | undefined> = { ...process.env }
@@ -318,7 +291,6 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
           plan = answer
           files = answer.files
           if (answer.logLevel !== undefined) setBuildLogLevel(answer.logLevel)
-          if (watching) watchRestartFiles()
           const first = lock === undefined
           const other = await holdLock(answer.buildDir)
           if (other !== undefined) {
@@ -356,51 +328,56 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
       }
     }
 
-    try {
-      let restarted = false
-      let retries = 0
-      while (true) {
-        failure = undefined
-        if (
-          restarted &&
-          options.clearScreen &&
-          (options.format ?? "text") === "text" &&
-          runnerReader(options) === "terminal"
-        )
-          process.stdout.write(CLEAR_TERMINAL)
-        let code: number
-        try {
-          code = await start()
-        } catch (error) {
-          if (!restarted || url === undefined) throw error
-          buildLogger("hamur").error(`${error instanceof Error ? error.message : error}`)
-          code = 1
-        }
-        if (stopping) return 0
-        if (code === RESTART_EXIT_CODE) {
-          restarted = true
-          retries = 0
-          watchRestartFiles()
-          continue
-        }
-        if (!restarted || code === 0) return code
-        // A session that never served has no page to fix it from: its failed start ends it, as the first start's does.
-        if (url === undefined) return code
+    let restarted = false
+    let retries = 0
+    while (true) {
+      failure = undefined
+      if (
+        restarted &&
+        options.clearScreen &&
+        (options.format ?? "text") === "text" &&
+        runnerReader(options) === "terminal"
+      )
+        process.stdout.write(CLEAR_TERMINAL)
+      let code: number
+      try {
+        code = await start()
+      } catch (error) {
+        if (!restarted || url === undefined) throw error
+        buildLogger("hamur").error(`${error instanceof Error ? error.message : error}`)
+        code = 1
+      }
+      if (stopping) return 0
+      if (code === RESTART_EXIT_CODE) {
+        restarted = true
+        retries = 0
+        continue
+      }
+      if (!restarted || code === 0) return code
+      // A session that never served has no page to fix it from: its failed start ends it, as the first start's does.
+      if (url === undefined) return code
+      const { watchFileList } = await import("./watch.ts")
+      const saved = Promise.withResolvers<void>()
+      wake = saved.resolve
+      const restarts = watchFileList(() => saved.resolve())
+      try {
         // Watching starts before the message: whoever reads it may save at once, and a save made before the watch exists is lost.
-        watchRestartFiles()
+        restarts.update(
+          Object.entries(plan?.restartOn ?? {}).flatMap(([dir, names]) => names.map((name) => join(dir, name))),
+        )
         buildLogger("hamur").error(
           `The dev server stopped (exit ${code}); fix the error and save hamur.config.*, bunfig.toml, .env or app/env.ts to restart`,
         )
         // A save made while the runner was starting (it crashed on the half-written file) must not be lost.
-        const seen = saves
         const missed = (await changedSince(files)).length > 0
         if (missed && ++retries < MAX_RETRIES) continue
         retries = 0
-        if (saves === seen && !stopping) await new Promise<void>((done) => (wake = () => ((wake = undefined), done())))
-        if (stopping) return 0
+        if (!stopping) await saved.promise
+      } finally {
+        wake = undefined
+        restarts.close()
       }
-    } finally {
-      for (const watcher of watchers.values()) watcher.close()
+      if (stopping) return 0
     }
   }
 
