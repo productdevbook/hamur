@@ -2,6 +2,8 @@
 
 A collection is a list of entries with the same fields: pages, posts, events. You declare it in `content.config.ts`, and its `store` says where the entries live. One app can use all three kinds side by side:
 
+In the CMS starter keep its `pages` and `posts` collections. Add `changelog` and `docs` from this example alongside them. The starter’s pages depend on the original fields.
+
 @include samples/cms/stores/content.config.ts
 
 | Kind     | Config                   | Written by                          | Choose it for                                |
