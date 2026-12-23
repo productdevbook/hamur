@@ -973,6 +973,18 @@ describe("cache tags", () => {
     useStorage("cache").getItem(`tags:${await sha256(tag)}${stale ? ":stale" : ""}`)
   const text = async (handler: ReturnType<typeof cachedHandler>, e: HamurEvent) => (await runHandler(handler, e)).text()
 
+  test("overlapping invalidations in opposite orders advance each shared counter twice", async () => {
+    const tags = ["shared:one", "shared:two"]
+    const read = defineCachedFunction(async () => 1, { base: freshBase(), maxAge: 60, tags })
+    await read()
+    for (const mode of ["expire", "stale"] as const) {
+      const versions = () => Promise.all(tags.map((tag) => counter(tag, mode === "stale")))
+      const before = await versions()
+      await Promise.all([revalidateTag(tags, { mode }), revalidateTag([...tags].reverse(), { mode })])
+      expect(await versions()).toEqual(before.map((value) => Number(value) + 2))
+    }
+  })
+
   test("cache hits and invalidations reuse tag keys but always read current counters", async () => {
     const tags = ["memo:posts", "memo:post:42"]
     let runs = 0

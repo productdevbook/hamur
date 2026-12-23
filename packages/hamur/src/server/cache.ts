@@ -1,3 +1,4 @@
+import { answerSent } from "./after.ts"
 import {
   HAMUR_E2385,
   HAMUR_E2386,
@@ -597,25 +598,29 @@ function createCounter(key: string): Promise<number> {
 }
 
 /** `versions` of `tag` with each counter read as absent created. */
-const withCounters = (tag: string, versions: TagVersions): Promise<TagVersions> =>
-  Promise.all(
-    versions.map(async (version, i) => (version !== ABSENT ? version : createCounter(await counterKey(tag, i === 1)))),
-  ) as Promise<TagVersions>
+async function withCounters(tag: string, versions: TagVersions): Promise<TagVersions> {
+  if (!versions.includes(ABSENT)) return versions
+  const made: TagVersions = [...versions]
+  for (const i of [0, 1] as const) {
+    if (made[i] === ABSENT) made[i] = await createCounter(await counterKey(tag, i === 1))
+  }
+  return made
+}
 
 async function createCounters(fill: CacheFill): Promise<void> {
-  await Promise.all(
-    [...fill.tags].map(async ([tag, versions]) => {
-      if (!versions?.includes(ABSENT)) return
-      const made = await withCounters(tag, versions)
-      if (fill.tags.get(tag) === versions) fill.tags.set(tag, made)
-    }),
-  )
+  // Recheck each missing counter immediately before creating it, in tag order even when some keys are warm.
+  for (const [tag, versions] of [...fill.tags]) {
+    if (!versions?.includes(ABSENT)) continue
+    const made = await withCounters(tag, versions)
+    if (fill.tags.get(tag) === versions) fill.tags.set(tag, made)
+  }
 }
 
 /** Reads the versions of `tags` for the fill now, creating a counter read as absent, so a revalidation after this read reaches the entry. */
 async function readTags(fill: CacheFill, tags: string[]): Promise<void> {
   const read = await tagVersions(tags)
-  const made = await Promise.all(tags.map((tag, i) => withCounters(tag, read[i]!)))
+  const made: TagVersions[] = []
+  for (const [i, tag] of tags.entries()) made.push(await withCounters(tag, read[i]!))
   tags.forEach((tag, i) => {
     const current = fill.tags.get(tag)
     fill.tags.set(tag, current ? merge(current, made[i]!) : made[i])
@@ -1610,22 +1615,13 @@ export function createCache<T>(
     const { maxResolveTime } = s
     const deadline = maxResolveTime === undefined ? undefined : new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    const expired =
-      deadline &&
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          const error = createError({ status: 504, message: `Cache fill timed out after ${maxResolveTime! / 1000}s` })
-          deadline.abort(error)
-          reject(error)
-        }, maxResolveTime)
-      })
     /** Whether the request that runs the fill left the caches since: the fill then neither writes nor removes the entry. */
     const skipped = () => {
       if (!skipsCaches(event)) return false
       fill.skipped = true
       return true
     }
-    const work = (async (): Promise<Answered<T> | typeof SKIPPED> => {
+    const work = async (): Promise<Answered<T> | typeof SKIPPED> => {
       const versioned = (): Promise<boolean> =>
         settle(fill).then(
           () => true,
@@ -1735,8 +1731,23 @@ export function createCache<T>(
         ...(fill.noStore ? { noStore: true as const } : {}),
         ...(fill.life ? { life: fill.life } : {}),
       }
-    })()
-    run.call = (expired ? Promise.race([work, expired]) : work)
+    }
+    const launch = () => {
+      const expired =
+        deadline &&
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            const error = createError({ status: 504, message: `Cache fill timed out after ${maxResolveTime! / 1000}s` })
+            deadline.abort(error)
+            reject(error)
+          }, maxResolveTime)
+        })
+      const result = work()
+      return expired ? Promise.race([result, expired]) : result
+    }
+    // Reserve the flight now, but start neither the render nor its timeout before handing off the stale answer.
+    const sent = !waited && kind === "handlers" && event && answerSent(event)
+    run.call = (sent ? sent.then(launch) : launch())
       .then(
         (answered) => {
           retryAt.delete(flight)

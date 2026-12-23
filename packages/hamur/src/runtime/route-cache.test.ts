@@ -89,6 +89,48 @@ function setup(
   return { get, calls }
 }
 
+test("a blocking stale page refresh waits for the response, even with warm tag keys", async () => {
+  mountStorage("cache", memoryDriver())
+  const order: string[] = []
+  const waits: Promise<unknown>[] = []
+  let renders = 0
+  const handler = createAppHandler({
+    routes,
+    adapter: {
+      render: async () => {
+        if (++renders > 1) {
+          order.push("render")
+          Bun.sleepSync(15)
+        }
+        return { body: `<p>render ${renders}</p>` }
+      },
+    },
+    rootId: "r",
+    routeRules: { "/about": { swr: 1 } },
+  })
+  const get = () =>
+    handler.fetch(new Request("http://localhost/about", { headers: { accept: "text/html" } }), {
+      waitUntil: (promise) => void waits.push(promise),
+    })
+  try {
+    expect(await (await get()).text()).toContain("render 1")
+    await Promise.all(waits)
+    setSystemTime(new Date(Date.now() + 5000))
+    handler.hooks.hook("beforeResponse", async () => {
+      await Bun.sleep(5)
+      order.push("before")
+    })
+    handler.hooks.hook("afterResponse", () => void order.push("after"))
+    expect(await (await get()).text()).toContain("render 1")
+    order.push("received")
+    await Promise.all(waits)
+    expect(order).toEqual(["before", "after", "received", "render"])
+    expect(await (await get()).text()).toContain("render 2")
+  } finally {
+    setSystemTime()
+  }
+})
+
 test("a GET server route under swr runs once; a cookie and cache: false run each time", async () => {
   const { get, calls } = setup({ "/api/count": { swr: 60 } }, (n) => ({ n }))
   expect(await (await get("/api/count?once")).json()).toEqual({ n: 1 })
