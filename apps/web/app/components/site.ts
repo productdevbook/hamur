@@ -95,19 +95,21 @@ function playRun(strip: HTMLElement): void {
   frame = requestAnimationFrame(step)
 }
 
-/** The heading whose part is at the top of the screen: the last one that passed this line. */
-const TOP = 160
-
+/** Marks the heading whose part is at the top of the screen: the last one that passed the line where a link to it stops. */
 function headings(): Stop {
   const links = all<HTMLAnchorElement>(".ds-toc a")
   if (!links.length) return () => {}
   const parts = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+  const page = document.documentElement
   let here = -1
   const mark = () => {
-    const at = Math.max(
-      0,
-      parts.findLastIndex((part) => part && part.getBoundingClientRect().top < TOP),
-    )
+    // The browser may stop a heading a fraction of a pixel below the padding.
+    const line = parseFloat(getComputedStyle(page).scrollPaddingTop) + 2
+    const passed = parts.findLastIndex((part) => part && part.getBoundingClientRect().top <= line)
+    // At the end of the page a heading that was asked for can be too low to reach the line.
+    const isEnd = scrollY + innerHeight >= page.scrollHeight - 2
+    const asked = isEnd ? links.findIndex((link) => link.hash === location.hash) : -1
+    const at = Math.max(0, passed, asked)
     if (at === here) return
     links[here]?.removeAttribute("aria-current")
     links[at]!.setAttribute("aria-current", "location")
@@ -117,8 +119,12 @@ function headings(): Stop {
       list.scrollTop = links[at]!.offsetTop - list.offsetTop - list.clientHeight / 2
   }
   addEventListener("scroll", mark, { passive: true })
+  addEventListener("hashchange", mark)
   mark()
-  return () => removeEventListener("scroll", mark)
+  return () => {
+    removeEventListener("scroll", mark)
+    removeEventListener("hashchange", mark)
+  }
 }
 
 /** Shows the page the reader is on in the menu beside it. */

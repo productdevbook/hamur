@@ -347,11 +347,8 @@
 .u-prose .u-tbl th {
   min-width: 7em;
 }
-.u-prose .u-tbl code {
+.u-prose .u-tbl :is(th, td):not(:first-child) code {
   overflow-wrap: anywhere;
-}
-.u-prose :is(h2, h3) {
-  scroll-margin-top: calc(var(--head) + 16px);
 }
 .ds-toc a[aria-current] {
   font-weight: 600;
@@ -516,9 +513,6 @@
   font-weight: 500;
   font-size: 14px;
 }
-.sv-shelf {
-  scroll-margin-top: calc(var(--head) + 20px);
-}
 .sv-shelf + .sv-shelf {
   margin-top: 56px;
 }
@@ -558,7 +552,6 @@
   background: var(--subtle);
 }
 .u-prose .sv-entry {
-  scroll-margin-top: calc(var(--head) + 20px);
   margin-top: 0;
 }
 .sv-entry > summary {
@@ -640,7 +633,6 @@
   gap: 8px 28px;
   padding: 26px 0;
   border-bottom: 1px solid var(--line);
-  scroll-margin-top: calc(var(--head) + 10px);
 }
 .u-prose > .sv-rel {
   margin-top: 0;
@@ -1079,7 +1071,7 @@
 [data-gets] .sv-table th:first-child {
   width: 28%;
 }
-[data-gets] .sv-table code {
+[data-gets] .sv-table td code {
   overflow-wrap: anywhere;
 }
 [data-gets] .sv-table td b {
