@@ -8,6 +8,7 @@ import { useRoute, useRouter } from '@hamur/adapter-react'
 import { newComponents } from '../../../ui-showcase/src/shared'
 import { HANDBOOK } from '../lib/handbook'
 import { INTEGRATION_PAGES } from '../lib/integration-pages'
+import { whenOnline } from '../lib/page-wait-ahead'
 import { groups, pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import type { UiSearchEntry } from '../lib/ui-code'
@@ -137,10 +138,10 @@ export default function SearchSheet({
       open={open}
       onOpenChange={onOpenChange}
       onPick={(item) => {
-        if (item.href) void navigate(withFramework(item.href, fw))
+        if (item.href) whenOnline(() => void navigate(withFramework(item.href!, fw)))
         else if (item.page) {
           const id = item.page.id
-          void navigate(SITE[id] ? `${SITE[id]}?framework=${fw}` : hrefOf(fw, id))
+          whenOnline(() => void navigate(SITE[id] ? `${SITE[id]}?framework=${fw}` : hrefOf(fw, id)))
         }
       }}
     />

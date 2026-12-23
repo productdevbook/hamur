@@ -1,19 +1,20 @@
-/** `InviteCard` once the page has hydrated, in the tokens of `style`; its place is kept until then. */
-import { Suspense, lazy, type CSSProperties } from 'react'
+/** `InviteCard` once the page has hydrated, in the tokens of `style`; its shape stands there until then. */
+import type { CSSProperties } from 'react'
 import { useHydrated } from '@hamur/adapter-react'
+import { Wait } from '../components/Wait'
+import { later } from '../lib/later'
+import { invite } from '../lib/shapes/start'
 import '../lib/ui-tailwind.css'
 
-const InviteCard = lazy(() => import('./InviteCard'))
+const InviteCard = later(() => import('./InviteCard'))
 
 export function Invite({ style }: { style?: CSSProperties }) {
   const hydrated = useHydrated()
   return (
     <div className="ui-surface ui-invite" style={style}>
-      {hydrated && (
-        <Suspense fallback={null}>
-          <InviteCard />
-        </Suspense>
-      )}
+      <Wait shape={invite} pending={!hydrated}>
+        <InviteCard />
+      </Wait>
     </div>
   )
 }

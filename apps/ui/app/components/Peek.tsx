@@ -15,9 +15,11 @@ import {
 import { drawnKeys, KEYS, keyName } from '../lib/keys'
 import { pageOf, type DocPage } from '../lib/pages'
 import { Cap } from './Cap'
+import { useLookShape } from '../lib/look-shapes'
 import { useExampleStyles } from './example-styles'
 import { useNear } from './near'
 import { Example } from './Stage'
+import { Wait } from './Wait'
 import '../lib/peek.css'
 
 /** Under this width the list has no column beside it. */
@@ -54,6 +56,7 @@ export function usePeek(first: string) {
       if (!row || !narrow || e.detail === 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
       if (asked && row === id) return
       e.preventDefault()
+      e.stopPropagation()
       setAsked(true)
       setId(row)
     },
@@ -133,7 +136,8 @@ export function Peek({
 export function LiveLook({ page }: { page: DocPage }) {
   const box = useRef<HTMLDivElement>(null)
   const near = useNear(box)
-  const ready = useExampleStyles(near ? page.id : null)
+  const { ready, failed, retry } = useExampleStyles(near ? page.id : null)
+  const shape = useLookShape('peek', page.id)
   // An example that focuses itself as it opens would take the reader out of the list.
   const shownAt = useRef(0)
   useEffect(() => {
@@ -150,11 +154,11 @@ export function LiveLook({ page }: { page: DocPage }) {
       }}
     >
       {page.file ? (
-        ready === page.id && (
+        <Wait key={page.id} shape={shape} pending={!ready} failed={failed} onRetry={retry}>
           <div className="cp-mount">
             <Example page={page.id} file={page.file} library="react" />
           </div>
-        )
+        </Wait>
       ) : (
         <p className="u-muted">This one draws nothing. Its page shows the code.</p>
       )}

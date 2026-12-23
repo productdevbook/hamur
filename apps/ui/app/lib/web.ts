@@ -8,6 +8,7 @@ import { Island } from '@hamur/adapter-react'
 import type { IslandComponent } from 'hamur/adapter'
 import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import { webExamples, webSources } from '../../../ui-examples/app/web-examples'
+import { tried } from './later'
 import { webFramework, type DocsFramework, type WebInfo } from './web-info'
 
 export { webFramework, type DocsFramework, type WebInfo }
@@ -32,10 +33,11 @@ export function webExampleOf(file: string): LazyExoticComponent<ComponentType> |
   if (!load) return null
   let component = loaded.get(file)
   if (!component) {
-    component = lazy(async () => {
+    const read = async () => {
       const island = (await load()) as IslandComponent
       return { default: () => createElement(Island, { component: island, on: 'visible' }) }
-    })
+    }
+    component = lazy(() => tried(read, () => loaded.delete(file)))
     loaded.set(file, component)
   }
   return component

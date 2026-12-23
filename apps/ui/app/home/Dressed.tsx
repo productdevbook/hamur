@@ -1,8 +1,10 @@
 /** The styled layer: one press of Enter runs its command, and the file it writes is on the page. */
-import { Suspense, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { HomeData } from '../../server/home'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/shared'
 import { Cap } from '../components/Cap'
+import { Wait } from '../components/Wait'
+import { dressed } from '../lib/shapes/home'
 import { useShortcuts } from '../lib/shortcuts'
 import type { Copy } from './copy'
 import { KitMount } from './kit'
@@ -54,9 +56,9 @@ export function Dressed({
         <div>
           <div className="hm-stage ui-surface">
             {ran > 0 && (
-              <Suspense>
-                <KitMount key={ran} fw={shown} id="switch" />
-              </Suspense>
+              <Wait shape={dressed}>
+                <KitMount key={ran} fw={shown} id="switch" shape={dressed} />
+              </Wait>
             )}
           </div>
           <p className="hm-buttons">

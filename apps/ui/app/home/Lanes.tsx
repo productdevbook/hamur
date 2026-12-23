@@ -9,7 +9,9 @@ import { useExampleStyles } from '../components/example-styles'
 import { useNear } from '../components/near'
 import { Command } from '../components/parts'
 import { Stage } from '../components/Stage'
+import { Wait } from '../components/Wait'
 import { keyName, rowOf } from '../lib/keys'
+import { lane } from '../lib/shapes/home'
 import type { DocsFramework } from '../lib/web'
 import type { Copy } from './copy'
 import { FRAMEWORKS } from './frameworks'
@@ -37,7 +39,7 @@ export function Lanes({
   const box = useRef<HTMLDivElement>(null)
   const board = useRef<HTMLDivElement>(null)
   const near = useNear(box, '500px')
-  const ready = useExampleStyles(near ? 'slider' : null)
+  const { ready, failed, retry } = useExampleStyles(near ? 'slider' : null)
   const [values, setValues] = useState<Values>({})
   const [first, setFirst] = useState<Values>({})
   const [lit, setLit] = useState<string[]>([])
@@ -147,7 +149,16 @@ export function Lanes({
               <span>{label}</span>
             </Cap>
             <div>
-              {ready && <Stage page="slider" file="Slider" library={id} className="cp-mount" />}
+              <Wait
+                shape={lane}
+                fluid
+                pending={!ready}
+                failed={failed}
+                quiet={id !== fw.id}
+                onRetry={retry}
+              >
+                <Stage page="slider" file="Slider" library={id} className="cp-mount" />
+              </Wait>
             </div>
             <code>
               <Event name={slider.events[id]} value={values[id]} moved={values[id] !== first[id]} />

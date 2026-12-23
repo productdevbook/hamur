@@ -1,10 +1,16 @@
 import { useCallback, useRef, useState } from 'react'
 import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
 import { runtimeVersion } from '../lib/runtimes'
+import { startButtons, startMenu, startSlider, startSwitch } from '../lib/shapes/start'
 import { UiMount } from './UiExample'
 
 /** The previews with the cap on: `app/ui-previews/<id>` and the islands of the other frameworks. */
-const DEMOS = ['switch', 'slider', 'dropdown-menu', 'button-variants']
+const DEMOS: [id: string, shape: string[]][] = [
+  ['switch', startSwitch],
+  ['slider', startSlider],
+  ['dropdown-menu', startMenu],
+  ['button-variants', startButtons],
+]
 
 export default function StyledParts({ fw }: { fw: FrameworkInfo }) {
   // Measured from the render that starts the framework's mounts to the last one's.
@@ -19,9 +25,9 @@ export default function StyledParts({ fw }: { fw: FrameworkInfo }) {
   }, [])
   return (
     <div className="ui-surface ui-kit" data-ui-landing-stage="">
-      {DEMOS.map((id) => (
+      {DEMOS.map(([id, shape]) => (
         <div key={id} data-ui-landing-demo={id}>
-          <UiMount key={fw.id} fw={fw} id={id} onMounted={mounted} />
+          <UiMount key={fw.id} fw={fw} id={id} shape={shape} onMounted={mounted} />
         </div>
       ))}
       <p role="status" className="u-rendered">
@@ -29,7 +35,10 @@ export default function StyledParts({ fw }: { fw: FrameworkInfo }) {
         <b>
           {fw.label} {runtimeVersion[fw.id]}
         </b>
-        {measured?.fw === fw.id && ` · mounted in ${measured.ms} ms`}
+        {/* Its room is kept: on a phone it is a line of its own. */}
+        <span style={measured?.fw === fw.id ? undefined : { visibility: 'hidden' }}>
+          {` · mounted in ${measured?.ms ?? 100} ms`}
+        </span>
       </p>
     </div>
   )

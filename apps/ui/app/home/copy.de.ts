@@ -45,6 +45,12 @@ export const de: Copy = {
     fonts: 'Schriften',
     snow: 'Schneien lassen',
   },
+  wait: {
+    slow: 'Lädt noch',
+    gone: 'Dieser Teil wurde nicht geladen.',
+    offline: 'Du bist offline.',
+    again: 'Erneut versuchen',
+  },
   ci: {
     label: 'Der CI-Lauf hinter dieser Seite',
     run: 'CI noch einmal',

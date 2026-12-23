@@ -1,3 +1,4 @@
+import { ENGLISH, type WaitWords } from '../lib/wait-words'
 import type { Lang } from './lang'
 
 /** What the header, the menus and the footer say in one language. */
@@ -38,6 +39,7 @@ export interface Chrome {
     fonts: string
     snow: string
   }
+  wait: WaitWords
   /** The run of the CI workflow above the footer. */
   ci: {
     label: string
@@ -93,6 +95,7 @@ export const CHROME: Chrome = {
     fonts: 'Fonts',
     snow: 'Let it snow',
   },
+  wait: ENGLISH,
   ci: {
     label: 'The CI run behind this site',
     run: 'Run CI again',
