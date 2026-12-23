@@ -58,6 +58,8 @@ export interface MigrationSource {
   name: string
   /** Config file names; the first that exists wins. */
   config: string[]
+  /** The call whose first argument is the config when none of `config` exists, and the files that may hold it: `sveltekit({ … })` of `vite.config.ts`. */
+  configCall?: { name: string; files: string[] }
   /** A dependency that recognises the app. */
   packages: string[]
   /** The directories, and root files, that are read besides the config and `package.json`; `""` is the whole app, without the folders that hold a `package.json` of their own. */

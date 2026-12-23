@@ -437,3 +437,42 @@ test("goto of $app/navigation becomes navigateTo of the Svelte adapter, uses ren
     '<script lang="ts">\n  import { navigateTo } from "@hamur/adapter-svelte";\n\n  const go = () => navigateTo("/y");\n</script>\n\n<button onclick={go}>Go</button>\n',
   )
 })
+
+test("the config of sveltekit({ … }) in vite.config.ts has the rows of its keys, and sveltekit() has none", async () => {
+  const config = (options: string) =>
+    `import adapter from "@sveltejs/adapter-node";\nimport { sveltekit } from "@sveltejs/kit/vite";\n\nexport default { plugins: [sveltekit(${options})] };\n`
+  const keys = async (options: string) => {
+    const { migration } = await planApp(await tree({ "vite.config.ts": config(options) }), sveltekit)
+    return migration.uses
+      .filter((use) => use.path === "vite.config.ts" && !use.source.startsWith("@") && !use.source.includes("*"))
+      .map((use) => [use.source, use.hamur, use.status])
+  }
+  expect(await keys('{ adapter: adapter(), paths: { base: "/a" }, alias: {}, files: {} }')).toEqual([
+    ["adapter", "`preset`", "manual"],
+    ["alias", "`imports`", "manual"],
+    ["files", "–", "none"],
+    ["paths.base", "`app.baseURL`", "manual"],
+  ])
+  expect(await keys("")).toEqual([])
+  expect(await keys("options")).toEqual([["sveltekit", "`defineConfig` (`hamur`)", "manual"]])
+})
+
+test("svelte.config.js is the config when both files are there", async () => {
+  const dir = await tree({
+    "svelte.config.js": 'export default { kit: { paths: { base: "/a" } } };\n',
+    "vite.config.ts": 'export default { plugins: [sveltekit({ paths: { base: "/b" } })] };\n',
+  })
+  const { migration } = await planApp(dir, sveltekit)
+  expect(migration.uses.filter((use) => use.source.endsWith("paths.base")).map((use) => use.path)).toEqual([
+    "svelte.config.js",
+  ])
+})
+
+test("a src/env.ts with no defineEnvVars is left", async () => {
+  const dir = await tree({ "src/env.ts": "export const variables = make();\n" })
+  const { migration, changes } = await planApp(dir, sveltekit)
+  expect(changes).toEqual([])
+  expect(migration.uses.find((use) => use.source === "src/env.ts")?.note).toBe(
+    "exports no `variables` of `defineEnvVars`; write `app/env.ts` by hand",
+  )
+})

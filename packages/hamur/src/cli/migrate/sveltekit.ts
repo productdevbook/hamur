@@ -1,6 +1,6 @@
 import { posix } from "node:path"
 import { applyEdits, closing, members, parseImports, type Edit } from "../../build/source-scan.ts"
-import { exportsOf } from "./engine.ts"
+import { exportsOf, sourceFile } from "./engine.ts"
 import {
   capital,
   code,
@@ -23,9 +23,15 @@ import type { FixResult, MigrationRow, MigrationSource, SourceFile, Status } fro
 const SVELTE = "@hamur/adapter-svelte"
 const APP = "hamur/app"
 const SERVER = "hamur/server"
-const SPECIFIERS = /^(?:@sveltejs\/[^/]+|\$app\/[^/]+|\$env\/[^/]+\/[^/]+|\$lib(?:\/.*)?|\$service-worker)$/
+const SPECIFIERS =
+  /^(?:@sveltejs\/[^/]+|\$app\/[^/]+|\$app\/env\/(?:private|public)|@sveltejs\/kit\/(?:env|params|vite)|#lib(?:\/.*)?|\.\/\$types(?:\.js)?|\$env\/[^/]+\/[^/]+|\$lib(?:\/.*)?|\$service-worker)$/
 const OWNED = /^(?:@sveltejs\/kit|\$app|\$env|\$lib|\$service-worker)(?:\/|$)|\/\$types$/
 export const ENDPOINT_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+/** The modules of SvelteKit 3 that Hamur has under another name, with the same exports. */
+const RENAMED: Record<string, string> = {
+  "$app/env/private": "#hamur/env/private",
+  "$app/env/public": "#hamur/env/public",
+}
 const GROUP = /^\(.*\)$/
 
 /** A file convention of `src/routes/`: the first row whose glob matches a file is its row. */
@@ -139,10 +145,11 @@ export function lift(
       for (const call of calls) edits.push({ start: at + call.index, end: at + call.index + 4, text: "Response.json" })
       continue
     }
-    if (owned.test(statement.specifier))
+    const renamed = RENAMED[statement.specifier]
+    if (renamed === undefined && owned.test(statement.specifier))
       return `uses \`${names[0]}\` of \`${statement.specifier}\`; move it to a handler by hand`
     const written = source.slice(statement.start, statement.end)
-    let specifier = statement.specifier
+    let specifier = renamed ?? statement.specifier
     if (specifier.startsWith(".")) {
       specifier = posix.relative(posix.dirname(to), posix.join(posix.dirname(path), specifier))
       if (!specifier.startsWith(".")) specifier = `./${specifier}`
@@ -275,13 +282,20 @@ function endpoint(file: SourceFile): FixResult {
 
 const PAGE_DATA = "`data` of `$props()` is read with `useData(reads)`, as `data.value.<name>`"
 const REST = "`[...rest]` matches an empty path in SvelteKit, and `[[...rest]]` does in Hamur"
+const ADAPTER =
+  "set the `preset` key of `hamur.config.ts`, which is `bun` when there is none: `@sveltejs/adapter-node` is `node`, which needs Node 26 or newer"
 const LOAD_CELL = `${code("reads")} in the page, naming a ${code("GET")} handler`
 
 const PAGE_SVELTE = /^src\/routes\/(.+)\/\+page\.svelte$/
 const ROUTE_SVELTE = /\/\+(?:page|layout)(?:@[^/]*)?\.svelte$/
 
+const ENV_FILE = /^src\/env\.[jt]s$/
+const ENV_VARIABLES = /(?<![\w$.])export\s+const\s+variables\s*=\s*(?=defineEnvVars\s*\()/
+
 /** A page whose folder holds a layout or more pages is the folder's `index`: `item.svelte` beside `item/` is the parent of `item/`, and shows its own page for every path below it. */
-const place: NonNullable<MigrationSource["place"]> = (path, to, paths) => {
+const place: NonNullable<MigrationSource["place"]> = (path, to, paths, texts) => {
+  if (to !== undefined && ENV_FILE.test(path) && !ENV_VARIABLES.test(sourceFile(path, texts.get(path) ?? "").masked))
+    return { to, left: "exports no `variables` of `defineEnvVars`; write `app/env.ts` by hand" }
   const folder = PAGE_SVELTE.exec(path)?.[1]
   if (to === undefined || folder === undefined || to.endsWith("/index.svelte")) return undefined
   const inside = `src/routes/${folder}/`
@@ -289,11 +303,21 @@ const place: NonNullable<MigrationSource["place"]> = (path, to, paths) => {
   return shared ? { to: to.replace(/\.svelte$/, "/index.svelte") } : undefined
 }
 
+/** `export const variables = defineEnvVars({ … })` of `src/env.ts` becomes the default export that Hamur reads. */
+function envFile({ masked }: SourceFile): FixResult {
+  const found = ENV_VARIABLES.exec(masked)
+  return {
+    edits: found ? [{ start: found.index, end: found.index + found[0].length, text: "export default " }] : [],
+    left: [],
+  }
+}
+
 /** What a SvelteKit app uses, and its Hamur equivalent. `apps/web/content/15.7-migrating-from-sveltekit.md` agrees row by row (`sveltekit.test.ts`). */
 export const sveltekit: MigrationSource = {
   id: "sveltekit",
   name: "SvelteKit",
   config: ["svelte.config.js", "svelte.config.ts"],
+  configCall: { name: "sveltekit", files: ["vite.config.ts", "vite.config.js"] },
   packages: ["@sveltejs/kit"],
   dirs: [
     "src/routes",
@@ -305,8 +329,20 @@ export const sveltekit: MigrationSource = {
     "src/hooks.client.js",
     "src/hooks.ts",
     "src/hooks.js",
+    "src/env.ts",
+    "src/env.js",
+    "src/params.ts",
+    "src/params.js",
+    "src/app.html",
+    "static",
+    "vite.config.ts",
+    "vite.config.js",
   ],
   skip: ["node_modules", ".svelte-kit", "build", "dist"],
+  assets: {
+    extensions: ["*"],
+    to: (path) => (path.startsWith("static/") ? `public/${path.slice("static/".length)}` : undefined),
+  },
   specifiers: SPECIFIERS,
   place,
   rows: [
@@ -398,6 +434,26 @@ export const sveltekit: MigrationSource = {
       "a universal hook has no counterpart; `reroute` is a route rule and `transport` is a payload reducer",
       { status: "none" },
     ),
+    ...["ts", "js"].map((ext): MigrationRow => ({
+      match: { kind: "file", glob: `src/env.${ext}` },
+      hamur: code(`app/env.${ext}`),
+      status: "manual",
+      note: "`export const variables = defineEnvVars({ … })` is `export default defineEnv({ … })`; a `static` entry has `public: true` too and is read as `import.meta.env.NAME`",
+      rewrite: { kind: "move", to: `app/env.${ext}`, transform: "envFile" },
+    })),
+    convention(
+      "src/params.*",
+      "app/params/<name>.ts",
+      "each entry of `defineParams` is a file that exports `match(param)`, which returns a boolean; `params` keeps the text of the path, so parse it in the handler",
+    ),
+    convention(
+      "src/app.html",
+      "app.head",
+      "Hamur writes the document: its `<head>` tags are `app.head` of `hamur.config.ts`, `<html lang>` is `htmlAttrs` and the attributes of `<body>` are `bodyAttrs`; then delete the file",
+    ),
+    convention("static/**", "public/{path}", "the files are served as they are at the same URL", {
+      to: "public/{path}",
+    }),
     convention("src/params/**", "app/params/{path}", "the matcher keeps its `match(param)` function", {
       to: "app/params/{path}",
       status: "same",
@@ -417,6 +473,23 @@ export const sveltekit: MigrationSource = {
       "hamur.config.ts",
       'with `defineConfig` of `hamur` and `framework: "svelte"`; each key has a row of its own',
     ),
+    convention(
+      "vite.config.*",
+      "hamur.config.ts",
+      "each key of `sveltekit({ … })` has a row of its own, and `@tailwindcss/vite` is `@hamur/tailwind` in `use`; delete the file when no other tool reads it",
+    ),
+    {
+      match: { kind: "import", from: "@sveltejs/kit/vite" },
+      hamur: "–",
+      status: "none",
+      note: "remove it with `vite.config.*`; the Svelte adapter compiles `.svelte` files",
+    },
+    {
+      match: { kind: "dependency", name: "@sveltejs/enhanced-img" },
+      hamur: importedFrom("Img", "@hamur/image/svelte"),
+      status: "manual",
+      note: "`<enhanced:img src>` is `Img`, with `@hamur/image` in `use`",
+    },
     {
       match: { kind: "dependency", name: "@sveltejs/kit" },
       hamur: `${code("hamur")}, ${code(SVELTE)}`,
@@ -427,7 +500,7 @@ export const sveltekit: MigrationSource = {
       match: { kind: "dependency", name: `@sveltejs/adapter-${name}` },
       hamur: code("preset"),
       status: "manual",
-      note: "remove it; the `preset` key of `hamur.config.ts` picks the output",
+      note: ADAPTER,
     })),
     {
       match: { kind: "dependency", name: "@sveltejs/vite-plugin-svelte" },
@@ -474,6 +547,18 @@ export const sveltekit: MigrationSource = {
       status: "manual",
       note: "the files of `src/lib/` move to `app/lib/`; `$lib/server` has no alias, so a handler imports it with a relative path",
     },
+    {
+      match: { kind: "import", from: "#lib", below: true },
+      hamur: code("#lib/…"),
+      status: "manual",
+      note: "the imports stay; when the files of `src/lib/` move to `app/lib/`, point `#lib` and `#lib/*` of package.json `imports` there",
+    },
+    ...["./$types", "./$types.js"].map((from): MigrationRow => ({
+      match: { kind: "import", from },
+      hamur: code("./+types/<page>"),
+      status: "manual",
+      note: "`hamur typegen` writes the types of a page there; `useData(reads)` needs none, so delete the import with the `data` prop it types",
+    })),
     ...imports("$app/navigation", [
       {
         name: "goto",
@@ -565,14 +650,66 @@ export const sveltekit: MigrationSource = {
         },
       ]),
     ),
-    ...imports("$app/environment", [
+    ...["$app/environment", "$app/env"].flatMap((from) =>
+      imports(from, [
+        {
+          name: "browser",
+          hamur: code("import.meta.client"),
+          status: "manual",
+          note: "a constant of the build, not an import",
+        },
+        {
+          name: "dev",
+          hamur: code("import.meta.dev"),
+          status: "manual",
+          note: "a constant of the build, not an import",
+        },
+        {
+          name: "building",
+          hamur: code("import.meta.prerender"),
+          status: "manual",
+          note: "`true` while `hamur generate` renders; the build does not run the app otherwise",
+        },
+        {
+          name: "version",
+          hamur: importedFrom("useAppUpdate", SVELTE),
+          status: "manual",
+          note: "`useAppUpdate().buildId` is the build the server serves, when it is newer than the page's",
+        },
+      ]),
+    ),
+    ...imports("$app/env/private", [
       {
-        name: "browser",
-        hamur: code("import.meta.client"),
+        hamur: code("#hamur/env/private"),
         status: "manual",
-        note: "a constant of the build, not an import",
+        note: "the names are the entries of `app/env.ts`; server only, as in SvelteKit",
+        rewrite: { kind: "import", from: "#hamur/env/private" },
       },
-      { name: "dev", hamur: code("import.meta.dev"), status: "manual", note: "a constant of the build, not an import" },
+    ]),
+    ...imports("$app/env/public", [
+      {
+        hamur: code("#hamur/env/public"),
+        status: "manual",
+        note: "the names are the entries of `app/env.ts` with `public: true`; read a `static` one as `import.meta.env.NAME`",
+        rewrite: { kind: "import", from: "#hamur/env/public" },
+      },
+    ]),
+    ...imports("@sveltejs/kit/env", [
+      {
+        name: "defineEnvVars",
+        hamur: importedFrom("defineEnv", "hamur"),
+        status: "manual",
+        note: "the entries keep `public`, `static`, `schema` and `description`",
+        rewrite: { kind: "import", from: "hamur", name: "defineEnv" },
+      },
+    ]),
+    ...imports("@sveltejs/kit/params", [
+      {
+        name: "defineParams",
+        hamur: code("app/params/<name>.ts"),
+        status: "manual",
+        note: "a file for each entry, which exports `match(param)`",
+      },
     ]),
     ...imports("$app/forms", [
       {
@@ -586,6 +723,18 @@ export const sveltekit: MigrationSource = {
     ]),
     ...imports("$app/paths", [
       { name: "base", hamur: code("app.baseURL"), status: "manual", note: "it ends with `/`" },
+      {
+        name: "resolve",
+        hamur: importedFrom("Link", SVELTE),
+        status: "manual",
+        note: "`Link to` takes the app path and adds `app.baseURL`; outside a link, `resolveRoute(name, params)` of `hamur/app` gives the address of a named route",
+      },
+      {
+        name: "asset",
+        hamur: code("public/"),
+        status: "manual",
+        note: "write the path of the file, `/potato.jpg`, with `app.baseURL` before it when the app has one",
+      },
     ]),
     ...["$env/static/private", "$env/dynamic/private"].flatMap((from) =>
       imports(from, [
@@ -628,20 +777,22 @@ export const sveltekit: MigrationSource = {
       { status: "none", note: "SvelteKit's types; `useData(reads)` has the type of what the handlers return" },
     ]),
     ...configKeys([
-      { key: "kit.adapter", to: "preset", status: "manual", note: "the build target is a preset" },
-      { key: "kit.paths.base", to: "app.baseURL", status: "manual", note: "it ends with `/`" },
-      {
-        key: "kit.alias",
-        to: "imports",
-        status: "manual",
-        note: 'add the entries to "imports" in package.json ("#name/*": "./path/*")',
-      },
-      { key: "kit.prerender", to: "routeRules", status: "manual", note: "a `prerender` rule for each path" },
-      { key: "kit.csrf", to: "server.originCheck", status: "manual", note: "the origin check is on by default" },
-      { key: "kit.files", status: "none", note: "remove it; Hamur reads `app/`, `server/` and `shared/`" },
+      ...["kit.", ""].flatMap((kit): Parameters<typeof configKeys>[0] => [
+        { key: `${kit}adapter`, to: "preset", status: "manual", note: ADAPTER },
+        { key: `${kit}paths.base`, to: "app.baseURL", status: "manual", note: "it ends with `/`" },
+        {
+          key: `${kit}alias`,
+          to: "imports",
+          status: "manual",
+          note: 'add the entries to "imports" in package.json ("#name/*": "./path/*")',
+        },
+        { key: `${kit}prerender`, to: "routeRules", status: "manual", note: "a `prerender` rule for each path" },
+        { key: `${kit}csrf`, to: "server.originCheck", status: "manual", note: "the origin check is on by default" },
+        { key: `${kit}files`, status: "none", note: "remove it; Hamur reads `app/`, `server/` and `shared/`" },
+      ]),
       { key: "preprocess", status: "none", note: "remove it; the Svelte adapter compiles `.svelte` files" },
       { key: "compilerOptions", status: "none", note: "remove it; the Svelte adapter compiles `.svelte` files" },
     ]),
   ],
-  transforms: { pageLoad, endpoint },
+  transforms: { pageLoad, endpoint, envFile },
 }

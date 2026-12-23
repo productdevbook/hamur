@@ -464,6 +464,8 @@ function declared(masked: string): Set<string> {
 interface Context {
   source: MigrationSource
   config?: string
+  /** The call in `config` that takes the config, when it is not the default export. */
+  configCall?: string
   own: OwnNames
   globs: Array<[Bun.Glob, MigrationRow]>
   paths: Set<string>
@@ -819,8 +821,14 @@ function codeUses(file: SourceFile, context: Context): Found[] {
   return found
 }
 
-/** The object literal that `export default` (or `module.exports =`) gives, directly, through one call or through one `const`. */
-function configLiteral(masked: string): { open: number } | { at: number } {
+/** The object literal that `export default` (or `module.exports =`) gives, directly, through one call or through one `const`; with `name`, the one that the call `name({ … })` takes. */
+function configLiteral(masked: string, name?: string): { open: number } | { at: number } | undefined {
+  if (name !== undefined) {
+    const call = new RegExp(`(?<![\\w$.])${nameRegExp(name)}\\s*\\(\\s*`).exec(masked)
+    if (!call || masked[call.index + call[0].length] === ")") return undefined
+    const open = call.index + call[0].length
+    return masked[open] === "{" && closing(masked, open) !== -1 ? { open } : { at: call.index }
+  }
   const exported = /(?<![\w$.])export\s+default\s+|(?<![\w$.])module\.exports\s*=\s*/.exec(masked)
   if (!exported) return { at: 0 }
   const from = (at: number, binding: boolean): number | undefined => {
@@ -856,11 +864,18 @@ function configUses(file: SourceFile, context: Context): Found[] {
     (row): row is MigrationRow & { match: Extract<Match, { kind: "config" }> } => row.match.kind === "config",
   )
   const found: Found[] = []
-  const literal = configLiteral(masked)
+  const literal = configLiteral(masked, context.configCall)
+  if (!literal) return found
   const cjs = /(?<![\w$.])module\.exports\s*=/.test(masked)
   if ("at" in literal) {
     found.push({
-      item: item("export default", "`defineConfig` (`hamur`)", "manual", "the config is not an object literal", false),
+      item: item(
+        context.configCall ?? "export default",
+        "`defineConfig` (`hamur`)",
+        "manual",
+        "the config is not an object literal",
+        false,
+      ),
       at: literal.at,
     })
     return found
@@ -1693,7 +1708,8 @@ async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases
 
 export async function planApp(dir: string, own: MigrationSource): Promise<Plan> {
   const source = { ...own, rows: [...own.rows, ...moduleRows(own)] }
-  const { files, notRead, config, assets } = await collect(dir, source, source.dirs.includes(""))
+  const { files, notRead, config: ownConfig, assets } = await collect(dir, source, source.dirs.includes(""))
+  const config = ownConfig ?? source.configCall?.files.find((name) => files.includes(name))
   const texts = new Map<string, string>()
   for (const path of files) texts.set(path, await readFile(join(dir, path), "utf8"))
   const dependencies = dependencyNames(texts.get("package.json"))
@@ -1701,6 +1717,7 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
   const context: Context = {
     source,
     config,
+    configCall: ownConfig === undefined ? source.configCall?.name : undefined,
     own: ownNames(autoImports ? texts : new Map(), dependencies),
     paths: new Set(files),
     texts,
