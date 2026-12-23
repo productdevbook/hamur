@@ -1,8 +1,14 @@
 import { h } from "preact"
 import type { ComponentChild } from "preact"
 import { useContext, useId, useState } from "preact/hooks"
-import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
-import { AppContextContext } from "./context.ts"
+import {
+  DiagnosticError,
+  SERVER_ISLAND_ELEMENT,
+  renderServerIsland,
+  serverIslandProps,
+  asyncDataOf,
+} from "hamur/adapter"
+import { AppContextContext } from "./contexts.ts"
 import { settledIsland } from "./island-html.ts"
 import { HAMUR_E4401 } from "./diagnostics/HAMUR_E4401.ts"
 
@@ -26,7 +32,7 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
   const app = useContext(AppContextContext)
   if (!app) throw new DiagnosticError(HAMUR_E4401, { name: "ServerIsland" })
   const id = useId()
-  const [kept] = useState(() => !isServer && app.asyncData.hydrating)
+  const [kept] = useState(() => !isServer && asyncDataOf(app).hydrating)
   if (isServer)
     return h(SERVER_ISLAND_ELEMENT, settledIsland(renderServerIsland(app, id, name, props).attributes) ?? {}, fallback)
   // While hydrating, the server's element keeps its attributes and nodes: Preact applies no empty innerHTML to it.

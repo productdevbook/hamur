@@ -90,9 +90,10 @@ test("two majors write two trees, the latest at the root and the older under /v1
 })
 
 test("the banner is on every page of the older major and on none of the latest", async () => {
-  // 200.html is the client shell, which carries no page layout.
+  // 200.html is the client shell and roadmap/ a redirect, which carry no page layout.
   for (const file of (await files(merged)).filter((file) => file.endsWith("index.html"))) {
     const html = await Bun.file(join(merged, file)).text()
+    if (file === "roadmap/index.html") continue
     expect(`${file}: ${text(html).includes(BANNER)}`).toBe(`${file}: ${file.startsWith("v1/")}`)
   }
 })

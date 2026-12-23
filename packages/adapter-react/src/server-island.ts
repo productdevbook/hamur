@@ -1,6 +1,12 @@
 import { createElement, use, useContext, useId, useState, type ReactNode } from "react"
-import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
-import { AppContextContext } from "./context.ts"
+import {
+  DiagnosticError,
+  SERVER_ISLAND_ELEMENT,
+  renderServerIsland,
+  serverIslandProps,
+  asyncDataOf,
+} from "hamur/adapter"
+import { AppContextContext } from "./contexts.ts"
 import { HAMUR_E4001 } from "./diagnostics/HAMUR_E4001.ts"
 
 const isServer = typeof window === "undefined"
@@ -23,7 +29,7 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
   const app = useContext(AppContextContext)
   if (!app) throw new DiagnosticError(HAMUR_E4001, { name: "ServerIsland" })
   const id = useId()
-  const [kept] = useState(() => !isServer && app.asyncData.hydrating)
+  const [kept] = useState(() => !isServer && asyncDataOf(app).hydrating)
   if (isServer)
     return createElement(SERVER_ISLAND_ELEMENT, use(renderServerIsland(app, id, name, props).attributes), fallback)
   // While hydrating, the server's element keeps its attributes and nodes: React applies no empty innerHTML to it.

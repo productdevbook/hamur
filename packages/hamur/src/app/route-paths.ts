@@ -1,6 +1,7 @@
 import { createRouter, expandOptional, MalformedPathError, type Router } from "../router/index.ts"
 import { stripBase } from "../shared/url.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
+import { routeBase, setRouteBase } from "./page-base.ts"
 import { locationHref, type NamedRoute, type RouteLocation, type HamurRoutes } from "./location.ts"
 
 /** A record of `#hamur/route-paths`: every route's name and pattern, no page import. */
@@ -34,11 +35,10 @@ export interface MatchedRoute {
 const trimSlash = (path: string) => path.replace(/(.)\/$/, "$1")
 
 let paths: Array<RoutePath & { children: [] }> = []
-let base = "/"
 let router: Router<string> | undefined
 
 /** Called by `#hamur/route-paths` with the build's routes; the base comes from `setRouteBase`. */
-export function setRoutePaths(list: RoutePath[], baseURL = base): void {
+export function setRoutePaths(list: RoutePath[], baseURL = routeBase): void {
   paths = list.map((route) => ({
     name: route.name,
     path: route.path,
@@ -46,13 +46,8 @@ export function setRoutePaths(list: RoutePath[], baseURL = base): void {
     ...(route.optionalChild ? { optionalChild: true as const } : {}),
     children: [],
   }))
-  base = baseURL
+  setRouteBase(baseURL)
   router = undefined
-}
-
-/** The base `resolveRoute` and `matchRoute` work under: the server's at start, the payload's in the browser. */
-export function setRouteBase(baseURL: string): void {
-  base = baseURL
 }
 
 /** Every route's name and pattern, which named locations resolve against while their records are not in the client. */
@@ -87,7 +82,7 @@ function queryOf(query: Record<string, unknown> | undefined): Record<string, str
 /** The href of a named route under `app.baseURL`, for a server route, a script or an email template; no app context needed. */
 export function resolveRoute<N extends Names>(name: N, ...[params, options]: ResolveArgs<N>): string {
   const to = { name, params, query: queryOf(options?.query), hash: options?.hash } as RouteLocation
-  return locationHref(paths, to, base)
+  return locationHref(paths, to, routeBase)
 }
 
 /** The page an href reaches, matched with the router of the server and the navigator; `undefined` outside `app.baseURL` or when no page matches. */
@@ -98,7 +93,7 @@ export function matchRoute(url: string | URL): MatchedRoute | undefined {
   } catch {
     return undefined
   }
-  const path = stripBase(pathname, base)
+  const path = stripBase(pathname, routeBase)
   if (path === undefined) return undefined
   try {
     const match = matchable().match(path)

@@ -5,6 +5,8 @@ import { checkCeiling, staticGraph } from "../../tests/utils/static-graph.ts"
 import { docsEntries } from "./build/docs-loader.ts"
 import registry from "./data/modules.json" with { type: "json" }
 import { withPresetTier } from "./build/preset-tiers.ts"
+import { changelogSource } from "./build/changelog-source.ts"
+import { readChangelog, releasePath } from "./lib/changelog.ts"
 
 const docsSite = import.meta.dir
 const repo = join(docsSite, "../..")
@@ -12,8 +14,14 @@ const origin = "https://server.hamur.dev"
 
 /** JS gzipped file by file, the document's static graph, of a docs page: the islands runtime, the html island entry, the search island, the page scripts and the app context a client plugin loads at start. */
 const PAGE_JS_CEILING = 16_000
+/** The home page has the script of its cables, tabs and demos on top. */
+const HOME_JS_CEILING = 18_000
+
+/** The page that is a redirect. */
+const MOVED = "/roadmap"
 
 let paths: string[] = []
+let releases: string[] = []
 
 /** The routes `hamur generate` wrote: each `index.html` below `.output/public` is the route of its folder. */
 async function generatedPaths(): Promise<string[]> {
@@ -41,12 +49,13 @@ const pageFile = (path: string) => (path === "/" ? "index.html" : `${path.slice(
 const count = (html: string, pattern: RegExp) => html.match(pattern)?.length ?? 0
 
 beforeAll(async () => {
-  paths = await generatedPaths()
+  releases = readChangelog(await changelogSource()).releases.map(({ version }) => releasePath(version))
+  paths = (await generatedPaths()).filter((path) => path !== MOVED)
 }, 600_000)
 
-test("hamur generate writes the same list of paths as the Markdown renderer it replaced", async () => {
+test("hamur generate writes the paths of test/paths.txt and one for each release", async () => {
   const expected = (await Bun.file(join(docsSite, "test/paths.txt")).text()).split("\n").filter(Boolean)
-  expect(paths).toEqual(expected)
+  expect(paths).toEqual([...expected, ...releases].sort())
 }, 600_000)
 
 test("the sitemap lists every page of the build, each once, and robots.txt points at it", async () => {
@@ -120,9 +129,11 @@ test("llms.txt links every page of the build except /errors/<code>, each once", 
   expect([...listed].sort()).toEqual([...entries].sort())
   expect(paths.filter((path) => !isErrorCode(path) && !entries.includes(path))).toEqual([
     "/",
+    "/api-reference/app/read",
     "/changelog",
+    ...[...releases].sort(),
     "/docs",
-    "/roadmap",
+    "/docs/all",
   ])
   expect(text).toMatch(/^## Guide$/m)
   expect(text).toMatch(/^- \[Getting started\]\(https:\/\/server\.hamur\.dev\/getting-started\): .+\.$/m)
@@ -158,7 +169,7 @@ const payloadOf = (html: string) =>
 
 /** Strings of the layout, the menu and the search code, none of which an island page's static JS may hold. */
 const SERVER_ONLY = [
-  "Skip to content",
+  "Skip to the content",
   "Coming from another framework",
   "AI and editors",
   "queryCollection: unknown collection",
@@ -171,24 +182,27 @@ test("every page is an island page, so no document loads the app entry", async (
   }
 }, 600_000)
 
-test("each page names the page scripts of the markup it renders, and the search box is the one island of every page but the home page, which has its demos too", async () => {
-  const layout = ["copy", "menus", "theme-toggle"]
+test("each page names the page scripts of the markup it renders, and the search box is the one island of every page but those with the picker of frameworks", async () => {
   for (const [path, names, islands = ["Search"]] of [
-    ["/", ["home", ...layout], ["Demos", "Search"]],
-    ["/docs", ["docs-filter", ...layout]],
-    ["/roadmap", layout],
-    ["/changelog", ["change-filter", "toc", ...layout]],
-    ["/getting-started", ["toc", ...layout]],
-    ["/routing", ["library-tabs", "toc", ...layout]],
-    ["/module-list", ["list-filter", "toc", ...layout]],
-    ["/api-reference/db", ["toc", "toc-filter", ...layout]],
-    ["/api-reference/error-codes", ["error-list", ...layout]],
+    ["/", ["home"], ["MovePicker", "Search"]],
+    ["/docs", []],
+    ["/docs/all", ["seek"]],
+    ["/changelog", ["changelog"]],
+    [releases[0]!, []],
+    ["/getting-started", []],
+    ["/routing", ["library-tabs"]],
+    ["/module-list", ["modules"]],
+    ["/auth", []],
+    ["/deploy", ["hosts"]],
+    ["/migration", [], ["MovePicker", "Search"]],
+    ["/api-reference", ["seek"]],
+    ["/api-reference/error-codes", ["error-list"]],
   ] as [string, string[], string[]?][]) {
     const html = await output(pageFile(path))
     const scripts = (html.match(/<script\b[^>]*\bdata-hamur-script\b[^>]*>/g) ?? []).map(
       (tag) => /\bsrc="\/_hamur\/([\w-]+)-[0-9a-f]{16}\.js"/.exec(tag)?.[1] ?? tag,
     )
-    expect(`${path}: ${scripts.sort().join(" ")}`).toBe(`${path}: ${[...names].sort().join(" ")}`)
+    expect(`${path}: ${scripts.sort().join(" ")}`).toBe(`${path}: ${[...names, "site"].sort().join(" ")}`)
     const rendered = [...html.matchAll(/<hamur-island\b[^>]*\bcomponent="#hamur-chunk\/islands\/([^"]+)"/g)]
     expect(
       `${path}: ${rendered
@@ -200,20 +214,25 @@ test("each page names the page scripts of the markup it renders, and the search 
 }, 600_000)
 
 test("the JS a docs page loads has no layout, menu, CSS or search code and stays under the ceiling", async () => {
-  for (const path of ["/", "/roadmap", "/changelog", "/getting-started", "/module-list"]) {
+  for (const path of ["/", "/docs", "/changelog", "/getting-started", "/module-list"]) {
     const graph = await staticGraph(docsSite, await output(pageFile(path)))
     expect(graph.length).toBeGreaterThan(0)
     for (const { url, code } of graph)
       for (const held of SERVER_ONLY)
         expect(`${path} ${url} holds "${held}": ${code.includes(held)}`).toBe(`${path} ${url} holds "${held}": false`)
-    checkCeiling(path, graph, PAGE_JS_CEILING)
+    checkCeiling(path, graph, path === "/" ? HOME_JS_CEILING : PAGE_JS_CEILING)
   }
 }, 600_000)
 
 test("a static host answers an unknown URL with the not-found page: the header, the search and links into the docs", async () => {
   const html = await output("404.html")
   expect(html).toContain("<h1")
-  expect(html).toContain("data-search-open")
+  expect(html).toContain('data-open="search"')
   expect(html).toMatch(/<a\b[^>]*\bhref="\/docs"/)
   expect(html).toMatch(/<link\b[^>]*\brel="stylesheet"/)
+}, 600_000)
+
+test("the address of the roadmap, which is gone, leads to the changelog", async () => {
+  const html = await output(pageFile(MOVED))
+  expect(html).toMatch(/<meta http-equiv="refresh" content="0; ?url=\/changelog"/)
 }, 600_000)

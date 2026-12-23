@@ -1,8 +1,9 @@
 import { h, hydrate as hydrateInto, render } from "preact"
-import { setAdapterInstance } from "hamur/adapter"
+import { reportClientError, setAdapterInstance } from "hamur/adapter"
 import type { ClientContext } from "hamur/adapter"
 import { clientFallbackIds } from "hamur/adapter"
-import { RootBoundary, buildElement } from "../context.ts"
+import { buildElement } from "../context.ts"
+import { RootBoundary } from "../root-boundary.ts"
 import { devHydration } from "./hydration.ts"
 
 export { installKeepAlive } from "../context.ts"
@@ -13,7 +14,10 @@ let starting: Promise<void> | undefined
 export const hydrationCanBeAborted = true
 
 function element(ctx: ClientContext) {
-  return h(RootBoundary, { app: ctx.app, children: buildElement(ctx) })
+  return h(RootBoundary, {
+    report: (error) => reportClientError(ctx.app, error, { render: true }),
+    children: buildElement(ctx),
+  })
 }
 
 export async function hydrate(ctx: ClientContext): Promise<void> {

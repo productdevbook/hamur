@@ -1,7 +1,7 @@
 import { Fragment, createElement, type ComponentType, type ReactNode } from "react"
 import { markdownLink, markdownProse, markdownView, styleObject, type MdView } from "hamur/adapter"
 import type { MarkdownDocument, MdNode } from "hamur/markdown"
-import { Link } from "./index.ts"
+import { Link } from "./hooks/link.ts"
 
 export interface MarkdownTreeProps {
   /** A Markdown AST node, a list of nodes, or a document, which renders its `ast`. */

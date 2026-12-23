@@ -229,6 +229,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "island-idle",
       "island-interaction",
       "island-media",
+      "island-plugins",
       "island-time",
       "island-visible",
       "islands-start",
@@ -252,6 +253,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "swap-host",
       "swap-prefetch",
       "swap",
+      "waiting-chunks",
     ].map((name) => `${name}.js`),
   )
   expect(readdirSync(join(dir, "src/runtime"))).toContain("handler.ts")

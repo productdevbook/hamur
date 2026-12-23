@@ -5,6 +5,7 @@ import { logClient } from "./client-log.ts"
 import { isHamurError, toHamurError, toPageError, type ErrorStore, type HamurError } from "./error.ts"
 import type { AppHooks } from "./hooks.ts"
 import { islandRun } from "./island-run.ts"
+import { providePart } from "./parts.ts"
 
 export interface ClientErrorApp {
   hooks?: Hooks<AppHooks>
@@ -132,6 +133,8 @@ export function reportIslandError(
     el.replaceChildren(...run.nodes)
   })
 }
+
+providePart("islandError", reportIslandError)
 
 /**
  * Once per page, `window` `error` and `unhandledrejection` call `app:error`; they neither prevent the default nor show the error page. An error `callAppError` already handled is skipped, since `reportError` raises the same event for it.

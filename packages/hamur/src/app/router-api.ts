@@ -13,7 +13,7 @@ import {
   type RouteLocation,
 } from "./location.ts"
 import { queryTarget, retainTarget } from "./search-query.ts"
-import { islandNavigateError } from "./redirect.ts"
+import { islandNavigateError } from "./island-target.ts"
 import { createRouteTable, queryOf, type LazyRoute, type TableMatch } from "./routes.ts"
 import { MalformedPathError } from "../router/index.ts"
 import { assertLinkProtocol, rejectBlockedTarget, stripBase } from "../shared/url.ts"
@@ -142,6 +142,16 @@ type NavigatorLike = Partial<Omit<RouterApi, "revalidation" | "currentRoute">> &
   get?(): { revalidation?: "idle" | "loading" }
   peek?(): { revalidation?: "idle" | "loading" }
   readonly currentRoute?: ResolvedRoute
+}
+
+const routers = new WeakMap<object, RouterApi>()
+
+/** The router an adapter's context holds: an island's root gives what makes it, which its first reader turns into the router of every other. */
+export function routerFrom(held: RouterApi | RouterSource): RouterApi {
+  if (!("baseURL" in held)) return held as RouterApi
+  let router = routers.get(held)
+  if (!router) routers.set(held, (router = createRouterApi(held)))
+  return router
 }
 
 type Go = (to: string | RouteLocation, options?: NavigateOptions) => Promise<NavigationFailure | undefined>

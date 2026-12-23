@@ -1,4 +1,4 @@
-import { setIslandNavigateError } from "./redirect.ts"
+import { setIslandNavigateError } from "./island-target.ts"
 
 /** Called where islands run: `navigate` of `useRouter()` then names the call that works in an island. */
 export function nameNavigateTo(): void {

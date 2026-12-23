@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import { createHref } from "./location.ts"
 import { nameNavigateTo } from "./island-navigate.ts"
-import { setIslandNavigateError } from "./redirect.ts"
+import { setIslandNavigateError } from "./island-target.ts"
 import { createRouterApi } from "./router-api.ts"
 
 const routes = [

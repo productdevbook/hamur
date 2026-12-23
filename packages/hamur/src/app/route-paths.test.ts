@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "bun:test"
-import { matchRoute, resolveRoute, setRouteBase, setRoutePaths, type RoutePath } from "./route-paths.ts"
+import { setRouteBase } from "./page-base.ts"
+import { matchRoute, resolveRoute, setRoutePaths, type RoutePath } from "./route-paths.ts"
 import { createRouteTable, type LazyRoute } from "./routes.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 

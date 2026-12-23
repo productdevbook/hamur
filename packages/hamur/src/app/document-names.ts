@@ -1,6 +1,6 @@
 import type { IslandPayload, LoadIsland } from "../runtime/islands.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
 
 /** What links a component's stylesheet reads of the chunk graph; a page's entry holds it, and an island page loads it with its graph. */
 export type ChunkStyles = Pick<typeof import("../runtime/preload.ts"), "cssURL" | "integrityOf" | "loadGraph">

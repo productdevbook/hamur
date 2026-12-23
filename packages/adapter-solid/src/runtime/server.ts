@@ -12,8 +12,10 @@ import {
 } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
-import { Root, appState, installKeepAlive, islandState, originalOf, redirectOf, serializableError } from "../context.ts"
-import type { AppState } from "../context.ts"
+import { Root, appState, installKeepAlive } from "../context.ts"
+import type { AppState } from "../contexts.ts"
+import { originalOf, redirectOf, serializableError } from "../errors.ts"
+import { IslandRoot, islandState } from "../island-state.ts"
 import * as keepAlive from "../keepalive.ts"
 import { collectingIslands, islandsSettled, renderSettled } from "../island-html.ts"
 import { lazyModules } from "../lazy-hydration.ts"
@@ -56,13 +58,13 @@ function maskRejections(app: AppContext): void {
 }
 
 /** The client's root guard, which the server renders too so the hydration keys agree; here it lets every failure through. */
-export function guardedRoot(state: Accessor<AppState>) {
+export function guardedRoot(state: Accessor<AppState>, root = Root) {
   return createComponent(Errored, {
     fallback: (error: Accessor<unknown>) => {
       throw originalOf(untrack(error))
     },
     get children() {
-      return createComponent(Root, { state })
+      return createComponent(root, { state })
     },
   })
 }
@@ -123,7 +125,7 @@ export async function renderComponent(
   const state = islandState(component, props, ctx)
   try {
     const html = await renderSettled(() =>
-      renderToString(() => guardedRoot(() => state), {
+      renderToString(() => guardedRoot(() => state, IslandRoot), {
         renderId: `${ctx.idPrefix}-`,
         ...(ctx.nonce ? { nonce: ctx.nonce } : {}),
         onError: onErrorOf(ctx.app),

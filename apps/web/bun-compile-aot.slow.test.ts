@@ -109,12 +109,10 @@ test("it answers routes of server/ that read the content", async () => {
 })
 
 test("it serves a font", async () => {
-  const response = await fetch(new URL("/fonts/inter-latin-opsz-700.woff2", site.origin))
+  const response = await fetch(new URL("/fonts/onest-700.woff2", site.origin))
   expect(response.status).toBe(200)
   expect(response.headers.get("content-type")).toBe("font/woff2")
-  expect(Bun.hash(await response.arrayBuffer())).toBe(
-    Bun.hash(await built("fonts/inter-latin-opsz-700.woff2").arrayBuffer()),
-  )
+  expect(Bun.hash(await response.arrayBuffer())).toBe(Bun.hash(await built("fonts/onest-700.woff2").arrayBuffer()))
 })
 
 test("the build prints no warning about Hamur's own server code", () => {
