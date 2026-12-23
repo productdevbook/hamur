@@ -19,17 +19,6 @@
   gap: 10px;
   margin-top: 20px;
 }
-.hm .u-wall > .hm-in > :not(.hm-landing) .u-btn {
-  box-shadow: inset 0 0 0 2px var(--ink);
-  color: var(--ink);
-}
-.hm .u-wall > .hm-in > :not(.hm-landing) .u-btn[data-variant='primary'] {
-  background: #fff;
-  box-shadow: none;
-}
-.hm .u-wall > .hm-in > :not(.hm-landing) .u-btn:not([data-variant]):hover {
-  background: rgb(255 255 255 / 0.35);
-}
 .hm-block {
   padding: 96px 0;
 }
@@ -1210,6 +1199,9 @@
   }
   .hm-fresh .u-peek-stage {
     height: 320px;
+  }
+  .hm-fresh .cp-mount {
+    zoom: 0.85;
   }
   .hm-close > .hm-in {
     grid-template-columns: minmax(0, 1fr);

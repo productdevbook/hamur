@@ -270,14 +270,14 @@ kbd.u-cap {
 [data-wall='grey'] .u-wall .u-cap:not(.u-case *, [data-lit]) {
   --cap-side: var(--line-strong);
 }
-.u-wall .u-btn:not(.u-case *) {
+.u-wall .u-btn:not(.u-case *, .hm-landing *) {
   box-shadow: inset 0 0 0 2px var(--ink);
   color: var(--ink);
 }
-.u-wall .u-btn:not(.u-case *):hover {
+.u-wall .u-btn:not(.u-case *, .hm-landing *):hover {
   background: rgb(255 255 255 / 0.35);
 }
-.u-wall .u-btn[data-variant='primary']:not(.u-case *) {
+.u-wall .u-btn[data-variant='primary']:not(.u-case *, .hm-landing *) {
   background: #fff;
   box-shadow: none;
 }

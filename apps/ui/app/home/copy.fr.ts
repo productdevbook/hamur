@@ -113,7 +113,7 @@ export const fr: Copy = {
   dressed: {
     title: 'Ou copiez-le habillé',
     lead: '{n} composants stylés suivent shadcn/ui : ses noms, ses variantes, ses tokens. La CLI écrit le fichier dans votre app, et il est à vous.',
-    run: 'Entrée : lancer la commande',
+    run: 'Enter : lancer la commande',
     ask: 'Appuyez sur Entrée pour la lancer.',
     done: '{file} écrit. Il est à vous.',
     empty: 'Le fichier arrive ici.',
