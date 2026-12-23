@@ -965,9 +965,18 @@ type CacheBroadcast = (call: CacheInvalidation, args: unknown[]) => Promise<bool
 
 let cacheBroadcast: CacheBroadcast | undefined
 
+/** A subscription gap may have hidden any invalidation. Mark the boundary without
+ * enumerating caches, opening storage or sending an invalidation to any peer. */
+let gapSequence = 0
+let memoryGeneration = 0
+export function expireMemoryCaches(): void {
+  memoryGeneration = ++gapSequence
+}
+
 /** Called by `server.pubsub` so an invalidation that reached a `memory` mount is sent to the other instances; the send never rejects, and resolves `false` for a message that did not go out. */
 export function setCacheBroadcast(send: CacheBroadcast | undefined): void {
   cacheBroadcast = send
+  if (!send) memoryGeneration = 0
 }
 
 /** True when mount `name` writes through the `memory` driver, which no other instance shares. */
@@ -1276,6 +1285,34 @@ export function createCache<T>(
     return list.map((tag) => checkCacheTag(tag, false))
   }
 
+  // Only entries in local tiers carry the generation. The first lookup after a gap
+  // detaches earlier fills just as expire() does, without walking stored keys.
+  let observed = 0
+  let local: WeakSet<object> | undefined
+  let recovering: Promise<void> | undefined
+  async function recover(): Promise<void> {
+    const next = memoryGeneration
+    const memory = next ? await memoryTiers() : []
+    if (memory.length) {
+      const all = () => true
+      const change = beginChange(all)
+      try {
+        await lateWritesSettled()
+        await detach(all)
+      } finally {
+        endChange(change)
+      }
+    }
+    local = memory.length ? new WeakSet(memory.map((base) => useStorage(base))) : undefined
+    observed = next
+  }
+
+  function forTier(base: string, entry: unknown) {
+    return local?.has(useStorage(base)) && entry && typeof entry === "object"
+      ? { ...entry, memoryGeneration: observed }
+      : entry
+  }
+
   type Found = { entry: Entry<T>; tier: number; stored: unknown }
 
   /** The entry of the first tier that holds a valid one; a tier that fails to read is a `cache` error and the next is read. */
@@ -1288,6 +1325,13 @@ export function createCache<T>(
         fail(error)
         continue
       }
+      if (
+        local?.has(useStorage(base)) &&
+        stored &&
+        typeof stored === "object" &&
+        (stored as { memoryGeneration?: number }).memoryGeneration !== observed
+      )
+        stored = { ...stored, expired: true }
       const entry = check(stored, fail)
       if (entry) return { entry, tier, stored }
     }
@@ -1306,6 +1350,13 @@ export function createCache<T>(
     fail: Fail,
   ): Promise<void> {
     try {
+      let value = found.stored
+      if (local?.has(useStorage(tiers()[found.tier]!))) {
+        // Never promote a missed entry, or copy local metadata to a shared tier.
+        const { memoryGeneration: version, ...stored } = value as Entry<unknown> & { memoryGeneration?: number }
+        if (version !== observed) return
+        value = stored
+      }
       const ttl = lifeTtl(s, found.entry.life)
       const left = ttl === undefined ? undefined : ttl - (Date.now() - found.entry.mtime) / 1000
       // no await between this check and the writes, so a change that began after the read always wins
@@ -1316,7 +1367,7 @@ export function createCache<T>(
             .slice(0, found.tier)
             .map((base) =>
               useStorage(base)
-                .setItem(key, found.stored, left === undefined ? undefined : { ttl: left })
+                .setItem(key, forTier(base, value), left === undefined ? undefined : { ttl: left })
                 .catch(fail),
             ),
         ),
@@ -1411,7 +1462,7 @@ export function createCache<T>(
     await Promise.all(
       tiers().map((base) =>
         useStorage(base)
-          .setItem(key, entry, ttl === undefined ? undefined : { ttl })
+          .setItem(key, forTier(base, entry), ttl === undefined ? undefined : { ttl })
           .catch(fail),
       ),
     )
@@ -1580,7 +1631,11 @@ export function createCache<T>(
             run.writing = Promise.all(
               tiers().map((base) =>
                 useStorage(base)
-                  .setItem(key, { ...written, value: stored.value }, ttl === undefined ? undefined : { ttl })
+                  .setItem(
+                    key,
+                    forTier(base, { ...written, value: stored.value }),
+                    ttl === undefined ? undefined : { ttl },
+                  )
                   .catch(fail),
               ),
             ).finally(() => endChange(change))
@@ -1642,6 +1697,12 @@ export function createCache<T>(
   ): Promise<Answered<T> | typeof SKIPPED> {
     const s = settings()
     const key = await storageKey(parts)
+    while (observed !== memoryGeneration) {
+      recovering ??= recover().finally(() => {
+        recovering = undefined
+      })
+      await recovering
+    }
     const runs = runsOf()
     const running = runs?.get(key)
     const watcher = watch()

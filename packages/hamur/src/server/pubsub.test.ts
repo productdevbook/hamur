@@ -638,3 +638,130 @@ test("the pending byte limit counts UTF-8 and releases capacity when a publish f
     warn.mockRestore()
   }
 })
+
+test("only a resubscription expires memory entries, without scanning, broadcasting or touching shared storage", async () => {
+  mountStorage("cache", memoryDriver())
+  const local = memoryDriver()
+  mountStorage("gap-local", local)
+  const shared = memoryDriver()
+  mountStorage("gap-shared", namedDriver("redis", shared))
+  const list = spyOn(local, "getKeys")
+  const write = spyOn(local, "setItem")
+  let value = 1
+  const get = defineCachedFunction(async () => value, { base: "gap-local", maxAge: 3600, swr: false })
+  const other = defineCachedFunction(async () => value, { base: "gap-shared", maxAge: 3600, swr: false })
+  expect(await get()).toBe(1)
+  expect(await other()).toBe(1)
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  value = 2
+  expect(await get()).toBe(1)
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(await get()).toBe(2)
+  value = 3
+  expect(await get()).toBe(2)
+  expect(await other()).toBe(1)
+  expect(list).not.toHaveBeenCalled()
+  expect(hub.published).toHaveLength(0)
+})
+
+test("after a gap SWR serves the old value during one refresh and a blocking read leaves the old fill behind", async () => {
+  mountStorage("gap-swr", memoryDriver())
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  const gate = Promise.withResolvers<number>()
+  const started = Promise.withResolvers<void>()
+  let runs = 0
+  const cached = defineCachedFunction(async () => (++runs === 1 ? 1 : gate.promise), {
+    base: "gap-swr",
+    maxAge: 3600,
+    swr: true,
+  })
+  const old = Promise.withResolvers<number>()
+  let value = 0
+  const blocking = defineCachedFunction(
+    async () => {
+      if (++value === 1) {
+        started.resolve()
+        return old.promise
+      }
+      return value
+    },
+    { base: "gap-swr", maxAge: 3600, swr: false },
+  )
+  expect(await cached()).toBe(1)
+  const first = blocking()
+  await started.promise
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await cached()).toBe(1)
+  expect(await blocking()).toBe(2)
+  expect(runs).toBe(2)
+  old.resolve(1)
+  expect(await first).toBe(1)
+  gate.resolve(2)
+  await Bun.sleep(0)
+  expect(await cached()).toBe(2)
+  expect(await blocking()).toBe(2)
+  expect(runs).toBe(2)
+  expect(hub.published).toHaveLength(0)
+})
+
+test("a shared hit backfills the new memory generation without rewriting the shared tier", async () => {
+  const local = mountStorage("gap-first", memoryDriver())
+  const remote = namedDriver("redis", memoryDriver())
+  const shared = mountStorage("gap-last", remote)
+  const cached = defineCachedFunction(async () => ++runs, { base: ["gap-first", "gap-last"], maxAge: 3600, swr: false })
+  let runs = 0
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  expect(await cached()).toBe(1)
+  await local.clear()
+  const [key] = await shared.getKeys()
+  const raw = await shared.getItem(key!)
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await cached()).toBe(1)
+  expect(await shared.getItem(key!)).toEqual(raw)
+  await shared.clear()
+  expect(await cached()).toBe(1)
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await cached()).toBe(2)
+  expect(hub.published).toHaveLength(0)
+})
+
+test("promoting a memory entry back into a shared tier leaves its local generation behind", async () => {
+  const shared = mountStorage("gap-shared-first", namedDriver("redis", memoryDriver()))
+  mountStorage("gap-memory-last", memoryDriver())
+  const cached = defineCachedFunction(async () => 1, {
+    base: ["gap-shared-first", "gap-memory-last"],
+    maxAge: 3600,
+    swr: false,
+  })
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await cached()).toBe(1)
+  const [key] = await shared.getKeys()
+  const raw = await shared.getItem(key!)
+  await shared.clear()
+  expect(await cached()).toBe(1)
+  expect(await shared.getItem(key!)).toEqual(raw)
+})
