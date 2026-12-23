@@ -115,14 +115,6 @@
   color: var(--muted);
 }
 
-.bl-pager {
-  max-width: 720px;
-}
-.bl-pager a {
-  max-width: 46%;
-  text-wrap: balance;
-}
-
 /* Under 820px the top bar is sticky: a heading reached from a link stops below it. */
 @media (max-width: 819.98px) {
   .bl-prose {

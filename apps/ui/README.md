@@ -108,8 +108,7 @@ which also keeps the site's own links in the app).
   `copy.<language>.ts` has the words, `bakery.css` the Tailwind CSS theme of these pages, `shift.ts` and
   `scenes.ts` the stations that pan with the scroll. Posts and
   release notes are in English in every language.
-- `app/pages/components.tsx`, `privacy.tsx`, `_not-found.tsx` and `app/lib/info-pages.css`
-  (`ip-`): `/components` (a row per page with its parts, a filter by name, letter and group, a live example beside it, "Coming"; `components-page.css`), `/privacy`, and
+- `app/pages/components.tsx`, `privacy.tsx`, `_not-found.tsx`: `/components` (a row per page with its parts, a filter by name, letter and group, a live example beside it, "Coming"; `components-page.css`), `/privacy`, and
   any other address (Did you mean, by edit distance over `pages.ts`). The error page
   (`app/error.tsx`) shows "Something went wrong" with a reload
   button for any other error.
@@ -149,7 +148,10 @@ which also keeps the site's own links in the app).
   attributes, CSS variables, the shared props once); Keyboard and accessibility; previous and
   next. No transform: popups portal into the document. Styles: `app/lib/component-page.css`
   (`cp-`).
-- `app/pages/docs/index.tsx`: `/docs?component=<id>`, the showcase's address form; `/` moves
+- `app/pages/docs/index.tsx`, `integrations/`, `mcp.tsx` and `app/lib/docs-pages.css` (`dp-`): the docs
+  start, the integrations (listed once in `app/lib/integration-pages.ts`; what each app needs is read by
+  `server/integrations.ts`) and the MCP page, which asks `/api/mcp` itself.
+- `/docs?component=<id>`, the showcase's address form, moves to the component; `/` moves
   `/?component=<id>` there, and `/compare?component=<id>` opens the Compare page or, for a
   component without one, its docs page.
 - Analytics: Yuva, loaded on `hamur.dev` and `ui.productdevbook.com` only (`hamur.config.ts`);
