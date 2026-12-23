@@ -2,7 +2,7 @@ import { isTag, sectionAt } from "../ast.ts"
 import type { Article, DocPage, Variant } from "../article.ts"
 import { codeBlock } from "../code.ts"
 import { inlineCode } from "../html.ts"
-import { MODULES, moduleList } from "../module-list.ts"
+import { MODULES, addCommand, moduleList } from "../module-list.ts"
 import { stand, moduleObject } from "../objects.ts"
 import { filterField } from "../page.ts"
 
@@ -24,7 +24,7 @@ export function modulePage(page: DocPage): Variant {
   const { name, kind, usage, configure, use } = page.module!
   const entry = MODULES.find((entry) => entry.name === name)!
   const steps = [
-    `<h2>1. Install</h2>${codeBlock({ name: "Terminal", language: "sh", code: `hamur module add ${name}` })}<p>${kind === "module" ? `It installs <code>${entry.npm}</code> and lists it in <code>use</code>.` : `It installs <code>${entry.npm}</code>. ${usage ? inlineCode(usage) : ""}`}</p>`,
+    `<h2>1. Install</h2>${codeBlock({ name: "Terminal", language: "sh", code: addCommand(name) })}<p>${kind === "module" ? `It installs <code>${entry.npm}</code> and lists it in <code>use</code>.` : `It installs <code>${entry.npm}</code>. ${usage ? inlineCode(usage) : ""}`}</p>`,
     ...(configure ? [codeBlock(configure)] : []).map((code) => `<h2>2. Configure</h2>${code}`),
     ...(use ? [codeBlock(use)] : []).map((code) => `<h2>${configure ? 3 : 2}. Use</h2>${code}`),
   ]

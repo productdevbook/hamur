@@ -23,11 +23,16 @@ const librariesOf = ({ frameworks }: RegistryEntry): string =>
       ? `${frameworks.length} libraries`
       : frameworks.join(", ")
 
+const NEEDS: Record<string, string[]> = { cms: ["content", "db", "auth", "blob"] }
+
+/** Adds the module after those it works on, which the CLI does not add by itself. */
+export const addCommand = (name: string): string => `hamur module add ${[...(NEEDS[name] ?? []), name].join(" ")}`
+
 /** `page` is the module's own page in the docs; a module without one links to its source. */
 function card(entry: RegistryEntry, page: string | undefined): string {
   const body = `${moduleObject(entry.name)}<b>${escapeHtml(entry.npm)}</b><span>${escapeHtml(entry.description)}</span>`
   const facts = [entry.category, librariesOf(entry), ...(entry.firstParty ? ["first-party"] : [])]
-  return `<li data-kind="${escapeHtml(entry.category)}" data-text="${escapeHtml(`${entry.name} ${entry.npm} ${entry.description}`.toLowerCase())}">${page ? link(page, body) : `<a href="${escapeHtml(entry.repo)}" rel="noreferrer">${body}</a>`}<p>${facts.map((fact) => `<span>${escapeHtml(fact)}</span>`).join("")}</p><button type="button" data-copy-text="hamur module add ${escapeHtml(entry.name)}" aria-label="Copy the command that adds ${escapeHtml(entry.name)}">Copy add command</button></li>`
+  return `<li data-kind="${escapeHtml(entry.category)}" data-text="${escapeHtml(`${entry.name} ${entry.npm} ${entry.description}`.toLowerCase())}">${page ? link(page, body) : `<a href="${escapeHtml(entry.repo)}" rel="noreferrer">${body}</a>`}<p>${facts.map((fact) => `<span>${escapeHtml(fact)}</span>`).join("")}</p><button type="button" data-copy-text="${escapeHtml(addCommand(entry.name))}" aria-label="Copy the command that adds ${escapeHtml(entry.name)}">Copy add command</button></li>`
 }
 
 /** The sentence that names the first-party modules, for the description of `llms.txt`. */
