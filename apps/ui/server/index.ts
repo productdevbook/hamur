@@ -26,9 +26,9 @@ export {
 } from './home.ts'
 export {
   getCompare,
+  getCompareIndex,
   getDocsPage,
   getPartCounts,
-  listComparable,
   listCompareParams,
   listDocsParams,
 } from './docs.ts'

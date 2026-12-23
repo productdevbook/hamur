@@ -79,6 +79,20 @@ const readSource = async (page: string, fw: { id: string }, file: string) =>
       ? readWebExample(file)
       : ''
 
+/** The keyboard rows of a component and of the ones its table names, and their ids. */
+export async function loadKeys(id: string) {
+  const content = await loadContent(id)
+  const linked = await Promise.all(
+    linkedKeys(content)
+      .filter((other) => other !== id && pageOf(other))
+      .map(async (other) => ({ id: other, rows: keyRowsOf(await loadContent(other)) })),
+  )
+  return {
+    keys: [...keyRowsOf(content), ...linked.flatMap((one) => one.rows)],
+    keysOf: [id, ...linked.map((one) => one.id)],
+  }
+}
+
 export async function loadPage(id: string): Promise<PageData | null> {
   const comp = pageOf(id)
   if (!comp) return null
@@ -100,11 +114,6 @@ export async function loadPage(id: string): Promise<PageData | null> {
       file ? readSource(id, webFramework, file) : '',
       ...hosted.map((entry) => sourceOf(fileOf(entry))),
     ])
-  const linked = await Promise.all(
-    linkedKeys(content)
-      .filter((other) => other !== id && pageOf(other))
-      .map(async (other) => ({ id: other, rows: keyRowsOf(await loadContent(other)) })),
-  )
   const name = data?.component ?? comp.label.replace(/\s+/g, '')
   const source: Record<string, string> = {}
   frameworks.forEach((f, i) => {
@@ -166,8 +175,7 @@ export async function loadPage(id: string): Promise<PageData | null> {
     extras,
     order,
     tree,
-    keys: [...keyRowsOf(content), ...linked.flatMap((one) => one.rows)],
-    keysOf: [id, ...linked.map((one) => one.id)],
+    ...(await loadKeys(id)),
   }
 }
 
