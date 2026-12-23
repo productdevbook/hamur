@@ -11,6 +11,7 @@ const ROOT_COMMANDS = new Set([
   "db",
   "i18n",
   "cms",
+  "polar",
   "task",
   "cleanup",
 ])
@@ -47,11 +48,11 @@ const FLAG_FREE = new Set([
   "--path",
 ])
 
-/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur cms import <format> <file> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
+/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur cms import <format> <file> [root]`, `hamur polar <command> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
 function leading(command: string, first: string | undefined): number {
   if (command === "task") return first === "run" ? 2 : 1
   if (command === "cms" && first === "import") return 3
-  if (command === "i18n" || command === "cms") return 1
+  if (command === "i18n" || command === "cms" || command === "polar") return 1
   if (command !== "db") return 0
   return first === "new" ? 2 : 1
 }
@@ -109,7 +110,7 @@ const sameDirectory = async (a: string, b: string) =>
   (await realpath(a).catch(() => a)) === (await realpath(b).catch(() => b))
 
 /** The commands that run with the production config when `--prod` is given. */
-const PROD_FLAG_COMMANDS = new Set(["db", "cms", "task"])
+const PROD_FLAG_COMMANDS = new Set(["db", "cms", "polar", "task"])
 
 /**
  * Bun reads `.env`, `.env.<NODE_ENV>` and `.env.local` once, at process start, from the working directory, and never overrides

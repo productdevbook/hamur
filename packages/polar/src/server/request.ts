@@ -27,7 +27,12 @@ export interface PolarRequestOptions {
 
 /** Which Polar to call: the variable that holds its token, or the function that answers in its place. */
 export type PolarAccess =
-  | { server: "production" | "sandbox"; accessToken: EnvRef | undefined }
+  | {
+      server: "production" | "sandbox"
+      accessToken: EnvRef | undefined
+      /** The values of `app/env.ts` in a process that is no server, such as a command. */
+      env?: Readonly<Record<string, unknown>>
+    }
   | {
       server: "fake"
       /** `undefined` for a request the fake has no answer to. */
@@ -128,8 +133,8 @@ function urlOf(host: string, path: string, query: PolarRequestOptions["query"] =
 }
 
 /** The access token, checked here because the error of `Headers` repeats a value it refuses. */
-function tokenOf(ref: EnvRef): string {
-  const value = secretValue("accessToken", ref)
+function tokenOf(ref: EnvRef, env: Readonly<Record<string, unknown>> | undefined): string {
+  const value = secretValue("accessToken", ref, env)
   const token = typeof value === "string" ? value.trim() : ""
   if (!/^[\x21-\x7e]+$/.test(token))
     throw new DiagnosticError(HAMUR_E7201, {
@@ -269,7 +274,7 @@ export async function callPolar(
     const wait = retryAfter(response)
     return answerOf(response, await response.text(), { server: access.server, request, body, wait, took: 0 })
   }
-  const { server, accessToken } = access
+  const { server, accessToken, env } = access
   if (!accessToken)
     throw new DiagnosticError(HAMUR_E7201, {
       subject: "polar.accessToken",
@@ -282,7 +287,7 @@ export async function callPolar(
     redirect: "manual",
     headers: {
       accept: "application/json",
-      authorization: `Bearer ${tokenOf(accessToken)}`,
+      authorization: `Bearer ${tokenOf(accessToken, env)}`,
       "polar-version": POLAR_VERSION,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },

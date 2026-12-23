@@ -1,25 +1,41 @@
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { DiagnosticError, runtimeName, useInstalledModules, type HamurContext } from "hamur/kit"
-import type {} from "@hamur/db"
+import type { Database } from "@hamur/db"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 
 /** The folder of the module's migrations, one folder per dialect. */
 export const MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations", import.meta.url))
 
-const CONNECTION = "default"
+export const CONNECTION = "default"
 
-type ConnectionsOf = (hamur: HamurContext) => Record<string, { dialect: string }> | undefined
-
-/** The connections of the app's own `@hamur/db`, which a layer may install where the app's root does not reach. */
-async function connectionsOf(hamur: HamurContext): Promise<Record<string, { dialect: string }>> {
-  const file = useInstalledModules().find(({ name }) => name === "db")?.file
-  const cli = Bun.resolveSync("@hamur/db/cli", file === undefined ? hamur.options.rootDir : dirname(file))
-  return ((await import(cli)) as { connectionsOf: ConnectionsOf }).connectionsOf(hamur) ?? {}
+interface Connection {
+  connector: string
+  dialect: string
 }
 
-async function dialectOf(hamur: HamurContext): Promise<string> {
-  const connections = await connectionsOf(hamur)
+/** What is used of `@hamur/db/cli`. */
+export interface DbCli {
+  connectionsOf(hamur: HamurContext): Record<string, Connection> | undefined
+  commandDatabases(hamur: HamurContext): { use(name: string): Database; close(): Promise<void> } | undefined
+}
+
+const loaded = new WeakMap<HamurContext, Promise<DbCli>>()
+
+/** The app's own `@hamur/db`, which a layer may install where the app's root does not reach. The first call is of a hook, and a command has its answer. */
+export function dbCli(hamur: HamurContext): Promise<DbCli> {
+  let cli = loaded.get(hamur)
+  if (!cli) {
+    const file = useInstalledModules().find(({ name }) => name === "db")?.file
+    cli = import(Bun.resolveSync("@hamur/db/cli", file === undefined ? hamur.options.rootDir : dirname(file)))
+    loaded.set(hamur, cli)
+  }
+  return cli
+}
+
+/** The connection that holds the tables of the module. */
+export async function connectionOf(hamur: HamurContext): Promise<Connection> {
+  const connections = (await dbCli(hamur)).connectionsOf(hamur) ?? {}
   const connection = connections[CONNECTION]
   if (!connection)
     throw new DiagnosticError(HAMUR_E7201, {
@@ -27,8 +43,10 @@ async function dialectOf(hamur: HamurContext): Promise<string> {
       expected: 'an object with "default", which holds the tables of @hamur/polar',
       shown: Object.keys(connections).join(", ") || "none",
     })
-  return connection.dialect
+  return connection
 }
+
+const dialectOf = async (hamur: HamurContext): Promise<string> => (await connectionOf(hamur)).dialect
 
 /** Adds the module's tables to the migrations of the `default` connection, in its dialect, and fails early when `db` does not set that connection. */
 export function setupMigrations(hamur: HamurContext): void {

@@ -183,4 +183,24 @@ export const DIAGNOSTICS = {
       "`changePlan` moves a subscription to a product with an `interval` in `polar.products`, and Polar sells that product once.",
     fix: "Give the external ID to a recurring product in Polar, or take `interval` out of the product in `polar.products` and sell it with `startCheckout`.",
   },
+  HAMUR_E7228: {
+    title: "hamur polar is run with the fake Polar",
+    message: 'hamur polar reads Polar, and polar.server is "fake"; use --prod, or set "sandbox"',
+    cause:
+      "`hamur polar` uses the config of `hamur dev`, where `polar.server` is the fake until it is set. The fake is made from the config, so there is nothing to compare or to read.",
+    fix: 'Add `--prod` for the server a build uses, or set `polar.server` to `"sandbox"`.',
+  },
+  HAMUR_E7229: {
+    title: "hamur polar runs in an app without polar() in use",
+    message: "hamur polar needs @hamur/polar: bun add @hamur/polar, then add polar() to use",
+    cause: "`hamur polar` is run, and `@hamur/polar` is not in the app's `use`.",
+    fix: "Install `@hamur/polar` and add `polar()` to `use`.",
+  },
+  HAMUR_E7230: {
+    title: "hamur polar sync cannot reach a D1 database",
+    message:
+      "hamur polar sync cannot open the d1 database of the deployed Worker; run the task there through tasks.http: POST /_hamur/tasks/polar:sync{payload}",
+    cause: "The `default` connection is `d1`, a binding that exists only in the deployed Worker.",
+    fix: 'Set `tasks.http` and post to the task `polar:sync`. With the payload `{ "all": true }` it lists every customer, and the schedule reads them.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -17,7 +17,7 @@ import { setupCustomer } from "./customer.ts"
 import { setupMigrations } from "./migrations.ts"
 import { nameTypes } from "./names.ts"
 import { redirectWarnings } from "./pages.ts"
-import { checkBuild, chooseServer, requireSecrets } from "./server.ts"
+import { checkBuild, chooseServer, requireSecrets, siteUrlOf } from "./server.ts"
 import { HAMUR_E7203 } from "../diagnostics/HAMUR_E7203.ts"
 
 const SERVER = "@hamur/polar/server"
@@ -80,7 +80,7 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
         meters: options.meters,
         redirect: options.redirect,
         baseURL: app.baseURL,
-        siteUrl: hamur.options.site.url ?? (process.env.HAMUR_SITE_URL || null),
+        siteUrl: siteUrlOf(hamur) ?? null,
       })
         .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
         .join(""),
@@ -89,8 +89,7 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
 
   hamur.hooks.hook("build:before", () => {
     if (dev || testBuild) return
-    const siteUrl = hamur.options.site.url ?? (process.env.HAMUR_SITE_URL || undefined)
-    const sandbox = checkBuild(options, server, preset, siteUrl)
+    const sandbox = checkBuild(options, server, preset, siteUrlOf(hamur))
     // `--routes` leaves pages out of the build, so a missing one says nothing
     const missing = hamur.routeFilter ? [] : redirectWarnings(options.redirect, hamur.routes, app.caseSensitive)
     for (const warning of [...(sandbox ? [sandbox] : []), ...missing]) useLogger("polar").warn(warning)
