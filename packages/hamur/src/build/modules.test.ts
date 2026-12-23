@@ -18,7 +18,7 @@ afterEach(() => app?.cleanup())
 test("the production client entry starts only when loadAppModules returned the app modules; the dev entry imports them statically", async () => {
   app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
   const production = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
-  expect(production).toContain(`const modules = await loadAppModules(() => import("#hamur/app-modules"));`)
+  expect(production).toContain(`const modules = await loadAppModules(() => import("#hamur/app-modules"), app.rootId);`)
   expect(production).toMatch(
     /\nif \(modules\) start\(\{\n[^]*\n  middleware: modules\.middleware,\n  plugins: modules\.plugins,\n  errorPage: modules\.errorPage,\n/,
   )
@@ -48,7 +48,9 @@ test("the client entry's first statement holds the clicks only when the adapter'
     )
     expect(entry).toContain("  paths,\n  clicks,\n")
     if (!dev)
-      expect(entry).toContain(`const modules = await loadAppModules(() => import("#hamur/app-modules"), clicks);`)
+      expect(entry).toContain(
+        `const modules = await loadAppModules(() => import("#hamur/app-modules"), app.rootId, clicks);`,
+      )
   }
 })
 
@@ -66,7 +68,9 @@ test("a resumable adapter's build entry passes resumes, exports started and take
   expect(entry).toContain("}).catch((error) => (console.error(error), Promise.reject(error)));")
   expect(entry).toContain("\nconst clicks = self.__hamur_start?.clicks;\n")
   expect(entry).not.toContain("restoreScrollEarly")
-  expect(entry).toContain(`const modules = await loadAppModules(() => import("#hamur/app-modules"), clicks);`)
+  expect(entry).toContain(
+    `const modules = await loadAppModules(() => import("#hamur/app-modules"), app.rootId, clicks);`,
+  )
   expect(entry).toContain("  clicks,\n  resumes: true,\n")
   expect(entry).not.toContain("holdClicks")
   expect(await hamur.vfs.source("#hamur/app-modules", "client")).toContain(

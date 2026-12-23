@@ -223,7 +223,7 @@ export default {
         ...(options.dev
           ? []
           : [
-              `const modules = await loadAppModules(() => import("#hamur/app-modules")${holds || onEvent ? ", clicks" : ""});`,
+              `const modules = await loadAppModules(() => import("#hamur/app-modules"), app.rootId${holds || onEvent ? ", clicks" : ""});`,
             ]),
         `${options.dev ? "" : onEvent ? "export const started = modules && " : "if (modules) "}start(${objectLines([
           "routes",

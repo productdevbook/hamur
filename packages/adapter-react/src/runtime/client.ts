@@ -1,7 +1,7 @@
 import { StrictMode, createElement, startTransition, useEffect, type ReactNode } from "react"
 import { createRoot, hydrateRoot } from "react-dom/client"
 import type { Root, RootOptions } from "react-dom/client"
-import { reportClientError, setAdapterInstance } from "hamur/adapter"
+import { holdPendingParts, reportClientError, setAdapterInstance } from "hamur/adapter"
 import type { ClientContext } from "hamur/adapter"
 import {
   BOUNDARY_ATTRIBUTE,
@@ -77,12 +77,42 @@ const element = (ctx: ClientContext, onCommit?: () => void) => {
   return import.meta.react?.strictMode ? createElement(StrictMode, null, tree) : tree
 }
 
+/** What react-dom 19 keeps on each node it hydrates, under `__reactFiber$` and a random key. */
+interface Fiber {
+  flags: number
+  return: Fiber | null
+  alternate: Fiber | null
+}
+// `Placement | Hydrating` of react-dom 19: a tree rendered and not committed yet, up to 300 ms later, whose events React drops.
+const UNCOMMITTED = 4098
+
+function hydrated(node: Element): boolean {
+  const key = Object.keys(node).find((name) => name.startsWith("__reactFiber$"))
+  let fiber = key ? (node as unknown as Record<string, Fiber>)[key] : undefined
+  if (!fiber) return false
+  for (; fiber && !fiber.alternate; fiber = fiber.return ?? undefined) if (fiber.flags & UNCOMMITTED) return false
+  return true
+}
+
+/** The comments that open a boundary React has not hydrated. */
+function dehydrated(container: Element): Node[] {
+  const starts: Node[] = []
+  const comments = document.createTreeWalker(container, NodeFilter.SHOW_COMMENT)
+  while (comments.nextNode()) {
+    const comment = comments.currentNode as Comment
+    const first = comment.nextElementSibling
+    if (/^[$&]/.test(comment.data) && first && !hydrated(first)) starts.push(comment)
+  }
+  return starts
+}
+
 /** Resolves once the hydrated tree commits, or fails, so `start` ends hydration (`app:mounted`) after the components ran. */
 export async function hydrate(ctx: ClientContext): Promise<void> {
   await (starting = setAdapterInstance(ctx.app, null))
   return new Promise((resolve) => {
     hydrating = true
     readStreamedStates(ctx.root)
+    holdPendingParts(() => dehydrated(ctx.root))
     for (const id of Array.isArray(ctx.payload.clientFallback) ? ctx.payload.clientFallback : [])
       clientFallbackIds.add(String(id))
     const hydrated = () => {

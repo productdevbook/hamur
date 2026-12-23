@@ -1,46 +1,15 @@
 import { afterAll, beforeAll, expect } from "bun:test"
+import { join } from "node:path"
+import { hydrationWarnings, openHeld, openPartHeld, tap, text } from "./early-taps.ts"
 import {
   browserDescribe,
   browserTest,
   eachPreview,
   pageFile,
+  preview,
   previewFixture,
   SERVER_TIMEOUT,
-  type Page,
 } from "./runner.ts"
-
-/** Opens `path` with the client entry held, so the page is painted and nothing of it hydrates until `release`. */
-async function openHeld(page: Page, path: string): Promise<{ release(): Promise<void> }> {
-  const html = await (await fetch(new URL(path, page.origin))).text()
-  const entry = html.match(/<script type="module" src="([^"]+)"/)![1]!
-  const hold = await page.holdRequests(new URL(entry, page.origin).pathname)
-  await page.session.send("Page.navigate", { url: new URL(path, page.origin).href })
-  await page.waitFor(
-    async () => hold.held(),
-    (count) => count > 0,
-    "the request of the client entry",
-  )
-  await page.waitFor(
-    () => page.evaluate<boolean>(`document.readyState !== "loading"`),
-    Boolean,
-    `the document of ${path}`,
-  )
-  return hold
-}
-
-async function tap(page: Page, id: string): Promise<void> {
-  const box = await page.evaluate<{ x: number; y: number }>(
-    `(() => { const rect = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; })()`,
-  )
-  const press = { ...box, button: "left", clickCount: 1 } as const
-  await page.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...box })
-  await page.session.send("Input.dispatchMouseEvent", { type: "mousePressed", buttons: 1, ...press })
-  await page.session.send("Input.dispatchMouseEvent", { type: "mouseReleased", buttons: 0, ...press })
-}
-
-const text = (page: Page, id: string) =>
-  page.evaluate<string | null>(`document.getElementById(${JSON.stringify(id)})?.textContent.trim() ?? null`)
-const hydrationWarnings = (page: Page) => page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))
 
 browserDescribe("taps before hydration", () => {
   eachPreview((library, target) => {
@@ -109,16 +78,150 @@ browserDescribe("taps before hydration", () => {
       }
     })
 
-    browserTest("a tap on a part that waits for its trigger hydrates it and reaches it once", target, async (page) => {
-      const hold = await openHeld(page, "/lazy-hydration")
-      await page.click("lazy-count: 2")
-      await hold.release()
-      await page.waitForLines(["lazy-count: 3", "hydrated-calls: 1"])
-      await page.settle()
-      expect(await page.text()).not.toContain("lazy-count: 4")
-      expect(hydrationWarnings(page)).toEqual([])
-      expect(page.problems()).toEqual([])
-    })
+    // The html fixture's lazy part writes a button and adds no listener to it.
+    if (library !== "html")
+      browserTest(
+        "a tap on a part that waits for its trigger hydrates it and reaches it once",
+        target,
+        async (page) => {
+          const hold = await openHeld(page, "/lazy-hydration")
+          await page.click("lazy-count: 2")
+          await hold.release()
+          await page.waitForLines(["lazy-count: 3", "hydrated-calls: 1"])
+          await page.settle()
+          expect(await page.text()).not.toContain("lazy-count: 4")
+          expect(hydrationWarnings(page)).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+    if (pageFile(library, "early-taps-lazy"))
+      browserTest(
+        "a button in a part whose code is still loading is answered once the part hydrates, tapped before the page hydrates or after",
+        target,
+        async (page) => {
+          for (const when of ["before", "after"]) {
+            const { root } = await preview(library)
+            const hold = await openPartHeld(page, "/early-taps-lazy", join(root, ".output/public"), "lazy-part")
+            await tap(page, "first")
+            if (when === "before") await tap(page, "part")
+            await hold.entry()
+            await page.waitFor(
+              () => text(page, "out"),
+              (value) => value === "first: 1",
+              "the page around the part",
+            )
+            if (when === "after") await tap(page, "part")
+            await Bun.sleep(500)
+            await hold.part()
+            await page.waitFor(
+              () => text(page, "part"),
+              (value) => value === "part: 1",
+              `the tap ${when} the page hydrated`,
+            )
+            await page.settle()
+            expect(await text(page, "part")).toBe("part: 1")
+          }
+          expect(hydrationWarnings(page)).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+    if (!pageFile(library, "early-taps-late")) return
+
+    browserTest(
+      "a button that a streamed document brings late is answered as any other, tapped before hydration or after it",
+      target,
+      async (page) => {
+        const html = await (await fetch(new URL("/early-taps-late", page.origin))).text()
+        const streams = html.includes('id="late"')
+        const hold = await openHeld(page, "/early-taps-late")
+        expect(await text(page, "late")).toBe(streams ? "Late" : null)
+        if (streams) await tap(page, "late")
+        await tap(page, "first")
+        await hold.release()
+        const answered = `first: 1, late: ${streams ? 1 : 0}`
+        await page.waitFor(
+          () => text(page, "out"),
+          (value) => value === answered,
+          answered,
+        )
+        await page.settle()
+        expect(await text(page, "out")).toBe(answered)
+
+        await page.session.send("Page.navigate", { url: new URL("/early-taps-late", page.origin).href })
+        await page.waitFor(
+          () => page.evaluate<boolean>(`document.getElementById("first") !== null && !document.getElementById("late")`),
+          Boolean,
+          "the page without its late part",
+        )
+        await tap(page, "first")
+        await page.waitFor(() => text(page, "late"), Boolean, "the late part")
+        await tap(page, "late")
+        await page.waitFor(
+          () => text(page, "out"),
+          (value) => value === "first: 1, late: 1",
+          "first: 1, late: 1",
+        )
+        await page.settle()
+        expect(await text(page, "out")).toBe("first: 1, late: 1")
+        expect(hydrationWarnings(page)).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+})
+
+browserDescribe("what a tap given back cannot do", () => {
+  eachPreview((library, target) => {
+    if (library !== "react") return
+    const APIS = ["copy", "open", "picker"]
+
+    browserTest(
+      "an API that asks for the visitor's own tap refuses it as the handler sees, and the next tap works as ever",
+      target,
+      async (page) => {
+        await page.session.send("Page.setInterceptFileChooserDialog", { enabled: true })
+        let choosers = 0
+        page.session.on("Page.fileChooserOpened", () => void choosers++)
+        const hold = await openHeld(page, "/early-taps-apis")
+        await tap(page, "file")
+        await page.waitFor(
+          async () => choosers,
+          (count) => count === 1,
+          "the file input's own chooser before hydration",
+        )
+        for (const id of APIS) await tap(page, id)
+        await page.waitFor(
+          () => page.evaluate<boolean>("navigator.userActivation.isActive"),
+          (active) => !active,
+          "the visitor's activation to end",
+        )
+        await hold.release()
+        await page.waitFor(
+          () => text(page, "out"),
+          (value) => value!.split(", ").length === APIS.length,
+          "each handler to run",
+        )
+        await page.settle()
+        const refused = (await text(page, "out"))!
+        expect(refused.split(", ").sort()).toEqual(["copy NotAllowedError", "open null", "picker NotAllowedError"])
+        expect(choosers).toBe(1)
+        for (const id of APIS) await tap(page, id)
+        await page.waitFor(
+          () => text(page, "out"),
+          (value) => value!.split(", ").length === APIS.length * 2,
+          "each handler to run again",
+        )
+        expect(
+          (await text(page, "out"))!
+            .slice(refused.length + 2)
+            .split(", ")
+            .sort(),
+        ).toEqual(["copy done", "open done", "picker done"])
+        expect(page.problems()).toEqual([])
+      },
+    )
   })
 })
 

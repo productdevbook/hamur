@@ -47,6 +47,7 @@ export {
   whenTriggered,
 } from "../app/hydrate-on.ts"
 export type { HydrateOn, HydrateOnOptions } from "../app/hydrate-on.ts"
+export { holdPendingParts } from "../app/early-taps.ts"
 export {
   connectIslands,
   ISLAND_ELEMENT,

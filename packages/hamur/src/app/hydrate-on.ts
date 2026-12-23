@@ -86,7 +86,15 @@ export function whenTriggered(el: Element, on: HydrateOn, options: HydrateOnOpti
   hydrateOnAttribute(on)
   if (on === "never" || options.signal?.aborted) return new Promise<void>(() => {})
   const taps = earlyTaps()
-  taps?.lazy.add(el)
+  const hold = () => void taps?.lazy.add(el)
+  if (taps && typeof on === "object" && "media" in on) {
+    const fired = whenMedia(on.media, options)
+    // Nothing hydrates while the query does not match, so until then the page around the part answers for it.
+    if (matchMedia(on.media).matches) hold()
+    else void fired.then(hold)
+    return fired
+  }
+  hold()
   if (on === "load") return Promise.resolve()
   if (on === "idle") return whenIdle(options)
   if (on === "visible") return whenVisible(el, options)

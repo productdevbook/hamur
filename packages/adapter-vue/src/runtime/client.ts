@@ -1,8 +1,8 @@
 import { createApp, createSSRApp } from "vue"
-import type { AppConfig } from "vue"
+import type { AppConfig, VNode } from "vue"
 import { setAdapterInstance } from "hamur/adapter"
 import type { ClientContext } from "hamur/adapter"
-import { clientFallbackIds, reportClientError, reportIslandError } from "hamur/adapter"
+import { clientFallbackIds, holdPendingParts, reportClientError, reportIslandError } from "hamur/adapter"
 import { createRoot } from "../context.ts"
 import type { HamurRoot } from "../context.ts"
 import { devHydration } from "./hydration.ts"
@@ -43,6 +43,27 @@ export function islandErrorHandler(app: ClientContext["app"], el: Element): NonN
   }
 }
 
+/** Where the async components start that have not hydrated: `@vue/runtime-core` 3.5 gives one a placeholder until its code loaded. */
+function unresolved(vnode: VNode, starts: Node[] = []): Node[] {
+  const { component, suspense, children, el } = vnode
+  if (component) {
+    const { subTree, asyncDep, asyncResolved } = component as typeof component & {
+      asyncDep: Promise<unknown> | null
+      asyncResolved: boolean
+    }
+    const wrapper = "__asyncLoader" in (vnode.type as object)
+    if (!subTree || (asyncDep && !asyncResolved) || (wrapper && !subTree.component)) {
+      if (el) starts.push(el as Node)
+    } else unresolved(subTree, starts)
+  } else if (suspense) {
+    const shown = suspense.activeBranch ?? suspense.pendingBranch
+    if (shown) unresolved(shown, starts)
+  } else if (Array.isArray(children))
+    for (const child of children)
+      if (typeof child === "object" && child && !Array.isArray(child)) unresolved(child, starts)
+  return starts
+}
+
 async function start(create: typeof createSSRApp, ctx: ClientContext): Promise<void> {
   root = createRoot(ctx)
   for (const id of create === createSSRApp && Array.isArray(ctx.payload.clientFallback)
@@ -54,6 +75,11 @@ async function start(create: typeof createSSRApp, ctx: ClientContext): Promise<v
   root.install(app)
   await setAdapterInstance(ctx.app, app)
   const watch = create === createSSRApp ? devHydration.watch?.(ctx.root) : undefined
+  if (create === createSSRApp)
+    holdPendingParts(() => {
+      const { _vnode: vnode } = ctx.root as Element & { _vnode?: VNode }
+      return vnode ? unresolved(vnode) : []
+    })
   try {
     app.mount(ctx.root)
   } finally {

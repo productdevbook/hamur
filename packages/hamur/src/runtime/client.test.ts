@@ -886,16 +886,16 @@ test("with the stamp seeded a start that does not hydrate mounts the error page 
 })
 
 test("loadAppModules returns the modules, retries a chunk error once, reloads after two, and stops on the stamp", async () => {
-  expect(await loadAppModules(async () => "modules")).toBe("modules")
+  expect(await loadAppModules(async () => "modules", "app")).toBe("modules")
   const once = flaky("modules", 1)
-  expect(await loadAppModules(once)).toBe("modules")
+  expect(await loadAppModules(once, "app")).toBe("modules")
   expect(once.calls).toBe(2)
   expect(reloads).toBe(0)
   const twice = flaky("modules", 2)
-  expect(await quietly(() => loadAppModules(twice))).toBeUndefined()
+  expect(await quietly(() => loadAppModules(twice, "app"))).toBeUndefined()
   expect(twice.calls).toBe(2)
   expect(reloads).toBe(1)
-  expect(await quietly(() => loadAppModules(flaky("modules", 2)))).toBeUndefined()
+  expect(await quietly(() => loadAppModules(flaky("modules", 2), "app"))).toBeUndefined()
   expect(reloads).toBe(1)
 })
 
@@ -1870,7 +1870,7 @@ test("loadAppModules releases the held click as a document load when the app mod
     seedStamp()
     const failed = holdClicks()
     page.click("/about")
-    expect(await quietly(() => loadAppModules(flaky("modules", 2), failed))).toBeUndefined()
+    expect(await quietly(() => loadAppModules(flaky("modules", 2), "app", failed))).toBeUndefined()
     expect(page.assigned).toEqual(["http://localhost/about"])
     expect(reloads).toBe(0)
     expect(capturing()).toEqual([])
@@ -1879,9 +1879,13 @@ test("loadAppModules releases the held click as a document load when the app mod
     const thrown = holdClicks("/", true)
     page.click("#/contact")
     await expect(
-      loadAppModules(async () => {
-        throw new Error("broken")
-      }, thrown),
+      loadAppModules(
+        async () => {
+          throw new Error("broken")
+        },
+        "app",
+        thrown,
+      ),
     ).rejects.toThrow("broken")
     expect(page.assigned).toEqual(["http://localhost/about"])
     expect(pushed).toEqual(["http://localhost/#/contact"])

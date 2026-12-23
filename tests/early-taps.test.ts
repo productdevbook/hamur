@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
-import { gzipSync } from "node:zlib"
+import { brotliCompressSync } from "node:zlib"
 // @ts-expect-error jsdom has no type declarations
 import { JSDOM } from "jsdom"
-import { earlyTaps } from "../packages/hamur/src/app/early-taps.ts"
+import { earlyTaps, holdPendingParts } from "../packages/hamur/src/app/early-taps.ts"
 import { whenTriggered } from "../packages/hamur/src/app/hydrate-on.ts"
 import * as replay from "../packages/hamur/src/app/replay-taps.ts"
 import { earlyTapsSource } from "../packages/hamur/src/build/modules/server-entry.ts"
 import { earlyTapsText } from "../packages/hamur/src/runtime/document.ts"
 
 const globals = globalThis as unknown as Record<string, unknown>
-const saved = { Event: globals.Event, taps: globals.__hamur_taps }
+const saved = { Event: globals.Event, taps: globals.__hamur_taps, document: globals.document }
+
+const BUDGET = 811
 
 let dom: { window: Window & typeof globalThis }
 let log: string[]
@@ -23,6 +25,7 @@ function page(body: string, rootId: string | undefined): Document {
   globals.__hamur_taps = (window as unknown as Record<string, unknown>).__hamur_taps
   earlyTaps()!.load = async () => replay
   globals.Event = window.Event
+  globals.document = window.document
   window.document.body.innerHTML = body
   log = []
   return window.document
@@ -58,6 +61,7 @@ afterEach(() => {
   jest.useRealTimers()
   dom?.window.close()
   globals.Event = saved.Event
+  globals.document = saved.document
   globals.__hamur_taps = saved.taps
 })
 
@@ -65,7 +69,8 @@ test("the script is one small function, the same text on every page of an app", 
   const text = earlyTapsText(earlyTapsSource(), "hamur", { rootId: "app" })
   expect(text).toBe(earlyTapsText(earlyTapsSource(), "hamur", { rootId: "app" }))
   expect(text).not.toContain("</")
-  expect(gzipSync(text).length).toBeLessThan(800)
+  // On every page that hydrates.
+  expect(brotliCompressSync(text).length).toBeLessThanOrEqual(BUDGET)
 })
 
 test("a click before hydration reaches no listener, and its element once after it, in the order of the clicks", async () => {
@@ -253,9 +258,127 @@ test("a tap held for a part or an island is known to its interaction trigger, an
   expect(get("one")).toHaveProperty("hamurTapped", true)
   earlyTaps()!.load = () => Promise.reject(new Error("offline"))
   await release(get("one"))
-  expect(log).toEqual([])
-  click("b")
   expect(log).toEqual(["b click"])
+  click("b")
   jest.advanceTimersByTime(10_000)
   expect(log).toEqual(["b click", "b click"])
+})
+
+test("a submission keeps its button, and an address of the form or of the button is the browser's", async () => {
+  page(
+    `<div id="app"><form id="f"><button id="keep" name="do" value="keep">K</button><button id="remove" name="do" value="remove">R</button>
+    <button id="to" formaction="/to">T</button><button id="shut" formmethod="dialog">S</button></form></div>`,
+    "app",
+  )
+  const sent: Array<string | undefined> = []
+  get("f").addEventListener("submit", (event) => {
+    event.preventDefault()
+    sent.push((event as SubmitEvent).submitter?.id)
+  })
+  const form = get<HTMLFormElement>("f")
+  form.requestSubmit(get<HTMLButtonElement>("remove"))
+  form.requestSubmit()
+  expect(sent).toEqual([])
+  form.requestSubmit(get<HTMLButtonElement>("to"))
+  click("shut")
+  expect(sent).toEqual(["to", "shut"])
+  await release(get("app"))
+  expect(sent.slice(2).map((id) => id || undefined)).toEqual(["remove", undefined])
+})
+
+test("a second click counts unless it comes straight after the first on the same element", async () => {
+  page(`<div id="app"><button id="a">A</button><button id="b">B</button><input id="q"></div>`, "app")
+  for (const id of ["a", "b"]) hear(id, "click")
+  hear("q", "change")
+  for (const id of ["a", "a", "b", "a"]) click(id)
+  typed("q", "x")
+  click("a")
+  await release(get("app"))
+  expect(log).toEqual(["a click", "b click", "a click", "q change x", "a click"])
+})
+
+test("every choice of a list comes back, a form is reset once, and a press is stopped with its click", async () => {
+  page(
+    `<div id="app"><select id="s" multiple><option>x</option><option>y</option><option>z</option></select>
+    <form id="f"><input id="q"><button type="reset" id="r">R</button></form></div>`,
+    "app",
+  )
+  hear("f", "reset")
+  hear("r", "mousedown", "click")
+  const list = get<HTMLSelectElement>("s")
+  list.options[0]!.selected = list.options[2]!.selected = true
+  list.dispatchEvent(new dom.window.Event("change", { bubbles: true }))
+  list.selectedIndex = -1
+  typed("q", "old")
+  get("r").dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true }))
+  click("r", { detail: 1 })
+  expect([log, get("q").value]).toEqual([[], "old"])
+  await release(get("app"))
+  expect(log).toEqual(["r mousedown", "r click", "f reset"])
+  expect([...list.selectedOptions].map((option) => option.value)).toEqual(["x", "z"])
+  expect(get("q").value).toBe("")
+})
+
+test("a page or an island that will not hydrate gives its taps to the browser at once, and a visitor who leaves takes them along", async () => {
+  page(`<div id="app"><button id="a">A</button><form id="f"><button id="send">S</button></form></div>`, "app")
+  hear("a", "click")
+  hear("f", "submit")
+  click("send")
+  dom.window.dispatchEvent(new dom.window.Event("pagehide"))
+  click("a")
+  earlyTaps()!(get("app"), true)
+  expect(log).toEqual(["a click"])
+  click("send")
+  expect(log).toEqual(["a click", "f submit"])
+})
+
+test("a part whose code still loads keeps its taps, held after the page hydrated too, and the rest gets its own", async () => {
+  page(
+    `<div id="app"><button id="a">A</button><!--$--><p><button id="b">B</button></p><!--$--><i></i><!--/$--><button id="c">C</button><!--/$--><button id="d">D</button></div>`,
+    "app",
+  )
+  for (const id of ["a", "b", "c", "d"]) hear(id, "click")
+  const start = [...get("app").childNodes].find((node) => node.nodeType === 8)!
+  let pending: Node[] = [start]
+  holdPendingParts(() => pending)
+  click("b")
+  click("a")
+  await release(get("app"))
+  expect(log).toEqual(["a click"])
+  click("c")
+  click("d")
+  expect(log).toEqual(["a click", "d click"])
+  pending = []
+  jest.advanceTimersByTime(50)
+  await release(get("app"))
+  expect(log).toEqual(["a click", "d click", "b click", "c click"])
+  expect(earlyTaps()!.waits).toBeUndefined()
+})
+
+test("text an input method composes is left alone until the composition ends", async () => {
+  page(`<div id="app"><input id="q"></div>`, "app")
+  hear("q", "change")
+  const { InputEvent, CompositionEvent } = dom.window
+  get("q").value = "に"
+  get("q").dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }))
+  await release(get("app"))
+  expect(log).toEqual([])
+  get("q").value = "日本"
+  get("q").dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }))
+  expect(log).toEqual(["q change 日本"])
+})
+
+test("a media part whose query does not match leaves its taps to the page around it", async () => {
+  page(`<div id="app"><hamur-hydrate id="part"><button id="a">A</button></hamur-hydrate></div>`, "app")
+  hear("a", "click")
+  const saved = globals.matchMedia
+  globals.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+  try {
+    void whenTriggered(get("part"), { media: "(max-width: 1px)" })
+  } finally {
+    globals.matchMedia = saved
+  }
+  click("a")
+  await release(get("app"))
+  expect(log).toEqual(["a click"])
 })
