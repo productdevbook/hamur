@@ -220,9 +220,17 @@ export const buyPro = defineHandler({
 
 The buyer is the customer of the event, as for [`Who`](#who); without one it throws a 401. Polar gets their ID, the email and the name when the user or the file of `polar.customer` has them, and the visitor's address when it is a public one. The access token needs the scopes `checkouts:write`, `checkouts:read`, `subscriptions:read`, `customers:read` and `customers:write`.
 
-Before a checkout is made, the buyer is made a customer in Polar with their ID and email, unless Polar has that ID. Without this Polar would sell to whichever customer has the email address. So a buyer needs an address of their own: from the user, or from the file of `polar.customer`.
+Before a checkout is made, the buyer is made a customer in Polar with their ID and email, unless Polar has that ID. Without this Polar would sell to whichever customer has the email address. So a buyer needs an address of their own: from the user, or from the file of `polar.customer`. When the app has another address than Polar, Polar's customer gets the app's.
 
-A customer has one open checkout for a product. A second click, a second tab and another instance get the same address, with the options of the first call, until the checkout is paid, fails or expires after 24 hours. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does.
+An address without `emailVerified` is one the app vouches for: an app where anyone can sign up with any address must say `emailVerified: false` until it is confirmed, or a buyer can take the address of someone else. With `@hamur/auth` the user is what your app puts in the session, so put it there, and again when the address is [confirmed](/auth#sign-in-links-and-verified-addresses):
+
+```ts
+await setUserSession(event, { user: { id: user.id, email: user.email, emailVerified: user.emailVerified } })
+```
+
+A file of `polar.customer` returns `{ id, email, emailVerified, name }`, of which only `id` is needed.
+
+A customer has one open checkout for a product. A second click, a second tab and another instance get the same address, with the options of the first call, until the checkout is paid, fails, expires after 24 hours or is that of a customer deleted in Polar. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does.
 
 ### `CheckoutOptions`
 
@@ -245,18 +253,18 @@ interface CheckoutOptions {
 type CheckoutFailure =
   | { reason: "subscribed" | "unpaid"; product: ProductName | null } // null: a product the config does not list
   | { reason: "owned" | "busy" }
-  | { reason: "email"; problem: "missing" | "refused" | "taken" }
+  | { reason: "email"; problem: "missing" | "unverified" | "refused" | "taken" }
 ```
 
 The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
 
-| `reason`     | When                                                                                                                                                                                                       |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subscribed` | the product is a subscription and the customer has one, of `product`                                                                                                                                       |
-| `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed or that is paused                                                                                                 |
-| `owned`      | every benefit of the product is open already, or the customer paid for it within the hour and Polar has not granted it yet. A product without benefits is never owned                                      |
-| `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                                                                  |
-| `email`      | Polar cannot make the customer. `missing`: the app gives no email. `refused`: Polar does not take the address, such as one of a domain without mail. `taken`: another customer of your organization has it |
+| `reason`     | When                                                                                                                                                                                                                                                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscribed` | the product is a subscription and the customer has one, of `product`                                                                                                                                                                                                                                        |
+| `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed or that is paused                                                                                                                                                                                                  |
+| `owned`      | every benefit of the product is open already, or the customer paid for it within the hour and Polar has not granted it yet. A product without benefits is never owned                                                                                                                                       |
+| `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                                                                                                                                                                   |
+| `email`      | Polar cannot have the customer with this address. `missing`: the app gives no email. `unverified`: the app says `emailVerified: false`; have them confirm it first. `refused`: Polar does not take the address, such as one of a domain without mail. `taken`: another customer of your organization has it |
 
 A purchase that was refunded in full is no longer `owned` for its payment; its benefits count for as long as Polar leaves them open.
 
@@ -320,14 +328,14 @@ interface PlanFailure {
 
 The data of the failure when the plan stays as it is:
 
-| `reason`    | Status | When                                                                                                        |
-| ----------- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| `none`      | 409    | the customer has no subscription; sell one with [`startCheckout`](#startcheckout)                           |
-| `unpaid`    | 409    | the last payment failed or the subscription is paused; send them to [`openPortal`](#openportal)             |
-| `several`   | 409    | the customer has more than one active subscription                                                          |
-| `cancelled` | 409    | the subscription ends with its period; the customer resumes it in the portal of [`openPortal`](#openportal) |
-| `busy`      | 409    | Polar is changing the subscription at this moment                                                           |
-| `payment`   | 402    | the card was refused                                                                                        |
+| `reason`    | Status | When                                                                                                                                                  |
+| ----------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`      | 409    | the customer has no subscription; sell one with [`startCheckout`](#startcheckout)                                                                     |
+| `unpaid`    | 409    | the last payment failed or the subscription is paused; send them to [`openPortal`](#openportal)                                                       |
+| `several`   | 409    | the customer has more than one active subscription                                                                                                    |
+| `cancelled` | 409    | the subscription ends with its period; the customer resumes it in the portal of [`openPortal`](#openportal)                                           |
+| `busy`      | 409    | Polar is changing the subscription at this moment, or a change of yours, such as of the seats, the discount or the catalog, waits for the next period |
+| `payment`   | 402    | the card was refused                                                                                                                                  |
 
 ### `polarRequest`
 

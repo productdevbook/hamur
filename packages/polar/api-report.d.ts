@@ -67,7 +67,7 @@ declare module "@hamur/polar/server" {
       }
     | {
         reason: "email"
-        problem: "missing" | "refused" | "taken"
+        problem: "missing" | "unverified" | "refused" | "taken"
       }
   export interface CheckoutOptions {
     to?: string
