@@ -45,7 +45,6 @@ export const components = [
   'list-detail',
   'live-announcer',
   'loading-overlay',
-  'reasoning-disclosure',
   'rolling-number',
   'stories',
   'log',
