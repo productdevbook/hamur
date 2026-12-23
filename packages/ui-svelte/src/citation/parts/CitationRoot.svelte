@@ -5,11 +5,11 @@
   import type { CitationRootProps } from '../types'
   import { citationPrimitive as primitive } from '@hamur/ui-dom/citation'
 
-  let { sources, references, labels, onNavigate, open, defaultOpen, onOpenChange, onOpenChangeComplete, triggerId, defaultTriggerId, children }: CitationRootProps<any> = $props()
+  let { sources, references, labels, onNavigate, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, triggerId, defaultTriggerId, children }: CitationRootProps<any> = $props()
   const uid = $props.id()
-  const options = () => ({ sources, references, labels, onNavigate, open, defaultOpen, onOpenChange, onOpenChangeComplete, triggerId, defaultTriggerId })
+  const options = () => ({ sources, references, labels, onNavigate, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, triggerId, defaultTriggerId })
   const supplied = useCitationRootOptions(options, uid)
-  const popup = useAnchoredPopupRoot(primitive, () => ({ sources, references, labels, onNavigate, open, defaultOpen, onOpenChange, onOpenChangeComplete, triggerId, defaultTriggerId, ...supplied() }), uid)
+  const popup = useAnchoredPopupRoot(primitive, () => ({ sources, references, labels, onNavigate, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, triggerId, defaultTriggerId, ...supplied() }), uid)
 </script>
 
 {@render children?.({ payload: popup.payload })}

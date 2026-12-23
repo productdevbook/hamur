@@ -94,12 +94,17 @@ describe.skipIf(!ported)('<Citation />', () => {
       expect(many()).not.toHaveAttribute('aria-label')
     })
 
-    it('renders an ordered list whose entries carry their number, an id and tabindex -1', async () => {
+    it('renders the list and its entries as ol and li', async () => {
       await render(<Scene />)
 
       expect(byTestId('list').tagName).toBe('OL')
+      expect(SOURCES.map(({ id }) => entry(id).tagName)).toEqual(['LI', 'LI', 'LI'])
+    })
+
+    it('gives the entries their number, an id and tabindex -1', async () => {
+      await render(<Scene />)
+
       SOURCES.forEach(({ id }, index) => {
-        expect(entry(id).tagName).toBe('LI')
         expect(entry(id)).toHaveAttribute('value', String(index + 1))
         expect(entry(id).id).toMatch(new RegExp(`-source-${index + 1}$`))
         expect(entry(id)).toHaveAttribute('tabindex', '-1')
@@ -127,7 +132,14 @@ describe.skipIf(!ported)('<Citation />', () => {
       expect(byTestId('a-entry-alpha').id).not.toBe(byTestId('b-entry-alpha').id)
     })
 
-    it('renders an unknown source as text with a warning, and no popup opens from it', async () => {
+    it('renders a Trigger of an unknown source as a span', async () => {
+      trackWarnings()
+      await render(<Scene oneProps={{ sources: 'nope' }} />)
+
+      expect(one().tagName).toBe('SPAN')
+    })
+
+    it('marks an unknown source with a warning, and no popup opens from it', async () => {
       const warnings = trackWarnings()
       const { user } = await render(
         <Scene
@@ -136,7 +148,6 @@ describe.skipIf(!ported)('<Citation />', () => {
         />,
       )
 
-      expect(one().tagName).toBe('SPAN')
       expect(one().textContent).toBe('?')
       expect(one()).toHaveAttribute('data-unresolved')
       expect(one()).not.toHaveAttribute('aria-haspopup')
@@ -163,31 +174,44 @@ describe.skipIf(!ported)('<Citation />', () => {
       expect(back('beta')).toHaveAttribute('href', `#${many().id}`)
       expect(back('alpha')).toHaveAttribute('aria-label', 'Back to text')
       expect(back('alpha').textContent).toBe('↩')
+    })
+
+    it('renders none for a source no marker cites', async () => {
+      await render(<Scene manyProps={{ sources: 'beta' }} />)
+
+      await waitFor(() => {
+        expect(queryTestId('back-alpha')).not.toBe(null)
+      })
       expect(queryTestId('back-gamma')).toBe(null)
     })
 
-    it('renders one lettered link per reference, and none past the last', async () => {
-      await render(
-        <Scene
-          backLinks={(source) => (
-            <span>
-              <Citation.BackLink data-testid={`first-${source.id}`} reference={1} />
-              <Citation.BackLink data-testid={`second-${source.id}`} reference={2} />
-              <Citation.BackLink data-testid={`third-${source.id}`} reference={3} />
-            </span>
-          )}
-        />,
-      )
+    const threeLinks = (source: { id: string }) => (
+      <span>
+        <Citation.BackLink data-testid={`first-${source.id}`} reference={1} />
+        <Citation.BackLink data-testid={`second-${source.id}`} reference={2} />
+        <Citation.BackLink data-testid={`third-${source.id}`} reference={3} />
+      </span>
+    )
+
+    it('renders none past the last reference', async () => {
+      await render(<Scene backLinks={threeLinks} />)
 
       await waitFor(() => {
         expect(queryTestId('second-alpha')).not.toBe(null)
       })
+      expect(queryTestId('third-alpha')).toBe(null)
+    })
+
+    it('renders one lettered link per reference', async () => {
+      await render(<Scene backLinks={threeLinks} />)
+
+      await waitFor(() => {
+        expect(queryTestId('second-alpha')?.textContent).toBe('b')
+      })
       expect(byTestId('first-alpha').textContent).toBe('a')
       expect(byTestId('first-alpha')).toHaveAttribute('aria-label', 'Back to text, reference a')
       expect(byTestId('first-alpha')).toHaveAttribute('href', `#${one().id}`)
-      expect(byTestId('second-alpha').textContent).toBe('b')
       expect(byTestId('second-alpha')).toHaveAttribute('href', `#${many().id}`)
-      expect(queryTestId('third-alpha')).toBe(null)
       expect(byTestId('first-beta').textContent).toBe('↩')
     })
   })
@@ -295,7 +319,16 @@ describe.skipIf(!ported)('<Citation />', () => {
   })
 
   describe('pages', () => {
-    it('renders no pager for a marker with one source', async () => {
+    it('shows the page of a marker with one source', async () => {
+      const { user } = await render(<Scene />)
+
+      await press(user, 'one')
+      await waitForOpen()
+
+      expect(shownPage()).toEqual(['alpha'])
+    })
+
+    it('renders no pager and no other page for a marker with one source', async () => {
       const { user } = await render(<Scene />)
 
       await press(user, 'one')
@@ -303,7 +336,6 @@ describe.skipIf(!ported)('<Citation />', () => {
 
       expect(queryTestId('previous')).toBe(null)
       expect(queryTestId('next')).toBe(null)
-      expect(shownPage()).toEqual(['alpha'])
       expect(queryTestId('page-beta')).toBe(null)
     })
 
@@ -378,6 +410,61 @@ describe.skipIf(!ported)('<Citation />', () => {
         expect(status().textContent).toBe('')
       },
     )
+
+    it.each([
+      { how: 'a press', open: 'press', openOnHover: false },
+      { how: 'a press after a hover', open: 'press', openOnHover: true },
+      { how: 'a key', open: 'key', openOnHover: true },
+    ])(
+      'moves focus to the popup when another marker takes it over by $how',
+      async ({ open, openOnHover }) => {
+        const { user } = await render(
+          <Scene oneProps={{ openOnHover }} manyProps={{ openOnHover }} />,
+        )
+        await press(user, 'one')
+        await waitForOpen()
+        await waitFor(() => {
+          expect(popup()).toHaveFocus()
+        })
+
+        await act(async () => many().focus())
+        expect(many()).toHaveFocus()
+        if (open === 'press') await press(user, 'many')
+        else await user.keyboard('{Enter}')
+
+        await waitFor(() => {
+          expect(many()).toHaveAttribute('aria-expanded', 'true')
+        })
+        await waitFor(() => {
+          expect(popup()).toHaveFocus()
+        })
+        await user.keyboard('{Escape}')
+        await waitForClosed()
+        await waitFor(() => {
+          expect(many()).toHaveFocus()
+        })
+      },
+    )
+
+    it('leaves focus where it is when a hover on another marker takes the popup over', async () => {
+      const { user } = await render(<Scene manyProps={{ delay: 0 }} />)
+      await press(user, 'one')
+      await waitForOpen()
+      await waitFor(() => {
+        expect(popup()).toHaveFocus()
+      })
+      await act(async () => one().focus())
+
+      await hover(many())
+      await waitFor(() => {
+        expect(many()).toHaveAttribute('aria-expanded', 'true')
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      })
+
+      expect(one()).toHaveFocus()
+    })
 
     it('shows the first source of the marker the pointer moves to', async () => {
       const { user } = await render(
@@ -720,6 +807,47 @@ describe.skipIf(!ported)('<Citation />', () => {
 
       expect([one().id, many().id, byTestId('note').id]).toEqual(ids)
       expect(['alpha', 'beta', 'gamma'].map((id) => back(id).getAttribute('href'))).toEqual(hrefs)
+    })
+  })
+
+  describe('server rendering with the popup or an id of the app', () => {
+    it.each([{ how: 'hydrated' }, { how: 'rendered in the browser' }])(
+      'opens from the first marker for a defaultOpen that names none, $how',
+      async ({ how }) => {
+        const scene = <Scene rootProps={{ defaultOpen: true }} />
+        if (how === 'hydrated') {
+          const { hydrate } = await renderToString(scene)
+          await act(async () => {
+            await hydrate()
+          })
+        } else {
+          await render(scene)
+        }
+        await waitForOpen()
+
+        expect(one()).toHaveAttribute('aria-expanded', 'true')
+        expect(many()).toHaveAttribute('aria-expanded', 'false')
+        expect(byTestId('title').textContent).toBe('Source 1')
+      },
+    )
+
+    it('links back to the id the app gave a marker, the same after hydration', async () => {
+      const { hydrate } = await renderToString(
+        <Scene
+          rootProps={{ references: [{ sources: 'alpha', id: 'claim' }, 'beta'] }}
+          oneProps={{ id: 'claim' }}
+          manyProps={{ sources: 'beta' }}
+        />,
+      )
+      expect(one().id).toBe('claim')
+      expect(back('alpha')).toHaveAttribute('href', '#claim')
+
+      await act(async () => {
+        await hydrate()
+      })
+
+      expect(one().id).toBe('claim')
+      expect(back('alpha')).toHaveAttribute('href', '#claim')
     })
   })
 

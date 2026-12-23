@@ -24,7 +24,7 @@ import type {
 } from '@hamur/ui-core'
 import { defineOptions, definePrimitive, keyed, opt } from '@hamur/ui-core/primitive/index'
 import type { Context, Keyed, PartTree, ResolvedOptions } from '@hamur/ui-core/primitive/index'
-import { ownerDocument } from '@hamur/ui-utils/owner'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { buttonAttrs, popoverDocs, popoverPrimitive, popoverState, popoverTags } from './popover'
@@ -44,7 +44,7 @@ const citationOptions = /* @__PURE__ */ defineOptions({
     doc: 'The sources. Their order is the numbering: the first is 1. Add new ones at the end, so no\nnumber changes while text streams.',
   }),
   references: /* @__PURE__ */ opt.value<CitationReferences>({
-    doc: 'What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker\nwith several. With it the back links and the ids of the markers are in the server HTML;\nwithout it the back links appear after the markers mount.',
+    doc: 'What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker\nwith several. With it the back links and the ids of the markers are in the server HTML;\nwithout it the back links appear after the markers mount. Name a marker that has an `id` of your\nown as `{ sources, id }`.',
   }),
   labels: /* @__PURE__ */ opt.value<Partial<CitationLabels>>({
     doc: 'The texts of the parts, with `{number}`, `{numbers}`, `{title}`, `{index}`, `{count}` and\n`{letter}` replaced where they apply.',
@@ -56,6 +56,7 @@ const citationOptions = /* @__PURE__ */ defineOptions({
   defaultOpen: /* @__PURE__ */ opt.boolean({ default: false }),
   onOpenChange: /* @__PURE__ */ opt.callback<(open: boolean, details: any) => void>(),
   onOpenChangeComplete: /* @__PURE__ */ opt.callback<(open: boolean) => void>(),
+  actionsRef: /* @__PURE__ */ opt.value<{ current: unknown } | undefined>(),
   triggerId: /* @__PURE__ */ opt.id({ nullable: true }),
   defaultTriggerId: /* @__PURE__ */ opt.id({ nullable: true }),
   /** The base of the ids of the markers and the entries (the renderer's id helper). */
@@ -149,7 +150,7 @@ function referencesOf(
   options: CitationOptions,
   source: string | undefined,
 ): Reference[] {
-  if (source === undefined) return []
+  if (source === undefined || numberOf(options, source) === undefined) return []
   const mounted = (state.markers ?? [])
     .filter((marker) =>
       typeof marker.sources === 'string'
@@ -288,11 +289,21 @@ function createCitationRuntime(runtime: PopoverRuntime, context: CitationContext
   const elementsRef = { current: [] as (HTMLElement | null)[] }
   const list = new CompositeListController({
     getElementsRef: () => elementsRef,
-    onMapChange: (map) =>
-      set(
-        'markers',
-        [...map.values()].sort((a, b) => a.index - b.index).map((each) => each.marker),
-      ),
+    onMapChange(map) {
+      const next = [...map.values()].sort((a, b) => a.index - b.index).map((each) => each.marker)
+      const { triggerId, defaultTriggerId } = options()
+      if (
+        !state().markers?.length &&
+        isOpen() &&
+        store.state.openChangeReason === null &&
+        (triggerId ?? defaultTriggerId) == null
+      ) {
+        // The runtime took the marker bound first, which is not the first of the text in Solid's hydration.
+        const first = next.find(({ key }) => store.context.triggerElements.getById(key))
+        if (first) store.set('activeTriggerId', first.key)
+      }
+      set('markers', next)
+    },
     requestFlush: () =>
       queueMicrotask(() => {
         if (!instance.destroyed) list.flushIfDirty()
@@ -381,6 +392,12 @@ function createCitationRuntime(runtime: PopoverRuntime, context: CitationContext
     })
   }
 
+  /** Firefox leaves a caret in a focused target it scrolled to, and the next Tab goes to the wrong link. */
+  function dropCaret(this: Window) {
+    const selection = this.getSelection()
+    if (selection?.isCollapsed) selection.removeAllRanges()
+  }
+  let stopFollowed: (() => void) | undefined
   // The pair last navigated between is marked until the next navigation or a press outside it.
   let stopPair: (() => void) | undefined
   function clearPair() {
@@ -409,7 +426,12 @@ function createCitationRuntime(runtime: PopoverRuntime, context: CitationContext
     marker: string | undefined,
     event: Event,
   ) {
-    if (source === undefined || event.defaultPrevented || isModifiedClick(event as MouseEvent)) {
+    if (
+      source === undefined ||
+      numberOf(options(), source) === undefined ||
+      event.defaultPrevented ||
+      isModifiedClick(event as MouseEvent)
+    ) {
       return
     }
     const target =
@@ -433,11 +455,16 @@ function createCitationRuntime(runtime: PopoverRuntime, context: CitationContext
     markPair(marker, source, target)
     focusWithTabIndex(target)
     target.scrollIntoView?.({ block: 'start', inline: 'nearest' })
+    const view = ownerWindow(target)
+    stopFollowed?.()
+    stopFollowed = () => view.removeEventListener('hashchange', dropCaret)
+    view.addEventListener('hashchange', dropCaret, { once: true })
   }
 
   context.own(() => {
     stopPair?.()
     stopPair = undefined
+    stopFollowed?.()
     list.dispose()
   })
 
@@ -450,6 +477,18 @@ function createCitationRuntime(runtime: PopoverRuntime, context: CitationContext
       if (next !== index) {
         set('paged', { trigger: store.select('activeTriggerId') ?? null, index: next })
       }
+    },
+    /** A press on the marker a hover gave the open popup to: it stays, and gets the focus. */
+    takeFromHover(key: string | undefined, event: Event, element: Element) {
+      if (
+        !isOpen() ||
+        store.state.openChangeReason !== REASONS.triggerHover ||
+        store.select('activeTriggerId') !== key
+      ) {
+        return false
+      }
+      runtime.setOpen(true, createChangeEventDetails(REASONS.triggerPress, event, element) as never)
+      return true
     },
     bindCitationTrigger(element: HTMLElement, part: PopoverPart): Cleanup {
       let payload: readonly CitationSource[] = NO_SOURCES
@@ -514,6 +553,7 @@ function createCitationRuntime(runtime: PopoverRuntime, context: CitationContext
           return Object.create(props, {
             initialFocus: { value: withInitialFocus(props.initialFocus, () => element) },
             finalFocus: { value: leaving ? false : props.finalFocus },
+            refocusOnTriggerPress: { value: true },
           })
         },
         watchProps: part.watchProps && ((fn) => part.watchProps!(fn)),
@@ -717,7 +757,10 @@ export const citationPrimitive = /* @__PURE__ */ definePrimitive({
           handler(event, Object.create(part, { props: { value: withHoverDefaults(part.props) } }))
         }) as {},
         press(part, event) {
-          if (known(part.options, part.props) > 0) trigger.press(part, event)
+          if (known(part.options, part.props) === 0) return
+          if (!runtimeOf(part.api).takeFromHover(part.props.key, event, part.el)) {
+            trigger.press(part, event)
+          }
         },
         bind: (el, part) => runtimeOf(part.api).bindCitationTrigger(el as HTMLElement, part),
         state: (state, options, props) => ({
@@ -911,7 +954,7 @@ function createCitationDocs() {
     description,
   })
   const { payload: _payload, handle: _handle, ...triggerProps } = popover.Trigger.props
-  const { modal: _modal, handle: _root, actionsRef: _actions, ...rootProps } = popover.Root.props
+  const { modal: _modal, handle: _root, ...rootProps } = popover.Root.props
   const renamed = (props: Props): Props =>
     JSON.parse(
       JSON.stringify(props)
@@ -934,7 +977,7 @@ function createCitationDocs() {
         props: {
           ...renamed(rootProps),
           sources: { type: 'CitationSource[]' },
-          references: { type: '(string | string[])[]' },
+          references: { type: '(string | string[] | CitationReference)[]' },
           labels: { type: 'Partial<CitationLabels>' },
           onNavigate: { type: '((details: CitationNavigateDetails) => void)' },
           children: {

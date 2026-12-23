@@ -652,7 +652,8 @@ Popup opened with no Title, `aria-label` or `aria-labelledby`). `events.ts` has
 several numbers (`formatCitationNumbers`, a run of three or more as "1–3"), `orderSources` for a
 document numbered by first appearance, the ids of the entries and of the markers `references` declares
 (`getCitationEntryId`, `getCitationReferenceId`, `getCitationReferenceIndex`), the letters of several
-back links, the page the pager moves to, and the labels. `test/citation.test.ts` covers them.
+back links, the page the pager moves to, and the labels. A reference is the ids a marker cites, or
+`{ sources, id }` for a marker with an `id` of the app's (`CitationReference`). `test/citation.test.ts` covers them.
 
 ## Spotlight
 

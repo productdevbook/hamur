@@ -64166,7 +64166,7 @@
               "type": {
                 "text": "unknown"
               },
-              "description": "What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker\nwith several. With it the back links and the ids of the markers are in the server HTML;\nwithout it the back links appear after the markers mount."
+              "description": "What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker\nwith several. With it the back links and the ids of the markers are in the server HTML;\nwithout it the back links appear after the markers mount. Name a marker that has an `id` of your\nown as `{ sources, id }`."
             },
             {
               "kind": "field",
@@ -64213,6 +64213,13 @@
               "name": "onOpenChangeComplete",
               "type": {
                 "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
               }
             },
             {

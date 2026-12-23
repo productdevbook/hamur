@@ -92,6 +92,12 @@ describe('getCitationReferenceIndex', () => {
     expect(index.markers.has('x')).toBe(false)
   })
 
+  it('keeps the id a reference names, which still takes its place in the count', () => {
+    const own = getCitationReferenceIndex('r', SOURCES, [{ sources: ['a', 'b'], id: 'claim' }, 'a'])
+    expect(own.markers.get('a')).toEqual(['claim', 'r-ref-1-2'])
+    expect(own.markers.get('b')).toEqual(['claim'])
+  })
+
   it('counts the markers of each lowest number', () => {
     expect([...index.counts]).toEqual([
       [1, 3],

@@ -6,8 +6,17 @@ export interface CitationSource {
   title: string
 }
 
+/** What a marker of the text cites, with the id the app gave the marker. */
+export interface CitationReference {
+  sources: string | readonly string[]
+  id: string
+}
+
 /** What each marker of the text cites, in text order: one source id, or several. */
-export type CitationReferences = readonly (string | readonly string[])[]
+export type CitationReferences = readonly (string | readonly string[] | CitationReference)[]
+
+const readReference = (reference: CitationReferences[number]): Partial<CitationReference> =>
+  typeof reference === 'object' && 'sources' in reference ? reference : { sources: reference }
 
 export interface CitationNavigateDetails {
   /** Where the link goes: the source list, a note, or back to a marker in the text. */
@@ -104,7 +113,7 @@ export function orderSources<Source extends CitationSource>(
 ): Source[] {
   const byId = new Map(sources.map((source) => [source.id, source]))
   const ordered = new Set<Source>()
-  for (const id of references.flat()) {
+  for (const id of references.flatMap((reference) => readReference(reference).sources ?? [])) {
     const source = byId.get(id)
     if (source) ordered.add(source)
   }
@@ -158,12 +167,13 @@ export function getCitationReferenceIndex(
   const markers = new Map<string, string[]>()
   const counts = new Map<number, number>()
   for (const reference of references) {
-    const cited = getCitedSources(sources, reference)
+    const own = readReference(reference)
+    const cited = getCitedSources(sources, own.sources ?? [])
     if (cited.length === 0) continue
     const number = getCitationNumber(sources, cited[0].id)!
     const occurrence = (counts.get(number) ?? 0) + 1
     counts.set(number, occurrence)
-    const id = getCitationReferenceId(rootId, number, occurrence)
+    const id = own.id ?? getCitationReferenceId(rootId, number, occurrence)
     for (const source of cited) {
       const ids = markers.get(source.id)
       if (ids) ids.push(id)

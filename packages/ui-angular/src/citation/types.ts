@@ -1,7 +1,19 @@
-import type { CitationLabels, CitationNavigateDetails, CitationSource } from '@hamur/ui-core'
+import type {
+  CitationLabels,
+  CitationNavigateDetails,
+  CitationReference,
+  CitationReferences,
+  CitationSource,
+} from '@hamur/ui-core'
 import type { PopoverRuntime } from '@hamur/ui-dom/popups/popoverRuntime'
 
-export type { CitationLabels, CitationNavigateDetails, CitationSource }
+export type {
+  CitationLabels,
+  CitationNavigateDetails,
+  CitationReference,
+  CitationReferences,
+  CitationSource,
+}
 
 export interface CitationChangeEventDetails {
   reason: string
@@ -17,6 +29,11 @@ export interface CitationChangeEventDetails {
 export interface CitationOpenChangeEvent {
   open: boolean
   details: CitationChangeEventDetails
+}
+
+export interface CitationRootActions {
+  unmount: () => void
+  close: () => void
 }
 
 export type CitationStore = PopoverRuntime['store']

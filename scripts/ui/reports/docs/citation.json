@@ -69,10 +69,10 @@
         },
         {
           "name": "references",
-          "type": "(string | string[])[]",
+          "type": "(string | string[] | CitationReference)[]",
           "default": null,
           "required": false,
-          "description": "What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker\nwith several. With it the back links and the ids of the markers are in the server HTML;\nwithout it the back links appear after the markers mount.",
+          "description": "What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker\nwith several. With it the back links and the ids of the markers are in the server HTML;\nwithout it the back links appear after the markers mount. Name a marker that has an `id` of your\nown as `{ sources, id }`.",
           "kind": "prop",
           "frameworks": {
             "react": {
@@ -301,6 +301,40 @@
             },
             "web": {
               "name": "onOpenChangeComplete",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<CitationRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions.\n- `unmount`: Ends the closing phase of the popup after an externally controlled closing animation finishes.\nCall `preventUnmountOnClose()` in `onOpenChange` first, otherwise the popup completes closing on its own.\nWhether it leaves the DOM is decided by `keepMounted` on the portal.\n- `close`: Closes the popup imperatively when called.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
               "via": "property"
             }
           }

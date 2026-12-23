@@ -1,6 +1,7 @@
 export * as Citation from './index.parts'
 export type {
   CitationRootProps,
+  CitationRootActions,
   CitationRootState,
   CitationChangeEventDetails,
 } from './CitationRoot'
@@ -41,4 +42,10 @@ export type {
   CitationBackLinkProps,
   CitationBackLinkState,
 } from './CitationList'
-export type { CitationLabels, CitationNavigateDetails, CitationSource } from '@hamur/ui-core'
+export type {
+  CitationLabels,
+  CitationNavigateDetails,
+  CitationReference,
+  CitationReferences,
+  CitationSource,
+} from '@hamur/ui-core'

@@ -15,7 +15,13 @@ import type { PopoverChangeEventDetails } from '../popover'
 
 type Props = Record<string, any>
 
-export type { CitationLabels, CitationNavigateDetails, CitationSource } from '@hamur/ui-core'
+export type {
+  CitationLabels,
+  CitationNavigateDetails,
+  CitationReference,
+  CitationReferences,
+  CitationSource,
+} from '@hamur/ui-core'
 export type CitationChangeEventDetails = PopoverChangeEventDetails
 
 export interface CitationRootState {}
@@ -243,7 +249,26 @@ export const CitationList = parts.List
 export const CitationListItem = parts.ListItem
 export const CitationBackLink = parts.BackLink
 
-export const Citation = {
+export const Citation: {
+  Root: typeof CitationRoot
+  Trigger: typeof CitationTrigger
+  NoteRef: typeof CitationNoteRef
+  Portal: typeof CitationPortal
+  Positioner: typeof CitationPositioner
+  Popup: typeof CitationPopup
+  Arrow: typeof CitationArrow
+  Viewport: typeof CitationViewport
+  Close: typeof CitationClose
+  Title: typeof CitationTitle
+  Page: typeof CitationPage
+  Previous: typeof CitationPrevious
+  Next: typeof CitationNext
+  Status: typeof CitationStatus
+  ListLink: typeof CitationListLink
+  List: typeof CitationList
+  ListItem: typeof CitationListItem
+  BackLink: typeof CitationBackLink
+} = {
   Root: CitationRoot,
   Trigger: CitationTrigger,
   NoteRef: CitationNoteRef,

@@ -227,6 +227,7 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
         () => [],
         () => () => {
           triggerHovers.delete(element)
+          if (hovered !== element) return
           intent.cancelPendingOpen()
           intent.stopSafePolygon()
         },
@@ -262,6 +263,8 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
     return triggers.bind(element, part, extend)
   }
   const triggerHovers = new WeakMap<Element, Props>()
+  /** The trigger the shared hover intent last heard from: its pending open and safe polygon. */
+  let hovered: Element | undefined
 
   /** A trigger's native event, after the author's handler (rule 9). */
   function triggerEvent(type: string, event: Event, element: Element, props: Props) {
@@ -278,12 +281,14 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
       case 'mouseleave': {
         const hover = triggerHovers.get(element)
         if (!hover?.enabled.current) break
+        hovered = element
         if (type === 'mouseenter') intent.onTriggerMouseEnter(event as MouseEvent, hover as never)
         else intent.onTriggerMouseLeave(event as MouseEvent, hover as never)
         break
       }
       case 'mousemove':
         if (props.openOnHover && !store.select('isTouchPressOpen', Boolean(props.openOnHover))) {
+          hovered = element
           intent.onTriggerMouseMove(at(event, element), {
             restMs: { current: props.delay ?? 300 },
             mouseOnly: true,
@@ -409,6 +414,10 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
         ],
         beforeContentFocusGuardRef: store.context.beforeContentFocusGuardRef,
         marker: () => local.backdrop,
+        refocus: () =>
+          part.props.refocusOnTriggerPress &&
+          store.state.openChangeReason === REASONS.triggerPress &&
+          store.select('activeTriggerId'),
       }),
     )
     // `useHoverPopupInteraction`.

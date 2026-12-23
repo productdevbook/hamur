@@ -771,7 +771,7 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
-- **Citation.** `<hamur-citation>` takes `sources` as a property. `<hamur-citation-trigger
+- **Citation.** `<hamur-citation>` takes `sources`, `references` and `actionsRef` as properties. `<hamur-citation-trigger
   sources="alpha beta">` wraps your `<button type="button">`; `<hamur-citation-note-ref source>`, the
   list link and a back link wrap your `<a>`. The popup's parts are the Popover's, then
   `<hamur-citation-list>` with one `<hamur-citation-list-item source>` per source. A part with no

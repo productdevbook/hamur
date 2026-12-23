@@ -51,13 +51,15 @@ number changes while text streams. */
   readonly sources = input.required<NonNullable<Options['sources']>>()
   /** What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker
 with several. With it the back links and the ids of the markers are in the server HTML;
-without it the back links appear after the markers mount. */
+without it the back links appear after the markers mount. Name a marker that has an `id` of your
+own as `{ sources, id }`. */
   readonly references = input<NonNullable<Options['references']> | undefined>(undefined)
   /** The texts of the parts, with `{number}`, `{numbers}`, `{title}`, `{index}`, `{count}` and
 `{letter}` replaced where they apply. */
   readonly labels = input<NonNullable<Options['labels']> | undefined>(undefined)
   readonly open = input<NonNullable<Options['open']> | undefined>(undefined)
   readonly defaultOpen = input<boolean, unknown>(false, { transform: booleanAttribute })
+  readonly actionsRef = input<NonNullable<Options['actionsRef']> | undefined>(undefined)
   readonly triggerId = input<string | null | undefined>(undefined)
   readonly defaultTriggerId = input<string | null | undefined>(undefined)
   readonly navigate = output<{ value: import('@hamur/ui-core').CitationNavigateDetails }>()

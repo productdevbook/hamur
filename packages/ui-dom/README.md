@@ -419,6 +419,9 @@ text and the one popup they share. It has no `asleep`: the back links need the m
   with Popover and has none of its attributes. It closes the popup when it leaves while open.
 - The page is kept with the Trigger it belongs to (`paged`), so another marker starts at its first
   source; a new open clears it. Status writes its own text and is empty until the pager moves.
+- A press or a key on another marker while the popup is open moves the focus into the popup
+  (`refocusOnTriggerPress`), also on the marker a hover gave it to. An open popup that names no marker
+  belongs to the first in document order, so a hydrated page picks the one a browser render picks.
 - Markers register in a `CompositeListController`, which gives the back links their document order.
 - `navigate` calls `onNavigate`, closes the popup for a ListLink with reason `link-press` and no return
   focus, focuses the target, scrolls it into view and marks the pair until the next navigation or a

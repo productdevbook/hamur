@@ -389,9 +389,11 @@ const IN_PLACE_STYLE =
 const inPlace = (state: State) => state.props.inPlace === true
 
 /** Svelte and Angular leave an in-place Popup's label references out of the server HTML. */
-function popupLabelRefs(): KnownDivergence[] {
+function popupLabelRefs(
+  attributes: string[] = ['aria-labelledby', 'aria-describedby'],
+): KnownDivergence[] {
   return (['svelte', 'angular'] as const).flatMap((framework) =>
-    (['aria-labelledby', 'aria-describedby'] as const).map((attribute) => ({
+    attributes.map((attribute) => ({
       framework,
       attribute,
       states: inPlace,
@@ -472,6 +474,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
     },
   ],
   popover: popupLabelRefs(),
+  citation: popupLabelRefs(['aria-labelledby']),
   dialog: inPlaceDialog(),
   'alert-dialog': inPlaceDialog(),
   drawer: inPlaceDialog(),

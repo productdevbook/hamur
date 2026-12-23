@@ -19,19 +19,28 @@ Citation is for what that markup does not give you: numbers, names, ids and back
 
 There are two markers. `Trigger` is a button that opens the popup, built on [Popover](popover): it takes one id or a list, and its text is their numbers, with a run of three or more as "1–3". `NoteRef` is a link to the entry of one source: it needs no script and opens nothing. A marker whose id is not in `sources` shows "?" (a `Trigger`) or has no `href` (a `NoteRef`), warns once in development, and starts working when the source arrives.
 
-A mouse resting on a `Trigger` opens the popup after 300 ms without moving focus (`openOnHover`, `delay`, `closeDelay`). A press, `Enter` or `Space` opens it with focus on the popup. Focus alone never opens it. The popup is not modal.
+A mouse resting on a `Trigger` opens the popup after 300 ms without moving focus (`openOnHover`, `delay`, `closeDelay`). A press, `Enter` or `Space` opens it with focus on the popup. Focus alone never opens it. While the popup is open, another marker takes it over the same way: a press or a key moves focus to the popup, a hover does not. The popup is not modal. `actionsRef` receives `close` and `unmount`, for a popup kept mounted with `details.preventUnmountOnClose()`.
 
 Inside the popup, a `Page` per source is written once; only the pages of the open marker render, one at a time. `Previous` and `Next` render when the marker has more than one source and do not wrap. `Status` is empty until the first page change, then says "2 of 3". `Popup`'s state has `index` and `count` for a readout of your own.
 
 `ListLink` closes the popup, focuses the entry and scrolls it into view. `BackLink` returns to the marker last used, else the first. With `reference={n}` it goes to the nth marker that cites the source, is lettered when there are several, and renders nothing while there is no such marker. `onNavigate(details)` reports each of the three moves (`type` is `'list'`, `'note'` or `'back'`); `details.event.preventDefault()` stops it, which is what a hash router needs. A click with a modifier is left to the browser.
 
-## Server rendering
+From the server, numbers, names, `value`s, ids and `href`s of the markers and the entries are in the HTML, so a `NoteRef` and its entry work before any script. A `Trigger` does nothing without script, and the popup is not in the server HTML.
 
-Numbers, names, `value`s, ids and `href`s of the markers and the entries are rendered by the server, so a `NoteRef` and its entry work before any script. A `Trigger` does nothing without script, and the popup is not in the server HTML.
+- Back links need to know the markers. Without `references` they appear after the page's script runs. With `references`, what each marker cites in text order, they are in the server HTML: `references={['a', ['a', 'b'], 'b']}`.
+- When several markers have the same lowest number, give each one its `occurrence` (1, 2, ...) so its id matches the link.
+- A marker with an `id` of your own is named as `{ sources: 'a', id: 'claim' }` in `references`, so the link goes to that id.
+- With the web components, `sources` is a property set by a script, so the server HTML of a marker is unresolved until that script runs.
 
-Back links need to know the markers. Without `references` they appear after the page's script runs. With `references`, what each marker cites in text order, they are in the server HTML: `references={['a', ['a', 'b'], 'b']}`. When several markers have the same lowest number, give each one its `occurrence` (1, 2, ...) so its id matches the link.
+The parts paint nothing. What to style:
 
-With the web components, `sources` is a property set by a script, so the server HTML of a marker is unresolved until that script runs.
+- A `Trigger` has no `sup` of its own, so it can be a chip; wrap `NoteRef` in `sup` for a footnote, or raise it with CSS.
+- Give markers and entries `scroll-margin-top` so a sticky header does not cover them, and do not add smooth scrolling under reduced motion.
+- Make the popup's controls and the list's links at least 24px.
+- Show `[data-active]`, set on the marker and the entry last navigated between, with more than colour.
+- `user-select: none` (with `-webkit-`) on the markers keeps them out of copied text.
+
+
 
 ## Pattern
 
@@ -73,10 +82,6 @@ With the web components, `sources` is a property set by a script, so the server 
 2. A press or a key moves focus to the popup, so its title is read first; hover moves nothing. Set the Popup's `initialFocus` to choose otherwise.
 3. In the popup: the card's links, the pager, `ListLink` and `Close`, in the order you write them.
 4. Closing returns focus to the marker. Following `ListLink` leaves focus on the entry.
-
-## Styling
-
-The parts paint nothing. A `Trigger` has no `sup` of its own, so it can be a chip; wrap `NoteRef` in `sup` for a footnote, or raise it with CSS. Give markers and entries `scroll-margin-top` so a sticky header does not cover them, make the popup's controls and the list's links at least 24px, and show `[data-active]`, set on the marker and the entry last navigated between, with more than colour. Do not add smooth scrolling under reduced motion. `user-select: none` (with `-webkit-`) on the markers keeps them out of copied text.
 
 ## Or something else
 

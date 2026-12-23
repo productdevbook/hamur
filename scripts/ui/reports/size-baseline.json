@@ -60,6 +60,10 @@
       "min": 50411,
       "gzip": 16655
     },
+    "citation": {
+      "min": 226949,
+      "gzip": 65409
+    },
     "clipboard": {
       "min": 48262,
       "gzip": 16226
@@ -606,6 +610,10 @@
       "min": 53415,
       "gzip": 17536
     },
+    "citation": {
+      "min": 239120,
+      "gzip": 69505
+    },
     "clipboard": {
       "min": 48810,
       "gzip": 16526
@@ -1148,6 +1156,10 @@
       "min": 54145,
       "gzip": 17490
     },
+    "citation": {
+      "min": 244982,
+      "gzip": 68460
+    },
     "clipboard": {
       "min": 54502,
       "gzip": 17239
@@ -1689,6 +1701,10 @@
     "checkbox-group": {
       "min": 77898,
       "gzip": 24059
+    },
+    "citation": {
+      "min": 261481,
+      "gzip": 71966
     },
     "clipboard": {
       "min": 62901,
@@ -2236,6 +2252,10 @@
       "min": 52336,
       "gzip": 17192
     },
+    "citation": {
+      "min": 234317,
+      "gzip": 67640
+    },
     "clipboard": {
       "min": 51358,
       "gzip": 17035
@@ -2781,6 +2801,10 @@
     "checkbox-group": {
       "min": 75495,
       "gzip": 23229
+    },
+    "citation": {
+      "min": 234231,
+      "gzip": 67428
     },
     "clipboard": {
       "min": 56798,

@@ -260,7 +260,7 @@
       "id": "citation",
       "component": "Citation",
       "parts": 18,
-      "props": 94,
+      "props": 95,
       "ported": [
         "vue",
         "svelte",

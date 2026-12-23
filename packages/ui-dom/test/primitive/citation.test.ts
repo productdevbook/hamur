@@ -117,6 +117,16 @@ describe('Citation through bindPart', () => {
       expect(id('noteRef', { key: 'm', source: 'a' })).toBe('m')
       expect(id('noteRef', { key: 'm', id: 'mine', source: 'c' })).toBe('mine')
     })
+
+    it("links back to the author's marker id that references name", () => {
+      const references = ['a', { sources: ['a', 'b'], id: 'claim' }, 'b']
+      const back = (source: string, reference: number) =>
+        evaluate('backLink', { key: 'x', source, reference }, { references }).attrs.href
+      expect(back('a', 1)).toBe('#root-ref-1-1')
+      expect(back('a', 2)).toBe('#claim')
+      expect(back('b', 1)).toBe('#claim')
+      expect(back('b', 2)).toBe('#root-ref-2-1')
+    })
   })
 
   describe('labels', () => {
@@ -147,6 +157,22 @@ describe('Citation through bindPart', () => {
       expect(parts.instance.state.open).toBe(false)
       await settle()
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('"x"'))
+    })
+
+    it('does not follow a NoteRef to an entry of its id, nor link the entry back', async () => {
+      const onNavigate = vi.fn()
+      const parts = render({ options: { onNavigate }, markers: [{ key: 'n1', source: 'a' }] })
+      const [{ element }] = parts.markers
+      await settle()
+      expect(parts.entries[0].backLinks[0].isConnected).toBe(true)
+
+      parts.instance.update({ sources: SOURCES.slice(1), baseId: 'root', onNavigate } as never)
+      element.click()
+
+      expect(element.hasAttribute('href')).toBe(false)
+      expect(onNavigate).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(document.body)
+      expect(parts.entries[0].backLinks[0].isConnected).toBe(false)
     })
 
     it('opens once its source arrives', () => {
@@ -219,6 +245,45 @@ describe('Citation through bindPart', () => {
       expect(parts.instance.state.open).toBe(true)
       vi.advanceTimersByTime(100)
       expect(document.activeElement).toBe(document.body)
+    })
+
+    it.each([
+      { name: 'another marker leaves', leaves: 1, open: true },
+      { name: 'the hovered marker leaves', leaves: 0, open: false },
+    ])('ends the hover delay with open $open when $name', ({ leaves, open }) => {
+      vi.useFakeTimers()
+      const parts = render({
+        markers: [
+          { key: 'm1', sources: 'a' },
+          { key: 'm2', sources: 'b' },
+        ],
+      })
+      hover(parts.markers[0].element)
+      vi.advanceTimersByTime(250)
+      expect(parts.instance.state.open).toBe(false)
+      parts.markers[leaves].unmount()
+      vi.advanceTimersByTime(100)
+      expect(parts.instance.state.open).toBe(open)
+    })
+
+    it('unmounts through actionsRef after preventUnmountOnClose', async () => {
+      const actionsRef = { current: null as null | { unmount(): void } }
+      const parts = render({
+        options: {
+          actionsRef,
+          onOpenChange: (open: boolean, details: { preventUnmountOnClose(): void }) => {
+            if (!open) details.preventUnmountOnClose()
+          },
+        },
+      })
+      press(parts.markers[0].element)
+      await waitForFocus(parts.popup)
+      parts.close.click()
+      expect(parts.instance.state.open).toBe(false)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(parts.popup.isConnected).toBe(true)
+      actionsRef.current!.unmount()
+      await vi.waitFor(() => expect(parts.popup.isConnected).toBe(false))
     })
 
     it('stays open on a click soon after a hover open', () => {
@@ -395,6 +460,8 @@ describe('Citation through bindPart', () => {
 
       parts.entries[0].backLinks[0].click()
       expect(document.activeElement).toBe(element)
+      // The browser follows the href after the click and gives the marker the focus once more.
+      await new Promise((resolve) => setTimeout(resolve, 50))
       press(element)
       await waitForFocus(parts.popup)
       parts.close.click()

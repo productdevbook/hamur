@@ -3,6 +3,7 @@ import * as React from 'react'
 import type {
   CitationLabels,
   CitationNavigateDetails,
+  CitationReferences,
   CitationSource,
   REASONS,
 } from '@hamur/ui-core'
@@ -37,9 +38,10 @@ export interface CitationRootProps {
   /**
    * What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker
    * with several. With it the back links and the ids of the markers are in the server HTML;
-   * without it the back links appear after the markers mount.
+   * without it the back links appear after the markers mount. Name a marker that has an `id` of your
+   * own as `{ sources, id }`.
    */
-  references?: readonly (string | readonly string[])[] | undefined
+  references?: CitationReferences | undefined
   /**
    * The texts of the parts, with `{number}`, `{numbers}`, `{title}`, `{index}`, `{count}` and
    * `{letter}` replaced where they apply.
@@ -72,6 +74,14 @@ export interface CitationRootProps {
    */
   onOpenChangeComplete?: ((open: boolean) => void) | undefined
   /**
+   * A ref to imperative actions.
+   * - `unmount`: Ends the closing phase of the popup after an externally controlled closing animation finishes.
+   * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the popup completes closing on its own.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * - `close`: Closes the popup imperatively when called.
+   */
+  actionsRef?: React.RefObject<CitationRoot.Actions | null> | undefined
+  /**
    * ID of the trigger that the popup is associated with.
    * This is useful in conjunction with the `open` prop to create a controlled popup.
    * There's no need to specify this prop when the popup is uncontrolled (that is, when the `open` prop is not set).
@@ -87,6 +97,11 @@ export interface CitationRootProps {
    * This can be a regular React node or a render function that receives the sources of the open marker as `payload`.
    */
   children?: React.ReactNode | PayloadChildRenderFunction<CitationSource[]>
+}
+
+export interface CitationRootActions {
+  unmount: () => void
+  close: () => void
 }
 
 export type CitationRootChangeEventReason =
@@ -109,6 +124,7 @@ export type CitationRootChangeEventDetails =
 export namespace CitationRoot {
   export type State = CitationRootState
   export type Props = CitationRootProps
+  export type Actions = CitationRootActions
   export type ChangeEventReason = CitationRootChangeEventReason
   export type ChangeEventDetails = CitationRootChangeEventDetails
 }

@@ -493,6 +493,9 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'Citation',
+  'CitationFootnote',
+  'CitationPreview',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -3559,6 +3562,13 @@ const countIs = (scope: Scope, want: number, step: string) =>
     () => scope.count(),
     want,
     (got) => `${step}: ${got} found, expected ${want}`,
+  )
+const focusIsIn = (scope: Scope, step: string) =>
+  until(
+    scope.page(),
+    () => scope.evaluate((el) => el.contains(document.activeElement)),
+    true,
+    () => `${step}: focus is not there`,
   )
 /** The Spotlight sits on the target's box grown by the Root's 8px `spotlightPadding`, clamped to
 the viewport. */
@@ -17219,6 +17229,69 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(route, 'Route /posts/tides', 'a click on the first Link')
     if (page.url() !== url) throw new Error(`the page left for ${page.url()}`)
     return 'a press on the surface runs the router handler of the Link and the page stays'
+  },
+  async Citation(page) {
+    const host = page.locator('.host')
+    const markers = host.locator('.citation-marker')
+    const entries = host.locator('.citation-entry')
+    const popup = page.locator('.citation-popup')
+    const title = popup.locator('.popover-title')
+    const status = popup.locator('.citation-status')
+    const pager = popup.locator('.citation-pager .citation-control')
+    await countIs(markers, 2, 'the markers')
+    await textIs(markers.nth(0), '1', 'on mount')
+    await textIs(markers.nth(1), '2, 3', 'on mount')
+    await markers.nth(0).click()
+    await popup.waitFor({ timeout: 3000 })
+    await textIs(title, 'Source 1', 'a press on the first marker')
+    await focusIsIn(popup, 'a press on the first marker')
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'hidden', timeout: 3000 })
+    await focusIsIn(markers.nth(0), 'Escape')
+    await markers.nth(1).focus()
+    await page.keyboard.press('Enter')
+    await popup.waitFor({ timeout: 3000 })
+    await textIs(title, 'Source 2', 'Enter on the second marker')
+    await textIs(status, '', 'before the pager is used')
+    await pager.nth(1).click()
+    await textIs(title, 'Source 3', 'a click on Next')
+    await textIs(status, '2 of 2', 'a click on Next')
+    await attributeIs(pager.nth(1), 'aria-disabled', 'true', 'at the last page')
+    await popup.locator('.citation-actions a').click()
+    await popup.waitFor({ state: 'hidden', timeout: 3000 })
+    await focusIsIn(entries.nth(2), 'a click on the list link')
+    await attributeIs(entries.nth(2), 'data-active', '', 'a click on the list link')
+    await entries.nth(2).locator('.citation-link').last().click()
+    await focusIsIn(markers.nth(1), 'a click on the back link')
+    return 'a press opens the popup with focus in it, Escape gives it back, the pager shows the next source, and the links go to the entry and back to its marker'
+  },
+  async CitationFootnote(page) {
+    const host = page.locator('.host')
+    const notes = host.locator('.citation-note')
+    const entries = host.locator('.citation-entry')
+    const links = entries.nth(0).locator('a:visible')
+    await countIs(notes, 3, 'the markers')
+    await countIs(links, 2, 'the back links of the note cited twice')
+    await textIs(links.nth(0), 'a', 'on mount')
+    await textIs(links.nth(1), 'b', 'on mount')
+    await countIs(entries.nth(1).locator('a:visible'), 1, 'the back links of the note cited once')
+    await notes.nth(1).click()
+    await focusIsIn(entries.nth(1), 'a click on the second marker')
+    await links.nth(1).click()
+    await focusIsIn(notes.nth(2), 'a click on the back link b')
+    return 'a marker goes to its note, and the second lettered back link to the third marker'
+  },
+  async CitationPreview(page) {
+    const host = page.locator('.host')
+    const note = host.locator('.citation-note')
+    const popup = page.locator('.citation-popup')
+    const entry = host.locator('.citation-entry')
+    await note.hover()
+    await popup.waitFor({ timeout: 3000 })
+    await textIs(popup, 'HTML has no footnote element.', 'a hover on the marker')
+    await note.click()
+    await focusIsIn(entry, 'a click on the marker')
+    return 'a hover shows the note and a click goes to it'
   },
   async BottomNavigationChat(page) {
     const host = page.locator('.host')

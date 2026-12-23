@@ -42,6 +42,9 @@ export type {
   CitationLabels,
   CitationNavigateDetails,
   CitationOpenChangeEvent,
+  CitationReference,
+  CitationReferences,
+  CitationRootActions,
   CitationSource,
   CitationStore,
 } from './types'

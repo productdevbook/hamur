@@ -1044,7 +1044,8 @@ Put the attributes on the elements of the anatomy: `<ng-container hamurCitationR
 `<button hamurCitationTrigger sources="alpha"></button>`, `<a hamurCitationNoteRef source="beta"></a>`,
 the popup inside `<ng-template hamurCitationPortal>`, and `<ol hamurCitationList>` with one
 `<li hamurCitationListItem source>` per source. A marker or a link with no content of its own shows
-its default text. The Trigger stays the element you write, also while none of its sources is known.
+its default text. The Trigger stays the element you write, also while none of its sources is known. `actionsRef` is an
+input that receives `{ close, unmount }`.
 
 ### Log
 

@@ -32,15 +32,17 @@ function authored(host: Element): Props {
   return found ?? {}
 }
 
-const lists = new Map<string, string[]>()
+const lists = new WeakMap<Element, { written: string; ids: string[] }>()
 /** `sources` as the property, else the attribute's ids separated by spaces. */
 function sourcesOf(host: Element) {
   const own = (host as Props).sources
   if (own !== undefined) return own as string | string[]
   const written = host.getAttribute('sources') ?? ''
-  let ids = lists.get(written)
-  if (!ids) lists.set(written, (ids = written.split(/\s+/).filter(Boolean)))
-  return ids.length === 1 ? ids[0] : ids
+  let list = lists.get(host)
+  if (list?.written !== written) {
+    lists.set(host, (list = { written, ids: written.split(/\s+/).filter(Boolean) }))
+  }
+  return list.ids.length === 1 ? list.ids[0] : list.ids
 }
 const sourceOf = (host: Element) =>
   ((host as Props).source ?? host.getAttribute('source') ?? undefined) as string | undefined
