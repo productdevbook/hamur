@@ -14,7 +14,7 @@ import { COMPRESSIBLE, compressing, compressSync, negotiate } from "./encode.ts"
 export interface StaticRoutesOption {
   /** The public directory and the table `public-assets.json` beside the server entry. */
   dir: URL
-  table: URL
+  table: PublicAssets["files"] | undefined
   /** The shared client files, the ones every page loads, by path below the public directory, in the order they are registered. */
   files: string[]
   baseURL: string
@@ -41,15 +41,6 @@ type Fallback = (
   server: Bun.Server<SocketBinding>,
 ) => Promise<Response | undefined> | Response | undefined
 export type StaticRoutes = Record<string, Partial<Record<Bun.Serve.HTTPMethod, Response | Fallback>>>
-
-function readTable(file: URL): PublicAssets["files"] {
-  try {
-    return (JSON.parse(readFileSync(file, "utf8")) as PublicAssets).files ?? {}
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}
-    throw error
-  }
-}
 
 /**
  * The shared client files of a build, by path below the public directory: the client entry, then the JS, with the files it imports
@@ -85,7 +76,8 @@ export function staticRoutes(
     option.rules && Object.keys(option.rules).length ? createRouteRules(option.rules, option.caseSensitive) : undefined
   const dir = fileURLToPath(option.dir)
   const prefix = option.baseURL.endsWith("/") ? option.baseURL : `${option.baseURL}/`
-  const table = readTable(option.table)
+  const { table } = option
+  if (!table) return routes
   let total = 0
   for (const path of option.files) {
     const asset = Object.hasOwn(table, path) ? table[path] : undefined

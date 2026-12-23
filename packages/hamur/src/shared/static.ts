@@ -144,8 +144,8 @@ export function staticCandidates(pathname: string): string[] {
 }
 
 /** The decoded paths whose `staticCandidates` have `file`. */
-function namesOf(file: string): string[] {
-  const names = [`/${file}`]
+function addNames(names: string[], file: string): void {
+  names.push(`/${file}`)
   if (file === "index.html") names.push("/")
   for (const ending of ["/index.html", ".html"]) {
     if (!file.endsWith(ending)) continue
@@ -153,15 +153,17 @@ function namesOf(file: string): string[] {
     names.push(`${page}/`)
     if (!page.slice(page.lastIndexOf("/")).includes(".")) names.push(page)
   }
-  return names
 }
 
 /** The decoded paths, below the base, that reach a file of `table` or a precompressed variant of one. */
-export function publicNames(table: NonNullable<StaticOptions["table"]>): string[] {
-  return Object.entries(table).flatMap(([file, { encodings = [] }]) => [
-    ...namesOf(file),
-    ...ENCODINGS.flatMap(([coding, suffix]) => (encodings.includes(coding) ? [`/${file}${suffix}`] : [])),
-  ])
+export function publicNames(table: NonNullable<StaticOptions["table"]>, names: string[] = []): string[] {
+  for (const file of Object.keys(table)) {
+    addNames(names, file)
+    const encodings = table[file]!.encodings
+    if (encodings?.length)
+      for (const [coding, suffix] of ENCODINGS) if (encodings.includes(coding)) names.push(`/${file}${suffix}`)
+  }
+  return names
 }
 
 export function etagOf(file: Pick<StaticFile, "size" | "mtimeMs" | "etag">): string {
