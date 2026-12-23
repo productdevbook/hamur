@@ -26,6 +26,13 @@ import { documentHeaders } from "../shared/document-headers.ts"
 import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
+import {
+  expireMemoryKey,
+  expiredSince,
+  memoryGeneration,
+  MemoryCacheIndex,
+  clearSubscriptionGap,
+} from "./cache-generation.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { currentRuns, noteNoStore, requestStore, withCallers, withEvent, type CallRun } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
@@ -213,9 +220,7 @@ export interface CacheSettings {
 }
 
 /** Lowest first, `server.cache.defaults`, the profile, then the options' own fields. */
-export function cacheSettings(
-  options: Pick<CacheOptions, "maxAge" | "staleMaxAge" | "swr" | "maxResolveTime" | "profile" | "staleIfError">,
-): CacheSettings {
+export function cacheSettings(options: Lifetime): CacheSettings {
   const { defaults } = cacheConfig
   const name = options.profile ?? defaults.profile
   const profile = name === undefined ? undefined : profileOf(name)
@@ -408,6 +413,25 @@ function resolveTime(value: unknown): number | undefined {
   }
   const ms = value * 1000
   return ms > 0 && ms <= 2147483647 ? ms : undefined
+}
+
+type Lifetime = Pick<CacheOptions, "maxAge" | "staleMaxAge" | "swr" | "maxResolveTime" | "profile" | "staleIfError">
+
+/** A fetch's lifetime separates pending fills and refresh failures, never stored responses. */
+export function fetchLifetime({ maxAge, swr, staleMaxAge, profile, maxResolveTime, staleIfError }: Lifetime) {
+  const options = { maxAge, swr, staleMaxAge, profile, maxResolveTime, staleIfError }
+  validateLifetime(options)
+  const id = Object.values(options)
+    .map((value) => (typeof value === "string" ? JSON.stringify(value) : String(value)))
+    .join(",")
+  return { options, id }
+}
+
+function validateLifetime(options: Lifetime): void {
+  if (options.maxAge !== undefined) seconds(options.maxAge, "maxAge", true)
+  if (options.staleMaxAge !== undefined) seconds(options.staleMaxAge, "staleMaxAge", false)
+  if (options.maxResolveTime !== undefined) resolveTime(options.maxResolveTime)
+  if (options.staleIfError !== undefined) seconds(options.staleIfError, "staleIfError", false)
 }
 
 interface Settled {
@@ -968,6 +992,7 @@ let cacheBroadcast: CacheBroadcast | undefined
 /** Called by `server.pubsub` so an invalidation that reached a `memory` mount is sent to the other instances; the send never rejects, and resolves `false` for a message that did not go out. */
 export function setCacheBroadcast(send: CacheBroadcast | undefined): void {
   cacheBroadcast = send
+  if (!send) clearSubscriptionGap()
 }
 
 /** True when mount `name` writes through the `memory` driver, which no other instance shares. */
@@ -988,8 +1013,9 @@ async function broadcast(call: CacheInvalidation, args: unknown[], memory: () =>
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string")
 
-/** The caches of this process by the id `expire` sends: kind, name and source, as their storage keys start. */
-const cachesById = new Map<string, Set<(parts: string[], prefix: boolean, remote: boolean) => Promise<void>>>()
+const pendingKeys = perOwner(() => new MemoryCacheIndex())
+
+const storedKey = async (id: string, parts: string[]) => [id, ...(await Promise.all(parts.map(sha256)))].join(":")
 
 /**
  * Runs an invalidation another instance sent on this instance's `memory` mounts only, and sends nothing back. A call it does
@@ -1016,7 +1042,8 @@ export async function applyCacheInvalidation(call: string, args: unknown[]): Pro
     const [id, parts, prefix] = args
     if (typeof id !== "string" || !isStrings(parts) || typeof prefix !== "boolean")
       throw new TypeError("expire takes a cache id, the key parts and a prefix flag")
-    await Promise.all([...(cachesById.get(id) ?? [])].map((expire) => expire(parts, prefix, true)))
+    if (parts.length === 1 && (prefix ? id.startsWith("handlers:") : id.startsWith("functions:")))
+      expireMemoryKey(id, await storedKey(id, parts))
     return
   }
   if (call === "invalidateRouteCache") {
@@ -1095,10 +1122,7 @@ export function createCache<T>(
       call: kind === "handlers" ? "defineCachedHandler" : "defineCachedFunction",
       verb: "needs",
     })
-  if (options.maxAge !== undefined) seconds(options.maxAge, "maxAge", true)
-  if (options.staleMaxAge !== undefined) seconds(options.staleMaxAge, "staleMaxAge", false)
-  if (options.maxResolveTime !== undefined) resolveTime(options.maxResolveTime)
-  if (options.staleIfError !== undefined) seconds(options.staleIfError, "staleIfError", false)
+  validateLifetime(options)
   const fixed = options.base === undefined ? undefined : cacheBases(options.base, owner)
   // read per call, so a provider mounted at run time takes over from `cache`
   const tiers = () => fixed ?? [providerMount(provider)]
@@ -1107,12 +1131,12 @@ export function createCache<T>(
     throw new DiagnosticError(HAMUR_E2395, { owner, got: shown(integrity) })
   const name = label.replace(/[^\w$-]/g, "") || "anonymous"
   if (integrity !== undefined && name === "anonymous") throw new DiagnosticError(HAMUR_E2396, { owner })
-  let settled: { config: typeof cacheConfig; value: Settled } | undefined
+  let settled: { config: typeof cacheConfig; id?: string; value: Settled } | undefined
 
   /** The options with the profile and `server.cache.defaults` under them, read at the first call because the config reaches the runtime after the module defined the cache. */
-  function settings(): Settled {
-    if (settled?.config === cacheConfig) return settled.value
-    const found = cacheSettings(options)
+  function settings(lifetime?: ReturnType<typeof fetchLifetime>): Settled {
+    if (settled?.config === cacheConfig && settled.id === lifetime?.id) return settled.value
+    const found = cacheSettings(lifetime?.options ?? options)
     if (found.maxAge === undefined)
       throw new DiagnosticError(HAMUR_E2397, {
         owner:
@@ -1129,7 +1153,7 @@ export function createCache<T>(
       clientMaxAge: found.clientMaxAge,
       staleIfError: found.staleIfError,
     }
-    settled = { config: cacheConfig, value }
+    settled = { config: cacheConfig, id: lifetime?.id, value }
     return value
   }
   // the value, not the promise, is kept: a define in a request on Workers must not hand later requests a promise of that request;
@@ -1145,6 +1169,8 @@ export function createCache<T>(
    */
   type Run = {
     key: string
+    /** Only a fill other callers can join has a key in its owner's map. */
+    flight?: string
     call: Promise<Answered<T> | typeof SKIPPED>
     fill: CacheFill
     detached: boolean
@@ -1156,11 +1182,11 @@ export function createCache<T>(
   /** Every fill in progress whatever its owner, which `detach` reaches; on Workers a fill whose request ended goes with that request. */
   const inProgress = new LiveSet<Run>()
   /** Per key, when a refresh may run again after one failed. */
-  const retryAt = new Map<string, number>()
+  const retryAt = new Map<string, { key: string; until: number }>()
 
   /** True while a key's last refresh failed less than `RETRY_AFTER` ago. */
   function backingOff(key: string): boolean {
-    const until = retryAt.get(key)
+    const until = retryAt.get(key)?.until
     if (until === undefined) return false
     if (until > Date.now()) return true
     retryAt.delete(key)
@@ -1206,17 +1232,23 @@ export function createCache<T>(
     release()
   }
 
-  /** Taken before a read whose entry may be written back: `moved(key)` is true when a change of the key began since or was running then. */
-  function watch(): { moved: (key: string) => boolean; end: () => void } {
+  /** Taken before a read whose entry may be written back or served on error: `moved()` is true when a change of the key began since or was running then. */
+  function watch(key: string, track: boolean) {
+    // A remote expiration must reach a read that may backfill an empty memory
+    // tier or rescue a failed fill, even while no local entry exists.
+    const pending = track ? pendingKeys() : undefined
+    pending?.add(key)
     const watcher: Watcher = { seen: changed, open: [...changes].filter((change) => !change.done) }
     watchers.add(watcher)
     return {
-      moved: (key) =>
+      moved: () =>
         [...changes].some(
           (change) => change.match(key) && (change.sequence > watcher.seen || watcher.open.includes(change)),
         ),
       end: () => {
-        if (watchers.delete(watcher)) release()
+        if (!watchers.delete(watcher)) return
+        pending?.drop(key)
+        release()
       },
     }
   }
@@ -1264,8 +1296,7 @@ export function createCache<T>(
   }
 
   // A `$fetch` entry is keyed by the request alone, so every call site sharing the request shares the entry
-  const storageKey = async (parts: string[]) =>
-    [kind, ...(kind === "fetch" ? [] : [name, await source()]), ...(await Promise.all(parts.map(sha256)))].join(":")
+  const storageKey = async (parts: string[]) => storedKey(await cacheId(), parts)
 
   /** The `tags` option for the call's arguments. */
   async function tagsOf(args: unknown[]): Promise<string[]> {
@@ -1274,6 +1305,44 @@ export function createCache<T>(
       typeof optionTags === "function" ? await Reflect.apply(optionTags, undefined, args) : optionTags
     if (!Array.isArray(list)) throw new DiagnosticError(HAMUR_E2398, { rule: "give an array of tags" })
     return list.map((tag) => checkCacheTag(tag, false))
+  }
+
+  // The first lookup after a remote expiration detaches only the affected fills.
+  // A subscription gap reaches every key. Neither operation walks stored entries.
+  let observed = 0
+  let local: WeakSet<object> | undefined
+  let recovering: Promise<void> | undefined
+  async function recover(): Promise<void> {
+    const next = memoryGeneration
+    const memory = next ? await memoryTiers() : []
+    if (memory.length) {
+      const previous = observed
+      const affected = (key: string) => expiredSince(key, previous)
+      const change = beginChange(affected)
+      try {
+        await lateWritesSettled()
+        await detach(affected)
+      } finally {
+        endChange(change)
+      }
+    }
+    local = memory.length ? new WeakSet(memory.map((base) => useStorage(base))) : undefined
+    observed = next
+  }
+
+  // Apply a peer's expiration with beginChange and detach before deciding
+  // whether an earlier read can still be used. Recheck after each await.
+  function recovery(key: string): Promise<void> | undefined {
+    if (observed === memoryGeneration || !expiredSince(key, observed)) return
+    return (recovering ??= recover().finally(() => {
+      recovering = undefined
+    }))
+  }
+
+  function forTier(base: string, key: string, entry: unknown) {
+    return local?.has(useStorage(base)) && expiredSince(key, 0) && entry && typeof entry === "object"
+      ? { ...entry, memoryGeneration: observed }
+      : entry
   }
 
   type Found = { entry: Entry<T>; tier: number; stored: unknown }
@@ -1288,6 +1357,13 @@ export function createCache<T>(
         fail(error)
         continue
       }
+      if (
+        local?.has(useStorage(base)) &&
+        stored &&
+        typeof stored === "object" &&
+        expiredSince(key, (stored as { memoryGeneration?: number }).memoryGeneration ?? 0)
+      )
+        stored = { ...stored, expired: true }
       const entry = check(stored, fail)
       if (entry) return { entry, tier, stored }
     }
@@ -1306,17 +1382,26 @@ export function createCache<T>(
     fail: Fail,
   ): Promise<void> {
     try {
+      let value = found.stored
+      if (local?.has(useStorage(tiers()[found.tier]!))) {
+        // Never promote a missed entry, or copy local metadata to a shared tier.
+        const { memoryGeneration: version, ...stored } = value as Entry<unknown> & { memoryGeneration?: number }
+        if (expiredSince(key, version ?? 0)) return
+        value = stored
+      }
       const ttl = lifeTtl(s, found.entry.life)
       const left = ttl === undefined ? undefined : ttl - (Date.now() - found.entry.mtime) / 1000
+      let pending
+      while ((pending = recovery(key))) await pending
       // no await between this check and the writes, so a change that began after the read always wins
-      if ((left !== undefined && left <= 0) || watcher.moved(key)) return
+      if ((left !== undefined && left <= 0) || watcher.moved()) return
       await lateWrite(
         Promise.all(
           tiers()
             .slice(0, found.tier)
             .map((base) =>
               useStorage(base)
-                .setItem(key, found.stored, left === undefined ? undefined : { ttl: left })
+                .setItem(key, forTier(base, key, value), left === undefined ? undefined : { ttl: left })
                 .catch(fail),
             ),
         ),
@@ -1411,7 +1496,7 @@ export function createCache<T>(
     await Promise.all(
       tiers().map((base) =>
         useStorage(base)
-          .setItem(key, entry, ttl === undefined ? undefined : { ttl })
+          .setItem(key, forTier(base, key, entry), ttl === undefined ? undefined : { ttl })
           .catch(fail),
       ),
     )
@@ -1436,12 +1521,12 @@ export function createCache<T>(
   async function detach(match: (key: string) => boolean): Promise<void> {
     const writes: Promise<unknown>[] = []
     const own = runsOf()
-    for (const key of retryAt.keys()) if (match(key)) retryAt.delete(key)
+    for (const [flight, pause] of retryAt) if (match(pause.key)) retryAt.delete(flight)
     for (const run of inProgress) {
       if (!match(run.key)) continue
       inProgress.delete(run)
       run.detached = true
-      if (run.runs?.get(run.key) === run) run.runs.delete(run.key)
+      if (run.flight !== undefined && run.runs?.get(run.flight) === run) run.runs.delete(run.flight)
       if (run.writing && own !== undefined && run.runs === own) writes.push(run.writing)
     }
     await Promise.all(writes)
@@ -1461,6 +1546,7 @@ export function createCache<T>(
   function refresh(
     s: Settled,
     key: string,
+    flight: string,
     produce: Produce<T>,
     store: (value: T) => boolean,
     evict: boolean,
@@ -1472,12 +1558,17 @@ export function createCache<T>(
     waited = false,
     alone = false,
   ): Promise<Answered<T> | typeof SKIPPED> {
-    const running = alone ? undefined : runs?.get(key)
+    const running = alone ? undefined : runs?.get(flight)
     if (running) return running.call
     const fill: CacheFill = {
       tags: new Map<string, TagVersions | undefined>(known.map((tag) => [tag, undefined])),
       start: sequence,
     }
+    // A different definition can refresh this key while this fill is still running.
+    // Keep its generation alive even on a cold miss, before a stored entry owns it.
+    const pending = pendingKeys()
+    pending?.add(key)
+    const started = observed
     const run = { key, runs, fill, detached: [...expiring].some((match) => match(key)) } as Run
     liveFills.add(fill)
     const { maxResolveTime } = s
@@ -1518,6 +1609,11 @@ export function createCache<T>(
       let before: boolean
       let unstorable = false
       let written: Entry<T> | undefined
+      const settleWrites = async () => {
+        await lateWritesSettled()
+        if (started !== memoryGeneration && expiredSince(key, started) && (await memoryTiers()).length)
+          run.detached = true
+      }
       const removed = async (): Promise<void> => {
         const change = beginChange((other) => other === key)
         run.writing = Promise.all(tiers().map((base) => useStorage(base).removeItem(key).catch(fail))).finally(() =>
@@ -1527,7 +1623,7 @@ export function createCache<T>(
       }
       /** The end of a fill `leaveCache` ran in: nothing is stored, and the entry it was to replace answers no one else. */
       const dropped = async (): Promise<typeof SKIPPED> => {
-        await lateWritesSettled()
+        await settleWrites()
         if (evict && !run.detached) await removed()
         return SKIPPED
       }
@@ -1562,7 +1658,7 @@ export function createCache<T>(
             ? storedVersions(fill)
             : undefined
         // a back-fill of the entry this fill replaces must land first, or it would put the older copy back over the new one
-        await lateWritesSettled()
+        await settleWrites()
         if (!skipped() && tags && !run.detached) {
           const mtime = Date.now()
           const life = lifeOf(
@@ -1580,7 +1676,11 @@ export function createCache<T>(
             run.writing = Promise.all(
               tiers().map((base) =>
                 useStorage(base)
-                  .setItem(key, { ...written, value: stored.value }, ttl === undefined ? undefined : { ttl })
+                  .setItem(
+                    key,
+                    forTier(base, key, { ...written, value: stored.value }),
+                    ttl === undefined ? undefined : { ttl },
+                  )
                   .catch(fail),
               ),
             ).finally(() => endChange(change))
@@ -1588,7 +1688,7 @@ export function createCache<T>(
           } else unstorable = true
         } else unstorable = true
       } else if (evict) {
-        await lateWritesSettled()
+        await settleWrites()
         if (!skipped() && !run.detached) await removed()
       }
       return {
@@ -1603,27 +1703,31 @@ export function createCache<T>(
     run.call = (expired ? Promise.race([work, expired]) : work)
       .then(
         (answered) => {
-          retryAt.delete(key)
+          retryAt.delete(flight)
           return answered
         },
         (error: unknown): typeof SKIPPED => {
           if (fill.left) return SKIPPED
           if (!skipped() && evict && !run.detached) {
             const now = Date.now()
-            for (const [other, until] of retryAt) if (until <= now) retryAt.delete(other)
-            retryAt.set(key, now + RETRY_AFTER)
+            for (const [other, { until }] of retryAt) if (until <= now) retryAt.delete(other)
+            retryAt.set(flight, { key, until: now + RETRY_AFTER })
           }
           throw error
         },
       )
       .finally(() => {
+        pending?.drop(key)
         liveFills.delete(fill)
         pruneRevalidated()
         inProgress.delete(run)
-        if (runs?.get(key) === run) runs.delete(key)
+        if (runs?.get(flight) === run) runs.delete(flight)
       })
     inProgress.add(run)
-    if (!alone) runs?.set(key, run)
+    if (!alone && runs) {
+      run.flight = flight
+      runs.set(flight, run)
+    }
     return run.call
   }
 
@@ -1639,13 +1743,17 @@ export function createCache<T>(
     known: string[],
     seed: Seed<T> | undefined,
     event: HamurEvent | undefined,
+    lifetime: ReturnType<typeof fetchLifetime> | undefined,
   ): Promise<Answered<T> | typeof SKIPPED> {
-    const s = settings()
+    const s = settings(lifetime)
     const key = await storageKey(parts)
+    let pending
+    while ((pending = recovery(key))) await pending
     const runs = runsOf()
-    const running = runs?.get(key)
-    const watcher = watch()
+    const flight = lifetime ? key + ":" + lifetime.id : key
+    const running = runs?.get(flight)
     let found: Found | undefined
+    const watcher = watch(key, (fixed?.length ?? 0) > 1 || s.staleIfError !== undefined)
     try {
       found = await read(key, fail)
     } finally {
@@ -1690,8 +1798,8 @@ export function createCache<T>(
       if (state === "stale" || (state === "fresh" && s.swr && (until === undefined || age < until * 1000))) {
         served()
         // a refresh that ran when this entry was read and has ended since already stored or dropped the entry, unless it was detached
-        if (runs?.has(key) || ((!running || running.detached) && !backingOff(key))) {
-          const call = refresh(s, key, produce, store, true, fail, discard, known, runs, event)
+        if (runs?.has(flight) || ((!running || running.detached) && !backingOff(flight))) {
+          const call = refresh(s, key, flight, produce, store, true, fail, discard, known, runs, event)
           waitUntil(
             call.then((filled) => void (filled !== SKIPPED && discard(filled.value))).catch(reportOnce(call, fail)),
           )
@@ -1707,15 +1815,20 @@ export function createCache<T>(
       )
         rescue = entry
     }
+    // A previous failure may let this read serve stale without starting a fill.
+    if (rescue) {
+      while ((pending = recovery(key))) await pending
+      if (watcher.moved()) rescue = undefined
+    }
     if (!rescue) watcher.end()
-    else if (!runs?.has(key) && backingOff(key)) {
+    else if (!runs?.has(flight) && backingOff(flight)) {
       watcher.end()
       return { ...stale(rescue), rescued: true }
     }
     span?.setAttributes({ "hamur.cache.hit": false, "hamur.cache.stale": false, "hamur.cache.status": "MISS" })
     const fillOwn = (alone: boolean) =>
-      refresh(s, key, produce, store, entry !== undefined, fail, discard, known, runs, event, true, alone)
-    let joined = runs?.get(key)
+      refresh(s, key, flight, produce, store, entry !== undefined, fail, discard, known, runs, event, true, alone)
+    let joined = runs?.get(flight)
     let call = fillOwn(false)
     // What a checked or skipped fill gave, its error too, is the answer of the caller that ran it
     while (joined) {
@@ -1730,7 +1843,7 @@ export function createCache<T>(
         return SKIPPED
       }
       if (!checked && !skipped) break
-      joined = checked ? undefined : runs?.get(key)
+      joined = checked ? undefined : runs?.get(flight)
       call = fillOwn(checked === true)
     }
     try {
@@ -1738,9 +1851,11 @@ export function createCache<T>(
       return filled === SKIPPED ? filled : { ...filled, status: "MISS", ...(joined ? {} : { own: true as const }) }
     } catch (error) {
       // an invalidate, expire or newer write of the key since the read means the entry may no longer be served, and a request that left the caches gets none
-      if (!rescue || watcher.moved(key) || skipsCaches(event)) throw error
+      if (!rescue || watcher.moved() || skipsCaches(event)) throw error
       // a revalidateTag during the fill moves no key, only the tag's version
-      if ((await tagState(rescue.tags, fail)) === "expired" || skipsCaches(event)) throw error
+      if ((await tagState(rescue.tags, fail)) === "expired") throw error
+      while ((pending = recovery(key))) await pending
+      if (watcher.moved() || skipsCaches(event)) throw error
       reportOnce(call, fail)(error)
       return { ...stale(rescue), rescued: true }
     } finally {
@@ -1771,13 +1886,14 @@ export function createCache<T>(
     ) => void,
     seed?: Seed<T>,
     event?: HamurEvent,
+    lifetime?: ReturnType<typeof fetchLifetime>,
   ): Promise<T | typeof SKIPPED> {
     const outer = outerFill()
     const trace = activeTrace()
     const answered = !trace?.span
-      ? await lookup(parts, produce, waitUntil, fail, store, discard, undefined, hit, known, seed, event)
+      ? await lookup(parts, produce, waitUntil, fail, store, discard, undefined, hit, known, seed, event, lifetime)
       : await inSpan(trace, `cache ${name}`, { "hamur.cache.name": name }, (span) =>
-          lookup(parts, produce, waitUntil, fail, store, discard, span, hit, known, seed, event),
+          lookup(parts, produce, waitUntil, fail, store, discard, span, hit, known, seed, event, lifetime),
         )
     if (answered === SKIPPED || (!answered.own && skipsCaches(event))) return SKIPPED
     join(outer, answered)
@@ -1805,10 +1921,8 @@ export function createCache<T>(
     return names.filter((_, i) => memory[i])
   }
 
-  /** Marks the named entries `expired`, keeping their values and lifetimes; `remote` (a call another instance sent) reaches the `memory` tiers only and sends nothing. */
-  async function expire(parts: string[], prefix: boolean, remote = false): Promise<void> {
-    const only = remote ? await memoryTiers() : undefined
-    if (only && !only.length) return
+  /** Marks the named entries `expired`, keeping their values and lifetimes. */
+  async function expire(parts: string[], prefix: boolean): Promise<void> {
     const s = settings()
     const { key, match } = await named(parts, prefix)
     expiring.add(match)
@@ -1836,21 +1950,14 @@ export function createCache<T>(
             await lateWrite(storage.setItem(item, { ...entry, expired: true }, ttl === undefined ? undefined : { ttl }))
           }),
         )
-      }, only)
+      })
     } finally {
       endChange(change)
       expiring.delete(match)
       if (!expiring.size) for (const removal of removals) if (removal.done) removals.delete(removal)
     }
-    if (!remote)
-      await broadcast("expire", [await cacheId(), parts, prefix], async () => (await memoryTiers()).length > 0)
+    await broadcast("expire", [await cacheId(), parts, prefix], async () => (await memoryTiers()).length > 0)
   }
-
-  void cacheId().then((id) => {
-    let same = cachesById.get(id)
-    if (!same) cachesById.set(id, (same = new Set()))
-    same.add(expire)
-  })
 
   return {
     get,

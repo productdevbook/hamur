@@ -1,5 +1,6 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2441, HAMUR_E2442 } from "../shared/diagnostics/texts/server.ts"
+import { expireMemoryCaches } from "./cache-generation.ts"
 import { applyCacheInvalidation, setCacheBroadcast, type CacheInvalidation } from "./cache.ts"
 import { reportError, useLogger } from "./event.ts"
 import { MAX_MEMBERS, presenceReady, receivePresence, setPresenceRelay, type PresenceMember } from "./presence.ts"
@@ -285,6 +286,7 @@ export function startPubsub(options: PubsubOptions): Pubsub {
       if (own !== generation) return
       clearTimeout(heartbeat)
       watch(listening)
+      if (outage) expireMemoryCaches()
       publisher = sending
     } catch {
       if (own === generation) lost()

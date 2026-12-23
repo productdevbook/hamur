@@ -1,10 +1,20 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
-import { afterEach, expect, spyOn, test } from "bun:test"
-import { defineCachedFunction, expireTags, revalidateTag, sha256 } from "./cache.ts"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
+import { runHandler } from "./handler.ts"
+import {
+  applyCacheInvalidation,
+  cachedHandler,
+  defineCachedFunction,
+  expireTags,
+  revalidateTag,
+  sha256,
+} from "./cache.ts"
 import { createEvent } from "./event.ts"
 import { MAX_MESSAGE, MAX_PAYLOAD, pubsubUrl, shownUrl, startPubsub, type Pubsub, type PubsubClient } from "./pubsub.ts"
 import { presence, presenceMembers } from "./presence.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
+import { nullDriver } from "./storage/drivers/null.ts"
+import { encryptedDriver } from "./storage/encrypt.ts"
 import { mountStorage, namedDriver, useStorage } from "./storage/index.ts"
 import {
   addPublisher,
@@ -637,4 +647,370 @@ test("the pending byte limit counts UTF-8 and releases capacity when a publish f
   } finally {
     warn.mockRestore()
   }
+})
+
+test("the first subscription after a failed start expires a fill that missed a peer's invalidation", async () => {
+  mountStorage("cache", memoryDriver())
+  const hub = new Hub()
+  hub.down = true
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  let value = 1
+  const get = defineCachedFunction(async () => value, { maxAge: 3600, swr: false, tags: ["posts"] })
+  expect(await get()).toBe(1)
+  expect(retries).toHaveLength(1)
+  value = 2
+  expect(hub.send("hamur:cache:invalidate", other({ call: "revalidateTag", args: [["posts"], "expire"] }))).toBe(0)
+  expect(await get()).toBe(1)
+  hub.down = false
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await get()).toBe(2)
+  expect(hub.published).toHaveLength(0)
+})
+
+test("recovery but not a clean start expires memory entries, without scanning, broadcasting or touching shared storage", async () => {
+  mountStorage("cache", memoryDriver())
+  const local = memoryDriver()
+  mountStorage("gap-local", local)
+  const shared = memoryDriver()
+  mountStorage("gap-shared", namedDriver("redis", shared))
+  const list = spyOn(local, "getKeys")
+  const write = spyOn(local, "setItem")
+  let value = 1
+  const get = defineCachedFunction(async () => value, { base: "gap-local", maxAge: 3600, swr: false })
+  const other = defineCachedFunction(async () => value, { base: "gap-shared", maxAge: 3600, swr: false })
+  expect(await get()).toBe(1)
+  expect(await other()).toBe(1)
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  value = 2
+  expect(await get()).toBe(1)
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(await get()).toBe(2)
+  value = 3
+  expect(await get()).toBe(2)
+  expect(await other()).toBe(1)
+  expect(list).not.toHaveBeenCalled()
+  expect(hub.published).toHaveLength(0)
+})
+
+test("after a gap SWR serves the old value during one refresh and a blocking read leaves the old fill behind", async () => {
+  mountStorage("gap-swr", memoryDriver())
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  const gate = Promise.withResolvers<number>()
+  const started = Promise.withResolvers<void>()
+  let runs = 0
+  const cached = defineCachedFunction(async () => (++runs === 1 ? 1 : gate.promise), {
+    base: "gap-swr",
+    maxAge: 3600,
+    swr: true,
+  })
+  const old = Promise.withResolvers<number>()
+  let value = 0
+  const blocking = defineCachedFunction(
+    async () => {
+      if (++value === 1) {
+        started.resolve()
+        return old.promise
+      }
+      return value
+    },
+    { base: "gap-swr", maxAge: 3600, swr: false },
+  )
+  expect(await cached()).toBe(1)
+  const first = blocking()
+  await started.promise
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await cached()).toBe(1)
+  expect(await blocking()).toBe(2)
+  expect(runs).toBe(2)
+  old.resolve(1)
+  expect(await first).toBe(1)
+  gate.resolve(2)
+  await Bun.sleep(0)
+  expect(await cached()).toBe(2)
+  expect(await blocking()).toBe(2)
+  expect(runs).toBe(2)
+  expect(hub.published).toHaveLength(0)
+})
+
+test("a shared hit backfills the new memory generation without rewriting the shared tier", async () => {
+  const local = mountStorage("gap-first", memoryDriver())
+  const remote = namedDriver("redis", memoryDriver())
+  const shared = mountStorage("gap-last", remote)
+  const cached = defineCachedFunction(async () => ++runs, { base: ["gap-first", "gap-last"], maxAge: 3600, swr: false })
+  let runs = 0
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  expect(await cached()).toBe(1)
+  await local.clear()
+  const [key] = await shared.getKeys()
+  const raw = await shared.getItem(key!)
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await cached()).toBe(1)
+  expect(await shared.getItem(key!)).toEqual(raw)
+  await shared.clear()
+  expect(await cached()).toBe(1)
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await cached()).toBe(2)
+  expect(hub.published).toHaveLength(0)
+})
+
+test("promoting a memory entry back into a shared tier leaves its local generation behind", async () => {
+  const shared = mountStorage("gap-shared-first", namedDriver("redis", memoryDriver()))
+  mountStorage("gap-memory-last", memoryDriver())
+  const cached = defineCachedFunction(async () => 1, {
+    base: ["gap-shared-first", "gap-memory-last"],
+    maxAge: 3600,
+    swr: false,
+  })
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  hub.drop()
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await cached()).toBe(1)
+  const [key] = await shared.getKeys()
+  const raw = await shared.getItem(key!)
+  await shared.clear()
+  expect(await cached()).toBe(1)
+  expect(await shared.getItem(key!)).toEqual(raw)
+})
+
+test("a peer expires a stored custom key once across definitions, mounts and collection", async () => {
+  mountStorage("cache", memoryDriver())
+  const local = memoryDriver()
+  const write = spyOn(local, "setItem")
+  const list = spyOn(local, "getKeys")
+  mountStorage("registry", local)
+  mountStorage("registry-other", memoryDriver())
+  mountStorage("registry-shared", namedDriver("redis", memoryDriver()))
+  let value = 1
+  const make = (base: string) =>
+    defineCachedFunction(
+      async function registry(_key: string) {
+        return value
+      },
+      {
+        base,
+        integrity: "registry",
+        maxAge: 3600,
+        swr: false,
+        tags: ["posts"],
+        getKey: (key) => key.toLowerCase(),
+        shouldBypassCache: (key) => key === "skip",
+      },
+    )
+  for (let i = 0; i < 50; i++) expect(await make("registry")("A")).toBe(1)
+  expect(await make("registry")("b")).toBe(1)
+  expect(await make("registry-other")("a")).toBe(1)
+  expect(await make("registry-shared")("a")).toBe(1)
+  await Bun.sleep(0)
+  Bun.gc(true)
+  value = 2
+  write.mockClear()
+  const pubsub = start(new Hub())
+  await pubsub.ready()
+  const id = "functions:registry:" + (await sha256("registry")).slice(0, 16)
+  await applyCacheInvalidation("expire", [id, ["a"], false])
+  pubsub.close()
+  expect(write).not.toHaveBeenCalled()
+  expect(await make("registry")("a")).toBe(2)
+  expect(await make("registry")("A")).toBe(2)
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(await make("registry-other")("a")).toBe(2)
+  expect(await make("registry-shared")("a")).toBe(1)
+  expect(await make("registry")("b")).toBe(1)
+  expect(list).not.toHaveBeenCalled()
+  value = 3
+  expect(await make("registry")("skip")).toBe(3)
+  expect(write).toHaveBeenCalledTimes(1)
+  await revalidateTag("posts")
+  expect(await make("registry")("A")).toBe(3)
+})
+
+test("a peer expires all variants of just one handler key without listing storage", async () => {
+  const local = memoryDriver()
+  mountStorage("registry-handler", local)
+  const list = spyOn(local, "getKeys")
+  let value = 1
+  const handler = cachedHandler(
+    function cards() {
+      return String(value)
+    },
+    {
+      base: "registry-handler",
+      varies: ["x-team"],
+      maxAge: 3600,
+      swr: false,
+      integrity: "cards",
+      getKey: (event) => event.url.pathname,
+    },
+  )
+  const get = async (path: string, team: string) =>
+    (
+      await runHandler(handler, createEvent(new Request("http://localhost" + path, { headers: { "x-team": team } })))
+    ).text()
+  expect(await get("/one", "a")).toBe("1")
+  expect(await get("/one", "b")).toBe("1")
+  expect(await get("/two", "a")).toBe("1")
+  value = 2
+  const id = "handlers:cards:" + (await sha256("cards")).slice(0, 16)
+  await applyCacheInvalidation("expire", [id, ["/one"], true])
+  expect(await get("/one", "a")).toBe("2")
+  expect(await get("/one", "b")).toBe("2")
+  expect(await get("/two", "a")).toBe("1")
+  expect(list).not.toHaveBeenCalled()
+})
+
+test("an older definition's in-flight fill cannot overwrite a peer refresh, including on a shared tier", async () => {
+  mountStorage("registry-fast", memoryDriver())
+  const shared = mountStorage("registry-slow", namedDriver("redis", memoryDriver()))
+  const gate = Promise.withResolvers<number>()
+  const started = Promise.withResolvers<void>()
+  const make = (work: () => Promise<number>) =>
+    defineCachedFunction(
+      async function flight() {
+        return work()
+      },
+      {
+        base: ["registry-fast", "registry-slow"],
+        maxAge: 3600,
+        swr: false,
+        integrity: "flight",
+      },
+    )
+  const old = make(() => {
+    started.resolve()
+    return gate.promise
+  })()
+  await started.promise
+  const id = "functions:flight:" + (await sha256("flight")).slice(0, 16)
+  await applyCacheInvalidation("expire", [id, ["[]"], false])
+  const fresh = make(async () => 2)
+  expect(await fresh()).toBe(2)
+  gate.resolve(1)
+  expect(await old).toBe(1)
+  const [key] = await fresh.resolveKeys()
+  expect(await shared.getItem(key!)).toMatchObject({ value: 2 })
+  expect(await shared.getItem(key!)).not.toHaveProperty("memoryGeneration")
+  expect(await fresh()).toBe(2)
+})
+
+describe("remote expire during a cache operation", () => {
+  const options = { maxAge: 60, swr: false, getKey: () => "k" }
+  const expire = (key: string) => applyCacheInvalidation("expire", [key.slice(0, key.lastIndexOf(":")), ["k"], false])
+
+  test("a shared read paused before backfill cannot populate an empty memory tier", async () => {
+    const local = mountStorage("race-fast", memoryDriver())
+    const values = new Map<string, Uint8Array>()
+    const read = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const shared = mountStorage(
+      "race-slow",
+      namedDriver("redis", {
+        ...nullDriver(),
+        async getItem(key) {
+          const value = values.get(key)
+          if (value) {
+            read.resolve()
+            await release.promise
+          }
+          return value
+        },
+        async setItem(key, value) {
+          values.set(key, value)
+        },
+      }),
+    )
+    const get = defineCachedFunction(async (_event: ReturnType<typeof createEvent>) => 2, {
+      ...options,
+      base: ["race-fast", "race-slow"],
+    })
+    const waits: Promise<unknown>[] = []
+    const event = createEvent(new Request("http://localhost/"), { waitUntil: (promise) => void waits.push(promise) })
+    const [key] = await get.resolveKeys(event)
+    const entry = { value: 1, mtime: Date.now() }
+    await shared.setItem(key!, entry)
+    const reading = get(event)
+    await read.promise
+    await shared.setItem(key!, { ...entry, expired: true })
+    await expire(key!)
+    release.resolve()
+    expect(await reading).toBe(1)
+    await Promise.all(waits)
+    expect(await local.hasItem(key!)).toBe(false)
+    expect(await get(event)).toBe(2)
+  })
+
+  test("a cold encrypted write keeps the expiration received before the sealed bytes land", async () => {
+    const driver = memoryDriver()
+    const write = driver.setItem.bind(driver)
+    const writing = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    driver.setItem = async (...args) => {
+      writing.resolve()
+      await release.promise
+      await write(...args)
+    }
+    const base = "race-encrypted"
+    mountStorage(
+      base,
+      namedDriver(
+        "memory",
+        encryptedDriver(base, driver, ["x".repeat(32)], () => {}),
+      ),
+    )
+    let calls = 0
+    const get = defineCachedFunction(async () => ++calls, { ...options, base })
+    const [key] = await get.resolveKeys()
+    const first = get()
+    await writing.promise
+    await expire(key!)
+    release.resolve()
+    expect(await first).toBe(1)
+    expect(await get()).toBe(2)
+    expect(await get()).toBe(2)
+  })
+
+  test("a failed fill cannot rescue the value with staleIfError after expiration", async () => {
+    const base = "race-rescue"
+    const local = mountStorage(base, memoryDriver())
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const get = defineCachedFunction(
+      async () => {
+        entered.resolve()
+        await release.promise
+        throw new Error("refresh failed")
+      },
+      { ...options, base, staleIfError: 600 },
+    )
+    const [key] = await get.resolveKeys()
+    await local.setItem(key!, { value: 1, mtime: Date.now() - 90_000 })
+    const reading = get()
+    await entered.promise
+    await expire(key!)
+    release.resolve()
+    await expect(reading).rejects.toThrow("refresh failed")
+  })
 })
