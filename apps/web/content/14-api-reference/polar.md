@@ -543,7 +543,7 @@ export const deleteAccount = defineHandler({
 
 It refunds nothing. A checkout that was open and is paid after the deletion opens nothing: the customer is deleted at Polar again and a subscription or a trial is cancelled. [`polar:sync`](#polarsync) looks at each such checkout until it is paid or has expired, so a trial ends before its first charge though its webhooks are lost. For a payment `polar.order.paid` comes with `customer: null`, and the log names the order to refund: `order 7c0a1f0e… was paid for a deleted account: it opens nothing, a subscription it began is cancelled, and the payment is not refunded`.
 
-A deleted ID stays deleted for 100 days, so never give one to another account. The access token needs the scopes `customers:write`, `checkouts:read`, `subscriptions:read` and `subscriptions:write`.
+A deleted ID stays deleted for 100 days, so never give one to another account. The access token needs the scope `customers:write`, and to follow an open checkout `checkouts:read` and `subscriptions:read`, which [`startCheckout`](#startcheckout) needs already, and `subscriptions:write`, which [`changePlan`](#changeplan) needs already.
 
 ### `polarRequest`
 

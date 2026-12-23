@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { isActionFailure } from "hamur/server"
 import { onEachDatabase } from "../../test/databases.ts"
 import { sha256Hex } from "../../../hamur/src/server/storage/sigv4.ts"
+import { linkRequest } from "../../../hamur/src/server/telemetry/request-id.ts"
 import { fakeApp, ORIGIN, type FakeApp } from "../../test/fake-app.ts"
 import type { CheckoutOptions } from "./checkout.ts"
 import type { ClaimOptions } from "./claim.ts"
@@ -91,6 +92,23 @@ onEachDatabase("hamur_polar_guests", (db) => {
       const asks = Array.from({ length: 12 }, (_, n) => ask(`2001:4860:4860:1::${n + 1}`))
       expect(await taken(asks)).toBe(10)
       for (const address of ["2001:4860:4860:2::1", "8.8.4.4"]) expect((await ask(address)).status).toBe(200)
+    })
+
+    test("is the visitor's own when handlers call one another within the server", async () => {
+      const throughTwo = (address: string) => {
+        let event = app.visit(undefined, "/", address)
+        for (const path of ["/b", "/c"]) {
+          const inner = app.visit(undefined, path)
+          linkRequest(inner.request, event)
+          event = inner
+        }
+        return app.limitGuest(event)
+      }
+      for (let n = 0; n < 10; n++) await throughTwo("8.8.8.8")
+      await expect(throughTwo("8.8.8.8")).rejects.toMatchObject({ status: 429 })
+      expect((await ask("8.8.8.8")).status).toBe(429)
+      await throughTwo("8.8.4.4")
+      expect(await counts()).toEqual([1, 10])
     })
 
     test("keeps no address, and no hash of one that can be tried without the key", async () => {

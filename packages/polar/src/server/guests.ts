@@ -25,11 +25,18 @@ async function keyed(key: string, text: string): Promise<string> {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
+/** The request from outside that calls within the server, one from another, were made for. */
+function visitorOf(event: HamurEvent): HamurEvent {
+  let visitor = event
+  for (let caller = callerOf(event.request); caller; caller = callerOf(caller.request)) visitor = caller
+  return visitor
+}
+
 /** Counts a checkout of a guest by the address it is asked from, in one row for the whole app; a 429 above the limit. */
 export function createGuestLimit({ server, database, key, now }: GuestsOptions) {
   return async function limitGuest(event: HamurEvent): Promise<void> {
-    // The fingerprint is of the address alone, an IPv6 one as its /64. A call within the server counts for who made the request.
-    const address = await keyed(key(), await getRequestFingerprint(callerOf(event.request) ?? event))
+    // The fingerprint is of the address alone, an IPv6 one as its /64.
+    const address = await keyed(key(), await getRequestFingerprint(visitorOf(event)))
     const db = database()
     const time = now()
     const start = Math.floor(time / MINUTE) * MINUTE
