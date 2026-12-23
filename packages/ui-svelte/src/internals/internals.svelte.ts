@@ -200,6 +200,7 @@ const defaultFormContext = (): FormContext => ({
 })
 
 export const provideForm = (context: FormContext) => setContext(FormKey, context)
+export const provideDefaultFormContext = () => setContext(FormKey, defaultFormContext())
 export const useFormContext = () =>
   getContext<FormContext | undefined>(FormKey) ?? defaultFormContext()
 

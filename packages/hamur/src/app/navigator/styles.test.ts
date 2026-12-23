@@ -1,5 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import type { HeadInput } from "../head.ts"
+import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { Navigator } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
 import {
@@ -405,58 +404,4 @@ test("prefetch adds rel=prefetch as=style for each target stylesheet the documen
     "prefetch:/plain.css (global)",
   ])
   expect(dom.find("/plain.css").as).toBe("style")
-})
-
-describe("prefetched preload hints", () => {
-  const hero: LazyRoute = {
-    ...page("hero", "/hero", true),
-    sharedLoader: async () => ({
-      load: () => "hero",
-      head: (): HeadInput => ({
-        link: [
-          { rel: "preload", href: "/hero.webp", as: "image", fetchpriority: "high", imagesrcset: "/hero.webp 1x" },
-          { rel: "stylesheet", href: "/hero.css" },
-          { rel: "modulepreload", href: "/hero.js" },
-        ],
-      }),
-    }),
-  }
-
-  function heroNavigator(prefetchPreloadTags: boolean) {
-    const dom = installHead([{ href: "/global.css", scoped: false }])
-    navigator = makeNavigator({
-      root,
-      routes: [...routes, hero],
-      baseURL: "/",
-      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
-      adapter: { update: () => {} },
-      fetch: async () => routesAnswer({}),
-      prefetchPreloadTags,
-    })
-    return { dom, nav: navigator }
-  }
-
-  test("a prefetch that ran the loads adds one rel=prefetch link for a head preload, once, and drops fetchpriority and imagesrcset", async () => {
-    const { dom, nav } = heroNavigator(true)
-    await nav.prefetch("/hero")
-    await nav.prefetch("/hero")
-    expect(dom.hrefs()).toEqual(["/global.css (global)", "prefetch:/hero.webp (global)"])
-    const added = dom.find("/hero.webp")
-    expect(added.as).toBe("image")
-    expect(added.attributes.has("fetchpriority")).toBe(false)
-    expect(added.attributes.has("imagesrcset")).toBe(false)
-  })
-
-  test("the next committed navigation removes the hints", async () => {
-    const { dom, nav } = heroNavigator(true)
-    await nav.prefetch("/hero")
-    await nav.navigate("/hero")
-    expect(dom.hrefs()).toEqual(["/global.css (global)"])
-  })
-
-  test("without app.prefetchPreloadTags a prefetch adds nothing", async () => {
-    const { dom, nav } = heroNavigator(false)
-    await nav.prefetch("/hero")
-    expect(dom.hrefs()).toEqual(["/global.css (global)"])
-  })
 })

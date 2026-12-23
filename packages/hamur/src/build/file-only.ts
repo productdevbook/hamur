@@ -24,11 +24,11 @@ import { servesTenants } from "../kit/context.ts"
 import { payloadOpen } from "./payload-files.ts"
 import { formActions, isDynamicPage, linkPath, ORIGIN, pageUrl, type PrerenderResult } from "./prerender.ts"
 
-/** The module a file-only record's page and load file point at in the trimmed server build. */
+/** The module a file-only record's page points at in the trimmed server build. */
 export const FILE_ONLY_MODULE = join(import.meta.dir, "../shared/file-only.ts")
 
 export interface FileOnlyPages {
-  /** The records whose page and load modules the deployed server bundle leaves out. */
+  /** The records whose page modules the deployed server bundle leaves out. */
   records: Set<RouteRecord>
   /** Each prerendered page that stays in the server bundle, with why, sorted by path. */
   kept: Array<{ path: string; reason: string }>
@@ -39,7 +39,7 @@ export type WrittenPages = Pick<PrerenderResult, "pages" | "payloads">
 
 const trimming = new WeakMap<HamurContext, Set<RouteRecord>>()
 
-/** Whether the server build running now leaves `route`'s page and load modules out. */
+/** Whether the server build running now leaves `route`'s page module out. */
 export function isFileOnly(hamur: HamurContext, route: RouteRecord): boolean {
   return trimming.get(hamur)?.has(route) ?? false
 }
@@ -138,12 +138,13 @@ async function formTargets(hamur: HamurContext, written: WrittenPages): Promise<
   if (!posts) return targets
   const { app, outputDir } = hamur.options
   const base = app.baseURL.replace(/\/+$/, "")
+  const marker = Buffer.from(`${FORM_KEY}=`)
   for (const page of written.pages) {
     if (page.status < 200 || page.status >= 300 || !page.file.endsWith(".html")) continue
-    const html = await Bun.file(join(outputDir, "public", page.file)).text()
-    if (!html.includes(`${FORM_KEY}=`)) continue
+    const bytes = Buffer.from(await Bun.file(join(outputDir, "public", page.file)).arrayBuffer())
+    if (!bytes.includes(marker)) continue
     const from = `${ORIGIN}${base}${page.path}`
-    for (const action of formActions(html)) {
+    for (const action of formActions(bytes.toString("utf8"))) {
       if (!URL.parse(action, from)?.searchParams.has(FORM_KEY)) continue
       const path = linkPath(action, from, app.baseURL, app.buildAssetsDir)
       if (path !== undefined) targets.add(trimSlash(path))

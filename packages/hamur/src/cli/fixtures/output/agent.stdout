@@ -1,6 +1,6 @@
 hamur audit: action required. 1 error, 2 warnings.
 error HAMUR_E0236 --format must be one of text, agent, json, jsonl, github (got "yaml"). fix: Pass one of the five formats.
-warning HAMUR_W1242 app/pages/x.load.ts:3:14 Unknown export "laod" in app/pages/x.load.ts (did you mean "load"?). fix: Rename the export to the name the message suggests, or remove it.
+warning HAMUR_W1218 app/pages/x.ts:3:14 import() with a computed specifier is not bundled; it loads at run time from the page's URL. fix: Write the specifier as a string literal if you want it bundled.
 warning [seo] sitemap.xml lists 3 pages that were not prerendered.
 hamur audit: 2 pages, 1 finding
 /about has no <title>

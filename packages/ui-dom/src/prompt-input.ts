@@ -52,10 +52,13 @@ import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { fileUploadLinks, onFileUploadLinks } from './file-upload-link'
 import type { FileUploadLink } from './file-upload-link'
+import { insertText } from './insert-text'
 import { LiveStatus } from './live-status'
 import { createMediaQuerySource } from './media-query'
 import { getOrCreate } from './root-input'
+import type { InlineCompletionApi, inlineCompletionPrimitive } from './inline-completion'
 import { textareaAutosizePrimitive } from './textarea-autosize'
+import type { TextareaAutosizeController } from './textarea-autosize'
 
 /** A touch device with no fine pointer: Enter breaks the line there and Submit sends. */
 export const PROMPT_INPUT_COARSE_QUERY = '(pointer: coarse) and (not (any-pointer: fine))'
@@ -587,27 +590,7 @@ export class PromptInputController {
       if (!before.endsWith(replace)) return
       start -= replace.length
     }
-    if (activeElement(ownerDocument(element)) !== element) element.focus()
-    element.setSelectionRange(start, replace ? start + replace.length : end)
-    const doc = ownerDocument(element) as Document & { execCommand?: Document['execCommand'] }
-    let inserted = false
-    if (typeof doc.execCommand === 'function') {
-      try {
-        inserted =
-          text === ''
-            ? doc.execCommand('delete', false)
-            : doc.execCommand('insertText', false, text)
-      } catch {
-        inserted = false
-      }
-    }
-    if (!inserted) {
-      element.setRangeText(text, start, element.selectionEnd ?? start, 'end')
-      const EventConstructor = ownerWindow(element).InputEvent ?? InputEvent
-      element.dispatchEvent(
-        new EventConstructor('input', { bubbles: true, inputType: 'insertText', data: text }),
-      )
-    }
+    insertText(element, text, start, replace ? start + replace.length : end)
   }
 
   dispose() {
@@ -754,11 +737,13 @@ const promptInputInputOptions = /* @__PURE__ */ defineOptions({
   ...base.options,
   /** The enclosing PromptInput.Root's instance. */
   root: /* @__PURE__ */ opt.value<AnyInstance | undefined>({ internal: true }),
+  completion: /* @__PURE__ */ opt.value<AnyInstance | undefined>({ internal: true }),
 })
 
 type RootLink = Linked<typeof promptInputPrimitive>
 interface InputView {
   readonly root: RootLink | undefined
+  readonly completion: Linked<typeof inlineCompletionPrimitive> | undefined
   readonly field: { readonly disabled: boolean; readonly name?: string | undefined }
   readonly value?: unknown
 }
@@ -775,6 +760,8 @@ const inputBusy = (state: InputView) => {
   const flags = rootOptions(state)
   return flags ? busyOf(rootState(state), flags) : false
 }
+const completionOf = (state: InputView) =>
+  (state.completion?.instance.api as InlineCompletionApi | undefined)?.controller
 const inputEmpty = (state: InputView) => (state.root ? emptyOf(rootState(state)) : true)
 
 type BaseSlot = {
@@ -799,6 +786,10 @@ const promptInputInputDefinition = /* @__PURE__ */ definePrimitive({
       ...linked<typeof promptInputPrimitive>(),
       initial: (options as { root?: AnyInstance }).root,
     } as unknown as ReturnType<typeof linked<typeof promptInputPrimitive>>,
+    completion: {
+      ...linked<typeof inlineCompletionPrimitive>(),
+      initial: (options as { completion?: AnyInstance }).completion,
+    } as unknown as ReturnType<typeof linked<typeof inlineCompletionPrimitive>>,
   }),
   api: base.api as never,
   slots: (slot) => {
@@ -820,9 +811,12 @@ const promptInputInputDefinition = /* @__PURE__ */ definePrimitive({
           },
           'data-busy': (state: InputView) => on(inputBusy(state)),
           'data-empty': (state: InputView) => on(inputEmpty(state)),
+          writingsuggestions: (state: InputView) => (state.completion ? 'false' : undefined),
+          'data-suggestion': (state: InputView) => on(state.completion?.state.shown),
         },
         on: {
           keydown: (event, part) => {
+            completionOf(part.state as InputView)?.keydown(event, part.el)
             const api = (part.state as InputView).root?.instance.api as PromptInputApi | undefined
             api?.controller.keydown(event, part.el as HTMLTextAreaElement)
           },
@@ -832,13 +826,20 @@ const promptInputInputDefinition = /* @__PURE__ */ definePrimitive({
           const state = () => part.state as InputView
           const api = state().root?.instance.api as PromptInputApi | undefined
           const detach = api?.controller.attachInput(el as HTMLTextAreaElement)
-          const instance = (part.api as { instance: AnyInstance }).instance
+          const { controller: sizing, instance } = part.api as {
+            controller: TextareaAutosizeController
+            instance: AnyInstance
+          }
+          const completion = completionOf(state())
+          const detachCompletion = completion?.attachInput(el as HTMLTextAreaElement, sizing)
           const stop = instance.watch((tracker) => {
             const value = (instance.view(tracker).state as InputView).value
             if (value != null) api?.controller.setText(String(value))
+            completion?.valueChanged()
           })
           return () => {
             stop()
+            detachCompletion?.()
             detach?.()
             release?.()
           }

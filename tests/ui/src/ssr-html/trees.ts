@@ -44,8 +44,10 @@ import { listboxTree } from '../../../../packages/ui-dom/src/listbox'
 import { liveAnnouncerTree } from '../../../../packages/ui-dom/src/live-announcer'
 import { marqueeTree } from '../../../../packages/ui-dom/src/marquee'
 import { maskedInputTree } from '../../../../packages/ui-dom/src/masked-input'
+import { paymentCardTree } from '../../../../packages/ui-dom/src/payment-card'
 import { mediaPlayerTree } from '../../../../packages/ui-dom/src/media-player-primitive'
 import { mentionInputTree } from '../../../../packages/ui-dom/src/mention-input'
+import { tokenFieldTree } from '../../../../packages/ui-dom/src/token-field'
 import { contextMenuTree, menuTree } from '../../../../packages/ui-dom/src/menu'
 import { menubarTree } from '../../../../packages/ui-dom/src/menubar'
 import { meterGroupTree } from '../../../../packages/ui-dom/src/meter-group'
@@ -68,6 +70,7 @@ import { ratingTree } from '../../../../packages/ui-dom/src/rating'
 import { ratingDisplayTree } from '../../../../packages/ui-dom/src/rating-display'
 import { scrollAreaTree } from '../../../../packages/ui-dom/src/scroll-area'
 import { searchFieldTree } from '../../../../packages/ui-dom/src/search-field'
+import { searchHighlightTree } from '../../../../packages/ui-dom/src/search-highlight'
 import { segmentGroupTree } from '../../../../packages/ui-dom/src/segment-group'
 import { selectTree } from '../../../../packages/ui-dom/src/select'
 import { signaturePadTree } from '../../../../packages/ui-dom/src/signature-pad'
@@ -92,6 +95,7 @@ import { treeTree } from '../../../../packages/ui-dom/src/tree'
 import { treeSelectTree } from '../../../../packages/ui-dom/src/tree-select'
 import { dateFieldTree } from '../../../../packages/ui-dom/src/date-field'
 import { timeFieldTree } from '../../../../packages/ui-dom/src/time-field'
+import { durationFieldTree } from '../../../../packages/ui-dom/src/duration-field'
 import { dateTimeFieldTree } from '../../../../packages/ui-dom/src/date-time-field'
 import { monthFieldTree } from '../../../../packages/ui-dom/src/month-field'
 import { yearFieldTree } from '../../../../packages/ui-dom/src/year-field'
@@ -111,13 +115,27 @@ import { calendarHeatmapTree } from '../../../../packages/ui-dom/src/calendar-he
 import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
 import { availabilityGridTree } from '../../../../packages/ui-dom/src/availability-grid'
+import { swipeActionsTree } from '../../../../packages/ui-dom/src/swipe-actions'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
+import { inlineCompletionTree } from '../../../../packages/ui-dom/src/inline-completion'
+import { sectionNavTree } from '../../../../packages/ui-dom/src/section-nav'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
+import { rollingNumberTree } from '../../../../packages/ui-dom/src/rolling-number'
+import { zoomableViewTree } from '../../../../packages/ui-dom/src/zoomable-view'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
+import { tableOfContentsTree } from '../../../../packages/ui-dom/src/table-of-contents'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
+import { announcementBannerTree } from '../../../../packages/ui-dom/src/announcement-banner'
+import { truncatedTextTree } from '../../../../packages/ui-dom/src/truncated-text'
+import { drillDownMenuTree } from '../../../../packages/ui-dom/src/drill-down-menu'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
+import { cameraCaptureTree } from '../../../../packages/ui-dom/src/camera-capture'
+import { listDetailTree } from '../../../../packages/ui-dom/src/list-detail'
 import { logTree } from '../../../../packages/ui-dom/src/log'
+import { messageThreadTree } from '../../../../packages/ui-dom/src/message-thread'
+import { animatedImageTree } from '../../../../packages/ui-dom/src/animated-image'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
+import { reasoningDisclosureTree } from '../../../../packages/ui-dom/src/reasoning-disclosure'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
 import { yearPickerTree } from '../../../../packages/ui-dom/src/year-picker'
@@ -125,11 +143,15 @@ import { yearRangePickerTree } from '../../../../packages/ui-dom/src/year-range-
 import { weekCalendarTree } from '../../../../packages/ui-dom/src/week-calendar'
 import { weekPickerTree } from '../../../../packages/ui-dom/src/week-picker'
 import { cascaderTree } from '../../../../packages/ui-dom/src/cascader'
+import { storiesTree } from '../../../../packages/ui-dom/src/stories'
 import { directionProviderTree } from '../../../../packages/ui-core/src/direction'
 
 /** The ids whose server HTML tree is their primitive's `<camel id>Tree` (BN-626). */
 export const trees: Record<string, PartTree> = {
   'loading-overlay': loadingOverlayTree,
+  'rolling-number': rollingNumberTree,
+  stories: storiesTree,
+  'zoomable-view': zoomableViewTree,
   accordion: accordionTree,
   'alert-dialog': alertDialogTree,
   'angle-slider': angleSliderTree,
@@ -171,8 +193,10 @@ export const trees: Record<string, PartTree> = {
   'live-announcer': liveAnnouncerTree,
   marquee: marqueeTree,
   'masked-input': maskedInputTree,
+  'payment-card': paymentCardTree,
   'media-player': mediaPlayerTree,
   'mention-input': mentionInputTree,
+  'token-field': tokenFieldTree,
   menu: menuTree,
   menubar: menubarTree,
   meter: meterTree,
@@ -197,6 +221,7 @@ export const trees: Record<string, PartTree> = {
   'rating-display': ratingDisplayTree,
   'scroll-area': scrollAreaTree,
   'search-field': searchFieldTree,
+  'search-highlight': searchHighlightTree,
   'segment-group': segmentGroupTree,
   select: selectTree,
   separator: separatorTree,
@@ -225,6 +250,7 @@ export const trees: Record<string, PartTree> = {
   'visually-hidden': visuallyHiddenTree,
   'date-field': dateFieldTree,
   'time-field': timeFieldTree,
+  'duration-field': durationFieldTree,
   sidebar: sidebarTree,
   lightbox: lightboxTree,
   'calendar-heatmap': calendarHeatmapTree,
@@ -232,11 +258,23 @@ export const trees: Record<string, PartTree> = {
   'image-compare': imageCompareTree,
   'availability-grid': availabilityGridTree,
   'bottom-navigation': bottomNavigationTree,
+  'inline-completion': inlineCompletionTree,
+  'swipe-actions': swipeActionsTree,
+  'section-nav': sectionNavTree,
   sticky: stickyTree,
+  'table-of-contents': tableOfContentsTree,
   header: headerTree,
+  'announcement-banner': announcementBannerTree,
+  'drill-down-menu': drillDownMenuTree,
   'link-card': linkCardTree,
+  'reasoning-disclosure': reasoningDisclosureTree,
+  'animated-image': animatedImageTree,
   'phone-input': phoneInputTree,
+  'camera-capture': cameraCaptureTree,
+  'list-detail': listDetailTree,
   log: logTree,
+  'message-thread': messageThreadTree,
+  'truncated-text': truncatedTextTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,

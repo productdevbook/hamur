@@ -151,9 +151,6 @@ export const routeBaseName = (name: string): string => {
   return index === -1 ? name : name.slice(0, index)
 }
 
-/** The runtime `useTranslation(ctx)` of `@hamur/i18n/load` reads, which the app plugin holds: the process's on the server, the app's in the browser. */
-export const loadRuntime: { current?: I18nRuntime } = {}
-
 /** `app.i18n` over the route table and the resolved locales. */
 export function createI18nRuntime(config: I18nConfig): I18nRuntime {
   const matcher = createMatcher(config)

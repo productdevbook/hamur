@@ -1,0 +1,162 @@
+<div class="stack">
+  <div class="section-nav-frame section-nav-frame-resize">
+    <hamur-section-nav class="section-nav" aria-label="Repository" id="section-nav-more">
+      <hamur-section-nav-list class="section-nav-list section-nav-list-more">
+        <hamur-overflow-list class="section-nav-row">
+          <hamur-overflow-list-item value="source" pinned>
+            <hamur-section-nav-item class="section-nav-item">
+              <hamur-section-nav-link active>
+                <a class="section-nav-link" href="#source">Code</a>
+              </hamur-section-nav-link>
+            </hamur-section-nav-item>
+          </hamur-overflow-list-item>
+          <hamur-overflow-list-item value="issues">
+            <hamur-section-nav-item class="section-nav-item">
+              <hamur-section-nav-link>
+                <a class="section-nav-link" href="#issues">Issues</a>
+              </hamur-section-nav-link>
+            </hamur-section-nav-item>
+          </hamur-overflow-list-item>
+          <hamur-overflow-list-item value="pulls">
+            <hamur-section-nav-item class="section-nav-item">
+              <hamur-section-nav-link>
+                <a class="section-nav-link" href="#pulls">Pull requests</a>
+              </hamur-section-nav-link>
+            </hamur-section-nav-item>
+          </hamur-overflow-list-item>
+          <hamur-overflow-list-item value="runs">
+            <hamur-section-nav-item class="section-nav-item">
+              <hamur-section-nav-link>
+                <a class="section-nav-link" href="#runs">Actions</a>
+              </hamur-section-nav-link>
+            </hamur-section-nav-item>
+          </hamur-overflow-list-item>
+          <hamur-overflow-list-item value="projects">
+            <hamur-section-nav-item class="section-nav-item">
+              <hamur-section-nav-link>
+                <a class="section-nav-link" href="#projects">Projects</a>
+              </hamur-section-nav-link>
+            </hamur-section-nav-item>
+          </hamur-overflow-list-item>
+          <hamur-overflow-list-item value="wiki">
+            <hamur-section-nav-item class="section-nav-item">
+              <hamur-section-nav-link>
+                <a class="section-nav-link" href="#wiki">Wiki</a>
+              </hamur-section-nav-link>
+            </hamur-section-nav-item>
+          </hamur-overflow-list-item>
+          <hamur-overflow-list-item value="security">
+            <hamur-section-nav-item class="section-nav-item">
+              <hamur-section-nav-link>
+                <a class="section-nav-link" href="#security">Security</a>
+              </hamur-section-nav-link>
+            </hamur-section-nav-item>
+          </hamur-overflow-list-item>
+          <hamur-overflow-list-item value="settings">
+            <hamur-section-nav-item class="section-nav-item">
+              <hamur-section-nav-link>
+                <a class="section-nav-link" href="#settings">Settings</a>
+              </hamur-section-nav-link>
+            </hamur-section-nav-item>
+          </hamur-overflow-list-item>
+          <hamur-overflow-list-indicator class="section-nav-more" role="listitem">
+            <hamur-popover>
+              <hamur-popover-trigger>
+                <button type="button" class="section-nav-more-button" aria-label="More items">
+                  More
+                </button>
+              </hamur-popover-trigger>
+              <hamur-popover-portal id="section-nav-more-portal">
+                <hamur-popover-positioner side-offset="6" align="end">
+                  <hamur-popover-popup class="section-nav-popover" aria-label="More sections">
+                    <ul class="section-nav-more-list"></ul>
+                  </hamur-popover-popup>
+                </hamur-popover-positioner>
+              </hamur-popover-portal>
+            </hamur-popover>
+          </hamur-overflow-list-indicator>
+        </hamur-overflow-list>
+        <hamur-section-nav-indicator class="section-nav-indicator"></hamur-section-nav-indicator>
+      </hamur-section-nav-list>
+    </hamur-section-nav>
+  </div>
+  <p class="muted" id="section-nav-more-showing">Showing: Code</p>
+</div>
+
+<style>
+  hamur-section-nav,
+  hamur-section-nav-item {
+    display: block;
+  }
+
+  hamur-section-nav-list {
+    display: flex;
+  }
+
+  hamur-popover-popup {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  // The popup's content is in the page only while it is open: the links are written as it mounts.
+  const nav = document.querySelector('#section-nav-more')
+  const showing = document.querySelector('#section-nav-more-showing')
+  const row = nav.querySelector('hamur-overflow-list')
+  const more = nav.querySelector('hamur-popover')
+  const portal = document.querySelector('#section-nav-more-portal')
+  let hidden = []
+
+  const labelOf = (id) => nav.querySelector(`a.section-nav-link[href="#${id}"]`).textContent.trim()
+  const show = (id) => {
+    for (const link of nav.querySelectorAll('hamur-section-nav-link')) {
+      link.toggleAttribute('active', link.querySelector('a').hash === `#${id}`)
+    }
+    for (const item of row.querySelectorAll('hamur-overflow-list-item')) {
+      item.toggleAttribute('pinned', item.getAttribute('value') === id)
+    }
+    showing.textContent = `Showing: ${labelOf(id)}`
+  }
+
+  nav.addEventListener('click', (event) => {
+    const link = event.target.closest('a.section-nav-link')
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    show(link.hash.slice(1))
+  })
+
+  const fill = () => {
+    const list = portal.querySelector('.section-nav-more-list')
+    if (!list || list.dataset.items === hidden.join()) return
+    list.dataset.items = hidden.join()
+    list.replaceChildren(
+      ...hidden.map((value) => {
+        const entry = document.createElement('li')
+        const link = document.createElement('a')
+        link.className = 'section-nav-more-link'
+        link.href = `#${value}`
+        link.textContent = labelOf(value)
+        link.addEventListener('click', (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          show(value)
+          more.open = false
+        })
+        entry.append(link)
+        return entry
+      }),
+    )
+  }
+  more.addEventListener('openchange', (event) => {
+    more.open = event.detail.value
+  })
+  new MutationObserver(fill).observe(portal, { childList: true, subtree: true })
+
+  row.onHiddenItemsChange = (items) => {
+    hidden = items.map((item) => item.value)
+    fill()
+  }
+  await import('@hamur/ui-web/overflow-list')
+  await import('@hamur/ui-web/popover')
+  await import('@hamur/ui-web/section-nav')
+</script>

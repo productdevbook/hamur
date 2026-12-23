@@ -1,0 +1,80 @@
+<div class="stack section-nav-frame section-nav-frame-narrow">
+  <hamur-section-nav class="section-nav" aria-label="Repository" id="section-nav-scroll">
+    <hamur-section-nav-list class="section-nav-list section-nav-strip">
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#source">Code</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#issues">Issues</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#pulls">Pull requests</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#runs">Actions</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#projects">Projects</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#wiki">Wiki</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link active>
+          <a class="section-nav-link" href="#security">Security</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#settings">Settings</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-indicator class="section-nav-indicator"></hamur-section-nav-indicator>
+    </hamur-section-nav-list>
+  </hamur-section-nav>
+  <p class="muted" id="section-nav-scroll-showing">Showing: Security</p>
+</div>
+
+<style>
+  hamur-section-nav,
+  hamur-section-nav-item {
+    display: block;
+  }
+
+  hamur-section-nav-list {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/section-nav'
+
+  const nav = document.querySelector('#section-nav-scroll')
+  const showing = document.querySelector('#section-nav-scroll-showing')
+  const labelOf = (link) => link.childNodes[0].textContent.trim()
+  const show = (id) => {
+    for (const link of nav.querySelectorAll('hamur-section-nav-link')) {
+      link.toggleAttribute('active', link.querySelector('a').hash === `#${id}`)
+    }
+    showing.textContent = `Showing: ${labelOf(nav.querySelector(`a[href="#${id}"]`))}`
+  }
+
+  nav.addEventListener('click', (event) => {
+    const link = event.target.closest('a.section-nav-link')
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    show(link.hash.slice(1))
+  })
+</script>

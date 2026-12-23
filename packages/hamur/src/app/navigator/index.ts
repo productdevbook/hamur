@@ -5,11 +5,9 @@ import {
   fetchData,
   fetchPayload,
   getCacheDropper,
-  hasLoaders,
   isPrerenderedData,
   payloadURL,
   setCacheDropper,
-  type DataResult,
 } from "../data.ts"
 import { dropPrimedReads, getFunctionPage, pastCache, setFunctionPage, type FunctionPage } from "../function-page.ts"
 import { createError, toPageError } from "../error.ts"
@@ -18,7 +16,6 @@ import { loadHref, reloadApp, saveReloadState } from "../reload.ts"
 import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "../client-error.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
 import { setRouteHeads } from "../route-heads.ts"
-import type { HeadInput } from "../head.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W3001 } from "../../shared/diagnostics/client/HAMUR_W3001.ts"
 import { HAMUR_E3043 } from "../../shared/diagnostics/client/HAMUR_E3043.ts"
@@ -63,8 +60,8 @@ import {
 import { leavingFrom, SWAP_BASE, targetsFromList, targetsFromRecords } from "../swap-targets.ts"
 import { rewriteQuery } from "../../shared/rewrite-query.ts"
 import { timed, timedEnd } from "../timing.ts"
-import { createRouteContextValues, RouteContextUnavailableError } from "../route-context.ts"
-import { createDataCache, type PrefetchResult } from "../prefetch.ts"
+import { createRouteContextValues } from "../route-context.ts"
+import type { PrefetchResult } from "../prefetch.ts"
 import {
   assertSameOrigin,
   isRewrite,
@@ -95,7 +92,7 @@ import {
   slotFailure,
   slotInput,
   slotKey,
-  slotLoads,
+  slotsWithReads,
   layoutName,
   appRootOf,
   loadAppRoot,
@@ -111,7 +108,6 @@ import {
   resolveSearch,
   loadPending,
   matchIntercept,
-  localRoutes,
   type LazyRoute,
   type RouteTable,
   type TableMatch,
@@ -130,7 +126,7 @@ import { decided, deciding, isDeciding } from "../deciding.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import { isViewTransitionCall } from "../view-transition-option.ts"
-import { featureOf, FEATURE_CHUNKS, loadsOf, readsOf, slotsOf, type ClientFeatures } from "../features.ts"
+import { featureOf, FEATURE_CHUNKS, readsOf, slotsOf, type ClientFeatures } from "../features.ts"
 import { trustedHTML } from "../trusted.ts"
 import type { NavigatorHost } from "./host.ts"
 import type { AskedRefresh, Refresh } from "./refresh.ts"
@@ -146,13 +142,13 @@ import { createRouteGuards } from "./route-guards.ts"
 import { createBlockers } from "./blockers.ts"
 import { createUnload } from "./unload.ts"
 import type { Run } from "./navigate.ts"
-import { createPayload, everyParam, loadedFor, ownParams, underRuns } from "./payload.ts"
+import { createPayload, ownParams } from "./payload.ts"
 import { EMPTY_PAYLOAD } from "./payload-list.ts"
 import { createErrors } from "./errors.ts"
 import { createClicks } from "./clicks.ts"
 import { browserHistory, checkedState, createHistory, entryState, sameState, type EntryState } from "./history.ts"
 import { createSwap, sameParams } from "./swap.ts"
-import { createAssets, PREFETCHED_MARK } from "./assets.ts"
+import { createAssets } from "./assets.ts"
 import { setLayoutTarget } from "../page-layout.ts"
 import { previewDraft, shareDraftPage } from "../preview.ts"
 import {
@@ -167,7 +163,7 @@ import {
 import { publicPathOf } from "../../shared/public-url.ts"
 import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./attempts.ts"
 import type { EngineHost } from "./engine.ts"
-import { createNavigatorState } from "./state.ts"
+import { createNavigatorState, pagePayload } from "./state.ts"
 import type {
   Attempt,
   GoOptions,
@@ -196,8 +192,8 @@ export type {
 } from "./types.ts"
 
 /** The page's answer; `undefined` when it exports no rule. */
-function askPage(page: PageModule | undefined, args: ShouldRefreshArgs): boolean | undefined {
-  return typeof page?.shouldRefresh === "function" ? page.shouldRefresh(args) : undefined
+function askPage(page: PageModule, args: ShouldRefreshArgs): boolean | undefined {
+  return typeof page.shouldRefresh === "function" ? page.shouldRefresh(args) : undefined
 }
 
 const functionPages = new WeakMap<Navigator, FunctionPage>()
@@ -268,13 +264,6 @@ function withoutFormState(payload: Payload): Payload {
   return rest
 }
 
-/** A string matches itself and, without a `?`, every URL dependency whose part before `?` it is. */
-function stringMatcher(key: string): (dependency: string) => boolean {
-  if (key.includes("?")) return (dependency) => dependency === key
-  return (dependency) =>
-    dependency === key || (dependency.includes("?") && dependency.slice(0, dependency.indexOf("?")) === key)
-}
-
 /** `ClientContext.setRootHTML`, which writes `root` and nothing else, through the `hamur` policy. */
 export function rootHTMLWriter(root: Element): (html: string) => void {
   return (html) => {
@@ -287,9 +276,6 @@ export function createNavigator({
   fixedParams,
   discovery,
   layouts = {},
-  layoutLoaders = [],
-  layoutSearchKeys = {},
-  layoutSharedLoaders = {},
   appRoot,
   middleware = [],
   baseURL,
@@ -314,7 +300,6 @@ export function createNavigator({
   data: dataOptions = {},
   offlineRetry = false,
   dataPrefetch = true,
-  prefetchPreloadTags = false,
   pageTransition = false,
   layoutTransition = false,
   viewTransition = false,
@@ -362,43 +347,6 @@ export function createNavigator({
     features.routeRules?.matchAppRule(paths.rules, path, pathsCaseSensitive(paths)) ?? {}
   let routeTable = createRouteTable(state.routes, baseURL, appRule)
   const table: RouteTable = { match: (pathname) => routeTable.match(pathname) }
-  const layoutRecords = new Map<string, LazyRoute>(
-    layoutLoaders
-      .filter((name) => Object.hasOwn(layouts, name))
-      .map((name) => [
-        name,
-        {
-          name: `layout:${name}`,
-          path: "/",
-          component: layouts[name]!,
-          hasLoader: true,
-          children: [],
-          ...(layoutSearchKeys[name] ? { searchKeys: layoutSearchKeys[name] } : {}),
-          ...(Object.hasOwn(layoutSharedLoaders, name) ? { sharedLoader: layoutSharedLoaders[name] } : {}),
-        },
-      ]),
-  )
-  for (const record of layoutRecords.values()) everyParam.add(record)
-  const isLayoutRecord = (record: LazyRoute) => layoutRecords.get(record.name.slice("layout:".length)) === record
-
-  /** The routes whose data a page holds, its layout's loader first; an unknown layout has none here and fails where the layout loads. */
-  function loaderChain(chain: LazyRoute[], meta: ResolvedRoute["meta"] | undefined): LazyRoute[] {
-    let name: string | undefined
-    try {
-      name = meta && layoutName(meta, layouts)
-    } catch {
-      name = undefined
-    }
-    const record = name === undefined ? undefined : layoutRecords.get(name)
-    return record ? [record, ...chain] : chain
-  }
-
-  /** The page modules of a loader chain, with the index of each page record in it. */
-  async function pageModules(chain: LazyRoute[]): Promise<Map<LazyRoute, PageModule>> {
-    const pages = chain.filter((record) => !isLayoutRecord(record))
-    const modules = await loadModules(pages)
-    return new Map(pages.map((record, at) => [record, modules[at]!]))
-  }
   const contextBase = `${baseURL.replace(/\/+$/, "")}/`
   const contextHref = createHref(named, baseURL, trailingSlash, hashed)
   const probe = createPageProbe(table, paths, baseURL)
@@ -448,11 +396,6 @@ export function createNavigator({
   if (linkCheck) setLinkCheck(linkCheck.check)
   const listeners = new Set<() => void>()
   const startedAt = now()
-  const dataCache = createDataCache({ now })
-  /** The kept routes' data each prefetched shared run read; it is used only while the navigation holds the same. */
-  /** The data load each navigation runs now, by source; a prefetch of the same source joins it instead of running `load` again. */
-  const inFlight = new Map<string, Promise<DataResult>>()
-  const sharedPrefetches = new Map<string, { page: string; held: Record<string, unknown>; run: AbortController }>()
   const dropped: Element[] = []
   const cleanups: Array<() => void> = []
   const roots = scoped && dom ? appRoots() : undefined
@@ -618,7 +561,6 @@ export function createNavigator({
     })
   }
   if (!app.hooks) markReady()
-  const marks = new Map<string, number>()
   const initialMatch = initialError || initialBoundary ? undefined : matchPath(startURL.pathname)
   /** The page the server rendered; its route is the resolved one once a resumed page was rebuilt. */
   let initialChain: HookChain | undefined
@@ -649,66 +591,37 @@ export function createNavigator({
     readPayloadList,
     withList,
     needsNoFile,
-    searchLoaders,
-    narrowedSearch,
-    sourceKey,
     payloadQuery,
     middlewareApplies,
-    localData,
     otherFile,
     payloadSource,
     heldPayloads,
-    loaderCache,
-    dropPage,
-    pageDropped,
-    clearDirty,
     dropAll,
     cacheTimes,
-    cacheKey,
-    commitRoutes,
-    markChanged,
     heldModules,
-    heldData,
   } = createPayload({
     app,
-    features,
-    named,
     baseURL,
-    base,
     paths,
     middleware,
     layouts,
-    layoutRecords,
     fetcher,
     publicPath,
     subresource,
     documentParts,
     dom,
     dataOptions,
-    dataCache,
-    marks,
-    sharedPrefetches,
-    payload,
-    hydrated,
-    initialRoute,
-    initialMatch,
-    startURL,
     shownPages,
     state,
-    now,
-    noop,
-    isLayoutRecord,
-    pageOf,
     loadModules,
-    loaderChain,
-    hasReads(match, route) {
-      const layout = layoutOf(route)
-      return (
-        match.chain.some((record) => record.reads) || (layout !== undefined && layouts[layout]?.reads !== undefined)
-      )
-    },
     dropReads: () => navigatorReads?.drop(),
   })
+  if (initialMatch) state.shownChain = initialMatch.chain
+  /** Whether `match` or the layout of `route` has `reads`. */
+  function hasReads(match: TableMatch, route: ResolvedRoute): boolean {
+    const layout = layoutOf(route)
+    return match.chain.some((record) => record.reads) || (layout !== undefined && layouts[layout]?.reads !== undefined)
+  }
   /** A click while the first page hydrates stays a document load until `start` hands the clicks over or the page settled. */
   let takingClicks = !hydrated
   const appPathname = (url: URL): string => stripBase(url.pathname, baseURL) ?? url.pathname
@@ -728,7 +641,6 @@ export function createNavigator({
     trailingSlash,
     cssURL,
     subresource,
-    prefetchPreloadTags,
     appPathname,
     appRule,
   })
@@ -766,7 +678,7 @@ export function createNavigator({
 
   /** The navigations that announce nothing: a shallow or refreshing one, and one that keeps the page on screen with another query or hash only. */
   function announceSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean {
-    if (options.shallow || (options.refreshAll && !options.redirected) || options.refresh?.length) return true
+    if (options.shallow || (options.refreshAll && !options.redirected)) return true
     return !state.errorPageRendered && swapLevel(to, from) === undefined
   }
 
@@ -942,15 +854,6 @@ export function createNavigator({
     }
   }
 
-  function dropSharedPrefetches(page: string): void {
-    for (const [source, shared] of sharedPrefetches) {
-      if (shared.page !== page) continue
-      shared.run.abort()
-      sharedPrefetches.delete(source)
-      dataCache.take(source)
-    }
-  }
-
   async function go(
     to: string,
     options: GoOptions,
@@ -996,7 +899,7 @@ export function createNavigator({
     return run.attempt.failure
   }
 
-  function endHydration(id: number | object): void {
+  function endHydration(id: number): void {
     if (state.hydratingFor !== id) return
     state.hydratingFor = undefined
     app.asyncData?.endHydration()
@@ -1111,13 +1014,8 @@ export function createNavigator({
     rewrittenEntries,
     guards,
     deciding,
-    marks,
     matchPage,
-    dataCache,
-    loaderCache,
     heldPayloads,
-    sharedPrefetches,
-    inFlight,
     routeAnnouncer,
     blocked,
     routeGuardSteps,
@@ -1140,13 +1038,10 @@ export function createNavigator({
     waiters,
     loadErrorPage,
     startURL,
-    prefetchPreloadTags,
     now,
     noop,
     isLocation,
     sameState,
-    stringMatcher,
-    underRuns,
     askPage,
     withoutFormState,
     appLocation,
@@ -1163,14 +1058,12 @@ export function createNavigator({
     loadDocument,
     showErrorPage,
     pageOf,
-    dropSharedPrefetches,
     setState,
     pageURL,
     withEntry,
     showEntryState,
     rerouteOf,
     matchPath,
-    markChanged,
     interceptOf,
     opensDocument,
     showIntercept,
@@ -1180,15 +1073,9 @@ export function createNavigator({
     pageReads,
     loadReads,
     layoutOf,
-    loaderChain,
-    pageModules,
     otherFile,
     payloadSource,
-    localData,
     cacheTimes,
-    cacheKey,
-    commitRoutes,
-    withRefresh,
     refreshHooks,
     announceSkipped,
     pageHook,
@@ -1259,13 +1146,10 @@ export function createNavigator({
     callChunkError,
     isChunkError,
     loadChunk,
-    localRoutes,
-    chainHeads: (...args) => features.loads?.chainHeads(...args) ?? Promise.resolve([]),
     setRouteHeads,
     hasRedirectRule,
     ruleRewrite,
     nativeReason,
-    hasLoaders,
     noteBlocked,
     hashId,
     createError,
@@ -1276,10 +1160,9 @@ export function createNavigator({
     rewriteLoopError,
     rewriteAppPath,
     saveReloadState,
-    RouteContextUnavailableError,
     boundaryCatch,
     refuseUnlisted,
-    slotLoads,
+    slotsWithReads,
     slotInput,
     slotKey,
     slotFailure,
@@ -1291,20 +1174,14 @@ export function createNavigator({
     untilSettled,
     navigationEnded,
     pageFailed,
-    clearDirty,
-    dropPage,
-    pageDropped,
     waitsForCode,
     dropAll,
     repaint,
     appError,
     nextId,
     listen,
-    screenHeads,
-    isLayoutRecord,
     appId,
     subresource,
-    prefetchedMark: PREFETCHED_MARK,
     appPathname,
     stylesheet,
     appGlobal,
@@ -1331,15 +1208,11 @@ export function createNavigator({
     offlineRetry,
     withList,
     needsNoFile,
-    searchLoaders,
-    narrowedSearch,
-    sourceKey,
     payloadQuery,
     middlewareApplies,
     fetchPayload,
     isEmptyPayload,
     EMPTY_PAYLOAD,
-    loadedFor,
   }
   type Engine = NonNullable<ClientFeatures["navigate"]>
   let engine: ReturnType<Engine["createEngine"]> | undefined
@@ -1347,13 +1220,10 @@ export function createNavigator({
   function engineOf(): NonNullable<typeof engine> | Promise<NonNullable<typeof engine>> {
     if (engine) return engine
     const made = (module: Engine) => (engine ??= module.createEngine(host))
-    const loads = isPrerenderedData() ? undefined : loadsOf(features)
     const reads = readsOf(features)
-    return features.navigate && !(loads instanceof Promise) && !(reads instanceof Promise)
+    return features.navigate && !(reads instanceof Promise)
       ? made(features.navigate)
-      : Promise.all([featureOf(features, "navigate", FEATURE_CHUNKS.navigate), loads, reads]).then(([module]) =>
-          made(module),
-        )
+      : Promise.all([featureOf(features, "navigate", FEATURE_CHUNKS.navigate), reads]).then(([module]) => made(module))
   }
 
   /** The reads of the pages and their values, made with the first navigation; `undefined` in an app without any. */
@@ -1370,7 +1240,7 @@ export function createNavigator({
       layouts,
       askPage,
       cacheTimes,
-      slotLoads,
+      slotsWithReads,
       slotInput,
       layoutOf,
       toResolvedRoute,
@@ -1395,9 +1265,7 @@ export function createNavigator({
       registered: () => registrations + middlewareAdditions() + decided(),
       payloadFile: (url, match, known) => payloadSource(url, match, middlewareApplies(match.chain) ?? known),
       fileQuery: (url, match) =>
-        isPrerenderedData()
-          ? ""
-          : (payloadQuery(url.search, match.chain, middlewareApplies(match.chain) === true) ?? ""),
+        isPrerenderedData() ? "" : payloadQuery(url.search, match.chain, middlewareApplies(match.chain) === true),
       payload,
       runtimeConfig: () => runtimeConfigOf(app),
       hydrated,
@@ -1449,13 +1317,6 @@ export function createNavigator({
       : parts.repaint.repaint(...args)
   }
 
-  function screenHeads(...args: Parameters<NavigatorHost["screenHeads"]>): Promise<HeadInput[]> {
-    const parts = engineOf()
-    return parts instanceof Promise
-      ? parts.then((loaded) => loaded.repaint.screenHeads(...args))
-      : parts.repaint.screenHeads(...args)
-  }
-
   function pageFailed(raw: unknown): void {
     const parts = engineOf()
     if (parts instanceof Promise)
@@ -1491,8 +1352,8 @@ export function createNavigator({
   }
 
   const functionPage: FunctionPage = {
-    redirectHold: (signal) => features.reads?.redirectHold(signal) ?? features.loads?.redirectHold(signal),
-    statusNote: (signal) => features.reads?.statusNote(signal) ?? features.loads?.statusNote(signal),
+    redirectHold: (signal) => features.reads?.redirectHold(signal),
+    statusNote: (signal) => features.reads?.statusNote(signal),
     loadRefresh: () => void withRefresh(async () => {}).catch(noop),
     navigations: () => state.navigations,
     openRedirect: async (to, { external, ...options }) =>
@@ -1532,22 +1393,13 @@ export function createNavigator({
         ?.callHook("app:data:refresh", target === undefined ? undefined : [target as string | readonly string[]].flat())
         .catch((error) => logClient("error", error))
     if (features.refresh) return withRefresh((part) => part.refresh(target, input))
-    const keyed = !functions && target !== undefined
-    const loading = state.navigationState.state !== "idle"
     const asked: AskedRefresh = {
       target,
       input,
-      during: loading || (!keyed && waitsForCode()),
+      during: state.navigationState.state !== "idle" || waitsForCode(),
       navigations: state.navigations,
     }
-    if (!state.destroyed && keyed && !state.errorPageRendered) {
-      const changed = [target as string | readonly string[]].flat().map(stringMatcher)
-      dataCache.clear()
-      markChanged((dependency) => changed.some((test) => test(dependency)))
-    } else if (!state.destroyed && !asked.target) {
-      if (state.errorPageRendered) dropAll()
-      else dropPage()
-    }
+    if (!state.destroyed && target === undefined) dropAll()
     return withRefresh((part) => part.resume(asked))
   }
 
@@ -1628,16 +1480,14 @@ export function createNavigator({
     loadDocument,
     go,
     trimmedTarget,
-    dropSharedPrefetches,
     matchPath,
     interceptOf,
     opensDocument,
     missingFeatures,
     heldCss,
     stylesheet,
-    loaderChain,
     heldModules,
-    heldData,
+    hasReads,
   })
   listen("click", (event) => {
     if (takingClicks) takeClick(event)
@@ -1687,7 +1537,7 @@ export function createNavigator({
       state,
       now,
       layouts,
-      slotLoads,
+      slotsWithReads,
       layoutOf,
       loadReads,
       payload,
@@ -1800,13 +1650,11 @@ export function createNavigator({
       if (navigationHookTarget() === navigator) setNavigationHookTarget(undefined)
       if (getFunctionPage() === functionPage) setFunctionPage(undefined)
       if (getCacheDropper() === dropClient) setCacheDropper(undefined)
-      loaderCache?.drop()
       navigatorReads?.drop()
       state.controller?.abort()
       abortSwap()
       engine?.stopWatching()
       linkMarks?.clear()
-      dataCache.clear()
       heldPayloads.clear()
       visibleQueue.clear()
       chunkQueue.clear()
@@ -1841,18 +1689,23 @@ export function createNavigator({
   if (previewDraft(app)) {
     // What `show` paints with, so that the first edit of a live preview waits for no script.
     Promise.resolve(engineOf()).catch(() => {})
+    type ReadValues = Record<string, Record<string, unknown>>
+    const withEdits = (values: unknown, edits: ReadValues): ReadValues =>
+      Object.fromEntries(
+        Object.entries((values ?? {}) as ReadValues).map(([level, own]) => [level, { ...own, ...edits[level] }]),
+      )
     shareDraftPage({
       app,
-      data() {
-        const { $async: _, $deferred: __, ...loads } = (state.shownPayload.data ?? {}) as Record<string, unknown>
-        return loads
-      },
+      data: () =>
+        state.errorPageRendered
+          ? {}
+          : ({ ...(state.shownPayload.reads as object), ...state.interception?.reads } as ReadValues),
       async show(data) {
         if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
-        const next = (state.shownPayload = {
-          ...state.shownPayload,
-          data: { ...(state.shownPayload.data as Record<string, unknown> | undefined), ...data },
-        })
+        const page = pagePayload(state)
+        const over = state.interception
+        if (over?.reads) state.interception = { ...over, reads: withEdits(over.reads, data) }
+        const next = (state.shownPayload = { ...page, reads: withEdits(page.reads, data) })
         try {
           await repaint(() => next !== state.shownPayload || state.destroyed, next)
         } catch (error) {

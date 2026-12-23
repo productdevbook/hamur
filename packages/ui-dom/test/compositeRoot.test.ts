@@ -11,6 +11,8 @@ import type { CompositeRootParams } from '../src/popups/compositeRoot'
 import { CompositeListController } from '../src/popups/compositeList'
 import { gridNavigation } from '../src/popups/gridNavigation'
 
+const isJSDOM = /jsdom/.test(navigator.userAgent)
+
 /**
  * The roving tab stop without a framework. A small adapter renders the items' `tabindex` from the
  * index it holds, registers the items with the list, and routes the Root's `keydown`, `focusin`
@@ -897,7 +899,8 @@ describe('CompositeRootController', () => {
       expect(requests.at(-1)?.details.reason).toBe('none')
     })
 
-    it('stays on the item that holds focus when it gets hidden', async () => {
+    // A browser takes the focus from an element that gets hidden.
+    it.skipIf(!isJSDOM)('stays on the item that holds focus when it gets hidden', async () => {
       const { items, state } = setup({ highlightedIndex: 0, createItem: buttons })
       items[0].focus()
       expect(document.activeElement).toBe(items[0])

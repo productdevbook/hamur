@@ -1,6 +1,5 @@
 /// <reference path="./env.d.ts" />
 import client from "#hamur/content/client"
-import { noteDependency } from "hamur/app"
 import { createClientQuery } from "./runtime/client.ts"
 import {
   findPageBreadcrumb,
@@ -47,7 +46,6 @@ export function queryCollection<N extends CollectionName>(
 ): CollectionQueryBuilder<CollectionItem<N>, never, CollectionField<N>>
 export function queryCollection<T = ContentEntry>(name: CollectionName): CollectionQueryBuilder<T>
 export function queryCollection(name: string): CollectionQueryBuilder<any, never, any> {
-  noteDependency(`content:${name}`)
   if (!import.meta.server) return inBrowser(name)
   return createQuery((query) => {
     const store = serverStore()
@@ -58,7 +56,6 @@ export function queryCollection(name: string): CollectionQueryBuilder<any, never
 
 /** The tree of a page collection by directory. */
 export function queryCollectionNavigation(name: CollectionName, extraFields?: string[]): Promise<NavigationItem[]> {
-  noteDependency(`content:${name}`)
   return navigationOf(() => queryCollection<ContentEntry>(name), extraFields)
 }
 
@@ -68,7 +65,6 @@ export function queryCollectionItemSurroundings<N extends CollectionName, F exte
   path: string,
   options?: SurroundingsOptions<F>,
 ) {
-  noteDependency(`content:${name}`)
   return surroundingsOf<CollectionItem<N>, F>(() => queryCollection<CollectionItem<N>>(name), path, options)
 }
 
@@ -77,6 +73,5 @@ export function queryCollectionSearchSections(
   name: CollectionName,
   options?: SearchSectionsOptions,
 ): Promise<SearchSection[]> {
-  noteDependency(`content:${name}`)
   return searchSectionsOf(() => queryCollection<Record<string, unknown>>(name), options)
 }

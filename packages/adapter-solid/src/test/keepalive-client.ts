@@ -28,10 +28,9 @@ function page(name: string): () => null {
       counts.set(name, count)
       setters.set(name, setCount)
       const route = useRoute()
-      const data = useData()
       const held = useData(reads)
       createEffect(
-        () => `${name} ${route().path} ${String(data())} ${String(held().own)}`,
+        () => `${name} ${route().path} ${String(held().own)}`,
         (value) => void seen.add(value),
       )
       onPageActivated(() => log.push(`+${name}`))
@@ -67,7 +66,7 @@ async function run(
       meta: {},
       matched: [{ name, path: `/${name}`, meta: {} }],
     }
-    const payload = { data: { [name]: name }, reads: { [name]: { own: `read ${name}` } } }
+    const payload = { reads: { [name]: { own: `read ${name}` } } }
     const tree = keep.paint(
       {
         components: [

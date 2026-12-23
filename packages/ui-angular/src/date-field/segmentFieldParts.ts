@@ -25,6 +25,7 @@ import { checkDateFieldControlled } from '@hamur/ui-dom/dateField'
 import type { DateFieldModel } from '@hamur/ui-dom/dateField'
 import { dateFieldPrimitive } from '@hamur/ui-dom/date-field'
 import { dateTimeFieldPrimitive } from '@hamur/ui-dom/date-time-field'
+import { durationFieldPrimitive } from '@hamur/ui-dom/duration-field'
 import { monthFieldPrimitive } from '@hamur/ui-dom/month-field'
 import {
   SegmentFieldLink,
@@ -140,7 +141,7 @@ export function injectSegmentFieldLink(root: Root, id: () => string | undefined)
   return { own, input, link }
 }
 
-export const PRIMITIVES: Record<DateFieldKind, Primitive> = {
+export const PRIMITIVES: Record<Exclude<DateFieldKind, 'duration'>, Primitive> = {
   date: dateFieldPrimitive,
   time: timeFieldPrimitive,
   datetime: dateTimeFieldPrimitive,
@@ -271,6 +272,8 @@ export const injectDateFieldRoot = (owner: Owner) =>
   injectSegmentFieldRoot(dateFieldPrimitive, owner)
 export const injectTimeFieldRoot = (owner: Owner) =>
   injectSegmentFieldRoot(timeFieldPrimitive, owner)
+export const injectDurationFieldRoot = (owner: Owner) =>
+  injectSegmentFieldRoot(durationFieldPrimitive, owner)
 export const injectDateTimeFieldRoot = (owner: Owner) =>
   injectSegmentFieldRoot(dateTimeFieldPrimitive, owner)
 export const injectMonthFieldRoot = (owner: Owner) =>
@@ -339,7 +342,9 @@ function injectDefaultSegments(root: Root, host: HTMLElement, isManaged: () => b
         let entry = rendered.get(key)
         if (!entry) {
           const tag = segment.editable ? 'input' : 'span'
-          const element = markAdded(ssr.adopt(host, tag) ?? (renderer.createElement(tag) as HTMLElement))
+          const element = markAdded(
+            ssr.adopt(host, tag) ?? (renderer.createElement(tag) as HTMLElement),
+          )
           const current = signal(segment)
           host.insertBefore(element, previous ? previous.nextSibling : host.firstChild)
           const taken = ssr.anchorOf(element)

@@ -5,7 +5,7 @@ import {
   DRAWER_AXIS_LOCK_SLOP,
 } from '@hamur/ui-core'
 import type { SwipeDirection } from '@hamur/ui-core'
-import { getParentNode, isElement, isHTMLElement } from '@floating-ui/utils/dom'
+import { getParentNode, isHTMLElement } from '@floating-ui/utils/dom'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, closest, contains } from '@hamur/ui-utils/shadowDom'
 import { isInteractiveElement } from './popups/element'
@@ -53,68 +53,6 @@ export function isRangeInput(
   win: ReturnType<typeof ownerWindow>,
 ): target is HTMLInputElement {
   return target instanceof win.HTMLInputElement && target.type === 'range'
-}
-
-function isTextSelectionControl(target: Element): target is HTMLInputElement | HTMLTextAreaElement {
-  return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA'
-}
-
-function hasExpandedSelectionWithinTarget(selection: Selection, target: Element): boolean {
-  const anchorElement = isElement(selection.anchorNode)
-    ? selection.anchorNode
-    : selection.anchorNode?.parentElement
-  const focusElement = isElement(selection.focusNode)
-    ? selection.focusNode
-    : selection.focusNode?.parentElement
-
-  return (
-    selection.containsNode(target, true) ||
-    contains(target, anchorElement) ||
-    contains(target, focusElement)
-  )
-}
-
-/** Whether a text selection (in an input or in the page) touches `rootElement`. */
-export function shouldIgnoreSwipeForTextSelection(
-  doc: Document,
-  rootElement: HTMLElement,
-): boolean {
-  const activeEl = activeElement(doc)
-  if (activeEl && contains(rootElement, activeEl) && isTextSelectionControl(activeEl)) {
-    const { selectionStart, selectionEnd } = activeEl
-    if (selectionStart != null && selectionEnd != null && selectionStart < selectionEnd) {
-      return true
-    }
-  }
-
-  const selection = doc.getSelection?.()
-  if (!selection || selection.isCollapsed) {
-    return false
-  }
-
-  return hasExpandedSelectionWithinTarget(selection, rootElement)
-}
-
-/** Clears a text selection that began inside `popupElement` when a pointer swipe starts. */
-export function clearSelectionWithin(popupElement: HTMLElement | null) {
-  const doc = ownerDocument(popupElement)
-  const selection = doc.getSelection?.()
-  if (!selection || selection.isCollapsed) {
-    return
-  }
-
-  const anchorElement = isElement(selection.anchorNode)
-    ? selection.anchorNode
-    : selection.anchorNode?.parentElement
-  const focusElement = isElement(selection.focusNode)
-    ? selection.focusNode
-    : selection.focusNode?.parentElement
-
-  if (!contains(popupElement, anchorElement) && !contains(popupElement, focusElement)) {
-    return
-  }
-
-  selection.removeAllRanges()
 }
 
 export function isEventOnRangeInput(event: TouchEvent, win: ReturnType<typeof ownerWindow>) {

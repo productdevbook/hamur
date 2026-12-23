@@ -1247,14 +1247,6 @@ export function seoMetaToHead(input: SeoMetaInput): HeadInput {
   return head
 }
 
-/** The entry of a load file's `head` result; its `seo` becomes meta in the same entry, below the meta the result lists itself. */
-export function loadHeadInput(result: HeadInput & { seo?: SeoMetaInput }): HeadInput {
-  const { seo, ...input } = result
-  if (!seo) return input
-  const fromSeo = seoMetaToHead(seo)
-  return { ...fromSeo, ...input, ...(fromSeo.meta ? { meta: [...fromSeo.meta, ...(input.meta ?? [])] } : {}) }
-}
-
 /** What `useHeadSafe` takes; `sanitizeHead` still checks it, since the input it exists for is not typed. */
 export interface HeadSafeInput {
   title?: string

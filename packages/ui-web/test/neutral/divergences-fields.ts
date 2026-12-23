@@ -1,12 +1,13 @@
 /**
- * The divergences of DateField, DateTimeField, TimeField, MonthField and YearField (BN-706, the
- * date components: the fields lane), by the reasons of `divergences.ts`. A name is a fragment of
+ * The divergences of DateField, DateTimeField, TimeField, DurationField, MonthField and YearField
+ * (BN-706, the date components: the fields lane), by the reasons of `divergences.ts`. A name is a fragment of
  * the full test name.
  */
 
 /** The server side is the web column of `scripts/ui/ssr-html/ssr-html.ts` (`serverRendering`). */
 const serverRendering = [
   '<DateField /> > server rendering > renders the placeholders and the value on the server',
+  '<DurationField /> > server rendering > renders the value on the server and hydrates to the same segments',
   '<MonthField /> > server > hydrates with no mismatch and steps the month afterwards',
   '<MonthField /> > server > renders the segments and the hidden input with a value',
   '<YearField /> > server > hydrates with no mismatch and steps the year afterwards',
@@ -42,6 +43,9 @@ const noHiddenInput = [
   '<DateTimeField /> > accepts the HTML space separator as a value',
   '<DateTimeField /> > hides the seconds by default and drops them from the value',
   '<DateTimeField /> > renders a hidden datetime-local input and submits the canonical value',
+  '<DurationField /> > form > has a validity message for ',
+  '<DurationField /> > form > is missing while required and empty',
+  '<DurationField /> > form > renders a hidden text input without native bounds',
   '<MonthField /> > forms > fails valueMissing while required and empty',
   '<MonthField /> > markup > renders a hidden input type="month" with the name',
   '<MonthField /> > values > marks a value outside min and max invalid without blocking it',

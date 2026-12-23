@@ -1,0 +1,85 @@
+<hamur-tooltip-provider class="truncated-text-stack">
+  <label class="truncated-text-wide">
+    Box width
+    <select class="truncated-text-toggle">
+      <option value="box-narrow">Narrow</option>
+      <option value="box-wide">Wide</option>
+    </select>
+  </label>
+  <div>
+    <span class="truncated-text-caption">Cut at the end</span>
+    <div class="truncated-text-box">
+      <hamur-truncated-text>
+        <hamur-truncated-text-text class="truncated-text-line">Quarterly revenue report, northern region, final draft</hamur-truncated-text-text>
+        <hamur-truncated-text-portal>
+          <hamur-truncated-text-positioner side-offset="8">
+            <hamur-truncated-text-popup class="truncated-text-popup">
+              <hamur-truncated-text-arrow class="truncated-text-arrow"></hamur-truncated-text-arrow>
+              Quarterly revenue report, northern region, final draft
+            </hamur-truncated-text-popup>
+          </hamur-truncated-text-positioner>
+        </hamur-truncated-text-portal>
+      </hamur-truncated-text>
+    </div>
+  </div>
+  <div>
+    <span class="truncated-text-caption">Cut after two lines</span>
+    <div class="truncated-text-box">
+      <hamur-truncated-text lines="2">
+        <hamur-truncated-text-text class="truncated-text-line">The new checkout keeps the basket while you sign in, remembers the delivery address and shows the full price, taxes included, before the last step.</hamur-truncated-text-text>
+        <hamur-truncated-text-portal>
+          <hamur-truncated-text-positioner side-offset="8">
+            <hamur-truncated-text-popup class="truncated-text-popup">
+              <hamur-truncated-text-arrow class="truncated-text-arrow"></hamur-truncated-text-arrow>
+              The new checkout keeps the basket while you sign in, remembers the delivery address and shows the full price, taxes included, before the last step.
+            </hamur-truncated-text-popup>
+          </hamur-truncated-text-positioner>
+        </hamur-truncated-text-portal>
+      </hamur-truncated-text>
+    </div>
+  </div>
+  <div>
+    <span class="truncated-text-caption">Cut in the middle</span>
+    <div class="truncated-text-box">
+      <hamur-truncated-text truncate="middle">
+        <hamur-truncated-text-text class="truncated-text-line">storefront/packages/checkout/src/components/PaymentSummary.tsx</hamur-truncated-text-text>
+        <hamur-truncated-text-portal>
+          <hamur-truncated-text-positioner side-offset="8">
+            <hamur-truncated-text-popup class="truncated-text-popup">
+              <hamur-truncated-text-arrow class="truncated-text-arrow"></hamur-truncated-text-arrow>
+              storefront/packages/checkout/src/components/PaymentSummary.tsx
+            </hamur-truncated-text-popup>
+          </hamur-truncated-text-positioner>
+        </hamur-truncated-text-portal>
+      </hamur-truncated-text>
+    </div>
+  </div>
+  <div>
+    <span class="truncated-text-caption">Fits, stays whole</span>
+    <div class="truncated-text-box">
+      <hamur-truncated-text>
+        <hamur-truncated-text-text class="truncated-text-line">Notes.md</hamur-truncated-text-text>
+        <hamur-truncated-text-portal>
+          <hamur-truncated-text-positioner side-offset="8">
+            <hamur-truncated-text-popup class="truncated-text-popup">
+              <hamur-truncated-text-arrow class="truncated-text-arrow"></hamur-truncated-text-arrow>
+              Notes.md
+            </hamur-truncated-text-popup>
+          </hamur-truncated-text-positioner>
+        </hamur-truncated-text-portal>
+      </hamur-truncated-text>
+    </div>
+  </div>
+</hamur-tooltip-provider>
+
+<style>
+  hamur-tooltip-provider,
+  hamur-truncated-text-popup {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/tooltip'
+  import '@hamur/ui-web/truncated-text'
+</script>

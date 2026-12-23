@@ -1,0 +1,21 @@
+export * as SearchHighlight from './parts/index.parts'
+export type {
+  SearchHighlightRootProps,
+  SearchHighlightRootState,
+  SearchHighlightRootActions,
+  SearchHighlightRootQueryChangeEventDetails,
+  SearchHighlightRootIndexChangeEventDetails,
+  SearchHighlightRootCountChangeEventDetails,
+  SearchHighlightSearchProps,
+  SearchHighlightSearchState,
+  SearchHighlightContentProps,
+  SearchHighlightContentState,
+  SearchHighlightCountProps,
+  SearchHighlightCountState,
+  SearchHighlightPreviousProps,
+  SearchHighlightPreviousState,
+  SearchHighlightNextProps,
+  SearchHighlightNextState,
+  SearchHighlightLabels,
+  SearchHighlightSource,
+} from './types'

@@ -19,6 +19,9 @@ import { diagnostic } from "../shared/diagnostics/index.ts"
 import { searchNames, type KnownMeta, type ReadRecord, type ReadWait } from "../shared/page-reads.ts"
 import { appRules } from "../shared/route-rules.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { canonical } from "./build-cache.ts"
+import { decodeInlineMap } from "../shared/sourcemap.ts"
+import type { ChainStep } from "./transform-chain.ts"
 import type { HamurContext } from "./context.ts"
 import { pathFile } from "./door.ts"
 import { doorOf, doorTable, entriesHandlers, type DoorExport, type DoorTable } from "./functions.ts"
@@ -300,13 +303,13 @@ export function layoutReadsOf(hamur: HamurContext, chain: RouteRecord[]): boolea
 
 function queryNamesOf(hamur: HamurContext, scan: ReadsScan, route: RouteRecord): string[] {
   const chain = chainOf(hamur.routes, route) ?? [route]
-  const owners = [...(scan.any ? anyLayoutOf(hamur, scan, chain) : hamur.layouts), ...chain]
-  return [...new Set(owners.flatMap((owner) => [...searchNames(owner.reads), ...(owner.searchKeys ?? [])]))]
+  const owners = [...(scan.any ? anyLayoutOf(hamur, scan, chain) : []), ...chain]
+  return [...new Set(owners.flatMap((owner) => searchNames(owner.reads)))]
 }
 
 /**
  * The query keys an entry of a page that exports `entries` may list: the `searchParam()` names of its chain and of a layout it may
- * render in, with the `searchKeys` of their load files.
+ * render in.
  */
 export function entryQueryNames(hamur: HamurContext, route: RouteRecord): string[] {
   const scan = scans.get(hamur)
@@ -487,6 +490,24 @@ const withoutLines = ({ reads, entries }: FileReads) => [
   Object.entries(reads ?? {}).map(([name, { at: _, ...read }]) => [name, read]),
   entries && { ...entries, at: "" },
 ]
+
+/** Stamp the dev client module with the same declaration the route scan compares, independent of line numbers. */
+export function readsHotStep(hamur: HamurContext): ChainStep {
+  return {
+    name: "hamur:reads-hot",
+    files: /\.(?:[cm]?[jt]sx?|vue|svelte)$/,
+    sees: (file, namespace) => namespace === "file" && scans.get(hamur)?.files.has(file) === true,
+    code: /\breads\b/,
+    async transform(code, { path, source, inlineMap }) {
+      // A second save can overtake a component compiler. Use the source of this compilation.
+      const original = source ?? (inlineMap ? decodeInlineMap(inlineMap)?.sourcesContent?.[0] : undefined)
+      const reads = pageReadsOf(path, original ?? (await Bun.file(path).text()), shownOf(hamur, path))
+      if (!reads) return
+      const stamp = Bun.hash(canonical([path, withoutLines({ reads })])).toString(16)
+      return code + `\nif (import.meta.hot) import.meta.hot.data.__hamurReads = "hamur:reads:${stamp}";\n`
+    },
+  }
+}
 
 /** Dev: whether one of the saved `files` declares other reads or `entries` than the last scan found, or says something else a read waits for. */
 export async function pageReadsChanged(hamur: HamurContext, files: string[]): Promise<boolean> {

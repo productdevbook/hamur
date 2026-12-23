@@ -19,7 +19,6 @@ export {
   MediaPlayerVolume,
   MediaPlayerVolumeThumb,
 } from '@hamur/ui-vue/media-player'
-
 export const MediaPlayerSeekControl: typeof MediaPlayer.SeekControl = MediaPlayer.SeekControl
 export const MediaPlayerSeekIndicator: typeof MediaPlayer.SeekIndicator = MediaPlayer.SeekIndicator
 export const MediaPlayerSeekTrack: typeof MediaPlayer.SeekTrack = MediaPlayer.SeekTrack

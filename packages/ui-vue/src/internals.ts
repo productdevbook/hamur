@@ -479,6 +479,14 @@ export function useFieldContext(optional = true) {
   return context
 }
 
+/** The contexts of a part outside every Field, Form and Fieldset, for a component's own controls. */
+export function provideDefaultContexts() {
+  provide(FieldKey, defaultFieldContext())
+  provide(LabelableKey, defaultLabelableContext())
+  provide(FormKey, standaloneForm())
+  provide(FieldsetKey, undefined as never)
+}
+
 /** The Vue Field context over a Field instance: its `api.context`, followed. */
 export function provideFieldContext(instance: AnyInstance) {
   const api = instance.api as FieldApi

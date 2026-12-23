@@ -22,7 +22,7 @@ import { useAppKey } from "./crypto/app-key.ts"
 import { toBase64Url } from "./crypto/base64url.ts"
 import { aesKey, openText, sealText } from "./crypto/seal.ts"
 import { ask } from "./answer-mask.ts"
-import { eventInternals, useLogger, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, useLogger, type HamurEvent } from "./event.ts"
 import { keyedLock } from "./in-flight.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
@@ -311,7 +311,7 @@ function transport(event: HamurEvent, name: string, cookie: CookieOptions, heade
   return {
     aad: header === undefined ? name : `${name}\nheader:${header}`,
     read: (): string | undefined =>
-      header === undefined ? getChunkedCookie(event, name) : (requestHeaders(event.request).get(header) ?? undefined),
+      header === undefined ? getChunkedCookie(event, name) : (requestHeaders(inputOf(event)).get(header) ?? undefined),
     put: (value: string, maxAge: number | undefined): SessionHeader =>
       header === undefined
         ? ["set-cookie", serializeCookie(name, value, maxAge === undefined ? cookie : { ...cookie, maxAge })]

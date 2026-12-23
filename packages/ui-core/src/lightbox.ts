@@ -2,7 +2,15 @@ import type { ImageLoadingStatus } from './avatar'
 import { formatCarouselLabel } from './carousel'
 import { REASONS, createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
-import { DEFAULT_SWIPE_THRESHOLD } from './swipe'
+import {
+  PAN_ZOOM_KEY_STEP,
+  clampPanZoom,
+  getPanZoomDoubleTapZoom,
+  getPanZoomKeyAction,
+  getPanZoomSizes,
+} from './pan-zoom'
+import type { PanZoomKeyAction } from './pan-zoom'
+import { DEFAULT_SWIPE_THRESHOLD, SWIPE_FLICK_DISTANCE, SWIPE_FLICK_VELOCITY } from './swipe'
 
 /**
  * The pure decisions of Lightbox, a component upstream does not have
@@ -347,40 +355,17 @@ export function getLightboxDirection(
 // Zoom
 // ---------------------------------------------------------------------------------------------
 
-export function clampLightboxZoom(zoom: number, minZoom: number, maxZoom: number) {
-  const min = Math.max(Number.MIN_VALUE, Number.isFinite(minZoom) ? minZoom : 1)
-  const max = Math.max(min, Number.isFinite(maxZoom) ? maxZoom : min)
-  if (!Number.isFinite(zoom)) {
-    return min
-  }
-  return Math.min(max, Math.max(min, zoom))
-}
+export const clampLightboxZoom = clampPanZoom
 
 /** The zoom a double tap or double click goes to: the image's own pixels when larger, at least 2. */
-export function getLightboxDoubleTapZoom(naturalWidth: number, fittedWidth: number, maxZoom: number) {
-  const own = fittedWidth > 0 && naturalWidth > 0 ? naturalWidth / fittedWidth : 0
-  return Math.min(maxZoom, Math.max(2, own))
-}
+export const getLightboxDoubleTapZoom = getPanZoomDoubleTapZoom
 
 /**
  * The `sizes` of the current image: its fitted width times the zoom, in px, never below the
  * largest written for it, so a larger candidate loads on zoom and none is dropped. Without the
  * item's width and height, its `sizes` (or none).
  */
-export function getLightboxSizes(
-  item: Pick<LightboxItem, 'width' | 'height' | 'sizes'>,
-  viewport: { width: number; height: number },
-  zoom: number,
-  largest = 0,
-) {
-  const { width, height } = item
-  if (!(width! > 0) || !(height! > 0) || !(viewport.width > 0) || !(viewport.height > 0)) {
-    return { width: largest, sizes: largest > 0 ? `${largest}px` : item.sizes }
-  }
-  const fitted = Math.min(viewport.width, (viewport.height * width!) / height!)
-  const next = Math.max(largest, Math.ceil(fitted * Math.max(1, zoom)))
-  return { width: next, sizes: `${next}px` }
-}
+export const getLightboxSizes = getPanZoomSizes
 
 // ---------------------------------------------------------------------------------------------
 // The open and close animation
@@ -430,9 +415,7 @@ export function getLightboxOrigin(
 export type LightboxKeyAction =
   | { type: 'none' }
   | { type: 'navigate'; to: 'previous' | 'next' | 'first' | 'last' }
-  | { type: 'pan'; x: number; y: number }
-  | { type: 'pan-edge'; edge: 'left' | 'right' }
-  | { type: 'zoom'; to: 'in' | 'out' | 'fit' }
+  | PanZoomKeyAction
 
 export interface LightboxKeyInput {
   key: string
@@ -452,7 +435,7 @@ export interface LightboxKeyInput {
 
 const NONE: LightboxKeyAction = { type: 'none' }
 /** A pan step by a key, as a fraction of the Viewport. */
-export const LIGHTBOX_PAN_STEP = 0.1
+export const LIGHTBOX_PAN_STEP = PAN_ZOOM_KEY_STEP
 
 /**
  * What a key does on the Popup (6.6): at fit the arrows of the orientation and Home and End change
@@ -464,35 +447,12 @@ export function getLightboxKeyAction(input: LightboxKeyInput): LightboxKeyAction
     return NONE
   }
   const { key, zoomed, orientation, rtl } = input
-  switch (key) {
-    case '+':
-    case '=':
-      return { type: 'zoom', to: 'in' }
-    case '-':
-    case '_':
-      return zoomed ? { type: 'zoom', to: 'out' } : NONE
-    case '0':
-      return zoomed ? { type: 'zoom', to: 'fit' } : NONE
-    default:
-      break
+  const action = getPanZoomKeyAction(input)
+  if (action) {
+    return zoomed || (action.type === 'zoom' && action.to === 'in') ? action : NONE
   }
   if (zoomed) {
-    switch (key) {
-      case 'ArrowLeft':
-        return { type: 'pan', x: LIGHTBOX_PAN_STEP, y: 0 }
-      case 'ArrowRight':
-        return { type: 'pan', x: -LIGHTBOX_PAN_STEP, y: 0 }
-      case 'ArrowUp':
-        return { type: 'pan', x: 0, y: LIGHTBOX_PAN_STEP }
-      case 'ArrowDown':
-        return { type: 'pan', x: 0, y: -LIGHTBOX_PAN_STEP }
-      case 'Home':
-        return { type: 'pan-edge', edge: 'left' }
-      case 'End':
-        return { type: 'pan-edge', edge: 'right' }
-      default:
-        return NONE
-    }
+    return NONE
   }
   const horizontal = orientation === 'horizontal'
   const back = horizontal ? (rtl ? 'ArrowRight' : 'ArrowLeft') : 'ArrowUp'
@@ -516,7 +476,7 @@ export function getLightboxKeyAction(input: LightboxKeyInput): LightboxKeyAction
 // ---------------------------------------------------------------------------------------------
 
 /** The release velocity, in px/ms, that changes the item or closes whatever the distance. */
-export const LIGHTBOX_SWIPE_VELOCITY = 0.5
+export const LIGHTBOX_SWIPE_VELOCITY = SWIPE_FLICK_VELOCITY
 
 /**
  * Where a swipe along the axis ends: `1` the next item, `-1` the previous, `0` back. `delta` is
@@ -525,10 +485,13 @@ export const LIGHTBOX_SWIPE_VELOCITY = 0.5
  */
 export function getLightboxSwipeRelease(delta: number, velocity: number) {
   const fast = Math.abs(velocity) >= LIGHTBOX_SWIPE_VELOCITY
-  if (fast && Math.sign(velocity) === Math.sign(delta) && Math.abs(delta) >= 10) {
+  if (fast && Math.sign(velocity) === Math.sign(delta) && Math.abs(delta) >= SWIPE_FLICK_DISTANCE) {
     return delta < 0 ? 1 : -1
   }
-  if (Math.abs(delta) >= DEFAULT_SWIPE_THRESHOLD && !(fast && Math.sign(velocity) !== Math.sign(delta))) {
+  if (
+    Math.abs(delta) >= DEFAULT_SWIPE_THRESHOLD &&
+    !(fast && Math.sign(velocity) !== Math.sign(delta))
+  ) {
     return delta < 0 ? 1 : -1
   }
   return 0

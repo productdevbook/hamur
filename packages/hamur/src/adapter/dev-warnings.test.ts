@@ -33,13 +33,13 @@ test("slowMs false sets no timer, a number warns through the console after that 
   ;(globalThis as Record<string, unknown>).location = { pathname: "/here" }
   try {
     installDevWarnings(fake(), false)
-    await watchSlow("loader", "a", "/a", () => Bun.sleep(40))
+    await watchSlow("middleware", "a", "/a", () => Bun.sleep(40))
     expect(warn).not.toHaveBeenCalled()
     installDevWarnings(fake(), 10)
-    await watchSlow("loader", "a", "/a", () => Bun.sleep(40))
+    await watchSlow("middleware", "a", "/a", () => Bun.sleep(40))
     await watchSlow("async data", "k", undefined, () => Bun.sleep(40))
     expect(warn.mock.calls).toEqual([
-      ["[hamur] " + diagnostic("HAMUR_W1239", "loader of a is still running after 0.01 s (/a)")],
+      ["[hamur] " + diagnostic("HAMUR_W1239", "middleware a is still running after 0.01 s (/a)")],
       ["[hamur] " + diagnostic("HAMUR_W1239", "async data k is still running after 0.01 s (/here)")],
     ])
   } finally {
@@ -53,13 +53,13 @@ test("a blocked navigation warns in the console and the notice only past 200 ms"
   try {
     const notices: string[] = []
     installDevWarnings(fake(), false, (text) => void notices.push(text))
-    noteBlocked({ path: "/slow", ms: 150, file: "app/pages/slow.load.ts" })
+    noteBlocked({ path: "/slow", ms: 150, file: "app/pages/slow.tsx" })
     expect(warn).not.toHaveBeenCalled()
-    noteBlocked({ path: "/slow", ms: 300.2, file: "app/pages/slow.load.ts" })
+    noteBlocked({ path: "/slow", ms: 300.2, file: "app/pages/slow.tsx" })
     expect(warn.mock.calls).toEqual([
-      ["[hamur] " + diagnostic("HAMUR_W1240", "/slow blocked 300 ms on app/pages/slow.load.ts")],
+      ["[hamur] " + diagnostic("HAMUR_W1240", "/slow blocked 300 ms on app/pages/slow.tsx")],
     ])
-    expect(notices).toEqual(["[hamur] /slow blocked 300 ms on app/pages/slow.load.ts"])
+    expect(notices).toEqual(["[hamur] /slow blocked 300 ms on app/pages/slow.tsx"])
   } finally {
     warn.mockRestore()
   }

@@ -150,8 +150,6 @@ import type {
 } from "hamur/adapter"
 import type { HandlerForm, HamurLinkProps } from "hamur/app"
 import type {
-  RouteLoaderData,
-  UseDataArgs,
   AsyncDataHandler,
   ErrorBoundaryFallbackProps,
   FetchRequest,
@@ -195,7 +193,6 @@ import {
   LinkHrefContext,
   SubmittedContext,
   NavigationContext,
-  DataContext,
   EntryContext,
   LevelsContext,
   ErrorContext,
@@ -248,7 +245,7 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-import { dataOfLevel, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, matchesOf } from "hamur/adapter"
 import {
   equalSearch,
   isOnline,
@@ -261,8 +258,8 @@ import {
 import type { SetSearch } from "hamur/adapter"
 import { APP_UPDATE_OFF, createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
-import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
-export type { MatchedRoute, RouteDataName, RouteDataOf } from "hamur/adapter"
+import type { MatchedRoute, RouteError, RouteFor, RouteName } from "hamur/adapter"
+export type { MatchedRoute } from "hamur/adapter"
 export type { DataOf, NavigateToOptions, PickFrom, Read, ReadContext, ReadInput, ReadSource, Reads } from "hamur/app"
 export type { Blocker, BlockerArgs, SnapshotOptions, UseBlockerOptions } from "hamur/adapter"
 export type {
@@ -761,17 +758,7 @@ export function useRouter(): RouterApi {
   return router
 }
 
-export function useData<R extends Reads>(reads: R): DataOf<R>
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T>
-export function useData(...args: unknown[]): unknown {
-  if (args.length > 0) return useLevelData(args[0] as Reads)
-  const data = useContext(DataContext)
-  const key = useContext(EntryContext)
-  if (key === null) requireApp("useData", HAMUR_E4401)
-  return data[key] ?? null
-}
-
-function useLevelData(reads: Reads): unknown {
+export function useData<R extends Reads>(reads: R): DataOf<R> {
   const levels = useContext(LevelsContext)
   const id = useContext(EntryContext)
   const route = useContext(RouteContext)
@@ -780,19 +767,11 @@ function useLevelData(reads: Reads): unknown {
   return useMemo(() => dataOfLevel("useData", reads, { tree, id, reads: held, route }), [reads, tree, id, held, route])
 }
 
-export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
-  const route = useContext(RouteContext)
-  const data = useContext(DataContext)
-  if (!route) requireApp("useRouteData", HAMUR_E4401)
-  return routeDataOf(route, data, name) as RouteDataOf<N>
-}
-
 export function useMatches(): MatchedRoute[] {
   const route = useContext(RouteContext)
-  const data = useContext(DataContext)
   const reads = useContext(LevelsContext)?.reads
   if (!route) requireApp("useMatches", HAMUR_E4401)
-  return useMemo(() => matchesOf(route, data, reads), [route, data, reads])
+  return useMemo(() => matchesOf(route, reads), [route, reads])
 }
 
 const isDev = (import.meta as { dev?: boolean }).dev === true

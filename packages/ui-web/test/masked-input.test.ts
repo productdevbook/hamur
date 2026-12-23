@@ -43,6 +43,17 @@ describe('MaskedInput form association', () => {
     expect(submitted(form)).toEqual([['phone', '5551234567']])
   })
 
+  it('keeps what the browser filled in before the elements upgraded', async () => {
+    const template = document.createElement('template')
+    template.innerHTML =
+      '<form><hamur-masked-input name="phone" mask="(999) 999-9999" value="555"><hamur-masked-input-control><input id="phone" value="(555"></hamur-masked-input-control></hamur-masked-input></form>'
+    input(template.content).value = '6172535702'
+    document.body.append(template.content)
+    await tick()
+    expect(input(document).value).toBe('(617) 253-5702')
+    expect(submitted(document.querySelector('form')!)).toEqual([['phone', '6172535702']])
+  })
+
   it('is invalid while required and empty, valid once filled', async () => {
     const container = mount()
     await tick()

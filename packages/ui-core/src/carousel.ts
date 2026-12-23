@@ -1,6 +1,8 @@
 import { REASONS, createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
 import { formatPaginationLabel } from './pagination'
+import { getRotationStatus, reduceRotation } from './rotation'
+import type { RotationStatus } from './rotation'
 import { SCROLL_EDGE_TOLERANCE_PX, getMaxScrollOffset, normalizeScrollOffset } from './scroll-edges'
 
 /**
@@ -727,25 +729,10 @@ export function getInitialCarouselRotationState(playing: boolean): CarouselRotat
   return { playing, hovered: false, hidden: false, dragging: false, userStarted: false }
 }
 
-function setPlaying(
-  state: CarouselRotationState,
-  playing: boolean,
-  reason: CarouselPlayingChangeReason,
-  userStarted = false,
-): CarouselRotationResult {
-  if (state.playing === playing) {
-    return { state, change: null }
-  }
-  return { state: { ...state, playing, userStarted }, change: { playing, reason } }
-}
-
 /**
- * The rotation rules. Holds (hover, a hidden page, a drag) freeze the timer without changing
- * `playing`; keyboard focus entering the Root stops rotation (`focus-in`) unless AutoplayControl
- * started it; any user navigation stops it with its own reason; AutoplayControl toggles it
- * (`autoplay-press`); reduced motion stops it at start (`initial`); reaching the end without
- * `loop` stops it (`autoplay`); `play` and `stop` are `actionsRef`'s (`imperative-action`); `sync`
- * takes a controlled `playing`.
+ * The rotation rules (`reduceRotation`) with Carousel's holds: hover, a hidden page and a drag
+ * freeze the timer without changing `playing`; any user navigation stops it with its own reason;
+ * reaching the end without `loop` stops it (`autoplay`).
  */
 export function reduceCarouselRotation(
   state: CarouselRotationState,
@@ -753,51 +740,28 @@ export function reduceCarouselRotation(
 ): CarouselRotationResult {
   switch (event.type) {
     case 'hover-start':
-      return { state: { ...state, hovered: true }, change: null }
     case 'hover-end':
-      return { state: { ...state, hovered: false }, change: null }
+      return hold(state, 'hovered', event.type === 'hover-start')
     case 'page-hidden':
-      return { state: { ...state, hidden: true }, change: null }
     case 'page-visible':
-      return { state: { ...state, hidden: false }, change: null }
+      return hold(state, 'hidden', event.type === 'page-hidden')
     case 'drag-start':
-      return { state: { ...state, dragging: true }, change: null }
     case 'drag-end':
-      return { state: { ...state, dragging: false }, change: null }
-    case 'focus-visible-in':
-      return state.userStarted ? { state, change: null } : setPlaying(state, false, REASONS.focusIn)
-    case 'control-press':
-      return setPlaying(state, !state.playing, REASONS.autoplayPress, !state.playing)
-    case 'reduced-motion':
-      return setPlaying(state, false, REASONS.initial)
+      return hold(state, 'dragging', event.type === 'drag-start')
     case 'reached-end':
-      return setPlaying(state, false, REASONS.autoplay)
-    case 'user-navigation':
-      return setPlaying(state, false, event.reason)
-    case 'play':
-      return setPlaying(state, true, REASONS.imperativeAction)
-    case 'stop':
-      return setPlaying(state, false, REASONS.imperativeAction)
-    case 'sync':
-      return state.playing === event.playing
-        ? { state, change: null }
-        : {
-            state: { ...state, playing: event.playing, userStarted: false },
-            change: null,
-          }
+      return reduceRotation(state, { type: 'autoplay-stop' })
     default:
-      return { state, change: null }
+      return reduceRotation(state, event)
   }
 }
 
-export interface CarouselRotationStatus {
-  /** Whether the interval timer runs. */
-  rotating: boolean
-  /** Rotation is on but held (`data-paused`). */
-  paused: boolean
-  /** The Viewport's `aria-live`: `off` while the timer runs, `polite` otherwise. */
-  ariaLive: 'off' | 'polite'
-}
+const hold = (
+  state: CarouselRotationState,
+  name: 'hovered' | 'hidden' | 'dragging',
+  held: boolean,
+): CarouselRotationResult => reduceRotation(state, { type: 'hold', hold: name, held })
+
+export type CarouselRotationStatus = RotationStatus
 
 /**
  * Whether the timer runs: `autoplay` on, `playing`, and no hold; hover does not hold rotation that
@@ -807,10 +771,10 @@ export function getCarouselRotationStatus(
   state: CarouselRotationState,
   autoplay: boolean,
 ): CarouselRotationStatus {
-  const on = autoplay && state.playing
-  const held = state.hidden || state.dragging || (state.hovered && !state.userStarted)
-  const rotating = on && !held
-  return { rotating, paused: on && held, ariaLive: rotating ? 'off' : 'polite' }
+  return getRotationStatus(
+    autoplay && state.playing,
+    state.hidden || state.dragging || (state.hovered && !state.userStarted),
+  )
 }
 
 // ---------------------------------------------------------------------------------------------

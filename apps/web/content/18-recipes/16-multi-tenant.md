@@ -12,7 +12,7 @@ Goal: one build answers several domains, each with its own content, canonical UR
 
 List it in `server/index.ts` as `export default defineServer({ middleware: [tenant] })`. `/` of `acme.test` renders `tenants/[tenant]/index`, and `/about` renders `tenants/[tenant]/about`, both with `params.tenant` set to `acme.test`. A request for `/tenants/acme.test` from outside is rewritten again to `/tenants/acme.test/tenants/acme.test` and answers 404, so a visitor cannot ask for another tenant's tree.
 
-3. Read the tenant in the page. `useSiteConfig()` of the adapter returns the site of the request's host, so a page shows its tenant's name and canonical URL without knowing the list; the canonical link, `og:url`, the sitemap and the robots file of the SEO module follow it too. A page that needs more than that, such as its tenant's theme or data, reads `params.tenant` in its `load`:
+3. Read the tenant in the page. `useSiteConfig()` of the adapter returns the site of the request's host, so a page shows its tenant's name and canonical URL without knowing the list; the canonical link, `og:url`, the sitemap and the robots file of the SEO module follow it too. A page that needs more than that, such as its tenant's theme or data, passes `param("tenant")` to the handler it [reads](/data).
 
 @include samples/recipes/react/TenantPage.tsx
 

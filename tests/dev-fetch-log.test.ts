@@ -44,15 +44,21 @@ async function until<T>(
   throw new Error(`Timed out waiting for ${what}; last value ${JSON.stringify(last)}\n${output()}`)
 }
 
-const PAGE = `export default (): string => "<main><h1>Twice</h1></main>";\n`
+const PAGE = `import { loadTwice } from "#server";
+import { read } from "hamur/app";
+export const reads = { twice: read(loadTwice) };
+export default (): string => "<main><h1>Twice</h1></main>";
+`
 
-const loader = (
-  url: string,
-) => `export const load = async ({ fetch }: { fetch: (url: string) => Promise<unknown> }) => {
-  await fetch(${JSON.stringify(url)});
-  await fetch(${JSON.stringify(url)});
-  return {};
-};
+const loadTwice = (url: string) => `import { $fetch, defineHandler } from "hamur/server";
+export const loadTwice = defineHandler({
+  method: "GET",
+  async handler() {
+    await $fetch(${JSON.stringify(url)});
+    await $fetch(${JSON.stringify(url)});
+    return {};
+  },
+});
 `
 
 async function start(options: {
@@ -65,7 +71,8 @@ async function start(options: {
   roots.push(root)
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
   await writeFile(join(root, "app/pages/twice.ts"), PAGE)
-  await writeFile(join(root, "app/pages/twice.load.ts"), loader(options.url ?? "/api/hello"))
+  await writeFile(join(root, "server/pages/twice.ts"), loadTwice(options.url ?? "/api/hello"))
+  await appendFile(join(root, "server/index.ts"), `export { loadTwice } from "./pages/twice.ts";\n`)
   if (options.handler) {
     await writeFile(join(root, "server/api/fn.ts"), options.handler)
     await appendFile(join(root, "server/index.ts"), `export { apiFn } from "./api/fn.ts";\n`)
@@ -107,7 +114,7 @@ const get = (base: string, path: string) =>
 
 const lines = (output: string) => output.split("\n").map((line) => line.replace(/\x1b\[[0-9;]*m/g, ""))
 
-test("a loader that fetches /api/hello twice prints one request line and two indented fetch lines under it", async () => {
+test("a read that fetches /api/hello twice prints one request line and two indented fetch lines under it", async () => {
   const { base, output } = await start({})
   await get(base, "/twice")
   const printed = await until(

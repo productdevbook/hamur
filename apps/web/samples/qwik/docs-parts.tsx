@@ -1,5 +1,8 @@
 import { component$ } from "@qwik.dev/core"
-import { Await, ClientOnly, DevOnly, Time, useData, useDeferred, useHydrated, useId } from "@hamur/adapter-qwik"
+import { Await, ClientOnly, DevOnly, Time, read, useData, useDeferred, useHydrated, useId } from "@hamur/adapter-qwik"
+import { getReviews } from "#server"
+
+export const reads = { reviews: read(getReviews, { id: "lamp" }, { lazy: true }) }
 
 const Reviews = component$((props: { reviews: Promise<string[]> }) => {
   const reviews = useDeferred(props.reviews)
@@ -7,13 +10,13 @@ const Reviews = component$((props: { reviews: Promise<string[]> }) => {
 })
 
 export default component$(() => {
-  const data = useData<{ reviews: Promise<string[]> }>()
+  const data = useData(reads)
   const hydrated = useHydrated()
   const id = useId()
   return (
     <main id={id}>
-      <Await value={data.value?.reviews} fallback={<p>Loading reviews</p>}>
-        <Reviews reviews={data.value!.reviews} />
+      <Await value={data.value.reviews} fallback={<p>Loading reviews</p>}>
+        <Reviews reviews={data.value.reviews} />
       </Await>
       <ClientOnly fallback={<p>Loading the map</p>}>
         <p>The map</p>

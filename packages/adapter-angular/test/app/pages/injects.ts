@@ -13,14 +13,17 @@ import {
   injectResponseHeader,
   injectRuntimeConfig,
   injectState,
+  read,
   setResponseStatus,
 } from "../../../src/index.ts"
 
 const later = <T>(value: T, ms: number) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
 
+export const reads = { n: read(() => 0) }
+
 @Component({
   template: `<main>
-    <p>Loader: {{ loader().n }}</p>
+    <p>Data: {{ data().n }}</p>
     <p>Async: {{ async.status() }} {{ async.value() }} {{ async.isLoading() }}</p>
     <p>Lazy: {{ lazy.status() }} {{ lazy.value() }}</p>
     <p>Client: {{ client.status() }} {{ client.hasValue() }}</p>
@@ -35,7 +38,7 @@ const later = <T>(value: T, ms: number) => new Promise<T>((resolve) => setTimeou
   </main>`,
 })
 export default class Injects {
-  readonly loader = injectData<{ n: number }>()
+  readonly data = injectData(reads)
   readonly async = injectAsyncData("injects:async", () => later("async-value", 20))
   readonly lazy = injectLazyAsyncData("injects:lazy", () => later("lazy-value", 20))
   readonly client = injectAsyncData("injects:client", () => later("never", 20), { server: false })

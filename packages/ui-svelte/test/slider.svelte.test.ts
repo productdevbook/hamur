@@ -246,3 +246,18 @@ describe('Svelte Slider', () => {
     })
   })
 })
+
+describe('Slider.Root CSS variables', () => {
+  it('carries the range beside an author style and follows the keyboard', async () => {
+    const { get, thumb } = await render({ defaultValue: [20, 60], thumbs: 2, style: 'color: red' })
+    const range = () => [
+      get('root').style.getPropertyValue('--slider-range-start'),
+      get('root').style.getPropertyValue('--slider-range-end'),
+      get('root').style.color,
+    ]
+    expect(range()).toEqual(['20%', '60%', 'red'])
+    key(thumb(1), 'End')
+    await flush()
+    expect(range()).toEqual(['20%', '100%', 'red'])
+  })
+})
