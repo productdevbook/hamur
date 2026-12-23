@@ -188,7 +188,7 @@ test("adding and removing a server middleware applies without a restart", async 
 test("editing a loader re-runs it and tells the browser to refresh the page data", async () => {
   const refresh = join(root, ".hamur/dev/virtual/__data-refresh.ts")
   const before = await readFile(refresh, "utf8")
-  expect(before).toMatch(/\/\/ refresh \d+/)
+  expect(before).toMatch(/import\.meta\.hot\.data\.refresh = \d+/)
   const html = async () => (await fetch(base, { headers: { accept: "text/html" } })).text()
   expect(await html()).toContain("Loader: loader-1")
   await writeFile(
