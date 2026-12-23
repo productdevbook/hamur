@@ -10,14 +10,8 @@ import {
 import { noteCall, notePrincipal } from "./authz.ts"
 import { dropCachedData } from "./data.ts"
 import { isOnline, markNetworkError } from "./online.ts"
+import { fetchBase } from "./page-base.ts"
 import { serverSide } from "./server-side.ts"
-
-declare global {
-  interface ImportMeta {
-    /** Set by the build's `define`; `undefined` where no build ran, which reads as the client. */
-    readonly server?: boolean
-  }
-}
 
 /** The options of `hamur/app`'s `createFetch`; the server's `local`, `event`, `cookies`, `hooks` and `binding` are `hamur/server`'s. */
 export interface AppFetchOptions {
@@ -26,13 +20,6 @@ export interface AppFetchOptions {
 }
 
 const loadStream = () => loadChunk(() => import("../shared/fetch-stream.ts"))
-
-let clientBase: string | undefined
-
-/** Called by the client entry with `app.baseURL`, which the browser `$fetch` puts before URLs starting with `/`. */
-export function setFetchBaseURL(baseURL: string): void {
-  clientBase = baseURL
-}
 
 /** `base`, with a call whose method is not GET dropping the client's kept read values when it is sent and when it ends. */
 export function droppingCache(base: $Fetch): $Fetch {
@@ -101,7 +88,7 @@ export function createFetch(options?: AppFetchOptions): $Fetch {
 /** `$fetch` without the cache drop, for calls known not to change server data (a GraphQL query sent with POST). */
 export const readingFetch: $Fetch = import.meta.server
   ? boundOnCall(() => serverSide("hamur/app $fetch").$fetch)
-  : /* @__PURE__ */ markingNetwork(/* @__PURE__ */ createFetchLoop({ baseURL: () => clientBase }))
+  : /* @__PURE__ */ markingNetwork(/* @__PURE__ */ createFetchLoop({ baseURL: () => fetchBase }))
 
 /** In process on the server; a plain `fetch` client in the browser. Both put `app.baseURL` before a URL starting with `/`. */
 export const $fetch: $Fetch = import.meta.server ? readingFetch : /* @__PURE__ */ droppingCache(readingFetch)

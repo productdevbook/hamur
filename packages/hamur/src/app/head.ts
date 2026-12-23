@@ -7,6 +7,7 @@ import {
   type TrustedScriptURL,
 } from "./trusted.ts"
 import { logClient } from "./client-log.ts"
+import { providePart } from "./parts.ts"
 import type { SiteConfig } from "../shared/site.ts"
 import {
   escapeHtml,
@@ -1103,6 +1104,8 @@ export function createHead({
   })
   return head
 }
+
+providePart("head", { create: createHead, scripts: takePageScripts })
 
 /**
  * `head` for a hydrating app. An `apply()` asked before `release()` runs once at `release()`, as the server's tags

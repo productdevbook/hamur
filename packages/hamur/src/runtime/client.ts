@@ -65,7 +65,7 @@ import {
 import { callAppError, listenForWindowErrors, logShownError, reportClientError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
 import { trustedTypesWarning } from "../app/trusted.ts"
-import { setFetchBaseURL } from "../app/fetch.ts"
+import { setFetchBaseURL, setRouteBase } from "../app/page-base.ts"
 import { setSocketRoutes } from "../app/websocket.ts"
 import { setSyncedRoute } from "../app/synced-state.ts"
 import { createHref, withBase } from "../app/location.ts"
@@ -114,7 +114,6 @@ import {
   startTarget,
 } from "../app/redirect.ts"
 import { isHashHistory, setHistoryBase, type History } from "../app/history.ts"
-import { setRouteBase } from "../app/route-paths.ts"
 import type { RouterOptions } from "../app/router-options.ts"
 import {
   boundaryCatch,

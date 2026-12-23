@@ -3,6 +3,7 @@ import { functionInputHash } from "../shared/function-hash.ts"
 import { isNetworkError, offlineRetryOf } from "./online.ts"
 import { logClient } from "./client-log.ts"
 import { watchSlow } from "./dev-warn.ts"
+import { providePart } from "./parts.ts"
 import { asPageCall, isRedirect, type HamurRedirect } from "./redirect.ts"
 import { isLiveQuery, type LiveQuery } from "./live-query.ts"
 import type { ClientRuntimeConfig } from "./app.ts"
@@ -791,6 +792,8 @@ export function createAsyncData({
   }
   return store
 }
+
+providePart("asyncData", createAsyncData)
 
 /** `$fn:<handler id>:<functionInputHash(input)>`. */
 export function asyncDataKey(fn: Pick<HandlerReference, "id">, input?: unknown): string {

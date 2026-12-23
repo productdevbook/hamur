@@ -15,7 +15,7 @@ import type {
 import { createError, isHamurError, withBase } from "hamur/app"
 import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
 import { stringify } from "../../hamur/src/shared/serialize.ts"
-import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/island-target.ts"
 import { createFetch } from "hamur/server"
 import { createAppContext as makeApp, createState as makeState } from "hamur/adapter"
 import {

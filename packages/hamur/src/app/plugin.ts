@@ -1,4 +1,5 @@
 import type { AppContext, AppContextBase } from "./app.ts"
+import { ran, type RanPlugin } from "./plugins-ran.ts"
 import type { AppHooks } from "./hooks.ts"
 import { watchSlow } from "./dev-warn.ts"
 import type { HamurPluginNames } from "./registry.ts"
@@ -9,6 +10,8 @@ import { HAMUR_E3050 } from "../shared/diagnostics/client/HAMUR_E3050.ts"
 import { HAMUR_E3051 } from "../shared/diagnostics/client/HAMUR_E3051.ts"
 import { HAMUR_E3052 } from "../shared/diagnostics/client/HAMUR_E3052.ts"
 import { HAMUR_E3053 } from "../shared/diagnostics/client/HAMUR_E3053.ts"
+
+export { pluginsRan, type RanPlugin } from "./plugins-ran.ts"
 
 /** What a plugin may provide: any key the app context does not already have. */
 export type AppProvides = Record<string, unknown> & { [K in keyof AppContextBase]?: never }
@@ -143,20 +146,6 @@ function cycle(remaining: Entry[], byName: Map<string, Entry[]>): string[] {
     entry = entry.dependsOn.flatMap((name) => byName.get(name)!).find((dependency) => left.has(dependency))!
   }
   return [...path.slice(path.indexOf(entry)), entry].map(({ name }) => name)
-}
-
-/** A plugin that ran on an app: its name, as `dependsOn` names it, its record's `file` and the names it depends on. */
-export interface RanPlugin {
-  name: string
-  file?: string
-  dependsOn: readonly string[]
-}
-
-const ran = new WeakMap<AppContext, RanPlugin[]>()
-
-/** The plugins `runAppPlugins` ran on `app`, in the order they ran. */
-export function pluginsRan(app: AppContext): readonly RanPlugin[] {
-  return ran.get(app) ?? []
 }
 
 /** The name `dependsOn` names a plugin by: its `name` when its object form has one, else its record's. */

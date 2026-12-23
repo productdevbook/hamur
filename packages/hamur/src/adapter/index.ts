@@ -180,7 +180,8 @@ export type { CreateHeadOptions } from "../app/head.ts"
 export { createState, stateArguments } from "../app/state.ts"
 export { isPreviewMode, previewDraft } from "../app/preview.ts"
 export type { DraftPage } from "../app/preview.ts"
-export { reportClientError, reportIslandError } from "../app/client-error.ts"
+export { reportClientError } from "../app/client-error.ts"
+export { reportIslandError } from "../app/island-error.ts"
 export type { IslandPhase } from "../app/island-run.ts"
 export { prefetchAttribute } from "../app/prefetch.ts"
 export { viewTransitionAttribute } from "../app/view-transition-option.ts"
@@ -233,8 +234,10 @@ export type {
   UseLinkOptions,
 } from "../app/link.ts"
 export { isQueryLocation, locationHref, pathTarget } from "../app/location.ts"
+export { islandHref } from "../app/path-href.ts"
+export { wholeApp } from "../app/whole-app.ts"
 export type { CheckedTarget } from "../app/location.ts"
-export { createRouterApi } from "../app/router-api.ts"
+export { createRouterApi, routerFrom } from "../app/router-api.ts"
 export { navigationBlocker, navigationHook, routeGuard } from "../app/navigation.ts"
 export type {
   AfterNavigateHook,

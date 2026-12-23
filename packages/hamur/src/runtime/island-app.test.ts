@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { routeStateOf } from "../adapter/route-state.ts"
 import { clearError, createError, setErrorStore, showError } from "../app/error.ts"
-import { setIslandTarget } from "../app/redirect.ts"
+import { setIslandTarget } from "../app/island-target.ts"
 import { stringify } from "../shared/serialize.ts"
 import { islandContext, swappedIslandContext } from "./island-app.ts"
 
