@@ -306,6 +306,23 @@ test("prefetch returns redirect and error results of a read, never rejects, and 
   expect(runs["s-a"]).toBe(redirected! + 1)
 })
 
+test("a prefetch cancelled by a superseded navigation to the same page resolves skipped", async () => {
+  let release: () => void = () => {}
+  const { runs, updates, navigator } = readSetup({
+    read: { "s-a": () => new Promise((resolve) => (release = () => resolve({ late: true }))) },
+  })
+  const prefetched = navigator.prefetch("/s/a")
+  await settle()
+  const first = navigator.navigate("/s/a").catch(() => {})
+  await settle()
+  await navigator.navigate("/login")
+  release()
+  expect(await prefetched).toEqual({ type: "skipped" })
+  await first
+  expect(runs).toEqual({ s: 1, "s-a": 1 })
+  expect(updates.map((update) => update.route)).toEqual(["login"])
+})
+
 test("a route location that names no page or lacks a param resolves skipped", async () => {
   const { runs, navigator } = readSetup()
   expect(await navigator.prefetch({ name: "nope" } as never)).toEqual({ type: "skipped" })
