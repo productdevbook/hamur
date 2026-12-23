@@ -38,7 +38,7 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
-const SPECIFIER = /^#hamur-chunk\/(entry|graph|[0-9a-f]{8})$/
+const SPECIFIER = /^#hamur-chunk\/(entry|graph|[0-9a-f]{12})$/
 
 const PAGES = {
   "app/utils/shared.ts": `export function shout(text: string): string { return text.toUpperCase() + "!".repeat(text.length % 3 + 1); }\nexport const greeting = (name: string) => shout("hello " + name);\n`,
@@ -714,6 +714,21 @@ describe("stableChunks", () => {
     })
     const urls = Object.values(hamur.chunkURLs!)
     expect(new Set(urls).size).toBe(urls.length)
+  }, 60_000)
+
+  test("two pages whose paths have SHA-256 hashes that start with the same 8 digits get a chunk each", async () => {
+    const paths = ["app/pages/p75258.ts", "app/pages/p95088.ts"]
+    const hashes = paths.map((path) => new Bun.CryptoHasher("sha256").update(path).digest("hex"))
+    expect(hashes[0]!.slice(0, 8)).toBe(hashes[1]!.slice(0, 8))
+    const { hamur, manifest } = await build(
+      Object.fromEntries(paths.map((path) => [path, `export default () => "${path}";`])),
+    )
+    const urls = paths.map((path, at) => {
+      const url = hamur.chunkURLs![`#hamur-chunk/${hashes[at]!.slice(0, 12)}`]
+      expect(url, path).toBe(manifest.routes[path.slice("app/pages/".length, -".ts".length)]!.js.at(-1)!)
+      return url
+    })
+    expect(new Set(urls).size).toBe(2)
   }, 60_000)
 
   test("two modules the entry imports and import() loads too each get a chunk that re-exports them, under keys of their own", async () => {
