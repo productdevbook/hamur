@@ -1,6 +1,14 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, expect, spyOn, test } from "bun:test"
-import { defineCachedFunction, expireTags, revalidateTag, sha256 } from "./cache.ts"
+import { runHandler } from "./handler.ts"
+import {
+  applyCacheInvalidation,
+  cachedHandler,
+  defineCachedFunction,
+  expireTags,
+  revalidateTag,
+  sha256,
+} from "./cache.ts"
 import { createEvent } from "./event.ts"
 import { MAX_MESSAGE, MAX_PAYLOAD, pubsubUrl, shownUrl, startPubsub, type Pubsub, type PubsubClient } from "./pubsub.ts"
 import { presence, presenceMembers } from "./presence.ts"
@@ -784,4 +792,124 @@ test("promoting a memory entry back into a shared tier leaves its local generati
   await shared.clear()
   expect(await cached()).toBe(1)
   expect(await shared.getItem(key!)).toEqual(raw)
+})
+
+test("a peer expires a stored custom key once across definitions, mounts and collection", async () => {
+  mountStorage("cache", memoryDriver())
+  const local = memoryDriver()
+  const write = spyOn(local, "setItem")
+  const list = spyOn(local, "getKeys")
+  mountStorage("registry", local)
+  mountStorage("registry-other", memoryDriver())
+  mountStorage("registry-shared", namedDriver("redis", memoryDriver()))
+  let value = 1
+  const make = (base: string) =>
+    defineCachedFunction(
+      async function registry(_key: string) {
+        return value
+      },
+      {
+        base,
+        integrity: "registry",
+        maxAge: 3600,
+        swr: false,
+        tags: ["posts"],
+        getKey: (key) => key.toLowerCase(),
+        shouldBypassCache: (key) => key === "skip",
+      },
+    )
+  for (let i = 0; i < 50; i++) expect(await make("registry")("A")).toBe(1)
+  expect(await make("registry")("b")).toBe(1)
+  expect(await make("registry-other")("a")).toBe(1)
+  expect(await make("registry-shared")("a")).toBe(1)
+  await Bun.sleep(0)
+  Bun.gc(true)
+  value = 2
+  write.mockClear()
+  const pubsub = start(new Hub())
+  await pubsub.ready()
+  const id = "functions:registry:" + (await sha256("registry")).slice(0, 16)
+  await applyCacheInvalidation("expire", [id, ["a"], false])
+  pubsub.close()
+  expect(write).not.toHaveBeenCalled()
+  expect(await make("registry")("a")).toBe(2)
+  expect(await make("registry")("A")).toBe(2)
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(await make("registry-other")("a")).toBe(2)
+  expect(await make("registry-shared")("a")).toBe(1)
+  expect(await make("registry")("b")).toBe(1)
+  expect(list).not.toHaveBeenCalled()
+  value = 3
+  expect(await make("registry")("skip")).toBe(3)
+  expect(write).toHaveBeenCalledTimes(1)
+  await revalidateTag("posts")
+  expect(await make("registry")("A")).toBe(3)
+})
+
+test("a peer expires all variants of just one handler key without listing storage", async () => {
+  const local = memoryDriver()
+  mountStorage("registry-handler", local)
+  const list = spyOn(local, "getKeys")
+  let value = 1
+  const handler = cachedHandler(
+    function cards() {
+      return String(value)
+    },
+    {
+      base: "registry-handler",
+      varies: ["x-team"],
+      maxAge: 3600,
+      swr: false,
+      integrity: "cards",
+      getKey: (event) => event.url.pathname,
+    },
+  )
+  const get = async (path: string, team: string) =>
+    (
+      await runHandler(handler, createEvent(new Request("http://localhost" + path, { headers: { "x-team": team } })))
+    ).text()
+  expect(await get("/one", "a")).toBe("1")
+  expect(await get("/one", "b")).toBe("1")
+  expect(await get("/two", "a")).toBe("1")
+  value = 2
+  const id = "handlers:cards:" + (await sha256("cards")).slice(0, 16)
+  await applyCacheInvalidation("expire", [id, ["/one"], true])
+  expect(await get("/one", "a")).toBe("2")
+  expect(await get("/one", "b")).toBe("2")
+  expect(await get("/two", "a")).toBe("1")
+  expect(list).not.toHaveBeenCalled()
+})
+
+test("an older definition's in-flight fill cannot overwrite a peer refresh, including on a shared tier", async () => {
+  mountStorage("registry-fast", memoryDriver())
+  const shared = mountStorage("registry-slow", namedDriver("redis", memoryDriver()))
+  const gate = Promise.withResolvers<number>()
+  const started = Promise.withResolvers<void>()
+  const make = (work: () => Promise<number>) =>
+    defineCachedFunction(
+      async function flight() {
+        return work()
+      },
+      {
+        base: ["registry-fast", "registry-slow"],
+        maxAge: 3600,
+        swr: false,
+        integrity: "flight",
+      },
+    )
+  const old = make(() => {
+    started.resolve()
+    return gate.promise
+  })()
+  await started.promise
+  const id = "functions:flight:" + (await sha256("flight")).slice(0, 16)
+  await applyCacheInvalidation("expire", [id, ["[]"], false])
+  const fresh = make(async () => 2)
+  expect(await fresh()).toBe(2)
+  gate.resolve(1)
+  expect(await old).toBe(1)
+  const [key] = await fresh.resolveKeys()
+  expect(await shared.getItem(key!)).toMatchObject({ value: 2 })
+  expect(await shared.getItem(key!)).not.toHaveProperty("memoryGeneration")
+  expect(await fresh()).toBe(2)
 })

@@ -26,6 +26,13 @@ import { documentHeaders } from "../shared/document-headers.ts"
 import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
+import {
+  expireMemoryKey,
+  expiredSince,
+  memoryGeneration,
+  MemoryCacheIndex,
+  clearSubscriptionGap,
+} from "./cache-generation.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { currentRuns, noteNoStore, requestStore, withCallers, withEvent, type CallRun } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
@@ -965,18 +972,10 @@ type CacheBroadcast = (call: CacheInvalidation, args: unknown[]) => Promise<bool
 
 let cacheBroadcast: CacheBroadcast | undefined
 
-/** A subscription gap may have hidden any invalidation. Mark the boundary without
- * enumerating caches, opening storage or sending an invalidation to any peer. */
-let gapSequence = 0
-let memoryGeneration = 0
-export function expireMemoryCaches(): void {
-  memoryGeneration = ++gapSequence
-}
-
 /** Called by `server.pubsub` so an invalidation that reached a `memory` mount is sent to the other instances; the send never rejects, and resolves `false` for a message that did not go out. */
 export function setCacheBroadcast(send: CacheBroadcast | undefined): void {
   cacheBroadcast = send
-  if (!send) memoryGeneration = 0
+  if (!send) clearSubscriptionGap()
 }
 
 /** True when mount `name` writes through the `memory` driver, which no other instance shares. */
@@ -997,8 +996,9 @@ async function broadcast(call: CacheInvalidation, args: unknown[], memory: () =>
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string")
 
-/** The caches of this process by the id `expire` sends: kind, name and source, as their storage keys start. */
-const cachesById = new Map<string, Set<(parts: string[], prefix: boolean, remote: boolean) => Promise<void>>>()
+const pendingKeys = perOwner(() => new MemoryCacheIndex())
+
+const storedKey = async (id: string, parts: string[]) => [id, ...(await Promise.all(parts.map(sha256)))].join(":")
 
 /**
  * Runs an invalidation another instance sent on this instance's `memory` mounts only, and sends nothing back. A call it does
@@ -1025,7 +1025,8 @@ export async function applyCacheInvalidation(call: string, args: unknown[]): Pro
     const [id, parts, prefix] = args
     if (typeof id !== "string" || !isStrings(parts) || typeof prefix !== "boolean")
       throw new TypeError("expire takes a cache id, the key parts and a prefix flag")
-    await Promise.all([...(cachesById.get(id) ?? [])].map((expire) => expire(parts, prefix, true)))
+    if (parts.length === 1 && (prefix ? id.startsWith("handlers:") : id.startsWith("functions:")))
+      expireMemoryKey(id, await storedKey(id, parts))
     return
   }
   if (call === "invalidateRouteCache") {
@@ -1273,8 +1274,7 @@ export function createCache<T>(
   }
 
   // A `$fetch` entry is keyed by the request alone, so every call site sharing the request shares the entry
-  const storageKey = async (parts: string[]) =>
-    [kind, ...(kind === "fetch" ? [] : [name, await source()]), ...(await Promise.all(parts.map(sha256)))].join(":")
+  const storageKey = async (parts: string[]) => storedKey(await cacheId(), parts)
 
   /** The `tags` option for the call's arguments. */
   async function tagsOf(args: unknown[]): Promise<string[]> {
@@ -1285,8 +1285,8 @@ export function createCache<T>(
     return list.map((tag) => checkCacheTag(tag, false))
   }
 
-  // Only entries in local tiers carry the generation. The first lookup after a gap
-  // detaches earlier fills just as expire() does, without walking stored keys.
+  // The first lookup after a remote expiration detaches only the affected fills.
+  // A subscription gap reaches every key. Neither operation walks stored entries.
   let observed = 0
   let local: WeakSet<object> | undefined
   let recovering: Promise<void> | undefined
@@ -1294,11 +1294,12 @@ export function createCache<T>(
     const next = memoryGeneration
     const memory = next ? await memoryTiers() : []
     if (memory.length) {
-      const all = () => true
-      const change = beginChange(all)
+      const previous = observed
+      const affected = (key: string) => expiredSince(key, previous)
+      const change = beginChange(affected)
       try {
         await lateWritesSettled()
-        await detach(all)
+        await detach(affected)
       } finally {
         endChange(change)
       }
@@ -1307,8 +1308,8 @@ export function createCache<T>(
     observed = next
   }
 
-  function forTier(base: string, entry: unknown) {
-    return local?.has(useStorage(base)) && entry && typeof entry === "object"
+  function forTier(base: string, key: string, entry: unknown) {
+    return local?.has(useStorage(base)) && expiredSince(key, 0) && entry && typeof entry === "object"
       ? { ...entry, memoryGeneration: observed }
       : entry
   }
@@ -1329,7 +1330,7 @@ export function createCache<T>(
         local?.has(useStorage(base)) &&
         stored &&
         typeof stored === "object" &&
-        (stored as { memoryGeneration?: number }).memoryGeneration !== observed
+        expiredSince(key, (stored as { memoryGeneration?: number }).memoryGeneration ?? 0)
       )
         stored = { ...stored, expired: true }
       const entry = check(stored, fail)
@@ -1354,7 +1355,7 @@ export function createCache<T>(
       if (local?.has(useStorage(tiers()[found.tier]!))) {
         // Never promote a missed entry, or copy local metadata to a shared tier.
         const { memoryGeneration: version, ...stored } = value as Entry<unknown> & { memoryGeneration?: number }
-        if (version !== observed) return
+        if (expiredSince(key, version ?? 0)) return
         value = stored
       }
       const ttl = lifeTtl(s, found.entry.life)
@@ -1367,7 +1368,7 @@ export function createCache<T>(
             .slice(0, found.tier)
             .map((base) =>
               useStorage(base)
-                .setItem(key, forTier(base, value), left === undefined ? undefined : { ttl: left })
+                .setItem(key, forTier(base, key, value), left === undefined ? undefined : { ttl: left })
                 .catch(fail),
             ),
         ),
@@ -1462,7 +1463,7 @@ export function createCache<T>(
     await Promise.all(
       tiers().map((base) =>
         useStorage(base)
-          .setItem(key, forTier(base, entry), ttl === undefined ? undefined : { ttl })
+          .setItem(key, forTier(base, key, entry), ttl === undefined ? undefined : { ttl })
           .catch(fail),
       ),
     )
@@ -1529,6 +1530,11 @@ export function createCache<T>(
       tags: new Map<string, TagVersions | undefined>(known.map((tag) => [tag, undefined])),
       start: sequence,
     }
+    // A different definition can refresh this key while this fill is still running.
+    // Keep its generation alive even on a cold miss, before a stored entry owns it.
+    const pending = pendingKeys()
+    pending?.add(key)
+    const started = observed
     const run = { key, runs, fill, detached: [...expiring].some((match) => match(key)) } as Run
     liveFills.add(fill)
     const { maxResolveTime } = s
@@ -1569,6 +1575,11 @@ export function createCache<T>(
       let before: boolean
       let unstorable = false
       let written: Entry<T> | undefined
+      const settleWrites = async () => {
+        await lateWritesSettled()
+        if (started !== memoryGeneration && expiredSince(key, started) && (await memoryTiers()).length)
+          run.detached = true
+      }
       const removed = async (): Promise<void> => {
         const change = beginChange((other) => other === key)
         run.writing = Promise.all(tiers().map((base) => useStorage(base).removeItem(key).catch(fail))).finally(() =>
@@ -1578,7 +1589,7 @@ export function createCache<T>(
       }
       /** The end of a fill `leaveCache` ran in: nothing is stored, and the entry it was to replace answers no one else. */
       const dropped = async (): Promise<typeof SKIPPED> => {
-        await lateWritesSettled()
+        await settleWrites()
         if (evict && !run.detached) await removed()
         return SKIPPED
       }
@@ -1613,7 +1624,7 @@ export function createCache<T>(
             ? storedVersions(fill)
             : undefined
         // a back-fill of the entry this fill replaces must land first, or it would put the older copy back over the new one
-        await lateWritesSettled()
+        await settleWrites()
         if (!skipped() && tags && !run.detached) {
           const mtime = Date.now()
           const life = lifeOf(
@@ -1633,7 +1644,7 @@ export function createCache<T>(
                 useStorage(base)
                   .setItem(
                     key,
-                    forTier(base, { ...written, value: stored.value }),
+                    forTier(base, key, { ...written, value: stored.value }),
                     ttl === undefined ? undefined : { ttl },
                   )
                   .catch(fail),
@@ -1643,7 +1654,7 @@ export function createCache<T>(
           } else unstorable = true
         } else unstorable = true
       } else if (evict) {
-        await lateWritesSettled()
+        await settleWrites()
         if (!skipped() && !run.detached) await removed()
       }
       return {
@@ -1672,6 +1683,7 @@ export function createCache<T>(
         },
       )
       .finally(() => {
+        pending?.drop(key)
         liveFills.delete(fill)
         pruneRevalidated()
         inProgress.delete(run)
@@ -1697,7 +1709,7 @@ export function createCache<T>(
   ): Promise<Answered<T> | typeof SKIPPED> {
     const s = settings()
     const key = await storageKey(parts)
-    while (observed !== memoryGeneration) {
+    while (observed !== memoryGeneration && expiredSince(key, observed)) {
       recovering ??= recover().finally(() => {
         recovering = undefined
       })
@@ -1866,10 +1878,8 @@ export function createCache<T>(
     return names.filter((_, i) => memory[i])
   }
 
-  /** Marks the named entries `expired`, keeping their values and lifetimes; `remote` (a call another instance sent) reaches the `memory` tiers only and sends nothing. */
-  async function expire(parts: string[], prefix: boolean, remote = false): Promise<void> {
-    const only = remote ? await memoryTiers() : undefined
-    if (only && !only.length) return
+  /** Marks the named entries `expired`, keeping their values and lifetimes. */
+  async function expire(parts: string[], prefix: boolean): Promise<void> {
     const s = settings()
     const { key, match } = await named(parts, prefix)
     expiring.add(match)
@@ -1897,21 +1907,14 @@ export function createCache<T>(
             await lateWrite(storage.setItem(item, { ...entry, expired: true }, ttl === undefined ? undefined : { ttl }))
           }),
         )
-      }, only)
+      })
     } finally {
       endChange(change)
       expiring.delete(match)
       if (!expiring.size) for (const removal of removals) if (removal.done) removals.delete(removal)
     }
-    if (!remote)
-      await broadcast("expire", [await cacheId(), parts, prefix], async () => (await memoryTiers()).length > 0)
+    await broadcast("expire", [await cacheId(), parts, prefix], async () => (await memoryTiers()).length > 0)
   }
-
-  void cacheId().then((id) => {
-    let same = cachesById.get(id)
-    if (!same) cachesById.set(id, (same = new Set()))
-    same.add(expire)
-  })
 
   return {
     get,
