@@ -482,6 +482,9 @@ const components = [
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
+  'ZoomableView',
+  'ZoomableViewControlled',
+  'ZoomableViewDiagram',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -3964,6 +3967,30 @@ const loadingOverlayOf = (page: Page) => {
     note: page.locator('.host .loading-overlay-note').last(),
   }
 }
+const zoomableViewOf = (page: Page) => {
+  const root = page.locator('.host .zoomable-view')
+  const button = (name: string) => root.getByRole('button', { name, exact: true })
+  return {
+    viewport: root.locator('.zoomable-view-viewport'),
+    content: root.locator('.zoomable-view-content'),
+    zoomIn: button('Zoom in'),
+    zoomOut: button('Zoom out'),
+    reset: button('Reset zoom'),
+    pan: (direction: string) => button(`Pan ${direction}`),
+  }
+}
+const zoomIs = (content: Scope, want: string, step: string) =>
+  until(
+    content.page(),
+    () =>
+      content.evaluate((node) =>
+        (
+          node as unknown as { style: { getPropertyValue(name: string): string } }
+        ).style.getPropertyValue('--zoomable-view-zoom'),
+      ),
+    want,
+    (got) => `${step}: the zoom is ${got}, expected ${want}`,
+  )
 const headerOf = (page: Page) => ({
   frame: page.locator('.host .header-frame'),
   rows: page.locator('.host .header-row'),
@@ -17418,6 +17445,52 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(note, 'Imported 120 contacts.', 'a whole import')
     await focusIs(start, true, 'a whole import')
     return 'Tab goes from the blocked region to Cancel, which ends the import and returns focus to its button; a second import moves the progress bar and finishes'
+  },
+  async ZoomableView(page) {
+    const { viewport, content, zoomIn, zoomOut, reset, pan } = zoomableViewOf(page)
+    const value = page.locator('.host .zoomable-view-value')
+    await zoomIs(content, '1', 'on mount')
+    await attributeIs(zoomOut, 'aria-disabled', 'true', 'on mount')
+    await attributeIs(pan('left'), 'aria-disabled', 'true', 'on mount')
+    await zoomIn.click()
+    await zoomIs(content, '1.5', 'Zoom in')
+    await textIs(value, '150%', 'Zoom in')
+    await attributeIs(viewport, 'data-zoomed', '', 'Zoom in')
+    await attributeIs(pan('left'), 'aria-disabled', 'false', 'Zoom in')
+    await viewport.focus()
+    for (let press = 0; press < 3; press += 1) await page.keyboard.press('ArrowLeft')
+    await attributeIs(pan('left'), 'aria-disabled', 'true', 'ArrowLeft up to the edge')
+    await attributeIs(pan('right'), 'aria-disabled', 'false', 'ArrowLeft up to the edge')
+    await page.keyboard.press('Escape')
+    await zoomIs(content, '1', 'Escape')
+    await attributeIs(viewport, 'data-zoomed', null, 'Escape')
+    await attributeIs(reset, 'aria-disabled', 'true', 'Escape')
+    return 'Zoom in shows 150% and turns the Pan buttons on; ArrowLeft pans up to the edge, which turns that button off; Escape fits the image again'
+  },
+  async ZoomableViewControlled(page) {
+    const { viewport, content } = zoomableViewOf(page)
+    const readout = page.locator('.host .muted')
+    await textIs(readout, 'Zoom held by the page: 100%', 'on mount')
+    await page.locator('.host').getByRole('button', { name: 'Double' }).click()
+    await zoomIs(content, '2', 'Double')
+    await textIs(readout, 'Zoom held by the page: 200%', 'Double')
+    await viewport.focus()
+    await page.keyboard.press('0')
+    await zoomIs(content, '1', 'the 0 key')
+    await textIs(readout, 'Zoom held by the page: 100%', 'the 0 key')
+    return 'a button of the page zooms to 200%; the 0 key fits the image and the page reads 100%'
+  },
+  async ZoomableViewDiagram(page) {
+    const { viewport, content } = zoomableViewOf(page)
+    await attributeIs(viewport, 'aria-labelledby', 'zoomable-view-heading', 'on mount')
+    await attributeIs(viewport, 'aria-label', null, 'on mount')
+    await viewport.hover()
+    await page.mouse.wheel(0, -100)
+    await attributeIs(viewport, 'data-zoomed', '', 'a plain wheel turn')
+    await viewport.focus()
+    await page.keyboard.press('0')
+    await zoomIs(content, '1', 'the 0 key')
+    return 'the heading names the Viewport; a plain wheel turn zooms the diagram and the 0 key fits it'
   },
   async Sticky(page) {
     const header = page.locator('.host .sticky-bar')

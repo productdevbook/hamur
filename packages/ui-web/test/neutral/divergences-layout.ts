@@ -428,9 +428,17 @@ const loadingOverlayBrowser = [
   '<LoadingOverlay /> > in a browser > takes no layout but the app styles, and covers the region',
 ]
 
+/** Zoomable View: no `render`, no `renderToString` and no controlled mode (`noControlledMode`); the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const zoomableView = [
+  '<ZoomableView /> > content > fits a new image again',
+  '<ZoomableView /> > server rendering > ',
+  '<ZoomableView /> > prop: zoom > follows the app and announces a step once it is applied',
+]
+
 export const layoutDivergences: string[] = [
   ...header,
   ...loadingOverlay,
+  ...zoomableView,
   ...sticky,
   ...noRender,
   ...customElementRef,

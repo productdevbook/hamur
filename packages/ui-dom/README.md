@@ -888,15 +888,16 @@ Root's last children), `zoomableViewTags`, `zoomableViewDocs`, `zoomableViewTree
 it has focus itself, and Escape fits before it reaches a dialog around it. The Content gets
 `--zoomable-view-zoom`, `--zoomable-view-pan-x` and `--zoomable-view-pan-y`; the app's CSS writes
 the `transform`. A zoom by a key, a button, a double tap or an action is announced once it is
-applied. A new `src` fits the image again (`image-change`), and an image with `srcset`, `width` and
-`height` gets a `sizes` that follows the zoom until it is unmounted or changed.
+applied. A new `src` or `srcset` fits the image again (`image-change`), and an image with `srcset`,
+`width` and `height` gets a `sizes` that follows the zoom until it is unmounted or changed.
 
 `pan-zoom` holds `PanZoomController`, the gestures it is built on: a drag, a pinch about its moving
 midpoint, a double tap or double click, the wheel and Safari's gesture events. Its owner holds the
 zoom: the controller asks for one (`onZoom`) and moves the pan in `sync()`, once the zoom is
 applied, so a canceled or a controlled change leaves no wrong pan. A turn of the wheel belongs to
-the box or to the page until it rests. `readPanZoomFrame` reads the box from the layout, which a
-transform or its transition does not change. `test/primitive/zoomable-view.test.ts` covers both, and
+the box or to the page until it rests, and one over a scroller inside the content to that scroller.
+`readPanZoomFrame` reads the box from the layout, which a transform or its transition does not
+change. `test/primitive/zoomable-view.test.ts` covers both, and
 `test/zoomable-view-browser.test.ts` the touches, the wheel and the layout in a browser.
 
 ## Prompt Input

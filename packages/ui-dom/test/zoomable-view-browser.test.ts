@@ -64,7 +64,8 @@ describe.skipIf(typeof document === 'undefined')('ZoomableView in a browser', ()
     }
   }
 
-  describe.skipIf(typeof navigator === 'undefined' || !/Chrome/.test(navigator.userAgent))(
+  // Without a document the parent skips it: Vitest does not count the tests of a skip in a skip.
+  describe.skipIf(typeof document !== 'undefined' && !/Chrome/.test(navigator.userAgent))(
     'with real touches and a real wheel',
     () => {
       /** Where the page of the tests is in the browser's window. */
@@ -124,6 +125,40 @@ describe.skipIf(typeof document === 'undefined')('ZoomableView in a browser', ()
         expect(view.offset()).toEqual({ x: 0, y: 0 })
       })
 
+      it('gives the finger back to the page when it stops taking it', async () => {
+        const view = render({ defaultZoom: 2 })
+        const lost = vi.fn()
+        view.viewport.addEventListener('lostpointercapture', lost)
+        await touch('touchStart', [{ x: 150, y: 150 }])
+        await touch('touchMove', [{ x: 150, y: 130 }])
+        await touch('touchMove', [{ x: 150, y: 120 }])
+        expect(view.root.hasAttribute('data-panning')).toBe(true)
+        lost.mockClear()
+        view.update({ disabled: true })
+        await touch('touchMove', [{ x: 150, y: 110 }])
+        expect(lost).toHaveBeenCalledTimes(1)
+        expect(view.offset().y).toBe(-30)
+        await touch('touchEnd', [])
+      })
+
+      it('ends the pan when another element takes the finger', async () => {
+        const view = render({ defaultZoom: 2 })
+        let id = 0
+        view.viewport.addEventListener('pointerdown', (event) => {
+          id = event.pointerId
+        })
+        await touch('touchStart', [{ x: 150, y: 150 }])
+        await touch('touchMove', [{ x: 150, y: 130 }])
+        await touch('touchMove', [{ x: 150, y: 120 }])
+        expect(view.root.hasAttribute('data-panning')).toBe(true)
+        view.content.setPointerCapture(id)
+        await touch('touchMove', [{ x: 150, y: 110 }])
+        expect(view.root.hasAttribute('data-panning')).toBe(false)
+        await touch('touchMove', [{ x: 150, y: 100 }])
+        expect(view.offset().y).toBe(-30)
+        await touch('touchEnd', [])
+      })
+
       it('one finger pans a zoomed content, and the page stays', async () => {
         const view = render({ defaultZoom: 2 })
         const canceled = cancels()
@@ -178,8 +213,74 @@ describe.skipIf(typeof document === 'undefined')('ZoomableView in a browser', ()
         await expect.poll(() => window.scrollY).toBeGreaterThan(0)
         expect(view.offset().y).toBe(-100)
       })
+
+      it('the wheel scrolls a field inside the content, not the content', async () => {
+        const content = document.createElement('div')
+        const field = document.createElement('textarea')
+        field.style.cssText = 'display: block; margin: 60px; width: 180px; height: 80px'
+        field.value = 'line\n'.repeat(60)
+        content.append(field)
+        const view = render({ defaultZoom: 2 }, content)
+        const { x, y } = inWindow({ x: 150, y: 100 })
+        await (browser.cdp() as unknown as Session).send('Input.dispatchMouseEvent', {
+          type: 'mouseWheel',
+          x,
+          y,
+          deltaX: 0,
+          deltaY: 40,
+        })
+        await expect.poll(() => field.scrollTop).toBeGreaterThan(0)
+        expect(view.offset()).toEqual({ x: 0, y: 0 })
+      })
     },
   )
+
+  it('zooms and drags in the px of a box an ancestor scales', () => {
+    const view = render()
+    view.root.style.cssText = 'transform: scale(0.5); transform-origin: 0 0'
+    const at = (type: string, x: number, buttons = 1) =>
+      view.viewport.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          clientX: x,
+          clientY: 50,
+          pointerType: 'mouse',
+          buttons,
+        }),
+      )
+    const dblclick = (clientX: number) =>
+      view.viewport.dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true, clientX, clientY: 50 }),
+      )
+    dblclick(75)
+    expect(view.zoom()).toBe(2)
+    expect(view.offset()).toEqual({ x: 0, y: 0 })
+    at('pointerdown', 75)
+    at('pointermove', 95)
+    at('pointerup', 95, 0)
+    expect(view.offset()).toEqual({ x: 40, y: 0 })
+    expect(edges(view).left).toBe(-55)
+  })
+
+  it('settles the sizes of an image that is as wide as they say', async () => {
+    const image = document.createElement('img')
+    image.srcset = `${picture(300, 200)} 300w, ${picture(3000, 2000)} 3000w`
+    image.sizes = '300px'
+    image.width = 300
+    image.height = 200
+    await image.decode()
+    const view = render({}, image)
+    const sheet = document.createElement('style')
+    sheet.textContent = '.content { width: auto; height: auto }'
+    document.head.append(sheet)
+    cleanups.push(() => sheet.remove())
+    expect(image.offsetWidth).toBe(300)
+    view.zoomIn.click()
+    view.zoomIn.click()
+    await expect.poll(() => image.offsetWidth).toBe(600)
+    for (let count = 0; count < 20; count += 1) await frame()
+    expect(image.sizes).toBe('600px')
+  })
 
   it('keeps the edges of a zoomed content outside the box', () => {
     const view = render({ defaultZoom: 2 })
@@ -264,9 +365,9 @@ describe.skipIf(typeof document === 'undefined')('ZoomableView in a browser', ()
     const start = vi.fn()
     document.addEventListener('dragstart', start)
     cleanups.push(() => document.removeEventListener('dragstart', start))
-    await browser.userEvent.dragAndDrop(image, image, {
-      sourcePosition: { x: 200, y: 120 },
-      targetPosition: { x: 240, y: 150 },
+    await browser.userEvent.dragAndDrop(view.viewport, view.viewport, {
+      sourcePosition: { x: 50, y: 20 },
+      targetPosition: { x: 90, y: 50 },
       steps: 6,
     } as object)
     expect(view.offset().x).toBeGreaterThan(0)

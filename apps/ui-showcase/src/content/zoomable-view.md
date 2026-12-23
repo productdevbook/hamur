@@ -8,6 +8,25 @@ It lives in a page that scrolls. While the content is fitted, one finger, the pl
 
 You may not need it. A picture that only has to be readable can be an `img` with `srcset` and `sizes`: the browser's own pinch and Ctrl or Cmd with `+` already magnify the page, and a link to the full size file opens it alone. Use this component when one box has to zoom on its own while the rest of the page keeps its size.
 
+The component measures and reports; your CSS draws. Give the Viewport a size and clip it, fit the Content in it, and write its `transform` from the three variables about the default, central, origin.
+
+```css
+.Viewport {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
+.Content {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: translate(var(--zoomable-view-pan-x), var(--zoomable-view-pan-y))
+    scale(var(--zoomable-view-zoom));
+}
+```
+
+`touch-action` is written on the Viewport by the component, once the page is interactive; without script the browser's own pinch works on the box.
+
 ## Pattern
 
 No APG pattern: a named group that takes keys while focused, buttons for every gesture and a status region
@@ -64,27 +83,6 @@ It is not a map viewer: it has no tiles, markers or levels of detail.
 | `hero` | A picture with ZoomOut, Value, ZoomIn, Reset and the four Pan buttons. The Content is the `img` itself, so a double tap goes to the picture's own pixels; in HTML the Content element wraps the `img`. |
 | `controlled` | The page holds the zoom: `zoom` with its change event, buttons that set a level and a readout. |
 | `diagram` | A drawing instead of a picture, with `wheelZoom` "always", so the plain wheel zooms, and the Viewport named by a heading. |
-
-## Styling
-
-The component measures and reports; your CSS draws. Give the Viewport a size and clip it, fit the Content in it, and write its `transform` from the three variables about the default, central, origin.
-
-```css
-.Viewport {
-  aspect-ratio: 3 / 2;
-  overflow: hidden;
-}
-.Content {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  transform: translate(var(--zoomable-view-pan-x), var(--zoomable-view-pan-y))
-    scale(var(--zoomable-view-zoom));
-}
-```
-
-`touch-action` is written on the Viewport by the component, once the page is interactive; without script the browser's own pinch works on the box.
 
 ## Animation
 

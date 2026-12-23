@@ -543,6 +543,10 @@
     "year-range-picker": {
       "min": 373969,
       "gzip": 105035
+    },
+    "zoomable-view": {
+      "min": 68247,
+      "gzip": 22027
     }
   },
   "vue": {
@@ -1085,6 +1089,10 @@
     "year-range-picker": {
       "min": 394472,
       "gzip": 111962
+    },
+    "zoomable-view": {
+      "min": 69641,
+      "gzip": 22646
     }
   },
   "svelte": {
@@ -1627,6 +1635,10 @@
     "year-range-picker": {
       "min": 428808,
       "gzip": 109804
+    },
+    "zoomable-view": {
+      "min": 75899,
+      "gzip": 23313
     }
   },
   "angular": {
@@ -2173,6 +2185,10 @@
     "year-range-picker": {
       "min": 499864,
       "gzip": 129929
+    },
+    "zoomable-view": {
+      "min": 87794,
+      "gzip": 26012
     }
   },
   "solid": {
@@ -2719,6 +2735,10 @@
     "year-range-picker": {
       "min": 382800,
       "gzip": 107320
+    },
+    "zoomable-view": {
+      "min": 70328,
+      "gzip": 22544
     }
   },
   "web": {
@@ -3249,6 +3269,10 @@
     "year-range-picker": {
       "min": 410786,
       "gzip": 116077
+    },
+    "zoomable-view": {
+      "min": 77734,
+      "gzip": 24430
     }
   }
 }

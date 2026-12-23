@@ -204,6 +204,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
     },
   ],
+  'zoomable-view': [
+    {
+      match: /^hamur-zoomable-view-instructions: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason: 'the instructions, always hidden, write the `hidden` the server wrote again when they bind',
+    },
+  ],
   accordion: [
     {
       match: /^(button|hamur-accordion-item(-header|-panel)?): the upgrade wrote data-index again$/,
@@ -495,6 +502,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "the Viewport's id is generated, and Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
     },
   ],
+  'zoomable-view': (['id', 'aria-controls', 'aria-describedby'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the ids of the Viewport and the instructions are generated, and the buttons and the Viewport name them: the elements write both when they upgrade (the README's server references)",
+  })),
   'file-upload': [
     {
       framework: 'svelte',

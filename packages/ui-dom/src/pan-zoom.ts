@@ -14,12 +14,14 @@ import type { PanZoomFrame, PanZoomPoint } from '@hamur/ui-core'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
+import { findScrollableAncestor } from './scrollable'
 
 const IGNORED_TARGETS = `${DEFAULT_SWIPE_IGNORE_SELECTOR},${BASE_UI_SWIPE_IGNORE_SELECTOR},video,audio,[contenteditable]:not([contenteditable="false"])`
 const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_DISTANCE = 30
 const MOVE_SLOP = 8
 const WHEEL_IDLE_MS = 200
+const ANSWER_MS = 200
 const ORIGIN: PanZoomPoint = { x: 0, y: 0 }
 
 export type PanZoomGesture = 'pan' | 'pinch' | null
@@ -69,6 +71,15 @@ interface ZoomRequest {
   /** The point of the box that stays still, its centre when omitted. */
   point?: PanZoomPoint | undefined
   announce?: boolean | undefined
+}
+
+type PanAt = (zoom: number) => PanZoomPoint
+
+interface Requested {
+  zoom: number
+  time: number
+  panAt: PanAt
+  request: ZoomRequest
 }
 
 interface Base {
@@ -171,7 +182,7 @@ export class PanZoomController {
   private viewport: HTMLElement | null = null
   /** The zoom `pan` belongs to. */
   private zoom: number
-  private requested: { panAt(zoom: number): PanZoomPoint; request: ZoomRequest } | null = null
+  private requested: Requested | null = null
   private readonly pointers = new Map<number, PanZoomPoint>()
   private pointerType = 'mouse'
   private press: Press | null = null
@@ -193,7 +204,12 @@ export class PanZoomController {
 
   /** Zooms about a point of the box; whether the change was asked for and not canceled. */
   zoomTo(zoom: number, request: ZoomRequest) {
-    return this.request(zoom, this.getBase(request.point), undefined, request)
+    return this.request(zoom, this.getPanAt(this.getBase(request.point)), request)
+  }
+
+  /** Fits the content and centres it; whether that was asked for and not canceled. */
+  reset(request: ZoomRequest) {
+    return this.request(1, () => ORIGIN, request, true)
   }
 
   /** Moves the content by px, inside its edges; `Infinity` is an edge. */
@@ -210,8 +226,7 @@ export class PanZoomController {
       this.setPan(this.pan, reason)
       return
     }
-    const { requested } = this
-    this.requested = null
+    const requested = this.takeAnswered(zoom)
     const panAt = requested?.panAt ?? this.getPanAt(this.getBase())
     const next = panAt(zoom)
     this.zoom = zoom
@@ -220,15 +235,28 @@ export class PanZoomController {
     onZoomApplied(requested?.request.announce ?? false)
   }
 
+  /**
+   * The request `zoom` answers: the zoom asked for, or soon after it any other, as an app that
+   * rounds the zoom gives. A later one is the app's own change.
+   */
+  private takeAnswered(zoom: number) {
+    const { requested } = this
+    this.requested = null
+    return requested && (requested.zoom === zoom || Date.now() - requested.time < ANSWER_MS)
+      ? requested
+      : null
+  }
+
+  /** Whether it moved. */
   private setPan(next: PanZoomPoint, reason: PanZoomReason, event?: Event) {
     const params = this.getParams()
     const frame = params.getFrame()
     const kept = this.zoom > 1 ? next : ORIGIN
     const pan = frame ? clampFramePan(next, frame, this.zoom) : kept
-    if (pan.x !== this.pan.x || pan.y !== this.pan.y) {
-      this.pan = pan
-      params.onPan(pan, reason, event)
-    }
+    if (pan.x === this.pan.x && pan.y === this.pan.y) return false
+    this.pan = pan
+    params.onPan(pan, reason, event)
+    return true
   }
 
   private getBase(point?: PanZoomPoint): Base {
@@ -240,27 +268,21 @@ export class PanZoomController {
     }
   }
 
-  private getPanAt(base: Base, target?: PanZoomPoint) {
-    return (nextZoom: number) => {
+  private getPanAt(base: Base, target?: PanZoomPoint): PanAt {
+    return (nextZoom) => {
       const frame = this.getParams().getFrame()
       return frame ? getZoomedFramePan({ ...base, frame, nextZoom, target }) : base.pan
     }
   }
 
-  private request(
-    zoom: number,
-    base: Base,
-    target: PanZoomPoint | undefined,
-    request: ZoomRequest,
-  ) {
+  /** With `moves`, the content goes to its pan also when the zoom is that already. */
+  private request(zoom: number, panAt: PanAt, request: ZoomRequest, moves = false) {
     const params = this.getParams()
     const next = clampPanZoom(zoom, params.minZoom, params.maxZoom)
-    const panAt = this.getPanAt(base, target)
     if (next === params.zoom) {
-      if (target) this.setPan(panAt(next), request.reason, request.event)
-      return false
+      return moves && this.setPan(panAt(next), request.reason, request.event)
     }
-    this.requested = { panAt, request }
+    this.requested = { zoom: next, time: Date.now(), panAt, request }
     if (!params.onZoom(next, request.reason, request.event)) {
       this.requested = null
       return false
@@ -274,10 +296,11 @@ export class PanZoomController {
 
   private getLocal(event: { clientX: number; clientY: number }): PanZoomPoint {
     const viewport = this.viewport!
-    const rect = viewport.getBoundingClientRect()
+    const { left, top, width, height } = viewport.getBoundingClientRect()
+    // An ancestor's `transform` scales the box on the screen, not its layout.
     return {
-      x: event.clientX - rect.left - viewport.clientLeft,
-      y: event.clientY - rect.top - viewport.clientTop,
+      x: (event.clientX - left) / (width / viewport.offsetWidth || 1) - viewport.clientLeft,
+      y: (event.clientY - top) / (height / viewport.offsetHeight || 1) - viewport.clientTop,
     }
   }
 
@@ -298,6 +321,14 @@ export class PanZoomController {
       this.viewport?.setPointerCapture?.(id)
     } catch {
       // A synthetic pointer has no active pointer to capture.
+    }
+  }
+
+  private release(id: number) {
+    try {
+      this.viewport?.releasePointerCapture?.(id)
+    } catch {
+      // The pointer is gone already.
     }
   }
 
@@ -372,10 +403,12 @@ export class PanZoomController {
     const [first, second] = pinch.ids.map((id) => this.pointers.get(id)!)
     const distance = Math.hypot(first.x - second.x, first.y - second.y)
     const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 }
-    this.request((pinch.zoom * distance) / pinch.distance, pinch, midpoint, {
-      reason: REASONS.pinch,
-      event,
-    })
+    this.request(
+      (pinch.zoom * distance) / pinch.distance,
+      this.getPanAt(pinch, midpoint),
+      { reason: REASONS.pinch, event },
+      true,
+    )
   }
 
   private readonly pointerup = (event: PointerEvent) => {
@@ -409,9 +442,16 @@ export class PanZoomController {
     if (this.pointers.has(event.pointerId)) this.cancel()
   }
 
+  private readonly lostpointercapture = (event: PointerEvent) => {
+    // A finger's own target loses it to the box when a gesture starts, and that event bubbles.
+    if (event.target === this.viewport) this.pointercancel(event)
+  }
+
   /** Ends the gesture where it is. */
   cancel() {
+    const ids = [...this.pointers.keys()]
     this.pointers.clear()
+    ids.forEach((id) => this.release(id))
     this.stopPointers?.()
     this.press = null
     this.pinch = null
@@ -502,7 +542,7 @@ export class PanZoomController {
 
   private readonly wheel = (event: WheelEvent) => {
     const params = this.getParams()
-    if (params.disabled) return
+    if (params.disabled || event.defaultPrevented) return
     const held = event.ctrlKey || event.metaKey
     if (held) {
       if (params.wheelZoom === 'never') return
@@ -515,8 +555,8 @@ export class PanZoomController {
     const pan = next === null ? this.getWheelPan(event) : null
     const moves = next ?? (pan!.x !== this.pan.x || pan!.y !== this.pan.y)
     // One turn of the wheel belongs to the box or to the page until it rests, so a pan that
-    // reaches an edge does not scroll the page away.
-    this.wheelOwner ??= moves && event.cancelable ? 'box' : 'page'
+    // reaches an edge does not scroll the page away. A scroller inside the content has its own.
+    this.wheelOwner ??= moves && event.cancelable && !this.isOverScroller(event) ? 'box' : 'page'
     this.wheelIdle.start(WHEEL_IDLE_MS, () => {
       this.wheelOwner = null
     })
@@ -524,6 +564,12 @@ export class PanZoomController {
     event.preventDefault()
     if (pan) this.setPan(pan, REASONS.wheel, event)
     else this.wheelZoom(event)
+  }
+
+  private isOverScroller(event: WheelEvent) {
+    const sideways = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)
+    const axis = sideways ? 'horizontal' : 'vertical'
+    return findScrollableAncestor(getTarget(event), this.viewport!, axis) !== null
   }
 
   private getPage() {
@@ -563,7 +609,9 @@ export class PanZoomController {
 
   private readonly gesturestart = (event: Event) => {
     const params = this.getParams()
-    if (params.disabled || !params.pinchZoom) return
+    // A trackpad's pinch is a wheel with Ctrl in the other browsers.
+    const taken = this.pointerType === 'touch' ? params.pinchZoom : params.wheelZoom !== 'never'
+    if (params.disabled || !taken) return
     event.preventDefault()
     // On a touch screen the pointers have the same pinch.
     if (this.pointers.size > 0) return
@@ -575,7 +623,7 @@ export class PanZoomController {
     const { safari } = this
     if (!safari) return
     event.preventDefault()
-    this.request(safari.zoom * (event as SafariGestureEvent).scale, safari, undefined, {
+    this.request(safari.zoom * (event as SafariGestureEvent).scale, this.getPanAt(safari), {
       reason: REASONS.pinch,
       event,
     })
@@ -596,6 +644,7 @@ export class PanZoomController {
     const listeners = new AbortController()
     const { signal } = listeners
     viewport.addEventListener('pointerdown', this.pointerdown, { signal })
+    viewport.addEventListener('lostpointercapture', this.lostpointercapture, { signal })
     viewport.addEventListener('mousedown', this.mousedown, { signal })
     viewport.addEventListener('dblclick', this.dblclick, { signal })
     viewport.addEventListener('click', this.click, { signal, capture: true })

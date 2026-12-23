@@ -8,6 +8,7 @@ import {
 } from '@hamur/ui-dom/zoomable-view'
 import type { ZoomableViewActions } from '@hamur/ui-dom/zoomable-view'
 import type { ZoomableViewDirection } from '@hamur/ui-core'
+import { readLabelling } from '../labelledLife'
 import { createParts, useOption, usePart } from '../primitive'
 import type { PartLife, Parts, RootCapability } from '../primitive'
 
@@ -72,10 +73,7 @@ const zoomableViewRoot: RootCapability = {
 
 /** The author's `aria-labelledby` is a slot prop, which Vue does not declare. */
 const viewportLife: PartLife = (_instance, props, attrs) => ({
-  props: new Proxy(props, {
-    get: (target, key: string) =>
-      key === 'aria-labelledby' ? attrs['aria-labelledby'] : target[key],
-  }),
+  props: readLabelling(props, attrs),
 })
 
 const valueLife: PartLife = (instance) => {

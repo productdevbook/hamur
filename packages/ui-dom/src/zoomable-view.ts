@@ -5,6 +5,7 @@ import {
   ZOOMABLE_VIEW_KEY_SHORTCUTS,
   ZOOMABLE_VIEW_PAN_STEP,
   ZOOMABLE_VIEW_ZOOM_REASONS,
+  clampFramePan,
   clampPanZoom,
   createGenericEventDetails,
   getFramePanDirections,
@@ -108,8 +109,10 @@ export interface ZoomableViewInstanceState {
   readonly zoom: number
   readonly pan: ZoomableViewOffset
   readonly gesture: PanZoomGesture
-  /** The directions a Pan button can still move in, joined by a space. */
-  readonly directions: string
+  /** The directions a Pan button can still move in, joined by a space; `null` before a layout. */
+  readonly directions: string | null
+  /** Whether the content is away from where a reset puts it. */
+  readonly panned: boolean
   readonly hydrated: boolean
 }
 
@@ -127,9 +130,14 @@ const zoomOf = (state: View, options: Options) =>
   clampPanZoom(state.zoom, options.minZoom, options.maxZoom)
 const fitOf = (options: Options) => clampPanZoom(1, options.minZoom, options.maxZoom)
 const isZoomed = (state: View, options: Options) => zoomOf(state, options) > 1
+const isReset = (state: View, options: Options) =>
+  zoomOf(state, options) === fitOf(options) && !state.panned
 
 /** Before a layout is read, a zoomed content is taken to pan every way. */
-const getUnmeasuredDirections = (zoom: number) => (zoom > 1 ? PAN_ZOOM_DIRECTIONS.join(' ') : '')
+const canPan = (state: View, options: Options, direction: ZoomableViewDirection) =>
+  state.directions === null
+    ? isZoomed(state, options)
+    : state.directions.split(' ').includes(direction)
 
 /** The text of Value, "200%". */
 export const getZoomableViewValueText = (state: unknown, options: unknown) =>
@@ -168,6 +176,8 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
   let content: Element | null = null
   /** The `sizes` written while zoomed, over the author's. */
   let sized: { own: string | null; largest: number } | null = null
+  /** An Escape asked for the fit and the app has not given it: the next one is not kept. */
+  let escaping = false
 
   const set = (key: keyof View, value: unknown) => {
     if (state[key] !== value) context.set(key as never, value as never)
@@ -178,23 +188,26 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
 
   const updateDirections = () => {
     const frame = getFrame()
-    set(
-      'directions',
-      frame
-        ? getFramePanDirections(controller.pan, frame, zoom()).join(' ')
-        : getUnmeasuredDirections(zoom()),
-    )
+    const { pan } = controller
+    const home = frame ? clampFramePan({ x: 0, y: 0 }, frame, zoom()) : pan
+    set('panned', pan.x !== home.x || pan.y !== home.y)
+    set('directions', frame && getFramePanDirections(pan, frame, zoom()).join(' '))
   }
 
   const updateSizes = () => {
     const element = image()
-    if (!element?.getAttribute('srcset') || zoom() <= 1 || state.gesture === 'pinch') return
+    const box = getFrame()?.viewport
+    if (!box || !element?.getAttribute('srcset') || zoom() <= 1 || state.gesture === 'pinch') return
     const { width, sizes } = getPanZoomSizes(
       {
         width: Number(element.getAttribute('width')),
         height: Number(element.getAttribute('height')),
       },
-      { width: element.offsetWidth, height: element.offsetHeight },
+      // Not past the box: `sizes` is also the width of an image whose CSS gives it none.
+      {
+        width: Math.min(element.offsetWidth, box.width),
+        height: Math.min(element.offsetHeight, box.height),
+      },
       zoom(),
       sized?.largest,
     )
@@ -204,8 +217,10 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
   }
 
   const restoreSizes = () => {
-    if (sized?.own != null) content?.setAttribute('sizes', sized.own)
-    else if (sized) content?.removeAttribute('sizes')
+    if (sized && content?.getAttribute('sizes') === `${sized.largest}px`) {
+      if (sized.own === null) content.removeAttribute('sizes')
+      else content.setAttribute('sizes', sized.own)
+    }
     sized = null
   }
 
@@ -253,6 +268,7 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
       updateSizes()
     },
     onZoomApplied(announce) {
+      escaping = false
       updateDirections()
       updateSizes()
       if (announce) {
@@ -270,12 +286,15 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
     event?: Event,
     point?: ZoomableViewOffset,
   ) => controller.zoomTo(next, { reason, event, point, announce: true })
+  const reset = (reason: PanZoomZoomReason, event?: Event) =>
+    controller.reset({ reason, event, announce: true })
   const step = (direction: 1 | -1, reason: PanZoomZoomReason, event?: Event) =>
     zoomTo(getZoomableViewStepZoom(zoom(), direction, options), reason, event)
 
   const layout = () => {
     controller.sync(REASONS.containerResize)
     updateDirections()
+    updateSizes()
   }
 
   const actions: ZoomableViewActions = {
@@ -283,7 +302,7 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
     zoomOut: () => void step(-1, REASONS.imperativeAction),
     zoomTo: (next, point) => void zoomTo(next, REASONS.imperativeAction, undefined, point),
     panBy: (x, y) => controller.panBy(x, y, REASONS.imperativeAction),
-    reset: () => void zoomTo(1, REASONS.imperativeAction),
+    reset: () => void reset(REASONS.imperativeAction),
   }
 
   const observeSize = (element: Element) => {
@@ -328,21 +347,21 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
     },
     attachContent(element) {
       content = element
-      const readSource = () => element.getAttribute('src') ?? element.getAttribute('srcset')
+      const names = ['src', 'srcset']
+      const readSource = () => names.map((name) => element.getAttribute(name))
       let source = readSource()
       const observer = new (ownerWindow(element) as typeof globalThis).MutationObserver(() => {
         const last = source
         source = readSource()
-        if (source === last || last === null) return
+        if (last.every((value, index) => value === null || value === source[index])) return
         controller.cancel()
         restoreSizes()
-        controller.zoomTo(1, { reason: REASONS.imageChange })
+        controller.reset({ reason: REASONS.imageChange })
       })
-      observer.observe(element, { attributes: true, attributeFilter: ['src', 'srcset'] })
+      observer.observe(element, { attributes: true, attributeFilter: names })
       const stopSize = observeSize(element)
       element.addEventListener('load', layout)
       layout()
-      updateSizes()
       return () => {
         observer.disconnect()
         stopSize()
@@ -360,28 +379,28 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
         options.disabled ||
         event.defaultPrevented ||
         event.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
         getTarget(event) !== element
       ) {
         return
       }
       if (event.key === 'Escape') {
-        if (zoom() > fitOf(options) && zoomTo(1, REASONS.keyboard, event)) {
+        if (isReset(state, options) || zoom() < fitOf(options)) return
+        const asked = reset(REASONS.keyboard, event)
+        if (asked && !escaping) {
           event.preventDefault()
           event.stopPropagation()
         }
+        escaping = asked && !isReset(state, options)
         return
       }
-      const action = getPanZoomKeyAction({
-        key: event.key,
-        altKey: event.altKey,
-        ctrlKey: event.ctrlKey,
-        metaKey: event.metaKey,
-        zoomed: isZoomed(state, options),
-      })
+      const action = getPanZoomKeyAction({ key: event.key, zoomed: isZoomed(state, options) })
       if (!action) return
       event.preventDefault()
       if (action.type === 'zoom') {
-        if (action.to === 'fit') zoomTo(1, REASONS.keyboard, event)
+        if (action.to === 'fit') reset(REASONS.keyboard, event)
         else step(action.to === 'in' ? 1 : -1, REASONS.keyboard, event)
       } else if (action.type === 'pan') {
         const x = action.x * element.clientWidth
@@ -396,7 +415,7 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
       const reason = REASONS.triggerPress
       if (control === 'zoomIn') step(1, reason, event)
       else if (control === 'zoomOut') step(-1, reason, event)
-      else if (control === 'reset') zoomTo(1, reason, event)
+      else if (control === 'reset') reset(reason, event)
       else if (viewport) {
         const width = viewport.clientWidth * ZOOMABLE_VIEW_PAN_STEP
         const height = viewport.clientHeight * ZOOMABLE_VIEW_PAN_STEP
@@ -424,8 +443,8 @@ const controlDisabled: Record<
     const zoom = zoomOf(state, options)
     return getZoomableViewStepZoom(zoom, -1, options) >= zoom
   },
-  reset: (state, options) => zoomOf(state, options) === fitOf(options),
-  pan: (state, _, props) => !state.directions.split(' ').includes(props.direction!),
+  reset: isReset,
+  pan: (state, options, props) => !canPan(state, options, props.direction!),
 }
 
 const isControlDisabled =
@@ -513,15 +532,13 @@ export const zoomableViewPrimitive = /* @__PURE__ */ definePrimitive({
     controlPressable('reset'),
     controlPressable('pan'),
   ],
-  state: (options) => {
-    const zoom = options.zoom ?? (options as { defaultZoom?: number }).defaultZoom ?? 1
-    return {
-      pan: { x: 0, y: 0 } as ZoomableViewOffset,
-      gesture: null as PanZoomGesture,
-      directions: getUnmeasuredDirections(zoom),
-      hydrated: false,
-    }
-  },
+  state: () => ({
+    pan: { x: 0, y: 0 } as ZoomableViewOffset,
+    gesture: null as PanZoomGesture,
+    directions: null as string | null,
+    panned: false,
+    hydrated: false,
+  }),
   client: () => ({ hydrated: true }),
   api: (context) => getOrCreate(apis, context.instance, () => createApi(context as never)),
   slots: (slot) => ({

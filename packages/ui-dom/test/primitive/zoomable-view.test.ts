@@ -273,6 +273,26 @@ describe('zoomableViewPrimitive', () => {
       expect(outside).toHaveBeenCalledTimes(1)
     })
 
+    it('Escape with a modifier is left to the browser', () => {
+      const view = render({ defaultZoom: 2 })
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+        expect(key(view.viewport, 'Escape', { [modifier]: true }), modifier).toBe(true)
+      }
+      expect(view.zoom()).toBe(2)
+      expect(key(view.viewport, 'Escape')).toBe(false)
+    })
+
+    it('Escape is kept once while the app does not fit, and again after a zoom', () => {
+      const onZoomChange = vi.fn()
+      const view = render({ zoom: 2, onZoomChange })
+      expect(key(view.viewport, 'Escape')).toBe(false)
+      expect(key(view.viewport, 'Escape')).toBe(true)
+      expect(key(view.viewport, 'Escape')).toBe(true)
+      expect(onZoomChange).toHaveBeenCalledTimes(3)
+      view.update({ zoom: 3 })
+      expect(key(view.viewport, 'Escape')).toBe(false)
+    })
+
     it('Escape is left to a composition and to whoever handled it', () => {
       const view = render({ defaultZoom: 2 })
       key(view.viewport, 'Escape', { isComposing: true })
@@ -322,6 +342,40 @@ describe('zoomableViewPrimitive', () => {
       vi.advanceTimersByTime(250)
       expect(wheel(view.viewport, { deltaY: -100 })).toBe(false)
       expect(view.offset().y).toBe(-50)
+    })
+
+    it('leaves a turn to whoever handled it', () => {
+      const view = render({ defaultZoom: 2 })
+      const handle = (event: Event) => event.preventDefault()
+      view.content.addEventListener('wheel', handle)
+      wheel(view.content, { deltaY: 100 })
+      wheel(view.content, { deltaY: -100, ctrlKey: true })
+      expect(view.zoom()).toBe(2)
+      expect(view.offset().y).toBe(0)
+      view.content.removeEventListener('wheel', handle)
+      wheel(view.content, { deltaY: 100 })
+      expect(view.offset().y).toBe(-100)
+    })
+
+    it('leaves a turn to a scroller inside, and zooms over it with Ctrl', () => {
+      vi.useFakeTimers()
+      const field = document.createElement('textarea')
+      field.style.overflowY = 'auto'
+      lay(field, { clientHeight: 50, scrollHeight: 200 })
+      const content = document.createElement('div')
+      content.append(field)
+      const view = render({ defaultZoom: 2 }, { content })
+      expect(wheel(field, { deltaY: 100 })).toBe(true)
+      expect(view.offset().y).toBe(0)
+      vi.advanceTimersByTime(250)
+      expect(wheel(content, { deltaY: 100 })).toBe(false)
+      expect(wheel(field, { deltaY: 20 })).toBe(false)
+      expect(view.offset().y).toBe(-120)
+      vi.advanceTimersByTime(250)
+      expect(wheel(field, { deltaX: 100 })).toBe(false)
+      expect(view.offset().x).toBe(-100)
+      expect(wheel(field, { deltaY: -100, ctrlKey: true })).toBe(false)
+      expect(view.zoom()).toBe(3)
     })
 
     it('zooms without a key with "always", and releases the page at a limit', () => {
@@ -519,6 +573,27 @@ describe('zoomableViewPrimitive', () => {
       expect(view.root.hasAttribute('data-pinching')).toBe(false)
     })
 
+    it('follows wheelZoom, not pinchZoom', () => {
+      const never = render({ wheelZoom: 'never' })
+      expect(gesture(never.viewport, 'gesturestart', 1)).toBe(true)
+      expect(gesture(never.viewport, 'gesturechange', 2)).toBe(true)
+      expect(never.zoom()).toBe(1)
+      const always = render({ pinchZoom: false })
+      expect(gesture(always.viewport, 'gesturestart', 1)).toBe(false)
+      gesture(always.viewport, 'gesturechange', 2)
+      expect(always.zoom()).toBe(2)
+    })
+
+    it('follows pinchZoom for fingers', () => {
+      const view = render({ wheelZoom: 'never' })
+      pointer(view.viewport, 'pointerdown', 150, 150)
+      pointer(view.viewport, 'pointerdown', 250, 150, { pointerId: 2 })
+      expect(gesture(view.viewport, 'gesturestart', 1)).toBe(false)
+      const without = render({ pinchZoom: false })
+      pointer(without.viewport, 'pointerdown', 150, 150)
+      expect(gesture(without.viewport, 'gesturestart', 1)).toBe(true)
+    })
+
     it('is not taken twice where the fingers are pointers', () => {
       const view = render()
       pointer(view.viewport, 'pointerdown', 150, 150)
@@ -540,6 +615,34 @@ describe('zoomableViewPrimitive', () => {
       view.update({ zoom: onZoomChange.mock.calls[0][0] })
       expect(view.zoom()).toBeCloseTo(1.5)
       expect(view.offset().x).toBeCloseTo(-50)
+    })
+
+    it('gives a zoom of the app none of a request it left', () => {
+      vi.useFakeTimers()
+      const onPanChange = vi.fn()
+      const view = render({ zoom: 1.5, onPanChange })
+      wheel(view.viewport, { deltaY: -100, ctrlKey: true, clientX: 390 })
+      vi.advanceTimersByTime(1000)
+      view.update({ zoom: 2 })
+      expect(view.zoom()).toBe(2)
+      expect(view.offset().x).toBe(0)
+      click(view.zoomIn)
+      vi.advanceTimersByTime(1000)
+      view.update({ zoom: 3 })
+      expect(text(view.status)).toBe('')
+      expect(onPanChange).not.toHaveBeenCalled()
+    })
+
+    it('keeps the point of a request the app rounds, or gives late', () => {
+      vi.useFakeTimers()
+      const view = render({ zoom: 1 })
+      wheel(view.viewport, { deltaY: -90, ctrlKey: true, clientX: 300 })
+      view.update({ zoom: 1.5 })
+      expect(view.offset().x).toBeCloseTo(-50)
+      click(view.zoomIn)
+      vi.advanceTimersByTime(1000)
+      view.update({ zoom: 2 })
+      expect(text(view.status)).toBe('200%')
     })
 
     it('says a controlled zoom once it is applied', () => {
@@ -619,6 +722,80 @@ describe('zoomableViewPrimitive', () => {
       expect(view.zoom()).toBe(1)
       expect(view.offset()).toEqual({ x: 0, y: 0 })
       expect(onZoomChange.mock.lastCall![1].reason).toBe('image-change')
+    })
+
+    it('centres again with Reset and Escape at a minZoom above 1', () => {
+      const view = render({ minZoom: 2 })
+      expect(view.reset.getAttribute('aria-disabled')).toBe('true')
+      expect(key(view.viewport, 'Escape')).toBe(true)
+      click(view.pan.left)
+      expect(view.reset.getAttribute('aria-disabled')).toBe('false')
+      click(view.reset)
+      expect(view.offset()).toEqual({ x: 0, y: 0 })
+      expect(view.reset.getAttribute('aria-disabled')).toBe('true')
+      click(view.pan.left)
+      expect(key(view.viewport, 'Escape')).toBe(false)
+      expect(view.offset()).toEqual({ x: 0, y: 0 })
+      expect(key(view.viewport, 'Escape')).toBe(true)
+      click(view.zoomIn)
+      click(view.pan.left)
+      key(view.viewport, '0')
+      expect(view.zoom()).toBe(2)
+      expect(view.offset()).toEqual({ x: 0, y: 0 })
+    })
+
+    it('fits a new srcset beside the same src, and keeps the sizes that came with it', async () => {
+      const content = document.createElement('img')
+      for (const [name, value] of Object.entries({
+        src: 'data:,small',
+        width: '800',
+        height: '600',
+        sizes: '50vw',
+        srcset: 'data:,a 400w, data:,b 1600w',
+      })) {
+        content.setAttribute(name, value)
+      }
+      const view = render({}, { content })
+      click(view.zoomIn)
+      click(view.zoomIn)
+      key(view.viewport, 'Home')
+      expect(content.getAttribute('sizes')).toBe('800px')
+      content.setAttribute('srcset', 'data:,c 400w, data:,d 1600w')
+      await tick()
+      expect(view.zoom()).toBe(1)
+      expect(view.offset()).toEqual({ x: 0, y: 0 })
+      expect(content.getAttribute('sizes')).toBe('50vw')
+      click(view.zoomIn)
+      expect(content.getAttribute('sizes')).toBe('600px')
+      content.setAttribute('srcset', 'data:,e 400w, data:,f 1600w')
+      content.setAttribute('sizes', '30vw')
+      await tick()
+      expect(content.getAttribute('sizes')).toBe('30vw')
+    })
+
+    it('asks for a larger candidate once a zoomed image is shown, and when the box grows', () => {
+      const content = document.createElement('img')
+      for (const [name, value] of Object.entries({
+        width: '800',
+        height: '600',
+        srcset: 'data:,a 400w, data:,b 1600w',
+      })) {
+        content.setAttribute(name, value)
+      }
+      const container = document.body.appendChild(document.createElement('div'))
+      container.style.display = 'none'
+      const view = render({ defaultZoom: 2 }, { content, container, layout: false })
+      expect(content.hasAttribute('sizes')).toBe(false)
+      const show = (width: number, height: number) => {
+        lay(view.viewport, { clientWidth: width, clientHeight: height })
+        lay(content, { offsetWidth: width, offsetHeight: height })
+      }
+      show(400, 300)
+      Resizes.fire()
+      expect(content.getAttribute('sizes')).toBe('800px')
+      show(600, 450)
+      content.dispatchEvent(new Event('load'))
+      expect(content.getAttribute('sizes')).toBe('1200px')
     })
 
     it('asks for a larger candidate while zoomed, and gives the sizes back', () => {

@@ -7,7 +7,7 @@ import {
 import { useContent } from '../internals/content'
 import { injectModel } from '../internals/instanceModel'
 import { useObservedAttribute } from '../internals/labelableHooks'
-import { injectRoot } from '../internals/primitive'
+import { generatedId, injectRoot } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { injectSlotElement } from '../internals/slotElement'
 
@@ -16,6 +16,7 @@ const regions = new WeakMap<HTMLElement, HTMLElement[]>()
 export function injectZoomableViewRoot(_owner?: object): PartHooks {
   const root = injectRoot(zoomableViewPrimitive)
   const instructions = injectSlotElement(root, 'instructions', 'div')
+  instructions.element.id = generatedId(root, 'instructions', undefined)
   const status = injectSlotElement(root, 'status', 'div')
   const text = injectModel(root, getZoomableViewInstructionsText)
   effect(() => {
@@ -29,7 +30,9 @@ export function injectZoomableViewRoot(_owner?: object): PartHooks {
   return { root }
 }
 
-export const appendZoomableViewRegions = (host: HTMLElement) => host.append(...regions.get(host)!)
+export function appendZoomableViewRegions(host: HTMLElement) {
+  for (const region of regions.get(host)!) host.appendChild(region)
+}
 
 /** The author's `aria-labelledby` is a slot prop of the Viewport. */
 export function injectZoomableViewViewport(_owner: object): PartHooks {

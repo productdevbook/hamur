@@ -152,6 +152,20 @@ describe('<ZoomableView />', () => {
       expect(root()).not.toHaveAttribute('data-zoomed')
     })
 
+    it('centres with Reset a content that is at its smallest zoom', async () => {
+      await render(<View rootProps={{ minZoom: 2 }} />)
+      expect(disabled('reset')).toBe(true)
+
+      await press('pan-left')
+      expect(offset()).toEqual({ x: 75, y: 0 })
+      expect(disabled('reset')).toBe(false)
+      await press('reset')
+
+      expect(zoom()).toBe(2)
+      expect(offset()).toEqual({ x: 0, y: 0 })
+      expect(disabled('reset')).toBe(true)
+    })
+
     it('marks a button with nothing to do and ignores its press', async () => {
       const onZoomChange = vi.fn()
       await render(<View rootProps={{ maxZoom: 1.5, onZoomChange }} />)
@@ -303,6 +317,33 @@ describe('<ZoomableView />', () => {
       await user.keyboard('[Escape]')
       expect(zoom()).toBe(1)
       expect(onOpenChange).not.toHaveBeenCalled()
+
+      await user.keyboard('[Escape]')
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null)
+      })
+    })
+  })
+
+  describe('a Dialog around a zoom the app keeps', () => {
+    it('closes on the second Escape', async () => {
+      const onZoomChange = vi.fn()
+      const { user } = await render(
+        <Dialog.Root defaultOpen>
+          <Dialog.Portal>
+            <Dialog.Popup aria-label="Plan">
+              <View rootProps={{ zoom: 2, onZoomChange }} />
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      )
+      await act(async () => {
+        viewport().focus()
+      })
+
+      await user.keyboard('[Escape]')
+      expect(onZoomChange).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('dialog')).not.toBe(null)
 
       await user.keyboard('[Escape]')
       await waitFor(() => {

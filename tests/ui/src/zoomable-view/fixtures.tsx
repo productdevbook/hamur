@@ -40,7 +40,7 @@ export function View(props: ViewProps) {
     <ZoomableView.Root data-testid="root" {...props.rootProps}>
       <ZoomableView.Viewport
         data-testid="viewport"
-        style={{ ...size, position: 'relative', overflow: 'hidden' }}
+        style={{ ...size, display: 'block', position: 'relative', overflow: 'hidden' }}
         {...props.viewportProps}
       >
         <ZoomableView.Content

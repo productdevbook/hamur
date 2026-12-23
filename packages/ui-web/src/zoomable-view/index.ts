@@ -48,18 +48,22 @@ const viewport: PartHooks = {
   },
 }
 
+const imageOf = ({ children: [first, second] }: HTMLElement) =>
+  first?.localName === 'img' && !second ? (first as HTMLElement) : null
+
 /** An `<img>` that is all the element holds is the Content itself, as `render` in the five. */
 const content: PartHooks = {
-  target(host) {
-    const [first, second] = host.children
-    if (first?.localName === 'img' && !second) return first as HTMLElement
-    // Empty while the parser has not reached the children.
-    return first || host.textContent?.trim() ? host : null
-  },
-  bind(element, _, { host }) {
-    if (element === host) return undefined
-    host.style.display = 'contents'
-    return () => host.style.removeProperty('display')
+  rebind: true,
+  options: (host) => ({ image: imageOf(host) }),
+  target: (host) => imageOf(host) ?? host,
+  bind(element, _, { host, refresh }) {
+    const observer = new MutationObserver(refresh)
+    observer.observe(host, { childList: true })
+    if (element !== host) host.style.display = 'contents'
+    return () => {
+      observer.disconnect()
+      if (element !== host) host.style.removeProperty('display')
+    }
   },
 }
 
