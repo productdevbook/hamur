@@ -11,6 +11,7 @@ import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
+import { suspendScrollAnchoring } from './scroll-anchoring'
 
 /** What the scroller is kept at: its end, or the element the function returns. */
 export type FollowTarget = 'end' | (() => Element | null)
@@ -79,7 +80,7 @@ export class FollowController {
   private readonly pointerTimeout = new Timeout()
   private releasePointer: (() => void) | null = null
   private releaseHold: (() => void) | null = null
-  private ownAnchor: { value: string; priority: string } | null = null
+  private ownAnchor: (() => void) | null = null
   private anchoringSuspended = false
   private wasFollowing = false
 
@@ -304,13 +305,7 @@ export class FollowController {
     const params = this.getParams()
     const keepsEnd = params.target === 'end' && params.isFollowing() && !params.getWriter?.()
     if (keepsEnd || this.anchoringSuspended) {
-      if (this.ownAnchor === null) {
-        this.ownAnchor = {
-          value: viewport.style.getPropertyValue('overflow-anchor'),
-          priority: viewport.style.getPropertyPriority('overflow-anchor'),
-        }
-        viewport.style.setProperty('overflow-anchor', 'none')
-      }
+      this.ownAnchor ??= suspendScrollAnchoring(viewport)
     } else {
       this.restoreScrollAnchoring()
     }
@@ -324,10 +319,7 @@ export class FollowController {
   }
 
   private restoreScrollAnchoring() {
-    if (this.ownAnchor === null) return
-    const { value, priority } = this.ownAnchor
-    if (value) this.viewport?.style.setProperty('overflow-anchor', value, priority)
-    else this.viewport?.style.removeProperty('overflow-anchor')
+    this.ownAnchor?.()
     this.ownAnchor = null
   }
 

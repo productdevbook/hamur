@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen } from '@mui/internal-test-utils'
 import {
@@ -81,6 +81,9 @@ const SIDES = ['start', 'end'] as const
 const stop = (event: Event) => event.preventDefault()
 const pageDown = (target?: HTMLElement) => pressKey('PageDown', {}, target)
 const pageUp = (target?: HTMLElement) => pressKey('PageUp', {}, target)
+
+const layoutArticles = () =>
+  Array.from(feed().querySelectorAll('article, hamur-infinite-scroll-article'))
 
 const idsFrom = (first: number, last: number) =>
   Array.from({ length: last - first + 1 }, (_, offset) => first + offset)
@@ -2085,6 +2088,14 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
   })
 
   describe('the start side', () => {
+    beforeEach(() => {
+      const style = document.createElement('style')
+      style.textContent =
+        'hamur-infinite-scroll-feed, hamur-infinite-scroll-article:not([hidden]) {display:block}'
+      document.head.append(style)
+      return () => style.remove()
+    })
+
     it.each([{ name: 'reset' }, { name: 'unmount' }])(
       'restores native anchoring on $name during a start load',
       async ({ name }) => {
@@ -2092,20 +2103,31 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
         const actionsRef: { current: any } = { current: null }
         const { unmount } = await render(<Posts source={source} start rootProps={{ actionsRef }} />)
         const box = scroller()
+        const content = feed()
         box.style.setProperty('overflow-anchor', 'auto', 'important')
+        const during: string[] = []
+        source.onCall = () => during.push(box.style.overflowAnchor, content.style.overflowAnchor)
         await perform(() => actionsRef.current.loadMore('start'))
-        expect(box.style.overflowAnchor).toBe('none')
+        expect(during).toEqual(['none', 'none'])
+        expect(source.pendingOn('start')).toBe(true)
         if (name === 'reset') await perform(() => actionsRef.current.reset())
         else unmount()
         expect(box.style.overflowAnchor).toBe('auto')
         expect(box.style.getPropertyPriority('overflow-anchor')).toBe('important')
+        expect(content.style.overflowAnchor).toBe('')
       },
     )
 
     it.each([
       { name: 'the reader moves by the prepend height', anchor: 'auto', count: 1, top: 250 },
       { name: 'feed padding changes', anchor: 'auto', padding: 20, top: 670 },
-      { name: 'the browser clamps a shrinking feed', anchor: 'none', shrink: true, count: 1, top: 150 },
+      {
+        name: 'the browser clamps a shrinking feed',
+        anchor: 'none',
+        shrink: true,
+        count: 1,
+        top: 150,
+      },
       { name: 'a parent is scaled', anchor: 'none', transform: 'scale(0.8)', top: 650 },
       { name: 'a parent is zoomed', anchor: 'none', zoom: '0.8', top: 650 },
     ])(
@@ -2117,6 +2139,7 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
           <Posts
             source={source}
             start
+            prependBefore={11}
             states={false}
             triggers={false}
             scrollerStyle={{ overflowAnchor: anchor, height: shrink ? '700px' : '300px' }}
@@ -2142,10 +2165,11 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
         })
         await settleScroll()
         await settleScroll()
-        expect(articles()).toHaveLength(10 + count)
+        expect(layoutArticles()).toHaveLength(10 + count)
         if (shrink) expect(box.scrollHeight - box.clientHeight).toBe(200)
         expect(box.scrollTop).toBe(top)
         expect(box.style.overflowAnchor).toBe(anchor)
+        expect(feed().style.overflowAnchor).toBe('')
       },
     )
 
@@ -2162,6 +2186,7 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
           <AutoPosts
             source={source}
             start
+            prependBefore={move ? 11 : 0}
             states={false}
             triggers={false}
             scrollerStyle={{ overflowAnchor: anchor }}
@@ -2177,7 +2202,7 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
         expect(source.reasons()).toEqual(['scroll'])
         expect(source.calls[0].side).toBe('start')
         const edge = scroller().getBoundingClientRect().top
-        const visible = articles().find(
+        const visible = layoutArticles().find(
           (element) => element.getBoundingClientRect().bottom > edge + 1,
         )!
         const id = Number(visible.getAttribute('data-testid')!.slice('post-'.length))
@@ -2191,7 +2216,7 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
         await settleScroll()
         await settleScroll()
 
-        expect(articles()).toHaveLength(20)
+        expect(layoutArticles()).toHaveLength(20)
         const moved = post(id).getBoundingClientRect().top - scroller().getBoundingClientRect().top
         expect(Math.abs(moved - offset - move)).toBeLessThanOrEqual(1)
       },
