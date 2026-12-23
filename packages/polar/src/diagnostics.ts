@@ -1,0 +1,174 @@
+import type { DiagnosticRow } from "hamur/kit"
+
+export const DIAGNOSTICS = {
+  HAMUR_E7201: {
+    title: "A polar option has an invalid value",
+    message: "{subject} must be {expected} (got {shown})",
+    cause:
+      "A `polar` option, or an argument of one of its functions, has a value the module does not accept. The message names it.",
+    fix: "Fix the value as the message says.",
+  },
+  HAMUR_E7202: {
+    title: "A Polar secret is written into the config",
+    message: 'polar.{key} must be env("NAME"); a secret in the config file ends up in the repository',
+    cause: "`polar.accessToken` or `polar.webhookSecret` holds something other than an `env()` reference.",
+    fix: 'Declare the variable in `app/env.ts` and write `env("POLAR_ACCESS_TOKEN")` in the config. Make a new secret in Polar when the old one was committed.',
+  },
+  HAMUR_E7203: {
+    title: "@hamur/polar is used without a database",
+    message: "@hamur/polar needs db() in use: what a customer may open is kept in your database",
+    cause: "`polar()` is in `use` and `db()` is not. The module checks access in its own tables, not at Polar.",
+    fix: "Add `db()` of `@hamur/db` to `use`.",
+  },
+  HAMUR_E7204: {
+    title: "@hamur/polar has no source for the customer",
+    message: "@hamur/polar does not know who is buying: add auth() to use, or name a file in polar.customer",
+    cause:
+      "The buyer is the signed-in user of `@hamur/auth`, which is not in `use`, and `polar.customer` names no file.",
+    fix: "Add `auth()` to `use`, or set `polar.customer` to a file whose default export returns the customer of a request.",
+  },
+  HAMUR_E7205: {
+    title: "The file of polar.customer cannot be used",
+    message: "polar.customer {file} {problem}",
+    cause:
+      "`polar.customer` names a file that is not there, or one without a default export. The path starts at the app's root.",
+    fix: "Correct the path, and default-export a function that takes the event and returns `{ id, email, name }` or `null`.",
+  },
+  HAMUR_E7206: {
+    title: "@hamur/polar is used on the static preset",
+    message: "@hamur/polar needs a server for Polar's webhooks, which the static preset does not have",
+    cause: "The `static` preset writes files only, and Polar tells the app of a payment with a request to its server.",
+    fix: "Build for a preset with a server, such as `bun` or `cloudflare`.",
+  },
+  HAMUR_E7207: {
+    title: "@hamur/polar is used without site.url",
+    message: "@hamur/polar needs site.url: Polar sends the buyer back to it",
+    cause:
+      "Polar gets the full address the buyer returns to, and it is never taken from a request's `Host` header. `site.url` is not set.",
+    fix: "Set `site.url` in `hamur.config.ts`, or `HAMUR_SITE_URL` in the build's environment.",
+  },
+  HAMUR_E7208: {
+    title: "A build uses the fake Polar",
+    message: 'polar.server "fake" gives access to whoever presses Pay; a build takes "production" or "sandbox"',
+    cause: '`polar.server` is `"fake"` in a build, where a button would open what is for sale.',
+    fix: 'Leave `polar.server` out, which is the fake in `hamur dev` and `"production"` in a build, or set `"sandbox"`.',
+  },
+  HAMUR_E7209: {
+    title: "hamur dev uses the real Polar",
+    message:
+      'polar.server "production" under hamur dev would charge real cards; leave the key out for the fake, or use "sandbox"',
+    cause: '`polar.server` is `"production"` while `hamur dev` runs.',
+    fix: 'Leave `polar.server` out: it is the fake in `hamur dev` and `"production"` in a build. Use `"sandbox"` to try Polar itself with test cards.',
+  },
+  HAMUR_W7210: {
+    title: "A build uses Polar's sandbox",
+    message: 'polar.server is "sandbox" in a production build: no payment is real',
+    cause: '`polar.server` is `"sandbox"` in a build, so buyers pay with test cards and no money moves.',
+    fix: 'Leave `polar.server` out, or set `"production"`, in the build that takes payments.',
+  },
+  HAMUR_E7211: {
+    title: "A Polar variable is not set",
+    message: "polar.{key} reads {name}, which is not set",
+    cause:
+      "The server started without the environment variable that `polar.accessToken` or `polar.webhookSecret` names.",
+    fix: "Set the variable where the server runs.",
+    retired: true,
+  },
+  HAMUR_E7212: {
+    title: "A name that is not in the polar options",
+    message: "{call}: {name} is not in {list} ({known})",
+    cause: "A function got a product, a benefit or a meter that the options of `polar()` do not list.",
+    fix: "Use a listed name, or add this one to `polar.products` or `polar.meters`.",
+    retired: true,
+  },
+  HAMUR_E7213: {
+    title: "A Polar address is not a path of the app",
+    message: '{subject} must be a path of the app, such as "/account" (got {shown})',
+    cause: "An address that the visitor is sent to has a scheme or a host, or does not start with one `/`.",
+    fix: "Write a path of the app, such as `/account`. `site.url` gives the origin.",
+  },
+  HAMUR_E7214: {
+    title: "Polar refuses the access token",
+    message: "Polar refused the access token (401); polar.server is {server}, and a token works only where it was made",
+    cause:
+      "The token is wrong, expired or revoked, or it was made in the other of Polar's two servers, production and sandbox.",
+    fix: "Make an organization access token at the server that `polar.server` names, and put it in the variable of `polar.accessToken`.",
+    retired: true,
+  },
+  HAMUR_E7215: {
+    title: "The Polar access token lacks a scope",
+    message: "Polar refused {request} (403): the access token has no scope {scope}",
+    cause: "The access token is valid and does not have the scope this call needs.",
+    fix: "Add the scope to the token in Polar's settings.",
+    retired: true,
+  },
+  HAMUR_E7216: {
+    title: "Polar has removed the API version",
+    message: "Polar no longer answers API version {version}; update @hamur/polar",
+    cause:
+      "The module asks for one version of Polar's API, and Polar removes a version some months after a newer one came.",
+    fix: "Update `@hamur/polar` to a release that reads a newer version.",
+    retired: true,
+  },
+  HAMUR_E7217: {
+    title: "Polar does not have a product on sale",
+    message:
+      "Polar's {server} has no product {product} on sale; give one that external ID: polar products update <id> --data '{{\"external_id\":{product}}}'",
+    cause: "A key of `polar.products` is the external ID of no live product at the server that `polar.server` names.",
+    fix: "Give the product that external ID, or correct the key in `polar.products`.",
+    retired: true,
+  },
+  HAMUR_E7218: {
+    title: "Polar did not answer",
+    message: "Polar {problem}",
+    cause: "Polar answered with an error, or no answer came in 10 seconds. The visitor gets a 503 and may try again.",
+    fix: "Try again. When it stays, read Polar's status page, `https://status.polar.sh`.",
+    retired: true,
+  },
+  HAMUR_W7219: {
+    title: "A Polar webhook is refused",
+    message: "refused a webhook: {reason}",
+    cause:
+      "A request to the webhook address has no signature of a secret in `polar.webhookSecret`, or it is more than 5 minutes old.",
+    fix: "Copy the secret of the endpoint from Polar into the variable of `polar.webhookSecret`. When the age is wrong, correct the server's clock.",
+    retired: true,
+  },
+  HAMUR_W7220: {
+    title: "The Polar webhook endpoint has another API version",
+    message:
+      "the webhook endpoint sends API version {sent} and @hamur/polar reads {read}; the customer was read from Polar instead. Run hamur polar check",
+    cause: "The endpoint in Polar was made with another API version than the one the module reads.",
+    fix: "Run `hamur polar check`, which prints the command that corrects the endpoint.",
+    retired: true,
+  },
+  HAMUR_W7221: {
+    title: "A paid Polar order opened nothing",
+    message:
+      "order {order} of {product} is paid and Polar has granted none of its benefits ({benefits}); attach them to the product in Polar",
+    cause: "The product has no such benefits in Polar, though `polar.products` lists them.",
+    fix: "Attach the benefits to the product in Polar, which then grants them to those who bought it.",
+    retired: true,
+  },
+  HAMUR_W7222: {
+    title: "A deleted account has paid",
+    message:
+      "order {order} was paid for a deleted account; its subscription is cancelled and the payment is not refunded",
+    cause: "A checkout that was open when the account was deleted was paid afterwards.",
+    fix: "Refund the order in Polar.",
+    retired: true,
+  },
+  HAMUR_W7223: {
+    title: "Polar refuses a usage row",
+    message: "Polar refused usage {id} of {meter}: {detail}; it is kept in polar_usage and not sent again",
+    cause: "Polar did not accept the event that `trackUsage` wrote.",
+    fix: "Correct what the message names, and count the usage again under another `id`.",
+    retired: true,
+  },
+  HAMUR_W7224: {
+    title: "A polar.redirect path has no page",
+    message: "polar.redirect.{key} {target} is no page of the app",
+    cause:
+      "The module sends visitors to `polar.redirect.pricing` and `polar.redirect.account`, `/pricing` and `/account` by default, and the app has no page there.",
+    fix: "Add the page, or set the key to the path of the page that does its work.",
+  },
+} as const satisfies Record<string, DiagnosticRow>

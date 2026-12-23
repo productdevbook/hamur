@@ -1,0 +1,36 @@
+import { addTypeTemplate, DiagnosticError, hasModule, useLogger, type HamurContext } from "hamur/kit"
+import type { ResolvedPolarOptions } from "../options.ts"
+import { checkCustomer } from "./customer.ts"
+import { setupMigrations } from "./migrations.ts"
+import { nameTypes } from "./names.ts"
+import { redirectWarnings } from "./pages.ts"
+import { checkBuild, chooseServer, requireSecrets } from "./server.ts"
+import { HAMUR_E7203 } from "../diagnostics/HAMUR_E7203.ts"
+
+const SERVER = "@hamur/polar/server"
+
+/** The module checks, the import guard, the tables, the types and the build checks. */
+export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): void {
+  const { dev, preset, rootDir, app } = hamur.options
+  const testBuild = process.env.HAMUR_TEST_BUILD === "1"
+  const server = chooseServer(options.server, { dev, testBuild })
+  if (dev && server === "sandbox") requireSecrets(options, ["accessToken"])
+  if (!hasModule("@hamur/db")) throw new DiagnosticError(HAMUR_E7203, {})
+  checkCustomer(options.customer, rootDir)
+
+  const protection = hamur.options.build.importProtection
+  const client = (protection.client ??= {})
+  ;(client.deny ??= []).push(SERVER)
+
+  setupMigrations(hamur)
+  addTypeTemplate({ filename: "polar.d.ts", getContents: () => nameTypes(options) }, { context: ["app", "server"] })
+
+  hamur.hooks.hook("build:before", () => {
+    if (dev || testBuild) return
+    const siteUrl = hamur.options.site.url ?? (process.env.HAMUR_SITE_URL || undefined)
+    const sandbox = checkBuild(options, server, preset, siteUrl)
+    // `--routes` leaves pages out of the build, so a missing one says nothing
+    const missing = hamur.routeFilter ? [] : redirectWarnings(options.redirect, hamur.routes, app.caseSensitive)
+    for (const warning of [...(sandbox ? [sandbox] : []), ...missing]) useLogger("polar").warn(warning)
+  })
+}

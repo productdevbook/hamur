@@ -1,0 +1,68 @@
+create table polar_customers (
+  server text not null check (server in ('production', 'sandbox', 'fake')),
+  id text not null,
+  state text,
+  as_of text,
+  check_at text,
+  delete_at text,
+  deleted_at text,
+  primary key (server, id)
+);
+
+create index polar_customers_check on polar_customers (server, check_at);
+
+create index polar_customers_delete on polar_customers (server, delete_at);
+
+create table polar_products (
+  server text not null check (server in ('production', 'sandbox', 'fake')),
+  polar_id text not null,
+  external_id text,
+  title text not null,
+  description text,
+  billing_interval text,
+  trial_days integer,
+  amount integer,
+  currency text,
+  primary key (server, polar_id)
+);
+
+create index polar_products_external on polar_products (server, external_id);
+
+create table polar_checkouts (
+  server text not null check (server in ('production', 'sandbox', 'fake')),
+  customer_id text not null,
+  product text not null,
+  checkout_id text,
+  url text,
+  to_path text not null,
+  back_path text not null,
+  expires_at text not null,
+  paid_at text,
+  primary key (server, customer_id, product)
+);
+
+create index polar_checkouts_checkout on polar_checkouts (server, checkout_id);
+
+create table polar_events (
+  server text not null check (server in ('production', 'sandbox', 'fake')),
+  id text not null,
+  name text not null,
+  payload text,
+  claimed_until text,
+  emitted_at text,
+  primary key (server, id)
+);
+
+create index polar_events_emitted on polar_events (server, emitted_at);
+
+create table polar_usage (
+  server text not null check (server in ('production', 'sandbox', 'fake')),
+  id text not null,
+  customer_id text not null,
+  meter text not null,
+  amount real not null,
+  used_at text not null,
+  claimed_until text,
+  error text,
+  primary key (server, id)
+);
