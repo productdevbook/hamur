@@ -1,9 +1,10 @@
+import type { YearRange } from '@hamur/ui-core'
 import { createSignal, For } from 'solid-js'
 import { YearRangeCalendar } from '@hamur/ui-solid/year-range-calendar'
 import { play } from './_play'
 
 export default function YearRangeCalendarControlledExample() {
-  const [years, setYears] = createSignal<{ start: string; end: string } | null>({
+  const [years, setYears] = createSignal<YearRange | null>({
     start: '2021',
     end: '2024',
   })
