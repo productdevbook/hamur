@@ -111,6 +111,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AnnouncementBanner } from '../../src/announcement-banner'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -766,6 +767,9 @@ const STANDUP = {
   end: '2026-11-10T09:30',
 }
 
+const announcement = (value: string, text: string) =>
+  h(AnnouncementBanner.Item, { value }, () => [text, h(AnnouncementBanner.Close, null, () => 'x')])
+
 const bottomNavigationItem = (href: string, label: string, active: boolean, badge?: string) =>
   h(BottomNavigation.Item, null, () => [
     h(BottomNavigation.Link, { href, active }, () => [
@@ -1066,6 +1070,21 @@ export const compositions: Composition[] = [
         ]),
       ]),
     ],
+  },
+  {
+    name: 'AnnouncementBanner',
+    render: () =>
+      h(
+        AnnouncementBanner.Root,
+        { items: [{ value: 'outage', priority: 1 }, { value: 'release' }] },
+        () => [
+          h(AnnouncementBanner.Status),
+          h(AnnouncementBanner.Region, null, () => [
+            announcement('outage', 'Uploads are failing.'),
+            announcement('release', 'Version 4 is out.'),
+          ]),
+        ],
+      ),
   },
   { name: 'Lightbox', render: lightbox(false) },
   { name: 'Lightbox (open)', render: lightbox(true) },

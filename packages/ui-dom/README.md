@@ -1013,6 +1013,33 @@ without one. While a static Row holds the focus or an open popup, `--header-stat
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 
+## Announcement Banner
+
+`announcement-banner` exports `announcementBannerPrimitive` (Root, Region, Status) and
+`announcementBannerItemPrimitive` (an Item's own instance, given its Root's as `root`: the Item and its
+Close), their tags, `announcementBannerDocs` and `announcementBannerTree`. Every Item is rendered and
+`hidden` unless it is the current message or on its way out, so the server HTML holds them all. On each
+root commit and after each change of its own the Root moves focus, then says an arrival in the Status, then
+starts the enter and exit styles.
+
+When the message that holds focus goes, by its Close, an action, another tab or the app, focus moves before
+it is hidden: to the next Item itself, so a second Enter dismisses nothing, then to `finalFocus`, the
+element focus came from, or the next one Tab reaches after the Root (`getTabbableAfter` of
+`popups/tabbable`). A more important message waits while focus is in the current one.
+
+`stored-value` keeps a value in `localStorage` or a cookie and in step with the other tabs, for Color Mode
+and Announcement Banner. The dismissed ids are read in the client stage, without a change event, and
+written only by a dismissal or a reset here; what another tab sent is not written again. While `dismissed`
+is controlled nothing is read, written or listened to.
+
+`getAnnouncementBannerPrehydrationScript(options)`, also exported from `server-dom`, is the text of the
+classic `<script>` that the Root renders as its last child, with the CSP nonce: it writes `hidden` on the
+Items and the Region from `localStorage` before the first paint. The strip and its script must reach the
+browser in one chunk of the response, and an Item streamed in after the script keeps its server state until
+hydration. The tests are `test/primitive/announcement-banner.test.ts`,
+`test/announcement-banner-prehydration.test.ts`, `test/stored-value.test.ts` and, in Chromium
+(`VITEST_ENV=chromium`), `test/announcement-banner-browser.test.ts`.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

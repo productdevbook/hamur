@@ -302,6 +302,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
+  'announcement-banner': /^(AnnouncementBanner|announcement-banner[.-])/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -498,6 +499,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     header: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'announcement-banner': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1225,6 +1230,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     splitter: VUE_PRIMITIVE_ROOT,
     breadcrumb: VUE_PRIMITIVE_ROOT,
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
+    'announcement-banner': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
@@ -1629,6 +1635,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     header: {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'announcement-banner': {
+      file: 'packages/ui-svelte/src/announcement-banner/parts/AnnouncementBannerRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'bottom-navigation': {

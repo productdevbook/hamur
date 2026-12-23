@@ -107,6 +107,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AnnouncementBanner } from '../../src/announcement-banner'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1555,6 +1556,24 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  AnnouncementBanner: {
+    covers: ['announcement-banner'],
+    render: () => (
+      <AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+        <AnnouncementBanner.Status />
+        <AnnouncementBanner.Region>
+          <AnnouncementBanner.Item value="outage">
+            Uploads are failing.
+            <AnnouncementBanner.Close>x</AnnouncementBanner.Close>
+          </AnnouncementBanner.Item>
+          <AnnouncementBanner.Item value="release">
+            Version 4 is out.
+            <AnnouncementBanner.Close>x</AnnouncementBanner.Close>
+          </AnnouncementBanner.Item>
+        </AnnouncementBanner.Region>
+      </AnnouncementBanner.Root>
     ),
   },
   BottomNavigation: {

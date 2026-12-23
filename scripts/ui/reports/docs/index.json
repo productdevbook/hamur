@@ -70,6 +70,23 @@
       "issues": []
     },
     {
+      "id": "announcement-banner",
+      "component": "AnnouncementBanner",
+      "parts": 5,
+      "props": 26,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "autocomplete",
       "component": "Autocomplete",
       "parts": 21,

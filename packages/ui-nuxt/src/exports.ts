@@ -30,6 +30,13 @@ export const components: Record<string, string[]> = {
     'AngleSliderThumb',
     'AngleSliderValue',
   ],
+  'announcement-banner': [
+    'AnnouncementBannerClose',
+    'AnnouncementBannerItem',
+    'AnnouncementBannerRegion',
+    'AnnouncementBannerRoot',
+    'AnnouncementBannerStatus',
+  ],
   autocomplete: [
     'AutocompleteArrow',
     'AutocompleteBackdrop',

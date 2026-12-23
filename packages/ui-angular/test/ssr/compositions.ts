@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AnnouncementBanner } from '../../src/announcement-banner'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { PhoneInput } from '../../src/phone-input'
@@ -2306,6 +2307,25 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurImageCompareHandle aria-label="Comparison"></div>
     </div>
     <p>after</p>`,
+  ),
+  'announcement-banner': root(
+    [AnnouncementBanner],
+    `
+    <div hamurAnnouncementBannerRoot [items]="items">
+      <div hamurAnnouncementBannerStatus></div>
+      <section hamurAnnouncementBannerRegion>
+        <div hamurAnnouncementBannerItem value="outage">
+          Uploads are failing.
+          <button hamurAnnouncementBannerClose>x</button>
+        </div>
+        <div hamurAnnouncementBannerItem value="release">
+          Version 4 is out.
+          <button hamurAnnouncementBannerClose>x</button>
+        </div>
+      </section>
+    </div>
+    <p>after</p>`,
+    { items: [{ value: 'outage', priority: 1 }, { value: 'release' }] },
   ),
   'bottom-navigation': root(
     [BottomNavigation],

@@ -1069,6 +1069,20 @@ warnings (`getHeaderWarnings`, `HEADER_ROW_ERROR`). Hiding is `reduceScrollDirec
 ones while it is in one of them, before the browser scrolls the page to a control that is painted above the
 edge. `test/header.test.ts` covers them.
 
+## Announcement Banner
+
+`announcement-banner.ts` holds the decisions of Announcement Banner, a component upstream does not have:
+`ANNOUNCEMENT_BANNER_DEFAULTS`, the order of the messages (`getAnnouncementBannerQueue`: the higher
+`priority` first, ties as given), the one to show (`getAnnouncementBannerCurrent`: the first that is not
+dismissed and has an Item, or the one that holds focus while it is still there), the dismissed ids (added,
+reset, and stored as a JSON array of the newest `ANNOUNCEMENT_BANNER_DISMISSED_LIMIT`; a value that is not
+a list is ignored, and a stored id does not hide a message that is not `dismissible`), and
+`readAnnouncementBannerStorage`, with which a server reads them from the `Cookie` header.
+`isAnnouncementBannerArrival` tells whether the Status says a message: one that came after hydration, once,
+not one that waited behind a dismissed one or that a reset brought back. The labels and the development
+warnings (an entry without an Item, an Item without an entry, two entries with one `value`, no Status)
+are here too. `test/announcement-banner.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

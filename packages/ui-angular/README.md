@@ -3125,6 +3125,23 @@ Every popup part renders on `src/internals/primitive-popup.ts`, so `src/internal
 
 The Positioner hook, the anchored Viewport host, the "within a Positioner" check and `providePopupPositioner` are in `src/internals/primitive-popup-anchored.ts` (`anchoredKit`); the generated parts of a primitive with a `positioner` slot (and `primitive-api.ts`, by the primitive's slots) pass the kit as the fifth argument of `injectPopupPart`. Dialog, AlertDialog, Drawer, FloatingPanel and Spotlight's root pass none and ship none of it (BN-584, batch 64).
 
+## Announcement Banner
+
+`AnnouncementBanner` from `@hamur/ui-angular/announcement-banner` is the array of `AnnouncementBannerRoot` (`hamurAnnouncementBannerRoot`), `Region`, `Status`, `Item` and `Close`.
+
+```html
+<div hamurAnnouncementBannerRoot [items]="items">
+  <div hamurAnnouncementBannerStatus></div>
+  <section hamurAnnouncementBannerRegion>
+    <div hamurAnnouncementBannerItem value="release">
+      Version 4 is out. <button hamurAnnouncementBannerClose>x</button>
+    </div>
+  </section>
+</div>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. `(dismissedChange)` emits `{ dismissed, details }`.
+
 ## Sticky
 
 `Sticky` from `@hamur/ui-angular/sticky` is an attribute directive, `hamurSticky`, on the element to pin

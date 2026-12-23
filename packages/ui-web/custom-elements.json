@@ -63565,6 +63565,239 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/announcement-banner/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-announcement-banner",
+          "attributes": [
+            {
+              "name": "storage-key",
+              "fieldName": "storageKey",
+              "type": {
+                "text": "number | string"
+              },
+              "default": "\"announcement-banner\"",
+              "description": "Keeps the dismissed values across reloads under this key while they are uncontrolled. `null` keeps\nnothing."
+            },
+            {
+              "name": "storage",
+              "fieldName": "storage",
+              "type": {
+                "text": "\"local\" | \"cookie\""
+              },
+              "default": "\"local\"",
+              "description": "Where `storageKey` keeps them: `localStorage`, applied before the first paint, or a cookie that a\nserver reads with `readAnnouncementBannerStorage` and passes as `defaultDismissed`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The messages, each with the `value` of its Item. The one with the highest `priority` that is not\ndismissed is shown."
+            },
+            {
+              "kind": "field",
+              "name": "dismissed",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `dismissedchange` event. The values of the dismissed messages, oldest first."
+            },
+            {
+              "kind": "field",
+              "name": "storageKey",
+              "type": {
+                "text": "number | string"
+              },
+              "default": "\"announcement-banner\"",
+              "description": "Keeps the dismissed values across reloads under this key while they are uncontrolled. `null` keeps\nnothing.",
+              "attribute": "storage-key",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "storage",
+              "type": {
+                "text": "\"local\" | \"cookie\""
+              },
+              "default": "\"local\"",
+              "description": "Where `storageKey` keeps them: `localStorage`, applied before the first paint, or a cookie that a\nserver reads with `readAnnouncementBannerStorage` and passes as `defaultDismissed`.",
+              "attribute": "storage",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The element focused when the last message is dismissed while it holds focus. By default the\nelement focus came from, or the next one after the banner."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts: `region` (\"Announcements\"), the name of the Region, and `close` (\"Dismiss\nannouncement\"), the name of the Close."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `dismiss` and `reset`."
+            }
+          ],
+          "events": [
+            {
+              "name": "dismissedchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `dismissed` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Region",
+          "tagName": "hamur-announcement-banner-region",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-announcement-banner-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner",
+          "declaration": {
+            "name": "Root",
+            "module": "src/announcement-banner/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner-region",
+          "declaration": {
+            "name": "Region",
+            "module": "src/announcement-banner/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/announcement-banner/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/announcement-banner/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-announcement-banner-item",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` of the message in the Root's `items`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` of the message in the Root's `items`.",
+              "attribute": "value",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Close",
+          "tagName": "hamur-announcement-banner-close",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner-item",
+          "declaration": {
+            "name": "Root",
+            "module": "src/announcement-banner/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner-close",
+          "declaration": {
+            "name": "Close",
+            "module": "src/announcement-banner/index.ts"
+          }
+        }
+      ]
     }
   ]
 }
