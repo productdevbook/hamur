@@ -8,7 +8,7 @@ import { HAMUR_E3079 } from "../shared/diagnostics/client/HAMUR_E3079.ts"
 import { HAMUR_E3040 } from "../shared/diagnostics/client/HAMUR_E3040.ts"
 import { HAMUR_W3003 } from "../shared/diagnostics/client/HAMUR_W3003.ts"
 import type { HamurSearchInput, HamurSearchKeys } from "./registry.ts"
-import { searchCodecFor } from "./search-codec.ts"
+import { customSearchCodec, searchCodecFor } from "./search-codec.ts"
 
 /**
  * Route names and their params; `.hamur/types/routes.d.ts` (typegen) fills it in with
@@ -276,11 +276,33 @@ export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = 
     return to.path === undefined ? `?${query}${hashOf(to.hash)}` : `${withBase(to.path, baseURL)}${rest}`
   const route = find(routes, to.name)
   if (!route) throw new DiagnosticError(HAMUR_E3040, { name: to.name })
-  const params = (to.params ?? {}) as Record<string, string | string[] | null | undefined>
+  return namedPath(route, (to.params ?? {}) as PathParams, baseURL) + rest
+}
+
+type PathParams = Record<string, string | string[] | null | undefined>
+type Pattern = Pick<NamedRoute, "name" | "path">
+const patterns = new WeakMap<Pattern, { path: string; segments: ReturnType<typeof parsePagePath> }>()
+
+// All links in a render check the same matches. Only the pattern is shared, never the filled params.
+function segmentsOf(route: Pattern) {
+  const { path } = route
+  const known = patterns.get(route)
+  if (known?.path === path) return known.segments
+  const segments = parsePagePath(path.startsWith("/") ? path : `/${path}`)
+  patterns.set(route, { path, segments })
+  return segments
+}
+
+export function matchHref(match: Pattern, params: PathParams): string {
+  const query = customSearchCodec()?.stringify({})
+  return namedPath(match, params, "/") + (query ? `?${query}` : "")
+}
+
+function namedPath(route: Pattern, params: PathParams, baseURL: string): string {
   const literal = (text: string) => text.replace(/[%?#]/g, encodeURIComponent)
   const text = (value: string | string[]) => encodeURIComponent(Array.isArray(value) ? value.join("/") : value)
-  const missing = (name: string) => new Error(`Route "${to.name}" needs the param "${name}"`)
-  const segments = parsePagePath(route.path.startsWith("/") ? route.path : `/${route.path}`).flatMap((segment) => {
+  const missing = (name: string) => new Error(`Route "${route.name}" needs the param "${name}"`)
+  const segments = segmentsOf(route).flatMap((segment) => {
     switch (segment.kind) {
       case "static":
         return [literal(segment.text)]
@@ -319,7 +341,7 @@ export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = 
     }
   })
   const path = segments.join("/") || "/"
-  return `${baseURL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}${rest}`
+  return `${baseURL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`
 }
 
 const UNBASED = /^(?:\/\/|[^/])/
