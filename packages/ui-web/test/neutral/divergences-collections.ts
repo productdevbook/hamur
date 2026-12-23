@@ -539,7 +539,7 @@ const inlineByDefaultBrowser = [
   '<ImageCropper.Viewport /> > touch-action > is none on the Viewport with pinchZoom off in fixedArea',
   '<ImageCropper.Viewport /> > touch-action > is none on the Viewport with pinchZoom on',
   '<ImageCropper.Viewport /> > touch-action > is pan-y pinch-zoom on the Viewport with pinchZoom off at zoom 1',
-  '<ImageCropper.Viewport /> > wheel > does not prevent a Ctrl wheel at the zoom limit',
+  '<ImageCropper.Viewport /> > wheel > keeps a Ctrl wheel from the browser at the zoom limit too',
   '<ImageCropper.Viewport /> > wheel > does not prevent or zoom on a plain wheel',
   '<ImageCropper.Viewport /> > wheel > neither prevents nor zooms a Ctrl wheel with wheelZoom never',
   '<ImageCropper.Viewport /> > wheel > normalises deltaMode lines to 16 px',

@@ -2,7 +2,7 @@ import { DiagnosticError } from "../../shared/diagnostics/index.ts"
 import { describe, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { type AddressInfo, createServer } from "node:net"
-import { nodeConnect, workersConnect, type WorkersConnect } from "./drivers/redis.ts"
+import { nodeConnect, redisDriver, workersConnect, type WorkersConnect } from "./drivers/redis.ts"
 import {
   encodeCommand,
   MAX_BULK,
@@ -628,6 +628,56 @@ async function silentServer(hellos: number) {
   const port = (server.address() as AddressInfo).port
   return { port, closed, accepted: () => accepted, stop: () => new Promise((resolve) => server.close(resolve)) }
 }
+
+test("Bun storage discards a silent Redis pipeline, without replay or timing out a quiet connection", async () => {
+  const commands: string[][] = []
+  let connections = 0
+  const server = createServer((socket) => {
+    const first = ++connections === 1
+    let inbox: Uint8Array = new Uint8Array()
+    socket.on("error", () => {})
+    socket.on("data", (chunk: Uint8Array) => {
+      const parsed = parseCommands(concat([inbox, chunk]))
+      inbox = parsed.rest
+      for (const command of parsed.commands) {
+        if (command[0] === "HELLO") socket.write(HELLO_REPLY)
+        else {
+          commands.push(command)
+          if (!first) socket.write(bulk("fresh"))
+        }
+      }
+    })
+  })
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready))
+  const url = `redis://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const driver = redisDriver({ url }, "bun", 200)
+  try {
+    const results = await Promise.allSettled([
+      driver.getItem("a"),
+      driver.setItem("b", encoder.encode("v")),
+      driver.increment!("c", 1),
+    ])
+    for (const result of results)
+      expect(result).toMatchObject({
+        status: "rejected",
+        reason: { name: "TimeoutError", message: expect.stringContaining("200 ms") },
+      })
+    expect(await driver.getItem("d")).toEqual(encoder.encode("fresh"))
+    await Bun.sleep(300)
+    expect(await driver.getItem("e")).toEqual(encoder.encode("fresh"))
+    expect(connections).toBe(2)
+    expect(commands).toEqual([
+      ["GET", "a"],
+      ["SET", "b", "v"],
+      ["INCRBY", "c", "1"],
+      ["GET", "d"],
+      ["GET", "e"],
+    ])
+  } finally {
+    await driver.dispose()
+    server.close()
+  }
+})
 
 describe("RespClient timeouts", () => {
   test("a server that accepts and never answers fails the handshake after the connect timeout, and the socket is destroyed", async () => {

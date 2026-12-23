@@ -1,3 +1,4 @@
+import { fetchStorage } from "../fetch.ts"
 import {
   HAMUR_E2196,
   HAMUR_E2197,
@@ -174,7 +175,7 @@ export function netlifyBlobsDriver(
         response = await send(url.toString(), { method, headers: { authorization: headers.authorization! } })
       } else {
         const sign = async (): Promise<string> => {
-          const signing = await fetch(url, {
+          const signing = await fetchStorage(url, {
             method,
             headers: { authorization: headers.authorization!, accept: SIGNED_URL },
           })

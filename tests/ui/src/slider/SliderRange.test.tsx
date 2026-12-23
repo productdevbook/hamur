@@ -4,6 +4,7 @@ import { act, fireEvent } from '@mui/internal-test-utils'
 import {
   ControlledRange,
   RangeSlider,
+  ReactingRange,
   StyledRange,
   byTestId,
   control,
@@ -56,6 +57,66 @@ describe('<Slider.Root /> range variables', () => {
     await render(<RangeSlider rootProps={{ defaultValue: [5, 5], min: 5, max: 5 }} />)
 
     expect(range()).toEqual(['0%', '0%'])
+  })
+
+  /** Focuses the first thumb without a visible focus and reads it each time it is focused again. */
+  async function pressOnFocused(name: string) {
+    const input = inputs()[0]
+    await act(() => input.focus({ focusVisible: false } as FocusOptions))
+    expect(input.matches(':focus-visible')).toBe(false)
+    const seen: Array<Array<string | null>> = []
+    // Capture: a restoring focus stops the listeners after it.
+    input.addEventListener(
+      'focus',
+      () => seen.push([input.value, input.getAttribute('aria-valuetext')]),
+      true,
+    )
+    await act(async () => {
+      fireEvent.keyDown(input, { key: name })
+    })
+    return { input, seen }
+  }
+
+  it.skipIf(isJSDOM)(
+    'holds the new value and its text when a key focuses the thumb again',
+    async () => {
+      await render(<RangeSlider rootProps={{ defaultValue: [20, 60] }} />)
+
+      const { input, seen } = await pressOnFocused('ArrowRight')
+
+      expect(seen).toEqual([['21', '21 start range']])
+      expect(input.matches(':focus-visible')).toBe(true)
+    },
+  )
+
+  it.skipIf(isJSDOM)(
+    'holds the kept value and its text on that focus when the change is refused',
+    async () => {
+      await render(<ControlledRange hold />)
+
+      const { seen } = await pressOnFocused('ArrowRight')
+
+      expect(seen).toEqual([['20', '20 start range']])
+    },
+  )
+
+  it.skipIf(isJSDOM)('does not focus the thumb again when the change disables it', async () => {
+    await render(<ReactingRange to="disable" />)
+
+    const { input, seen } = await pressOnFocused('ArrowRight')
+
+    expect(input.disabled).toBe(true)
+    expect(document.activeElement).not.toBe(input)
+    expect(seen).toEqual([])
+  })
+
+  it.skipIf(isJSDOM)('leaves the focus where the change moved it', async () => {
+    await render(<ReactingRange to="move" />)
+
+    const { seen } = await pressOnFocused('ArrowRight')
+
+    expect(document.activeElement).toBe(byTestId('elsewhere'))
+    expect(seen).toEqual([])
   })
 
   it('follows the keyboard', async () => {
