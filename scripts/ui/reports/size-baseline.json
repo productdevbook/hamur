@@ -114,11 +114,11 @@
     },
     "date-picker": {
       "min": 372860,
-      "gzip": 104739
+      "gzip": 106145
     },
     "date-range-picker": {
       "min": 373968,
-      "gzip": 105029
+      "gzip": 106437
     },
     "date-time-field": {
       "min": 98265,
@@ -274,7 +274,7 @@
     },
     "month-picker": {
       "min": 372865,
-      "gzip": 104744
+      "gzip": 106148
     },
     "month-range-calendar": {
       "min": 130301,
@@ -282,7 +282,7 @@
     },
     "month-range-picker": {
       "min": 373973,
-      "gzip": 105033
+      "gzip": 106441
     },
     "navigation-menu": {
       "min": 211622,
@@ -458,11 +458,11 @@
     },
     "time-picker": {
       "min": 318396,
-      "gzip": 91532
+      "gzip": 92996
     },
     "time-range-picker": {
       "min": 319503,
-      "gzip": 91813
+      "gzip": 93249
     },
     "timer": {
       "min": 74261,
@@ -550,7 +550,7 @@
     },
     "year-picker": {
       "min": 372861,
-      "gzip": 104746
+      "gzip": 106150
     },
     "year-range-calendar": {
       "min": 128669,
@@ -558,7 +558,7 @@
     },
     "year-range-picker": {
       "min": 373969,
-      "gzip": 105035
+      "gzip": 106442
     },
     "drill-down-menu": {
       "min": 54409,
@@ -680,11 +680,11 @@
     },
     "date-picker": {
       "min": 394099,
-      "gzip": 111894
+      "gzip": 113335
     },
     "date-range-picker": {
       "min": 394532,
-      "gzip": 111955
+      "gzip": 113403
     },
     "date-time-field": {
       "min": 101278,
@@ -836,7 +836,7 @@
     },
     "month-picker": {
       "min": 393910,
-      "gzip": 111856
+      "gzip": 113296
     },
     "month-range-calendar": {
       "min": 134030,
@@ -844,7 +844,7 @@
     },
     "month-range-picker": {
       "min": 394479,
-      "gzip": 111960
+      "gzip": 113378
     },
     "navigation-menu": {
       "min": 225919,
@@ -1020,11 +1020,11 @@
     },
     "time-picker": {
       "min": 418625,
-      "gzip": 118778
+      "gzip": 120047
     },
     "time-range-picker": {
       "min": 419229,
-      "gzip": 118916
+      "gzip": 120153
     },
     "timer": {
       "min": 76306,
@@ -1112,7 +1112,7 @@
     },
     "year-picker": {
       "min": 393902,
-      "gzip": 111859
+      "gzip": 113293
     },
     "year-range-calendar": {
       "min": 133963,
@@ -1120,7 +1120,7 @@
     },
     "year-range-picker": {
       "min": 394472,
-      "gzip": 111962
+      "gzip": 113381
     },
     "drill-down-menu": {
       "min": 56181,
@@ -1242,11 +1242,11 @@
     },
     "date-picker": {
       "min": 426402,
-      "gzip": 110164
+      "gzip": 111478
     },
     "date-range-picker": {
       "min": 428807,
-      "gzip": 109791
+      "gzip": 111059
     },
     "date-time-field": {
       "min": 105183,
@@ -1398,7 +1398,7 @@
     },
     "month-picker": {
       "min": 426559,
-      "gzip": 109345
+      "gzip": 110571
     },
     "month-range-calendar": {
       "min": 145157,
@@ -1406,7 +1406,7 @@
     },
     "month-range-picker": {
       "min": 428817,
-      "gzip": 109803
+      "gzip": 111067
     },
     "navigation-menu": {
       "min": 223861,
@@ -1582,11 +1582,11 @@
     },
     "time-picker": {
       "min": 347483,
-      "gzip": 95230
+      "gzip": 96651
     },
     "time-range-picker": {
       "min": 349927,
-      "gzip": 95195
+      "gzip": 96566
     },
     "timer": {
       "min": 86669,
@@ -1674,7 +1674,7 @@
     },
     "year-picker": {
       "min": 426550,
-      "gzip": 109346
+      "gzip": 110578
     },
     "year-range-calendar": {
       "min": 143326,
@@ -1682,7 +1682,7 @@
     },
     "year-range-picker": {
       "min": 428808,
-      "gzip": 109804
+      "gzip": 111069
     },
     "drill-down-menu": {
       "min": 61867,
@@ -2370,11 +2370,11 @@
     },
     "date-picker": {
       "min": 381515,
-      "gzip": 107381
+      "gzip": 108865
     },
     "date-range-picker": {
       "min": 382799,
-      "gzip": 107303
+      "gzip": 108823
     },
     "date-time-field": {
       "min": 99693,
@@ -2526,7 +2526,7 @@
     },
     "month-picker": {
       "min": 381523,
-      "gzip": 107392
+      "gzip": 108878
     },
     "month-range-calendar": {
       "min": 134696,
@@ -2534,7 +2534,7 @@
     },
     "month-range-picker": {
       "min": 382807,
-      "gzip": 107317
+      "gzip": 108829
     },
     "navigation-menu": {
       "min": 217607,
@@ -2710,11 +2710,11 @@
     },
     "time-picker": {
       "min": 326138,
-      "gzip": 93385
+      "gzip": 94830
     },
     "time-range-picker": {
       "min": 327421,
-      "gzip": 93671
+      "gzip": 95118
     },
     "timer": {
       "min": 79350,
@@ -2806,7 +2806,7 @@
     },
     "year-picker": {
       "min": 381516,
-      "gzip": 107395
+      "gzip": 108873
     },
     "year-range-calendar": {
       "min": 133937,
@@ -2814,7 +2814,7 @@
     },
     "year-range-picker": {
       "min": 382800,
-      "gzip": 107320
+      "gzip": 108832
     },
     "drill-down-menu": {
       "min": 56834,
@@ -2936,11 +2936,11 @@
     },
     "date-picker": {
       "min": 410616,
-      "gzip": 116034
+      "gzip": 117513
     },
     "date-range-picker": {
       "min": 410766,
-      "gzip": 116087
+      "gzip": 117553
     },
     "date-time-field": {
       "min": 125396,
@@ -3092,7 +3092,7 @@
     },
     "month-picker": {
       "min": 410723,
-      "gzip": 116065
+      "gzip": 117517
     },
     "month-range-calendar": {
       "min": 152024,
@@ -3100,7 +3100,7 @@
     },
     "month-range-picker": {
       "min": 410831,
-      "gzip": 116095
+      "gzip": 117558
     },
     "navigation-menu": {
       "min": 214566,
@@ -3276,11 +3276,11 @@
     },
     "time-picker": {
       "min": 408492,
-      "gzip": 115309
+      "gzip": 116712
     },
     "time-range-picker": {
       "min": 408476,
-      "gzip": 115301
+      "gzip": 116701
     },
     "timer": {
       "min": 81142,
@@ -3356,7 +3356,7 @@
     },
     "year-picker": {
       "min": 410678,
-      "gzip": 116047
+      "gzip": 117508
     },
     "year-range-calendar": {
       "min": 151950,
@@ -3364,7 +3364,7 @@
     },
     "year-range-picker": {
       "min": 410786,
-      "gzip": 116077
+      "gzip": 117540
     },
     "drill-down-menu": {
       "min": 63073,
