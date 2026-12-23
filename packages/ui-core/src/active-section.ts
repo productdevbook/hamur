@@ -1,9 +1,10 @@
 import { SCROLL_EDGE_TOLERANCE_PX, getMaxScrollOffset, normalizeScrollOffset } from './scroll-edges'
 
 /**
- * Which section of a scroll container the reader is in: the example algorithm of CSS Overflow 5
- * (§3.1.8, "Calculating the Active Scroll Marker") for one axis, and the pin that holds the target
- * of a jump until the next scroll (§2.1, the "current scroll target"). Nothing here reads the DOM.
+ * Which section of a scroll container the reader is in: the example algorithm for one axis of
+ * CSS Overflow 5 §3.1.8, "Calculating the Active Scroll Marker", and the pin that holds the target of
+ * a jump until the next scroll, the "current scroll target" of CSS Overflow 5 §2.1. Nothing here
+ * reads the DOM.
  */
 
 export interface ActiveSectionPositionInput {
@@ -63,6 +64,24 @@ export function getActiveSection(positions: readonly number[], scroll: ActiveSec
     if (isReached || isNext) selected = position
   })
   return placed.indexOf(selected)
+}
+
+/**
+ * Whether the target at `index` stays current although another one is reached: only its own mark
+ * moved it, by `shift` px with a list that grew by `growth`. Without this a list in the flow of the
+ * sections and the current one undo each other forever.
+ */
+export function isActiveSectionPushed(
+  positions: readonly number[],
+  index: number,
+  shift: number,
+  growth: number,
+  scroll: ActiveSectionScroll,
+) {
+  if (shift === 0 || Math.abs(shift) > Math.abs(growth) + SCROLL_EDGE_TOLERANCE_PX) return false
+  const before = positions.map((position) => position - shift)
+  const scrollHeight = scroll.scrollHeight - shift
+  return getActiveSection(before, { ...scroll, scrollHeight }) === index
 }
 
 /** Whether the scroll is where a jump to `position` ends. */

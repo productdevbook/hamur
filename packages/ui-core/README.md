@@ -1080,6 +1080,7 @@ targets too near an end of the range to be reached spread over the last eighth o
 scrollport, and the last where nothing scrolls. The pin holds the target of a jump:
 `createActiveSectionPin`, `settleActiveSectionPin` once the scroll is quiet and
 `scrollActiveSectionPin`, which releases it at the next scroll that is not scroll anchoring.
+`isActiveSectionPushed` tells a section that only its own mark in the list moved.
 `resolveScrollInset` reads a computed `scroll-padding` or `scroll-margin`.
 `test/active-section.test.ts` covers them.
 

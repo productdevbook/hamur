@@ -29,6 +29,7 @@ import { trackActiveSection } from './active-section'
 import type { ActiveSectionTarget, ActiveSectionTracker } from './active-section'
 import { isFocusable } from './popups/tabbable'
 import { Timeout } from './popups/timeout'
+import { isScrollableY } from './scrollable'
 import { addTemporaryTabIndex, isFocused } from './temporary-focus'
 
 export type TableOfContentsChangeReason =
@@ -131,19 +132,14 @@ function createRootApi(context: Context<typeof tableOfContentsOptions, {}>): Tab
   const runtime = runtimeOf(instance)
   const { links, checks } = runtime
 
-  const getSections = () => {
-    const sections = new Map<string, { link: Element; element: Element | null }>()
+  const getTargets = () => {
+    const targets = new Map<string, ActiveSectionTarget>()
     for (const link of links) {
       const id = getLinkValue(link)
-      if (id !== null && !sections.has(id))
-        sections.set(id, { link, element: findSection(link, id) })
+      const element = id === null || targets.has(id) ? null : findSection(link, id)
+      if (id !== null && element) targets.set(id, { id, element })
     }
-    return sections
-  }
-  const getTargets = () => {
-    const targets: ActiveSectionTarget[] = []
-    for (const [id, { element }] of getSections()) if (element) targets.push({ id, element })
-    return targets
+    return Array.from(targets.values())
   }
 
   const check = () => {
@@ -165,15 +161,16 @@ function createRootApi(context: Context<typeof tableOfContentsOptions, {}>): Tab
       const root = element as HTMLElement
       const doc = ownerDocument(root)
       const win = ownerWindow(root)
+      const first = new AnimationFrame()
       let isPointed = false
 
       // Its own scroll box only: `scrollIntoView` would stop a scroll of the page.
       const showCurrent = (value: string | null) => {
-        const link = value === null ? undefined : getSections().get(value)?.link
         const isUsed = isPointed || contains(root, activeElement(doc))
-        if (!link || isUsed || root.scrollHeight <= root.clientHeight) return
+        if (value === null || isUsed || !isScrollableY(root)) return
+        const link = Array.from(links).find((each) => getLinkValue(each) === value)
+        if (!link) return
         const style = getComputedStyle(root)
-        if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') return
         const size = root.clientHeight
         const start = root.getBoundingClientRect().top + root.clientTop
         const { top, bottom } = link.getBoundingClientRect()
@@ -186,6 +183,7 @@ function createRootApi(context: Context<typeof tableOfContentsOptions, {}>): Tab
       const spy = trackActiveSection(root, {
         getTargets,
         onChange(value, { reason, event, trigger }) {
+          first.cancel()
           if (value !== state.value) context.change('value', value, { reason, event, trigger })
         },
         onPinSettled() {
@@ -196,16 +194,14 @@ function createRootApi(context: Context<typeof tableOfContentsOptions, {}>): Tab
       })
       const followHash = (reason: 'initial' | 'hash-change', event?: Event) => {
         const id = getTableOfContentsValue(win.location.hash)
-        if (id !== null && getTargets().some((target) => target.id === id)) {
-          spy.pin(id, { reason, event })
-        } else spy.release({ reason, event })
+        if (id !== null) spy.pin(id, { reason, event })
+        else spy.release({ reason, event })
       }
       const handleHash = (event: Event) => followHash(REASONS.hashChange, event)
 
-      // In a frame: some renderers bind the Links after the Root.
-      const first = new AnimationFrame()
+      runtime.tracker = spy
+      // In a frame: some renderers bind the Links after the Root. A press before it goes first.
       first.request(() => {
-        runtime.tracker = spy
         followHash(REASONS.initial)
         spy.refresh()
         showCurrent(state.value)
@@ -247,7 +243,8 @@ function createRootApi(context: Context<typeof tableOfContentsOptions, {}>): Tab
       if (runtime.tracker) check()
     },
     pressLink(event, element) {
-      if (!isSkipNavLinkActivation(event) || opensElsewhere(element)) return
+      const { tracker } = runtime
+      if (!tracker || !isSkipNavLinkActivation(event) || opensElsewhere(element)) return
       const id = getLinkValue(element)
       const target = id === null ? null : findSection(element, id)
       if (id === null || !target) return
@@ -260,7 +257,7 @@ function createRootApi(context: Context<typeof tableOfContentsOptions, {}>): Tab
       }
       // The browser finds no fragment inside a shadow root, so nothing may scroll there.
       const isReachable = target.getRootNode() === ownerDocument(target)
-      runtime.tracker?.pin(id, { reason: REASONS.linkPress, event, trigger: element }, isReachable)
+      tracker.pin(id, { reason: REASONS.linkPress, event, trigger: element }, isReachable)
     },
   }
 }

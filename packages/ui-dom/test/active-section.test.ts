@@ -224,6 +224,75 @@ describe('trackActiveSection', () => {
     expect(changes.at(-1)).toEqual(['two', 'scroll'])
   })
 
+  it('is released where a scroll it was not told of stops the jump', () => {
+    track()
+    const inner = document.createElement('div')
+    inner.style.overflowY = 'auto'
+    Object.defineProperties(inner, { scrollHeight: { value: 200 }, clientHeight: { value: 100 } })
+    layout.scroller.append(inner)
+    press('four')
+    layout.scrollTo(700)
+    input('wheel', inner)
+    expect(changes.at(-1)).toEqual(['four', 'link-press'])
+    layout.scrollEnd()
+    vi.advanceTimersByTime(QUIET)
+    expect(changes.at(-1)).toEqual(['two', 'scroll'])
+  })
+
+  it('lets go of a settled target that is no longer rendered', () => {
+    track()
+    press('four')
+    layout.scrollTo(2350)
+    layout.scrollEnd()
+    tracker!.refresh()
+    expect(changes.at(-1)).toEqual(['four', 'link-press'])
+    layout.headings.four.checkVisibility = () => false
+    tracker!.refresh()
+    expect(changes.at(-1)).toEqual(['three', 'scroll'])
+  })
+
+  it('follows a scroller its targets are added to later, however deep', async () => {
+    track()
+    const pane = layout.scroller
+    for (const heading of Object.values(layout.headings)) heading.remove()
+    tracker!.refresh()
+    expect(changes.at(-1)).toEqual([null, 'scroll'])
+    const flow = document.createElement('div')
+    flow.append(...Object.values(layout.headings))
+    pane.append(flow)
+    await vi.advanceTimersByTimeAsync(20)
+    expect(changes.at(-1)).toEqual(['one', 'scroll'])
+    layout.scrollTo(700)
+    expect(changes.at(-1)).toEqual(['two', 'scroll'])
+    layout.headings.two.id = 'other'
+    await vi.advanceTimersByTimeAsync(20)
+    expect(changes.at(-1)).toEqual(['one', 'scroll'])
+  })
+
+  it.each([
+    { name: 'keeps the section its own mark pushes', pushed: 20, ends: 'two' },
+    { name: 'leaves a section that content pushes too', pushed: 500, ends: 'one' },
+  ])('$name', ({ pushed, ends }) => {
+    let tall = 0
+    Object.defineProperty(document.body, 'offsetHeight', {
+      configurable: true,
+      get: () => 80 + tall,
+    })
+    track()
+    // Half a scrollport ahead of the second section is 400.
+    layout.scrollTo(410)
+    expect(changes.at(-1)).toEqual(['two', 'scroll'])
+    tall = 20
+    for (const id of Object.keys(TOPS)) layout.flow[id] += pushed
+    layout.size.content += pushed
+    tracker!.refresh()
+    layout.scrollTo(412)
+    expect(changes.at(-1)![0]).toBe(ends)
+    layout.scrollTo(405)
+    expect(changes.at(-1)![0]).toBe('one')
+    delete (document.body as { offsetHeight?: unknown }).offsetHeight
+  })
+
   it('stays on a settled target when content above it grows', () => {
     track()
     press('four')

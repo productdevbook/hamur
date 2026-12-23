@@ -1018,11 +1018,15 @@ A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` 
 `trackActiveSection(owner, { getTargets, onChange, onPinSettled })` from `active-section` tells which of
 the targets the reader is at, by core's rules, in the nearest scroll container of the first target in the
 page. It reads at each `scroll`, and in a frame after a resize of the container or its children, a
-change of the container's `style` or `class`, which is how Sticky's padding changes, or `refreshSoon()`.
-Content that is not rendered is left out. `pin(id, change, held)` holds the target of a jump until the
-next scroll after it; without `held` only if the scroll ends where a jump to it does, since the back button
-and a reload restore a scroll position after the fragment changed. The wheel, a touch, a scrolling key or a
-press on the scrollbar releases it at once. It never scrolls. `test/active-section.test.ts` covers it.
+change of the container's `style` or `class`, which is how Sticky's padding changes, an element or an
+`id` that comes or goes anywhere in the document, or `refreshSoon()`. Content that is not rendered is
+left out. A target its own mark pushed back, in a list above the sections in one flow, stays current until
+the reader scrolls the other way. `pin(id, change, held)` holds the target of a jump until the next scroll
+after it; without `held` only if the scroll ends where a jump to it does, since the back button and a reload
+restore a scroll position after the fragment changed. One that is not in the page yet is awaited. The wheel,
+a touch, a scrolling key or a press on the scrollbar releases it at once; a wheel or a touch over a nested
+scroll container takes `held` away, since it can end the jump. It never scrolls. A `scroll` with 300
+headings takes about half a millisecond, so nothing is cached. `test/active-section.test.ts` covers it.
 
 `watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
 `scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles

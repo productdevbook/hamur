@@ -42,6 +42,10 @@ const CSS = `
 [data-box] ul, [data-box] li { margin: 0; padding: 0; list-style: none; }
 [data-box] a { display: block; height: 30px; }
 [data-native] { scroll-target-group: auto; }
+[data-flow] { overflow-anchor: none; }
+[data-flow] [data-slot^='table-of-contents'] { display: block; margin: 0; padding: 0; }
+[data-flow] a[href][data-slot] { width: 160px; font: 16px/20px monospace; }
+[data-flow] a[data-slot][data-active] { letter-spacing: 3px; }
 [data-page] { margin: 0; }
 [data-layer] { display: block; position: sticky; top: var(--sticky-offset, 0px); height: 60px; background: white; }
 `

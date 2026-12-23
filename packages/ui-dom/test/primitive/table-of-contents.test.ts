@@ -79,10 +79,20 @@ describe('tableOfContentsPrimitive', () => {
     Array.from(document.querySelectorAll('[aria-current="location"]'), (link) =>
       link.getAttribute('href'),
     )
-  const press = (link: HTMLElement, init: MouseEventInit = {}) =>
-    link.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...init }),
-    )
+  /** Returns whether the browser would follow it; the listener on `window` keeps it from that. */
+  const press = (link: HTMLElement, init: MouseEventInit = {}) => {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...init })
+    let isFollowed = true
+    const stop = () => {
+      isFollowed = !event.defaultPrevented
+      event.preventDefault()
+    }
+    const end = link.isConnected ? window : link.getRootNode()
+    end.addEventListener('click', stop)
+    link.dispatchEvent(event)
+    end.removeEventListener('click', stop)
+    return isFollowed
+  }
 
   it('is a landmark with the default name, the one of `labels`, or its own', () => {
     expect(setup().root.getAttribute('aria-label')).toBe('On this page')
@@ -213,6 +223,25 @@ describe('tableOfContentsPrimitive', () => {
     expect(layout.headings.two.hasAttribute('tabindex')).toBe(false)
   })
 
+  it('follows a press before its first reading, and takes that `tabindex` back too', () => {
+    const { items } = setup()
+    press(items[1].link)
+    expect(current()).toEqual(['#two'])
+    expect(layout.headings.two.getAttribute('tabindex')).toBe('-1')
+    frame()
+    expect(current()).toEqual(['#two'])
+    vi.advanceTimersByTime(QUIET)
+    expect(layout.headings.two.hasAttribute('tabindex')).toBe(false)
+    expect(changes).toEqual([['two', 'link-press']])
+  })
+
+  it('leaves the section alone for a press while its Root is not bound', () => {
+    const { items } = setup()
+    unmounts[0]()
+    press(items[1].link)
+    expect(layout.headings.two.hasAttribute('tabindex')).toBe(false)
+  })
+
   it('leaves a section with its own `tabindex`, and every one without `focusTarget`', () => {
     layout.headings.two.setAttribute('tabindex', '0')
     const { items } = setup()
@@ -230,6 +259,28 @@ describe('tableOfContentsPrimitive', () => {
     setup()
     frame()
     expect(changes).toEqual([['three', 'initial']])
+  })
+
+  it.each([
+    { name: 'a section that mounts late', event: null, ends: ['late', 'initial'] },
+    { name: 'none once the reader took over', event: 'wheel', ends: ['four', 'scroll'] },
+    { name: 'none once the fragment changed', event: 'hashchange', ends: ['four', 'scroll'] },
+  ])('starts at the fragment of $name', async ({ event, ends }) => {
+    history.replaceState(null, '', '#late')
+    setup([...Object.keys(TOPS), 'late'].map((id) => ({ href: `#${id}` })))
+    frame()
+    expect(changes).toEqual([['one', 'initial']])
+    layout.scrollTo(2300)
+    if (event === 'hashchange') history.replaceState(null, '', '/')
+    if (event) layout.scroller.dispatchEvent(new Event(event, { bubbles: true }))
+    layout.flow.four = 2380
+    layout.add('late', 2390)
+    await vi.advanceTimersByTimeAsync(FRAME)
+    layout.scrollTo(2385)
+    layout.scrollTo(2390)
+    layout.scrollEnd()
+    vi.advanceTimersByTime(QUIET)
+    expect(changes.at(-1)).toEqual(ends)
   })
 
   it('follows a changed fragment, and only while the page ends there', () => {

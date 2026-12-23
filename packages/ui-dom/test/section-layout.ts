@@ -17,6 +17,7 @@ export function createSections(
   const rect = (top: number, tall: number) => ({ top, bottom: top + tall, height: tall }) as DOMRect
   Object.defineProperties(scroller, {
     clientHeight: { configurable: true, get: () => size.height },
+    offsetHeight: { configurable: true, get: () => size.height },
     scrollHeight: { configurable: true, get: () => size.content },
     scrollTop: {
       configurable: true,
@@ -57,7 +58,7 @@ export function createSections(
     remove() {
       for (const heading of Object.values(headings)) heading.remove()
       if (!page) scroller.remove()
-      for (const name of ['clientHeight', 'scrollHeight', 'scrollTop']) {
+      for (const name of ['clientHeight', 'offsetHeight', 'scrollHeight', 'scrollTop']) {
         delete (scroller as unknown as Record<string, unknown>)[name]
       }
       scroller.removeAttribute('style')

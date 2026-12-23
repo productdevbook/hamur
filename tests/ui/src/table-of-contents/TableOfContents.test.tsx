@@ -317,6 +317,70 @@ describe('<TableOfContents />', () => {
       expect(current()).toEqual(['three'])
     })
 
+    it('follows a scroll container that is empty at the start', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { setProps } = await show(<Doc ids={['one', 'two']} sections={[]} />)
+      expect(current()).toEqual([])
+
+      await setProps({ sections: SECTIONS })
+      await laidOut()
+      expect(current()).toEqual(['one'])
+
+      await scrollTo(700)
+      expect(current()).toEqual(['two'])
+      vi.mocked(console.warn).mockRestore()
+    })
+
+    // The list scrolls with the sections, and its second Link takes two lines while it is current:
+    // half a scrollport ahead of the second section is 480, and 500 once it is.
+    it.skipIf(isJSDOM)('keeps the section whose mark pushes it down again', async () => {
+      const onValueChange = vi.fn()
+      await show(
+        <div data-testid="scroller" data-scroller="" data-flow="">
+          <TableOfContents.Root data-testid="root" onValueChange={onValueChange}>
+            <TableOfContents.List>
+              {[
+                { id: 'one', text: 'One' },
+                { id: 'two', text: 'Section two here' },
+                { id: 'three', text: 'Three' },
+                { id: 'four', text: 'Four' },
+              ].map(({ id, text }) => (
+                <TableOfContents.Item key={id}>
+                  <TableOfContents.Link href={`#${id}`}>{text}</TableOfContents.Link>
+                </TableOfContents.Item>
+              ))}
+            </TableOfContents.List>
+          </TableOfContents.Root>
+          <Sections />
+        </div>,
+      )
+      expect(root().offsetHeight).toBe(80)
+      const seen: string[] = []
+
+      for (const top of [476, 484, 490, 488, 484, 486, 520, 498]) {
+        await scrollTo(top)
+        await realWait(100)
+        seen.push(`${top} ${current()} ${root().offsetHeight}`)
+      }
+
+      expect(seen).toEqual([
+        '476 one 80',
+        '484 two 100',
+        '490 two 100',
+        '488 one 80',
+        '484 one 80',
+        '486 two 100',
+        '520 two 100',
+        '498 one 80',
+      ])
+      expect(changes(onValueChange).slice(1)).toEqual([
+        ['two', 'scroll'],
+        ['one', 'scroll'],
+        ['two', 'scroll'],
+        ['one', 'scroll'],
+      ])
+    })
+
     it.skipIf(isJSDOM)('reads again when the content above grows', async () => {
       await show(<Doc />)
       // Scroll anchoring would move the scroll along with the content.
@@ -520,6 +584,22 @@ describe('<TableOfContents />', () => {
 
       await scrollTo(490)
       expect(current()).toEqual(['three'])
+    })
+
+    // jsdom has no `checkVisibility`.
+    it.skipIf(isJSDOM)('lets go of it once its section is hidden', async () => {
+      await show(<Doc />)
+      await press('three')
+      await scrollTo(1400)
+      await quiet()
+      expect(current()).toEqual(['three'])
+
+      await act(async () => {
+        ;(heading('three').parentElement as HTMLElement).style.display = 'none'
+      })
+      await laidOut()
+
+      await waitFor(() => expect(current()).toEqual(['four']))
     })
 
     it('keeps it with no scroll at all, until the reader scrolls', async () => {
@@ -743,6 +823,26 @@ describe('<TableOfContents />', () => {
       ])
     })
 
+    it.each([
+      { name: 'follows it once its section mounts', scrolled: false, ends: 'two' },
+      { name: 'forgets it once the reader scrolls before that', scrolled: true, ends: 'four' },
+    ])('$name', async ({ scrolled, ends }) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      window.history.replaceState(null, '', '#two')
+      const ids = SHORT_TAIL.map(({ id }) => id)
+      const { setProps } = await show(<Doc ids={ids} sections={[]} />)
+      if (scrolled) {
+        await dispatch(document.body, new WheelEvent('wheel', { bubbles: true }))
+      }
+
+      await setProps({ sections: SHORT_TAIL })
+      await scrollTo(SHORT_END)
+      await quiet()
+
+      expect(current()).toEqual([ends])
+      vi.mocked(console.warn).mockRestore()
+    })
+
     it.each(['hashchange', 'popstate'])(
       'follows it on %s with the reason hash-change',
       async (type) => {
@@ -848,14 +948,24 @@ describe('<TableOfContents />', () => {
     it('follows the scroll again when the wheel turns during the jump', async () => {
       const onValueChange = vi.fn()
       await show(<Watched onValueChange={onValueChange} />)
+      // Firefox keeps the scroll position of the test before.
+      await scrollTo(0, document.documentElement)
+      expect(current()).toEqual(['one'])
       const scroll = await smooth()
       try {
-        await act(async () => link('three').click())
         // Once it moves: the `hashchange` of the press would pin the section again before that.
-        await waitFor(() => expect(window.scrollY).toBeGreaterThan(0))
-        await act(async () => {
-          window.dispatchEvent(new WheelEvent('wheel'))
+        const moved = new Promise<number>((resolve) => {
+          const turn = () => {
+            window.dispatchEvent(new WheelEvent('wheel'))
+            resolve(window.scrollY)
+          }
+          window.addEventListener('scroll', turn, { once: true })
         })
+        await act(async () => {
+          link('three').click()
+          await moved
+        })
+        expect(await moved).toBeGreaterThan(0)
         await realWait(1500)
         await laidOut()
 
@@ -864,6 +974,33 @@ describe('<TableOfContents />', () => {
         scroll.stop()
       }
     })
+  })
+
+  it.skipIf(isJSDOM).each([
+    { name: 'follows the scroll when a wheel over a nested pane ends a jump', stops: true },
+    { name: 'keeps the section of a jump when a wheel scrolls a nested pane', stops: false },
+  ])('$name', async ({ stops }) => {
+    await show(<Doc />)
+    const pane = document.createElement('div')
+    pane.setAttribute('style', 'height: 40px; overflow-y: auto')
+    pane.innerHTML = '<div style="height: 200px"></div>'
+    heading('one').after(pane)
+    scroller().style.scrollBehavior = 'smooth'
+
+    await act(async () => link('three').click())
+    await waitFor(() => expect(scroller().scrollTop).toBeGreaterThan(0))
+    await act(async () => {
+      pane.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 10 }))
+      if (stops) {
+        scroller().scrollTo({ top: 100, behavior: 'instant' })
+      }
+    })
+    if (!stops) {
+      await waitFor(() => expect(scroller().scrollTop).toBe(1400), { timeout: 4000 })
+    }
+    await quiet()
+
+    await waitFor(() => expect(current()).toEqual([stops ? 'one' : 'three']))
   })
 
   describe('its own scroll box', () => {
