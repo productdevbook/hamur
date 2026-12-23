@@ -598,6 +598,8 @@ const inputDisabled = (state: InputView) => {
 
 type InputApi = FieldControlApi & {
   native: NativeControl
+  /** Links the Input to a Root that comes after it (the web renderer). */
+  setRoot(root: AnyInstance | undefined): void
   /** The element, as the Field's control and Enter's input; returns the release. */
   attachElement(element: HTMLInputElement): () => void
 }
@@ -636,6 +638,9 @@ export const searchFieldInputPrimitive = /* @__PURE__ */ definePrimitive({
     })
     return {
       native,
+      setRoot(root: AnyInstance | undefined) {
+        context.set('root', root as never)
+      },
       attachElement(element: HTMLInputElement) {
         context.set('inputElement', element)
         context.set('controlElement', element)
@@ -683,10 +688,18 @@ export const searchFieldInputPrimitive = /* @__PURE__ */ definePrimitive({
       bind: (el, part) => {
         const input = el as HTMLInputElement
         const api = part.api as unknown as InputApi
-        const root = rootOf(part.state)?.instance.api as SearchFieldApi | undefined
-        const detach = root?.attachInput(input)
+        let root: SearchFieldApi | undefined
+        let detach: (() => void) | undefined
         const unset = api.attachElement(input)
-        const release = registerInputIdFromPart(part, () => root?.controller.update())
+        const release = registerInputIdFromPart(part, () => {
+          const next = rootOf(part.state)?.instance.api as SearchFieldApi | undefined
+          if (next !== root) {
+            detach?.()
+            root = next
+            detach = root?.attachInput(input)
+          }
+          root?.controller.update()
+        })
         const field = api.fieldScope() as FieldLike | undefined
         const inputRef = field?.validation.inputRef
         if (inputRef) inputRef.current = input

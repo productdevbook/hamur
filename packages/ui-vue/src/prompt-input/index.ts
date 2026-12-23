@@ -1,4 +1,4 @@
-import { createTextVNode } from 'vue'
+import { createTextVNode, inject } from 'vue'
 import type { VNode } from 'vue'
 import type {
   ChangeEventDetails,
@@ -21,6 +21,7 @@ import {
   promptInputTags,
 } from '@hamur/ui-dom/prompt-input'
 import type { PromptInputActions } from '@hamur/ui-dom/prompt-input'
+import { COMPLETION_ROOT, useCompletionKeyHint } from '../completion-root'
 import { useBaseUiId } from '../internals'
 import { createParts, injectInstance, useOption, usePart } from '../primitive'
 import type { RootCapability } from '../primitive'
@@ -96,14 +97,17 @@ const promptInputInput: RootCapability = {
   before(props, attrs, changes) {
     const root = injectInstance(promptInputPrimitive)
     if (!root) throw new Error(OUTSIDE)
+    const completion = inject(COMPLETION_ROOT, undefined)
     const own = textareaAutosize.before!(props, attrs, changes)
-    return () => ({ ...own(), root })
+    return () => ({ ...own(), root, completion })
   },
   setup(instance, props, attrs, expose, sync) {
     const root = injectInstance(promptInputPrimitive)!
     const hintId = useBaseUiId()
     const hint = useOption(root, promptInputKeyHint)
     const keyHint = usePart(root, 'keyHint', 'span')
+    const completion = inject(COMPLETION_ROOT, undefined)
+    const completionHint = completion ? useCompletionKeyHint(completion) : undefined
     const control = textareaAutosize.setup(instance, props, attrs, expose, sync)
     return {
       ...control,
@@ -112,13 +116,15 @@ const promptInputInput: RootCapability = {
           withoutAttrs(rest, [], {
             get 'aria-describedby'() {
               const own = rest['aria-describedby'] as string | undefined
-              return hint.value ? [hintId.value, own].filter(Boolean).join(' ') : own
+              const ids = [hint.value && hintId.value, completionHint?.id(), own]
+              return ids.filter(Boolean).join(' ') || undefined
             },
           }),
         ),
       after: () => [
         ...control.after(),
         keyHint({}, { id: hintId.value }, () => [createTextVNode(hint.value)]) as VNode,
+        ...(completionHint ? [completionHint.render()] : []),
       ],
     }
   },

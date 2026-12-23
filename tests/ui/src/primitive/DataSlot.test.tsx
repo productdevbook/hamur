@@ -66,6 +66,14 @@ const SHARED: Record<string, Record<string, string>> = {
   menu: {
     Separator: 'separator',
   },
+  'message-thread': {
+    Author: 'message-thread-message-author',
+    Time: 'message-thread-message-time',
+    Body: 'message-thread-message-body',
+    BranchPrevious: 'message-thread-branches-previous',
+    BranchNext: 'message-thread-branches-next',
+    BranchCount: 'message-thread-branches-count',
+  },
   'phone-input': {
     Input: 'phone-input-control',
     Search: 'phone-input-input',
@@ -169,6 +177,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Segment: 'time-field-segment',
     Trigger: 'popover-trigger',
   },
+  'announcement-banner': {
+    Close: 'announcement-banner-item-close',
+  },
   'table-of-contents': {
     Link: 'table-of-contents-item-link',
   },
@@ -178,6 +189,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Label: 'bottom-navigation-item-label',
     Badge: 'bottom-navigation-item-badge',
   },
+  'wheel-picker': {
+    Item: 'wheel-picker-column-item',
+  },
   'drill-down-menu': {
     Back: 'drill-down-menu-level-back',
     Title: 'drill-down-menu-level-title',
@@ -185,6 +199,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Item: 'drill-down-menu-level-item',
     Link: 'drill-down-menu-level-link',
     Trigger: 'drill-down-menu-level-trigger',
+  },
+  'search-highlight': {
+    Search: 'search-field',
   },
   'section-nav': {
     Link: 'section-nav-item-link',
@@ -265,8 +282,10 @@ const SHARED: Record<string, Record<string, string>> = {
  * another state, or with no element (Angular's Portal sits on an `ng-template`).
  */
 const UNSHOWN: Record<string, string[]> = {
+  citation: ['Viewport', 'Previous', 'Next'],
   popover: ['Viewport'],
   avatar: ['Fallback', 'Image'],
+  repeater: ['Undo'],
   progress: ['Label'],
   meter: ['Label'],
   checkbox: ['Indicator'],
@@ -343,6 +362,19 @@ const UNSHOWN: Record<string, string[]> = {
     'Row',
     'Separator',
   ],
+  'token-field': [
+    'Arrow',
+    'Empty',
+    'Group',
+    'GroupLabel',
+    'Item',
+    'List',
+    'Popup',
+    'Portal',
+    'Positioner',
+    'Row',
+    'Separator',
+  ],
   'phone-input': [
     'Empty',
     'Group',
@@ -395,18 +427,40 @@ const UNSHOWN: Record<string, string[]> = {
   spotlight: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
+  'availability-grid': ['Caption'],
   'loading-overlay': ['Overlay'],
   'alphabet-index': ['Bubble'],
+  // jsdom cannot record, so there the Error is shown.
+  'voice-recorder': isJSDOM ? ['Audio'] : ['Audio', 'Error'],
+  'camera-capture': [
+    'CaptureTrigger',
+    'ConfirmTrigger',
+    'DeviceSelect',
+    'ErrorMessage',
+    'Preview',
+    'RetakeTrigger',
+    'StopTrigger',
+    'Video',
+  ],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */
 const PROPS: Record<string, Record<string, unknown>> = {
   'qr-code': { value: 'https://base-ui.com' },
+  'rolling-number': { value: 1234 },
   'meter-group': { value: [30, 20] },
   // The tree without its Portal, which `UNSHOWN` lists; the builder's default is the Portal path.
   toast: { inPlace: true },
+  // The Brand is in the Number's Field.Description.
+  'payment-card': { field: true },
+  // The Still is rendered only for an image that loads.
+  'animated-image': {
+    src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+  },
   // JumpToEnd is rendered only while released.
   log: { defaultFollowing: false },
+  repeater: { defaultValue: ['a'] },
+  'message-thread': { defaultFollowing: false },
 }
 
 const FRAMEWORKS: Record<string, string> = {
@@ -483,6 +537,9 @@ it.for(COMPONENTS.map((id) => ({ id })))(
  * leave out, and each one is in a scene's `parts` or here.
  */
 const UNREACHED: Record<string, Record<string, string>> = {
+  repeater: {
+    Undo: 'rendered only after a row is removed',
+  },
   'phone-input': {
     Group: 'the list is flat: the countries are not grouped',
     GroupLabel: 'the list is flat: the countries are not grouped',

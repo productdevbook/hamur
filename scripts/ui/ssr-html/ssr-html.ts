@@ -34,6 +34,8 @@
  *    fixed `<dangling>`, since the frameworks generate a different string for a reference that
  *    points nowhere; a reference that resolves in one framework and dangles in another still
  *    differs. A dangling `form` is kept as it is.
+ *    An `href` to a fragment is renamed the same way; a generated one that no element carries is
+ *    `#<dangling>`, and an author's is kept.
  *    `data-id` is renamed the same way when an element carries that id; otherwise the generated
  *    prefix of its value (`base-ui-_R_0_`, `base-ui-v-0`) is `base-ui-<id>`. A menu Popup's
  *    `data-rootownerid` is renamed the same way, else it is the fixed `<root id>`.
@@ -200,6 +202,9 @@ export function normalizeHtml(html: string): string {
           if (name === 'data-rootownerid') return [name, ids.get(value) ?? '<root id>']
           if (name === 'data-id')
             return [name, ids.get(value) ?? value.replace(GENERATED_ID_PREFIX, 'base-ui-<id>')]
+          if (name === 'href' && ids.has(value.slice(1)) && value.startsWith('#'))
+            return [name, ids.get(value.slice(1))!]
+          if (name === 'href' && value.startsWith('#base-ui-')) return [name, `#${DANGLING}`]
           if (ID_LIST_ATTRIBUTES.has(name)) {
             return [
               name,
@@ -327,7 +332,14 @@ function applyKnown(own: string, reference: string, attribute: string): string {
       }),
     )
     const rest = source.filter((_, index) => !missing.has(index)).join('\n')
-    if (pool.length > 0) return own
+    // A renderer that drops a declaration leaves out a style that has no other: it takes the
+    // reference when the rest of the markup is the same.
+    if (pool.length > 0)
+      return attribute === 'style' &&
+        lines.filter((_, index) => !mine.includes(index)).join('\n') ===
+          source.filter((_, index) => !theirs.includes(index)).join('\n')
+        ? reference
+        : own
     if (rest === own) return reference
     // It also leaves out another attribute that entry covers: only this attribute's lines are added.
     return diffLines(own, reference)
@@ -344,27 +356,9 @@ function applyKnown(own: string, reference: string, attribute: string): string {
   return lines.join('\n')
 }
 
-/** `reference` without its `<tag>` elements that have `attribute`. */
-function stripElement(reference: string, tag: string, attribute: string) {
-  const lines = reference.split('\n')
-  const kept: string[] = []
-  for (let index = 0; index < lines.length; index += 1) {
-    if (lines[index].trim() !== `<${tag}`) {
-      kept.push(lines[index])
-      continue
-    }
-    let end = index
-    while (end < lines.length && lines[end].trim() !== '>') end += 1
-    const block = lines.slice(index, end + 1)
-    if (!block.some((line) => line.trimStart().startsWith(`${attribute}=`))) kept.push(...block)
-    index = end
-  }
-  return kept.join('\n')
-}
-
-/** `own` without its `<tag>` elements that have `attribute`, and their content. */
-function stripSubtree(own: string, tag: string, attribute: string, alone = false) {
-  const lines = own.split('\n')
+/** `text` without its `<tag>` elements that have `attribute`, and their content. */
+function stripSubtree(text: string, tag: string, attribute: string, alone = false) {
+  const lines = text.split('\n')
   const kept: string[] = []
   for (let index = 0; index < lines.length; index += 1) {
     if (lines[index].trim() !== `<${tag}`) {
@@ -439,7 +433,7 @@ export function compareStates(
       if (!pair) continue
       const before = stripped.get(entry.framework)
       const base = before?.text ?? pair.reference
-      const text = stripElement(base, entry.element!, entry.attribute)
+      const text = stripSubtree(base, entry.element!, entry.attribute)
       if (text !== base)
         stripped.set(entry.framework, {
           entries: [...(before?.entries ?? []), entry],

@@ -1961,6 +1961,44 @@ describe('<FileUpload />', () => {
     )
   })
 
+  describe('prop: actionsRef', () => {
+    it('adds files as a pick does, with reason imperative-action', async () => {
+      const actionsRef = { current: null as { add(files: File[]): void } | null }
+      const onValueChange = vi.fn()
+      const a = makeFile('a.pdf')
+      const b = makeFile('b.pdf')
+      await render(
+        <Upload rootProps={{ actionsRef, multiple: true, defaultValue: [a], onValueChange }} />,
+      )
+
+      await act(async () => {
+        actionsRef.current!.add([b])
+      })
+      await settle()
+      expect(names()).toEqual(['a.pdf', 'b.pdf'])
+      expect(onValueChange.mock.calls[0][1].reason).toBe('imperative-action')
+      expect(announced()).toBe('b.pdf added')
+    })
+
+    it('rejects an added file that fails a check, with reason imperative-action', async () => {
+      const actionsRef = { current: null as { add(files: File[]): void } | null }
+      const onValueChange = vi.fn()
+      const onFileReject = vi.fn()
+      await render(
+        <Upload rootProps={{ actionsRef, accept: 'image/*', onValueChange, onFileReject }} />,
+      )
+
+      await act(async () => {
+        actionsRef.current!.add([makeFile('report.pdf')])
+      })
+      await settle()
+      expect(names()).toEqual([])
+      expect(rejectedNames()).toEqual(['report.pdf'])
+      expect(onFileReject.mock.calls[0][1].reason).toBe('imperative-action')
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+  })
+
   describe('announcements', () => {
     it('renders one polite, atomic status region that is empty on mount', async () => {
       await render(<Upload rootProps={{ defaultValue: [makeFile('a.pdf')] }} />)

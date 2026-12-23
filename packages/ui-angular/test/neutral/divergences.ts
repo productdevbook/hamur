@@ -223,6 +223,11 @@ export const alertDialogReactOnly = [
  */
 export const popconfirmDivergences = ['gives a render function of Confirm the pending state']
 
+/** The Trigger is the template's element, a `button`: a directive cannot replace its host. */
+export const citationDivergences = [
+  '<Citation /> > markup > renders a Trigger of an unknown source as a span',
+]
+
 /** Popover tests that render a Toolbar through a `render` element (translated in `test/toolbar.test.ts`). */
 export const popoverUnportedComponents = [
   'does not relay composite keys from the popup to the toolbar',
@@ -358,6 +363,8 @@ export const hydrationKeepsNodes = [
   '<SkipNavLink /> > hydration > is revealed at mount when it is already focused at hydration',
   '<DataTable /> > server rendering > keeps the server’s cells when it hydrates',
   '<Splitter.Root /> > server rendering > keeps the server’s Separators when it hydrates',
+  '<SaveBar /> > server rendering and hydration > hydrates without a mismatch, then counts what was typed before',
+  'is at its end: false, for a reader who scrolled before hydration',
 ]
 
 /**
@@ -473,6 +480,11 @@ export const maskedInputDivergences = [
   '<MaskedInput /> > warnings > warns for value without onValueChange',
   '<MaskedInput /> > guide > lets render and plain children replace the two spans, render getting typed and remaining',
   '<MaskedInput /> > server and hydration > conforms a text set in the server-rendered Input before hydration and reports it once with input-change',
+]
+
+/** The same new Input when hydrating; translated in `test/ssr.test.ts`. */
+export const paymentCardDivergences = [
+  '<PaymentCard /> > server and hydration > takes text put in the number before hydration',
 ]
 
 /**
@@ -1027,6 +1039,7 @@ export const knownDivergences = [
   ...segmentGroupDivergences,
   ...transferListDivergences,
   ...maskedInputDivergences,
+  ...paymentCardDivergences,
   ...currencyInputDivergences,
   ...monthYearDivergences,
   ...textareaAutosizeDivergences,
@@ -1049,6 +1062,7 @@ export const knownDivergences = [
   ...popoverRenderCallbacks,
   ...alertDialogReactOnly,
   ...popconfirmDivergences,
+  ...citationDivergences,
   ...menuRenderCallbacks,
   ...menuReactOnly,
   ...menuReactRouter,

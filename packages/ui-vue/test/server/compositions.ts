@@ -59,6 +59,7 @@ import { Marquee } from '../../src/marquee'
 import { MaskedInput } from '../../src/masked-input'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { MonthCalendar } from '../../src/month-calendar'
 import { MonthField } from '../../src/month-field'
 import { MonthPicker } from '../../src/month-picker'
@@ -98,9 +99,15 @@ import { Separator } from '../../src/separator'
 import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
+import { SaveBar } from '../../src/save-bar'
 import { Header } from '../../src/header'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Repeater } from '../../src/repeater'
+import { SearchHighlight } from '../../src/search-highlight'
+import { RollingNumber } from '../../src/rolling-number'
+import { Stories } from '../../src/stories'
+import { ZoomableView } from '../../src/zoomable-view'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -110,14 +117,26 @@ import { Switch } from '../../src/switch'
 import { Tabs } from '../../src/tabs'
 import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
+import { VoiceRecorder } from '../../src/voice-recorder'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { AlphabetIndex } from '../../src/alphabet-index'
+import { Citation } from '../../src/citation'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
+import { AnnouncementBanner } from '../../src/announcement-banner'
+import { SwipeActions } from '../../src/swipe-actions'
 import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
+import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { LinkCard } from '../../src/link-card'
+import { WheelPicker } from '../../src/wheel-picker'
+import { AnimatedImage } from '../../src/animated-image'
+import { ListDetail } from '../../src/list-detail'
 import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
@@ -142,6 +161,8 @@ import { VisuallyHidden } from '../../src/visually-hidden'
 import { WeekCalendar } from '../../src/week-calendar'
 import type { WeekCalendarGridData } from '../../src/week-calendar'
 import type { CalendarHeatmapLayout } from '../../src/calendar-heatmap'
+import { AvailabilityGrid } from '../../src/availability-grid'
+import type { AvailabilityGridLayout } from '@hamur/ui-core'
 import { WeekPicker } from '../../src/week-picker'
 
 export interface Composition {
@@ -157,6 +178,10 @@ const ColorModeText = defineComponent(() => {
 })
 
 const FRUITS = ['Apple', 'Banana', 'Cherry']
+const TOKENS = [
+  { type: 'text' as const, text: 'Ask ' },
+  { type: 'token' as const, text: '@Alice' },
+]
 
 function weekGrid() {
   return h(WeekCalendar.Grid, null, {
@@ -327,6 +352,47 @@ const dialog = (open: boolean) => () =>
       ]),
     ]),
   ])
+
+const availabilityGrid = () =>
+  h(
+    AvailabilityGrid.Root,
+    {
+      minTime: '09:00',
+      maxTime: '12:00',
+      slotDuration: 60,
+      days: [1, 2],
+      defaultValue: [{ day: 1, start: '09:00', end: '11:00' }],
+      name: 'times',
+    },
+    () => [
+      h(AvailabilityGrid.Grid, null, {
+        default: (layout: AvailabilityGridLayout) => [
+          h(AvailabilityGrid.GridHeader, null, () =>
+            h(AvailabilityGrid.GridRow, null, () => [
+              h('td'),
+              ...layout.days.map((day) =>
+                h(AvailabilityGrid.DayHeader, { key: day.day, day: day.day }),
+              ),
+            ]),
+          ),
+          h(AvailabilityGrid.GridBody, null, () =>
+            layout.rows.map((row) =>
+              h(AvailabilityGrid.GridRow, { key: row.time }, () => [
+                h(AvailabilityGrid.TimeHeader, { time: row.time }),
+                ...layout.days.map((day) =>
+                  h(AvailabilityGrid.Cell, { key: day.day, day: day.day, time: row.time }),
+                ),
+              ]),
+            ),
+          ),
+        ],
+      }),
+      h(AvailabilityGrid.ActiveCell),
+      h(AvailabilityGrid.Legend, null, () =>
+        [0, 1, 2, 3, 4].map((level) => h(AvailabilityGrid.LegendItem, { key: level, level })),
+      ),
+    ],
+  )
 
 const calendarHeatmap = () =>
   h(
@@ -785,6 +851,9 @@ const STANDUP = {
   end: '2026-11-10T09:30',
 }
 
+const announcement = (value: string, text: string) =>
+  h(AnnouncementBanner.Item, { value }, () => [text, h(AnnouncementBanner.Close, null, () => 'x')])
+
 const bottomNavigationItem = (href: string, label: string, active: boolean, badge?: string) =>
   h(BottomNavigation.Item, null, () => [
     h(BottomNavigation.Link, { href, active }, () => [
@@ -798,6 +867,20 @@ const sectionNavItem = (href: string, label: string, active: boolean) =>
   h(SectionNav.Item, null, () => [h(SectionNav.Link, { href, active }, () => label)])
 
 export const compositions: Composition[] = [
+  {
+    name: 'AnimatedImage',
+    render: () => [
+      h(AnimatedImage.Root, null, () => [
+        h(AnimatedImage.PlayControl),
+        h(AnimatedImage.Image, { alt: 'A cat', src: '/cat.gif', stillSrc: '/cat.png' }),
+      ]),
+      h(AnimatedImage.Root, null, () => [
+        h(AnimatedImage.PlayControl),
+        h(AnimatedImage.Image, { alt: 'A cat', src: '/cat.gif' }),
+        h(AnimatedImage.Still),
+      ]),
+    ],
+  },
   {
     name: 'Accordion',
     render: () =>
@@ -996,6 +1079,7 @@ export const compositions: Composition[] = [
       ),
   },
   { name: 'CalendarHeatmap', render: calendarHeatmap },
+  { name: 'AvailabilityGrid', render: availabilityGrid },
   {
     name: 'PromptInput',
     render: () => [
@@ -1006,6 +1090,20 @@ export const compositions: Composition[] = [
       h(PromptInput.Root, { submitMode: 'mod-enter', status: 'streaming' }, () => [
         h(PromptInput.Input, { 'aria-label': 'Message', defaultValue: 'Draft' }),
         h(PromptInput.Submit, null, () => 'Stop'),
+      ]),
+    ],
+  },
+  {
+    name: 'InlineCompletion',
+    render: () => [
+      h(InlineCompletion.Root, null, () => [
+        h(InlineCompletion.Input, { 'aria-label': 'Reply', defaultValue: 'Hello' }),
+        h(InlineCompletion.Ghost),
+        h(InlineCompletion.Accept, null, () => 'Accept'),
+      ]),
+      h(InlineCompletion.Root, { defaultSuggestion: ' world' }, () => [
+        h(PromptInput.Root, null, () => h(PromptInput.Input, { 'aria-label': 'Message' })),
+        h(InlineCompletion.Ghost),
       ]),
     ],
   },
@@ -1093,6 +1191,51 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'VoiceRecorder',
+    render: () => [
+      h(VoiceRecorder.Root, { name: 'message' }, () => [
+        h(VoiceRecorder.Trigger, null, () => 'Record'),
+        h(VoiceRecorder.Pause),
+        h(VoiceRecorder.Cancel),
+        h(VoiceRecorder.Time),
+        h(VoiceRecorder.Waveform),
+        h(VoiceRecorder.Audio),
+        h(VoiceRecorder.Error),
+        h(VoiceRecorder.Status),
+      ]),
+    ],
+  },
+  {
+    name: 'PaymentCard',
+    render: () => [
+      h(PaymentCard.Root, null, () => [
+        h(Field.Root, { name: 'number' }, () => [
+          h(Field.Label, null, () => 'Card number'),
+          h(PaymentCard.Number, { defaultValue: '4111111111111111' }),
+          h(Field.Description, null, () => [h(PaymentCard.Brand)]),
+        ]),
+        h(PaymentCard.Expiry, { 'aria-label': 'Expiry date (MM/YY)', defaultValue: '1229' }),
+        h(PaymentCard.Cvc, { 'aria-label': 'Security code' }),
+      ]),
+    ],
+  },
+  {
+    name: 'CameraCapture',
+    render: () => [
+      h(CameraCapture.Root, null, () => [
+        h(CameraCapture.Video),
+        h(CameraCapture.Preview),
+        h(CameraCapture.ErrorMessage),
+        h(CameraCapture.StartTrigger, null, () => 'Start camera'),
+        h(CameraCapture.CaptureTrigger, null, () => 'Take photo'),
+        h(CameraCapture.RetakeTrigger, null, () => 'Retake'),
+        h(CameraCapture.ConfirmTrigger, null, () => 'Use photo'),
+        h(CameraCapture.StopTrigger, null, () => 'Stop'),
+        h(CameraCapture.DeviceSelect),
+      ]),
+    ],
+  },
+  {
     name: 'BottomNavigation',
     render: () => [
       h(BottomNavigation.Root, { 'aria-label': 'Main' }, () => [
@@ -1103,6 +1246,57 @@ export const compositions: Composition[] = [
         ]),
       ]),
     ],
+  },
+  {
+    name: 'Citation',
+    render: () => [
+      h(
+        Citation.Root,
+        {
+          sources: [
+            { id: 'alpha', title: 'Alpha report' },
+            { id: 'beta', title: 'Beta survey' },
+          ],
+          references: ['alpha', ['alpha', 'beta'], 'beta'],
+        },
+        () => [
+          h(Citation.Trigger, { sources: 'alpha' }),
+          h(Citation.Trigger, { sources: ['alpha', 'beta'] }),
+          h(Citation.NoteRef, { source: 'beta' }),
+          h(Citation.Portal, null, () =>
+            h(Citation.Positioner, { sideOffset: 8 }, () =>
+              h(Citation.Popup, null, () => [
+                h(Citation.Title),
+                h(Citation.Page, { source: 'alpha' }, () => 'Alpha report'),
+                h(Citation.ListLink),
+              ]),
+            ),
+          ),
+          h(Citation.List, null, () => [
+            h(Citation.ListItem, { source: 'alpha' }, () => [
+              'Alpha report ',
+              h(Citation.BackLink),
+            ]),
+            h(Citation.ListItem, { source: 'beta' }, () => ['Beta survey ', h(Citation.BackLink)]),
+          ]),
+        ],
+      ),
+    ],
+  },
+  {
+    name: 'AnnouncementBanner',
+    render: () =>
+      h(
+        AnnouncementBanner.Root,
+        { items: [{ value: 'outage', priority: 1 }, { value: 'release' }] },
+        () => [
+          h(AnnouncementBanner.Status),
+          h(AnnouncementBanner.Region, null, () => [
+            announcement('outage', 'Uploads are failing.'),
+            announcement('release', 'Version 4 is out.'),
+          ]),
+        ],
+      ),
   },
   {
     name: 'SectionNav',
@@ -1133,6 +1327,89 @@ export const compositions: Composition[] = [
       ]),
   },
   {
+    name: 'WheelPicker',
+    render: () => [
+      h(WheelPicker.Root, { 'aria-label': 'Time' }, () => [
+        h(WheelPicker.Indicator),
+        h(WheelPicker.ColumnLabel, null, () => 'Hour'),
+        h(
+          WheelPicker.Column,
+          { name: 'hour', items: ['07', '08', '09'], defaultValue: '08' },
+          {
+            default: ({ item }: { item: string }) => [
+              h(WheelPicker.Item, { value: item }, () => item),
+            ],
+          },
+        ),
+      ]),
+    ],
+  },
+  {
+    name: 'ReasoningDisclosure',
+    render: () =>
+      h(ReasoningDisclosure.Root, { defaultOpen: true, duration: 65000 }, () => [
+        h(ReasoningDisclosure.Trigger, null, () => ['Thinking ', h(ReasoningDisclosure.Time)]),
+        h(ReasoningDisclosure.Panel, null, () =>
+          h(ReasoningDisclosure.Viewport, null, () => 'The question asks for a list.'),
+        ),
+        h(ReasoningDisclosure.Status),
+      ]),
+  },
+  {
+    name: 'MessageThread',
+    render: () => {
+      const date = Date.UTC(2026, 0, 5, 9, 30)
+      const message = (props: { messageId: string }, author: string, body: string) =>
+        h(MessageThread.Message, props, () => [
+          h(MessageThread.Author, null, () => author),
+          h(MessageThread.Time, { date }),
+          h(MessageThread.Body, null, () => body),
+        ])
+      return h(MessageThread.Root, { locale: 'en-US', timeZone: 'UTC' }, () => [
+        h(
+          MessageThread.Viewport,
+          { 'aria-label': 'Conversation', renderBeforeHydration: true },
+          () =>
+            h(MessageThread.Content, null, () => [
+              h(MessageThread.DateSeparator, { date }),
+              message({ messageId: 'a' }, 'Ada', 'Is the report ready?'),
+              h(MessageThread.UnreadMarker),
+              h(MessageThread.Message, { messageId: 'b', pending: true }, () => [
+                h(MessageThread.Author, null, () => 'Grace'),
+                h(MessageThread.Time, { date }),
+                h(MessageThread.Body, null, () => 'Sending'),
+                h(MessageThread.Branches, { defaultBranch: 1, branchCount: 3 }, () => [
+                  h(MessageThread.BranchPrevious, null, () => '<'),
+                  h(MessageThread.BranchCount),
+                  h(MessageThread.BranchNext, null, () => '>'),
+                ]),
+              ]),
+            ]),
+        ),
+        h(MessageThread.JumpToEnd),
+        h(MessageThread.Status),
+      ])
+    },
+  },
+  {
+    name: 'SwipeActions',
+    render: () => [
+      h(SwipeActions.Root, null, () => [
+        h(SwipeActions.Actions, { side: 'start' }, () => [
+          h(SwipeActions.Action, null, () => 'Pin'),
+        ]),
+        h(SwipeActions.Content, null, () => [
+          'Report.pdf',
+          h(SwipeActions.Trigger, { 'aria-label': 'More actions for Report.pdf' }, () => 'More'),
+        ]),
+        h(SwipeActions.Actions, { side: 'end' }, () => [
+          h(SwipeActions.Action, null, () => 'Archive'),
+          h(SwipeActions.Action, { fullSwipe: true }, () => 'Delete'),
+        ]),
+      ]),
+    ],
+  },
+  {
     name: 'LinkCard',
     render: () => [
       h(LinkCard.Root, null, () => [
@@ -1141,6 +1418,40 @@ export const compositions: Composition[] = [
         h('button', { type: 'button' }, 'Save'),
       ]),
     ],
+  },
+  {
+    name: 'SearchHighlight',
+    render: () => [
+      h(SearchHighlight.Root, { defaultQuery: 'Saved' }, () => [
+        h(SearchHighlight.Search, null, () => [h(SearchField.Input, { 'aria-label': 'Find' })]),
+        h(SearchHighlight.Count),
+        h(SearchHighlight.Previous, null, () => 'Previous'),
+        h(SearchHighlight.Next, null, () => 'Next'),
+        h(SearchHighlight.Content, null, () => 'Saved addresses'),
+      ]),
+    ],
+  },
+  {
+    name: 'ListDetail',
+    render: () =>
+      h(ListDetail.Root, { defaultValue: 'a' }, () => [
+        h(ListDetail.List, null, () => [
+          h(ListDetail.Item, { value: 'a' }, () => 'First'),
+          h(ListDetail.Item, { value: 'b', disabled: true }, () => 'Second'),
+        ]),
+        h(ListDetail.Detail, null, () => [
+          h(ListDetail.Back, null, () => 'Back'),
+          h(ListDetail.Title, null, () => 'Subject'),
+        ]),
+      ]),
+  },
+  {
+    name: 'ListDetail (empty)',
+    render: () =>
+      h(ListDetail.Root, null, () => [
+        h(ListDetail.List, null, () => [h(ListDetail.Item, { value: 'a' }, () => 'First')]),
+        h(ListDetail.Detail, null, () => [h(ListDetail.Empty, null, () => 'Nothing open')]),
+      ]),
   },
   { name: 'Lightbox', render: lightbox(false) },
   { name: 'Lightbox (open)', render: lightbox(true) },
@@ -1203,6 +1514,23 @@ export const compositions: Composition[] = [
               h(MentionInput.Empty, null, () => 'No fruits found.'),
               h(MentionInput.List, null, (item: string) =>
                 h(MentionInput.Item, { key: item, value: item }, () => item),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+  },
+  {
+    name: 'TokenField',
+    render: () =>
+      h(TokenField.Root, { items: FRUITS, name: 'message', defaultValue: TOKENS }, () => [
+        h(TokenField.Input, { 'aria-label': 'Message' }),
+        h(TokenField.Portal, null, () =>
+          h(TokenField.Positioner, null, () =>
+            h(TokenField.Popup, null, () => [
+              h(TokenField.Empty, null, () => 'No fruits found.'),
+              h(TokenField.List, null, (item: string) =>
+                h(TokenField.Item, { key: item, value: item }, () => item),
               ),
             ]),
           ),
@@ -1605,6 +1933,18 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'SaveBar',
+    render: () =>
+      h(SaveBar.Root, null, () => [
+        h(SaveBar.Bar, null, () => [
+          'Unsaved changes',
+          h(SaveBar.Discard, null, () => 'Discard'),
+          h(SaveBar.Save, null, () => 'Save'),
+        ]),
+        h(SaveBar.Status),
+      ]),
+  },
+  {
     name: 'TableOfContents',
     render: () =>
       h(TableOfContents.Root, { defaultValue: 'options' }, () =>
@@ -1631,6 +1971,53 @@ export const compositions: Composition[] = [
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
       ]),
+  },
+  {
+    name: 'Repeater',
+    render: () =>
+      h(Repeater.Root, { name: 'lines', defaultValue: ['a', 'b'] }, () => [
+        h(Repeater.List, null, (line: string) =>
+          h(Repeater.Item, { value: line }, () => [
+            h(Repeater.Handle),
+            h('span', null, line),
+            h(Repeater.MoveButton, { to: 'next' }, () => 'Down'),
+            h(Repeater.Remove),
+          ]),
+        ),
+        h(Repeater.Add, null, () => 'Add line'),
+        h(Repeater.Undo, null, () => 'Undo remove'),
+      ]),
+  },
+  {
+    name: 'RollingNumber',
+    render: () =>
+      h('p', null, [
+        h(RollingNumber, {
+          value: 1234.5,
+          locale: 'en-US',
+          format: { style: 'currency', currency: 'USD' },
+          announce: true,
+        }),
+      ]),
+  },
+  {
+    name: 'Stories',
+    render: () => [
+      h(Stories.Root, { count: 2, defaultPlaying: false, 'aria-label': 'Lisbon' }, () => [
+        h(Stories.Progress, null, () => [
+          h(Stories.ProgressSegment, { index: 0 }),
+          h(Stories.ProgressSegment, { index: 1 }),
+        ]),
+        h(Stories.AutoplayControl),
+        h(Stories.MuteButton),
+        h(Stories.Viewport, null, () => [
+          h(Stories.Item, { index: 0 }, () => 'Harbour'),
+          h(Stories.Item, { index: 1 }, () => 'Tram'),
+        ]),
+        h(Stories.Previous),
+        h(Stories.Next),
+      ]),
+    ],
   },
   {
     name: 'DrillDownMenu',
@@ -1665,6 +2052,20 @@ export const compositions: Composition[] = [
       h(LoadingOverlay.Root, { loading: true }, () => [
         h(LoadingOverlay.Content, null, () => 'Saved addresses'),
         h(LoadingOverlay.Overlay, null, () => 'Saving'),
+      ]),
+  },
+  {
+    name: 'ZoomableView',
+    render: () =>
+      h(ZoomableView.Root, { defaultZoom: 2 }, () => [
+        h(ZoomableView.Viewport, null, () => [
+          h(ZoomableView.Content, null, () => 'Map of the valley'),
+        ]),
+        h(ZoomableView.ZoomIn, null, () => '+'),
+        h(ZoomableView.ZoomOut, null, () => '-'),
+        h(ZoomableView.Reset, null, () => 'Fit'),
+        h(ZoomableView.Pan, { direction: 'up' }, () => 'Up'),
+        h(ZoomableView.Value),
       ]),
   },
   {

@@ -59,6 +59,7 @@ import {
 import { warn } from '@hamur/ui-utils/warn'
 import { INTERACTIVE_SELECTOR } from './interactive'
 import { FormReset } from './form-reset'
+import { writeInputFiles } from './input-files'
 import { Timeout } from './popups/timeout'
 import { linkFileUpload } from './file-upload-link'
 import type { FieldLike } from './primitive/fieldControl'
@@ -99,6 +100,11 @@ export function createFileUploadChangeDetails(
     added: files.added ?? [],
     removed: files.removed ?? [],
   }) as FileUploadChangeDetails
+}
+
+export interface FileUploadActions {
+  /** Adds files with the checks of a pick or a drop: a rejected one is reported, not added. */
+  add(files: readonly File[]): void
 }
 
 export interface FileUploadControllerParams {
@@ -323,19 +329,8 @@ export class FileUploadController {
     if (!input || (this.written !== null && areFileUploadFilesEqual(this.written, value))) {
       return
     }
-    const View = ownerWindow(input) as Window & typeof globalThis
-    if (typeof View.DataTransfer !== 'function') {
-      return
-    }
-    try {
-      const transfer = new View.DataTransfer()
-      for (const file of value) {
-        transfer.items.add(file)
-      }
-      input.files = transfer.files
+    if (writeInputFiles(input, value)) {
       this.written = value
-    } catch {
-      // A browser without a constructible DataTransfer keeps the picker's own list.
     }
   }
 
@@ -371,7 +366,7 @@ export class FileUploadController {
   // -------------------------------------------------------------------------------------------
 
   /**
-   * One attempt of the picker, a drop or a paste: the checks, `validate` (queued behind earlier
+   * One attempt of the picker, a drop, a paste or `actionsRef`: the checks, `validate` (queued behind earlier
    * attempts while one is pending), then the change and the rejections together.
    */
   add(files: readonly File[], reason: FileUploadAddReason, event?: Event) {
@@ -1503,6 +1498,7 @@ const fileUploadOptions = /* @__PURE__ */ defineOptions({
       REASONS.inputPaste,
       REASONS.itemRemovePress,
       REASONS.clearPress,
+      REASONS.imperativeAction,
       REASONS.none,
     ],
   }),
@@ -1528,6 +1524,9 @@ const fileUploadOptions = /* @__PURE__ */ defineOptions({
   locale: /* @__PURE__ */ opt.value<Intl.LocalesArgument | undefined>(),
   name: /* @__PURE__ */ opt.string(),
   form: /* @__PURE__ */ opt.string(),
+  actionsRef: /* @__PURE__ */ opt.value<{ current: FileUploadActions | null } | undefined>({
+    doc: 'A ref to imperative actions: `add(files)`.',
+  }),
   /** The file input's id, which a Field label names. */
   id: /* @__PURE__ */ opt.string(),
   /** The locale sizes and counts are formatted with: `locale`, or a fixed one while hydrating. */
@@ -1767,6 +1766,9 @@ function createApi(context: Writer): Omit<FileUploadApi, 'fieldScope'> {
     }
     focus[1](focused)
   }
+  const actions: FileUploadActions = {
+    add: (files) => controller.add([...files], REASONS.imperativeAction),
+  }
   let input: HTMLInputElement | null = null
   const items = new Map<string, Element>()
   const previewers = new Map<
@@ -1846,11 +1848,22 @@ function createApi(context: Writer): Omit<FileUploadApi, 'fieldScope'> {
       }
       sync()
       const stop = part.watchProps?.(sync)
+      let { actionsRef } = options()
+      if (actionsRef) actionsRef.current = actions
+      const stopRef = instance.watch((tracker) => {
+        const next = (instance.view(tracker).options as FileUploadOptions).actionsRef
+        if (next === actionsRef) return
+        if (actionsRef) actionsRef.current = null
+        actionsRef = next
+        if (actionsRef) actionsRef.current = actions
+      })
       // A Root bound again (StrictMode) takes up its input again, which revives the controller.
       if (input) controller.syncInput(input)
       return () => {
         unlink()
         stop?.()
+        stopRef()
+        if (actionsRef) actionsRef.current = null
         controller.setRootElement(null)
         // The instance is destroyed later than its Root unmounts: the document stops being
         // guarded with the Root.

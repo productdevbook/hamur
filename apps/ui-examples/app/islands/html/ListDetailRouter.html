@@ -1,0 +1,97 @@
+<div class="list-detail-box" id="routed">
+  <div class="list-detail-address">
+    <span class="list-detail-path">/mail</span>
+    <button type="button" class="button" data-action="back" disabled>Browser back</button>
+    <button type="button" class="button" data-action="deep">Open a deep link</button>
+  </div>
+  <hamur-list-detail class="list-detail">
+    <hamur-list-detail-list class="list-detail-list">
+      <ul class="list-detail-rows">
+        <li>
+          <hamur-list-detail-item value="ada" native-button="false">
+            <a class="list-detail-item list-detail-link" href="#/mail/ada">
+              <span class="list-detail-sender">Ada Lovelace</span>
+              <span class="list-detail-subject">Engine notes</span>
+            </a>
+          </hamur-list-detail-item>
+        </li>
+        <li>
+          <hamur-list-detail-item value="grace" native-button="false">
+            <a class="list-detail-item list-detail-link" href="#/mail/grace">
+              <span class="list-detail-sender">Grace Hopper</span>
+              <span class="list-detail-subject">Found the fault</span>
+            </a>
+          </hamur-list-detail-item>
+        </li>
+        <li>
+          <hamur-list-detail-item value="alan" native-button="false">
+            <a class="list-detail-item list-detail-link" href="#/mail/alan">
+              <span class="list-detail-sender">Alan Turing</span>
+              <span class="list-detail-subject">Lunch on Friday</span>
+            </a>
+          </hamur-list-detail-item>
+        </li>
+      </ul>
+    </hamur-list-detail-list>
+    <hamur-list-detail-detail class="list-detail-detail">
+      <hamur-list-detail-back native-button="false">
+        <a class="list-detail-back" href="#/mail">Back</a>
+      </hamur-list-detail-back>
+      <hamur-list-detail-title class="list-detail-title"></hamur-list-detail-title>
+      <p class="list-detail-body"></p>
+      <hamur-list-detail-empty class="list-detail-empty">Pick a message.</hamur-list-detail-empty>
+    </hamur-list-detail-detail>
+  </hamur-list-detail>
+</div>
+
+<style>
+  hamur-list-detail {
+    display: block;
+  }
+  .list-detail {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/list-detail'
+
+  const mails = {
+    ada: ['Engine notes', 'The notes on the engine are ready. Read the last table first.'],
+    grace: ['Found the fault', 'It was a moth in a relay. It is taped into the log book now.'],
+    alan: ['Lunch on Friday', 'Friday at one, the usual table. Bring the chess set.'],
+  }
+  const box = document.querySelector('#routed')
+  const root = box.querySelector('hamur-list-detail')
+  const title = box.querySelector('hamur-list-detail-title')
+  const body = box.querySelector('.list-detail-body')
+  const show = (value) => {
+    const [subject, text] = mails[value] ?? ['', '']
+    title.textContent = subject
+    body.textContent = text
+  }
+  const path = box.querySelector('.list-detail-path')
+  const previous = box.querySelector('[data-action="back"]')
+
+  // A router of its own, so the page's address stays; an app uses the History API or its router.
+  let entries = ['/mail']
+  const visit = (next) => {
+    entries = next
+    path.textContent = entries.at(-1)
+    previous.disabled = entries.length === 1
+    const value = entries.at(-1).split('/')[2] ?? null
+    root.value = value
+    show(value)
+  }
+  const back = () => visit(entries.length > 1 ? entries.slice(0, -1) : ['/mail'])
+
+  previous.addEventListener('click', back)
+  box.querySelector('[data-action="deep"]').addEventListener('click', () => visit(['/mail/grace']))
+  root.addEventListener('valuechange', (event) => {
+    const { value, details } = event.detail
+    details.event.preventDefault()
+    details.cancel()
+    if (value === null) back()
+    else visit([...entries, `/mail/${value}`])
+  })
+</script>

@@ -81,6 +81,7 @@ import { Scheduler } from '../../src/scheduler'
 import { SegmentGroup } from '../../src/segment-group'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { TransferList } from '../../src/transfer-list'
 import { SortableList } from '../../src/sortable-list'
 import { InfiniteScroll } from '../../src/infinite-scroll'
@@ -88,18 +89,36 @@ import { JsonTreeView } from '../../src/json-tree-view'
 import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { AlphabetIndex } from '../../src/alphabet-index'
+import { Citation } from '../../src/citation'
+import { SaveBar } from '../../src/save-bar'
+import { VoiceRecorder } from '../../src/voice-recorder'
+import { SearchHighlight } from '../../src/search-highlight'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
+import { AnnouncementBanner } from '../../src/announcement-banner'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Repeater } from '../../src/repeater'
+import { RollingNumber } from '../../src/rolling-number'
+import { Stories } from '../../src/stories'
+import { ZoomableView } from '../../src/zoomable-view'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
+import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
+import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
+import { WheelPicker } from '../../src/wheel-picker'
+import { ListDetail } from '../../src/list-detail'
 import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
+import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
 import { WeekPicker } from '../../src/week-picker'
@@ -116,6 +135,7 @@ import { MonthPicker } from '../../src/month-picker'
 import { Sidebar } from '../../src/sidebar'
 import { Lightbox } from '../../src/lightbox'
 import { CalendarHeatmap } from '../../src/calendar-heatmap'
+import { AvailabilityGrid } from '../../src/availability-grid'
 import { TimePicker } from '../../src/time-picker'
 import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangePicker } from '../../src/month-range-picker'
@@ -917,6 +937,32 @@ export const compositions: Record<string, Type<unknown>> = {
     </ng-container>
     <p>after</p>`,
     { items: ['Alice', 'Alan', 'Bob'] },
+  ),
+  'token-field': root(
+    [TokenField],
+    `
+    <ng-container hamurTokenFieldRoot name="message" [defaultValue]="value" [items]="items">
+      <div hamurTokenFieldInput aria-label="Message"></div>
+      <ng-template hamurTokenFieldPortal>
+        <div hamurTokenFieldPositioner>
+          <div hamurTokenFieldPopup>
+            <div hamurTokenFieldList aria-label="People">
+              <ng-template hamurTokenFieldCollection let-item>
+                <div hamurTokenFieldItem [value]="item">{{ item }}</div>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+      </ng-template>
+    </ng-container>
+    <p>after</p>`,
+    {
+      items: ['Alice', 'Alan', 'Bob'],
+      value: [
+        { type: 'text', text: 'Ask ' },
+        { type: 'token', text: '@Alice' },
+      ],
+    },
   ),
   scheduler: root(
     [Scheduler],
@@ -2129,6 +2175,20 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'payment-card': root(
+    [PaymentCard, Field],
+    `
+    <div hamurPaymentCardRoot>
+      <div hamurFieldRoot name="number">
+        <label hamurFieldLabel>Card number</label>
+        <input hamurPaymentCardNumber defaultValue="4111111111111111" />
+        <p hamurFieldDescription><span hamurPaymentCardBrand></span></p>
+      </div>
+      <input hamurPaymentCardExpiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+      <input hamurPaymentCardCvc aria-label="Security code" />
+    </div>
+    <p>after</p>`,
+  ),
   'currency-input': root(
     [CurrencyInput, Field],
     `
@@ -2140,6 +2200,40 @@ export const compositions: Record<string, Type<unknown>> = {
       <p hamurFieldDescription>In US dollars</p>
     </div>
     <p>after</p>`,
+  ),
+  'availability-grid': root(
+    [AvailabilityGrid],
+    `
+    <div hamurAvailabilityGridRoot minTime="09:00" maxTime="12:00" [slotDuration]="60" [days]="[1, 2]" [defaultValue]="value" name="times">
+      <table hamurAvailabilityGridGrid #grid="hamurAvailabilityGridGrid">
+        <thead hamurAvailabilityGridGridHeader>
+          <tr hamurAvailabilityGridGridRow>
+            <td></td>
+            @for (day of grid.layout().days; track day.day) {
+              <th hamurAvailabilityGridDayHeader [day]="day.day"></th>
+            }
+          </tr>
+        </thead>
+        <tbody hamurAvailabilityGridGridBody>
+          @for (row of grid.layout().rows; track row.time) {
+            <tr hamurAvailabilityGridGridRow>
+              <th hamurAvailabilityGridTimeHeader [time]="row.time"></th>
+              @for (day of grid.layout().days; track day.day) {
+                <td hamurAvailabilityGridCell [day]="day.day" [time]="row.time"></td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div hamurAvailabilityGridActiveCell></div>
+      <div hamurAvailabilityGridLegend>
+        @for (level of [0, 1, 2, 3, 4]; track level) {
+          <span hamurAvailabilityGridLegendItem [level]="level"></span>
+        }
+      </div>
+    </div>
+    <p>after</p>`,
+    { value: [{ day: 1, start: '09:00', end: '11:00' }] },
   ),
   'calendar-heatmap': root(
     [CalendarHeatmap],
@@ -2291,6 +2385,22 @@ export const compositions: Record<string, Type<unknown>> = {
     </form>
     <p>after</p>`,
   ),
+  'inline-completion': root(
+    [InlineCompletion, PromptInput],
+    `
+    <div hamurInlineCompletionRoot>
+      <textarea hamurInlineCompletionInput aria-label="Reply" defaultValue="Hello"></textarea>
+      <div hamurInlineCompletionGhost></div>
+      <button hamurInlineCompletionAccept>Accept</button>
+    </div>
+    <div hamurInlineCompletionRoot defaultSuggestion=" world">
+      <form hamurPromptInputRoot>
+        <textarea hamurPromptInputInput aria-label="Message"></textarea>
+      </form>
+      <div hamurInlineCompletionGhost></div>
+    </div>
+    <p>after</p>`,
+  ),
   'phone-input': root(
     [Field, PhoneInput],
     `
@@ -2359,6 +2469,99 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  citation: root(
+    [Citation],
+    `
+    <ng-container
+      hamurCitationRoot
+      [sources]="[
+        { id: 'alpha', title: 'Alpha report' },
+        { id: 'beta', title: 'Beta survey' },
+      ]"
+      [references]="['alpha', ['alpha', 'beta'], 'beta']"
+    >
+      <button hamurCitationTrigger sources="alpha"></button>
+      <button hamurCitationTrigger [sources]="['alpha', 'beta']"></button>
+      <a hamurCitationNoteRef source="beta"></a>
+      <ng-template hamurCitationPortal>
+        <div hamurCitationPositioner [sideOffset]="8">
+          <div hamurCitationPopup>
+            <h2 hamurCitationTitle></h2>
+            <div hamurCitationPage source="alpha">Alpha report</div>
+            <a hamurCitationListLink></a>
+          </div>
+        </div>
+      </ng-template>
+      <ol hamurCitationList>
+        <li hamurCitationListItem source="alpha">Alpha report <a hamurCitationBackLink></a></li>
+        <li hamurCitationListItem source="beta">Beta survey <a hamurCitationBackLink></a></li>
+      </ol>
+    </ng-container>
+    <p>after</p>`,
+  ),
+  'voice-recorder': root(
+    [VoiceRecorder],
+    `
+    <div hamurVoiceRecorderRoot name="message">
+      <button hamurVoiceRecorderTrigger>Record</button>
+      <button hamurVoiceRecorderPause></button>
+      <button hamurVoiceRecorderCancel></button>
+      <span hamurVoiceRecorderTime></span>
+      <svg hamurVoiceRecorderWaveform></svg>
+      <audio hamurVoiceRecorderAudio></audio>
+      <div hamurVoiceRecorderError></div>
+      <div hamurVoiceRecorderStatus></div>
+    </div>`,
+  ),
+  'search-highlight': root(
+    [SearchHighlight, SearchField],
+    `
+    <div hamurSearchHighlightRoot defaultQuery="Saved">
+      <div hamurSearchHighlightSearch>
+        <input hamurSearchFieldInput aria-label="Find" />
+      </div>
+      <div hamurSearchHighlightCount></div>
+      <button hamurSearchHighlightPrevious>Previous</button>
+      <button hamurSearchHighlightNext>Next</button>
+      <div hamurSearchHighlightContent>Saved addresses</div>
+    </div>
+    <p>after</p>`,
+  ),
+  'camera-capture': root(
+    [CameraCapture],
+    `
+    <div hamurCameraCaptureRoot>
+      <video hamurCameraCaptureVideo></video>
+      <img hamurCameraCapturePreview />
+      <div hamurCameraCaptureErrorMessage></div>
+      <button hamurCameraCaptureStartTrigger>Start camera</button>
+      <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+      <button hamurCameraCaptureRetakeTrigger>Retake</button>
+      <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+      <button hamurCameraCaptureStopTrigger>Stop</button>
+      <select hamurCameraCaptureDeviceSelect></select>
+    </div>
+    <p>after</p>`,
+  ),
+  'announcement-banner': root(
+    [AnnouncementBanner],
+    `
+    <div hamurAnnouncementBannerRoot [items]="items">
+      <div hamurAnnouncementBannerStatus></div>
+      <section hamurAnnouncementBannerRegion>
+        <div hamurAnnouncementBannerItem value="outage">
+          Uploads are failing.
+          <button hamurAnnouncementBannerClose>x</button>
+        </div>
+        <div hamurAnnouncementBannerItem value="release">
+          Version 4 is out.
+          <button hamurAnnouncementBannerClose>x</button>
+        </div>
+      </section>
+    </div>
+    <p>after</p>`,
+    { items: [{ value: 'outage', priority: 1 }, { value: 'release' }] },
+  ),
   'section-nav': root(
     [SectionNav],
     `
@@ -2400,6 +2603,19 @@ export const compositions: Record<string, Type<unknown>> = {
     <div hamurSticky side="bottom" [revealTarget]="target"><button type="button">Buy</button></div>
     <p>after</p>`,
     { target: () => document.body },
+  ),
+  'save-bar': root(
+    [SaveBar],
+    `
+    <ng-container hamurSaveBarRoot>
+      <div hamurSaveBarBar>
+        Unsaved changes
+        <button hamurSaveBarDiscard>Discard</button>
+        <button hamurSaveBarSave>Save</button>
+      </div>
+      <div hamurSaveBarStatus></div>
+    </ng-container>
+    <p>after</p>`,
   ),
   'table-of-contents': root(
     [TableOfContents],
@@ -2465,6 +2681,68 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'wheel-picker': root(
+    [WheelPicker],
+    `
+    <div hamurWheelPickerRoot aria-label="Time">
+      <div hamurWheelPickerIndicator></div>
+      <div hamurWheelPickerColumnLabel>Hour</div>
+      <div hamurWheelPickerColumn name="hour" [items]="['07', '08', '09']" defaultValue="08">
+        @for (item of ['07', '08', '09']; track item) {
+          <div hamurWheelPickerItem [value]="item">{{ item }}</div>
+        }
+      </div>
+    </div>
+    <p>after</p>`,
+  ),
+  'message-thread': root(
+    [MessageThread],
+    `
+    <div hamurMessageThreadRoot locale="en-US" timeZone="UTC">
+      <div hamurMessageThreadViewport aria-label="Conversation" [renderBeforeHydration]="true">
+        <div hamurMessageThreadContent>
+          <h3 hamurMessageThreadDateSeparator [date]="1767605400000"></h3>
+          <article hamurMessageThreadMessage messageId="a" [own]="true">
+            <span hamurMessageThreadAuthor>Ada</span>
+            <time hamurMessageThreadTime [date]="1767605400000"></time>
+            <div hamurMessageThreadBody>Is the report ready?</div>
+          </article>
+          <div hamurMessageThreadUnreadMarker></div>
+          <article hamurMessageThreadMessage messageId="b" [pending]="true">
+            <span hamurMessageThreadAuthor>Grace</span>
+            <time hamurMessageThreadTime [date]="1767605400000"></time>
+            <div hamurMessageThreadBody>Sending</div>
+            <div hamurMessageThreadBranches [defaultBranch]="1" [branchCount]="3">
+              <button hamurMessageThreadBranchPrevious>&lt;</button>
+              <span hamurMessageThreadBranchCount></span>
+              <button hamurMessageThreadBranchNext>&gt;</button>
+            </div>
+          </article>
+        </div>
+      </div>
+      <button hamurMessageThreadJumpToEnd></button>
+      <div hamurMessageThreadStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'swipe-actions': root(
+    [SwipeActions],
+    `
+    <div hamurSwipeActionsRoot>
+      <div hamurSwipeActionsActions side="start">
+        <button hamurSwipeActionsAction>Pin</button>
+      </div>
+      <div hamurSwipeActionsContent>
+        Report.pdf
+        <button hamurSwipeActionsTrigger aria-label="More actions for Report.pdf">More</button>
+      </div>
+      <div hamurSwipeActionsActions side="end">
+        <button hamurSwipeActionsAction>Archive</button>
+        <button hamurSwipeActionsAction [fullSwipe]="true">Delete</button>
+      </div>
+    </div>
+    <p>after</p>`,
+  ),
   'link-card': root(
     [LinkCardRoot, LinkCardLink],
     `
@@ -2477,12 +2755,111 @@ export const compositions: Record<string, Type<unknown>> = {
     </ul>
     <p>after</p>`,
   ),
+  repeater: root(
+    [Repeater],
+    `
+    <div hamurRepeaterRoot name="lines" [defaultValue]="fruits">
+      <ul hamurRepeaterList #list="hamurRepeaterList">
+        @for (row of list.rows(); track row.key) {
+          <li hamurRepeaterItem [value]="row.item">
+            <button hamurRepeaterHandle></button>
+            <span>{{ row.item }}</span>
+            <button hamurRepeaterMoveButton to="next">Down</button>
+            <button hamurRepeaterRemove></button>
+          </li>
+        }
+      </ul>
+      <button hamurRepeaterAdd>Add line</button>
+      <button hamurRepeaterUndo>Undo remove</button>
+    </div>
+    <p>after</p>`,
+  ),
+  'reasoning-disclosure': root(
+    [ReasoningDisclosure],
+    `
+    <div hamurReasoningDisclosureRoot [defaultOpen]="true" [duration]="65000">
+      <button hamurReasoningDisclosureTrigger>Thinking <span hamurReasoningDisclosureTime></span></button>
+      <div hamurReasoningDisclosurePanel>
+        <div hamurReasoningDisclosureViewport>The question asks for a list.</div>
+      </div>
+      <div hamurReasoningDisclosureStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  stories: root(
+    [Stories],
+    `
+    <div hamurStoriesRoot count="2" [defaultPlaying]="false" aria-label="Lisbon">
+      <div hamurStoriesProgress>
+        <div hamurStoriesProgressSegment index="0"></div>
+        <div hamurStoriesProgressSegment index="1"></div>
+      </div>
+      <button hamurStoriesAutoplayControl></button>
+      <button hamurStoriesMuteButton></button>
+      <div hamurStoriesViewport>
+        <div hamurStoriesItem index="0">Harbour</div>
+        <div hamurStoriesItem index="1">Tram</div>
+      </div>
+      <button hamurStoriesPrevious></button>
+      <button hamurStoriesNext></button>
+    </div>
+    <p>after</p>`,
+  ),
+  'list-detail': root(
+    [ListDetail],
+    `
+    <div hamurListDetailRoot defaultValue="a">
+      <div hamurListDetailList>
+        <button hamurListDetailItem value="a">First</button>
+        <button hamurListDetailItem value="b" [disabled]="true">Second</button>
+      </div>
+      <section hamurListDetailDetail aria-label="Message">
+        <button hamurListDetailBack>Back</button>
+        <h2 hamurListDetailTitle>Subject</h2>
+      </section>
+    </div>
+    <p>after</p>`,
+  ),
   'loading-overlay': root(
     [LoadingOverlay],
     `
     <div hamurLoadingOverlayRoot [loading]="true" [delay]="0">
       <div hamurLoadingOverlayContent>Saved addresses</div>
       <div hamurLoadingOverlayOverlay>Saving</div>
+    </div>
+    <p>after</p>`,
+  ),
+  'rolling-number': root(
+    [RollingNumber],
+    `<p><span hamurRollingNumber [value]="1234.5" locale="en-US" announce></span></p>`,
+  ),
+  'animated-image': root(
+    [AnimatedImage],
+    `
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <picture hamurAnimatedImagePicture>
+        <source hamurAnimatedImageSource stillSrc="/cat.png" />
+        <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" stillSrc="/cat.png" />
+      </picture>
+    </div>
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" />
+      <canvas hamurAnimatedImageStill></canvas>
+    </div>
+    <p>after</p>`,
+  ),
+  'zoomable-view': root(
+    [ZoomableView],
+    `
+    <div hamurZoomableViewRoot [defaultZoom]="2">
+      <div hamurZoomableViewViewport><div hamurZoomableViewContent>Map of the valley</div></div>
+      <button hamurZoomableViewZoomIn>+</button>
+      <button hamurZoomableViewZoomOut>-</button>
+      <button hamurZoomableViewReset>Fit</button>
+      <button hamurZoomableViewPan direction="up">Up</button>
+      <span hamurZoomableViewValue></span>
     </div>
     <p>after</p>`,
   ),

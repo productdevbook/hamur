@@ -36,8 +36,9 @@ function HiddenInput(props: {
   instance: AnyInstance
   inputRef: Props['ref']
   type: string | undefined
+  tag: 'input' | 'textarea'
 }) {
-  const { instance, inputRef, type } = props
+  const { instance, inputRef, type, tag } = props
   const field = useFieldRootContext()
   const options = instance.options as Props
   const disabled = Boolean(field.disabled || options.disabled)
@@ -47,20 +48,23 @@ function HiddenInput(props: {
     ...field.validation.getValidationProps(disabled, {
       onFocus: () => runtimeOf(instance).focusControl(),
     }),
-    type,
+    ...(tag === 'input' ? { type } : { onChange: NOOP }),
     ref,
     style: name ? visuallyHiddenInput : visuallyHiddenInputPinned,
     onInvalid: handleHiddenInputInvalid,
     suppressHydrationWarning: true,
   }
-  return usePart(instance, 'hiddenInput', own, 'input')
+  return usePart(instance, 'hiddenInput', own, tag)
 }
 
 /**
  * The root of a combobox kind: its Field link (`ComboboxFieldLink`), the hidden inputs a form
  * reads, and the Virtualizer host its list shares.
  */
-export function comboboxRootCapability(kind: ComboboxKind): RootCapability {
+export function comboboxRootCapability(
+  kind: ComboboxKind,
+  hiddenTag: 'input' | 'textarea' = 'input',
+): RootCapability {
   const linkOf = memo((instance: AnyInstance) => new ComboboxFieldLink(instance, kind))
   const selectedOf = (state: Props, options: Props) => kind.selected(state as never, options)
   const fieldValueOf = (state: Props, options: Props) =>
@@ -105,7 +109,7 @@ export function comboboxRootCapability(kind: ComboboxKind): RootCapability {
     )
     const after = (
       <React.Fragment>
-        <HiddenInput instance={instance} inputRef={inputRef} type={type} />
+        <HiddenInput instance={instance} inputRef={inputRef} type={type} tag={hiddenTag} />
         {multiple &&
           name &&
           Array.isArray(selected) &&

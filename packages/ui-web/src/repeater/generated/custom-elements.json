@@ -1,0 +1,606 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/repeater/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-repeater",
+          "attributes": [
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "What the names of the rows' fields start with: with `lines`, a row's `name('price')` is\n`lines.0.price`."
+            },
+            {
+              "name": "min",
+              "fieldName": "min",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The number of rows below which none can be removed."
+            },
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of rows from which none can be added."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to add, remove and move rows."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"vertical\" | \"horizontal\" | \"grid\""
+              },
+              "default": "\"vertical\"",
+              "description": "The layout the keys and the drag follow."
+            },
+            {
+              "name": "drag-activator",
+              "fieldName": "dragActivator",
+              "type": {
+                "text": "\"handle\" | \"item\""
+              },
+              "default": "\"handle\"",
+              "description": "What a pointer drag starts from: the Handle only, or anywhere on an Item but its controls."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The items, one for each row, in order. They give the rows their keys and their initial\ncontent; what is typed in a row stays in its fields."
+            },
+            {
+              "kind": "field",
+              "name": "createItem",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Returns the item of a new row, with a key no other item has. Runs when Add is pressed, never\non the server."
+            },
+            {
+              "kind": "field",
+              "name": "getItemKey",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Returns the key of an item, which must not change while its row is edited. By default the item\nitself when it is a string or a number, else its `id`."
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringLabel",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Converts an item to the text its row is called in the names of its buttons and in the\nannouncements. By default `item 1`, `item 2` and so on."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "What the names of the rows' fields start with: with `lines`, a row's `name('price')` is\n`lines.0.price`.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The number of rows below which none can be removed.",
+              "attribute": "min",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of rows from which none can be added.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to add, remove and move rows.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"vertical\" | \"horizontal\" | \"grid\""
+              },
+              "default": "\"vertical\"",
+              "description": "The layout the keys and the drag follow.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "canMove",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a row may be moved to a place."
+            },
+            {
+              "kind": "field",
+              "name": "dragActivator",
+              "type": {
+                "text": "\"handle\" | \"item\""
+              },
+              "default": "\"handle\"",
+              "description": "What a pointer drag starts from: the Handle only, or anywhere on an Item but its controls.",
+              "attribute": "drag-activator",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the names, the descriptions and the announcements. An empty text turns one off."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `add`, `remove`, `move` and `undo`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-repeater-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-repeater-item",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The item this row is for: the `item` of a row the List's function gets."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Add",
+          "tagName": "hamur-repeater-add",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Remove",
+          "tagName": "hamur-repeater-remove",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the row cannot be removed."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the row cannot be removed.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Undo",
+          "tagName": "hamur-repeater-undo",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Handle",
+          "tagName": "hamur-repeater-handle",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the Handle stays focusable while it cannot move its Item."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the Handle stays focusable while it cannot move its Item.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MoveButton",
+          "tagName": "hamur-repeater-move-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while its move does not apply."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "to",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Where the button moves its Item: one place back or forward, or to the start or the end."
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while its move does not apply.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Instructions",
+          "tagName": "hamur-repeater-instructions",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AtMin",
+          "tagName": "hamur-repeater-at-min",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AtMax",
+          "tagName": "hamur-repeater-at-max",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-repeater-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater",
+          "declaration": {
+            "name": "Root",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-add",
+          "declaration": {
+            "name": "Add",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-remove",
+          "declaration": {
+            "name": "Remove",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-undo",
+          "declaration": {
+            "name": "Undo",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-handle",
+          "declaration": {
+            "name": "Handle",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-move-button",
+          "declaration": {
+            "name": "MoveButton",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-instructions",
+          "declaration": {
+            "name": "Instructions",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-at-min",
+          "declaration": {
+            "name": "AtMin",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-at-max",
+          "declaration": {
+            "name": "AtMax",
+            "module": "src/repeater/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-repeater-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/repeater/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

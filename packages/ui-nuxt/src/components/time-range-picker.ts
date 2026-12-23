@@ -2,7 +2,7 @@
 import { TimeRangePicker } from '@hamur/ui-vue/time-range-picker'
 
 export { TimeRangePickerRoot } from '@hamur/ui-vue/time-range-picker'
-
+export { DateFieldSegment as TimeRangePickerSegment } from '@hamur/ui-vue/date-field'
 export const TimeRangePickerClear: typeof TimeRangePicker.Clear = TimeRangePicker.Clear
 export const TimeRangePickerClose: typeof TimeRangePicker.Close = TimeRangePicker.Close
 export const TimeRangePickerColumn: typeof TimeRangePicker.Column = TimeRangePicker.Column
@@ -18,6 +18,5 @@ export const TimeRangePickerPortal: typeof TimeRangePicker.Portal = TimeRangePic
 export const TimeRangePickerPositioner: typeof TimeRangePicker.Positioner =
   TimeRangePicker.Positioner
 export const TimeRangePickerPreset: typeof TimeRangePicker.Preset = TimeRangePicker.Preset
-export const TimeRangePickerSegment: typeof TimeRangePicker.Segment = TimeRangePicker.Segment
 export const TimeRangePickerSeparator: typeof TimeRangePicker.Separator = TimeRangePicker.Separator
 export const TimeRangePickerTrigger: typeof TimeRangePicker.Trigger = TimeRangePicker.Trigger

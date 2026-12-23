@@ -1,0 +1,71 @@
+<hamur-drawer>
+  <hamur-drawer-trigger>
+    <button type="button" class="button">Alarm at <span id="wheel-picker-alarm">09:30</span></button>
+  </hamur-drawer-trigger>
+  <hamur-drawer-portal>
+    <hamur-drawer-backdrop class="wheel-picker-backdrop"></hamur-drawer-backdrop>
+    <hamur-drawer-viewport class="wheel-picker-viewport">
+      <hamur-drawer-popup class="wheel-picker-popup">
+        <div class="wheel-picker-handle"></div>
+        <hamur-drawer-content class="wheel-picker-sheet">
+          <hamur-drawer-title class="wheel-picker-title">Alarm time</hamur-drawer-title>
+          <hamur-wheel-picker class="wheel-picker" aria-label="Alarm time">
+            <div class="wheel-picker-labels">
+              <hamur-wheel-picker-column-label class="wheel-picker-label">Hour</hamur-wheel-picker-column-label>
+              <hamur-wheel-picker-column-label class="wheel-picker-label">Minute</hamur-wheel-picker-column-label>
+            </div>
+            <div class="wheel-picker-columns">
+              <hamur-wheel-picker-indicator class="wheel-picker-indicator"></hamur-wheel-picker-indicator>
+              <hamur-wheel-picker-column id="wheel-picker-hour" class="wheel-picker-column"></hamur-wheel-picker-column>
+              <hamur-wheel-picker-column id="wheel-picker-minute" class="wheel-picker-column"></hamur-wheel-picker-column>
+            </div>
+          </hamur-wheel-picker>
+          <div class="wheel-picker-actions">
+            <hamur-drawer-close>
+              <button type="button" class="button">Done</button>
+            </hamur-drawer-close>
+          </div>
+        </hamur-drawer-content>
+      </hamur-drawer-popup>
+    </hamur-drawer-viewport>
+  </hamur-drawer-portal>
+</hamur-drawer>
+
+<style>
+  hamur-drawer-popup,
+  hamur-drawer-title {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/drawer'
+  import '@hamur/ui-web/wheel-picker'
+
+  const HOURS = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, '0'))
+  const MINUTES = Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, '0'))
+
+  const chosen = { hour: '09', minute: '30' }
+  const readout = document.querySelector('#wheel-picker-alarm')
+  const prepared = new WeakSet()
+
+  // The columns are in the document only while it is open: they are prepared as they mount.
+  const prepare = () => {
+    for (const [name, items] of [
+      ['hour', HOURS],
+      ['minute', MINUTES],
+    ]) {
+      const column = document.querySelector(`#wheel-picker-${name}`)
+      if (!column || prepared.has(column)) continue
+      prepared.add(column)
+      column.items = items
+      column.value = chosen[name]
+      column.addEventListener('valuechange', (event) => {
+        chosen[name] = event.detail.value
+        readout.textContent = `${chosen.hour}:${chosen.minute}`
+      })
+    }
+  }
+  new MutationObserver(prepare).observe(document.body, { subtree: true, childList: true })
+  prepare()
+</script>

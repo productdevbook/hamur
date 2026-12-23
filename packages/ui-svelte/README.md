@@ -259,13 +259,13 @@ slot, props)` with `<Part {part} tag="..." />` renders a part written by hand.
   usePart(trackedPopover, null, () => ({}), uid)
 </script>
 
-{@render children?.()}
-
 <!-- OpenCount.svelte -->
 <script lang="ts">
   import { Part, usePart } from '@hamur/ui-svelte/primitive'
   const part = usePart(trackedPopover, 'count', () => ({}))
 </script>
+
+{@render children?.()}
 
 <Part {part} tag="span" />
 
@@ -685,6 +685,12 @@ controller and binds it to the runtime. The Positioner is hand-written: the Comb
 `align="start"` and the text direction. The Separator is the Listbox's, wrapped so its `class`, `style`
 and `render` get the Root state under its own; `Collection` is Combobox's as it is.
 
+`token-field` is not in upstream. The parts are generated over dom's `tokenFieldPrimitive`
+(`bun scripts/ui/gen-parts.ts token-field --framework svelte`; `src/token-field/parts/`).
+`TokenFieldAfter.svelte` renders the hidden `<textarea>` and the two status regions after the Root's
+children; `TokenFieldInput.svelte` renders the first value's content once and leaves it to the
+controller.
+
 `masked-input` is not in upstream; the spec is `docs/design/log/masked-input.md` (decision 67) and the neutral suite `tests/ui/src/masked-input/`. Parts only, generated from `maskedInputPrimitive` (`src/masked-input/parts/`; hooks in `maskedInputParts.svelte.ts`). The Root renders the hidden input as its last child (`MaskedInputRootContent.svelte`) and reports focus from `focusin`/`focusout`; the Guide's `children` snippet gets the part's state through `usePartState` (BN-506, `docs/design/log/as-built/506-svelte.md`).
 
 `currency-input` is not in upstream; the spec is `docs/design/log/currency-input.md` (decision 68) and the neutral suite `tests/ui/src/currency-input/`. Parts only, generated from `currencyInputPrimitive`, built as MaskedInput is (`currencyInputParts.svelte.ts`; BN-506).
@@ -924,6 +930,12 @@ while hydrating.
 (`LightboxViewport.svelte`) renders its `item` snippet `(item, index)` once per index it keeps
 rendered, and the Value (`LightboxValueContent.svelte`) renders "2 of 5" when it has no children.
 
+`availability-grid` is not in upstream. Its 12 parts are generated over dom's
+`availabilityGridPrimitive` (`bun scripts/ui/gen-parts.ts availability-grid --framework svelte`); the
+hooks are `src/availability-grid/availabilityGridParts.svelte.ts`. The Grid's `children` snippet gets
+the layout and ActiveCell's the slot shown; DayHeader and TimeHeader render their content in a
+`<button>`.
+
 `calendar-heatmap` is not in upstream. Its 14 parts are generated over dom's
 `calendarHeatmapPrimitive` (`bun scripts/ui/gen-parts.ts calendar-heatmap --framework svelte`); the
 Grid renders its `children` snippet with the layout, ActiveDay with the day it shows, and a
@@ -938,6 +950,11 @@ same on the server and on the client.
 (`PromptInputRootContent.svelte`) and the Input the key description after the textarea
 (`PromptInputKeyHint.svelte`).
 
+`inline-completion` is not in upstream. Root and Accept are generated over dom's
+`inlineCompletionPrimitive` and the Input over `inlineCompletionInputPrimitive`, with the hooks in
+`src/inline-completion/inlineCompletionParts.svelte.ts`. The Ghost is written by hand, as the
+component writes its content. A `PromptInput.Input` inside the Root takes its suggestions.
+
 `image-compare` is not in upstream. Its parts are generated over dom's `imageComparePrimitive`
 (`bun scripts/ui/gen-parts.ts image-compare --framework svelte`), with the hooks in
 `src/image-compare/imageCompareParts.svelte.ts`: the Root passes the text direction, and the Handle
@@ -950,6 +967,15 @@ with the hooks in `src/phone-input/phoneInputParts.svelte.ts`: the Root is a pop
 group element (`rootRest`) and renders the hidden inputs after its children
 (`PhoneInputRootContent.svelte`); the picker's parts are the Combobox's.
 
+`voice-recorder` is not in upstream; the neutral suite `tests/ui/src/voice-recorder/` is its spec. Its
+parts are generated over dom's `voiceRecorderPrimitive` (`bun scripts/ui/gen-parts.ts voice-recorder
+--framework svelte`), with the hooks in `src/voice-recorder/voiceRecorderParts.svelte.ts`.
+
+`payment-card` is not in upstream; the neutral suite `tests/ui/src/payment-card/` is its spec. Its parts are
+generated over dom's `paymentCardPrimitive` (Root, Brand) and one primitive for each of Number,
+Expiry and Cvc (`bun scripts/ui/gen-parts.ts payment-card --framework svelte`, and
+`payment-card-number`, `payment-card-expiry`, `payment-card-cvc`).
+
 `bottom-navigation` is not in upstream; the neutral suite `tests/ui/src/bottom-navigation/` is its spec. Its parts are
 generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item, the nested
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge): `bun scripts/ui/gen-parts.ts
@@ -961,6 +987,11 @@ generated over dom's `alphabetIndexPrimitive` (`bun scripts/ui/gen-parts.ts alph
 with the List's name in `src/alphabet-index/alphabetIndexParts.svelte.ts` and the Bubble's default text in
 `AlphabetIndexBubbleText.svelte`.
 
+`citation` is not in upstream; the neutral suite `tests/ui/src/citation/` is its spec. Its parts are
+generated over dom's `citationPrimitive` (`bun scripts/ui/gen-parts.ts citation --framework svelte`),
+with the keys and the ListItem's source in `src/citation/citationParts.svelte.ts`, the default texts in
+the `Citation*Text.svelte` files and a hand-written `CitationTrigger.svelte`, which picks its element.
+
 `drill-down-menu` is not in upstream. Its parts are generated over dom's `drillDownMenuPrimitive`
 (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level, Back, Title, List, Item, Link, Trigger):
 `bun scripts/ui/gen-parts.ts drill-down-menu --framework svelte` and `bun scripts/ui/gen-parts.ts
@@ -970,6 +1001,14 @@ drill-down-menu-level --framework svelte`. A Level is given the Root's instance
 `log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
 --framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
 `LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
+
+`wheel-picker` is not in upstream. Root, ColumnLabel and Indicator are generated over dom's
+`wheelPickerPrimitive` (`bun scripts/ui/gen-parts.ts wheel-picker --framework svelte`); Column and Item
+are hand-written over `wheelPickerColumnPrimitive` (`src/wheel-picker/`). The Column takes a
+`children(item)` snippet, rendered for each of `items`.
+
+`list-detail` is not in upstream. Its parts are generated over dom's `listDetailPrimitive` (Root, List, Item, Detail,
+Title, Back, Empty): `bun scripts/ui/gen-parts.ts list-detail --framework svelte`, with no hooks. `value` is bindable.
 
 `link-card` is not in upstream. Its parts are generated over dom's `linkCardPrimitive` (Root, Link): `bun
 scripts/ui/gen-parts.ts link-card --framework svelte`. The Root adds delegated `onclick` and `onauxclick`
@@ -1244,6 +1283,26 @@ The defaults read from core's spec are literals since core's `spec` is gone. The
 
 Every popup part renders on `src/internals/primitive-popup.svelte.ts`, so `src/internals/popups.svelte.ts` and `src/internals/positioning.svelte.ts` are deleted. What parts still read from them moved: `usePopupBubbling` and `usePortalBubbling` to `src/internals/portal-bubbling.ts`, `useOpenChangeComplete` to `src/internals/valuePopup.svelte.ts` (its one user, `useMountTransition`), and the positioner prop types (`AnchorPositioningProps`, `AnchorProp`) to `src/internals/positionerProps.ts`. `ValuePopupStore` and `useAnchoredScrollLock`, which no part used, went with them (`docs/design/log/as-built/641.md`).
 
+## Announcement Banner
+
+`import { AnnouncementBanner } from '@hamur/ui-svelte/announcement-banner'`: `Root`, `Region`, `Item`, `Close` and `Status`.
+
+```svelte
+<AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+  <AnnouncementBanner.Status />
+  <AnnouncementBanner.Region>
+    <AnnouncementBanner.Item value="outage">
+      Uploads are failing. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+    <AnnouncementBanner.Item value="release">
+      Version 4 is out. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+  </AnnouncementBanner.Region>
+</AnnouncementBanner.Root>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. `bind:dismissed` follows the dismissed values.
+
 ## Sticky
 
 `import { Sticky } from '@hamur/ui-svelte/sticky'`: one part, a `<div>`, generated over dom's `stickyPrimitive`
@@ -1361,6 +1420,58 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`import { Repeater } from '@hamur/ui-svelte/repeater'`: `Repeater.Root`, `.List`, `.Item`, `.Add`,
+`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's `children` snippet gets the item and its
+row (`bun scripts/ui/gen-parts.ts repeater --framework svelte`).
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-svelte/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+The parts other than `Search` are generated over dom's `searchHighlightPrimitive` (`bun scripts/ui/gen-parts.ts search-highlight --framework svelte`). `Count` takes a `children` snippet of its state.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
@@ -1417,5 +1528,219 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Save Bar
+
+`import { SaveBar } from '@hamur/ui-svelte/save-bar'`: `SaveBar.Root`, `.Bar`, `.Status`, `.Save` and
+`.Discard`. The Root renders no element; give it the forms to track in `forms`. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`. `actionsRef` gives `save`, `discard`, `check`, `commit` and `isDirty`.
+
+Its parts are generated over dom's `saveBarPrimitive` (`bun scripts/ui/gen-parts.ts save-bar
+--framework svelte`); the Bar is written by hand, for `STICKY_CSS` before it.
+
+## Reasoning Disclosure
+
+`import { ReasoningDisclosure } from '@hamur/ui-svelte/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's
+`reasoningDisclosurePrimitive`. A block for the output of a run, such as the reasoning of an assistant
+or a tool call.
+
+The app gives `status` (`running`, `done` or `error`). The block opens while the run goes on and closes
+`closeDelay` after it is done, unless the reader has opened, closed or used it. Time says how long the
+run has taken (`duration` for a stored message), the Viewport stays at its end while running, and the
+Status says once that the run ended; place it outside the Trigger and the Panel, and leave it out
+inside a Log.
+
+## Rolling Number
+
+`import { RollingNumber } from '@hamur/ui-svelte/rolling-number'`: one part, a `<span>`. Its Root is
+generated over dom's `rollingNumberPrimitive` (`bun scripts/ui/gen-parts.ts rolling-number --framework svelte`)
+and renders the places itself.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `animated={false}` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+}
+```
+
+## Message Thread
+
+`import { MessageThread } from '@hamur/ui-svelte/message-thread'`: a conversation over Log. `Root`,
+`Viewport` (name it with `aria-label`), `Content` and `Status` hold it; each message is a `Message`
+with an `Author`, a `Time` and a `Body`; `DateSeparator` and `UnreadMarker` sit between messages;
+`Branches` with `BranchPrevious`, `BranchCount` and `BranchNext` step through a message's
+alternative replies; `JumpToEnd` returns to the end.
+
+`getMessageThreadRows(messages, { getId, getAuthor, getDate, timeZone, unreadId, groupGap })` gives
+the rows to render, with their keys. Pass `locale` and `timeZone` to the Root with server rendering.
+The Root's `actionsRef` gives `scrollToEnd()`, `scrollToMessage(id, { focus })` and
+`scrollToUnread()`. Only a Body is announced; `data-log-ignore` leaves an element out.
+
+## Camera Capture
+
+`import { CameraCapture } from '@hamur/ui-svelte/camera-capture'`: `CameraCapture.Root`, `.Video`, `.Preview`, `.StartTrigger`, `.CaptureTrigger`,
+`.RetakeTrigger`, `.ConfirmTrigger`, `.StopTrigger`, `.DeviceSelect` and `.ErrorMessage`.
+
+```svelte
+<CameraCapture.Root onCapture={(file) => upload(file)}>
+  <CameraCapture.Video />
+  <CameraCapture.Preview />
+  <CameraCapture.ErrorMessage />
+  <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+  <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+  <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+  <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+  <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+  <CameraCapture.DeviceSelect />
+</CameraCapture.Root>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`import { Stories } from '@hamur/ui-svelte/stories'`: `Stories.Root`, `.Progress`,
+`.ProgressSegment`, `.AutoplayControl`, `.MuteButton`, `.Viewport`, `.Item`, `.Previous` and `.Next`.
+The parts are generated (`bun scripts/ui/gen-parts.ts stories --framework svelte`); `value`,
+`playing` and `muted` can be bound.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-svelte/swipe-actions'`. `bind:openSide` binds the open side.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. The parts are generated over dom's `animatedImagePrimitive`
+(`bun scripts/ui/gen-parts.ts animated-image --framework svelte`, `src/animated-image/parts/`), with
+the hooks in `animatedImageParts.svelte.ts`. `AnimatedImageImage.svelte` renders a `<picture>` with
+the `<source>` around the `<img>` when it has a `stillSrc`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-svelte/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. `bind:zoom`
+follows the zoom; for a picture, render the Content as an `img`. The parts are generated from the
+primitive (`bun scripts/ui/gen-parts.ts zoomable-view --framework svelte`).
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

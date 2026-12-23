@@ -320,6 +320,7 @@ const serverRendering = [
   '<DrillDownMenu /> > server rendering > ',
   '<SectionNav /> > server rendering > ',
   '<LinkCard /> > server rendering > ',
+  '<ListDetail /> > server rendering > ',
   '<BottomNavigation /> > server rendering > ',
   '<TableOfContents /> > server rendering > ',
   '<AlphabetIndex /> > server rendering > ',
@@ -392,6 +393,7 @@ const noControlledMode = [
   'Sidebar > stored collapsedTo and controlled values > stores nothing while width is controlled',
   '<Pagination /> > PageSize > keeps a controlled pageSize until the prop changes',
   '<Stepper /> > value > follows a controlled value and asks onValueChange for every change',
+  '<ListDetail /> > value > follows a controlled value and nothing else',
 ]
 
 /** `disabled` is the root's option attribute (`disabledIsOption` in `divergences.ts`): jest-dom's `toBeDisabled` reads a custom element's `disabled` attribute as disabling the fields inside it. */

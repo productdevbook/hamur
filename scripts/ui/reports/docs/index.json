@@ -87,6 +87,40 @@
       "issues": []
     },
     {
+      "id": "animated-image",
+      "component": "AnimatedImage",
+      "parts": 4,
+      "props": 21,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "announcement-banner",
+      "component": "AnnouncementBanner",
+      "parts": 5,
+      "props": 26,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "autocomplete",
       "component": "Autocomplete",
       "parts": 21,
@@ -98,6 +132,24 @@
         "solid"
       ],
       "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "availability-grid",
+      "component": "AvailabilityGrid",
+      "parts": 12,
+      "props": 63,
+      "ported": [
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [
+        "vue"
+      ],
       "web": true,
       "openParity": 0,
       "openUpstream": 0,
@@ -206,6 +258,23 @@
       "issues": []
     },
     {
+      "id": "camera-capture",
+      "component": "CameraCapture",
+      "parts": 10,
+      "props": 61,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "carousel",
       "component": "Carousel",
       "parts": 9,
@@ -270,6 +339,23 @@
       "notPorted": [],
       "web": true,
       "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "citation",
+      "component": "Citation",
+      "parts": 18,
+      "props": 96,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 5,
       "openUpstream": 0,
       "issues": []
     },
@@ -702,7 +788,7 @@
       "id": "file-upload",
       "component": "FileUpload",
       "parts": 11,
-      "props": 69,
+      "props": 70,
       "ported": [
         "vue",
         "svelte",
@@ -869,6 +955,23 @@
       "issues": []
     },
     {
+      "id": "inline-completion",
+      "component": "InlineCompletion",
+      "parts": 4,
+      "props": 34,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "input",
       "component": "Input",
       "parts": 1,
@@ -924,6 +1027,23 @@
       "component": "LinkCard",
       "parts": 2,
       "props": 6,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "list-detail",
+      "component": "ListDetail",
+      "parts": 7,
+      "props": 31,
       "ported": [
         "vue",
         "svelte",
@@ -1042,7 +1162,7 @@
       "id": "media-player",
       "component": "MediaPlayer",
       "parts": 22,
-      "props": 149,
+      "props": 150,
       "ported": [
         "vue",
         "svelte",
@@ -1094,6 +1214,23 @@
       "component": "Menubar",
       "parts": 1,
       "props": 7,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "message-thread",
+      "component": "MessageThread",
+      "parts": 15,
+      "props": 77,
       "ported": [
         "vue",
         "svelte",
@@ -1315,6 +1452,23 @@
       "component": "PasswordInput",
       "parts": 4,
       "props": 24,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "payment-card",
+      "component": "PaymentCard",
+      "parts": 5,
+      "props": 55,
       "ported": [
         "vue",
         "svelte",
@@ -1566,6 +1720,74 @@
       "issues": []
     },
     {
+      "id": "reasoning-disclosure",
+      "component": "ReasoningDisclosure",
+      "parts": 6,
+      "props": 35,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "repeater",
+      "component": "Repeater",
+      "parts": 8,
+      "props": 50,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "rolling-number",
+      "component": "RollingNumber",
+      "parts": 1,
+      "props": 10,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "save-bar",
+      "component": "SaveBar",
+      "parts": 5,
+      "props": 24,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "scheduler",
       "component": "Scheduler",
       "parts": 22,
@@ -1604,6 +1826,23 @@
       "component": "SearchField",
       "parts": 4,
       "props": 31,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "search-highlight",
+      "component": "SearchHighlight",
+      "parts": 6,
+      "props": 44,
       "ported": [
         "vue",
         "svelte",
@@ -1838,6 +2077,40 @@
       "issues": []
     },
     {
+      "id": "stories",
+      "component": "Stories",
+      "parts": 9,
+      "props": 50,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "swipe-actions",
+      "component": "SwipeActions",
+      "parts": 5,
+      "props": 28,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "switch",
       "component": "Switch",
       "parts": 2,
@@ -2059,6 +2332,23 @@
       "issues": []
     },
     {
+      "id": "token-field",
+      "component": "TokenField",
+      "parts": 14,
+      "props": 101,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "toolbar",
       "component": "Toolbar",
       "parts": 6,
@@ -2229,6 +2519,23 @@
       "issues": []
     },
     {
+      "id": "voice-recorder",
+      "component": "VoiceRecorder",
+      "parts": 9,
+      "props": 56,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "week-calendar",
       "component": "WeekCalendar",
       "parts": 14,
@@ -2250,6 +2557,23 @@
       "component": "WeekPicker",
       "parts": 8,
       "props": 76,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "wheel-picker",
+      "component": "WheelPicker",
+      "parts": 5,
+      "props": 32,
       "ported": [
         "vue",
         "svelte",
@@ -2335,6 +2659,23 @@
       "component": "YearRangePicker",
       "parts": 13,
       "props": 96,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "zoomable-view",
+      "component": "ZoomableView",
+      "parts": 8,
+      "props": 46,
       "ported": [
         "vue",
         "svelte",

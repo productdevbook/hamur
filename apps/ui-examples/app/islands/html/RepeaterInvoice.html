@@ -1,0 +1,71 @@
+<hamur-repeater class="repeater" id="invoice" name="lines" min="1" max="5">
+  <hamur-repeater-list class="repeater-list" aria-label="Invoice lines">
+    <template>
+      <hamur-repeater-item class="repeater-item">
+        <fieldset class="repeater-columns">
+          <legend class="repeater-legend" data-label="Line"></legend>
+          <hamur-field data-field="item" class="field">
+            <hamur-field-label><label>Item</label></hamur-field-label>
+            <hamur-input><input class="input" /></hamur-input>
+          </hamur-field>
+          <hamur-field data-field="quantity" class="field">
+            <hamur-field-label><label>Quantity</label></hamur-field-label>
+            <hamur-input><input class="input" type="number" min="1" value="1" /></hamur-input>
+          </hamur-field>
+          <hamur-field data-field="price" class="field">
+            <hamur-field-label><label>Price</label></hamur-field-label>
+            <hamur-input><input class="input" type="number" min="0" step="0.01" /></hamur-input>
+          </hamur-field>
+        </fieldset>
+        <div class="repeater-actions">
+          <hamur-repeater-move-button to="previous"><button type="button" class="button">Up</button></hamur-repeater-move-button>
+          <hamur-repeater-move-button to="next"><button type="button" class="button">Down</button></hamur-repeater-move-button>
+          <hamur-repeater-remove><button type="button" class="button">Remove</button></hamur-repeater-remove>
+        </div>
+      </hamur-repeater-item>
+    </template>
+  </hamur-repeater-list>
+  <div class="row">
+    <hamur-repeater-add><button type="button" class="button">Add line</button></hamur-repeater-add>
+    <hamur-repeater-undo><button type="button" class="button">Undo remove</button></hamur-repeater-undo>
+  </div>
+  <p class="muted repeater-count">2 of 5 lines, at least 1</p>
+</hamur-repeater>
+
+<style>
+  hamur-repeater,
+  hamur-repeater-list,
+  hamur-repeater-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/input'
+  import '@hamur/ui-web/repeater'
+
+  const root = document.querySelector('#invoice')
+  const count = root.querySelector('.repeater-count')
+  const number = (event) => {
+    const { row, element } = event.detail
+    const legend = element.querySelector('legend')
+    legend.textContent = `${legend.dataset.label} ${row.index + 1}`
+  }
+  let added = 0
+  root.addEventListener('rowrender', (event) => {
+    number(event)
+    const { row, element } = event.detail
+    const input = element.querySelector('[data-field="item"] input')
+    if (!element.dataset.filled) input.value = row.item.item
+    element.dataset.filled = 'true'
+  })
+  root.createItem = () => ({ id: `line-${(added += 1)}`, item: '' })
+  root.addEventListener('valuechange', (event) => {
+    count.textContent = `${event.detail.value.length} of 5 lines, at least 1`
+  })
+  root.value = [
+    { id: 'design', item: 'Design' },
+    { id: 'build', item: 'Build' },
+  ]
+</script>

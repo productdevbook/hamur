@@ -29,6 +29,18 @@ async function filesBelow(dir: string): Promise<string[]> {
   return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
 }
 
+test(
+  "an app with the module builds on cloudflare, whose server has no build tooling",
+  async () => {
+    const app = await buildFixture("conformance-html", {
+      preset: "cloudflare",
+      config: { use: [ogImage()], site: { url: "https://example.com" } },
+    })
+    await app.close()
+  },
+  TIMEOUT,
+)
+
 describe("@hamur/og-image on the bun preset with ogImage.runtime and no run-time browser", () => {
   let app: Fixture
 

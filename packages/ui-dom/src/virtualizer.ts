@@ -414,6 +414,7 @@ export class VirtualizerController {
   private entryRange: VirtualizerRange | null = null
   private holdRange = false
   private follower: VirtualizerFollower | null = null
+  private tail = 0
   private keysListeners = new Set<VirtualizerKeysListener>()
   private groupElements = new Map<string, HTMLElement>()
 
@@ -458,6 +459,12 @@ export class VirtualizerController {
         this.follower = follower
       },
       subscribeKeys: (listener) => addTo(this.keysListeners, listener),
+      keepTail: (count) => {
+        if (this.tail === count) return
+        this.tail = count
+        if (this.mounted) this.publish(true, this.holdRange)
+      },
+      getKeys: () => this.model?.keys ?? [],
       getRowElement: (key) => this.elementOfKey.get(key) ?? null,
       getRowKey: (element) => {
         let node: Element | null = element
@@ -1505,6 +1512,7 @@ export class VirtualizerController {
     const retained = [
       params.activeItem ? model.entryOfItem(params.activeItem.index) : null,
       this.focusedEntry,
+      ...Array.from({ length: this.tail }, (_, index) => model.entryCount - 1 - index),
       ...params.keepMounted.map((index) =>
         index >= 0 && index < model.count ? model.entryOfItem(index) : null,
       ),

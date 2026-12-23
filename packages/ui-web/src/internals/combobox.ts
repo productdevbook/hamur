@@ -76,6 +76,8 @@ export function defineCombobox<P extends Primitive, const T extends Tags<P>>(
     renderer?: (host: Element, renderer: Props) => object
     /** Whether the Field's control id is the root's (`groupRoot`'s `labelableId`). */
     labelableId?: boolean
+    /** The element of the form's detached input. */
+    hiddenTag?: 'textarea'
   },
 ): Elements<P, T> {
   const rootTag = command?.names.root ?? prefix
@@ -92,6 +94,7 @@ export function defineCombobox<P extends Primitive, const T extends Tags<P>>(
     form: listForm({
       slots: ['hiddenInput'],
       main: 'hiddenInput',
+      tag: command?.hiddenTag,
       entries: (instance) =>
         multipleEntries(
           instance,

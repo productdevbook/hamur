@@ -7,13 +7,18 @@ export const components = [
   'alert-dialog',
   'alphabet-index',
   'angle-slider',
+  'announcement-banner',
+  'animated-image',
   'avatar',
+  'availability-grid',
   'bottom-navigation',
   'breadcrumb',
   'button',
   'calendar-heatmap',
+  'camera-capture',
   'carousel',
   'checkbox-group',
+  'citation',
   'clipboard',
   'collapsible',
   'color-swatch',
@@ -36,15 +41,20 @@ export const components = [
   'form',
   'header',
   'image-compare',
+  'inline-completion',
   'input',
   'json-tree-view',
   'lightbox',
   'link-card',
+  'list-detail',
   'live-announcer',
   'loading-overlay',
+  'rolling-number',
+  'stories',
   'log',
   'marquee',
   'masked-input',
+  'message-thread',
   'media-player',
   'menu',
   'menubar',
@@ -56,6 +66,7 @@ export const components = [
   'overflow-list',
   'pagination',
   'password-input',
+  'payment-card',
   'phone-input',
   'popconfirm',
   'popover',
@@ -69,9 +80,12 @@ export const components = [
   'radio-group',
   'rating',
   'rating-display',
+  'save-bar',
+  'repeater',
   'scroll-area',
   'section-nav',
   'search-field',
+  'search-highlight',
   'separator',
   'signature-pad',
   'skip-nav-link',
@@ -79,12 +93,14 @@ export const components = [
   'splitter',
   'spotlight',
   'sticky',
+  'swipe-actions',
   'switch',
   'table-of-contents',
   'tabs',
   'textarea-autosize',
   'timer',
   'toast',
+  'token-field',
   'toggle',
   'toggle-group',
   'toolbar',
@@ -93,6 +109,9 @@ export const components = [
   'treegrid',
   'truncated-text',
   'visually-hidden',
+  'wheel-picker',
+  'voice-recorder',
+  'zoomable-view',
 ]
 
 export const ungated = {
@@ -120,6 +139,7 @@ export const ungated = {
   'month-range-calendar': 'Full adapter comparison pending',
   'month-range-picker': 'Full adapter comparison pending',
   'range-calendar': 'Full adapter comparison pending',
+  'reasoning-disclosure': 'Web rewrites style on panel',
   scheduler: 'Full adapter comparison pending',
   'segment-group': 'Full adapter comparison pending',
   select: 'Full adapter comparison pending',
@@ -162,7 +182,9 @@ export function shard(ids: string[], index: number, count: number, sizeOf = stat
     index < 0 ||
     index >= count
   ) {
-    throw new Error(`Invalid SSR shard index ${index} for ${count} shards and ${ids.length} components`)
+    throw new Error(
+      `Invalid SSR shard index ${index} for ${count} shards and ${ids.length} components`,
+    )
   }
   const jobs = ids.map((id) => ({ id, size: sizeOf(id) }))
   const groups = Array.from({ length: count }, () => ({ ids: [] as string[], size: 0 }))
@@ -189,7 +211,8 @@ if (import.meta.main) {
       throw new Error(`${result.id}: incomplete SSR coverage, expected ${expected.join(', ')}`)
     }
     if (failed(result)) console.error(result.lines.join('\n'))
-    else console.log(`${result.id}: ${result.total} states passed (${result.frameworks.join(', ')})`)
+    else
+      console.log(`${result.id}: ${result.total} states passed (${result.frameworks.join(', ')})`)
   }
   process.exitCode = results.some(failed) ? 1 : 0
 }

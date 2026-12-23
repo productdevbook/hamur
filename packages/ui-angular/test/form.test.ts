@@ -47,6 +47,22 @@ describe('Form smoke', () => {
     expect((without.formSubmit as { listeners?: unknown[] | null }).listeners ?? null).toBe(null)
   })
 
+  it('runs submitAction when nothing listens to formSubmit', async () => {
+    const send = vi.fn()
+    @Component({
+      imports: [Form],
+      template: `<form hamurForm [submitAction]="send" data-testid="form"></form>`,
+    })
+    class Host {
+      send = send
+    }
+    await render(Host)
+    const event = new Event('submit', { cancelable: true, bubbles: true })
+    screen.getByTestId('form').dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it('submits natively when nothing listens to formSubmit', async () => {
     @Component({
       imports: [Form],

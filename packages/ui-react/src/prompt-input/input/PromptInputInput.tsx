@@ -6,7 +6,9 @@ import {
   promptInputKeyHint,
   promptInputPrimitive,
 } from '@hamur/ui-dom/prompt-input'
+import { inlineCompletionKeyHint } from '@hamur/ui-dom/inline-completion'
 import type { TextareaAutosizeActions } from '@hamur/ui-core'
+import { CompletionKeyHint, CompletionRootContext } from '../../internals/completion-root'
 import {
   createParts,
   instanceContext,
@@ -22,6 +24,7 @@ import type { Field, FieldControlState } from '../../field'
 const InputRoot = createParts(promptInputInputPrimitive, promptInputInputTags, formControl)
   .Root as React.FC<any>
 const RootContext = instanceContext(promptInputPrimitive)
+const noHint = () => ''
 
 /**
  * The text field of the message: a textarea that grows with its text between `minRows` and
@@ -33,18 +36,27 @@ export const PromptInputInput = function PromptInputInput(props: PromptInputInpu
   const root = useRootInstance(RootContext, 'PromptInput')
   const hint = useSelect(root, promptInputKeyHint)
   const hintId = useBaseUiId()
+  const completion = React.useContext(CompletionRootContext)
+  const completionHint = useSelect(
+    completion ?? root,
+    completion ? inlineCompletionKeyHint : noHint,
+  )
+  const completionHintId = useBaseUiId()
   const { style } = props
   const own = props['aria-describedby']
-  const describedBy = hint ? [hintId, own].filter(Boolean).join(' ') : own
+  const describedBy =
+    [hint && hintId, completionHint && completionHintId, own].filter(Boolean).join(' ') || undefined
   return (
     <React.Fragment>
       <InputRoot
         {...props}
         aria-describedby={describedBy}
         root={root}
+        completion={completion ?? undefined}
         authorStyle={typeof style === 'function' ? undefined : (style as Record<string, unknown>)}
       />
       {usePart(root, 'keyHint', { id: hintId, children: hint }, 'span')}
+      {completion && <CompletionKeyHint root={completion} id={completionHintId} />}
     </React.Fragment>
   )
 } as unknown as React.ForwardRefExoticComponent<

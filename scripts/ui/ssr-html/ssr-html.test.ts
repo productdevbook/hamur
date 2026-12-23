@@ -32,6 +32,14 @@ test('ids are renamed by order of appearance, references included', () => {
   assert.ok(lines.includes('  aria-describedby="#1"'))
 })
 
+test('a fragment href is renamed when it resolves, marked when a generated one dangles, else kept', () => {
+  const link = (id: string, href: string) => normalizeHtml(`<p id="${id}"></p><a href="${href}">a</a>`)
+  assert.equal(link('base-ui-_R_0_-a', '#base-ui-_R_0_-a'), link('base-ui-v-0-a', '#base-ui-v-0-a'))
+  assert.ok(link('base-ui-s1-a', '#base-ui-s1-a').includes('href="#0"'))
+  assert.ok(link('base-ui-s1-a', '#base-ui-s1-b').includes('href="#<dangling>"'))
+  assert.ok(link('base-ui-s1-a', '#main').includes('href="#main"'))
+})
+
 const dangling = (id: string) => `<label for="${id}">a</label><input aria-labelledby="${id}">`
 
 test('references to an id no element carries are equal whatever the id is', () => {
@@ -251,6 +259,19 @@ test('a known divergence gives the framework the names it leaves out, and only t
 })
 
 const popup = (names: string) => `<div${names} role="dialog"><h2 id="t">a</h2></div>`
+
+test('a known style divergence covers a style left out on one element and shorter on another', () => {
+  const states = [{ name: 'a', props: {} }]
+  const full = '<div role="group" style="b:c;"><p style="a:b;b:c;">x</p></div>'
+  const known: KnownDivergence[] = [
+    { framework: 'angular', attribute: 'style', reason: 'drops b' },
+  ]
+  const compare = (angular: string) =>
+    compareStates(states, { 'react-next': { a: full }, angular: { a: angular } }, known)
+  assert.deepEqual(compare('<div role="group"><p style="a:b;">x</p></div>'), [])
+  assert.equal(compare('<div role="group"><p style="a:b;">y</p></div>').length, 1)
+  assert.equal(compare('<div role="group" hidden><p style="a:b;">x</p></div>').length, 1)
+})
 
 test('two entries give the framework two names it leaves out on one element', () => {
   const named = popup(' aria-labelledby="x" aria-describedby="y"')

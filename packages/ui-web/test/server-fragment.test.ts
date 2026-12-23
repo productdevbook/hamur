@@ -6,6 +6,7 @@ import '../src/checkbox-group/index'
 import '../src/slider/index'
 import '../src/listbox/index'
 import '../src/splitter/index'
+import '../src/camera-capture/index'
 
 const server = commands as unknown as {
   renderFragment(html: string, entries: string[]): Promise<string>
@@ -97,6 +98,17 @@ const families: { name: string; entries: string[]; html: string; later?: RegExp 
       '</hamur-listbox>',
     later: /^(?:tabindex|data-empty)$/,
   },
+  {
+    name: 'camera capture',
+    entries: ['camera-capture'],
+    html:
+      '<hamur-camera-capture>' +
+      '<hamur-camera-capture-video><video></video></hamur-camera-capture-video>' +
+      '<hamur-camera-capture-start-trigger><button>Start camera</button></hamur-camera-capture-start-trigger>' +
+      '<hamur-camera-capture-device-select><select></select></hamur-camera-capture-device-select>' +
+      '<hamur-camera-capture-status></hamur-camera-capture-status>' +
+      '</hamur-camera-capture>',
+  },
 ]
 
 describe('renderFragment', () => {
@@ -181,5 +193,11 @@ describe('renderFragment', () => {
     expect(separator.getAttribute('aria-valuenow')).toBe('50')
     // The label it takes from the panel is an option it reads: written by the server, it would read as the author's.
     expect(separator.hasAttribute('aria-label')).toBe(false)
+  })
+
+  it('keeps what follows a template outside it', async () => {
+    const html =
+      '<template id="one"><p>One</p></template><template id="two"><p>Two</p></template><p>After</p>'
+    expect(await server.renderFragment(html, ['switch'])).toBe(html)
   })
 })

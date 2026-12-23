@@ -9,6 +9,7 @@ export type {
   FileUploadRootLabels,
   FileUploadRootRejection,
   FileUploadRootValidate,
+  FileUploadActions,
   FileUploadDropzoneProps,
   FileUploadDropzoneState,
   FileUploadTriggerProps,

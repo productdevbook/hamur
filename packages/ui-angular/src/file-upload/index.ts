@@ -1,5 +1,5 @@
 import type { FileUploadLabels, FileUploadRejection } from '@hamur/ui-core'
-import type { FileUploadValidate } from '@hamur/ui-dom/file-upload'
+import type { FileUploadActions, FileUploadValidate } from '@hamur/ui-dom/file-upload'
 
 export {
   FileUpload,
@@ -32,4 +32,4 @@ export type {
   FileUploadRootRejectEventReason,
   FileUploadValueChangeEvent,
 } from './types'
-export type { FileUploadLabels, FileUploadRejection, FileUploadValidate }
+export type { FileUploadActions, FileUploadLabels, FileUploadRejection, FileUploadValidate }

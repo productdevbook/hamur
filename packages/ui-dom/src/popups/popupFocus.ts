@@ -40,6 +40,8 @@ export interface FocusLayerConfig {
   returnFocus?: (() => unknown) | undefined
   /** Whether that default counts as the author's own target (`explicitReturnFocus`). */
   explicitReturnFocus?: (() => boolean | undefined) | undefined
+  /** A value whose change gives the open popup its initial focus again (a press on another trigger). */
+  refocus?: (() => unknown) | undefined
   /** `FocusManagerParams.keepMovedFocus`. */
   keepMovedFocus?: boolean | undefined
   /** `FocusManagerParams.focusInNested`. */
@@ -256,7 +258,7 @@ export function createFocusLayer(base: PopupRuntimeBase) {
     // After the commit that binds the popup, as upstream's effect re-run on the popup element
     // state: what a part's own layout effect focused counts as focus already inside.
     add(
-      () => [disabled(), open(), focusElement()],
+      () => [disabled(), open(), focusElement(), config.refocus?.()],
       () => {
         let live = true
         queueMicrotask(() => {

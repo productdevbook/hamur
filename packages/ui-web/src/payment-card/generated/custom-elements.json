@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/payment-card/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-payment-card",
+          "attributes": [
+            {
+              "name": "auto-advance",
+              "fieldName": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether focus moves to the next input of the card once a typed digit completes a value that\nnothing can follow, and back on Backspace in an empty one. Tell people so in visible text."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the values."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "brands",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The brands a number is recognized as: their name, prefixes, lengths, grouping and the length of\nthe security code. Replaces the built-in table."
+            },
+            {
+              "kind": "field",
+              "name": "acceptedBrands",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The ids of the brands that are accepted; a number of another one is invalid. Every brand by\ndefault."
+            },
+            {
+              "kind": "field",
+              "name": "onBrandChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when the number is recognized as another brand, with its id, or `null` while it is\nnot certain. Not fired for the initial value."
+            },
+            {
+              "kind": "field",
+              "name": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether focus moves to the next input of the card once a typed digit completes a value that\nnothing can follow, and back on Backspace in an empty one. Tell people so in visible text.",
+              "attribute": "auto-advance",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the values.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The names of the brands by id, and the messages of the errors."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Brand",
+          "tagName": "hamur-payment-card-brand",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-payment-card",
+          "declaration": {
+            "name": "Root",
+            "module": "src/payment-card/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-payment-card-brand",
+          "declaration": {
+            "name": "Brand",
+            "module": "src/payment-card/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+<div class="list-detail-box" id="resizable">
+  <hamur-list-detail class="list-detail">
+    <hamur-splitter class="list-detail-splitter">
+      <hamur-splitter-panel
+        id="messages"
+        value="list"
+        aria-label="Messages"
+        default-size="220px"
+        min-size="160px"
+        max-size="320px"
+        class="list-detail-list-panel"
+      >
+        <hamur-list-detail-list class="list-detail-list">
+          <ul class="list-detail-rows">
+            <li>
+              <hamur-list-detail-item value="ada">
+                <button type="button" class="list-detail-item">
+                  <span class="list-detail-sender">Ada Lovelace</span>
+                  <span class="list-detail-subject">Engine notes</span>
+                </button>
+              </hamur-list-detail-item>
+            </li>
+            <li>
+              <hamur-list-detail-item value="grace">
+                <button type="button" class="list-detail-item">
+                  <span class="list-detail-sender">Grace Hopper</span>
+                  <span class="list-detail-subject">Found the fault</span>
+                </button>
+              </hamur-list-detail-item>
+            </li>
+            <li>
+              <hamur-list-detail-item value="alan">
+                <button type="button" class="list-detail-item">
+                  <span class="list-detail-sender">Alan Turing</span>
+                  <span class="list-detail-subject">Lunch on Friday</span>
+                </button>
+              </hamur-list-detail-item>
+            </li>
+          </ul>
+        </hamur-list-detail-list>
+      </hamur-splitter-panel>
+      <hamur-splitter-separator class="list-detail-separator"></hamur-splitter-separator>
+      <hamur-splitter-panel
+        id="message"
+        value="detail"
+        aria-label="Message"
+        class="list-detail-detail-panel"
+      >
+        <hamur-list-detail-detail class="list-detail-detail">
+          <hamur-list-detail-back>
+            <button type="button" class="list-detail-back">Back</button>
+          </hamur-list-detail-back>
+          <hamur-list-detail-title class="list-detail-title"></hamur-list-detail-title>
+          <p class="list-detail-body"></p>
+          <hamur-list-detail-empty class="list-detail-empty">Pick a message.</hamur-list-detail-empty>
+        </hamur-list-detail-detail>
+      </hamur-splitter-panel>
+    </hamur-splitter>
+  </hamur-list-detail>
+</div>
+
+<style>
+  hamur-list-detail {
+    display: block;
+  }
+  .list-detail {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/list-detail'
+  import '@hamur/ui-web/splitter'
+
+  const mails = {
+    ada: ['Engine notes', 'The notes on the engine are ready. Read the last table first.'],
+    grace: ['Found the fault', 'It was a moth in a relay. It is taped into the log book now.'],
+    alan: ['Lunch on Friday', 'Friday at one, the usual table. Bring the chess set.'],
+  }
+  const box = document.querySelector('#resizable')
+  const root = box.querySelector('hamur-list-detail')
+  const title = box.querySelector('hamur-list-detail-title')
+  const body = box.querySelector('.list-detail-body')
+  const show = (value) => {
+    const [subject, text] = mails[value] ?? ['', '']
+    title.textContent = subject
+    body.textContent = text
+  }
+  root.addEventListener('valuechange', (event) => {
+    if (!event.detail.details.isCanceled) show(event.detail.value)
+  })
+</script>

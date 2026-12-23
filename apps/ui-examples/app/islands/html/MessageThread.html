@@ -1,0 +1,137 @@
+<div class="stack">
+  <hamur-message-thread class="thread-box" id="thread" locale="en-US" time-zone="UTC">
+    <hamur-message-thread-viewport class="thread-view" aria-label="Release team">
+      <hamur-message-thread-content class="thread-content"></hamur-message-thread-content>
+    </hamur-message-thread-viewport>
+    <hamur-message-thread-jump-to-end>
+      <button type="button" class="button thread-jump"></button>
+    </hamur-message-thread-jump-to-end>
+    <hamur-message-thread-status></hamur-message-thread-status>
+  </hamur-message-thread>
+  <form class="row thread-composer" id="composer">
+    <input class="thread-input" aria-label="Message" />
+    <button type="submit" class="button">Send</button>
+  </form>
+</div>
+
+<style>
+  hamur-message-thread,
+  hamur-message-thread-viewport,
+  hamur-message-thread-content,
+  hamur-message-thread-status,
+  hamur-message-thread-date-separator,
+  hamur-message-thread-unread-marker,
+  hamur-message-thread-body {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import { getMessageThreadRows } from '@hamur/ui-web/message-thread'
+
+  const at = (day, hour, minute) => Date.UTC(2026, 2, day, hour, minute)
+  const initial = [
+    { id: '1', author: 'Ada', text: 'The release branch is cut.', date: at(9, 17, 41) },
+    { id: '2', author: 'Ada', text: 'I left the changelog for the morning.', date: at(9, 17, 42) },
+    { id: '3', author: 'You', text: 'Thanks. I will write it.', date: at(9, 17, 50), own: true },
+    { id: '4', author: 'Grace', text: 'The changelog reads well.', date: at(10, 9, 12) },
+    {
+      id: '5',
+      author: 'Grace',
+      text: 'One entry is missing: the upload step.',
+      date: at(10, 9, 13),
+    },
+    { id: '6', author: 'Linus', text: 'I can add it after the build.', date: at(10, 9, 20) },
+    { id: '7', author: 'Grace', text: 'No rush, we tag at noon.', date: at(10, 9, 22) },
+    { id: '8', author: 'Linus', text: 'The build is green.', date: at(10, 9, 41) },
+  ]
+  const answer = 'Added it under Uploads. Have one more look before we tag.'
+
+  const content = document.querySelector('#thread hamur-message-thread-content')
+  const form = document.querySelector('#composer')
+  const elements = new Map()
+  let messages = initial
+  let next = initial.length + 1
+
+  const create = (tag, className, props = {}) => {
+    const element = document.createElement(tag)
+    element.className = className
+    Object.assign(element, props)
+    return element
+  }
+
+  const build = (row) => {
+    if (row.type === 'date') {
+      return create('hamur-message-thread-date-separator', 'thread-day', { date: row.date })
+    }
+    if (row.type === 'unread') {
+      return create('hamur-message-thread-unread-marker', 'thread-new')
+    }
+    const { message } = row
+    const element = create('hamur-message-thread-message', 'thread-message', {
+      messageId: message.id,
+      own: Boolean(message.own),
+    })
+    const author = create('hamur-message-thread-author', 'thread-author')
+    author.textContent = message.author
+    const time = create('hamur-message-thread-time', 'thread-time', { date: message.date })
+    const body = create('hamur-message-thread-body', 'thread-body')
+    element.append(author, time, body)
+    return element
+  }
+
+  const render = () => {
+    const rows = getMessageThreadRows(messages, {
+      getId: (message) => message.id,
+      getAuthor: (message) => message.author,
+      getDate: (message) => message.date,
+      timeZone: 'UTC',
+      unreadId: '4',
+    })
+    rows.forEach((row, index) => {
+      const element = elements.get(row.key) ?? build(row)
+      elements.set(row.key, element)
+      if (row.type === 'message') {
+        element.pending = Boolean(row.message.pending)
+        element.groupStart = row.groupStart
+        element.groupEnd = row.groupEnd
+        element.querySelector('hamur-message-thread-body').textContent = row.message.text
+      }
+      if (content.children[index] !== element) {
+        content.insertBefore(element, content.children[index] ?? null)
+      }
+    })
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const input = form.querySelector('input')
+    const text = input.value.trim()
+    if (!text) return
+    input.value = ''
+    const sent = String(next++)
+    const reply = String(next++)
+    const date = messages[messages.length - 1].date + 60_000
+    messages = [
+      ...messages,
+      { id: sent, author: 'You', text, date, own: true },
+      { id: reply, author: 'Grace', text: '', date, pending: true },
+    ]
+    render()
+    const words = answer.split(' ')
+    let count = 0
+    const timer = setInterval(() => {
+      count += 1
+      const done = count === words.length
+      messages = messages.map((message) =>
+        message.id === reply
+          ? { ...message, text: words.slice(0, count).join(' '), pending: !done }
+          : message,
+      )
+      render()
+      if (done || !content.isConnected) clearInterval(timer)
+    }, 120)
+  })
+
+  render()
+</script>

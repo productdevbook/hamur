@@ -44,6 +44,14 @@
               "description": "The playback rate written on mount."
             },
             {
+              "name": "duration",
+              "fieldName": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it."
+            },
+            {
               "name": "default-current-time",
               "fieldName": "defaultCurrentTime",
               "type": {
@@ -266,6 +274,16 @@
                 "text": "Function"
               },
               "description": "Event handler called when the media fails to load or play."
+            },
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it.",
+              "attribute": "duration",
+              "reflects": true
             },
             {
               "kind": "field",

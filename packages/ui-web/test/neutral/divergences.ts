@@ -60,7 +60,13 @@ import {
   listsWave5Divergences,
   listsWave5JsdomDivergences,
 } from './divergences-lists-wave5.ts'
+import { cameraCaptureDivergences } from './divergences-camera-capture.ts'
 import { logBrowserDivergences, logDivergences } from './divergences-log.ts'
+import { swipeActionsDivergences } from './divergences-swipe-actions.ts'
+import {
+  searchHighlightBrowserDivergences,
+  searchHighlightDivergences,
+} from './divergences-search-highlight.ts'
 import {
   treesBrowserDivergences,
   treesDivergences,
@@ -295,6 +301,7 @@ export const partWaitsForRoot = [
  */
 export const serverRendering = [
   ' > server-side rendering > ',
+  '<ReasoningDisclosure /> > server rendering > ',
   '<Avatar.Image /> > prop: keepMounted > renders the image in the server HTML and resolves cached images on hydration',
   '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=false, parent=false)',
   '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=false, parent=true)',
@@ -360,6 +367,7 @@ export const authorListenersFirst = [
  * exit animation that ends in its removal.
  */
 export const absentPartKeepsElement = [
+  '<ReasoningDisclosure /> > on a clock > markup > names the Panel by the Trigger only while open',
   '<Collapsible.Root /> > collapsible status > does not toggle or call onOpenChange when clicked while disabled',
   '<Collapsible.Root /> > BaseUIChangeEventDetails > eventDetails.cancel() prevents opening while uncontrolled',
   '<Collapsible.Root /> > open state > controlled trigger presses request open and close state changes',
@@ -781,6 +789,7 @@ export const reactOnly = [
  * five keep a controlled value until the author updates it.
  */
 export const noControlledMode = [
+  '<ReasoningDisclosure /> > on a clock > prop: open > asks for each change and follows the app',
   '<Switch.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Select.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Combobox.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
@@ -983,6 +992,7 @@ export const browserDivergences = [
   ...pickersBrowserDivergences,
   ...listsWave5BrowserDivergences,
   ...logBrowserDivergences,
+  ...searchHighlightBrowserDivergences,
   ...treesBrowserDivergences,
 ]
 
@@ -1028,6 +1038,9 @@ export const knownDivergences = [
   ...pickersDivergences,
   ...listsWave5Divergences,
   ...logDivergences,
+  ...searchHighlightDivergences,
+  ...cameraCaptureDivergences,
+  ...swipeActionsDivergences,
   ...treesDivergences,
 ]
 

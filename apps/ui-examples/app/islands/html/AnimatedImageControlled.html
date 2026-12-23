@@ -1,0 +1,63 @@
+<div class="animated-image-demo">
+  <button type="button" class="button" id="animated-image-all">Stop all</button>
+  <div class="animated-image-pair">
+    <hamur-animated-image class="animated-image">
+      <hamur-animated-image-play-control>
+        <button type="button" class="animated-image-control">
+          <svg class="animated-image-icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5 3h2.5v10H5zM10 3h2.5v10H10z" />
+          </svg>
+          <svg class="animated-image-icon-play" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5 3l8 5-8 5z" />
+          </svg>
+        </button>
+      </hamur-animated-image-play-control>
+      <hamur-animated-image-image src="../../assets/animated-image-ball.gif">
+        <img class="animated-image-img" alt="First bouncing ball" width="240" height="160" />
+      </hamur-animated-image-image>
+      <hamur-animated-image-still>
+        <canvas class="animated-image-still"></canvas>
+      </hamur-animated-image-still>
+    </hamur-animated-image>
+    <hamur-animated-image class="animated-image">
+      <hamur-animated-image-play-control>
+        <button type="button" class="animated-image-control">
+          <svg class="animated-image-icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5 3h2.5v10H5zM10 3h2.5v10H10z" />
+          </svg>
+          <svg class="animated-image-icon-play" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5 3l8 5-8 5z" />
+          </svg>
+        </button>
+      </hamur-animated-image-play-control>
+      <hamur-animated-image-image src="../../assets/animated-image-ball.gif">
+        <img class="animated-image-img" alt="Second bouncing ball" width="240" height="160" />
+      </hamur-animated-image-image>
+      <hamur-animated-image-still>
+        <canvas class="animated-image-still"></canvas>
+      </hamur-animated-image-still>
+    </hamur-animated-image>
+  </div>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/animated-image'
+
+  // A written `playing` property holds the element there; a press asks through `playingchange`.
+  const roots = [...document.querySelectorAll('hamur-animated-image')]
+  const button = document.querySelector('#animated-image-all')
+  const playing = roots.map(() => true)
+  const show = (index, next) => {
+    playing[index] = next
+    roots[index].playing = next
+    button.textContent = playing.some(Boolean) ? 'Stop all' : 'Play all'
+  }
+  roots.forEach((root, index) => {
+    root.playing = true
+    root.addEventListener('playingchange', (event) => show(index, event.detail.value))
+  })
+  button.addEventListener('click', () => {
+    const next = !playing.some(Boolean)
+    roots.forEach((_, index) => show(index, next))
+  })
+</script>

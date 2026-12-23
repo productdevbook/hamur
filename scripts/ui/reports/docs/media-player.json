@@ -2500,6 +2500,37 @@
           }
         },
         {
+          "name": "duration",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "duration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "duration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "duration",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "duration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "duration",
+              "via": "attribute"
+            }
+          }
+        },
+        {
           "name": "defaultCurrentTime",
           "type": "number",
           "default": "0",
@@ -6535,6 +6566,18 @@
   ],
   "otherExports": [],
   "parity": [
+    {
+      "id": "angular:Root:duration:missing",
+      "message": "angular Root lacks `duration` (expected `duration`)",
+      "allowed": "Root's `duration` is the `fallbackDuration` input in Angular: beside the `durationChange` output, an input named `duration` would accept `[(duration)]`, which would set it to that event object.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:fallbackDuration:extra",
+      "message": "angular Root declares `fallbackDuration`, which React does not",
+      "allowed": "Angular's name for Root's `duration`, because `[(duration)]` would bind to the `durationChange` output's event object.",
+      "tracked": null
+    },
     {
       "id": "vue:Seek:valueCommittedAction:missing",
       "message": "vue Seek lacks `valueCommittedAction` (expected `valueCommittedAction`)",

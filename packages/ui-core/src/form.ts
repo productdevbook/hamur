@@ -204,6 +204,16 @@ export interface FormContextValue {
   readonly submitCountRef: Ref<number>
 }
 
+/** What a Save Bar does in a Form it watches. */
+export interface FormFollower {
+  /** Runs `submitAction` in place of the Form. */
+  run(action: (...args: any[]) => unknown, values: object, details: object): unknown
+  /** Whether it moves the focus to an invalid field itself. */
+  focuses(): boolean
+  /** Whether the errors of a field stay though its value changed. */
+  keeps(name: string): boolean
+}
+
 export interface FormApi {
   /** The Form context of these state and options: the same object while they are equal. */
   context(state: unknown, options: unknown): FormContextValue
@@ -218,10 +228,15 @@ export interface FormApi {
   finish(event: Event): void
   /** `actionsRef`'s `validate`: every field, or the field named `fieldName`. */
   validate(fieldName?: string): void
+  /** Writes the errors in effect until the `errors` option changes. */
+  setErrors(errors: FormErrors | undefined): void
+  follow(follower: FormFollower | undefined): void
   /** After each commit of the root (its `bind`): focuses the first invalid field when the errors changed after a submit. */
   commit(): void
   /** The root's `bind`: the element is `elementRef`'s. */
   attachForm(element: Element): () => void
+  /** Replaces the errors by the ones `move` returns, without what new errors do. */
+  moveErrors(move: (errors: FormErrors | undefined) => FormErrors | undefined): void
 }
 
 const formOptions = /* @__PURE__ */ defineOptions({
@@ -267,6 +282,15 @@ type FormCtx = Context<typeof formOptions, FormStateInit>
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as { then?: unknown } | null)?.then === 'function'
 
+/** Remembers the rows as they are; the function it returns gives the errors of those rows the names they have when it runs. */
+export type FollowErrors = () => (errors: FormErrors) => FormErrors
+
+/** The Form rendered as a `<form>`. */
+export const attachedForms = /* @__PURE__ */ new WeakMap<object, FormApi>()
+
+/** Set by `form-rows.ts`, so a Form without such rows does not carry it. */
+export const errorFollowers = /* @__PURE__ */ new WeakMap<object, FollowErrors>()
+
 function createFormApi(context: FormCtx): FormApi {
   const formRef: Ref<FormRegistry> = { current: { fields: new Map() } }
   const elementRef: Ref<HTMLFormElement | null> = { current: null }
@@ -274,19 +298,18 @@ function createFormApi(context: FormCtx): FormApi {
   let submitted = false
   let committed: FormErrors | undefined
   let last: [FormErrors | undefined, FormContextValue] | undefined
-  const clearErrors = (name: string | undefined) => {
-    if (!name) return
-    const { state, options } = context
-    const next = omitFormError(errorsOf(state, options), name)
-    context.set('errors', next)
-    context.set('errorsFrom', options.errors)
+  let follower: FormFollower | undefined
+  const setErrors = (errors: FormErrors | undefined) => {
+    context.set('errors', errors)
+    context.set('errorsFrom', context.options.errors)
   }
-  const applyErrors = (result: unknown) => {
+  const clearErrors = (name: string | undefined) => {
+    if (!name || follower?.keeps(name)) return
+    setErrors(omitFormError(errorsOf(context.state, context.options), name))
+  }
+  const applyErrors = (result: unknown, follow: ReturnType<FollowErrors> | null | undefined) => {
     const errors = (result as FormSubmitResult | null | undefined)?.errors
-    if (errors && typeof errors === 'object') {
-      context.set('errors', errors)
-      context.set('errorsFrom', context.options.errors)
-    }
+    if (errors && typeof errors === 'object') setErrors(follow ? follow(errors) : errors)
     return result
   }
   const submitAction = () => {
@@ -294,8 +317,12 @@ function createFormApi(context: FormCtx): FormApi {
     return (
       action &&
       ((values: Record<string, any>, details: FormSubmitEventDetails) => {
-        const result = action(values, details as never)
-        return isThenable(result) ? Promise.resolve(result).then(applyErrors) : applyErrors(result)
+        const follow = elementRef.current && errorFollowers.get(elementRef.current)?.()
+        const apply = (result: unknown) => applyErrors(result, follow)
+        const result = follower
+          ? follower.run(action, values, details)
+          : action(values, details as never)
+        return isThenable(result) ? Promise.resolve(result).then(apply) : apply(result)
       })
     )
   }
@@ -321,7 +348,7 @@ function createFormApi(context: FormCtx): FormApi {
       },
     })
   }
-  return {
+  const api: FormApi = {
     context(state, options) {
       const errors = errorsOf(state as FormStateInit, options as typeof context.options)
       const { validationMode } = options as typeof context.options
@@ -346,12 +373,17 @@ function createFormApi(context: FormCtx): FormApi {
     begin,
     finish,
     validate: (fieldName) => validateFormFields(formRef.current, fieldName),
+    setErrors,
+    follow(next) {
+      follower = next
+    },
     commit() {
       const errors = errorsOf(context.state, context.options)
       if (errors === committed) return
       committed = errors
-      if (!submitted) return
+      const wasSubmitted = submitted
       submitted = false
+      if (follower?.focuses() || !wasSubmitted) return
       // A renderer that commits a parent before its children (Angular) finds no field invalid yet.
       if (!focusFirstInvalid(formRef.current)) {
         queueMicrotask(() => focusFirstInvalid(formRef.current))
@@ -359,11 +391,22 @@ function createFormApi(context: FormCtx): FormApi {
     },
     attachForm(element) {
       elementRef.current = element as HTMLFormElement
+      attachedForms.set(element, api)
       return () => {
         if (elementRef.current === element) elementRef.current = null
+        attachedForms.delete(element)
       }
     },
+    moveErrors(move) {
+      const errors = errorsOf(context.state, context.options)
+      const next = move(errors)
+      if (next === errors) return
+      // Not a new answer to a submit: `commit` must not focus an invalid field for it.
+      if (committed === errors) committed = next
+      setErrors(next)
+    },
   }
+  return api
 }
 
 const formApis = new WeakMap<object, FormApi>()

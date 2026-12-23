@@ -61,7 +61,7 @@ import { moduleFiles } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { addBuildLogSink, buildLogger, createConsoleSink, readLogEnv, toWire, useColor } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
-import { middlewareFiles, pageReadsChanged, resolvedReads } from "../build/page-reads.ts"
+import { middlewareFiles, pageReadsChanged, readsHotStep, resolvedReads } from "../build/page-reads.ts"
 import { shellMetaChanged } from "../build/shell-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
@@ -86,7 +86,7 @@ import { TASKS_PATH } from "../server/task-endpoint.ts"
 import { createNonce } from "../server/csp.ts"
 import { createDevAssets } from "./assets.ts"
 import { publicSources, readModuleAsset } from "../kit/assets.ts"
-import { devHandlerFiles, loadDevHandlers, serveDevHandler } from "./dev-handlers.ts"
+import { devHandlerFiles, loadDevHandlers, matchesRoute, serveDevHandler } from "./dev-handlers.ts"
 import { serveIcon } from "./icons.ts"
 import { importMapExternals } from "../build/import-map.ts"
 import { DEV_PLUGINS_KEY } from "./bridge.ts"
@@ -293,6 +293,7 @@ export async function runDev(
   )
   const routeTable = routeTableFile(hamur.options)
   const documentDirs = layered.map((dirs) => join(dirs.srcDir, "documents"))
+  const middlewareDirs = layered.map((dirs) => join(dirs.srcDir, "middleware"))
   const structure = new FileSet([
     ...layered.flatMap((dirs) => [
       ...pagesDirs(hamur.options, dirs.srcDir),
@@ -342,7 +343,11 @@ export async function runDev(
   await publicSources(hamur)
   const devHandlers = await loadDevHandlers(hamur)
 
-  const clientLoads = createClientLoads(() => virtual.tick())
+  const appPath = fromRealPath(rootDirs)
+  const clientLoads = createClientLoads(
+    () => virtual.tick(),
+    (file) => pageFiles(hamur.routes).has(appPath(file)),
+  )
   const expectLoads = (files: string[], eager = false): Promise<void> =>
     hamur.options.devServer.hmr ? clientLoads.expect(files, eager).catch(report) : Promise.resolve()
   const virtual = createDevVirtual(
@@ -352,6 +357,9 @@ export async function runDev(
     (message) => printHydration(message),
     expectLoads,
     async (script) => {
+      // A connecting page can ask while the client entry still imports a deleted route.
+      // Fetching the shell then makes Bun rebuild and hot-send the entire broken graph.
+      await settled()
       const answer = shellUrl && (await fetch(shellUrl, own))
       const current = answer?.ok ? CLIENT_SCRIPT.exec(await answer.text())?.[0] : undefined
       return current === undefined || current === script
@@ -391,7 +399,7 @@ export async function runDev(
         queryGuard(hamur),
       ],
       assets.url,
-      { guard, warn },
+      { guard, warn, readsHot: readsHotStep(hamur) },
     ),
   ]
   ;(globalThis as Record<string, unknown>)[DEV_PLUGINS_KEY] = placedHooks(
@@ -520,7 +528,6 @@ export async function runDev(
   ])
   const configDir = options.configFile === undefined ? undefined : resolve(options.rootDir)
   const envFiles = new Set(layered.map(({ srcDir }) => join(srcDir, "env.ts")))
-  const appPath = fromRealPath(rootDirs)
   const toolsDirs = hamur.options.experimental.webmcp ? layered.map((dirs) => join(dirs.srcDir, "tools")) : []
   const inTools = (file: string) => toolsDirs.some((dir) => isInside(file, dir))
   const policyDirs = [...layered.map((dirs) => join(dirs.serverDir, "policies")), ...modulePolicyDirs]
@@ -548,6 +555,7 @@ export async function runDev(
         (file) =>
           doorRoots(hamur).some(({ door }) => door === file) ||
           watchedFiles.has(file) ||
+          named.counts(file) ||
           modules.has(file) ||
           envFiles.has(file),
       )
@@ -557,7 +565,13 @@ export async function runDev(
     return roots !== undefined && rendersNone(hamur, path, roots)
   }
 
+  // Module sources such as content collections also change when a file appears or disappears.
+  // Keep their snapshot separate from the SSR graph: their dev:change hook publishes the update.
+  let sources = new Map<string, string>()
+  if (named.dirs.length)
+    for (const [file, value] of startFiles) if (value !== "dir" && named.counts(file)) sources.set(file, value)
   const scanInputs = batchScans(async () => {
+    const next = named.dirs.length ? snapshotFiles([], ignored, extras, sources) : undefined
     const files = [...ssr.inputs].filter((file) => !file.includes("/node_modules/"))
     const times = await Promise.all(
       files.map((file) =>
@@ -573,6 +587,11 @@ export async function runDev(
       noticed.set(file, time)
       watcher?.notify(file)
     })
+    if (next) {
+      const current = await next
+      for (const file of changedBetween(sources, current)) watcher?.notify(file)
+      sources = current
+    }
   })
 
   /** macOS FSEvents reports a save tens of ms late, after Bun's dev bundler (its own watcher) may already have pushed the client update. */
@@ -782,6 +801,10 @@ export async function runDev(
     if (mcpTools && stripBase(pathname, app.baseURL) === DEV_MCP_PATH) return devMcpResponse(request, mcpTools, report)
     if (stripBase(pathname, app.baseURL) === OPEN_IN_EDITOR_PATH)
       return openInEditorResponse(request, { rootDir, roots: [...rootDirs] })
+    // Module handlers also serve the browser's content chunks and search indexes.
+    const checksSources =
+      named.dirs.length > 0 && taskPath !== undefined && devHandlers.some(({ route }) => matchesRoute(route, taskPath))
+    if (checksSources) await catchUp()
     const devAnswer = await serveDevHandler(devHandlers, request, app.baseURL, (own) =>
       isCrossSite(own, server.url.origin, devServerHosts, publicOrigin),
     )
@@ -803,7 +826,7 @@ export async function runDev(
     // The wait can outlast Bun's idle timeout, which would close the connection instead of answering.
     server.timeout(incoming, 0)
     const page = request.method === "GET" || request.method === "HEAD" ? stripBase(pathname, app.baseURL) : undefined
-    await catchUp(page)
+    if (!checksSources) await catchUp(page)
     if (!owned && (doorFailure || ssr.startupError())) return null
     if (doorFailure && request.headers.get("accept")?.includes("text/html"))
       return withOverlay(
@@ -1342,6 +1365,13 @@ export async function runDev(
       operations ||
       namesChanged ||
       restyled ||
+      // Component HMR does not run route middleware again for the open page.
+      server.some(
+        (file) =>
+          middlewareDirs.some((dir) => isInside(file, dir)) ||
+          hamur.middleware.some((entry) => entry.path === file) ||
+          middlewareFiles(hamur).includes(file),
+      ) ||
       files.some((file) => reloadConfigFiles.has(file) || serverPageFiles(hamur).has(file))
     ) {
       await virtual.reload()
@@ -1415,7 +1445,11 @@ export async function runDev(
   /** Bun's dev bundler has its own fs.watch, which a poll does not reach: a touch gives it the event, and a refused touch reloads the page. */
   async function passOn(files: string[]): Promise<void> {
     if (poll === false || !watcher) return
-    const touched = await Promise.all(files.filter((file) => !serverOnly(file)).map((file) => watcher!.touch(file)))
+    const touched = await Promise.all(
+      files
+        .filter((file) => !serverOnly(file) && (!named.counts(file) || clientLoads.has(file)))
+        .map((file) => watcher!.touch(file)),
+    )
     expectLoads(files)
     if (touched.includes(false)) {
       await virtual.reload()
@@ -1458,7 +1492,7 @@ export async function runDev(
     (file) => {
       guard.changed(file)
       importCaseChanged(hamur, file)
-      if (feedsServer(file)) unhandled.push({ at: ++seen, file })
+      if (feedsServer(file) || named.counts(file)) unhandled.push({ at: ++seen, file })
     },
     ignored,
     poll === false ? undefined : poll,

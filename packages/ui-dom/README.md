@@ -414,6 +414,35 @@ named `'Popconfirm'`. Its `announce` is `internal`, so no prop, and its runtime 
 the behaviour is the neutral suite in `tests/ui/src/popconfirm/`. The index also
 exports `popoverPrimitive` and `popoverTags`, which that test compares against.
 
+## Citation
+
+`src/citation.ts` is Citation, a component upstream does not have: `citationPrimitive`,
+`citationTags`, `citationDocs`, `citationSamples`, `citationTree`, `getCitationText`,
+`getCitationPages` and `getCitationTriggerTag`. It is built on `popoverPrimitive` as Popconfirm is:
+its `api` is an object inheriting Popover's runtime, one per runtime. One root holds every marker of a
+text and the one popup they share. It has no `asleep`: the back links need the mounted markers.
+
+- Numbers, names, ids and `href`s are read from `sources`, `references` and `baseId` (which the
+  renderer fills from its id helper), so they are in the server HTML. Nothing counts render order: a
+  marker's id is the author's, the one `occurrence` or `references` gives, else the renderer's `key`.
+- The Trigger is Popover's with `openOnHover` on and a `closeDelay` of 100. Its payload is its sources,
+  by number. With no known source it is text (`getCitationTriggerTag` gives `span`), is not registered
+  with Popover and has none of its attributes. It closes the popup when it leaves while open.
+- The page is kept with the Trigger it belongs to (`paged`), so another marker starts at its first
+  source; a new open clears it. Status writes its own text and is empty until the pager moves.
+- A press or a key on another marker while the popup is open moves the focus into the popup
+  (`refocusOnTriggerPress`), also on the marker a hover gave it to. An open popup that names no marker
+  belongs to the first in document order, so a hydrated page picks the one a browser render picks.
+- Markers register in a `CompositeListController`, which gives the back links their document order.
+- `navigate` calls `onNavigate`, closes the popup for a ListLink with reason `link-press` and no return
+  focus, focuses the target, scrolls it into view and marks the pair until the next navigation or a
+  press outside it. It never prevents the click, so the browser still follows the `href`.
+
+`src/popups/initialFocus.ts` (`withInitialFocus`) gives a popup its own default focus; Popconfirm uses
+it too. The renderer fills the `source` of a BackLink from its ListItem and a `key` for every Trigger,
+NoteRef, Page, ListItem and BackLink. Tests: `test/primitive/citation.test.ts` and
+`test/citation-browser.test.ts`.
+
 ## Spotlight
 
 `src/spotlight.ts` is Spotlight, a command palette upstream does not have
@@ -788,7 +817,8 @@ to real elements in jsdom through a minimal adapter.
 
 `fileUploadPrimitive` and `fileUploadTags` (BN-515) are the component as a primitive, with
 `FileUploadController` as its runtime (one per instance, made by the api) and a
-`FileUploadDropzoneController` per bound Dropzone: slots `root`, `dropzone` (keyed, a `pressable`
+`FileUploadDropzoneController` per bound Dropzone: slots `root` (`actionsRef.add(files)` runs the checks of a pick with reason
+`imperative-action`), `dropzone` (keyed, a `pressable`
 button unless `openOnPress` is `false` or a Trigger is bound inside it), `trigger` (keyed,
 `pressable`), `list`, `item` (keyed), `itemPreview`, `itemName`, `itemSize`, `itemError`,
 `itemRemove` (`pressable`), `clear` (`pressable`), `input` (the file input) and `status`, with
@@ -826,6 +856,25 @@ with `autoplay`), `tabList`, `tab` (`pressable`) and `value`. Every part reads
 `getCarouselStateModel(state, options)`, core's model cached by its inputs;
 `getCarouselPages` gives a TabList's pages. `docs/design/log/as-built/534-core.md` says how a
 renderer wires each part; `test/primitive/carousel.test.ts` mounts the slots in jsdom.
+
+## Stories
+
+`stories` exports `storiesPrimitive` (Root, Progress, ProgressSegment, AutoplayControl, MuteButton,
+Viewport, Item, Previous, Next), `storiesTags`, `storiesDocs`, `storiesSamples` and `storiesTree`. An
+Item and a ProgressSegment have their `index` as a prop and the Root its `count`, so the server renders
+the names, the shown Item and the segments. Once the Root is bound the current Item's first `video` or
+`audio` is the clock (from 0, on to the next Item on `ended`, or at the Item's `duration` if that comes
+first); without one, or with a broken or endless one, `performance.now()` is, once its images have loaded.
+`--stories-progress` is written on the current segment in each frame, with no render. `waiting` makes the
+Item load; a refused `play()` mutes and tries again, then stops, and `silenced` and `blocked` say so while a
+controlled `muted` or `playing` does not follow; media paused by something else stops the stories; media
+that starts by itself in another Item is paused, and a stop pauses every media of the Item. A new source
+starts the Item over. After a change of the content its images and the focus are read again. The clock waits for the first report
+of an `IntersectionObserver` on the Root. A press on the Viewport or a zone (`LongPressController`), focus
+in the Viewport, a hidden page and a Root off the screen hold it. The arrow keys are read on the Root.
+Focus in an Item that is hidden moves to the Viewport. What was seen (`onItemSeen`) is kept per instance:
+give the Root of another group another key. `test/primitive/stories.test.ts` and, in a browser,
+`test/stories-browser.test.ts` cover it.
 
 ## Splitter
 
@@ -892,6 +941,28 @@ writes the offsets as CSS variables (`--lightbox-pan-x`, `--lightbox-pan-y`, `--
 `getLightboxValueText` the Value's text, and `LightboxHandle` (Dialog's handle, the payload being
 the index) `createLightboxHandle`. `test/primitive/lightbox.test.ts` covers it.
 
+## Zoomable View
+
+`zoomable-view` exports `zoomableViewPrimitive` (Root, Viewport, Content, ZoomIn, ZoomOut, Reset,
+Pan with its `direction`, Value, and the `instructions` and `status` slots a renderer writes as the
+Root's last children), `zoomableViewTags`, `zoomableViewDocs`, `zoomableViewTree`,
+`zoomableViewSamples`, and the texts of Value and the instructions (`getZoomableViewValueText`,
+`getZoomableViewInstructionsText`). The Viewport is a focusable `group`; it acts on keys only while
+it has focus itself, and Escape fits before it reaches a dialog around it. The Content gets
+`--zoomable-view-zoom`, `--zoomable-view-pan-x` and `--zoomable-view-pan-y`; the app's CSS writes
+the `transform`. A zoom by a key, a button, a double tap or an action is announced once it is
+applied. A new `src` or `srcset` fits the image again (`image-change`), and an image with `srcset`,
+`width` and `height` gets a `sizes` that follows the zoom until it is unmounted or changed.
+
+`pan-zoom` holds `PanZoomController`, the gestures it is built on: a drag, a pinch about its moving
+midpoint, a double tap or double click, the wheel and Safari's gesture events. Its owner holds the
+zoom: the controller asks for one (`onZoom`) and moves the pan in `sync()`, once the zoom is
+applied, so a canceled or a controlled change leaves no wrong pan. A turn of the wheel belongs to
+the box or to the page until it rests, and one over a scroller inside the content to that scroller.
+`readPanZoomFrame` reads the box from the layout, which a transform or its transition does not
+change. `test/primitive/zoomable-view.test.ts` covers both, and
+`test/zoomable-view-browser.test.ts` the touches, the wheel and the layout in a browser.
+
 ## Prompt Input
 
 `prompt-input` exports `promptInputPrimitive` (Root form, Submit, and the key description and
@@ -899,9 +970,38 @@ status slots), `promptInputInputPrimitive` (Textarea Autosize's definition with 
 their tags, `promptInputKeyHint` and `promptInputTree`. The controller sends on the form's submit,
 clears the field, runs `submitAction` through decision 210's runner with a signal a stop aborts,
 puts the text and files back when it fails into an untouched field, walks the history and announces
-in the status region. A File Upload inside the Root is found through `file-upload-link`, which
-`file-upload` registers its roots in, so its files are sent and cleared with the text.
+in the status region. The File Uploads and Voice Recorders inside the Root are found through
+`file-upload-link`, which they register their roots in, so the files of all of them are sent and
+cleared with the text, wait for one that is not ready, and go back to the component they came from.
 `test/primitive/prompt-input.test.ts` covers it.
+
+## Inline Completion
+
+`inline-completion` exports `inlineCompletionPrimitive` (Root, Ghost, Accept, and the key description
+and status slots), `inlineCompletionInputPrimitive` (Textarea Autosize's definition with a `root`
+option), their tags, `inlineCompletionKeyHint`, `isInlineCompletionShown`, `inlineCompletionDocs` and
+`inlineCompletionTree`. `InlineCompletionController` asks for a suggestion after a pause in typing,
+aborts on an edit, a caret move, a blur or a composition, keeps the rest while the suggestion itself
+is typed, and announces one that stands for `announceDelay`. One that was not shown yet waits for the
+caret to come to the end, and one given for a field goes when another field takes its place. A Tab
+whose `onAccept` is canceled is left to the browser. The field's value changes only on an
+accept, through `insertText`, so undo takes it back. The Ghost is an overlay on the field's content
+box: `text-indent` starts its first line at the caret that `measureTextControlRange` finds, an empty box
+and a `<wbr>` let a word that does not fit there wrap whole, and it is clipped at the field. The controller writes
+its text, its text style and its place, and `--inline-completion-caret-x`, `-y` and `-height` on the
+Root while a suggestion is shown. The field makes room for the suggestion through the
+`TextareaAutosizeController`'s `setSuffix(text)`. A `promptInputInputPrimitive` with the Root's instance
+as its `completion` is the field too, and hands it each key before its own. A renderer puts
+`keyHint` after the field, with its id in the field's `aria-describedby`, and `status` last in the Root.
+`test/primitive/inline-completion.test.ts` covers it, and `test/inline-completion-layout.test.ts` the
+Ghost's place in a browser.
+
+## Insert text
+
+`insertText(element, text, start, end, inputType)` (`insert-text`) replaces a range of a text field as
+typing does: it focuses the field and goes through `execCommand`, so the browser's undo takes it back,
+or through `setRangeText` and an `input` event of `inputType` where that does nothing. Prompt Input,
+Mention Input and Inline Completion insert with it. `test/insert-text.test.ts` covers it.
 
 ## Image Compare
 
@@ -925,6 +1025,28 @@ parts (`comboboxUses`, `comboboxApi`) with the country as the selection and the 
 popup, plus the Root (`root`, a group), the Input (`control`, the Field's control), Value, Flag,
 CallingCode and the hidden inputs of the number and the region. `ComboboxKind.field` lets a kind
 keep the Combobox's Field link off its parts. `test/phone-input.test.ts` covers the controller.
+
+## Availability Grid
+
+`availability-grid` exports `availabilityGridPrimitive`, `availabilityGridTags`,
+`availabilityGridTree`, `availabilityGridSamples` and `AvailabilityGridFieldLink`. The renderer
+renders `dayButton` inside a DayHeader and `timeButton` inside a TimeHeader, and `hiddenInput` and
+`status` as the Root's last children. `AvailabilityGridController` paints: a press previews a
+rectangle in the instance's state and the release commits it once, on the value of that moment; the
+slot is the one nearest to the pointer, so a drag that leaves the grid paints to its edge. A keyboard
+rectangle (Shift and the arrows) paints each step over the value it started from. The preview, the
+tab stop and the focused slot are keyed state, so a drag renders only the slots it changes.
+`getAvailabilityGridData` gives a Grid's layout, `getAvailabilityGridActiveCell` what ActiveCell
+shows, and the `get…Text` helpers the default texts. `test/primitive/availability-grid.test.ts`
+covers it in jsdom and `test/availability-grid-browser.test.ts` with layout.
+
+`hold-drag` exports `HoldDrag`, the gesture of a drag that leaves scrolling to the finger: a mouse
+drags at once, a touch after a hold, and a touch that moves first scrolls. Scheduler, Sortable List
+and Availability Grid use it. `watchTouch(element)` must run while the element is bound, not from the
+press: a browser may settle whether a touch scrolls when it starts.
+
+`drag-auto-scroll` takes an `inset`, how far a sticky header covers an edge, and exports
+`getDragScrollport`, the scroll container and the edges a drag is measured against.
 
 ## Bottom Navigation
 
@@ -963,6 +1085,25 @@ is how assistive technology presses, focus the Section too, or the group once it
 with `--alphabet-index-item-center` for its place; a renderer without children for it shows the `value` of
 its state. The missing Section warning waits a second for Sections that mount late.
 `test/primitive/alphabet-index.test.ts` and, in a browser, `test/alphabet-index-browser.test.ts` cover it.
+
+## Payment Card
+
+`payment-card` exports `paymentCardPrimitive` (Root, Brand) and one primitive per input,
+`paymentCardNumberPrimitive`, `paymentCardExpiryPrimitive` and `paymentCardCvcPrimitive`, their tags,
+`paymentCardDocs`, `paymentCardSamples` and `paymentCardTree`. Each input is the control of its own
+Field: `root` is the visible input, `input` the hidden one a renderer renders after it, which carries
+the `name`, the `pattern` and the custom validity. A renderer passes the Root's instance as the
+internal `root` option, sets `hasValueChangeHandler`, writes `api.model().text` once as the
+uncontrolled value and shows the Brand's slot state `label`. The inputs run on
+`FormattedInputController`, flushed on every commit. The Number writes the brand to the Root, in the
+event that changed it; `onBrandChange` is not called for the initial value. The clock is read only
+once an input is bound, so the error is in the event details and the validity, never in an attribute.
+A value the Field already validated is validated again when the brand, the month or the labels change
+its error or the error's message. The month is read again on every commit, on the page's
+`visibilitychange`, on the window's `focus` and in the capture phase of the form's `submit`, which is
+stopped, and the errors reported, when the browser had validated the form with the month before.
+`autoAdvance` moves on after a typed digit only, when no digit can follow, and back on Backspace in
+an empty input. It and `onValueComplete` wait for the commit in which a controlled value is taken. `test/primitive/payment-card.test.ts` covers it.
 
 ## Drill-down Menu
 
@@ -1072,6 +1213,36 @@ without one. While a static Row holds the focus or an open popup, `--header-stat
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 
+## Announcement Banner
+
+`announcement-banner` exports `announcementBannerPrimitive` (Root, Region, Status) and
+`announcementBannerItemPrimitive` (an Item's own instance, given its Root's as `root`: the Item and its
+Close), their tags, `announcementBannerDocs` and `announcementBannerTree`. Every Item is rendered and
+`hidden` unless it is the current message or on its way out, so the server HTML holds them all. On each
+root commit and after each change of its own the Root moves focus, then says an arrival in the Status, then
+starts the enter and exit styles.
+
+When the message that holds focus goes, by its Close, an action, another tab or the app, focus moves before
+it is hidden: to the next Item itself, so a second Enter dismisses nothing, then to `finalFocus`, the
+element focus came from, or the next one Tab reaches after the Root (`getTabbableAfter` of
+`popups/tabbable`). A more important message waits while focus is in the current one.
+
+`stored-value` keeps a value in `localStorage` or a cookie and in step with the other tabs, for Color Mode
+and Announcement Banner. The dismissed ids are read in the client stage, without a change event, and
+written only by a dismissal or a reset here, which starts from what storage holds then, not from what this
+tab last heard; what another tab sent is not written again. A changed `storageKey` or `storage` reads the
+other place, with the reason `storage`, and keeps and listens there. While `dismissed` is controlled nothing
+is read, written or listened to.
+
+`getAnnouncementBannerPrehydrationScript(options)`, also exported from `server-dom`, is the text of the
+classic `<script>` that the Root renders as its last child, with the CSP nonce: it writes `hidden` on the
+Items and the Region from `localStorage` before the first paint. The strip and its script must reach the
+browser in one chunk of the response, and an Item streamed in after the script keeps its server state until
+hydration. Storage can change between the script and hydration, and a renderer may take the attributes it
+finds as they are, so the Root writes `hidden` itself once its Items are bound. The tests are `test/primitive/announcement-banner.test.ts`,
+`test/announcement-banner-prehydration.test.ts`, `test/stored-value.test.ts` and, in Chromium
+(`VITEST_ENV=chromium`), `test/announcement-banner-browser.test.ts`.
+
 ## Section Nav
 
 `section-nav` exports `sectionNavPrimitive` (Root, List, Indicator) and `sectionNavItemPrimitive` (an Item's
@@ -1106,7 +1277,8 @@ of Tabs and Segment Group. `test/primitive/section-nav.test.ts` covers the roles
 ## Log
 
 `log` exports `logPrimitive` (Root, Viewport, Content, Item, JumpToEnd, Status), `logTags`, `logDocs`,
-`logTree`, `logJumpLabel` (JumpToEnd's text when the app gives none) and `getLogItemText`. A renderer
+`logTree`, `logJumpLabel` (JumpToEnd's text when the app gives none) and `getLogItemText` (`readText` of `read-text`,
+which Announcement Banner says its messages with). A renderer
 passes each Item a `key` and renders `getLogPrehydrationScript()` (`log-prehydration`) right after the
 Viewport in server HTML with `renderBeforeHydration`; it does nothing unless the log is following. The Viewport is the `log` and the scroller,
 `aria-live="off"` unless `announce="native"`. Items are compared a microtask after they bind or
@@ -1122,10 +1294,14 @@ With a `Virtualizer` that scrolls the Viewport (`scrollElement`, `anchor="end"`)
 itself: it reads `readEnd()`, asks for `scrollToEnd()`, decides as its follower whether the end is
 kept, and counts by the row keys. A row that is not mounted is announced by the count.
 
-For a component made of Log, the internal options `getItemText` (an Item's announced text) and
+For a component made of Log, `createLogApi(context, { actions, warning, isItemKey })` (Log's api over a
+context with its options and state, more `actionsRef` actions, the warnings in the component's words,
+which of a Virtualizer's rows are Items), the internal options `getItemText` (an Item's announced text) and
 `getInitialElement` (where it opens while not following), and on the api `resync()` (the commit in
-progress changes content that is not new lines), `pauseFollowing()`, `holdFollowing()`,
-`scrollToElement()` and `announce()`. `test/primitive/log.test.ts` covers the state and the
+progress changes content that is not new lines: what it takes away is no longer counted or announced),
+`keepElement()` (holds what was pressed at its place on the screen while the content around it changes),
+`pauseFollowing()`, `holdFollowing()`, `showEnd()` (goes to the end without following it),
+`scrollToElement()` (less the element's `scroll-margin-top`) and `announce(text, append)`. `test/primitive/log.test.ts` covers the state and the
 announcements; `test/log-layout.test.ts` needs layout and runs in a browser
 (`VITEST_ENV=all-browsers`).
 
@@ -1141,6 +1317,88 @@ end is caught up with after that only if what was pressed stays in view (the con
 `scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
 moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
 event yet stays.
+
+## Voice Recorder
+
+`voice-recorder` exports `voiceRecorderPrimitive` (Root, Trigger, Pause, Cancel, Time with its spoken
+and drawn texts, Waveform, Audio, Error, Status and the hidden file `input`), `voiceRecorderTags`,
+`voiceRecorderDocs`, `voiceRecorderTree`, `VoiceRecorderFieldLink` (the Root's Field side) and what a
+renderer renders: `getVoiceRecorderPartTime` (`spoken` and `drawn`), `getVoiceRecorderWaveform` (one
+`rect` per bar) and `getVoiceRecorderErrorText`. `VoiceRecorderController` runs a take: the
+microphone is asked for on a press only, and every way out (a stop, a discard, an error, a form
+reset, `pagehide`, the Root's unbind) stops its tracks, those of a permission that comes late
+included. The recorder runs without a time slice, so a browser that can writes the duration into the
+file. The level is read ten times a second; a browser without an `AudioContext` records with a flat
+waveform. The file is in the input, and the form valid, before `onValueChange` runs, so the callback
+can submit the form; a take in progress makes the input invalid. A controlled value has 100 ms to
+arrive. Inside a Prompt Input the recording is one of its files, by `file-upload-link`, and a failed
+send puts it back with its duration and peaks. The Status is the app's to place: without it nothing is
+announced, which a development warning says. `test/primitive/voice-recorder.test.ts` drives it with a
+fake recorder and `test/voice-recorder-browser.test.ts` with the browser's own.
+
+`hold-or-latch` is `HoldOrLatchController`, the hold of a button that captures sound: a pointer or
+Enter and Space held down, followed on the document, with the click that ends a press swallowed and a
+click with no press behind it left to toggle. `input-files` is `writeInputFiles`, which File Upload and
+Voice Recorder put their files into the form with.
+
+## Reasoning Disclosure
+
+`reasoning-disclosure` exports `reasoningDisclosurePrimitive` (Root, Trigger, Time, Panel, Viewport,
+Status), its tags, `reasoningDisclosureDocs`, `reasoningDisclosureTree`, `reasoningDisclosureTimeText`
+(the Time's text, which a renderer writes) and `getReasoningDisclosurePanelAnimationOverride`. The panel
+is Collapsible's runtime (`collapsibleApi`) with core's policy over it. A block that is first rendered
+`running` is open in that render, on the server too, without `onOpenChange`; while `open` is controlled
+the app is asked once the Root is bound. The status is read from the Root's commits (`watchProps`), so
+the app is never called while a renderer renders. A press and a page search are choices, and so are focus
+or a text selection in the Panel while it is open for a run, and a scroll of the Viewport away from its
+end. The Time ticks only while a run goes on and a Time is mounted. A run that ends while the parts are
+unbound has no time, and `onDurationChange` is not called for it. The Status is a `LiveStatus`, written
+once when a run ends and emptied after `LIVE_ANNOUNCER_CLEAR_DELAY` or when another run starts.
+
+The Viewport is a `FollowController` with no Content part: its children are observed for their size, and
+its whole subtree for changes, since text in an inline child resizes no box. It follows until the frame
+that shows the end of the run, so the last output is seen, and writes nothing after it. Opening the block
+during a run starts at the end, opening a finished one at its start, and a page search wherever the
+browser scrolls. `role="group"`, the name and the tab stop are there only while it overflows, and while
+it has focus. The Panel has `data-log-ignore`, so a Log around the block does not announce the trace.
+`test/primitive/reasoning-disclosure.test.ts` and, in a browser,
+`test/reasoning-disclosure-layout.test.ts` (`VITEST_ENV=all-browsers`) cover it.
+
+## Message Thread
+
+`message-thread` exports `messageThreadPrimitive` (Root, Viewport, Content, DateSeparator, UnreadMarker,
+JumpToEnd, Status), `messageThreadMessagePrimitive` (a message's own instance: Message, Author, Time,
+Body) and `messageThreadBranchesPrimitive` (Branches, BranchPrevious, BranchNext, BranchCount), their
+tags, `messageThreadDocs`, `messageThreadTree` and the texts a part has when the app gives none
+(`messageThreadDate`, `messageThreadTime`, `messageThreadUnreadLabel`, `messageThreadBranchCount`,
+`messageThreadJumpLabel`). A renderer passes the Message the Root's instance as `root`, the Branches
+the Message's as `message`, the DateSeparator a `key`, and renders
+`getMessageThreadPrehydrationScript(options)`, with the Root's options, right after the Viewport in server HTML with
+`renderBeforeHydration`.
+
+The Root is Log's, over `createLogApi`: a message is an Item whose text is its Author's and its Body's.
+Its microtask is queued before Log's, so what it decides holds for Log's reading of the same change.
+It opens once, at the UnreadMarker with the end released (reason `initial`) unless a scroll to the marker,
+its scroll margin included, goes to the end; a controlled `following` that does not answer stays at the end. Released from the
+start (`defaultFollowing={false}`) it opens at the same place. Messages that fill an empty thread are its
+history, not new, unless they are one, or two that end in a `pending` one. A new `own` message
+while released calls `scrollToEnd()`. A `pending` message that is still pending after `announceDelay` is
+announced as a wait once. One message is the tab stop, the newest until focus enters another; the arrow
+keys, Home and End move from a message itself and never from a control inside it. The focus of a removed
+message goes to the next one, else the one before, else the Viewport.
+
+A press on a branch button keeps the button in place through `keepElement()`. A new `branch` or
+`branchCount`, from a press or the app, is announced, and the change that then replaces what follows the
+message is Log's `resync()`: neither counted nor announced. When the replies go first, the ones that
+come in their place are not new either, unless a single `own` or `pending` one comes. After a branch
+that was added only the same change is not.
+
+With a `Virtualizer` the rows are told by the keys of `getMessageThreadRows`: a `date-` or `unread` row is
+no message. A message that is not mounted is scrolled to by its index and focused once it mounts, unless
+the focus or the reader went elsewhere since; the arrow keys reach it too. The Virtualizer keeps the last
+ten rows mounted (`keepTail()` of its handle), so a new message's author, text and `own` are known
+wherever the reader is. "Today" and "Yesterday" are read again after midnight and when the page is shown. `test/primitive/message-thread.test.ts`
+covers the state; `test/message-thread-layout.test.ts` needs layout and runs in a browser.
 
 ## Link Card
 
@@ -1167,6 +1425,23 @@ selection inside the root through slots and shadow roots, read with `getComposed
 root hides neither). `test/primitive/link-card.test.ts` and `test/surface-press.test.ts`
 cover them.
 
+## Camera Capture
+
+`camera-capture` exports `cameraCapturePrimitive` (Root, Video, Preview, the Start, Capture, Retake,
+Confirm and Stop Triggers, DeviceSelect, ErrorMessage and the `status` region the renderer renders as
+the Root's last child), `cameraCaptureTags`, `cameraCaptureDocs`, `cameraCaptureTree`,
+`getCameraCaptureDevices` (the DeviceSelect's options) and `getCameraCaptureErrorText` (the
+ErrorMessage's text). One `getUserMedia` call is open at a time: the same request made again while the
+prompt is open takes it over, another waits for it, and a stream nobody waits for is stopped. The
+tracks are stopped on a stop, a confirm, `disabled`, unmount, `pagehide` and when a
+`ResizeObserver` sees the Root without a place on the page. A start on a Root without
+a place waits for one. A change of `deviceId`, `facingMode` or `constraints` stops the camera and asks again; a chosen camera that is gone is replaced by any other.
+A track that ends, or stays muted for three seconds on a visible page, is `interrupted`. The photo is
+drawn to a canvas from the Video; the track is disabled, not stopped, until the retake. The Video sets
+`muted`, `autoplay` and `playsinline` on its element. Focus moves only when the element that has it goes
+with the status. `test/primitive/camera-capture.test.ts` and, in a browser,
+`test/camera-capture-browser.test.ts` (`VITEST_ENV=chromium`) cover it.
+
 ## Loading Overlay
 
 `loading-overlay` exports `loadingOverlayPrimitive` (Root, Content, Overlay and the `status` region the
@@ -1187,8 +1462,75 @@ hydrating: the overlay is then rendered shown, with no enter and no minimum time
 (`VITEST_ENV=all-browsers`) cover it.
 
 `temporary-focus` exports `focusWithTabIndex`, which focuses an element that takes no focus through a
-`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link, Loading Overlay and
-Alphabet Index use it. `test/temporary-focus.test.ts` covers it.
+`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link, Loading Overlay,
+List Detail and Alphabet Index use it. `test/temporary-focus.test.ts` covers it.
+
+## List Detail
+
+`list-detail` exports `listDetailPrimitive` (Root, List, Item, Detail, Title, Back and Empty),
+`listDetailTags`, `listDetailDocs`, `listDetailSamples` and `listDetailTree`. The app's CSS decides the
+layout: it hides one pane by the Root's `data-view`. The runtime observes the sizes of the Root and of
+both panes, so it also sees a rule that changes with no change of size of the Root. A pane with no
+client rects is not shown, nor is one that plays its exit (a running transition of `display` to
+`none`), which is `inert` until it ends. It writes `data-stacked` and calls `onStackedChange` last.
+
+A change of the value is handled a microtask after the Root's commit, when what the app renders for
+the item is in the page too. A pane that was shown again gets its scroll back, a stacked detail starts
+at its top, in a page that scrolls too, and focus moves by core's choice: `initialFocus`, the Title or
+the Detail; `finalFocus`, the Item of the value, the last focused element of the List or the List. Focus
+is read when the value changes, before a renderer patches it, and what the app or an `autofocus` moved
+since then is kept. A press counts as focus where the browser gives the pressed button none, and a
+blur that leaves its element in reach ends it. While focus is outside the Root the page is not
+scrolled. A change in a hidden Root waits until its layout is known. A Title
+that comes later takes the focus from the Detail.
+
+An Item and a Back are native buttons, or links with `nativeButton: false`. A press on a link leaves
+the navigation to it, and one the browser opens elsewhere (a modifier key, a `target`, a `download`)
+changes nothing. `aria-labelledby` names the Detail after its Title only when its element can have a
+name. `test/primitive/list-detail.test.ts` and, in a browser, `test/list-detail-browser.test.ts`
+(`VITEST_ENV=all-browsers`, with a Splitter on the same elements too) cover it.
+
+## Swipe Actions
+
+`swipe-actions` exports `swipeActionsPrimitive` (Root, Content, Actions, Action, Trigger),
+`swipeActionsTags`, `swipeActionsDocs` and `swipeActionsTree`. A renderer passes each Actions, Action
+and Trigger a `key`. The Root gets `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`, written to its `style` with no render; the CSS moves the Content. A
+`pointerdown` on the Content only records; the pointer is captured once the drag leads sideways past the
+slop, and the click that ends the swipe is taken in the capture phase, never one with `detail` 0
+(a key, `click()`). A press on the Content of an open row closes it the same way. The row leaves alone
+a press on a field, in a `data-base-ui-swipe-ignore` subtree, in a horizontal scroller, over selected
+text and, for touch, within 15px of the screen's edge. A full swipe calls `click()` on its Action.
+
+The Actions are never `inert` or hidden: focus in one opens its side, and closing moves focus off a
+covered one to the Trigger, else a focusable row of the list, else the Root. While a popup opened from
+the row is open (`data-popup-open`, or `aria-haspopup` with `aria-expanded`), a press outside, focus
+outside and Escape are the popup's. Clip the Root with `overflow: clip`: `hidden` can be scrolled by
+focus. `test/primitive/swipe-actions.test.ts` covers it, and `test/swipe-actions-browser.test.ts` with
+real touches and presses in Chromium (`VITEST_ENV=chromium`).
+
+`swipe-selection` exports `shouldIgnoreSwipeForTextSelection` and `clearSelectionWithin`, the
+text-selection guard Drawer and Swipe Actions share. `test/swipe-selection.test.ts` covers it.
+
+## Animated Image
+
+`animated-image` exports `animatedImagePrimitive` (Root, PlayControl, Image, Still, and the
+`picture` and `source` slots), `animatedImageTags`, `animatedImageDocs`, `animatedImageTree` and
+`hasAnimatedImagePicture`. While `hasAnimatedImagePicture(props)` holds, a renderer wraps the Image's
+`img` in the `picture` slot with the `source` slot before it, both given the Image's `stillSrc`; the
+app's class, ref and `render` stay on the `img`. The Source shows the still under reduced motion before
+any script runs, on the server's markup too, and is gone once the image is played. A stopped Image
+loads `stillSrc`. Without it the first frame is drawn on the Still, a canvas that is rendered once the
+Image is bound and never on the server: a canvas always gets the first frame of an animated image,
+and one from another origin can be shown there but not read. It is drawn on the stop, in the pixels of
+the shown file, and dropped on play, so a playing image holds none. The `img` under it is transparent, so it
+keeps its name and its box, and playing goes on where the animation is; with `stillSrc` it starts from
+the beginning in Chromium, while Firefox and WebKit may go on with one they have already shown. A stopped `img` is transparent whenever it could
+show the animation: also until `stillSrc` has loaded, and when the first frame cannot be drawn. Each PlayControl has a
+`key`, so its own text names it. The loading status is read from the `img` when it binds and when its source attributes
+change, then from `load` and `error`. `test/primitive/animated-image.test.ts` and, in a browser,
+`test/animated-image-browser.test.ts` (`VITEST_ENV=all-browsers`) cover it; the files in
+`packages/ui-dom/test/fixtures/animated-image` are red for two seconds, then blue for a minute.
 
 ## Active section
 
@@ -1210,7 +1552,7 @@ It scrolls only when asked. `jump(id, change)` puts a target under the `scroll-p
 `save()` returns a function that puts the position and the pin back. A target that can be out of the page (a
 virtualized group) gives its `offset` and its own `scrollTo`. `test/active-section-jump.test.ts` covers them.
 
-`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
+`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: with its
 `scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles
 after the 100ms too. `test/scroll-settled.test.ts` covers it.
 
@@ -1261,6 +1603,61 @@ stays, that text follows the strings, and the tooltip moves to the next cut Text
 or leaves. A tab stop that has focus stays until the blur. The Popup is `aria-hidden` and nothing names it, because the Text already holds the whole
 string. Copying a middle cut gives the selected part of the original string.
 `test/primitive/truncated-text.test.ts` covers both modules.
+
+## Rolling Number
+
+`rolling-number` exports `rollingNumberPrimitive` (one public part, the Root, which renders the slots
+`value`, `display`, `number`, `text`, `digit`, `glyph` and `status`), `rollingNumberTags`,
+`rollingNumberDocs`, `rollingNumberTree`, `getRollingNumberText` (the text of `value`, always the newest)
+and `getRollingNumberDisplay` (the places to render in `display`: `before`, `number` inside the `number`
+slot, `after`). A renderer keys a place by its `key` within its list and a glyph by its `id`, and passes
+`place` to a `text` or a `digit` and `glyph` to a `glyph`. The roll follows from the Root's commit
+(`watchProps`), so a renderer calls nothing. A digit's old glyph goes when the animations of the digit
+and its glyphs (not of their pseudo-elements) have finished, before the next paint when there are none,
+and when what is left of them has stood still for half a second (paused). A renderer that patches after
+the frame that starts a roll shows both glyphs until it does: Angular's renders at once for that. The
+starts of every number share a frame and the lookups of their animations one batch. The first render, another locale or format, reduced
+motion, `animated={false}`, a hidden page and an element without a box swap the glyphs with no second
+one. `display` is `dir="ltr"` and each `text` is isolated, or a separator next to a digit's box would
+take another order; a `plain` text has the direction of the page. A digit is an inline block, not a
+grid: Chrome puts a line break into a copy after a grid. With `announce` the status region gets the last
+value of a burst after `announceDelay` and is emptied 7 seconds later.
+`test/primitive/rolling-number.test.ts` and, in a browser, `test/rolling-number-browser.test.ts`
+(`VITEST_ENV=all-browsers`) cover it.
+
+## Save Bar
+
+`save-bar` exports `saveBarPrimitive` (Bar, Status, Save and Discard; the Root has no element),
+`saveBarTags`, `saveBarDocs` and `saveBarTree`. It tracks the forms of `forms` (ids or elements) from
+the first bound part on. `form-baseline` keeps what each form was last saved with; the first baseline
+is the native default of a text input that has one, so text typed before is a change. Values are
+compared on `input`, `change`, a reset and a control's change, and once more a task later.
+Save validates every form with changes and focuses the first invalid field of all of them, then makes
+one call of `saveAction`, or `requestSubmit()`s each form and follows its `submitAction`. A form whose
+submit reports nothing back stays dirty until `actionsRef.commit()`. `save()` resolves to `false` when
+a form still has changes, also ones made while the save ran. Discard resets the forms and, once every
+reset is over and none was refused, calls `onDiscard`; what no reset puts back (a file, an option that
+is gone, a field that was added, removed or mounted again) is then taken as it is. The Bar is a bottom layer of `sticky-layers` that covers nothing while it is hidden,
+so a renderer adds `STICKY_CSS` as Sticky does; focus leaves it before it is `inert`, and a focused
+field it covers when it appears, ends a transition or grows is scrolled out. The `beforeunload` listener exists only while there
+are unsaved changes. The Status is rendered beside the Bar, not in it. A renderer passes
+`hydrating: true` while hydrating. `test/primitive/save-bar.test.ts` and, in a browser,
+`test/save-bar-browser.test.ts` cover it.
+
+An app without a Save Bar has none of the following, in bytes or in behavior: only `save-bar` imports
+it, and it finds the Forms, Fields and controls in the instance registry of core (`realm`).
+
+- `form-baseline` puts the saved values back after a reset, two tasks after the event: in the
+  components and native controls that were in the form then and that nothing changed since, never in a
+  controlled value or a file. A control mounted later goes back to the value it was mounted with.
+- `form-controls` reads and writes the controls. A value is put back with an automatic change, which
+  runs no change action; one that still runs is not ended, so the control goes back once it has.
+- `form-owner` is the Form's follower: `validate` without a move of focus, `values`, `applyErrors`,
+  `holdFocus` and `subscribe` to the runs of `submitAction`. A run that succeeded makes the values it
+  sent the baseline of every Field. A reset clears the errors an action returned, not the ones the app
+  gives in `errors`.
+- `heldForms` in `form-reset` names the forms a Save Bar resets, so custom elements leave their own
+  reset to it.
 
 ## Calendar Heatmap
 
@@ -1339,6 +1736,53 @@ there is something to clear or with `keepMounted`. `searchFieldInputPrimitive` w
 linked through the internal `root` option, its `input` and `keydown` the controller's, Enter then
 committing the Field's validation through `NativeControl`, and its id registered as the Root's
 `input` slot for the Clear's `aria-controls`.
+
+## Search Highlight
+
+`search-highlight` exports `searchHighlightPrimitive` (Root, Content, Count, Previous, Next, and the
+`status` the Root renders as its last child), `searchHighlightTags`, `searchHighlightDocs`,
+`searchHighlightTree`, `searchHighlightCountText` (the Count's text when the app gives none) and
+`searchHighlightSearch`, the bound options of the Search part, which is Search Field's Root. A
+renderer provides a `createFieldBoundary()` around that Search Field, so the input does not join a
+Field or Form around it; the Content's own fields still do. The Content is searched once the Root and it are bound: the server renders no count.
+
+A change of the query or an option searches again after the Root's commit, and a changed Content once
+per frame (`MutationObserver`: nodes, text, `hidden`, `inert`, `open`, `data-index` and
+`data-search-highlight-ignore`; `refresh()` for a class or a style). The next query reads the same
+text again, and a changed Content only its changed elements. The current match stays by its range or
+text node, else the nearest following one takes its place, in silence. Typing picks the first match in
+view and scrolls only to one that is not. A step opens the folds around its match, calls `onReveal`
+with the element that holds it, and scrolls; an open the owner cancels leaves the match where it is,
+and the next step goes past it. Until then a step on, and Next without `loop`, stays with the folded
+match (the `folded` state). A reader who scrolls while a row or a fold is waited for is not scrolled
+back (`onReaderScroll`). Without the Content the search has no matches and holds none of its nodes. A controlled `index` is shown when the app gives it back.
+
+With a `source` the data is searched, a step to a row that is not rendered calls `scrollToIndex` and
+waits for its `[data-index]`, and only rendered rows are marked. `test/primitive/search-highlight.test.ts`
+covers the state with a stand-in for the Highlight API; `test/search-highlight-browser.test.ts` needs a
+browser (`VITEST_ENV=chromium`).
+
+What it is built on is for other components too:
+
+- `text-walk`: `walkText(root)` reads the rendered text of a region as one string with `TEXT_BREAK`
+  between blocks, with what a find can open and without what is not rendered or `inert`. No match
+  goes across an `inert` or ignored element. A `cache` keeps what was read for the next walk, and
+  `forgetText` drops a changed node from it;
+  `createTextRange` makes a `Range` of two offsets and `getTextOffset` goes back.
+- `highlight-registry`: `createTextHighlight(window, name, priority)` marks ranges in the page's one
+  highlight of that name. Each owner adds and removes only its own, the last mark takes the highlight
+  away, and without the API nothing is marked.
+- `scroll-range`: `scrollRangeIntoView(range, { insetBlock })` through every scroll box around it, at
+  once; `isRangeInView`, `getScrollers`, `getScrollerView` and `onReaderScroll`.
+- `reveal`: `getFolds` and `revealNode` open `hidden="until-found"` (with a `beforematch`) and
+  `<details>` around a node.
+- `bound-root`: a part that is another component's Root. The owner's module exports a `BoundRoot`, the
+  options it fixes; a renderer renders that Root with the part's props and then `getBoundOptions`, or
+  keeps its instance on them with `bindRoot`. The handlers must be the same functions each time, and
+  pass the details on as `shared`, so one cancel stops both.
+- `field-boundary`: `createFieldBoundary(given)` is what a renderer provides in place of its Field,
+  labelable scope, Form and Fieldset for the controls a component renders itself. They register
+  nowhere; `given` names, describes, disables and marks them invalid.
 
 ## Tour
 
@@ -1585,7 +2029,8 @@ Indicator renders; an Item's `bind` registers it with its linked group's control
 `media-player` exports `MediaPlayerController` (constructed with `getParams()`: the settings
 `volume`, `muted`, `playbackRate`, `textTrack` with their `default…` forms and callbacks, the
 transport callbacks, `defaultCurrentTime`, `seekStep`, `volumeStep`, `keyboardShortcuts`,
-`idleTimeout`, `disabled`, `locale` and the merged `labels`). `registerMedia(element)` and
+`idleTimeout`, `disabled`, `locale` and the merged `labels`, and `duration`, which stands in while the
+element reports none, as a recorded file may). `registerMedia(element)` and
 `registerControls(element)` take the parts and return their cleanup; `setStatusElement` gives the
 `LiveStatus` region its element and `handleKeyDown` runs the shortcuts. `mount(root)` adds the `fullscreenchange`,
 `fullscreenerror`, `pointermove` and `pointerdown` listeners and attaches the media listeners on one
@@ -1623,7 +2068,7 @@ on one `AbortController`, a `FormReset` and a `ResizeObserver`, and returns thei
 `handleInput`, `handleSelectionChange`, `handleCompositionStart`, `handleCompositionEnd`,
 `handleBlur` and `handleOpenChange` serve the field and the Combobox; `getKeyAction(event)` tells
 the field's `keydown` whether the list navigation runs; `insertItem` and `insertTrigger` write the
-text through `execCommand('insertText')` or `setRangeText`; `syncList(open, values)` ends a spaced
+text through `insertText`; `syncList(open, values)` ends a spaced
 query, highlights the first enabled item and schedules the status message; `isItemDisabled`,
 `updateAnchor`, `sync`, `check` (the dev checks, once) and `dispose()`. `setStatusElement` and
 `getStatusProps` are the `LiveStatus` region. Beside it: `measureTextControlRange` (a mirror `div`
@@ -1640,6 +2085,30 @@ makes them props), and `mentionInputTags` are Autocomplete's without `value`. `v
 option: the runtime warns once in development when it switches between defined and `undefined`
 (`warnControlledSwitch`).
 `test/primitive/mention-input.test.ts` mounts the slots in jsdom.
+What the controller shares with Token Field is in `text-suggestions`: `SuggestionController` (the
+query, what opens and closes the popup, the keys, the highlight and the status) over a
+`SuggestionTextSource` (`element()`, `query()`, `editable()`), `createSuggestionStore`,
+`suggestionSharedOptions`, `getSuggestionKindAria`, `followSuggestionPopup` and `suggestionKeyGate`.
+
+## Token Field
+
+Experimental. `token-field` exports `tokenFieldPrimitive`: the Combobox runtime with
+`tokenFieldKind`, on an editing host whose children `TokenFieldController` owns. The `input` slot is
+the host: a renderer emits its content once with `getTokenFieldHTML(value, getTokenProps)` (every
+text escaped) and never patches it; the controller takes those nodes over when the Input binds. The
+`hiddenInput` slot is the form's control, a `<textarea>` so that line breaks reach the form. `status`
+(polite) and `tokenStatus` (assertive, the token at the caret) are the live regions a renderer
+renders after the Root's children. Without `items` or `filteredItems` the Input is a plain textbox.
+
+The browser types and deletes plain text, and the controller reads the nodes back on `input`. It
+cancels `beforeinput` and edits by itself when a token or a line break is involved, and for the
+history, the clipboard and a drop. During a composition it writes no node. A zero-width space stands
+where the caret needs text beside a token; it is never part of the value, and an arrow key passes it
+in the same press. A controlled value the app did not accept is put back after 20 ms.
+The popup anchors to a character through `ComboboxAria.createCaretAnchor`.
+`test/primitive/token-field.test.ts` mounts the slots in jsdom, and
+`test/token-field-browser.test.ts` uses real keys in Chromium, Firefox and WebKit
+(`VITEST_ENV=all-browsers`), with composition in Chromium.
 
 ## Transfer List
 
@@ -1698,6 +2167,39 @@ status region, one controller per instance made with the state so the server ren
 options; `getSortableListInstructions` gives the instructions' text. `eventAt` moved to
 `event-at.ts` (`tag-list` re-exports it). `test/primitive/sortable-list.test.ts` mounts the parts
 through `bindPart`.
+
+A component that composes the controller passes `checks: false` to give the development warnings itself
+and writes its own messages with `announce(text)`.
+
+## Repeater
+
+`repeater` exports `repeaterPrimitive` (Root, List, Item, Add, Remove, Handle, MoveButton, Undo, the
+instructions, the texts of the two limits and the status region), `repeaterTags`, `repeaterDocs`,
+`repeaterTree`, `selectRepeaterRows(state, options)`, `isRepeaterItemRemoved`,
+`getRepeaterInstructions` and `RepeaterController`, which moves rows with a `SortableListController`.
+
+A renderer renders one Item for each row of `selectRepeaterRows`, keyed by `row.key`, passes the Item's
+item to Handle, MoveButton and Remove as `item` with `inItem`, renders the instructions, the limit
+texts and the status last in the Root, and calls `api.afterRender()` after every commit of the rows.
+`parentDisabled` is the disabled state of a Fieldset around it. Inside a removed Item it provides a
+disabled Fieldset, so the fields there leave the Form.
+
+A press of Add focuses the first control of the new row and a press of Remove that of the next row;
+the component's own buttons are passed over, and a row without a field takes the focus itself. The
+status says a removal `REPEATER_STATUS_DELAY` after it, once the focus has been read. A removed row
+stays in the page, `hidden`, `inert`, without names and with its controls disabled, until an undo, the
+next change of the rows, a submit or a reset; a controlled value may answer a removal or an undo
+later, and the focus and the message wait for it. When rows change their names, the Form's errors follow them, also those of a submit that was pending, and a checked radio that the
+browser unchecks while two rows share a name is checked again.
+
+`focus-after-removal` exports `focusAfterRemoval({ entries, index, add, container, skip })`, for any
+component that removes entries: the first control of the entry at `index` or after it, else of the
+one before, else `add`, else `container`; it returns what has focus. `skip` refuses a control, such as
+the button that removes. `hold-controls` exports `holdControls(element)`, which disables the form
+controls inside an element, those added later too, and returns the release.
+
+`test/primitive/repeater.test.ts`, `test/focus-after-removal.test.ts` and `test/hold-controls.test.ts`
+run in jsdom; `test/repeater-browser.test.ts` needs a browser (`VITEST_ENV=chromium`).
 
 ## JSON Tree View
 
@@ -1892,7 +2394,8 @@ listener and timer and leaves the controller usable.
 
 `formatted-input` exports `FormattedInputController(getParams, model)`, the engine both
 controllers above and below are built on: registration, the listeners, `beforeinput`, the `input`
-fallback and the Android Backspace repair, composition, the history and its shortcuts, focus and
+fallback and the Android Backspace repair, a `beforeinput` that cannot be cancelled (the browser
+makes the edit, and the `input` after it is replaced by the controller's), composition, the history and its shortcuts, focus and
 blur, the write-and-select, `flush()`, the form's `reset` and `dispose()`. The model decides the
 edits (`edit`, `fallback`, `focusText`, `blurText`, `historyKey`, `fromHistory`, `outside`,
 `reset`, `changeDetails`, `invalidDetails`, and the optional `applied` and `writtenBack`).
@@ -1944,7 +2447,8 @@ width probe) and writes the native bounds (`field-sizing: content`, `lh` bounds)
 hidden `textarea` copy, one per document or shadow root, appended only while measuring. The
 observer reports each non-zero border-box height to `onHeightChange` and asks for a measurement in
 the next frame when the inline size changed (and for the native bounds on any resize).
-`actions.updateHeight()` measures now in the measured path. `dispose()` unbinds everything; a later
+`actions.updateHeight()` measures now in the measured path. `setSuffix(text)` sizes the field for
+text drawn after its value, by measuring while there is one. `dispose()` unbinds everything; a later
 `setElement` binds again.
 
 `textareaAutosizePrimitive` and `textareaAutosizeTags` (BN-507) are TextareaAutosize as Input's
@@ -2262,7 +2766,7 @@ scrolled-in cell once it mounts (a `MutationObserver` on the table while one is 
 next commit, once the spacer has its new size, and so does a scroller that changes size, unless the
 reader is past the end, in what follows the list in an outer scroller. The handle also has what Log
 needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the end, in place of the
-1px rule), `subscribeKeys()`, `getRowElement()` and `getRowKey()`, and what Alphabet Index needs of a vertical
+1px rule), `getKeys()`, `subscribeKeys()`, `getRowElement()` and `getRowKey()`, and what Alphabet Index needs of a vertical
 list in groups: `readGroups()` (each group's key and where its header is, mounted or not), `scrollToGroup()` (the
 header to the start at once, corrected as rows are measured), `getGroupElement()` (the wrapper, or in a
 host the group's first row) and `savePosition()`; `watchVirtualizers` tells
@@ -2549,3 +3053,22 @@ group part writes `data-overflow`, and ProgressGroup's the status attributes. Th
 `value` array is kept while the array lives. In development, a mounted Item registers its index and
 the group checks the indices against `value` in a microtask after a change; an Indicator checks
 its own `index`.
+
+## Wheel Picker
+
+`wheel-picker` exports `wheelPickerPrimitive` (Root, ColumnLabel, Indicator) and
+`wheelPickerColumnPrimitive` (Column, Item, HiddenInput), `wheelPickerTags`, `wheelPickerColumnTags`,
+`wheelPickerDocs` and `wheelPickerTree`. A renderer gives each Column its root's instance in the internal
+`root` option, renders an Item with its `value` (one of `items`) and an internal `key` for each of
+`items`, and the hidden input after the Column. A Column is a native scroll-snap container: a scroll or a
+mouse drag changes the value once, when it has settled; a key, a typed match and a press change it at once
+and the column scrolls after. `api.settle()`, a press outside and the form's `submit` settle a moving
+column synchronously; the position is then held against the frames of the scroll it cut short. The hidden
+input holds what a controlled owner renders, never what it was asked. Without a value the first enabled item
+becomes the value of the instance, with no change event. `WheelPicker.ColumnLabel` names a Column once both
+are bound, so server HTML has no `aria-labelledby` but the app's own.
+`wheelPickerPrehydrationScript` is the script of `renderBeforeHydration`, rendered right after the Column.
+
+`watchScrollSettled` tells it when a scroll has ended. `scroll-drag`, shared with Carousel, has `ScrollDrag`,
+the mouse drag of a snapping scroller with its release velocity, and `prefersReducedMotion`. Tests:
+`test/primitive/wheel-picker.test.ts` and `test/wheel-picker-layout.test.ts` (in a browser).

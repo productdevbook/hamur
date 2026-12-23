@@ -13,6 +13,7 @@ import { warn } from '@hamur/ui-utils/warn'
 import { defineOptions, definePrimitive, fieldControl, opt } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, ResolvedOptions, PartTree } from '@hamur/ui-core/primitive/index'
 import { Frame, Timeout } from './popups/timeout'
+import { TEXT_STYLE_PROPERTIES, copyStyle } from './text-style'
 
 export interface TextareaAutosizeControllerParams {
   minRows: number
@@ -30,29 +31,9 @@ export function supportsFieldSizing(element: Element) {
 }
 
 const COPIED_PROPERTIES = [
+  ...TEXT_STYLE_PROPERTIES,
   'boxSizing',
   'width',
-  'direction',
-  'fontFamily',
-  'fontSize',
-  'fontStyle',
-  'fontWeight',
-  'fontStretch',
-  'fontVariant',
-  'fontFeatureSettings',
-  'fontVariationSettings',
-  'fontKerning',
-  'fontSizeAdjust',
-  'lineHeight',
-  'letterSpacing',
-  'wordSpacing',
-  'textIndent',
-  'textTransform',
-  'textRendering',
-  'tabSize',
-  'whiteSpace',
-  'wordBreak',
-  'overflowWrap',
   'paddingLeft',
   'paddingRight',
   'borderLeftWidth',
@@ -131,6 +112,8 @@ export class TextareaAutosizeController {
 
   private height = 0
 
+  private suffix = ''
+
   private readonly frame = new Frame()
 
   private readonly resetTimeout = new Timeout()
@@ -189,6 +172,15 @@ export class TextareaAutosizeController {
 
   updateHeight() {
     this.measure()
+  }
+
+  // The sizing of the browser does not see text that another part draws after the value.
+  setSuffix(text: string) {
+    if (text === this.suffix) {
+      return
+    }
+    this.suffix = text
+    this.update()
   }
 
   dispose() {
@@ -271,9 +263,9 @@ export class TextareaAutosizeController {
     if (this.path === null) {
       this.path = this.probe(element)
     }
-    if (this.path === 'native') {
+    if (this.path === 'native' && this.suffix === '') {
       this.writeNative(element)
-    } else if (this.path === 'measured') {
+    } else {
       this.measure()
     }
   }
@@ -341,21 +333,19 @@ export class TextareaAutosizeController {
     this.write('max-height', bounds.maxHeight)
   }
 
+  private isMeasured() {
+    return this.path === 'measured' || (this.path === 'native' && this.suffix !== '')
+  }
+
   private measure() {
     const element = this.element
-    if (!element || this.path !== 'measured' || !hasBox(element)) {
+    if (!element || !this.isMeasured() || !hasBox(element)) {
       return
     }
     const computed = ownerWindow(element).getComputedStyle(element)
     const { copy, container } = getCopy(element)
-    const copyStyle = copy.style as unknown as Record<string, string>
-    const source = computed as unknown as Record<string, string>
-    for (const property of COPIED_PROPERTIES) {
-      if (source[property] !== undefined) {
-        copyStyle[property] = source[property]
-      }
-    }
-    Object.assign(copyStyle, FORCED_STYLE)
+    copyStyle(computed, copy, COPIED_PROPERTIES)
+    Object.assign(copy.style, FORCED_STYLE)
     const wrap = element.getAttribute('wrap')
     if (wrap === null) {
       copy.removeAttribute('wrap')
@@ -363,7 +353,7 @@ export class TextareaAutosizeController {
       copy.setAttribute('wrap', wrap)
     }
     container.append(copy)
-    copy.value = getTextareaAutosizeMeasureText(element.value, element.placeholder)
+    copy.value = getTextareaAutosizeMeasureText(element.value + this.suffix, element.placeholder)
     const contentHeight = copy.scrollHeight
     copy.value = 'x'
     const rowHeight = copy.scrollHeight

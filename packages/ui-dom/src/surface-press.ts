@@ -1,4 +1,4 @@
-import { ownerWindow } from '@hamur/ui-utils/owner'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
 
@@ -45,22 +45,27 @@ function getShadowTrees(element: Element) {
   return trees
 }
 
-function getSelectionEnds(selection: Selection, root: Element): (Node | null)[] {
+type Bounds = Pick<AbstractRange, 'startContainer' | 'startOffset' | 'endContainer' | 'endOffset'>
+
+/** The ranges of a selection as the trees around `root` see them, `null` where they cannot tell. */
+function getComposedRanges(selection: Selection, root: Element): Bounds[] | null {
   const shadowRoots = getShadowTrees(root)
   const composed = selection as unknown as {
     getComposedRanges?: (...roots: unknown[]) => StaticRange[]
   }
-  if (composed.getComposedRanges) {
-    let ranges: StaticRange[]
-    try {
-      ranges = composed.getComposedRanges({ shadowRoots })
-    } catch {
-      // Safari 17 takes the roots as arguments.
-      ranges = composed.getComposedRanges(...shadowRoots)
-    }
-    return ranges.flatMap((range) => [range.startContainer, range.endContainer])
+  if (!composed.getComposedRanges) return null
+  try {
+    return composed.getComposedRanges({ shadowRoots })
+  } catch {
+    // Safari 17 takes the roots as arguments.
+    return composed.getComposedRanges(...shadowRoots)
   }
-  return [selection, ...shadowRoots.map((tree) => tree.getSelection?.())].flatMap((own) =>
+}
+
+function getSelectionEnds(selection: Selection, root: Element): (Node | null)[] {
+  const ranges = getComposedRanges(selection, root)
+  if (ranges) return ranges.flatMap((range) => [range.startContainer, range.endContainer])
+  return [selection, ...getShadowTrees(root).map((tree) => tree.getSelection?.())].flatMap((own) =>
     own ? [own.anchorNode, own.focusNode] : [],
   )
 }
@@ -75,6 +80,38 @@ export function hasTextSelectionIn(root: HTMLElement | null) {
     return false
   }
   return getSelectionEnds(selection, root).some((node) => isComposedInside(node, root))
+}
+
+/** `root`, or the host around it that is in the tree of `node`. */
+function getHostBeside(node: Node, root: Element): Element | undefined {
+  let own: Element | undefined = root
+  while (own && own.getRootNode() !== node.getRootNode()) {
+    own = (own.getRootNode() as Partial<ShadowRoot>).host
+  }
+  return own
+}
+
+function isAcross(range: Bounds, root: Element) {
+  const first = getHostBeside(range.startContainer, root)
+  const last = getHostBeside(range.endContainer, root)
+  if (!first?.parentNode || !last?.parentNode) return false
+  const edge = ownerDocument(root).createRange()
+  edge.setStartBefore(first)
+  edge.collapse(true)
+  if (edge.comparePoint(range.startContainer, range.startOffset) > 0) return false
+  edge.setStartAfter(last)
+  return edge.comparePoint(range.endContainer, range.endOffset) >= 0
+}
+
+/** Whether selected text is in `root`, or runs from before it to after it. */
+export function isInTextSelection(root: HTMLElement) {
+  if (hasTextSelectionIn(root)) return true
+  const selection = ownerWindow(root).getSelection?.()
+  if (!selection || selection.toString() === '') return false
+  const ranges =
+    getComposedRanges(selection, root) ??
+    Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index))
+  return ranges.some((range) => isAcross(range, root))
 }
 
 const PRESS_STARTS = ['pointerdown', 'mousedown']

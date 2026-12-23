@@ -55,8 +55,11 @@ import {
 import type { Parts, PartLife, RootCapability } from './primitive'
 import { toFieldLike, toLabelableLike, useHiddenInput } from './primitive-form'
 import type { InputRef } from './primitive-form'
+import { keyed } from './keyed'
 import { elementProps, getHiddenInputType } from './valuePopup'
 import { ATTRS, renderElement } from './useRender'
+
+export { keyed }
 
 /**
  * What a picker gives the Root it renders as its calendar: the public name its development
@@ -224,15 +227,6 @@ export const calendarRoot: RootCapability<{ inputRef?: InputRef | undefined }> =
       ],
     }
   },
-}
-
-/** A part keyed by itself: its slot's `key` is the component's own, so its siblings are not it. */
-export const keyed = (props: Record<string, unknown>) => {
-  const key = useId()
-  return new Proxy(props, {
-    get: (target, name, receiver) =>
-      name === 'partKey' ? key : Reflect.get(target, name, receiver),
-  })
 }
 
 /** The default slot is called with the part's state, its fields and `state`. */

@@ -220,8 +220,9 @@ export type ComboboxItemState = SlotStateOf<typeof PRIMITIVE, 'item'>
 
 @Directive({
   selector:
-    '[hamurComboboxItem], [hamurAutocompleteItem], [hamurMentionInputItem], [hamurPhoneInputItem]',
-  exportAs: 'hamurComboboxItem, hamurAutocompleteItem, hamurMentionInputItem, hamurPhoneInputItem',
+    '[hamurComboboxItem], [hamurAutocompleteItem], [hamurMentionInputItem], [hamurTokenFieldItem], [hamurPhoneInputItem]',
+  exportAs:
+    'hamurComboboxItem, hamurAutocompleteItem, hamurMentionInputItem, hamurTokenFieldItem, hamurPhoneInputItem',
   providers: [provideComboboxItemContext],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -428,9 +429,9 @@ export type ComboboxEmptyState = SlotStateOf<typeof PRIMITIVE, 'empty'>
 
 @Directive({
   selector:
-    '[hamurComboboxEmpty], [hamurAutocompleteEmpty], [hamurMentionInputEmpty], [hamurPhoneInputEmpty]',
+    '[hamurComboboxEmpty], [hamurAutocompleteEmpty], [hamurMentionInputEmpty], [hamurTokenFieldEmpty], [hamurPhoneInputEmpty]',
   exportAs:
-    'hamurComboboxEmpty, hamurAutocompleteEmpty, hamurMentionInputEmpty, hamurPhoneInputEmpty',
+    'hamurComboboxEmpty, hamurAutocompleteEmpty, hamurMentionInputEmpty, hamurTokenFieldEmpty, hamurPhoneInputEmpty',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.role]': "part.attr('role')",
@@ -477,9 +478,9 @@ export type ComboboxPortalState = SlotStateOf<typeof PRIMITIVE, 'portal'>
 
 @Directive({
   selector:
-    'ng-template[hamurComboboxPortal], ng-template[hamurAutocompletePortal], ng-template[hamurMentionInputPortal], ng-template[hamurPhoneInputPortal]',
+    'ng-template[hamurComboboxPortal], ng-template[hamurAutocompletePortal], ng-template[hamurMentionInputPortal], ng-template[hamurTokenFieldPortal], ng-template[hamurPhoneInputPortal]',
   exportAs:
-    'hamurComboboxPortal, hamurAutocompletePortal, hamurMentionInputPortal, hamurPhoneInputPortal',
+    'hamurComboboxPortal, hamurAutocompletePortal, hamurMentionInputPortal, hamurTokenFieldPortal, hamurPhoneInputPortal',
   providers: [providePopupPortal(() => ComboboxPortal)],
 })
 export class ComboboxPortal {
@@ -561,9 +562,9 @@ export type ComboboxPopupState = SlotStateOf<typeof PRIMITIVE, 'popup'>
 
 @Directive({
   selector:
-    '[hamurComboboxPopup], [hamurAutocompletePopup], [hamurMentionInputPopup], [hamurPhoneInputPopup]',
+    '[hamurComboboxPopup], [hamurAutocompletePopup], [hamurMentionInputPopup], [hamurTokenFieldPopup], [hamurPhoneInputPopup]',
   exportAs:
-    'hamurComboboxPopup, hamurAutocompletePopup, hamurMentionInputPopup, hamurPhoneInputPopup',
+    'hamurComboboxPopup, hamurAutocompletePopup, hamurMentionInputPopup, hamurTokenFieldPopup, hamurPhoneInputPopup',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.role]': "part.attr('role')",
@@ -592,8 +593,9 @@ export type ComboboxListState = SlotStateOf<typeof PRIMITIVE, 'list'>
 
 @Directive({
   selector:
-    '[hamurComboboxList], [hamurAutocompleteList], [hamurMentionInputList], [hamurPhoneInputList]',
-  exportAs: 'hamurComboboxList, hamurAutocompleteList, hamurMentionInputList, hamurPhoneInputList',
+    '[hamurComboboxList], [hamurAutocompleteList], [hamurMentionInputList], [hamurTokenFieldList], [hamurPhoneInputList]',
+  exportAs:
+    'hamurComboboxList, hamurAutocompleteList, hamurMentionInputList, hamurTokenFieldList, hamurPhoneInputList',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.role]': "part.attr('role')",
@@ -653,9 +655,9 @@ export type ComboboxGroupState = SlotStateOf<typeof PRIMITIVE, 'group'>
 
 @Directive({
   selector:
-    '[hamurComboboxGroup], [hamurAutocompleteGroup], [hamurMentionInputGroup], [hamurPhoneInputGroup]',
+    '[hamurComboboxGroup], [hamurAutocompleteGroup], [hamurMentionInputGroup], [hamurTokenFieldGroup], [hamurPhoneInputGroup]',
   exportAs:
-    'hamurComboboxGroup, hamurAutocompleteGroup, hamurMentionInputGroup, hamurPhoneInputGroup',
+    'hamurComboboxGroup, hamurAutocompleteGroup, hamurMentionInputGroup, hamurTokenFieldGroup, hamurPhoneInputGroup',
   providers: [provideComboboxGroupContext],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -681,9 +683,9 @@ export type ComboboxGroupLabelState = SlotStateOf<typeof PRIMITIVE, 'groupLabel'
 
 @Directive({
   selector:
-    '[hamurComboboxGroupLabel], [hamurAutocompleteGroupLabel], [hamurMentionInputGroupLabel], [hamurPhoneInputGroupLabel]',
+    '[hamurComboboxGroupLabel], [hamurAutocompleteGroupLabel], [hamurMentionInputGroupLabel], [hamurTokenFieldGroupLabel], [hamurPhoneInputGroupLabel]',
   exportAs:
-    'hamurComboboxGroupLabel, hamurAutocompleteGroupLabel, hamurMentionInputGroupLabel, hamurPhoneInputGroupLabel',
+    'hamurComboboxGroupLabel, hamurAutocompleteGroupLabel, hamurMentionInputGroupLabel, hamurTokenFieldGroupLabel, hamurPhoneInputGroupLabel',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.aria-hidden]': "part.attr('aria-hidden')",
@@ -702,8 +704,9 @@ export class ComboboxGroupLabel {
 export type ComboboxRowState = SlotStateOf<typeof PRIMITIVE, 'row'>
 
 @Directive({
-  selector: '[hamurComboboxRow], [hamurAutocompleteRow], [hamurMentionInputRow]',
-  exportAs: 'hamurComboboxRow, hamurAutocompleteRow, hamurMentionInputRow',
+  selector:
+    '[hamurComboboxRow], [hamurAutocompleteRow], [hamurMentionInputRow], [hamurTokenFieldRow]',
+  exportAs: 'hamurComboboxRow, hamurAutocompleteRow, hamurMentionInputRow, hamurTokenFieldRow',
   providers: [provideComboboxRowContext],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -720,8 +723,10 @@ export class ComboboxRow {
 export type ComboboxArrowState = SlotStateOf<typeof PRIMITIVE, 'arrow'>
 
 @Directive({
-  selector: '[hamurComboboxArrow], [hamurAutocompleteArrow], [hamurMentionInputArrow]',
-  exportAs: 'hamurComboboxArrow, hamurAutocompleteArrow, hamurMentionInputArrow',
+  selector:
+    '[hamurComboboxArrow], [hamurAutocompleteArrow], [hamurMentionInputArrow], [hamurTokenFieldArrow]',
+  exportAs:
+    'hamurComboboxArrow, hamurAutocompleteArrow, hamurMentionInputArrow, hamurTokenFieldArrow',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.aria-hidden]': "part.attr('aria-hidden')",

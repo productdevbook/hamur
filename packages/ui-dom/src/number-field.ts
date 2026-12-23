@@ -649,6 +649,8 @@ export function isNumberFieldScrubCursorShown(state: NumberFieldView, area: Elem
 export interface NumberFieldApi {
   /** Focuses the input with the caret at its end. */
   focusInput(): void
+  /** Shows the value in place of the typed text. */
+  syncText(): void
   /** `onValueCommitted` with a generic event's details. */
   commit(value: number | null, reason: string, event: Event | undefined): void
   /** The parts' elements (their `bind`); each returns its detach. */
@@ -938,6 +940,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
 
   const api: NumberFieldApi = {
     focusInput,
+    syncText: sync,
     commit,
     attachRoot(_, part) {
       committed()

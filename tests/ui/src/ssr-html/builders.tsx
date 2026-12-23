@@ -35,11 +35,13 @@ import { Menu } from '@base-ui/react/menu'
 import { MonthField } from '@base-ui/react/month-field'
 import { Menubar } from '@base-ui/react/menubar'
 import { MentionInput } from '@base-ui/react/mention-input'
+import { TokenField } from '@base-ui/react/token-field'
 import { NavigationMenu } from '@base-ui/react/navigation-menu'
 import { Meter } from '@base-ui/react/meter'
 import { MeterGroup } from '@base-ui/react/meter-group'
 import { OTPField } from '@base-ui/react/otp-field'
 import { MaskedInput } from '@base-ui/react/masked-input'
+import { PaymentCard } from '@base-ui/react/payment-card'
 import { Pagination } from '@base-ui/react/pagination'
 import { PasswordInput } from '@base-ui/react/password-input'
 import { Popconfirm } from '@base-ui/react/popconfirm'
@@ -58,6 +60,7 @@ import { Scheduler } from '@base-ui/react/scheduler'
 import { ScrollArea } from '@base-ui/react/scroll-area'
 import { SegmentGroup } from '@base-ui/react/segment-group'
 import { SearchField } from '@base-ui/react/search-field'
+import * as SearchHighlightModule from '@base-ui/react/search-highlight'
 import { Select } from '@base-ui/react/select'
 import { Separator } from '@base-ui/react/separator'
 import { Slider } from '@base-ui/react/slider'
@@ -69,16 +72,31 @@ import { Lightbox } from '@base-ui/react/lightbox'
 import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
+import { AvailabilityGrid } from '@base-ui/react/availability-grid'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
+import { VoiceRecorder } from '@base-ui/react/voice-recorder'
+import { InlineCompletion } from '@base-ui/react/inline-completion'
+import { SwipeActions } from '@base-ui/react/swipe-actions'
 import { SectionNav } from '@base-ui/react/section-nav'
 import { LoadingOverlay } from '@base-ui/react/loading-overlay'
+import { RollingNumber } from '@base-ui/react/rolling-number'
+import { ZoomableView } from '@base-ui/react/zoomable-view'
 import { Sticky } from '@base-ui/react/sticky'
+import { SaveBar } from '@base-ui/react/save-bar'
 import { TableOfContents } from '@base-ui/react/table-of-contents'
 import { Header } from '@base-ui/react/header'
+import { AnnouncementBanner } from '@base-ui/react/announcement-banner'
 import { DrillDownMenu } from '@base-ui/react/drill-down-menu'
 import { PhoneInput } from '@base-ui/react/phone-input'
+import { Citation } from '@base-ui/react/citation'
+import { CameraCapture } from '@base-ui/react/camera-capture'
+import { ListDetail } from '@base-ui/react/list-detail'
 import { Log } from '@base-ui/react/log'
+import { MessageThread } from '@base-ui/react/message-thread'
 import { LinkCard } from '@base-ui/react/link-card'
+import { WheelPicker } from '@base-ui/react/wheel-picker'
+import { ReasoningDisclosure } from '@base-ui/react/reasoning-disclosure'
+import { AnimatedImage } from '@base-ui/react/animated-image'
 import { TruncatedText } from '@base-ui/react/truncated-text'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
@@ -104,6 +122,7 @@ import { OverflowList } from '@base-ui/react/overflow-list'
 import { Splitter } from '@base-ui/react/splitter'
 import { Stepper } from '@base-ui/react/stepper'
 import { Carousel } from '@base-ui/react/carousel'
+import { Stories } from '@base-ui/react/stories'
 import { Marquee } from '@base-ui/react/marquee'
 import { AngleSlider } from '@base-ui/react/angle-slider'
 import { ColorPicker } from '@base-ui/react/color-picker'
@@ -112,6 +131,7 @@ import { ColorSwatchPicker } from '@base-ui/react/color-swatch-picker'
 import { SignaturePad } from '@base-ui/react/signature-pad'
 import { Virtualizer } from '@base-ui/react/virtualizer'
 import { SortableList } from '@base-ui/react/sortable-list'
+import { Repeater } from '@base-ui/react/repeater'
 import { TransferList } from '@base-ui/react/transfer-list'
 import { DataTable } from '@base-ui/react/data-table'
 import { Treegrid } from '@base-ui/react/treegrid'
@@ -374,11 +394,13 @@ const components: Record<string, unknown> = {
   MonthField,
   Menubar,
   MentionInput,
+  TokenField,
   NavigationMenu,
   Meter,
   MeterGroup,
   OTPField,
   MaskedInput,
+  PaymentCard,
   Pagination,
   PasswordInput,
   Popconfirm,
@@ -397,6 +419,7 @@ const components: Record<string, unknown> = {
   ScrollArea,
   SegmentGroup,
   SearchField,
+  SearchHighlight: (SearchHighlightModule as Record<string, any>).SearchHighlight,
   Select,
   Separator,
   DirectionProbe,
@@ -426,6 +449,7 @@ const components: Record<string, unknown> = {
   Splitter,
   Stepper,
   Carousel,
+  Stories,
   Marquee,
   AngleSlider,
   ColorPicker,
@@ -434,6 +458,7 @@ const components: Record<string, unknown> = {
   SignaturePad,
   Virtualizer,
   SortableList,
+  Repeater,
   TransferList,
   DataTable,
   Treegrid,
@@ -464,17 +489,32 @@ const components: Record<string, unknown> = {
   PromptInput,
   ImageCompare,
   PhoneInput,
+  AvailabilityGrid,
   TruncatedText,
   BottomNavigation,
+  Citation,
+  VoiceRecorder,
+  ListDetail,
   Sticky,
+  SaveBar,
   TableOfContents,
   Header,
+  AnnouncementBanner,
   DrillDownMenu,
   SectionNav,
   Log,
+  MessageThread,
   LinkCard,
+  WheelPicker,
+  AnimatedImage,
   LoadingOverlay,
   AlphabetIndex,
+  InlineCompletion,
+  ReasoningDisclosure,
+  RollingNumber,
+  CameraCapture,
+  SwipeActions,
+  ZoomableView,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

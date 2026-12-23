@@ -8,10 +8,10 @@
   import type { MediaPlayerRootProps } from '../types'
   import { mediaPlayerPrimitive as primitive } from '@hamur/ui-dom/media-player-primitive'
 
-  let { volume, defaultVolume, onVolumeChange, muted, defaultMuted, onMutedChange, playbackRate, defaultPlaybackRate, onPlaybackRateChange, textTrack, defaultTextTrack, onTextTrackChange, onTextTracksChange, onPlayingChange, onCurrentTimeChange, onFullscreenChange, onPictureInPictureChange, onDurationChange, onPlayError, onError, defaultCurrentTime, seekStep, volumeStep, keyboardShortcuts, idleTimeout, disabled, locale, labels, actionsRef, ref = $bindable(null), children, ...rest }: MediaPlayerRootProps & { ref?: HTMLElementTagNameMap['div'] | null | undefined } = $props()
+  let { volume, defaultVolume, onVolumeChange, muted, defaultMuted, onMutedChange, playbackRate, defaultPlaybackRate, onPlaybackRateChange, textTrack, defaultTextTrack, onTextTrackChange, onTextTracksChange, onPlayingChange, onCurrentTimeChange, onFullscreenChange, onPictureInPictureChange, onDurationChange, onPlayError, onError, duration, defaultCurrentTime, seekStep, volumeStep, keyboardShortcuts, idleTimeout, disabled, locale, labels, actionsRef, ref = $bindable(null), children, ...rest }: MediaPlayerRootProps & { ref?: HTMLElementTagNameMap['div'] | null | undefined } = $props()
   const uid = $props.id()
   const internal = useMediaPlayerRootOptions(uid)
-  const options = () => ({ volume, defaultVolume, onVolumeChange, muted, defaultMuted, onMutedChange, playbackRate, defaultPlaybackRate, onPlaybackRateChange, textTrack, defaultTextTrack, onTextTrackChange, onTextTracksChange, onPlayingChange, onCurrentTimeChange, onFullscreenChange, onPictureInPictureChange, onDurationChange, onPlayError, onError, defaultCurrentTime, seekStep, volumeStep, keyboardShortcuts, idleTimeout, disabled, locale, labels, actionsRef, ...internal() })
+  const options = () => ({ volume, defaultVolume, onVolumeChange, muted, defaultMuted, onMutedChange, playbackRate, defaultPlaybackRate, onPlaybackRateChange, textTrack, defaultTextTrack, onTextTrackChange, onTextTracksChange, onPlayingChange, onCurrentTimeChange, onFullscreenChange, onPictureInPictureChange, onDurationChange, onPlayError, onError, duration, defaultCurrentTime, seekStep, volumeStep, keyboardShortcuts, idleTimeout, disabled, locale, labels, actionsRef, ...internal() })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useMediaPlayerRoot(instance, uid, options, () => rest)
