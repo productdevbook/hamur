@@ -89,6 +89,58 @@ describe("docsEntries", () => {
     }
   })
 
+  test("a table loses the padding of its cells, and a code block keeps its spaces", async () => {
+    const root = await fixtureRoot({
+      "content/1-page.md": [
+        "| Name   | Text        |",
+        "| ------ | :---------: |",
+        "| `a\\|b` |             |",
+        "",
+        "```md",
+        "| Name   | Text   |",
+        "```",
+        "",
+        "@include samples/table.md",
+      ].join("\n"),
+      "samples/table.md": "| A    | B    |\n",
+    })
+    const body = (await docsEntries(root))[0]!.body
+    await rm(root, { recursive: true, force: true })
+    expect(body).toBe(
+      [
+        "| Name | Text |",
+        "| --- | :---: |",
+        "| `a\\|b` | |",
+        "",
+        "```md",
+        "| Name   | Text   |",
+        "```",
+        "",
+        "````md [table.md]",
+        "| A    | B    |",
+        "````",
+      ].join("\n"),
+    )
+  })
+
+  test("a migration guide shows each file that its samples import", async () => {
+    const missing: string[] = []
+    for await (const page of new Bun.Glob("15*.md").scan(join(docsSite, "content"))) {
+      const text = await Bun.file(join(docsSite, "content", page)).text()
+      const shown = [...text.matchAll(/^@include (samples\/\S+)/gm)].map((match) => match[1]!)
+      for (const sample of shown.filter((path) => /\.tsx?$/.test(path))) {
+        const code = await Bun.file(join(docsSite, sample)).text()
+        for (const [, target] of code.matchAll(/from "(\.[^"]+)"/g)) {
+          if (target!.endsWith("/hamur.config.ts")) continue
+          const file = join(sample, "..", target!.replace(/\?.*$/, ""))
+          if (!shown.some((path) => path === file || path.replace(/\.\w+$/, "") === file))
+            missing.push(`${page}: ${sample} imports ${target}`)
+        }
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
   test("an include that does not exist is an error", async () => {
     const root = await fixtureRoot({ "content/01-a.md": "# A\n\n@include samples/none.ts\n" })
     try {

@@ -869,50 +869,6 @@
 .hm-server .hm-lead + .hm-lead {
   margin-top: 14px;
 }
-.hm-move {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
-  font-weight: 600;
-}
-.hm-move label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-}
-.hm-move select {
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--bg);
-}
-.hm-move [role='group'] {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--bg);
-}
-.hm-move button {
-  padding: 7px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  font-weight: 600;
-}
-.hm-move [aria-pressed='true'] {
-  background: var(--wall);
-  color: var(--ink);
-}
-.hm-server .u-code pre {
-  max-height: 330px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 
 /* Questions, sponsors, and the way in. */
 .hm-ask {
@@ -958,15 +914,6 @@
   padding: 0 18px;
   border: 2px dashed var(--muted);
   font-weight: 600;
-}
-.hm-ci {
-  display: inline-block;
-  margin-top: 24px;
-  color: var(--fg);
-}
-.hm-ci svg {
-  display: block;
-  height: auto;
 }
 .hm .hm-close {
   padding: 84px 0 0;
@@ -1226,7 +1173,6 @@
 @media (forced-colors: active) {
   .hm-tabs [aria-selected='true'],
   .hm-groups [aria-pressed='true'],
-  .hm-move [aria-pressed='true'],
   .hm-tray [aria-pressed='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;

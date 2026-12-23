@@ -3,7 +3,7 @@
  * A file is read by its headings; a heading the page does not know is an error. The readers cover
  * what the pages use: tables, lists, fences, inline code, bold and links.
  */
-import { esc } from '../../../ui-showcase/src/site'
+import { esc } from '../../../ui-showcase/src/shared'
 
 export const COMPONENT_HEADINGS = [
   'Intro',

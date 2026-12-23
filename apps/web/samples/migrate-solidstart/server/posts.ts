@@ -1,27 +1,10 @@
-import { createError, defineHandler } from "hamur/server"
-import { schema } from "./schema.ts"
+import { createError, defineHandler, std } from "hamur/server"
 
 const posts = new Map([["1", { id: "1", title: "Hello" }]])
 
-const idInput = schema<{ id: string }>(
-  { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-  (value) => {
-    const id = (value as { id?: unknown } | undefined)?.id
-    return typeof id === "string" && id
-      ? { value: { id } }
-      : { issues: [{ message: "An id is required", path: ["id"] }] }
-  },
-)
+const idInput = std.object({ id: std.string({ min: 1 }) })
 
-const titleInput = schema<{ title: string }>(
-  { type: "object", properties: { title: { type: "string" } }, required: ["title"] },
-  (value) => {
-    const title = (value as { title?: unknown } | undefined)?.title
-    return typeof title === "string" && title.trim()
-      ? { value: { title: title.trim() } }
-      : { issues: [{ message: "A title is required", path: ["title"] }] }
-  },
-)
+const titleInput = std.object({ title: std.string({ min: 1 }) })
 
 export const getPost = defineHandler({
   method: "GET",

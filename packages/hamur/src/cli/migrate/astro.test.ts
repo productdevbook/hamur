@@ -269,3 +269,47 @@ test("a name of the Astro global, an attribute or an import inside a string, a c
     "src/pages/*.astro",
   ])
 })
+
+test("an endpoint that is an arrow function with an expression for its body is rewritten", async () => {
+  const dir = await tree({
+    "src/pages/a.ts":
+      'import type { APIRoute } from "astro";\n\nexport const GET: APIRoute = ({ params }) =>\n  Response.json(\n    { id: params.id },\n    { status: 200 },\n  )\n\nexport const prerender = false\nexport const DELETE = () => new Response(null, { status: 204 });\n',
+  })
+  const { changes } = await planApp(dir, astro)
+  expect(changes.find((change) => change.to === "server/routes/a.ts")?.after).toBe(
+    [
+      'import { defineHandler } from "hamur/server";',
+      "",
+      "const GET = ({ params }) =>",
+      "  Response.json(",
+      "    { id: params.id },",
+      "    { status: 200 },",
+      "  )",
+      "",
+      "export const getA = defineHandler({",
+      '  route: "/a",',
+      '  method: "GET",',
+      "  raw: true,",
+      "  handler: (_, { event }) => GET({ params: event.params, url: event.url, request: event.request }),",
+      "});",
+      "",
+      "const DELETE = () => new Response(null, { status: 204 });",
+      "",
+      "export const deleteA = defineHandler({",
+      '  route: "/a",',
+      '  method: "DELETE",',
+      "  raw: true,",
+      "  handler: (_, { event }) => DELETE({ params: event.params, url: event.url, request: event.request }),",
+      "});",
+      "",
+    ].join("\n"),
+  )
+})
+
+test("an endpoint that is not a function written in place names its method once", async () => {
+  const dir = await tree({ "src/pages/a.ts": "export const GET = make();\n" })
+  const { migration } = await planApp(dir, astro)
+  expect(migration.uses.find((use) => use.source === "src/pages/*.ts")?.note).toBe(
+    "`GET` is not a function written in place; move it to a handler by hand",
+  )
+})

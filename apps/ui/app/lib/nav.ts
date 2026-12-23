@@ -3,7 +3,7 @@
  * them. A new page is added here once.
  */
 import type {} from './ui-gate'
-import { newComponents } from '../../../ui-showcase/src/site'
+import { newComponents } from '../../../ui-showcase/src/shared'
 import { HANDBOOK, handbookHref } from './handbook'
 import { INTEGRATION_PAGES } from './integration-pages'
 import { installationHref, viteApp } from './integrations'

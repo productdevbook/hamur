@@ -2,7 +2,7 @@
 import { notFound } from 'hamur/app'
 import { defineHandler, std } from 'hamur/server'
 import { GITHUB_URL } from '../../ui-showcase/src/layout'
-import { frameworks } from '../../ui-showcase/src/site'
+import { frameworks } from '../../ui-showcase/src/shared'
 import { COPY, homeImage } from '../app/home/copies'
 import type { Chrome } from '../app/home/chrome'
 import type { Copy } from '../app/home/copy'
@@ -54,7 +54,14 @@ export const listLangPostParams = defineHandler({
     (await loadPosts()).flatMap(({ slug }) => PREFIXED.map((lang) => ({ lang, slug }))),
 })
 
-const chrome = ({ lang, skip, home, nav, foot }: Copy): Chrome => ({ lang, skip, home, nav, foot })
+const chrome = ({ lang, skip, home, nav, foot, ci }: Copy): Chrome => ({
+  lang,
+  skip,
+  home,
+  nav,
+  foot,
+  ci,
+})
 
 const dateIn = (lang: Lang, iso: string, month: 'short' | 'long', year = false) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-GB' : langOf(lang).tag, {
@@ -74,7 +81,7 @@ const linked = (lang: Lang, text: string) =>
       .replace('(issues)', `(${GITHUB_URL}/issues)`)
       .replace('(integrations)', '(/integrations)')
       .replace('(namespace)', `(${CI_URL})`),
-  )
+  ).replace(/(<a href="https:\/\/namespace\.so[^"]*") rel="noreferrer"/g, '$1')
 
 export interface DemoData {
   file: string

@@ -5,7 +5,7 @@
  */
 import { useHead } from '@hamur/adapter-react'
 import type { CSSProperties } from 'react'
-import { frameworks } from '../../../ui-showcase/src/site'
+import { frameworks } from '../../../ui-showcase/src/shared'
 import { Cap } from '../components/Cap'
 import { CopyButton, Section, TocCase, Wall } from '../components/parts'
 import { Shell, type TocItem } from '../components/Shell'

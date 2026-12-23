@@ -548,7 +548,7 @@ interface RouteMiddlewareOptions {
 }
 ```
 
-@include samples/auth-middleware.ts
+@include samples/middleware/auth.ts
 
 In the browser the [reads](#reads) of a page wait for its route middleware, since that may change who asks. One that only steers, such as a login check, can let them go first:
 

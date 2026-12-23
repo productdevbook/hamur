@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { cp, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { run, type Io } from "../packages/hamur/src/cli/index.ts"
@@ -144,6 +144,77 @@ test("the migrated copy builds, and /, /about, /blog/hello and the endpoint answ
     expect(body).toContain("Post hello")
     expect(body).toContain("read by load")
     expect(await app.json("/api/hello")).toEqual({ greeting: "hello from the endpoint" })
+  } finally {
+    await app.close()
+  }
+}, 120_000)
+
+test("the migrated copy of a SvelteKit 3 app builds with its variables, its matcher and its static files", async () => {
+  let report = ""
+  const app = await buildFixture("migrate-sveltekit-3-in", {
+    framework: "svelte",
+    prepare: async (root) => {
+      await writeFile(join(root, "static/dot.png"), new Uint8Array([137, 80, 78, 71, 0, 255]))
+      const { code, err } = await hamur("migrate", "sveltekit", root, "--write")
+      expect([code, err]).toEqual([0, []])
+      report = await readFile(join(root, "hamur-migration.md"), "utf8")
+      // What the report leaves to the user before a build.
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ framework: "svelte" }));\n',
+      )
+      await mkdir(join(root, "app/params"), { recursive: true })
+      await writeFile(
+        join(root, "app/params/slug.ts"),
+        "export function match(param: string): boolean {\n  return /^[a-z-]+$/.test(param);\n}\n",
+      )
+      const change = async (path: string, edit: (text: string) => string) =>
+        writeFile(join(root, path), edit(await readFile(join(root, path), "utf8")))
+      await change("app/layouts/default.svelte", (text) =>
+        text
+          .replace('import type { LayoutProps } from "./$types";\n', "")
+          .replace('import { resolve } from "$app/paths";', 'import { Link } from "@hamur/adapter-svelte";')
+          .replace("}: LayoutProps =", "} =")
+          .replace('<a href={resolve("/")}>Home</a>', '<Link to="/">Home</Link>'),
+      )
+      await change("app/pages/index.svelte", (text) =>
+        text.replace('  import { browser } from "$app/env";\n', "").replace("{browser ?", "{import.meta.client ?"),
+      )
+      await change("app/pages/blog/[slug=slug].svelte", (text) =>
+        text
+          .replace(
+            '  import type { PageProps } from "./$types";\n',
+            '  import { useData } from "@hamur/adapter-svelte";\n',
+          )
+          .replace("let { data }: PageProps = $props();", "const data = useData(reads);")
+          .replace("{data.text}", "{data.value.blogSlugSlug.text}"),
+      )
+    },
+  })
+  try {
+    for (const row of [
+      "| `src/env.ts` | `app/env.ts` | manual | `src/env.ts:1` | done |",
+      "| `src/params.*` | `app/params/<name>.ts` | manual | `src/params.ts:1` | no |",
+      "| `src/app.html` | `app.head` | manual | `src/app.html:1` | no |",
+      "| `static/**` | `public/shop.js` | manual | `static/shop.js:1` | done |",
+      "- `static/robots.txt`: an asset; moved to public/robots.txt",
+      "| `adapter` | `preset` | manual | `vite.config.ts:6` | no |",
+      "| `paths.base` | `app.baseURL` | manual | `vite.config.ts:6` | no |",
+      "| `#lib` | `#lib/…` | manual |",
+      "| `./$types` | `./+types/<page>` | manual |",
+      "| `resolve` | `Link` (`@hamur/adapter-svelte`) | manual |",
+      "| `browser` | `import.meta.client` | manual |",
+      "- `static/dot.png`: an asset; moved to public/dot.png",
+    ])
+      expect(report).toContain(row)
+    expect(report).not.toContain("not in the migration table")
+    const text = async (path: string) => (await app.fetch(path, { headers: { accept: "text/html" } })).text()
+    expect(await text("/")).toContain("<h1>The shop</h1>")
+    expect(await text("/")).toContain("<footer>2026</footer>")
+    expect(await text("/blog/first-post")).toContain("<h1>hello first-post</h1>")
+    expect((await app.fetch("/blog/12", { headers: { accept: "text/html" } })).status).toBe(404)
+    expect(await text("/robots.txt")).toStartWith("User-agent: *")
+    expect((await app.fetch("/dot.png")).status).toBe(200)
   } finally {
     await app.close()
   }

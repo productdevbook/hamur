@@ -15,8 +15,12 @@
  * `[data-theme='dark']`, and the base layer's `*` and `body` apply to the styled parts
  * (`[data-slot]`) and the preview's surface (`.ui-surface`) only. No other stylesheet is touched.
  */
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import tailwind from '@tailwindcss/postcss'
 import type { VitePluginLike } from '@hamur/vite-compat'
+import postcss, { type AcceptedPlugin } from 'postcss'
 import { uiOrigin } from './ui-gate.ts'
 import { uiSearchEntries } from './ui-search.server.ts'
 import {
@@ -144,6 +148,20 @@ function virtualSource(id: string, enabled: boolean): string | null {
   return null
 }
 
+const STYLES = fileURLToPath(new URL('./ui-tailwind.css', import.meta.url))
+const COMPILED = fileURLToPath(new URL('../../.hamur/ui-section/ui-tailwind.css', import.meta.url))
+let compiled: Promise<string> | undefined
+
+/** `virtual:ui/stylesheet`: a `?url` import runs no PostCSS plugin, so it names the file they wrote. */
+const stylesheetSource = () =>
+  (compiled ??= readFile(STYLES, 'utf8')
+    .then((css) => postcss(uiPostcss() as AcceptedPlugin[]).process(css, { from: STYLES }))
+    .then(async ({ css }) => {
+      await mkdir(dirname(COMPILED), { recursive: true })
+      await writeFile(COMPILED, css)
+      return `export { default } from ${json(`${COMPILED}?url`)}`
+    }))
+
 export function uiSection(enabled: boolean): VitePluginLike {
   return {
     name: 'docs-ui-section',
@@ -164,6 +182,7 @@ export function uiSection(enabled: boolean): VitePluginLike {
     },
     resolveId: { filter: { id: VIRTUAL }, handler: (source: string) => `\0${source}` },
     load(id: string) {
+      if (id === '\0virtual:ui/stylesheet') return stylesheetSource()
       return id.startsWith('\0virtual:ui/') ? virtualSource(id.slice(1), enabled) : null
     },
   }

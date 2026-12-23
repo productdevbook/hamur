@@ -11,6 +11,7 @@ Full-stack web framework in the spirit of Nuxt, written for Bun: ESM only, zero 
 | `packages/adapter-<library>/`                           | adapters `@hamur/adapter-<library>`                                                                                                 |
 | `packages/<module>/`                                    | modules `@hamur/<module>` (`auth`, `blob`, `content`, `db`, `i18n`, `image`, `seo`, ...)                                            |
 | `apps/web/`                                             | the docs, a Hamur app on the html adapter: `content/` (the Markdown), `samples/` (every code sample, type-checked)                  |
+| `apps/migrate/`                                         | migrate.hamur.dev: `data/` is the one table of where an app can come from and the prompts that move it, for the three sites         |
 | `apps/playground/<library>/`                            | hand-run apps, one per UI library                                                                                                   |
 | `examples/`                                             | small apps, each built in CI                                                                                                        |
 | `tests/fixtures/`, `tests/conformance/`, `tests/utils/` | fixture apps, the conformance suite, the build-and-serve harness                                                                    |
