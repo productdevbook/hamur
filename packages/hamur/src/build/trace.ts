@@ -44,7 +44,13 @@ interface Span {
   plugins?: Map<string, Partial<Record<PluginKind, [number, number]>>>
 }
 
-const BUN_STEPS = new Set(["client/bun-build", "server/bun-build", "server/bun-build-native", "server/edge"])
+const BUN_STEPS = new Set([
+  "client/bun-build",
+  "client/core-build",
+  "server/bun-build",
+  "server/bun-build-native",
+  "server/edge",
+])
 
 function categoryOf(name: string): TraceCategory {
   if ((BUILD_PHASES as readonly string[]).includes(name)) return "phase"

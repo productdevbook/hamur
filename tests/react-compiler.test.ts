@@ -88,7 +88,12 @@ describe("experimental.reactCompiler in a react app that hosts other libraries",
       .filter((file) => file.endsWith(".js"))
       .map((file) => readFileSync(join(dir, file), "utf8"))
       .filter((code) => code.includes(marker))
-      .map((code) => code.replace(/^"use no memo";\n/m, "").replace(/-[a-z0-9]{8}\.js/g, ".js"))
+      .map((code) =>
+        code
+          .replace(/^"use no memo";\n/m, "")
+          .replace(/-[a-z0-9]{8}\.js/g, ".js")
+          .replace(/#hamur-chunk\/[0-9a-f]{12}/g, "#hamur-chunk"),
+      )
       .sort()
   }
 

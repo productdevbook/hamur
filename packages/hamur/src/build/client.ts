@@ -66,6 +66,15 @@ import {
   islandServerDir,
 } from "./islands.ts"
 import { COMPONENT_CHUNKS } from "./markdown-pages.ts"
+import {
+  CORE_LIBRARIES,
+  createLoadRecord,
+  dropLibrariesEntry,
+  dropOutputs,
+  planCores,
+  recordedPlugins,
+} from "./core-chunk.ts"
+import { resumes } from "./module-parts.ts"
 import { registrationEntries } from "./service-worker.ts"
 import { buildWorkers } from "./workers.ts"
 import {
@@ -351,6 +360,48 @@ export async function warnStreamedIslands(hamur: HamurContext, held: ReadonlyMap
   await visit(hamur.routes, [])
 }
 
+/** The client bundle, made a second time with the core modules when one saves a start enough requests. */
+async function bundleClient(
+  hamur: HamurContext,
+  config: Bun.BuildConfig,
+  islands: ReturnType<typeof islandChunkEntries>,
+  allowed: boolean,
+): Promise<Bun.BuildOutput> {
+  if (!allowed) return runBuild(config, "client", hamur, "client/bun-build")
+  const plugins = config.plugins ?? []
+  const record = createLoadRecord()
+  const output = await runBuild(
+    { ...config, plugins: recordedPlugins(plugins, record) },
+    "client",
+    hamur,
+    "client/bun-build",
+  )
+  const plan = await hamur.trace.step("client/core-plan", () =>
+    planCores(hamur, output.metafile!, record, { entrypoints: config.entrypoints, islands, outdir: config.outdir! }),
+  )
+  if (!plan) return output
+  for (const [id, source] of plan.modules) hamur.vfs.set(id, source)
+  try {
+    const cored = await runBuild(
+      {
+        ...config,
+        entrypoints: [...config.entrypoints, CORE_LIBRARIES],
+        plugins: recordedPlugins(plugins, record, plan.added),
+      },
+      "client",
+      hamur,
+      "client/core-build",
+    ).catch((error: unknown) => void buildLogger("hamur").debug(`no core chunk: ${String(error)}`))
+    if (!cored) return output
+    await dropLibrariesEntry(cored, config.outdir!)
+    const [taken, dropped] = (await plan.improves(cored.metafile!)) ? [cored, output] : [output, cored]
+    await dropOutputs(dropped, taken, config.outdir!)
+    return taken
+  } finally {
+    for (const id of plan.modules.keys()) hamur.vfs.delete(id)
+  }
+}
+
 export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const { options, adapter } = hamur
   const handed = await preparePageStyles(hamur)
@@ -419,11 +470,11 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     config.plugins = [...config.plugins.map(read), imports]
   }
   if (config.modulePreload !== false) throw new DiagnosticError("HAMUR_E1442", diagnostic("HAMUR_E1442", {}))
-  const output = await runBuild(
-    once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
-    "client",
+  const output = await bundleClient(
     hamur,
-    "client/bun-build",
+    once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
+    islands,
+    !once && !stylesOnly && !options.dev && !resumes(hamur),
   )
   await restoreCssDirFiles(output.outputs)
   const { trace } = hamur
