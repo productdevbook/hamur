@@ -1,5 +1,5 @@
 /**
- * The hand-written content files (07 · Content files): plain Markdown with fixed `##` headings.
+ * The hand-written content files: plain Markdown with fixed `##` headings.
  * A file is read by its headings; a heading the page does not know is an error. The readers cover
  * what the pages use: tables, lists, fences, inline code, bold and links.
  */
@@ -179,7 +179,19 @@ export const plain = (text: string) =>
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
 
-/** Keys from a keyboard cell: "`Tab`, `Shift+Tab`" -> [['Tab'], ['Shift', 'Tab']]. */
+/**
+ * The chords of a keyboard cell: "`Tab`, `Shift+Tab`" -> [['Tab'], ['Shift', 'Tab']]. Keys with only a
+ * space between them are pressed together: "`Alt` `ArrowDown`" -> [['Alt', 'ArrowDown']].
+ */
 export function keysOf(cell: string) {
-  return [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1].split('+'))
+  const chords: string[][] = []
+  let end = -1
+  for (const m of cell.matchAll(/`([^`]+)`/g)) {
+    const text = m[1].replace(/^⌘(?=.)/, 'Meta+')
+    const keys = text.length > 1 ? text.split('+') : [text]
+    if (end >= 0 && !cell.slice(end, m.index).trim()) chords.at(-1)!.push(...keys)
+    else chords.push(keys)
+    end = m.index + m[0].length
+  }
+  return chords
 }

@@ -16,6 +16,9 @@ export type ExampleLibrary = 'react' | 'vue' | 'svelte' | 'solid' | 'angular'
 /** The URL of the stylesheet of docs page `page`'s examples; null for a page with none. */
 export const stylesheetOf = async (page: string) => (await sources[page]?.())?.styles ?? null
 
+/** The same URL, from the module that also has the page's examples: for a page that shows them. */
+export const exampleStyles = async (page: string) => (await registries[page]?.())?.styles ?? null
+
 const loaded = new Map<string, LazyExoticComponent<ComponentType>>()
 
 /**

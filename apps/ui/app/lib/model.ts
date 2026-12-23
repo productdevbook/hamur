@@ -24,6 +24,7 @@ import {
   type Perf,
   type Size,
 } from './data'
+import { keyRowsOf, linkedKeys, type KeyRow } from './keys'
 import type { MdFile } from './md'
 import type { MetricsInput } from './metrics'
 import { extraEntries, pageOf, type DocPage } from './pages'
@@ -53,6 +54,10 @@ export interface PageData {
   extras: { id: string; label: string; how: string; file: string; source: Record<string, string> }[]
   order: string[]
   tree: { part: string; depth: number }[]
+  /** The keyboard rows of the example's stage: this component's, then those it points to. */
+  keys: KeyRow[]
+  /** The components those rows are of, this one first. */
+  keysOf: string[]
 }
 
 function only<T>(record: Record<string, Record<string, T>>, id: string) {
@@ -68,7 +73,11 @@ function only<T>(record: Record<string, Record<string, T>>, id: string) {
 export const redirectOf = (id: string) => hosts[id] ?? null
 
 const readSource = async (page: string, fw: { id: string }, file: string) =>
-  fw.id !== 'web' ? readExample(page, fw.id as Library, file) : hasWebExample(file) ? readWebExample(file) : ''
+  fw.id !== 'web'
+    ? readExample(page, fw.id as Library, file)
+    : hasWebExample(file)
+      ? readWebExample(file)
+      : ''
 
 export async function loadPage(id: string): Promise<PageData | null> {
   const comp = pageOf(id)
@@ -91,6 +100,11 @@ export async function loadPage(id: string): Promise<PageData | null> {
       file ? readSource(id, webFramework, file) : '',
       ...hosted.map((entry) => sourceOf(fileOf(entry))),
     ])
+  const linked = await Promise.all(
+    linkedKeys(content)
+      .filter((other) => other !== id && pageOf(other))
+      .map(async (other) => ({ id: other, rows: keyRowsOf(await loadContent(other)) })),
+  )
   const name = data?.component ?? comp.label.replace(/\s+/g, '')
   const source: Record<string, string> = {}
   frameworks.forEach((f, i) => {
@@ -152,6 +166,8 @@ export async function loadPage(id: string): Promise<PageData | null> {
     extras,
     order,
     tree,
+    keys: [...keyRowsOf(content), ...linked.flatMap((one) => one.rows)],
+    keysOf: [id, ...linked.map((one) => one.id)],
   }
 }
 
