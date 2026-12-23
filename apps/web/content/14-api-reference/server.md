@@ -488,12 +488,11 @@ It throws an `Error` (500 in production):
 | the runtime has no `AsyncLocalStorage` (cloudflare without `nodejs_compat`)                                           | `useEvent() needs AsyncLocalStorage, which this runtime does not provide; on cloudflare add the nodejs_compat compatibility flag` |
 
 ```ts
-// server/utils/user.ts
+// server/utils/theme.ts
 import { getCookie, useEvent } from "hamur/server"
 
-export async function currentUser() {
-  const session = getCookie("sid")
-  return session ? { session, path: useEvent().url.pathname } : null
+export async function currentTheme() {
+  return { theme: getCookie("theme") ?? "light", path: useEvent().url.pathname }
 }
 ```
 
