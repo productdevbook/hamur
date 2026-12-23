@@ -19,10 +19,15 @@ export interface CustomerCopy {
 
 const REPEATS = 5
 
+/** MariaDB, which has the dialect of MySQL, has no cast to JSON; both take a text for a JSON column. */
 const jsonValue = (text: string) =>
   createSqlFragment((dialect, index) => ({
     text:
-      dialect === "postgres" ? `cast(cast($${index} as text) as jsonb)` : dialect === "mysql" ? "cast(? as json)" : "?",
+      dialect === "postgres"
+        ? `cast(cast($${index} as text) as jsonb)`
+        : dialect === "mysql"
+          ? "convert(? using utf8mb4)"
+          : "?",
     values: [text],
   }))
 
