@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { isActionFailure } from "hamur/server"
 import { onEachDatabase } from "../../test/databases.ts"
+import { sha256Hex } from "../../../hamur/src/server/storage/sigv4.ts"
 import { fakeApp, ORIGIN, type FakeApp } from "../../test/fake-app.ts"
 import type { CheckoutOptions } from "./checkout.ts"
 import type { ClaimOptions } from "./claim.ts"
+import { createGuestLimit } from "./guests.ts"
 
 const DAY = 24 * 60
 const EMAIL = "guest@buyer.test"
@@ -11,7 +13,8 @@ const EMAIL = "guest@buyer.test"
 onEachDatabase("hamur_polar_guests", (db) => {
   let app: FakeApp
   beforeEach(async () => {
-    for (const table of ["customers", "checkouts", "events", "sync"]) await db().exec(`delete from polar_${table}`)
+    for (const table of ["customers", "checkouts", "events", "guests", "sync"])
+      await db().exec(`delete from polar_${table}`)
     app = await fakeApp({ db: db() })
   })
   afterEach(async () => {
@@ -57,6 +60,59 @@ onEachDatabase("hamur_polar_guests", (db) => {
       paid_at: unknown
     }>`select customer_id, paid_at from polar_checkouts where guest = 1`
 
+  const counts = async () =>
+    (await db().sql<{ used: number }>`select used from polar_guests order by used`).map(({ used }) => Number(used))
+
+  describe("the count of the checkouts of guests", () => {
+    const ask = async (address: string | undefined, path = "/", limit = app.limitGuest) => {
+      const event = app.visit(undefined, path, address)
+      const status = await limit(event).then(
+        () => 200,
+        (error: { status: number }) => error.status,
+      )
+      return { status, retry: event.response.headers.get("retry-after") }
+    }
+    const taken = async (asks: Array<Promise<{ status: number }>>) =>
+      (await Promise.all(asks)).filter(({ status }) => status === 200).length
+
+    test("is one for all handlers and all instances, however many ask at once", async () => {
+      const other = createGuestLimit({ server: "fake", database: db, key: () => "key", now: () => app.state.now })
+      const asks = Array.from({ length: 24 }, (_, n) =>
+        ask("8.8.8.8", `/shop-${n % 3}`, n % 2 ? other : app.limitGuest),
+      )
+      expect([await taken(asks), await counts()]).toEqual([10, [10]])
+      app.state.now += 20_000
+      expect(await ask("8.8.8.8")).toEqual({ status: 429, retry: "40" })
+      app.state.now += 40_000
+      expect(await ask("8.8.8.8")).toEqual({ status: 200, retry: null })
+    })
+
+    test("holds an IPv6 address by its /64, and another address apart", async () => {
+      const asks = Array.from({ length: 12 }, (_, n) => ask(`2001:4860:4860:1::${n + 1}`))
+      expect(await taken(asks)).toBe(10)
+      for (const address of ["2001:4860:4860:2::1", "8.8.4.4"]) expect((await ask(address)).status).toBe(200)
+    })
+
+    test("keeps no address, and no hash of one that can be tried without the key", async () => {
+      await ask("8.8.8.8")
+      await createGuestLimit({ server: "fake", database: db, key: () => "other", now: () => app.state.now })(
+        app.visit(undefined, "/", "8.8.8.8"),
+      )
+      const rows = await db().sql<{ address: string }>`select address from polar_guests`
+      expect(new Set(rows.map(({ address }) => address)).size).toBe(2)
+      const plain = await sha256Hex("8.8.8.8")
+      for (const { address } of rows) expect(address).not.toBe(plain)
+      expect(JSON.stringify(rows)).not.toContain("8.8")
+    })
+
+    test("is gone a day later", async () => {
+      await app.sync()
+      await ask("8.8.8.8")
+      await app.sync(DAY + 1)
+      expect(await counts()).toEqual([])
+    })
+  })
+
   describe("a guest", () => {
     test("buys without a customer, comes back to the page of the call, and no customer is made for them here", async () => {
       const url = await start("handbook", { to: "/thanks", back: "/books" })
@@ -87,17 +143,17 @@ onEachDatabase("hamur_polar_guests", (db) => {
     test("is counted by the address, and a wrong product or path is no guest", async () => {
       await expect(start("nothing")).rejects.toThrow("polar.products")
       await expect(start("handbook", { to: "https://b.test" })).rejects.toThrow("startCheckout: to")
-      expect(app.state.guests).toEqual([])
+      expect(await counts()).toEqual([])
       for (let n = 0; n < 10; n++) await start("handbook")
       await expect(start("handbook")).rejects.toMatchObject({ status: 429 })
-      expect(app.state.guests).toEqual(Array.from({ length: 11 }, () => "8.8.8.8"))
+      expect(await counts()).toEqual([10])
       expect((await data()).checkouts).toHaveLength(10)
     })
 
     test("is only who is not signed in, and only where the call says so", async () => {
       await start("handbook", {}, "u1")
       expect((await data()).checkouts[0]).toMatchObject({ externalCustomerId: "u1" })
-      expect([app.state.guests, await guests()]).toEqual([[], []])
+      expect([await counts(), await guests()]).toEqual([[], []])
       await expect(start("handbook", { guest: false })).rejects.toMatchObject({ status: 401 })
     })
 

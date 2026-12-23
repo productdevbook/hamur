@@ -55,6 +55,14 @@ create index polar_checkouts_checkout on polar_checkouts (server, checkout_id);
 
 create index polar_checkouts_check on polar_checkouts (server, check_at);
 
+create table polar_guests (
+  server text not null check (server in ('production', 'sandbox', 'fake')),
+  address text not null,
+  minute text not null,
+  used integer not null,
+  primary key (server, address, minute)
+);
+
 create table polar_events (
   server text not null check (server in ('production', 'sandbox', 'fake')),
   id text not null,

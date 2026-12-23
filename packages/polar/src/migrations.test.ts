@@ -64,6 +64,10 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     ],
     primaryKey: ["server", "customer_id", "product"],
   },
+  polar_guests: {
+    columns: ["server", "address", "minute", "used"],
+    primaryKey: ["server", "address", "minute"],
+  },
   polar_events: {
     columns: ["server", "id", "name", "payload", "due_at", "emitted_at"],
     primaryKey: ["server", "id"],
@@ -193,6 +197,6 @@ test("each dialect has the one file, and every key starts with server", async ()
     expect(await readdir(join(MIGRATIONS_DIR, dialect))).toEqual([FILE])
     const sql = await readFile(join(MIGRATIONS_DIR, dialect, FILE), "utf8")
     expect([...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1])).toEqual(Object.keys(TABLES))
-    expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(6)
+    expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(7)
   }
 })

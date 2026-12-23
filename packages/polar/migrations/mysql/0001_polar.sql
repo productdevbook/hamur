@@ -55,6 +55,14 @@ create index polar_checkouts_checkout on polar_checkouts (server, checkout_id);
 
 create index polar_checkouts_check on polar_checkouts (server, check_at);
 
+create table polar_guests (
+  server varchar(16) not null check (server in ('production', 'sandbox', 'fake')),
+  address varchar(64) not null,
+  minute datetime(3) not null,
+  used int not null,
+  primary key (server, address, minute)
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
+
 create table polar_events (
   server varchar(16) not null check (server in ('production', 'sandbox', 'fake')),
   id varchar(191) not null,

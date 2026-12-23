@@ -128,7 +128,13 @@ function urlOf(host: string, path: string, query: PolarRequestOptions["query"] =
 }
 
 /** The access token, checked here because the error of `Headers` repeats a value it refuses. */
-function tokenOf(ref: EnvRef): string {
+export function tokenOf(ref: EnvRef | undefined): string {
+  if (!ref)
+    throw new DiagnosticError(HAMUR_E7201, {
+      subject: "polar.accessToken",
+      expected: 'env("NAME")',
+      shown: "undefined",
+    })
   const value = secretValue("accessToken", ref)
   const token = typeof value === "string" ? value.trim() : ""
   if (!/^[\x21-\x7e]+$/.test(token))
@@ -270,12 +276,6 @@ export async function callPolar(
     return answerOf(response, await response.text(), { server: access.server, request, body, wait, took: 0 })
   }
   const { server, accessToken } = access
-  if (!accessToken)
-    throw new DiagnosticError(HAMUR_E7201, {
-      subject: "polar.accessToken",
-      expected: 'env("NAME")',
-      shown: "undefined",
-    })
   const url = urlOf(HOSTS[server], path, query)
   const init: RequestInit = {
     method,

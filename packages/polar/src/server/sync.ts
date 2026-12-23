@@ -9,6 +9,7 @@ import { checkBy, dueCustomers, readCopy, takeCustomer } from "./copy.ts"
 import type { Deletions } from "./deletions.ts"
 import { listValues } from "./event-rows.ts"
 import type { Events } from "./events.ts"
+import { deleteGuestCounts } from "./guests.ts"
 import { orderOf, paidEventId, refundEventId, type OrderNews, type Orders, type PolarOrder } from "./orders.ts"
 import type { Products } from "./products.ts"
 import { PolarRefusedError, refused, unreadable, type PolarCall } from "./request.ts"
@@ -351,6 +352,7 @@ export function createSync({
     await db.run`delete from polar_events where server = ${server} and emitted_at < ${before}`
     await db.run`delete from polar_customers where server = ${server} and deleted_at < ${before} and delete_at is null`
     await deleteGuestCheckouts(db, server, before)
+    await deleteGuestCounts(db, server, at(-HOUR))
     if (!goesOn()) return
     await products.refreshAll()
     await finish("daily", at(DAY))
