@@ -241,6 +241,7 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
         () => () => {
           triggerHovers.delete(element)
           if (hovered !== element) return
+          hovered = undefined
           intent.cancelPendingOpen()
           intent.stopSafePolygon()
         },
