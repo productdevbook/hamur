@@ -10,7 +10,10 @@
  *   moves focus into the example in view;
  * - it listens while the case is in view, and stops with the call it returns.
  */
+import { FIELD, keyName, KEYS } from './key-names'
 import { keysOf, plain, tableOf, type MdFile } from './md'
+
+export { keyName, KEYS }
 
 export interface KeyRow {
   /** The keys that do it: each a chord, the modifiers first. */
@@ -44,34 +47,8 @@ export function keyRowsOf(content: MdFile | null): KeyRow[] {
   })
 }
 
-/** A key's legend, and its cap's width in heights. */
-export const KEYS: Record<string, { label: string; width: number }> = {
-  Tab: { label: 'Tab', width: 1.5 },
-  Shift: { label: 'Shift', width: 1.7 },
-  Control: { label: 'Ctrl', width: 1.3 },
-  Meta: { label: '⌘', width: 1.1 },
-  Alt: { label: 'Alt', width: 1.2 },
-  Escape: { label: 'Esc', width: 1.3 },
-  Enter: { label: 'Enter', width: 1.9 },
-  Space: { label: 'Space', width: 2.8 },
-  ArrowUp: { label: '', width: 1 },
-  ArrowDown: { label: '', width: 1 },
-  ArrowLeft: { label: '', width: 1 },
-  ArrowRight: { label: '', width: 1 },
-  Home: { label: 'Home', width: 1.4 },
-  End: { label: 'End', width: 1.2 },
-  PageUp: { label: 'PgUp', width: 1.35 },
-  PageDown: { label: 'PgDn', width: 1.35 },
-  Backspace: { label: 'Bksp', width: 1.5 },
-  Delete: { label: 'Del', width: 1.2 },
-}
 const ORDER = Object.keys(KEYS)
 export const MODIFIERS = ['Shift', 'Control', 'Meta', 'Alt']
-
-/** A key as the tables name it, from an event's `key` or an older name of it. */
-export const keyName = (key: string) =>
-  ({ ' ': 'Space', Esc: 'Escape', Ctrl: 'Control' })[key] ??
-  (key.length === 1 ? key.toUpperCase() : key)
 
 /** The keys to draw for a table, in the order they have on a keyboard. */
 export function drawnKeys(rows: KeyRow[]): string[] {
@@ -80,6 +57,14 @@ export function drawnKeys(rows: KeyRow[]): string[] {
   return [...new Set(named.filter((key) => key.length === 1 || key in KEYS))].toSorted(
     (a, b) => rank(a) - rank(b),
   )
+}
+
+/** The keys under an example. What Escape closes, a button opens: the tables leave out that a button takes Enter and Space. */
+export function exampleKeys(rows: KeyRow[]): string[] {
+  const named = drawnKeys(rows)
+  return named.includes('Escape') && !named.includes('Enter')
+    ? drawnKeys([...rows, { chords: [['Enter'], ['Space']], does: '', part: '' }])
+    : named
 }
 
 const flat = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -200,13 +185,6 @@ const reachable = (root: ParentNode) =>
       !el.closest('[inert]') &&
       el.checkVisibility({ visibilityProperty: true }),
   )
-
-const FIELD =
-  'input:not([type="checkbox"], [type="radio"], [type="button"], [type="range"]), textarea, [contenteditable="true"]'
-
-/** Whether a key belongs to what has focus: a field, or anything that takes keys itself. */
-export const takesKeys = (el: Element | null) =>
-  !!el?.closest(`${FIELD}, select, [role]:not([role="group"], [role="region"], [role="main"])`)
 
 const init = (key: string, held: string[]): KeyboardEventInit => ({
   key:

@@ -710,7 +710,8 @@ const HOME_OK: Record<string, string> = {
   benchmarks:
     'each app and each measurement has its bars and its chart, with the p99 beside the rates, in a language too; the menu of a narrow header leads to the page',
   snow: 'it snows once the footer switch is on, on the next page too, until it is off',
-  prompt: 'the prompt follows the framework and the goal, and the copy button copies it',
+  prompt:
+    'the prompt loads near the window and follows the framework, and the copy button copies it',
 }
 interface History {
   points: {
@@ -1049,19 +1050,20 @@ async function homeProblems(browser: Browser, base: string, axePath: string, sho
   await check('prompt', async (notes) => {
     await page.goto(`${base}/`)
     await page.waitForLoadState('networkidle')
-    const prompt = page.locator('[data-hm-prompt]')
-    await page.locator('[data-hm-from]').selectOption('Astro')
-    await page.locator('[data-goal="move"]').click()
-    const text = await prompt.innerText()
-    if (!text.startsWith('Move this project from Astro'))
-      notes.push(`it reads "${text.slice(0, 60)}"`)
-    if (!text.includes('/migrating-from-astro.md')) notes.push("it does not name Astro's guide")
-    await page.locator('[data-hm-copy]').click()
-    if ((await page.evaluate('navigator.clipboard.readText()')) !== (await prompt.textContent()))
+    const prompt = page.locator('#server pre')
+    if (await prompt.count()) notes.push('it loads before the window is near')
+    await page.locator('#server').scrollIntoViewIfNeeded()
+    const cap = (name: string) => page.locator('#server').getByRole('button', { name, exact: true })
+    await cap('Nuxt').click()
+    const text = (await prompt.textContent())!
+    if (!text.startsWith('Move this app from Nuxt')) notes.push(`it reads "${text.slice(0, 60)}"`)
+    if (!text.includes('/migrating-from-nuxt.md')) notes.push("it does not name Nuxt's guide")
+    await cap('Copy the prompt').click()
+    if ((await page.evaluate('navigator.clipboard.readText()')) !== text)
       notes.push('the copy button copies something else')
-    await page.locator('[data-hm-from]').selectOption('')
-    if (!(await prompt.innerText()).includes('/llms.txt'))
-      notes.push('a framework with no guide does not name llms.txt')
+    await cap('Another one').click()
+    if (!(await prompt.textContent())!.includes('There is no guide for this framework'))
+      notes.push('Another one does not say that it has no guide')
   })
   await context.close()
   return results

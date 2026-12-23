@@ -13,7 +13,7 @@ import { param, read, searchParam, useData, useHead, useRouter } from '@hamur/ad
 import { $fetch, type PageMeta } from 'hamur/app'
 import { getDocsPage, listDocsParams } from '#server'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
-import { forCopy, frameworks } from '../../../../ui-showcase/src/site'
+import { forCopy, frameworks } from '../../../../ui-showcase/src/shared'
 import { isWeb, type DocsFramework } from '../../lib/web'
 import { ApiReference } from '../../components/ApiTables'
 import { Chord } from '../../components/Cap'
@@ -31,10 +31,10 @@ import { isComparable } from '../../lib/comparable'
 import { pageMarkdown } from '../../lib/export'
 import { NAMED_SCOPE, anatomyCode, markupLang, named } from '../../lib/live'
 import { blocksOf, inline, listOf, plain, proseOf, tableOf } from '../../lib/md'
-import { ctxOf } from '../../lib/model'
 import { codeURL, groupId, pageOf } from '../../lib/pages'
 import {
   a11yRows,
+  ctxOf,
   exampleTabs,
   examplesProse,
   hrefOf,

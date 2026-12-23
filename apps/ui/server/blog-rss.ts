@@ -3,7 +3,7 @@
  * address, date and description.
  */
 import { defineHandler } from 'hamur/server'
-import { esc } from '../../ui-showcase/src/site'
+import { esc } from '../../ui-showcase/src/shared'
 import { BLOG_LEAD } from '../app/lib/blog'
 import { loadPosts } from '../app/lib/blog-posts.server'
 import { NAME } from '../app/lib/live'

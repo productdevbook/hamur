@@ -6,7 +6,8 @@
 /// <reference path="./ui-virtual.d.ts" />
 import { hosts } from 'virtual:docs/hosts'
 import { readExample, type Library } from './examples'
-import { fileOf, frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
+import { frameworks } from '../../../ui-showcase/src/shared'
+import { fileOf } from '../../../ui-showcase/src/site'
 import {
   loadComponent,
   loadContent,
@@ -27,8 +28,8 @@ import {
 import { keyRowsOf, linkedKeys, type KeyRow } from './keys'
 import type { MdFile } from './md'
 import type { MetricsInput } from './metrics'
-import { extraEntries, pageOf, type DocPage } from './pages'
-import type { Ctx } from './sections'
+import { extraEntries } from './extra-entries'
+import { pageOf } from './pages'
 import { partTree, usageSource } from './source'
 import { hasWebExample, readWebExample, webFramework } from './web'
 
@@ -176,30 +177,5 @@ export async function loadPage(id: string): Promise<PageData | null> {
     order,
     tree,
     ...(await loadKeys(id)),
-  }
-}
-
-/** The sections' context for one framework. */
-export function ctxOf(page: PageData, comp: DocPage, fw: FrameworkInfo): Ctx {
-  return {
-    comp,
-    fw,
-    fwId: fw.id as Fw,
-    data: page.data,
-    row: page.row,
-    content: page.content,
-    hist: page.hist,
-    metrics: {
-      id: page.id,
-      label: comp.label,
-      fw: fw.id as Fw,
-      history: page.history,
-      perf: page.perf,
-      perfMachine: page.perfMachine,
-      sizes: page.sizes,
-      testsByComponent: page.tests,
-    },
-    order: page.order,
-    tree: page.tree,
   }
 }

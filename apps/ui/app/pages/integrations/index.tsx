@@ -7,7 +7,7 @@ import { read, useData, useHead, useHydrated, useRoute, useRouter } from '@hamur
 import { Tabs } from '@hamur/ui-react/tabs'
 import type { ReactNode } from 'react'
 import { getIntegrations } from '#server'
-import { frameworks } from '../../../../ui-showcase/src/site'
+import { frameworks } from '../../../../ui-showcase/src/shared'
 import { Cap } from '../../components/Cap'
 import { Highlighted } from '../../components/Code'
 import { useFrameworkParam } from '../../components/links'

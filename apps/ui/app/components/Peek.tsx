@@ -15,7 +15,8 @@ import {
 import { drawnKeys, KEYS, keyName } from '../lib/keys'
 import { pageOf, type DocPage } from '../lib/pages'
 import { Cap } from './Cap'
-import { useExampleStyles, useNear } from './near'
+import { useExampleStyles } from './example-styles'
+import { useNear } from './near'
 import { Example } from './Stage'
 import '../lib/peek.css'
 
@@ -85,7 +86,7 @@ const GLYPHS: Record<string, string> = {
 /** The keys a component names in the list (`↑ ↓`, `Shift+Tab`), as caps. */
 const keysOfPage = (page: DocPage) => {
   const names = page.keys
-    .flatMap(([keys]) => keys.replace(/Page (Up|Down)/g, 'Page$1').split(/[\s,/+]+/))
+    .flatMap((keys) => keys.replace(/Page (Up|Down)/g, 'Page$1').split(/[\s,/+]+/))
     .flatMap((key) => (GLYPHS[key] ?? key).split(' '))
     .map(keyName)
     .filter((key) => key in KEYS)

@@ -8,7 +8,7 @@ import { read, useData, useHead, useHydrated, useRoute } from '@hamur/adapter-re
 import { Input } from '@hamur/ui-react/input'
 import { getUiHome } from '#server'
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { frameworks, type FrameworkInfo } from '../../../../../ui-showcase/src/site'
+import { frameworks, type FrameworkInfo } from '../../../../../ui-showcase/src/shared'
 import { Icon } from '../../../components/icons'
 import { Case, CopyButton, Wall } from '../../../components/parts'
 import { usePeek } from '../../../components/Peek'

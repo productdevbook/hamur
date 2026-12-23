@@ -917,3 +917,168 @@ kbd.u-cap {
 .u-field:has([aria-invalid='true']) {
   border-color: var(--danger);
 }
+
+/* The CI run above the footer. */
+.ci {
+  padding-inline: var(--pad);
+}
+.ds-frame:has(.hm-close) + .ci {
+  background: var(--wall);
+}
+.ci-case {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 282px;
+  align-items: center;
+  gap: 18px 34px;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: 24px 28px 26px;
+}
+.ci .u-case {
+  margin-top: 0;
+}
+.ci-run {
+  --u: 92px;
+  --cap: #fff;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding-left: 22px;
+  text-align: start;
+  cursor: pointer;
+}
+.ci-run svg {
+  width: 158px;
+  height: auto;
+}
+.ci-run .ci-either {
+  color: #5a606c;
+  font-size: 15px;
+}
+.ci-run:is([data-down], :active) .ci-either {
+  color: var(--ink);
+}
+.ci-either {
+  display: inline-grid;
+}
+.ci-either > * {
+  grid-area: 1 / 1;
+}
+.ci-either > [data-out] {
+  visibility: hidden;
+}
+.ci-jobs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ci-jobs li {
+  flex: var(--d) 1 0;
+  min-width: max(40px, calc(var(--c) * 8.2px + 20px));
+}
+.ci-jobs .u-cap {
+  --u: 40px;
+  width: 100%;
+  margin: 0;
+  padding-inline: 0;
+  font-size: 14px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.ci-jobs .u-cap::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * 0.045) calc(var(--u) * 0.09) calc(var(--u) * 0.17);
+  z-index: -1;
+  border-radius: calc(var(--u) * 0.12);
+  background: color-mix(in srgb, var(--wall) 38%, var(--cap-off));
+  clip-path: inset(0 calc(100% - var(--part) * 100%) 0 0);
+}
+.ci-jobs .u-cap:not([data-runs])::after {
+  content: none;
+}
+.ci-jobs .u-cap[data-runs] {
+  --cap-leg: #fff;
+}
+.ci-result > b {
+  display: block;
+  color: var(--wall);
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.ci-result > p {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.ci-result > .ci-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  color: var(--case-fg2);
+  font-size: 14px;
+  font-weight: 400;
+}
+.ci-on .u-cap {
+  --u: 32px;
+  gap: 5px;
+  margin-left: 3px;
+  font-size: 13.5px;
+}
+@media (max-width: 1080px) {
+  .ci-case {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ci-jobs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 620px) {
+  .ci {
+    padding-inline: 0;
+  }
+  .ci-case {
+    gap: 16px;
+    padding: 18px 16px 22px;
+  }
+  .ci-run {
+    --u: 74px;
+    --w: 2 !important;
+    gap: 7px;
+    padding-left: 14px;
+  }
+  .ci-run svg {
+    width: 116px;
+  }
+  .ci-run .ci-either {
+    font-size: 14px;
+  }
+  .ci-jobs {
+    gap: 4px;
+  }
+  .ci-jobs li {
+    min-width: max(34px, calc(var(--c) * 7.2px + 14px));
+  }
+  .ci-jobs .u-cap {
+    --u: 34px;
+    font-size: 12.5px;
+  }
+  .ci-result > b {
+    font-size: 27px;
+  }
+  .ci-result > p {
+    font-size: 15px;
+  }
+  .ci-result > .ci-on {
+    font-size: 13px;
+  }
+}
