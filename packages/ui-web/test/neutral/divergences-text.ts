@@ -361,6 +361,8 @@ const absentPartKeepsElement = [
 const noControlledMode = [
   '<CurrencyInput /> > undo and redo > undoes and redoes the same edit again after the app ignored it',
   '<MaskedInput /> > undo and redo > undoes and redoes the same edit again after the app ignored it',
+  '<MaskedInput /> > undo and redo > undoes the last edit after the app ignored two edits at once',
+  '<MaskedInput /> > undo and redo > undoes the last edit after the app ignored two undoes at once',
   '<CurrencyInput /> > controlled and events > keeps the text and the caret when the controlled setter is never called',
   '<CurrencyInput /> > forms and reset > requests null for Controlled, which has no defaultValue, and shows what its state says',
   '<InlineCompletion /> > the suggestion > waits for the app when `suggestion` is controlled',

@@ -286,6 +286,7 @@ const noChildrenFunction = [
   'Tour targets > late and missing targets > never shows the busy state for a target found at once',
   'Tour targets > late and missing targets > opens on the first step only when its target resolves',
   'Tour targets > late and missing targets > resolves a target the app renders inside onStepChange without waiting for the timeout',
+  'Tour targets > late and missing targets > shows the step it waits for when the app gives it a target that is there',
   'Tour targets > late and missing targets > stops waiting when the tour closes',
   "Tour targets > late and missing targets > uses a step's targetTimeout over the Root's",
   "Tour targets > late and missing targets > uses the Root's targetTimeout",
@@ -381,6 +382,7 @@ const noControlledMode = [
 /** A controlled key's attribute is its value from then on (`noControlledMode`): a `value` or `playing` the app does not write back still changes. Failing in Chromium only (the jsdom run skips these or cannot lay them out). */
 const noControlledModeBrowser = [
   'Splitter layout > container resize > keeps a minSize="200px" panel at 200px when the Root shrinks after a change the app ignored',
+  'Splitter layout > container resize > keeps the layout of the app when the Root is resized after two drags the app ignored',
   'Carousel scrolling > user scroll > scrolls back when a controlled value does not follow',
 ]
 

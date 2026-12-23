@@ -124,7 +124,6 @@ interface Expected<Value> {
   value: Value
   kind: ApplyKind
   before: FormattedInputSnapshot<Value>
-  action?: 'undo' | 'redo'
 }
 
 export class FormattedInputController<
@@ -279,12 +278,11 @@ export class FormattedInputController<
     }
 
     if (expected) {
-      if (view.value !== expected.value && expected.kind === 'edit') {
+      const refused = view.value !== expected.value
+      if (refused && view.value === expected.before.value) {
+        this.history.restore()
+      } else if (refused && expected.kind === 'edit') {
         this.history.drop()
-      } else if (view.value === expected.before.value && expected.action === 'undo') {
-        this.history.redo()
-      } else if (view.value === expected.before.value && expected.action === 'redo') {
-        this.history.undo()
       }
     } else if (valueChanged) {
       this.history.clear()
@@ -619,9 +617,6 @@ export class FormattedInputController<
       this.snapshot(),
     )
     if (result !== 'canceled') {
-      if (this.expected) {
-        this.expected.action = action
-      }
       if (action === 'undo') {
         this.history.undo()
       } else {
@@ -663,6 +658,9 @@ export class FormattedInputController<
       return 'kept'
     }
     this.current = { value: next.value }
+    if (!this.expected) {
+      this.history.save()
+    }
     this.expected = {
       value: next.value,
       kind,

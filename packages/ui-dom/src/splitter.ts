@@ -529,7 +529,14 @@ export class SplitterController {
     const keys = params.panels.map((panel) => panel.key)
     run()
     if (!details?.isCanceled && this.getParams().value === before) {
-      this.stale = { value: before, keys, size: this.metrics?.size ?? null, requested }
+      const { stale } = this
+      const unanswered = stale?.value === before && sameKeys(keys, stale.keys)
+      this.stale = {
+        value: before,
+        keys,
+        size: this.metrics?.size ?? null,
+        requested: (unanswered && stale.requested) || requested,
+      }
     }
   }
 

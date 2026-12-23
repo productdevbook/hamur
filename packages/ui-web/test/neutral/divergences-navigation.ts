@@ -394,6 +394,9 @@ const noControlledMode = [
   '<Pagination /> > PageSize > keeps a controlled pageSize until the prop changes',
   '<Stepper /> > a value the app sets late or not at all > leaves focus and the status region alone while the step has not changed',
   '<Stepper /> > a value the app sets late or not at all > moves focus and announces once when the value arrives',
+  '<Stepper /> > a value the app sets late or not at all > moves focus to the Panel when the pressed Next is disabled',
+  '<Stepper /> > a value the app sets late or not at all > moves focus to the Panel when the pressed Next is removed',
+  '<Stepper /> > a value the app sets late or not at all > completes the step and sets the direction when the value arrives',
   '<Stepper /> > value > follows a controlled value and asks onValueChange for every change',
   '<ListDetail /> > value > follows a controlled value and nothing else',
 ]

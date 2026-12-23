@@ -911,6 +911,7 @@ export const MASKED_INPUT_HISTORY_LIMIT = 100
 export class MaskedInputHistory {
   private entries: MaskedInputHistoryEntry[] = []
   private position = 0
+  private saved: { entries: MaskedInputHistoryEntry[]; position: number } | null = null
 
   push(entry: MaskedInputHistoryEntry) {
     this.entries.length = this.position
@@ -952,9 +953,23 @@ export class MaskedInputHistory {
     }
   }
 
+  save() {
+    this.saved = { entries: [...this.entries], position: this.position }
+  }
+
+  /** Goes back to the last `save`, unless `clear` ran since. */
+  restore() {
+    if (this.saved) {
+      this.entries = this.saved.entries
+      this.position = this.saved.position
+      this.saved = null
+    }
+  }
+
   clear() {
     this.entries = []
     this.position = 0
+    this.saved = null
   }
 
   get size() {
