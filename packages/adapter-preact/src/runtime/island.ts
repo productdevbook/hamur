@@ -1,11 +1,16 @@
 import { h, hydrate, render } from "preact"
+import { reportIslandError } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
-import { RootBoundary, islandElement } from "../context.ts"
+import { islandElement } from "../island-element.ts"
+import { RootBoundary } from "../root-boundary.ts"
 
 const sources = new WeakMap<Element, { component: unknown; ctx: IslandContext }>()
 
 const element = (el: Element, component: unknown, props: Record<string, unknown>, ctx: IslandContext) =>
-  h(RootBoundary, { app: ctx.app, island: el, children: islandElement(component, props, ctx) })
+  h(RootBoundary, {
+    report: (error) => reportIslandError(ctx.app, el, error, { render: true }),
+    children: islandElement(component, props, ctx),
+  })
 
 /** Hydrates the island's server HTML in `el` as a root of its own. */
 export function hydrateIsland(

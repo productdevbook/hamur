@@ -1,12 +1,13 @@
 <script lang="ts">
   import type { HTMLAttributes } from "svelte/elements"
   import { timeAttributes, timeView, watchTime, type TimeInput } from "hamur/adapter"
-  import { useApp, useRoute } from "./index.ts"
+  import { useHeldApp } from "./hooks/held-app.ts"
+  import { useRoute } from "./hooks/route.ts"
 
   type Props = TimeInput & Omit<HTMLAttributes<HTMLElement>, keyof TimeInput | "children">
 
   let props: Props = $props()
-  const app = useApp()
+  const app = useHeldApp()
   const route = useRoute()
   let now: number | undefined = $state()
   const view = $derived(timeView(app, route.path, props, now))

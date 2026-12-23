@@ -1,4 +1,5 @@
-import { documentErrorOf, type ErrorPageProps, type HamurError } from "../app/error.ts"
+import { documentErrorOf } from "../app/error-store.ts"
+import type { ErrorPageProps, HamurError } from "../app/error.ts"
 import type { RenderMode, RouteState } from "./api.ts"
 import type { RenderEntry, ResolvedRoute } from "./types.ts"
 

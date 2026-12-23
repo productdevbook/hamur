@@ -2,8 +2,8 @@ import { createApp, createSSRApp } from "vue"
 import type { App } from "vue"
 import { setAdapterInstance } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
-import { createIslandRoot } from "../context.ts"
-import { islandErrorHandler } from "./client.ts"
+import { createIslandRoot } from "../island-root.ts"
+import { islandErrorHandler } from "./island-errors.ts"
 
 const apps = new WeakMap<Element, App>()
 const roots = new WeakMap<Element, ReturnType<typeof createIslandRoot>>()

@@ -5,7 +5,7 @@
       "reason": "fault"
     }
   ],
-  "packages/adapter-svelte/src/index.ts": [
+  "packages/adapter-svelte/src/hooks/state.ts": [
     {
       "message": "useState() needs the app state store",
       "reason": "fault"

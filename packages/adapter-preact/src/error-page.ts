@@ -1,1 +1,1 @@
-export { DefaultErrorPage as default } from "./index.ts"
+export { DefaultErrorPage as default } from "./hooks/error-page.ts"

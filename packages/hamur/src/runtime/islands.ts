@@ -14,15 +14,16 @@ import {
   LIBRARY_CHUNKS,
   SLOT_ELEMENT,
   SLOT_UID,
+  WAITING_CHUNK,
 } from "../app/island-keys.ts"
 import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import type { ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3077 } from "../shared/diagnostics/client/HAMUR_E3077.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
 import { appGlobal, chunkPrefix, payloadId } from "../shared/app-id.ts"
-import { setChunkTable, tableURL } from "./chunk-table.ts"
+import { setChunkTable, tableURL, type WaitingChunks } from "./chunk-table.ts"
 
 export interface IslandsOptions {
   /** The libraries with islands in the build, the app's own included; the island entry of one is its own chunk, loaded when the first island of that `library` starts. */
@@ -112,6 +113,8 @@ export interface IslandPayload {
   config?: AppConfigs
   modules?: { authz?: AuthzDecisions } & Record<string, unknown>
   chunks?: Record<string, string>
+  /** What the islands that wait for a directive import, preloaded as it fires. */
+  waiting?: WaitingChunks
   /** The page's island plugins, by `file`: the client plugins its islands can read, which run on the islands' app. */
   plugins?: string[]
   /** The components the page's documents took from files, which an island that renders a document loads. */
@@ -188,7 +191,7 @@ export type LoadIsland = (specifier: string, from?: string) => Promise<{ default
 /** Reads the payload's text and makes its `chunks` the chunk table, before any island of its page connects. */
 export function adoptIslandChunks(text: string | null | undefined): IslandPayload {
   const payload = (text ? parse(text) : {}) as IslandPayload
-  setChunkTable(payload.chunks)
+  setChunkTable(payload.chunks, payload.waiting)
   chunkGraphURL = tableURL(CHUNK_GRAPH_SPECIFIER) ?? chunkGraphURL
   return payload
 }
@@ -196,12 +199,23 @@ export function adoptIslandChunks(text: string | null | undefined): IslandPayloa
 /** `#hamur/chunk-graph`, which installs the chunk graph's readers: its `importChunk` is `preload.ts`'s. */
 export interface ChunkGraphModule {
   importChunk(specifier: string, from?: string): Promise<unknown>
+  readParts(keys: readonly string[]): void
 }
 
 const CHUNK_GRAPH_SPECIFIER = `${chunkPrefix()}${CHUNK_GRAPH_CHUNK}`
 
 let chunkGraph: (() => Promise<ChunkGraphModule>) | undefined
 let chunkGraphURL: string | undefined
+
+const WAITING_SPECIFIER = `${chunkPrefix()}${WAITING_CHUNK}`
+
+/** Preloads what chunk `specifier` imports, through `waiting-chunks.ts` at `url`, which the document preloads when an island waits. */
+async function preloadImports(url: string, specifier: string): Promise<void> {
+  const { preloadWaiting } = (await import(/* @hamur-ignore */ url)) as typeof import("./waiting-chunks.ts")
+  const parts = preloadWaiting(specifier)
+  // The graph's reader is loaded through here too, and what it imports cannot wait for itself.
+  if (parts.length && specifier !== CHUNK_GRAPH_SPECIFIER) (await chunkGraph?.())?.readParts(parts)
+}
 
 /**
  * Imports an island's chunk by the URL the chunk table gives, else through the chunk graph module's `importChunk`. The build writes
@@ -210,6 +224,9 @@ let chunkGraphURL: string | undefined
  */
 export const loadIslandChunk: LoadIsland = (specifier, from) => {
   const url = tableURL(specifier) ?? (specifier === CHUNK_GRAPH_SPECIFIER ? (chunkGraphURL ?? specifier) : undefined)
+  const waiting = tableURL(WAITING_SPECIFIER)
+  // Links are a guess ahead of the imports themselves, whose failure is the island's.
+  if (waiting !== undefined) preloadImports(waiting, specifier).catch(() => {})
   if (url !== undefined) return import(/* @hamur-ignore */ url) as Promise<{ default?: unknown }>
   return (chunkGraph ? chunkGraph() : import("./preload.ts")).then(
     ({ importChunk }) => importChunk(specifier, from) as Promise<{ default?: unknown }>,

@@ -2,7 +2,7 @@ import { createElement, type ComponentType, type VNode } from "preact"
 import { useContext, useEffect, useRef, useState } from "preact/hooks"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
-import { AppContextContext } from "./context.ts"
+import { AppContextContext } from "./contexts.ts"
 import { renderAgainAfter } from "./island-html.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 

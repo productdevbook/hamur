@@ -6,6 +6,7 @@ import {
   type EntityRef,
   type ResourceOf,
 } from "../shared/authz.ts"
+import { mergeDecisionsWith } from "./authz-answers.ts"
 import { logClient } from "./client-log.ts"
 import { peekServerSide } from "./server-side.ts"
 
@@ -55,6 +56,8 @@ export function mergeDecisions(answer: AuthzDecisions, call = noteCall()): void 
       ;(store!.decisions[uid] ??= {})[action] = decision
     }
 }
+
+mergeDecisionsWith(mergeDecisions)
 
 /** The server's decision, for showing and hiding; `false` when it sent none. */
 export function can<A extends ActionName>(action: A, resource: EntityRef<ResourceOf<A>>): boolean {

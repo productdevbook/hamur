@@ -1,7 +1,7 @@
 import { devReads } from "../app/dev-reads.ts"
 import type { DevtoolsCurrentRoute, DevtoolsPage, DevtoolsPayload, DevtoolsRead } from "../app/devtools.ts"
 import { settledOf } from "../shared/deferred.ts"
-import { stringify } from "../shared/serialize.ts"
+import { stringify } from "../shared/stringify.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { hydrationReports, onHydration, setHydrationRoute } from "./hydration.ts"
 import { badge, onBadge, setBadgeRoute, setToolbarPresent } from "./indicator.ts"
