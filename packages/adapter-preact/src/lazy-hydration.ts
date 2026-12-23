@@ -11,7 +11,7 @@ import {
   whenTriggered,
 } from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
-import { AppContextContext, NeverHydratedContext } from "./context.ts"
+import { AppContextContext, NeverHydratedContext } from "./contexts.ts"
 
 type Module<P> = { default: ComponentType<P> }
 
