@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, type Mock, setSystemTime, spyOn, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { mkdtemp, readdir, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { connect as netConnect } from "node:net"
 import { join } from "node:path"
@@ -1189,6 +1189,14 @@ describe("storage metadata details", () => {
 })
 
 describe("fs driver files", () => {
+  test("a failed replacement leaves no temporary file", async () => {
+    const base = await tempDir()
+    const kv = createStorage(fsDriver({ base }))
+    await mkdir(join(base, "held.data"))
+    await expect(kv.setItem("held", "value")).rejects.toThrow()
+    expect(await readdir(base)).toEqual(["held.data"])
+  })
+
   test("files stay inside base, and clear leaves other files alone", async () => {
     const root = await tempDir()
     const base = join(root, "base")

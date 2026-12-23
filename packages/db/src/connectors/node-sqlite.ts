@@ -1,3 +1,4 @@
+import { nativeTransaction } from "./sqlite-transaction.ts"
 import { DiagnosticError } from "hamur/server/internal"
 import { mkdirSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -9,7 +10,6 @@ import {
   type Connector,
   type ConnectorOptions,
   type ConnectorSession,
-  type TransactionSession,
 } from "../runtime/connector.ts"
 import { HAMUR_E5527 } from "../diagnostics/HAMUR_E5527.ts"
 
@@ -48,32 +48,7 @@ export default function openNodeSqlite({ path }: ConnectorOptions): Connector {
       db.exec(text)
     },
   }
-  const inTransaction: TransactionSession = {
-    ...session,
-    async savepoint(fn) {
-      db.exec("SAVEPOINT hamur_batch")
-      try {
-        const result = await fn(session)
-        db.exec("RELEASE SAVEPOINT hamur_batch")
-        return result
-      } catch (error) {
-        db.exec("ROLLBACK TO SAVEPOINT hamur_batch")
-        db.exec("RELEASE SAVEPOINT hamur_batch")
-        throw error
-      }
-    },
-  }
-  const transaction = async <R>(fn: (session: TransactionSession) => Promise<R>): Promise<R> => {
-    db.exec("BEGIN IMMEDIATE")
-    try {
-      const result = await fn(inTransaction)
-      db.exec("COMMIT")
-      return result
-    } catch (error) {
-      if (db.isTransaction) db.exec("ROLLBACK")
-      throw error
-    }
-  }
+  const transaction = nativeTransaction(session, () => db.isTransaction)
   return {
     ...session,
     transaction,

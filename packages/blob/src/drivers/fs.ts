@@ -145,16 +145,15 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
     return found.sort()
   }
 
-  async function writeTemp(write: (file: string) => Promise<void>): Promise<string> {
+  async function withTemp(publish: (file: string) => Promise<void>): Promise<void> {
     await mkdir(temp, { recursive: true })
     const file = join(temp, randomUUID())
     try {
-      await write(file)
+      await publish(file)
     } catch (error) {
-      await rm(file, { force: true })
+      await rm(file, { force: true }).catch(() => {})
       throw error
     }
-    return file
   }
 
   const commits = new Map<string, Promise<void>>()
@@ -259,7 +258,7 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
       const target = objectFile(pathname, id)
       const hash = createHash("sha256")
       let size = 0
-      const bytes = await writeTemp(async (file) => {
+      await withTemp(async (file) => {
         const handle = await open(file, "w")
         try {
           const stream =
@@ -276,8 +275,8 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
         } finally {
           await handle.close()
         }
+        await moveInto(file, target)
       })
-      await moveInto(bytes, target)
       const meta: Meta = {
         id,
         contentType: write.contentType,
@@ -286,10 +285,18 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
         uploadedAt: new Date().toISOString(),
         customMetadata: write.customMetadata,
       }
-      const metaTemp = await writeTemp((file) => writeFile(file, JSON.stringify(meta)))
       await commit(metaPath, async () => {
         const previous = await readMeta(pathname).catch(() => undefined)
-        await moveInto(metaTemp, metaPath)
+        try {
+          await withTemp(async (file) => {
+            await writeFile(file, JSON.stringify(meta))
+            await moveInto(file, metaPath)
+          })
+        } catch (error) {
+          // Only the metadata rename publishes the new object.
+          await rm(target, { force: true }).catch(() => {})
+          throw error
+        }
         if (previous && previous.id !== id) await rm(objectFile(pathname, previous.id), { force: true })
       })
       return objectOf(pathname, meta)
@@ -373,13 +380,20 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
         const folder = join(uploads, uploadId)
         await mkdir(folder, { recursive: true })
         const record: UploadRecord = { pathname, ...write }
-        await writeFile(join(folder, "upload.json"), JSON.stringify(record))
+        try {
+          await writeFile(join(folder, "upload.json"), JSON.stringify(record))
+        } catch (error) {
+          await rm(folder, { recursive: true, force: true }).catch(() => {})
+          throw error
+        }
         return uploadId
       },
       async uploadPart(pathname, uploadId, partNumber, body) {
         const { folder } = await uploadFolder(pathname, uploadId)
-        const file = await writeTemp((file) => writeFile(file, body))
-        await rename(file, join(folder, String(partNumber)))
+        await withTemp(async (file) => {
+          await writeFile(file, body)
+          await rename(file, join(folder, String(partNumber)))
+        })
         return etagOf(body.length, createHash("sha256").update(body))
       },
       async complete(pathname, uploadId, parts) {
