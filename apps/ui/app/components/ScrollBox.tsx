@@ -3,18 +3,10 @@
  * scrolls it is a named region with a Tab stop, so a keyboard can scroll it (axe's
  * scrollable-region-focusable); while everything fits it adds no Tab stop.
  */
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 
-export function ScrollBox({
-  label,
-  className = 'u-scroll',
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  const ref = useRef<HTMLDivElement>(null)
+/** The Tab stop and the name of an element, while it scrolls sideways. */
+export function useScrollStop(ref: RefObject<HTMLElement | null>, label: string) {
   useEffect(() => {
     const box = ref.current
     if (!box) return
@@ -34,7 +26,20 @@ export function ScrollBox({
     observer.observe(box)
     if (box.firstElementChild) observer.observe(box.firstElementChild)
     return () => observer.disconnect()
-  }, [label])
+  }, [ref, label])
+}
+
+export function ScrollBox({
+  label,
+  className = 'u-scroll',
+  children,
+}: {
+  label: string
+  className?: string
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useScrollStop(ref, label)
   return (
     <div ref={ref} className={className}>
       {children}
