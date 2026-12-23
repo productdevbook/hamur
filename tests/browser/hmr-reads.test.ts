@@ -80,3 +80,48 @@ export const secondProbe = defineHandler({ method: "GET", route: "/api/second-pr
     )
   })
 }
+
+browserDescribe("hamur dev, a page with reads and no component hot boundary", () => {
+  let server: Awaited<ReturnType<typeof dev>>
+  const file = "app/pages/inline.ts"
+  beforeAll(async () => {
+    server = await dev("angular", async (root) => {
+      await Bun.write(join(root, "app/label.ts"), 'export const label = "One"\n')
+      await Bun.write(
+        join(root, "server/probe.ts"),
+        `import { defineHandler } from "hamur/server"
+export const probe = defineHandler({ method: "GET", handler: () => ({ text: "read" }) })
+`,
+      )
+      await editFile(root, "server/index.ts", (text) => text + '\nexport { probe } from "./probe.ts"\n')
+      await Bun.write(
+        join(root, file),
+        `import { Component } from "@angular/core"
+import { injectData, read } from "@hamur/adapter-angular"
+import { probe } from "#server"
+import { label } from "../label.ts"
+export const reads = { row: read(probe) }
+@Component({ template: "<h1>First {{ label }} {{ data().row.text }}</h1>" })
+export default class Inline {
+  readonly data = injectData(reads)
+  readonly label = label
+}
+`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+
+  browserTest(
+    "the reads stamp leaves inline templates and their imports to Angular's normal reload",
+    { label: "angular-reads-reload", origin: () => server.origin, output: () => server?.output() ?? "" },
+    async (page) => {
+      await page.goto("/inline")
+      await page.waitForPage("First One read", "/inline")
+      await editFileAtomically(server.root, file, (text) => text.replace("First", "Second"))
+      await page.waitForPage("Second One read", "/inline")
+      await editFileAtomically(server.root, "app/label.ts", (text) => text.replace("One", "Two"))
+      await page.waitForPage("Second Two read", "/inline")
+    },
+  )
+})

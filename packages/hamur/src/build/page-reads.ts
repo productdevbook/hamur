@@ -504,7 +504,10 @@ export function readsHotStep(hamur: HamurContext): ChainStep {
       const reads = pageReadsOf(path, original ?? (await Bun.file(path).text()), shownOf(hamur, path))
       if (!reads) return
       const stamp = Bun.hash(canonical([path, withoutLines({ reads })])).toString(16)
-      return code + `\nif (import.meta.hot) import.meta.hot.data.__hamurReads = "hamur:reads:${stamp}";\n`
+      // Reading hot.data accepts the module in Bun. React needs that for a mixed component/reads
+      // export. Other adapters own their boundaries, including Angular's reload for TypeScript edits.
+      const owner = hamur.adapter.name === "react" ? "import.meta.hot.data" : "import.meta"
+      return code + `\nif (import.meta.hot) ${owner}.__hamurReads = "hamur:reads:${stamp}";\n`
     },
   }
 }
