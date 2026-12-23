@@ -88,7 +88,7 @@
       },
       {
         "name": "graphql",
-        "description": "A GraphQL schema, resolvers and a query in a page loader",
+        "description": "A GraphQL schema, resolvers and a query in the reads of a page",
         "libraries": [
           "react",
           "html"

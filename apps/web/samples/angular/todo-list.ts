@@ -1,20 +1,18 @@
 import { Component } from "@angular/core"
-import { Link, injectData } from "@hamur/adapter-angular"
+import { Link, injectData, read, searchParam } from "@hamur/adapter-angular"
+import { pageTodos } from "#server"
 
-interface TodoPage {
-  items: Array<{ id: number; title: string }>
-  nextCursor: string | null
-}
+export const reads = { page: read(pageTodos, { cursor: searchParam("cursor"), limit: 10 }) }
 
 @Component({
   imports: [Link],
   template: `<main>
     <ul>
-      @for (todo of data().items; track todo.id) {
+      @for (todo of data().page.items; track todo.id) {
         <li>{{ todo.title }}</li>
       }
     </ul>
-    @if (data().nextCursor; as cursor) {
+    @if (data().page.nextCursor; as cursor) {
       <a [hamurLink]="'/todos?cursor=' + cursor">Next page</a>
     } @else {
       <p>That is every todo.</p>
@@ -22,5 +20,5 @@ interface TodoPage {
   </main>`,
 })
 export default class Todos {
-  readonly data = injectData<TodoPage>()
+  readonly data = injectData(reads)
 }

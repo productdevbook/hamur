@@ -216,18 +216,13 @@ export async function startMountServer(rootDir: string): Promise<MountServer> {
       const { payload } = await server.renderPage(
         new Request(new URL(url.pathname.slice(0, -PAYLOAD_FILE.length) || "/", url.origin)),
       )
-      const { route, data, reads, deps, state, status } = (payload ?? {}) as Record<string, unknown>
-      const values = {
-        data: (data ?? {}) as Record<string, unknown>,
-        reads: reads as Record<string, unknown> | undefined,
-      }
+      const { route, data, reads, state, status } = (payload ?? {}) as Record<string, unknown>
       return new Response(
         stringify(
           {
             route,
-            data: values.data,
-            ...(values.reads ? { reads: values.reads } : {}),
-            ...(deps ? { deps } : {}),
+            data: data ?? {},
+            ...(reads ? { reads } : {}),
             state: state ?? {},
             ...(status === undefined ? {} : { status }),
             ...(url.searchParams.has("_b") ? { buildId: url.searchParams.get("_b") } : {}),
@@ -236,7 +231,7 @@ export async function startMountServer(rootDir: string): Promise<MountServer> {
           undefined,
           undefined,
           undefined,
-          { ids: deferredIds(values.data, values.reads) },
+          { ids: deferredIds(reads as Record<string, unknown> | undefined) },
         ),
         { headers: { "content-type": "application/json", "cache-control": "no-store" } },
       )

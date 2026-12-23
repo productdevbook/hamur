@@ -21,7 +21,7 @@ export function readsPayloadFiles(options: HamurContext["options"]): boolean {
 }
 
 /**
- * `_payloads.json` names every page without a `load` that has a payload file to read: a static build with `ssr: false`, whose fallback document answers pages that have none.
+ * `_payloads.json` names every page whose payload file holds something: a static build with `ssr: false`, whose fallback document answers pages that have none.
  * Under `app.history: "hash"` no navigation reads a file.
  */
 export function listsEveryPayload(options: HamurContext["options"]): boolean {
@@ -78,7 +78,6 @@ export function holdsNothing(text: string): boolean {
 type Values = Record<string, Record<string, unknown>>
 
 type PayloadFile = Record<string, unknown> & {
-  data?: Record<string, unknown>
   reads?: Values
   islands?: unknown
 }
@@ -200,7 +199,7 @@ export async function writePayloadParts(
     await Bun.write(
       join(publicDir, name),
       stringify(next, "payload", undefined, undefined, undefined, {
-        ids: deferredIds(payload.data ?? {}, payload.reads),
+        ids: deferredIds(payload.reads),
       }),
     )
     const page = documents.get(name)
@@ -221,7 +220,7 @@ async function linkParts(hamur: HamurContext, file: string, parts: PartNames): P
   if (end === -1) return
   const payload = parse(html.slice(start + open.length, end), undefined, KEEP_PAYLOAD_TYPES, new Map()) as PayloadFile
   if (payload.islands === true) return
-  if (deferredEntries(payload.data ?? {}).length || deferredEntries(payload.reads ?? {}).length) return
+  if (deferredEntries(payload.reads ?? {}).length) return
   const linked = readParts(payload).filter(({ level, name, hash }) => parts[level]?.[name] === hash)
   if (!linked.length) return
   const crossOrigin = app.crossOrigin === "use-credentials" ? `="use-credentials"` : ""

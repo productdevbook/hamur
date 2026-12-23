@@ -144,6 +144,16 @@ describe('<DateTimeField />', () => {
     },
   )
 
+  it('replaces a filled date and time typed with its separators', async () => {
+    const onValueChange = vi.fn()
+    const { user } = await render(
+      <DateTime rootProps={{ hourCycle: 24, defaultValue: '2020-01-05T09:10', onValueChange }} />,
+    )
+    await focus('month')
+    await user.keyboard('12/25/2027, 14:30')
+    expect(onValueChange.mock.calls.at(-1)![0]).toBe('2027-12-25T14:30')
+  })
+
   it('ignores a paste of a date alone', async () => {
     const onValueChange = vi.fn()
     await render(<DateTime rootProps={{ onValueChange }} />)

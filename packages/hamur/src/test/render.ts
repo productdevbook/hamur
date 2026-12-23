@@ -11,7 +11,7 @@ import { renders, testRoot, testTarget, type RenderOverrides } from "./render-st
 export interface RenderPageTestOptions {
   /**
    * The values of the matched page's reads by name, those of its layout and its slots too; a read it names does not run, one it leaves
-   * out does. For a page with a `load`, the result of that `load`, which does not run.
+   * out does.
    */
   data?: unknown
   /** `useState` values before the render. */
@@ -163,15 +163,11 @@ export async function renderPage(path: string, options: RenderPageTestOptions = 
     const app = await import("./render-app.ts")
     const routes = (await loader.load<{ default: LazyRoute[] }>("#hamur/routes")).default
     const match = app.matchedPage(routes, url.pathname, baseURL)
-    const page = match?.chain.at(-1)
-    if (match && page) {
-      if (await app.hasLoad(page)) overrides.data = { route: page.name, value: options.data }
-      else {
-        const layouts = (await loader.load<{ default: LayoutMap }>("#hamur/layouts")).default
-        const given = await app.givenReads(match, url, layouts, options.data, pathname)
-        overrides.reads = given
-        checkReads = () => app.checkTaken(given, pathname)
-      }
+    if (match?.chain.length) {
+      const layouts = (await loader.load<{ default: LayoutMap }>("#hamur/layouts")).default
+      const given = await app.givenReads(match, url, layouts, options.data, pathname)
+      overrides.reads = given
+      checkReads = () => app.checkTaken(given, pathname)
     }
   }
   const request = new Request(url, options.headers ? { headers: options.headers } : {})

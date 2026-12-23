@@ -446,10 +446,29 @@ const loadingOverlayBrowser = [
   '<LoadingOverlay /> > in a browser > takes no layout but the app styles, and covers the region',
 ]
 
+/** Animated Image: its Root is a custom element, an absent part keeps its element, `hidden` (`absentPartKeepsElement`), a controlled key has no controlled mode (`noControlledMode`), and no `renderToString`. */
+const animatedImage = [
+  '<AnimatedImage /> > markup > renders a div',
+  '<AnimatedImage /> > stillSrc > needs no canvas',
+  '<AnimatedImage /> > Still > is gone after a load error, and the image says so',
+  '<AnimatedImage /> > controlled > keeps playing when the app does not follow',
+  '<AnimatedImage /> > reduced motion > asks a controlled Root to stop with reason initial',
+  '<AnimatedImage /> > server rendering > ',
+]
+
+/** Zoomable View: no `render`, no `renderToString` and no controlled mode (`noControlledMode`); the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const zoomableView = [
+  '<ZoomableView /> > content > fits a new image again',
+  '<ZoomableView /> > server rendering > ',
+  '<ZoomableView /> > prop: zoom > follows the app and announces a step once it is applied',
+]
+
 export const layoutDivergences: string[] = [
   ...announcementBanner,
+  ...animatedImage,
   ...header,
   ...loadingOverlay,
+  ...zoomableView,
   ...sticky,
   ...noRender,
   ...customElementRef,

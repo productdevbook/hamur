@@ -48,7 +48,6 @@ declare module "hamur" {
       false
     >
     readonly cookieStore: ConfigKey<boolean, boolean, false>
-    readonly prefetchPreloadTags: ConfigKey<boolean, boolean, false>
     readonly manifest: ConfigKey<false | WebAppManifest, false | WebAppManifest, true>
     readonly data: ConfigKey<
       {
@@ -1574,10 +1573,6 @@ declare module "hamur" {
   interface Layout {
     name: string
     file: string
-    loader?: string
-    sharedLoader?: boolean
-    searchKeys?: string[]
-    blocking?: false
     reads?: Record<string, ReadRecord>
   }
   type LikePart =
@@ -1710,13 +1705,6 @@ declare module "hamur" {
       js: string[]
       css: string[]
     }
-    loaders?: Record<
-      string,
-      {
-        js: string[]
-        css: string[]
-      }
-    >
     root?: {
       js: string[]
       css: string[]
@@ -1767,9 +1755,6 @@ declare module "hamur" {
     path: string
     file?: string
     component: string
-    hasLoader?: true
-    sharedLoader?: string
-    searchKeys?: readonly string[]
     fixedParams?: true | "document"
     error?: string
     template?: string
@@ -2452,14 +2437,9 @@ declare module "hamur" {
     name: string
     path: string
     file: string
-    loader?: string
-    hasLoader?: boolean
-    searchKeys?: string[]
-    sharedLoader?: boolean
     entries?: true
     fixedParams?: true
     refusalNeeds?: string[]
-    blocking?: false
     error?: string
     template?: string
     folderConfig?: string[]
@@ -2846,9 +2826,8 @@ declare module "hamur" {
     | {
         kind: "deferred"
         id: number
-        route: string
-        key?: string
-        read?: true
+        level: string
+        read: string
       }
     | {
         kind: "server-island"
@@ -3487,7 +3466,7 @@ declare module "hamur/app" {
       | undefined
     neverHydrated(key: string, inside: boolean): void
     dump(): Record<string, AsyncDataSaved>
-    restore(entries: Record<string, AsyncDataSaved>, since?: number): void
+    restore(entries: Record<string, AsyncDataSaved>): void
     prime(entries: Record<string, AsyncDataSaved>): void
     renewPrimed(): void
   }
@@ -3687,7 +3666,6 @@ declare module "hamur/app" {
     matches: Array<{
       name: string
       path: string
-      data: unknown
     }>
   }
   export interface DevtoolsPage {
@@ -3715,7 +3693,6 @@ declare module "hamur/app" {
     }
   }
   export interface DevtoolsPayload {
-    data: Record<string, unknown>
     reads: DevtoolsRead[]
     state: Record<string, unknown>
     asyncData: Array<{
@@ -4036,7 +4013,6 @@ declare module "hamur/app" {
   export interface HamurLayouts {}
   export interface HamurLinkProps {}
   export interface HamurLinkProtocols {}
-  export interface HamurLoaders {}
   export interface HamurPageMeta {}
   export interface HamurPluginNames {}
   export interface HamurPublicRuntimeConfig {}
@@ -4102,11 +4078,6 @@ declare module "hamur/app" {
   type HandlerReference = ((...args: any[]) => unknown) & {
     readonly id: string
   }
-  type HasDeferred<T> = true extends {
-    [K in keyof T]-?: [Extract<T[K], Promise<any>>] extends [never] ? false : true
-  }[keyof T]
-    ? true
-    : false
   export interface Head {
     push(input: HeadInput, options?: HeadPushOptions): HeadEntry
     render(): HeadRender
@@ -4505,46 +4476,6 @@ declare module "hamur/app" {
     subscribe(callback: (value: T) => void): () => void
     reconnect(): void
   }
-  export type Load<T = unknown> = (ctx: LoadContext) => T | Promise<T>
-  export type LoadContext = SharedLoaderContext
-  export type LoadHead<L extends (ctx: never) => unknown = Load> = (
-    ctx: LoadHeadContext<L> & {
-      data: Awaited<ReturnType<L>>
-    },
-  ) =>
-    | (HeadInput & {
-        seo?: SeoMetaInput
-      })
-    | Promise<
-        HeadInput & {
-          seo?: SeoMetaInput
-        }
-      >
-  type LoadHeadContext<L extends (ctx: never) => unknown> = [NonNullable<Parameters<L>[0]>] extends [never]
-    ? LoadContext
-    : NonNullable<Parameters<L>[0]>
-  type LoadMember<T, P extends string> =
-    T extends Promise<infer V> ? Promise<SerializedValue<V, P, Depths[Fresh]>> : SerializedValue<T, P, Depths[Fresh]>
-  export type Loader<T = unknown> = (ctx: LoaderContext) => T | Promise<T>
-  export interface LoaderContext {
-    params: Record<string, string | string[]>
-    query: Record<string, string | string[]>
-    search: Record<string, unknown>
-    url: URL
-    route: ResolvedRoute
-    event: HamurEvent
-    fetch: $Fetch
-    parent<T = unknown>(): Promise<T>
-    setHeaders(headers: Record<string, string>): void
-    runtimeConfig: ConfigShape<HamurRuntimeConfig>
-    context: RouteContext
-    draft: boolean
-    depends(...keys: string[]): void
-    untrack<T>(fn: () => T): T
-    prime(key: string, value: unknown): void
-    prime(fn: HandlerReference, input: unknown, value: unknown): void
-  }
-  export type LoaderData<N extends string> = N extends keyof HamurLoaders ? SerializedLoad<HamurLoaders[N]> : unknown
   type LogFields = Record<string, unknown>
   type LogLevel = keyof typeof LOG_LEVELS
   interface LogMethod {
@@ -4648,7 +4579,6 @@ declare module "hamur/app" {
     shallow?: boolean
     state?: Record<string, unknown>
     refreshAll?: boolean
-    refresh?: string[]
     keepFocus?: boolean
     relative?: "route"
     mask?: string
@@ -5203,22 +5133,6 @@ declare module "hamur/app" {
                               >
                             }
                       : NotSerializable<Unregistered<P, NameOf<T>>>
-  type SerializedLoad<T> = T extends unknown
-    ? T extends Promise<infer V>
-      ? Promise<Serialized<V>>
-      : T extends readonly unknown[] | Function
-        ? Serialized<T>
-        : unknown extends T
-          ? T
-          : HasDeferred<T> extends true
-            ? {
-                [K in keyof T as K extends symbol ? never : K]: LoadMember<
-                  T[K],
-                  At<"data", Depths[Fresh], `.${Key<K>}`>
-                >
-              }
-            : Serialized<T>
-    : never
   type SerializedValue<T, P extends string, D extends number> = unknown extends T
     ? T
     : T extends unknown
@@ -5248,10 +5162,6 @@ declare module "hamur/app" {
     event: HamurEvent
     next(options?: { context?: Out }): Promise<unknown>
   }) => unknown
-  export interface SharedLoaderContext extends Omit<LoaderContext, "event"> {
-    event: HamurEvent | undefined
-    signal: AbortSignal
-  }
   export interface ShouldRefreshArgs {
     currentUrl: URL
     nextUrl: URL
@@ -5667,7 +5577,6 @@ declare module "hamur/app" {
     },
   ): Promise<NavigationFailure | undefined>
   export function notFound(message?: string): never
-  export function noteDependency(key: string): void
   export function onDevEvent<K extends string>(event: K, handler: (data: DevEventData<K>) => void): () => void
   export function param<const Name extends string>(name: Name): ReadSource<ParamText<Name>>
   export function param<T>(name: string): ReadSource<T>
@@ -5963,7 +5872,7 @@ declare module "hamur/server" {
       | undefined
     neverHydrated(key: string, inside: boolean): void
     dump(): Record<string, AsyncDataSaved>
-    restore(entries: Record<string, AsyncDataSaved>, since?: number): void
+    restore(entries: Record<string, AsyncDataSaved>): void
     prime(entries: Record<string, AsyncDataSaved>): void
     renewPrimed(): void
   }
@@ -9862,7 +9771,6 @@ declare module "hamur/kit" {
       false
     >
     readonly cookieStore: ConfigKey<boolean, boolean, false>
-    readonly prefetchPreloadTags: ConfigKey<boolean, boolean, false>
     readonly manifest: ConfigKey<false | WebAppManifest, false | WebAppManifest, true>
     readonly data: ConfigKey<
       {
@@ -10851,11 +10759,12 @@ declare module "hamur/kit" {
       readonly message: "searchKeys must be an array of string literals"
       readonly cause: "`searchKeys` of a page is not an array of string literals. The build reads it without running the file."
       readonly fix: 'Write `searchKeys` as `["q", "page"]`.'
+      readonly retired: true
     }
     readonly HAMUR_E1026: {
       readonly title: "dynamicParams is not a literal boolean"
-      readonly message: "{name} in {shown} must be the literal true or false"
-      readonly cause: "`meta.dynamicParams` of a page, or `dynamicParams` of a load file, is not the literal `true` or `false`. The build reads it without running the file."
+      readonly message: "meta.dynamicParams in {shown} must be the literal true or false"
+      readonly cause: "`meta.dynamicParams` of a page is not the literal `true` or `false`. The build reads it without running the file."
       readonly fix: "Write the literal."
     }
     readonly HAMUR_E1027: {
@@ -10863,18 +10772,20 @@ declare module "hamur/kit" {
       readonly message: "blocking in {shown} must be the literal false"
       readonly cause: "`blocking` is not the literal `false`. The build reads it without running the file."
       readonly fix: "Write `blocking = false`, or remove it."
+      readonly retired: true
     }
     readonly HAMUR_E1028: {
       readonly title: "A page file exports a name that never runs in it"
       readonly message: "{shown} exports {name}, which never runs and reaches the browser: {advice}"
       readonly cause: "A page file exports a name that never runs there, and its code would reach the browser."
-      readonly fix: "Move the export to the page's `.load.ts` file, as the message names."
+      readonly fix: "Remove the export and write what the message names: the page's data in `export const reads`, `useHead` and `useResponseHeader` in the component, a handler for a form."
     }
     readonly HAMUR_E1029: {
       readonly title: "A load file has a .tsx or .jsx extension"
       readonly message: "a load file ends in .ts, .mts, .js or .mjs"
       readonly cause: "A load file ends in `.tsx` or `.jsx`."
       readonly fix: "Rename it to `.ts`, `.mts`, `.js` or `.mjs`."
+      readonly retired: true
     }
     readonly HAMUR_E1030: {
       readonly title: "A file name looks like a misspelled special file"
@@ -10887,6 +10798,7 @@ declare module "hamur/kit" {
       readonly message: "{file} exports load, which nothing reads: load goes in a <page>.load.ts file beside its page"
       readonly cause: "A page file exports `load`, which nothing reads."
       readonly fix: "Move `load` to `<page>.load.ts` beside the page."
+      readonly retired: true
     }
     readonly HAMUR_E1032: {
       readonly title: "A file under app/pages exports a list of paths the build does not read there"
@@ -10915,7 +10827,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E1036: {
       readonly title: "A folder config has a wrong extension"
       readonly message: "a folder config ends in {list} or {last}"
-      readonly cause: "A folder config file has an extension other than the load extensions."
+      readonly cause: "A folder config file has an extension that no folder config takes."
       readonly fix: "Rename it to one of the extensions the message lists."
     }
     readonly HAMUR_E1037: {
@@ -10986,8 +10898,8 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E1048: {
       readonly title: "entries of a path that has nothing to list"
-      readonly message: "{file} exports entries, but {path} has no params and {lacks}"
-      readonly cause: "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list. For the `entries` of a load file, the file declares no `searchKeys`."
+      readonly message: "{file} exports entries, but {path} has no params and none of its reads takes a searchParam"
+      readonly cause: "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list."
       readonly fix: "Remove `entries`, add a param to the page's path, or give a read a `searchParam()` and list query values in `entries`."
     }
     readonly HAMUR_E1049: {
@@ -11078,7 +10990,7 @@ declare module "hamur/kit" {
       readonly title: "A server-only page exports more than its component, meta, reads and entries"
       readonly message: "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta, reads and entries"
       readonly cause: "A server-only page exports names other than its component, `meta`, `reads` and `entries`."
-      readonly fix: "Remove the extra exports, or move them to the page's load file."
+      readonly fix: "Remove the extra exports, or move them to a file of `app/lib/`."
     }
     readonly HAMUR_E1064: {
       readonly title: "A server-only page's meta is not a literal"
@@ -11100,9 +11012,9 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E1067: {
       readonly title: "A page has a .server file"
-      readonly message: "app/ holds no server code; put it in a handler and call it from {load}"
+      readonly message: "app/ holds no server code; put it in a handler in server/ and name it in the {owner}'s reads"
       readonly cause: "A page has a `.server` file beside it, the name of an old layout. The `app/` folder holds no server code."
-      readonly fix: "Put the server code in a handler and call it from the page's `.load.ts` file."
+      readonly fix: "Put the server code in a handler in `server/` and name it in the page's `reads`."
     }
     readonly HAMUR_E1068: {
       readonly title: "A page has a .client file"
@@ -11111,33 +11023,36 @@ declare module "hamur/kit" {
       readonly fix: "Read browser-only data with `useAsyncData(key, handler, { server: false })`."
     }
     readonly HAMUR_E1069: {
-      readonly title: "A page module file has an old name"
-      readonly message: "rename it {load}"
-      readonly cause: "A page module file has a name Hamur used before."
-      readonly fix: "Rename it as the message says."
+      readonly title: "A page has a .shared file"
+      readonly message: "a page has no .shared file; put the code in a file of app/lib/ and import it"
+      readonly cause: "A page has a `.shared` file beside it, a name that means nothing now."
+      readonly fix: "Move the code to a file of `app/lib/` and import it."
     }
     readonly HAMUR_E1070: {
       readonly title: "A page has two load files"
       readonly message: "Two load files for page {base}: {found}"
       readonly cause: "A page has two load files, with different extensions."
       readonly fix: "Keep one."
+      readonly retired: true
     }
     readonly HAMUR_E1071: {
       readonly title: "A load file has no page"
       readonly message: "Load file {shown} has no page with the same base name"
       readonly cause: "A `.load.ts` file has no page with the same base name."
       readonly fix: "Rename it to match its page, or add the page."
+      readonly retired: true
     }
     readonly HAMUR_E1072: {
       readonly title: "A load file exports generateStaticParams"
       readonly message: "{shown} exports generateStaticParams; Hamur reads entries"
       readonly cause: "A load file exports `generateStaticParams`, a name from other frameworks."
       readonly fix: "Export `entries` instead."
+      readonly retired: true
     }
     readonly HAMUR_E1073: {
       readonly title: "dynamicParams is set without entries"
-      readonly message: "{shown} {sets}, but has no entries to list its params"
-      readonly cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file."
+      readonly message: "{shown} sets meta.dynamicParams: false, but has no entries to list its params"
+      readonly cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`."
       readonly fix: "Export `entries` from the same file, or remove `dynamicParams`. A `.md` page has no exports: rename it to `.mdx`, or show its text from a page file of your UI library, and export `entries` there."
     }
     readonly HAMUR_E1074: {
@@ -11145,18 +11060,21 @@ declare module "hamur/kit" {
       readonly message: "{shown} exports headers and blocking = false; the answer's headers are sent before such a load's data exists"
       readonly cause: "A load file exports `headers` and sets `blocking = false`. The answer's headers are sent before such a load's data exists."
       readonly fix: "Remove one of them."
+      readonly retired: true
     }
     readonly HAMUR_E1075: {
       readonly title: "A load file exports no load, head or entries"
       readonly message: "{shown} exports no load, head or entries"
       readonly cause: "A load file exports none of `load`, `head` or `entries`."
       readonly fix: "Export one of them, or delete the file."
+      readonly retired: true
     }
     readonly HAMUR_E1076: {
       readonly title: "A load file exports a form action"
       readonly message: "{file} exports {action}; a form calls a handler: Form action={{fn}}"
       readonly cause: "A load file exports a form action. A form calls a handler."
       readonly fix: "Write a handler and pass it to `<Form action={fn}>`."
+      readonly retired: true
     }
     readonly HAMUR_E1077: {
       readonly title: "A tool's exposedTo entry is not an origin"
@@ -11222,18 +11140,21 @@ declare module "hamur/kit" {
       readonly message: "Load file {file} has no layout with the same base name"
       readonly cause: "A layout's load file has no layout with the same base name."
       readonly fix: "Rename the file or add the layout."
+      readonly retired: true
     }
     readonly HAMUR_E1088: {
       readonly title: "A layout has two load files"
       readonly message: "Two loaders for layout {layout}: {first} and {second}"
       readonly cause: "A layout has two load files, with different extensions."
       readonly fix: "Keep one."
+      readonly retired: true
     }
     readonly HAMUR_E1089: {
       readonly title: "A layout load file exports no load or head"
       readonly message: "{file} exports no load or head"
       readonly cause: "A layout's load file exports neither `load` nor `head`."
       readonly fix: "Export one, or delete the file."
+      readonly retired: true
     }
     readonly HAMUR_E1090: {
       readonly title: "A task file does not default-export defineTask"
@@ -12150,6 +12071,7 @@ declare module "hamur/kit" {
       readonly message: 'Unknown export "{name}" in {file}{hint}'
       readonly cause: "An `x.load.ts` exports a value that is not `load`, `head`, `headers`, `entries`, `dynamicParams`, `blocking`, `searchKeys` or `serialization`, so Hamur ignores it. Often a misspelling. A type-only export is not checked."
       readonly fix: "Rename the export to the name the message suggests, or remove it."
+      readonly retired: true
     }
     readonly HAMUR_W1243: {
       readonly title: "The mode makes every page noindex"
@@ -12759,7 +12681,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E1344: {
       readonly title: "A render helper is called with something it cannot render"
       readonly message: "hamur/test: {subject} {problem}"
-      readonly cause: "A render helper got a `params` key the route does not have, `data` for a page with no loader or a name none of its reads has, a value that is no component, or runs under the client target."
+      readonly cause: "A render helper got a `params` key the route does not have, `data` for a page with no reads or a name none of its reads has, a value that is no component, or runs under the client target."
       readonly fix: "Pass the arguments the message names."
     }
     readonly HAMUR_E1345: {
@@ -12860,8 +12782,8 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E1361: {
       readonly title: "A query key entries may list is also a param of the page"
-      readonly message: "{file}: {clash}, and an entry cannot tell them apart; rename the query key"
-      readonly cause: "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either. For the `entries` of a load file, it is a key of `searchKeys`."
+      readonly message: '{file}: reads take param("{name}") and searchParam("{name}"), and an entry cannot tell them apart; rename the query key'
+      readonly cause: "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either."
       readonly fix: "Rename the query key or the param."
     }
     readonly HAMUR_E1362: {
@@ -13109,6 +13031,7 @@ declare module "hamur/kit" {
       readonly message: 'entries of {route} returned "{name}", which {path} does not have'
       readonly cause: "An entry of `entries` holds a key that is not a param of the page's path."
       readonly fix: "Remove the key from the entry."
+      readonly retired: true
     }
     readonly HAMUR_E1403: {
       readonly title: "A prerender entry holds a param of the wrong type"
@@ -13124,8 +13047,8 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E1405: {
       readonly title: "A prerender entry holds a key that is neither a param nor a search key"
-      readonly message: 'entries of {route} returned "{name}", which is neither a param of {path} nor {known}'
-      readonly cause: "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names, or, for the `entries` of a load file, that `searchKeys` does not name."
+      readonly message: 'entries of {route} returned "{name}", which is neither a param of {path} nor a searchParam of its reads ({keys})'
+      readonly cause: "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names."
       readonly fix: "Remove the key from the entry, or give a read `searchParam()` with that name."
     }
     readonly HAMUR_E1406: {
@@ -13136,9 +13059,9 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E1407: {
       readonly title: "A prerender entry lists a query whose file the browser would not look for"
-      readonly message: 'entries of {file} lists the query "{name}", but {why}'
-      readonly cause: "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one. Or a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads."
-      readonly fix: "Give a read `searchParam()` with that name, or remove the key from the entry. A load file exports `searchKeys`; `export const searchKeys = []` when it reads none."
+      readonly message: 'entries of {file} lists the query "{name}", but no read of the page or its layout takes searchParam("{name}"), so the browser would never look for that file'
+      readonly cause: "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one."
+      readonly fix: "Give a read `searchParam()` with that name, or remove the key from the entry."
     }
     readonly HAMUR_E1408: {
       readonly title: "A prerender path holds the segment _search"
@@ -13730,8 +13653,14 @@ declare module "hamur/kit" {
     readonly HAMUR_E1506: {
       readonly title: "The build cannot use the entries of a page"
       readonly message: "{file}: entries {found}. {fix}"
-      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there."
+      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths."
       readonly fix: "Write the list as a literal, or make it a handler of its own in `server/`, export that from the door and write `export const entries = listPostParams`."
+    }
+    readonly HAMUR_E1507: {
+      readonly title: "A page or a layout has a load file"
+      readonly message: "load files are gone; the {owner} names its data in export const reads. {next}"
+      readonly cause: "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file."
+      readonly fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand."
     }
   } & {
     readonly HAMUR_W3001: {
@@ -13968,6 +13897,7 @@ declare module "hamur/kit" {
       readonly message: 'serialization of route "{name}" must be "always", "never" or "auto", got {value}'
       readonly cause: "A page module exports `serialization` with a value other than `always`, `never` or `auto`."
       readonly fix: "Export one of the three modes, or remove the export."
+      readonly retired: true
     }
     readonly HAMUR_E3040: {
       readonly title: "A navigation names a route that does not exist"
@@ -16115,24 +16045,25 @@ declare module "hamur/kit" {
       readonly title: "Several loaders prime one key"
       readonly cause: "In dev, two loaders primed one `useAsyncData` key. The message names the key."
       readonly fix: "Prime a key in one loader."
+      readonly retired: true
     }
     readonly HAMUR_W2011: {
       readonly title: "The payload holds a private runtime config value"
-      readonly message: "the payload of {path} holds the value of {key}: load returns what the browser may see"
+      readonly message: "the payload of {path} holds the value of {key}: a read returns what the browser may see"
       readonly cause: "In dev, the payload of a page holds the value of a private `runtimeConfig` key. The browser can see it."
-      readonly fix: "Do not return the value from `load`. Keep secrets in the private part of `runtimeConfig`."
+      readonly fix: "Do not return the value from a read. Keep secrets in the private part of `runtimeConfig`."
     }
     readonly HAMUR_W2012: {
       readonly title: "A signed cookie is read after the response started streaming"
       readonly message: "useCookie({name}, {{ signed: true }}) was read after the response started streaming on {path}; its value is not in the payload, so the client reads it as absent"
       readonly cause: "`useCookie(name, { signed: true })` was read after the response started to stream. Its value is not in the payload, so the client reads it as absent."
-      readonly fix: "Read the cookie before the first chunk, in the loader or a plugin."
+      readonly fix: "Read the cookie before the first chunk, in a component that renders before it or in a plugin."
     }
     readonly HAMUR_W2013: {
       readonly title: "A status or header is set after the response headers are final"
       readonly message: "{message} on {path}; ignored"
       readonly cause: "In dev, a component set the response status or a response header after the document's headers were final. It is ignored."
-      readonly fix: "Set the status or header in the loader or in middleware."
+      readonly fix: "Set the status or header in a component that renders before the first chunk, in a read's handler or in middleware."
     }
     readonly HAMUR_W2014: {
       readonly title: "A parallel route slot has no page for the path and no default"
@@ -16160,7 +16091,7 @@ declare module "hamur/kit" {
       readonly title: "useAsyncData redirects after the response started streaming"
       readonly message: "redirect({to}) from useAsyncData after the response started streaming on {path}; the browser follows it after hydration"
       readonly cause: "A `useAsyncData` handler redirected after the response had started streaming. The browser follows the redirect after hydration."
-      readonly fix: "Redirect before the response starts, in `load` or in middleware."
+      readonly fix: "Redirect before the response starts, in a read or in middleware."
     }
     readonly HAMUR_W2019: {
       readonly title: "Island pages do not hydrate under hamur dev"
@@ -16174,6 +16105,7 @@ declare module "hamur/kit" {
       readonly message: "load of {file} has blocking = false and cannot redirect or set the status"
       readonly cause: "A load with `blocking = false` redirected or set the status. The response was already sent."
       readonly fix: "Use a blocking load for a redirect or a status."
+      readonly retired: true
     }
     readonly HAMUR_W2021: {
       readonly title: "A static page reads the request"
@@ -16685,11 +16617,12 @@ declare module "hamur/kit" {
       readonly message: "headers() of {file} returned set-cookie; set a cookie with setCookie in the handler"
       readonly cause: "The `headers` export of a page, layout or error page returned a `set-cookie` header."
       readonly fix: "Remove `set-cookie` from `headers`; set the cookie with `setCookie` in a handler or a load."
+      readonly retired: true
     }
     readonly HAMUR_E2108: {
       readonly title: "A static page reads the request and the prerender fails"
       readonly message: "{file} reads {what}; a static page cannot read the request{at}"
-      readonly cause: "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load or its reads, where no visitor's request exists."
+      readonly cause: "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its reads, where no visitor's request exists."
       readonly fix: "Move the read to a page that is rendered per request, or remove `ensureStatic` from the route rule."
     }
     readonly HAMUR_E2109: {
@@ -19068,7 +19001,6 @@ declare module "hamur/kit" {
       parent?: string
       layout?: string
       middleware: string[]
-      loader?: string
       reads?: PageRead[]
       rules: RouteRule
       copies?: Array<{
@@ -19900,10 +19832,6 @@ declare module "hamur/kit" {
   interface Layout {
     name: string
     file: string
-    loader?: string
-    sharedLoader?: boolean
-    searchKeys?: string[]
-    blocking?: false
     reads?: Record<string, ReadRecord>
   }
   type LikePart =
@@ -20046,13 +19974,6 @@ declare module "hamur/kit" {
       js: string[]
       css: string[]
     }
-    loaders?: Record<
-      string,
-      {
-        js: string[]
-        css: string[]
-      }
-    >
     root?: {
       js: string[]
       css: string[]
@@ -20103,9 +20024,6 @@ declare module "hamur/kit" {
     path: string
     file?: string
     component: string
-    hasLoader?: true
-    sharedLoader?: string
-    searchKeys?: readonly string[]
     fixedParams?: true | "document"
     error?: string
     template?: string
@@ -20920,14 +20838,9 @@ declare module "hamur/kit" {
     name: string
     path: string
     file: string
-    loader?: string
-    hasLoader?: boolean
-    searchKeys?: string[]
-    sharedLoader?: boolean
     entries?: true
     fixedParams?: true
     refusalNeeds?: string[]
-    blocking?: false
     error?: string
     template?: string
     folderConfig?: string[]
@@ -21381,9 +21294,8 @@ declare module "hamur/kit" {
     | {
         kind: "deferred"
         id: number
-        route: string
-        key?: string
-        read?: true
+        level: string
+        read: string
       }
     | {
         kind: "server-island"
@@ -22418,7 +22330,6 @@ declare module "hamur/adapter" {
       false
     >
     readonly cookieStore: ConfigKey<boolean, boolean, false>
-    readonly prefetchPreloadTags: ConfigKey<boolean, boolean, false>
     readonly manifest: ConfigKey<false | WebAppManifest, false | WebAppManifest, true>
     readonly data: ConfigKey<
       {
@@ -22911,7 +22822,7 @@ declare module "hamur/adapter" {
       | undefined
     neverHydrated(key: string, inside: boolean): void
     dump(): Record<string, AsyncDataSaved>
-    restore(entries: Record<string, AsyncDataSaved>, since?: number): void
+    restore(entries: Record<string, AsyncDataSaved>): void
     prime(entries: Record<string, AsyncDataSaved>): void
     renewPrimed(): void
   }
@@ -23846,11 +23757,12 @@ declare module "hamur/adapter" {
       readonly message: "searchKeys must be an array of string literals"
       readonly cause: "`searchKeys` of a page is not an array of string literals. The build reads it without running the file."
       readonly fix: 'Write `searchKeys` as `["q", "page"]`.'
+      readonly retired: true
     }
     readonly HAMUR_E1026: {
       readonly title: "dynamicParams is not a literal boolean"
-      readonly message: "{name} in {shown} must be the literal true or false"
-      readonly cause: "`meta.dynamicParams` of a page, or `dynamicParams` of a load file, is not the literal `true` or `false`. The build reads it without running the file."
+      readonly message: "meta.dynamicParams in {shown} must be the literal true or false"
+      readonly cause: "`meta.dynamicParams` of a page is not the literal `true` or `false`. The build reads it without running the file."
       readonly fix: "Write the literal."
     }
     readonly HAMUR_E1027: {
@@ -23858,18 +23770,20 @@ declare module "hamur/adapter" {
       readonly message: "blocking in {shown} must be the literal false"
       readonly cause: "`blocking` is not the literal `false`. The build reads it without running the file."
       readonly fix: "Write `blocking = false`, or remove it."
+      readonly retired: true
     }
     readonly HAMUR_E1028: {
       readonly title: "A page file exports a name that never runs in it"
       readonly message: "{shown} exports {name}, which never runs and reaches the browser: {advice}"
       readonly cause: "A page file exports a name that never runs there, and its code would reach the browser."
-      readonly fix: "Move the export to the page's `.load.ts` file, as the message names."
+      readonly fix: "Remove the export and write what the message names: the page's data in `export const reads`, `useHead` and `useResponseHeader` in the component, a handler for a form."
     }
     readonly HAMUR_E1029: {
       readonly title: "A load file has a .tsx or .jsx extension"
       readonly message: "a load file ends in .ts, .mts, .js or .mjs"
       readonly cause: "A load file ends in `.tsx` or `.jsx`."
       readonly fix: "Rename it to `.ts`, `.mts`, `.js` or `.mjs`."
+      readonly retired: true
     }
     readonly HAMUR_E1030: {
       readonly title: "A file name looks like a misspelled special file"
@@ -23882,6 +23796,7 @@ declare module "hamur/adapter" {
       readonly message: "{file} exports load, which nothing reads: load goes in a <page>.load.ts file beside its page"
       readonly cause: "A page file exports `load`, which nothing reads."
       readonly fix: "Move `load` to `<page>.load.ts` beside the page."
+      readonly retired: true
     }
     readonly HAMUR_E1032: {
       readonly title: "A file under app/pages exports a list of paths the build does not read there"
@@ -23910,7 +23825,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1036: {
       readonly title: "A folder config has a wrong extension"
       readonly message: "a folder config ends in {list} or {last}"
-      readonly cause: "A folder config file has an extension other than the load extensions."
+      readonly cause: "A folder config file has an extension that no folder config takes."
       readonly fix: "Rename it to one of the extensions the message lists."
     }
     readonly HAMUR_E1037: {
@@ -23981,8 +23896,8 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E1048: {
       readonly title: "entries of a path that has nothing to list"
-      readonly message: "{file} exports entries, but {path} has no params and {lacks}"
-      readonly cause: "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list. For the `entries` of a load file, the file declares no `searchKeys`."
+      readonly message: "{file} exports entries, but {path} has no params and none of its reads takes a searchParam"
+      readonly cause: "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list."
       readonly fix: "Remove `entries`, add a param to the page's path, or give a read a `searchParam()` and list query values in `entries`."
     }
     readonly HAMUR_E1049: {
@@ -24073,7 +23988,7 @@ declare module "hamur/adapter" {
       readonly title: "A server-only page exports more than its component, meta, reads and entries"
       readonly message: "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta, reads and entries"
       readonly cause: "A server-only page exports names other than its component, `meta`, `reads` and `entries`."
-      readonly fix: "Remove the extra exports, or move them to the page's load file."
+      readonly fix: "Remove the extra exports, or move them to a file of `app/lib/`."
     }
     readonly HAMUR_E1064: {
       readonly title: "A server-only page's meta is not a literal"
@@ -24095,9 +24010,9 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E1067: {
       readonly title: "A page has a .server file"
-      readonly message: "app/ holds no server code; put it in a handler and call it from {load}"
+      readonly message: "app/ holds no server code; put it in a handler in server/ and name it in the {owner}'s reads"
       readonly cause: "A page has a `.server` file beside it, the name of an old layout. The `app/` folder holds no server code."
-      readonly fix: "Put the server code in a handler and call it from the page's `.load.ts` file."
+      readonly fix: "Put the server code in a handler in `server/` and name it in the page's `reads`."
     }
     readonly HAMUR_E1068: {
       readonly title: "A page has a .client file"
@@ -24106,33 +24021,36 @@ declare module "hamur/adapter" {
       readonly fix: "Read browser-only data with `useAsyncData(key, handler, { server: false })`."
     }
     readonly HAMUR_E1069: {
-      readonly title: "A page module file has an old name"
-      readonly message: "rename it {load}"
-      readonly cause: "A page module file has a name Hamur used before."
-      readonly fix: "Rename it as the message says."
+      readonly title: "A page has a .shared file"
+      readonly message: "a page has no .shared file; put the code in a file of app/lib/ and import it"
+      readonly cause: "A page has a `.shared` file beside it, a name that means nothing now."
+      readonly fix: "Move the code to a file of `app/lib/` and import it."
     }
     readonly HAMUR_E1070: {
       readonly title: "A page has two load files"
       readonly message: "Two load files for page {base}: {found}"
       readonly cause: "A page has two load files, with different extensions."
       readonly fix: "Keep one."
+      readonly retired: true
     }
     readonly HAMUR_E1071: {
       readonly title: "A load file has no page"
       readonly message: "Load file {shown} has no page with the same base name"
       readonly cause: "A `.load.ts` file has no page with the same base name."
       readonly fix: "Rename it to match its page, or add the page."
+      readonly retired: true
     }
     readonly HAMUR_E1072: {
       readonly title: "A load file exports generateStaticParams"
       readonly message: "{shown} exports generateStaticParams; Hamur reads entries"
       readonly cause: "A load file exports `generateStaticParams`, a name from other frameworks."
       readonly fix: "Export `entries` instead."
+      readonly retired: true
     }
     readonly HAMUR_E1073: {
       readonly title: "dynamicParams is set without entries"
-      readonly message: "{shown} {sets}, but has no entries to list its params"
-      readonly cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file."
+      readonly message: "{shown} sets meta.dynamicParams: false, but has no entries to list its params"
+      readonly cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`."
       readonly fix: "Export `entries` from the same file, or remove `dynamicParams`. A `.md` page has no exports: rename it to `.mdx`, or show its text from a page file of your UI library, and export `entries` there."
     }
     readonly HAMUR_E1074: {
@@ -24140,18 +24058,21 @@ declare module "hamur/adapter" {
       readonly message: "{shown} exports headers and blocking = false; the answer's headers are sent before such a load's data exists"
       readonly cause: "A load file exports `headers` and sets `blocking = false`. The answer's headers are sent before such a load's data exists."
       readonly fix: "Remove one of them."
+      readonly retired: true
     }
     readonly HAMUR_E1075: {
       readonly title: "A load file exports no load, head or entries"
       readonly message: "{shown} exports no load, head or entries"
       readonly cause: "A load file exports none of `load`, `head` or `entries`."
       readonly fix: "Export one of them, or delete the file."
+      readonly retired: true
     }
     readonly HAMUR_E1076: {
       readonly title: "A load file exports a form action"
       readonly message: "{file} exports {action}; a form calls a handler: Form action={{fn}}"
       readonly cause: "A load file exports a form action. A form calls a handler."
       readonly fix: "Write a handler and pass it to `<Form action={fn}>`."
+      readonly retired: true
     }
     readonly HAMUR_E1077: {
       readonly title: "A tool's exposedTo entry is not an origin"
@@ -24217,18 +24138,21 @@ declare module "hamur/adapter" {
       readonly message: "Load file {file} has no layout with the same base name"
       readonly cause: "A layout's load file has no layout with the same base name."
       readonly fix: "Rename the file or add the layout."
+      readonly retired: true
     }
     readonly HAMUR_E1088: {
       readonly title: "A layout has two load files"
       readonly message: "Two loaders for layout {layout}: {first} and {second}"
       readonly cause: "A layout has two load files, with different extensions."
       readonly fix: "Keep one."
+      readonly retired: true
     }
     readonly HAMUR_E1089: {
       readonly title: "A layout load file exports no load or head"
       readonly message: "{file} exports no load or head"
       readonly cause: "A layout's load file exports neither `load` nor `head`."
       readonly fix: "Export one, or delete the file."
+      readonly retired: true
     }
     readonly HAMUR_E1090: {
       readonly title: "A task file does not default-export defineTask"
@@ -25145,6 +25069,7 @@ declare module "hamur/adapter" {
       readonly message: 'Unknown export "{name}" in {file}{hint}'
       readonly cause: "An `x.load.ts` exports a value that is not `load`, `head`, `headers`, `entries`, `dynamicParams`, `blocking`, `searchKeys` or `serialization`, so Hamur ignores it. Often a misspelling. A type-only export is not checked."
       readonly fix: "Rename the export to the name the message suggests, or remove it."
+      readonly retired: true
     }
     readonly HAMUR_W1243: {
       readonly title: "The mode makes every page noindex"
@@ -25754,7 +25679,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1344: {
       readonly title: "A render helper is called with something it cannot render"
       readonly message: "hamur/test: {subject} {problem}"
-      readonly cause: "A render helper got a `params` key the route does not have, `data` for a page with no loader or a name none of its reads has, a value that is no component, or runs under the client target."
+      readonly cause: "A render helper got a `params` key the route does not have, `data` for a page with no reads or a name none of its reads has, a value that is no component, or runs under the client target."
       readonly fix: "Pass the arguments the message names."
     }
     readonly HAMUR_E1345: {
@@ -25855,8 +25780,8 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E1361: {
       readonly title: "A query key entries may list is also a param of the page"
-      readonly message: "{file}: {clash}, and an entry cannot tell them apart; rename the query key"
-      readonly cause: "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either. For the `entries` of a load file, it is a key of `searchKeys`."
+      readonly message: '{file}: reads take param("{name}") and searchParam("{name}"), and an entry cannot tell them apart; rename the query key'
+      readonly cause: "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either."
       readonly fix: "Rename the query key or the param."
     }
     readonly HAMUR_E1362: {
@@ -26104,6 +26029,7 @@ declare module "hamur/adapter" {
       readonly message: 'entries of {route} returned "{name}", which {path} does not have'
       readonly cause: "An entry of `entries` holds a key that is not a param of the page's path."
       readonly fix: "Remove the key from the entry."
+      readonly retired: true
     }
     readonly HAMUR_E1403: {
       readonly title: "A prerender entry holds a param of the wrong type"
@@ -26119,8 +26045,8 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E1405: {
       readonly title: "A prerender entry holds a key that is neither a param nor a search key"
-      readonly message: 'entries of {route} returned "{name}", which is neither a param of {path} nor {known}'
-      readonly cause: "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names, or, for the `entries` of a load file, that `searchKeys` does not name."
+      readonly message: 'entries of {route} returned "{name}", which is neither a param of {path} nor a searchParam of its reads ({keys})'
+      readonly cause: "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names."
       readonly fix: "Remove the key from the entry, or give a read `searchParam()` with that name."
     }
     readonly HAMUR_E1406: {
@@ -26131,9 +26057,9 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E1407: {
       readonly title: "A prerender entry lists a query whose file the browser would not look for"
-      readonly message: 'entries of {file} lists the query "{name}", but {why}'
-      readonly cause: "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one. Or a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads."
-      readonly fix: "Give a read `searchParam()` with that name, or remove the key from the entry. A load file exports `searchKeys`; `export const searchKeys = []` when it reads none."
+      readonly message: 'entries of {file} lists the query "{name}", but no read of the page or its layout takes searchParam("{name}"), so the browser would never look for that file'
+      readonly cause: "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one."
+      readonly fix: "Give a read `searchParam()` with that name, or remove the key from the entry."
     }
     readonly HAMUR_E1408: {
       readonly title: "A prerender path holds the segment _search"
@@ -26725,8 +26651,14 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1506: {
       readonly title: "The build cannot use the entries of a page"
       readonly message: "{file}: entries {found}. {fix}"
-      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there."
+      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths."
       readonly fix: "Write the list as a literal, or make it a handler of its own in `server/`, export that from the door and write `export const entries = listPostParams`."
+    }
+    readonly HAMUR_E1507: {
+      readonly title: "A page or a layout has a load file"
+      readonly message: "load files are gone; the {owner} names its data in export const reads. {next}"
+      readonly cause: "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file."
+      readonly fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand."
     }
   } & {
     readonly HAMUR_W3001: {
@@ -26963,6 +26895,7 @@ declare module "hamur/adapter" {
       readonly message: 'serialization of route "{name}" must be "always", "never" or "auto", got {value}'
       readonly cause: "A page module exports `serialization` with a value other than `always`, `never` or `auto`."
       readonly fix: "Export one of the three modes, or remove the export."
+      readonly retired: true
     }
     readonly HAMUR_E3040: {
       readonly title: "A navigation names a route that does not exist"
@@ -29110,24 +29043,25 @@ declare module "hamur/adapter" {
       readonly title: "Several loaders prime one key"
       readonly cause: "In dev, two loaders primed one `useAsyncData` key. The message names the key."
       readonly fix: "Prime a key in one loader."
+      readonly retired: true
     }
     readonly HAMUR_W2011: {
       readonly title: "The payload holds a private runtime config value"
-      readonly message: "the payload of {path} holds the value of {key}: load returns what the browser may see"
+      readonly message: "the payload of {path} holds the value of {key}: a read returns what the browser may see"
       readonly cause: "In dev, the payload of a page holds the value of a private `runtimeConfig` key. The browser can see it."
-      readonly fix: "Do not return the value from `load`. Keep secrets in the private part of `runtimeConfig`."
+      readonly fix: "Do not return the value from a read. Keep secrets in the private part of `runtimeConfig`."
     }
     readonly HAMUR_W2012: {
       readonly title: "A signed cookie is read after the response started streaming"
       readonly message: "useCookie({name}, {{ signed: true }}) was read after the response started streaming on {path}; its value is not in the payload, so the client reads it as absent"
       readonly cause: "`useCookie(name, { signed: true })` was read after the response started to stream. Its value is not in the payload, so the client reads it as absent."
-      readonly fix: "Read the cookie before the first chunk, in the loader or a plugin."
+      readonly fix: "Read the cookie before the first chunk, in a component that renders before it or in a plugin."
     }
     readonly HAMUR_W2013: {
       readonly title: "A status or header is set after the response headers are final"
       readonly message: "{message} on {path}; ignored"
       readonly cause: "In dev, a component set the response status or a response header after the document's headers were final. It is ignored."
-      readonly fix: "Set the status or header in the loader or in middleware."
+      readonly fix: "Set the status or header in a component that renders before the first chunk, in a read's handler or in middleware."
     }
     readonly HAMUR_W2014: {
       readonly title: "A parallel route slot has no page for the path and no default"
@@ -29155,7 +29089,7 @@ declare module "hamur/adapter" {
       readonly title: "useAsyncData redirects after the response started streaming"
       readonly message: "redirect({to}) from useAsyncData after the response started streaming on {path}; the browser follows it after hydration"
       readonly cause: "A `useAsyncData` handler redirected after the response had started streaming. The browser follows the redirect after hydration."
-      readonly fix: "Redirect before the response starts, in `load` or in middleware."
+      readonly fix: "Redirect before the response starts, in a read or in middleware."
     }
     readonly HAMUR_W2019: {
       readonly title: "Island pages do not hydrate under hamur dev"
@@ -29169,6 +29103,7 @@ declare module "hamur/adapter" {
       readonly message: "load of {file} has blocking = false and cannot redirect or set the status"
       readonly cause: "A load with `blocking = false` redirected or set the status. The response was already sent."
       readonly fix: "Use a blocking load for a redirect or a status."
+      readonly retired: true
     }
     readonly HAMUR_W2021: {
       readonly title: "A static page reads the request"
@@ -29680,11 +29615,12 @@ declare module "hamur/adapter" {
       readonly message: "headers() of {file} returned set-cookie; set a cookie with setCookie in the handler"
       readonly cause: "The `headers` export of a page, layout or error page returned a `set-cookie` header."
       readonly fix: "Remove `set-cookie` from `headers`; set the cookie with `setCookie` in a handler or a load."
+      readonly retired: true
     }
     readonly HAMUR_E2108: {
       readonly title: "A static page reads the request and the prerender fails"
       readonly message: "{file} reads {what}; a static page cannot read the request{at}"
-      readonly cause: "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load or its reads, where no visitor's request exists."
+      readonly cause: "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its reads, where no visitor's request exists."
       readonly fix: "Move the read to a page that is rendered per request, or remove `ensureStatic` from the route rule."
     }
     readonly HAMUR_E2109: {
@@ -32632,7 +32568,6 @@ declare module "hamur/adapter" {
   interface HamurLayouts {}
   interface HamurLinkProps {}
   interface HamurLinkProtocols {}
-  interface HamurLoaders {}
   interface HamurModule<T extends Record<string, any> = Record<string, any>, In = T> extends ModuleDefinition<T, In> {
     (options?: Partial<In>): ModuleUse<Partial<In>>
   }
@@ -32678,11 +32613,6 @@ declare module "hamur/adapter" {
   export type HandlerReference = ((...args: any[]) => unknown) & {
     readonly id: string
   }
-  type HasDeferred<T> = true extends {
-    [K in keyof T]-?: [Extract<T[K], Promise<any>>] extends [never] ? false : true
-  }[keyof T]
-    ? true
-    : false
   interface Head {
     push(input: HeadInput, options?: HeadPushOptions): HeadEntry
     render(): HeadRender
@@ -33079,10 +33009,6 @@ declare module "hamur/adapter" {
   interface Layout {
     name: string
     file: string
-    loader?: string
-    sharedLoader?: boolean
-    searchKeys?: string[]
-    blocking?: false
     reads?: Record<string, ReadRecord>
   }
   type LayoutName = NameOf<HamurLayouts>
@@ -33205,9 +33131,6 @@ declare module "hamur/adapter" {
     queue: boolean
   }
   type Literal<T extends string> = string extends T ? false : [T] extends [UnionToIntersection<T>] ? true : false
-  type LoadMember<T, P extends string> =
-    T extends Promise<infer V> ? Promise<SerializedValue<V, P, Depths[Fresh]>> : SerializedValue<T, P, Depths[Fresh]>
-  type LoaderData<N extends string> = N extends keyof HamurLoaders ? SerializedLoad<HamurLoaders[N]> : unknown
   export type LoadingIndicatorActions = Pick<LoadingIndicatorStore, "start" | "finish" | "set" | "clear">
   export interface LoadingIndicatorFinish {
     force?: boolean
@@ -33354,13 +33277,6 @@ declare module "hamur/adapter" {
       js: string[]
       css: string[]
     }
-    loaders?: Record<
-      string,
-      {
-        js: string[]
-        css: string[]
-      }
-    >
     root?: {
       js: string[]
       css: string[]
@@ -33411,9 +33327,6 @@ declare module "hamur/adapter" {
     path: string
     file?: string
     component: string
-    hasLoader?: true
-    sharedLoader?: string
-    searchKeys?: readonly string[]
     fixedParams?: true | "document"
     error?: string
     template?: string
@@ -33735,7 +33648,6 @@ declare module "hamur/adapter" {
     shallow?: boolean
     state?: Record<string, unknown>
     refreshAll?: boolean
-    refresh?: string[]
     keepFocus?: boolean
     relative?: "route"
     mask?: string
@@ -34103,7 +34015,6 @@ declare module "hamur/adapter" {
   export type PrefetchResult =
     | {
         type: "loaded"
-        data: Record<string, unknown>
       }
     | {
         type: "redirect"
@@ -34558,8 +34469,6 @@ declare module "hamur/adapter" {
     readonly name: string
     readonly [routeContextValue]?: (value: T) => T
   }
-  export type RouteDataName = [keyof HamurLoaders] extends [never] ? string : keyof HamurLoaders & string
-  export type RouteDataOf<N extends string> = N extends keyof HamurLoaders ? LoaderData<N> | undefined : unknown
   export type RouteError = [keyof HamurErrors] extends [never]
     ? ErrorPageProps
     : | {
@@ -34592,7 +34501,6 @@ declare module "hamur/adapter" {
     name: string
     path: string
   }
-  export type RouteLoaderData<T> = T extends keyof HamurLoaders ? LoaderData<T> : T
   type RouteLocation = NamedLocation | PathLocation | QueryLocation
   export interface RouteMatch {
     name: string
@@ -34613,14 +34521,9 @@ declare module "hamur/adapter" {
     name: string
     path: string
     file: string
-    loader?: string
-    hasLoader?: boolean
-    searchKeys?: string[]
-    sharedLoader?: boolean
     entries?: true
     fixedParams?: true
     refusalNeeds?: string[]
-    blocking?: false
     error?: string
     template?: string
     folderConfig?: string[]
@@ -35220,22 +35123,6 @@ declare module "hamur/adapter" {
                               >
                             }
                       : NotSerializable<Unregistered<P, NameOf<T>>>
-  type SerializedLoad<T> = T extends unknown
-    ? T extends Promise<infer V>
-      ? Promise<Serialized<V>>
-      : T extends readonly unknown[] | Function
-        ? Serialized<T>
-        : unknown extends T
-          ? T
-          : HasDeferred<T> extends true
-            ? {
-                [K in keyof T as K extends symbol ? never : K]: LoadMember<
-                  T[K],
-                  At<"data", Depths[Fresh], `.${Key<K>}`>
-                >
-              }
-            : Serialized<T>
-    : never
   type SerializedValue<T, P extends string, D extends number> = unknown extends T
     ? T
     : T extends unknown
@@ -35303,9 +35190,8 @@ declare module "hamur/adapter" {
     | {
         kind: "deferred"
         id: number
-        route: string
-        key?: string
-        read?: true
+        level: string
+        read: string
       }
     | {
         kind: "server-island"
@@ -35726,13 +35612,6 @@ declare module "hamur/adapter" {
     shouldBlock: ShouldBlock
     beforeUnload?: boolean
   }
-  export type UseDataArgs<T> = [keyof HamurLoaders] extends [never]
-    ? []
-    : T extends keyof HamurLoaders
-      ? []
-      : T extends string
-        ? [never]
-        : []
   export interface UseLinkOptions extends HamurLinkProps {
     replace?: boolean
     external?: boolean
@@ -36132,7 +36011,6 @@ declare module "hamur/adapter" {
   ): MdView[]
   export function matchesOf(
     route: Pick<ResolvedRoute, "matched" | "params">,
-    data: Record<string, unknown> | undefined,
     reads?: Record<string, unknown>,
   ): MatchedRoute[]
   export function mergeCallOptions<D extends object, O extends object = D>(
@@ -36244,11 +36122,6 @@ declare module "hamur/adapter" {
       }
     | undefined
   const routeContextValue: unique symbol
-  export function routeDataOf(
-    route: Pick<ResolvedRoute, "matched">,
-    data: Record<string, unknown> | undefined,
-    name: string,
-  ): unknown
   export function routeGuard(kind: RouteGuardKind, entry: string | undefined, fn: NavigationGuard): () => void
   export function routeStateOf({ route, app, payload, tree }: StateSource): RouteState
   export function runFunctionForm<I, O>(
@@ -36487,7 +36360,7 @@ declare module "hamur/adapter/dev" {
       | undefined
     neverHydrated(key: string, inside: boolean): void
     dump(): Record<string, AsyncDataSaved>
-    restore(entries: Record<string, AsyncDataSaved>, since?: number): void
+    restore(entries: Record<string, AsyncDataSaved>): void
     prime(entries: Record<string, AsyncDataSaved>): void
     renewPrimed(): void
   }
@@ -37060,7 +36933,6 @@ declare module "hamur/adapter/dev" {
     shallow?: boolean
     state?: Record<string, unknown>
     refreshAll?: boolean
-    refresh?: string[]
     keepFocus?: boolean
     relative?: "route"
     mask?: string
@@ -37212,7 +37084,6 @@ declare module "hamur/adapter/dev" {
   type PrefetchResult =
     | {
         type: "loaded"
-        data: Record<string, unknown>
       }
     | {
         type: "redirect"
@@ -37809,7 +37680,7 @@ declare module "hamur/adapter/documents" {
       | undefined
     neverHydrated(key: string, inside: boolean): void
     dump(): Record<string, AsyncDataSaved>
-    restore(entries: Record<string, AsyncDataSaved>, since?: number): void
+    restore(entries: Record<string, AsyncDataSaved>): void
     prime(entries: Record<string, AsyncDataSaved>): void
     renewPrimed(): void
   }
@@ -38706,7 +38577,6 @@ declare module "hamur/test" {
       false
     >
     readonly cookieStore: ConfigKey<boolean, boolean, false>
-    readonly prefetchPreloadTags: ConfigKey<boolean, boolean, false>
     readonly manifest: ConfigKey<false | WebAppManifest, false | WebAppManifest, true>
     readonly data: ConfigKey<
       {
@@ -40440,10 +40310,6 @@ declare module "hamur/test" {
   interface Layout {
     name: string
     file: string
-    loader?: string
-    sharedLoader?: boolean
-    searchKeys?: string[]
-    blocking?: false
     reads?: Record<string, ReadRecord>
   }
   export type Library = "react" | "vue" | "preact" | "svelte" | "solid" | "html"
@@ -40582,13 +40448,6 @@ declare module "hamur/test" {
       js: string[]
       css: string[]
     }
-    loaders?: Record<
-      string,
-      {
-        js: string[]
-        css: string[]
-      }
-    >
     root?: {
       js: string[]
       css: string[]
@@ -40639,9 +40498,6 @@ declare module "hamur/test" {
     path: string
     file?: string
     component: string
-    hasLoader?: true
-    sharedLoader?: string
-    searchKeys?: readonly string[]
     fixedParams?: true | "document"
     error?: string
     template?: string
@@ -41380,14 +41236,9 @@ declare module "hamur/test" {
     name: string
     path: string
     file: string
-    loader?: string
-    hasLoader?: boolean
-    searchKeys?: string[]
-    sharedLoader?: boolean
     entries?: true
     fixedParams?: true
     refusalNeeds?: string[]
-    blocking?: false
     error?: string
     template?: string
     folderConfig?: string[]
@@ -41837,9 +41688,8 @@ declare module "hamur/test" {
     | {
         kind: "deferred"
         id: number
-        route: string
-        key?: string
-        read?: true
+        level: string
+        read: string
       }
     | {
         kind: "server-island"

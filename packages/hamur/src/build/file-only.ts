@@ -24,11 +24,11 @@ import { servesTenants } from "../kit/context.ts"
 import { payloadOpen } from "./payload-files.ts"
 import { formActions, isDynamicPage, linkPath, ORIGIN, pageUrl, type PrerenderResult } from "./prerender.ts"
 
-/** The module a file-only record's page and load file point at in the trimmed server build. */
+/** The module a file-only record's page points at in the trimmed server build. */
 export const FILE_ONLY_MODULE = join(import.meta.dir, "../shared/file-only.ts")
 
 export interface FileOnlyPages {
-  /** The records whose page and load modules the deployed server bundle leaves out. */
+  /** The records whose page modules the deployed server bundle leaves out. */
   records: Set<RouteRecord>
   /** Each prerendered page that stays in the server bundle, with why, sorted by path. */
   kept: Array<{ path: string; reason: string }>
@@ -39,7 +39,7 @@ export type WrittenPages = Pick<PrerenderResult, "pages" | "payloads">
 
 const trimming = new WeakMap<HamurContext, Set<RouteRecord>>()
 
-/** Whether the server build running now leaves `route`'s page and load modules out. */
+/** Whether the server build running now leaves `route`'s page module out. */
 export function isFileOnly(hamur: HamurContext, route: RouteRecord): boolean {
   return trimming.get(hamur)?.has(route) ?? false
 }

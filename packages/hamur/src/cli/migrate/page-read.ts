@@ -132,7 +132,7 @@ export function pageRead(read: HandlerRead): NonNullable<FixResult["page"]> | st
   const { path, page, library, handler, like } = read
   let params: string[]
   try {
-    params = spelled(buildPage(page, page.slice(page.lastIndexOf(".")), "app/pages", undefined).path)
+    params = spelled(buildPage(page, page.slice(page.lastIndexOf(".")), "app/pages").path)
   } catch (error) {
     return `its path is none of a page in Hamur: ${error instanceof Error ? error.message : String(error)}`
   }

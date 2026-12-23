@@ -48,7 +48,7 @@ const PRIMITIVES = {
 }
 
 /** The predicate prop of a kind's Root, which `isDateUnavailable` stands for (none for a time). */
-const PREDICATES: Record<DateFieldKind, string | undefined> = {
+const PREDICATES: Record<Exclude<DateFieldKind, 'duration'>, string | undefined> = {
   date: 'isDateUnavailable',
   time: undefined,
   datetime: 'isDateUnavailable',
@@ -57,7 +57,8 @@ const PREDICATES: Record<DateFieldKind, string | undefined> = {
 }
 
 /** The Root of a kind's field: a picker's Control and a range's Inputs render it. */
-export function DateFieldRootImpl(props: DateFieldRootImplProps, kind: DateFieldKind) {
+export function DateFieldRootImpl(props: DateFieldRootImplProps, anyKind: DateFieldKind) {
+  const kind = anyKind as Exclude<DateFieldKind, 'duration'>
   const predicate = PREDICATES[kind]
   const other = omit(props, 'isDateUnavailable')
   return createSegmentFieldRoot(PRIMITIVES[kind])(

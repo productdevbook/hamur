@@ -1,0 +1,33 @@
+<div class="animated-image-demo">
+  <hamur-animated-image class="animated-image" playing="false">
+    <hamur-animated-image-play-control>
+      <button type="button" class="animated-image-control">
+        <svg class="animated-image-icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M5 3h2.5v10H5zM10 3h2.5v10H10z" />
+        </svg>
+        <svg class="animated-image-icon-play" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M5 3l8 5-8 5z" />
+        </svg>
+      </button>
+    </hamur-animated-image-play-control>
+    <hamur-animated-image-image
+      src="../../assets/animated-image-ball.gif"
+      still-src="../../assets/animated-image-ball-still.gif"
+    >
+      <img
+        class="animated-image-img"
+        alt="A blue ball bouncing across a pale floor"
+        width="240"
+        height="160"
+      />
+    </hamur-animated-image-image>
+  </hamur-animated-image>
+  <p class="muted">
+    With a still of its own the page already shows it under reduced motion before any script runs,
+    and the animation is not downloaded until it plays.
+  </p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/animated-image'
+</script>

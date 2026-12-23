@@ -95,14 +95,18 @@ export default (scanned) => [
   expect(types).not.toContain(`"about"`)
 })
 
-test("a record of app/routes.ts takes the load file beside its page", async () => {
+test.each([
+  ["ts", "Run: hamur upgrade --fix"],
+  ["tsx", "Write them by hand and delete the file"],
+])("a .load.%s file beside the page of a record of app/routes.ts fails with what to do", async (suffix, next) => {
   app = await createApp({
     "app/screens/user.ts": page("user"),
-    "app/screens/user.load.ts": "export const load = () => ({});\n",
+    [`app/screens/user.load.${suffix}`]: "export const load = () => ({});\n",
     "app/routes.ts": `import { route } from ${KIT};\nexport default () => [route("/users/:id", "screens/user.ts")];\n`,
   })
-  const hamur = await createContext({ rootDir: app.root })
-  expect(hamur.routes).toMatchObject([{ loader: join(app.root, "app/screens/user.load.ts"), hasLoader: true }])
+  await expect(createContext({ rootDir: app.root })).rejects.toThrow(
+    `app/screens/user.load.${suffix}: HAMUR_E1507 load files are gone; the page names its data in export const reads. ${next}`,
+  )
 })
 
 test("a record of app/routes.ts is checked as a scanned one, the message naming app/routes.ts", async () => {

@@ -5,7 +5,6 @@ import { join } from "node:path"
 import type { RouteRule } from "../config/types.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import type { Manifest } from "../build/context.ts"
-import type { Loader } from "../app/loader.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { defineMiddleware } from "../app/server-function.ts"
 import { parse, stringify } from "../shared/serialize.ts"
@@ -41,8 +40,6 @@ import { collectCacheTags, markPrerender } from "../shared/prerender.ts"
 import { rawRoutes, socket } from "../../../../tests/utils/route.ts"
 import { readsOf } from "../../../../tests/utils/server-reads.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
-
-const typedLoad = <T>(load: Loader<T>) => load
 /** What the read `value` of the page gave. */
 const valueOf = (payload: { reads?: unknown }): unknown =>
   Object.values((payload.reads ?? {}) as Record<string, { value?: unknown }>)[0]?.value
@@ -2060,18 +2057,4 @@ describe("an answer under an access rule is kept by the app's own cache or by no
     expect(headers.get("cache-control")).toBe("public, s-maxage=60, stale-while-revalidate=31536000")
     expect(headers.has("x-tags")).toBe(true)
   })
-})
-
-test("a load that does not block and leaves the caches gives no line about a header it lost", async () => {
-  const lines: string[] = []
-  const mod = { load: typedLoad(({ event }) => leaveCache(event, "read a closed thing")), blocking: false as const }
-  const handler = createAppHandler({
-    routes: [{ ...page("late", "/late"), loader: async () => mod, sharedLoader: async () => mod }],
-    adapter: { render: async () => ({ body: "<p>x</p>" }) },
-    rootId: "r",
-    dev: true,
-    writeLine: (_level, line) => void lines.push(line),
-  })
-  await (await handler.fetch(new Request("http://localhost/late", { headers: { accept: "text/html" } }))).text()
-  expect(lines.filter((line) => line.includes("blocking = false"))).toEqual([])
 })

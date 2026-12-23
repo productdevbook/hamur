@@ -2,9 +2,6 @@ import { expect, test } from "bun:test"
 import { createSlowWatch, instantMessage, outletMessage, slowMessage } from "./dev-warnings.ts"
 
 test("the slow message names the kind, the call, the time in seconds and the path", () => {
-  expect(slowMessage("loader", "blog-slug", 4000, "/blog/x")).toBe(
-    "loader of blog-slug is still running after 4 s (/blog/x)",
-  )
   expect(slowMessage("read", "post of blog-slug", 4000, "/blog/x")).toBe(
     "read post of blog-slug is still running after 4 s (/blog/x)",
   )

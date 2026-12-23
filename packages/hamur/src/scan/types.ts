@@ -5,24 +5,15 @@ export interface RouteRecord {
   name: string
   path: string
   file: string
-  /** The page's `x.load.ts`. */
-  loader?: string
-  hasLoader?: boolean
-  /** Set only by a record built by hand. */
-  /** The query keys the `loader` file's `searchKeys` export names. */
-  searchKeys?: string[]
-  sharedLoader?: boolean
-  /** The page or its `x.load.ts` exports `entries`, the param sets the prerender writes. */
+  /** The page exports `entries`, the param sets the prerender writes. */
   entries?: true
-  /** `meta.dynamicParams: false`, or `export const dynamicParams = false` in the load file, beside `entries`; only the listed param sets exist. */
+  /** `meta.dynamicParams: false` beside `entries`; only the listed param sets exist. */
   fixedParams?: true
   /**
-   * On a record with `fixedParams`, what its page and load files add to the 404 of a param `entries` did not list, one reason each;
-   * empty when they add nothing, so the record can leave the server bundle while a not-found component answers that 404.
+   * On a record with `fixedParams`, what its page file adds to the 404 of a param `entries` did not list, one reason each;
+   * empty when it adds nothing, so the record can leave the server bundle while a not-found component answers that 404.
    */
   refusalNeeds?: string[]
-  /** The loader file exports `blocking = false`; the route renders without waiting for its data. */
-  blocking?: false
   /** The nearest route boundary covering this route, absolute. */
   error?: string
   /** The `_template` of the folder holding this page, absolute. */
@@ -91,13 +82,6 @@ export interface ParamMatcherEntry {
 export interface Layout {
   name: string
   file: string
-  /** `app/layouts/<name>.load.ts`. */
-  loader?: string
-  sharedLoader?: boolean
-  /** The `searchKeys` of the loader file. */
-  searchKeys?: string[]
-  /** The loader file exports `blocking = false`. */
-  blocking?: false
   /** The layout file's `reads` by name, set by the build. */
   reads?: Record<string, ReadRecord>
 }

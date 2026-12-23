@@ -98,6 +98,9 @@ other frameworks:
   Confirm are generic parts, and `onConfirm` is a plain Root prop whose return value the dom
   runtime awaits. The Trigger takes no `openOnHover`, `delay` or `closeDelay`: a stray one falls
   into the spread as an attribute and does nothing. No line in the renderer.
+- Truncated Text (not in upstream) is generated parts over `truncatedTextPrimitive`
+  (`truncated-text/parts`). `truncate="middle"` needs the Text's `text` prop, because a snippet's
+  string cannot be read; `TruncatedTextTextContent.svelte` renders the two runs.
 - Spotlight (BN-541, decision 88) is generated parts over `spotlightPrimitive` (`spotlight/parts`, the
   `spotlight` target of `gen-parts.ts`; types in `spotlight/types.ts`): Dialog's nine parts on the
   `dialog` family, so a Spotlight inside a Dialog nests. Its Popup renders its children inside
@@ -324,6 +327,10 @@ Field link (`SegmentFieldLink`), the options the Root fills (the text direction,
 MonthField and YearField, the warning for a `value` without `onValueChange`. Every Root provides its
 instance under `date-field` as well as its own name, so a part of any kind finds it. The value text
 and the hidden input are rendered after the Root by `SegmentFieldAfter.svelte`.
+
+`duration-field` is not in upstream. It is a sixth kind of the same layer (`durationFieldPrimitive`):
+its Root is generated (`bun scripts/ui/gen-parts.ts duration-field --framework svelte`) and its Input,
+Segment and Clear are DateField's; the value is an ISO 8601 duration string.
 `DateField.Input` takes a `children` snippet of `{ segments }` (`{#snippet children({ segments })}`)
 instead of a function child; without one it renders every segment. `DateFieldRootImpl.svelte` is
 what a picker's Control and a range's Inputs render: it picks the kind's Root and maps the
@@ -949,9 +956,18 @@ generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item,
 bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-navigation-item
 --framework svelte`, with no hooks and no hand-written content.
 
+`drill-down-menu` is not in upstream. Its parts are generated over dom's `drillDownMenuPrimitive`
+(Root, Viewport) and `drillDownMenuLevelPrimitive` (Level, Back, Title, List, Item, Link, Trigger):
+`bun scripts/ui/gen-parts.ts drill-down-menu --framework svelte` and `bun scripts/ui/gen-parts.ts
+drill-down-menu-level --framework svelte`. A Level is given the Root's instance
+(`src/drill-down-menu/drillDownMenuParts.svelte.ts`), and `path` is bindable.
+
 `log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
 --framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
 `LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
+
+`list-detail` is not in upstream. Its parts are generated over dom's `listDetailPrimitive` (Root, List, Item, Detail,
+Title, Back, Empty): `bun scripts/ui/gen-parts.ts list-detail --framework svelte`, with no hooks. `value` is bindable.
 
 `link-card` is not in upstream. Its parts are generated over dom's `linkCardPrimitive` (Root, Link): `bun
 scripts/ui/gen-parts.ts link-card --framework svelte`. The Root adds delegated `onclick` and `onauxclick`
@@ -1289,6 +1305,30 @@ in the app's stylesheet:
 }
 ```
 
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-svelte/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value`, `defaultValue`, `onValueChange`, `focusTarget` and `labels`.
+
+```svelte
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
+
 ## Header
 
 `import { Header } from '@hamur/ui-svelte/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
@@ -1395,5 +1435,79 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-svelte/swipe-actions'`. `bind:openSide` binds the open side.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. The parts are generated over dom's `animatedImagePrimitive`
+(`bun scripts/ui/gen-parts.ts animated-image --framework svelte`, `src/animated-image/parts/`), with
+the hooks in `animatedImageParts.svelte.ts`. `AnimatedImageImage.svelte` renders a `<picture>` with
+the `<source>` around the `<img>` when it has a `stillSrc`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-svelte/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. `bind:zoom`
+follows the zoom; for a picture, render the Content as an `img`. The parts are generated from the
+primitive (`bun scripts/ui/gen-parts.ts zoomable-view --framework svelte`).
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

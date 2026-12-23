@@ -51,8 +51,6 @@ test("the route manifest URL is <baseURL><buildAssetsDir>manifest/<build id>/<se
 test("a manifest record becomes a LazyRoute whose components load their chunk specifiers", async () => {
   const route = manifestRoute({
     ...record("dash", "/dash", [record("dash-index", "/dash")]),
-    hasLoader: true,
-    sharedLoader: "#hamur-chunk/loader",
     reads: { dash: { h: "dash" } },
     error: "#hamur-chunk/error",
     folderConfig: ["#hamur-chunk/meta-a", "#hamur-chunk/meta-b"],
@@ -64,12 +62,11 @@ test("a manifest record becomes a LazyRoute whose components load their chunk sp
     name: "dash",
     path: "/dash",
     file: "app/pages/dash.ts",
-    hasLoader: true,
     reads: { dash: { h: "dash" } },
     matchers: { id: "integer" },
     files: { meta: [{ property: "og:image", content: "/og.png" }] },
   })
-  for (const key of ["component", "sharedLoader", "error"] as const) expect(typeof route[key]).toBe("function")
+  for (const key of ["component", "error"] as const) expect(typeof route[key]).toBe("function")
   expect(route.folderConfig).toHaveLength(2)
   expect(route.children.map((child) => child.name)).toEqual(["dash-index"])
   expect(route.slots!.team!.routes[0]!.name).toBe("dash@team-members")

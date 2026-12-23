@@ -1,5 +1,4 @@
 import { type RequestInput } from "../../shared/request-input.ts"
-import type { LoaderContext, LoaderRoute } from "../../app/loader.ts"
 import type { MiddlewareRecord } from "../../app/middleware.ts"
 import type { HamurEvent, RuntimeInfo } from "../../server/event.ts"
 import type { MaybePromise } from "./compose.ts"
@@ -78,30 +77,6 @@ export function tracedMiddleware(context: TracingContext, trace: TraceState | un
           default: (...args: unknown[]) =>
             inSpan(trace, `route middleware ${record.name}`, attributes, (span) =>
               notFailedByRedirect(span, () => fn(...args)),
-            ),
-        }
-      },
-    }
-  })
-}
-
-/** `loader <route name>` spans around each loader of the chain. */
-export function tracedLoaders(trace: TraceState | undefined, chain: LoaderRoute[]): LoaderRoute[] {
-  if (!trace) return chain
-  return chain.map((route) => {
-    const { loader } = route
-    if (!loader) return route
-    return {
-      ...route,
-      loader: async () => {
-        const mod = await loader()
-        const load = mod.load
-        if (typeof load !== "function") return mod
-        return {
-          ...mod,
-          load: (ctx: LoaderContext) =>
-            inSpan(trace, `loader ${route.name}`, { "hamur.route.name": route.name }, (span) =>
-              notFailedByRedirect(span, () => load(ctx)),
             ),
         }
       },

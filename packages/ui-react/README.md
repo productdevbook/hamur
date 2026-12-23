@@ -321,6 +321,11 @@ attribute and CSS variable modules. The Trigger drops `openOnHover`, `delay` and
 `popupParts`' Trigger, so React does not write Popover's hover props to the element. Its tests are
 the neutral suite in `tests/ui/src/popconfirm/`.
 
+`truncated-text` is not upstream: `TruncatedText` (Root, Text, Portal, Positioner, Popup, Arrow), the
+popup renderer's parts over dom's `truncatedTextPrimitive` (`src/truncated-text/`). The Text passes
+its string child as `text` and the nearest `Tooltip.Provider`, and renders the two runs of
+`truncate="middle"`; a Popup without children shows the whole string.
+
 `spotlight` is not upstream either (`docs/design/log/spotlight.md`, decision 88, BN-541):
 `Spotlight`, eighteen parts in `src/spotlight/`. Root, Trigger, Portal, Backdrop, Viewport, Title,
 Description and Close are dom's `spotlightPrimitive` through `popupParts`; Popup is its Popup with
@@ -421,7 +426,8 @@ primitive (BN-744);
 `yearFieldPrimitive` (BN-494 to BN-496), one shared segment layer: each Root is
 `createSegmentFieldRoot(primitive)` (`src/internals/segment-field/segmentField.tsx`, the Field
 link, the value text and the hidden input after the Root), and DateField's `Input`, `Segment` and
-`Clear` are the five fields' parts, on dom's `DateFieldController` (which resets the month and year
+`Clear` are the five fields' parts (and those of `duration-field`, not upstream, the same
+`createSegmentFieldRoot` over dom's `durationFieldPrimitive`), on dom's `DateFieldController` (which resets the month and year
 kinds with their form). `DateFieldRootImpl` maps a picker's kind to its Root. `date-picker` and `date-range-picker` are the generic renderer's parts of dom's
 `datePickerPrimitive` and `dateRangePickerPrimitive` (BN-501), one shared picker layer: each Root
 is `createPickerRoot(primitive)` (`src/internals/picker/picker.tsx`, a `PopoverRoot` around the
@@ -468,8 +474,12 @@ dom's `logPrimitive` (`src/log/`): the Viewport renders the prehydration script 
 and the Status takes no children, since the primitive writes them. `link-card` (not upstream) is
 `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`); the Root's handlers for a press run after
 the React handlers inside it. `loading-overlay` (not upstream) is `createParts` over dom's `loadingOverlayPrimitive`
-(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`). Nothing else here differs
-from upstream's exports.
+(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`).
+`drill-down-menu` (not upstream) is `createParts` over dom's
+`drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level and its parts:
+each Level its own instance, given the Root's) (`src/drill-down-menu/`). `list-detail` (not
+upstream) is `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty)
+(`src/list-detail/`). Nothing else here differs from upstream's exports.
 
 ## Color Mode
 
@@ -764,6 +774,30 @@ in the app's stylesheet:
 }
 ```
 
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-react/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value`, `defaultValue`, `onValueChange`, `focusTarget` and `labels`.
+
+```tsx
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
+
 ## Header
 
 `import { Header } from '@hamur/ui-react/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
@@ -870,5 +904,79 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-react/swipe-actions'`. `openSide`, `defaultOpenSide`,
+`onOpenSideChange`, `onOpenSideChangeComplete` and `actionsRef` (`open(side)`, `close()`) are on the Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `AnimatedImage` (`Root`, `PlayControl`, `Image`, `Still`) is the generic
+renderer's parts of dom's `animatedImagePrimitive` (`src/animated-image/`). The Image renders a
+`<picture>` with the `<source>` around the `<img>` when it has a `stillSrc`; `className`, `ref` and
+`render` stay on the `<img>`. Its tests are the neutral suite in `tests/ui/src/animated-image/`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-react/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. For a picture,
+`<ZoomableView.Content render={<img src="/map.jpg" alt="Map of the valley" />} />`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

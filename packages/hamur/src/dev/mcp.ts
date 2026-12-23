@@ -256,14 +256,6 @@ export function redactedConfig(options: HamurContext["options"]): JsonObject {
   return walk(config) as JsonObject
 }
 
-function loaderFiles(routes: RouteRecord[], found = new Map<string, string>()): Map<string, string> {
-  for (const route of routes) {
-    if (route.loader) found.set(route.name, route.loader)
-    loaderFiles(route.children, found)
-  }
-  return found
-}
-
 /** The reads a visit to the page at the end of `names`, the chain the router matched, runs. */
 function readsOf(hamur: HamurContext, names: string[]): PageRead[] {
   const records = new Map<string, RouteRecord>()
@@ -279,24 +271,16 @@ function readsOf(hamur: HamurContext, names: string[]): PageRead[] {
 async function pageOf(hamur: HamurContext, path: string): Promise<McpToolValue> {
   const match = await matchDevRoute(hamur, path)
   if (!match) return fail([`No page matches ${JSON.stringify(path)}`])
-  const { rootDir } = hamur.options
   const leaf = match.chain.at(-1)
   const table = devRouteTable(hamur)
   const page =
     table.pages.find((entry) => entry.name === leaf?.name) ?? table.pages.find((entry) => entry.path === leaf?.path)
-  const loaders = loaderFiles(hamur.routes)
-  const layout = page?.layout === undefined ? undefined : hamur.layouts.find((entry) => entry.name === page.layout)
-  const files = [
-    ...match.chain.flatMap((entry) => (loaders.has(entry.name) ? [loaders.get(entry.name)!] : [])),
-    ...(layout?.loader ? [layout.loader] : []),
-  ]
   return {
     json: {
       path: match.path,
       params: match.params,
       chain: match.chain,
       ...(page?.layout !== undefined ? { layout: page.layout } : {}),
-      loaders: files.map((file) => posixPath(rootDir, file)),
       reads: readsOf(
         hamur,
         match.chain.map(({ name }) => name),
@@ -489,7 +473,7 @@ export function devMcpTools(context: DevMcpContext): Map<string, McpServerTool> 
     ),
     tool(
       "get_page",
-      "The page the router matches for a path, without rendering it: its params, the chain of page files, layout, loaders, reads (each with its handler, its input and when it starts), middleware and route rules",
+      "The page the router matches for a path, without rendering it: its params, the chain of page files, layout, reads (each with its handler, its input and when it starts), middleware and route rules",
       PATH_INPUT,
       withPath((path) => pageOf(hamur, path)),
     ),

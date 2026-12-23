@@ -30,6 +30,12 @@ export const components: Record<string, string[]> = {
     'AngleSliderThumb',
     'AngleSliderValue',
   ],
+  'animated-image': [
+    'AnimatedImageImage',
+    'AnimatedImagePlayControl',
+    'AnimatedImageRoot',
+    'AnimatedImageStill',
+  ],
   'announcement-banner': [
     'AnnouncementBannerClose',
     'AnnouncementBannerItem',
@@ -314,6 +320,23 @@ export const components: Record<string, string[]> = {
     'DrawerViewport',
     'DrawerVirtualKeyboardProvider',
   ],
+  'drill-down-menu': [
+    'DrillDownMenuBack',
+    'DrillDownMenuItem',
+    'DrillDownMenuLevel',
+    'DrillDownMenuLink',
+    'DrillDownMenuList',
+    'DrillDownMenuRoot',
+    'DrillDownMenuTitle',
+    'DrillDownMenuTrigger',
+    'DrillDownMenuViewport',
+  ],
+  'duration-field': [
+    'DurationFieldClear',
+    'DurationFieldInput',
+    'DurationFieldRoot',
+    'DurationFieldSegment',
+  ],
   editable: [
     'EditableCancelTrigger',
     'EditableEditTrigger',
@@ -453,6 +476,15 @@ export const components: Record<string, string[]> = {
     'LightboxZoomOut',
   ],
   'link-card': ['LinkCardLink', 'LinkCardRoot'],
+  'list-detail': [
+    'ListDetailBack',
+    'ListDetailDetail',
+    'ListDetailEmpty',
+    'ListDetailItem',
+    'ListDetailList',
+    'ListDetailRoot',
+    'ListDetailTitle',
+  ],
   listbox: [
     'ListboxEmpty',
     'ListboxGroup',
@@ -909,7 +941,20 @@ export const components: Record<string, string[]> = {
     'StepperValue',
   ],
   sticky: ['Sticky'],
+  'swipe-actions': [
+    'SwipeActionsAction',
+    'SwipeActionsActions',
+    'SwipeActionsContent',
+    'SwipeActionsRoot',
+    'SwipeActionsTrigger',
+  ],
   switch: ['SwitchRoot', 'SwitchThumb'],
+  'table-of-contents': [
+    'TableOfContentsItem',
+    'TableOfContentsLink',
+    'TableOfContentsList',
+    'TableOfContentsRoot',
+  ],
   tabs: ['TabsIndicator', 'TabsList', 'TabsPanel', 'TabsRoot', 'TabsTab'],
   'tag-group': [
     'TagGroupEmpty',
@@ -1092,6 +1137,14 @@ export const components: Record<string, string[]> = {
     'TreegridSortIndicator',
     'TreegridSortTrigger',
   ],
+  'truncated-text': [
+    'TruncatedTextArrow',
+    'TruncatedTextPopup',
+    'TruncatedTextPortal',
+    'TruncatedTextPositioner',
+    'TruncatedTextRoot',
+    'TruncatedTextText',
+  ],
   virtualizer: ['Virtualizer'],
   'visually-hidden': ['VisuallyHidden'],
   'week-calendar': [
@@ -1171,6 +1224,16 @@ export const components: Record<string, string[]> = {
     'YearRangePickerSegment',
     'YearRangePickerSeparator',
     'YearRangePickerTrigger',
+  ],
+  'zoomable-view': [
+    'ZoomableViewContent',
+    'ZoomableViewPan',
+    'ZoomableViewReset',
+    'ZoomableViewRoot',
+    'ZoomableViewValue',
+    'ZoomableViewViewport',
+    'ZoomableViewZoomIn',
+    'ZoomableViewZoomOut',
   ],
 }
 

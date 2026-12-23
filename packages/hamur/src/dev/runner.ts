@@ -134,6 +134,7 @@ import { createDevWorkers } from "./web-workers.ts"
 import { ignoreOf, IGNORE_FILE } from "../scan/ignore.ts"
 import { EVENTS_FILES } from "../scan/events.ts"
 import {
+  batchScans,
   changedBetween,
   existingDirs,
   FileSet,
@@ -180,14 +181,6 @@ export function isRestartFile(file: string, rootDir: string, rootDirs: Set<strin
   const name = basename(file)
   if (dir === configDir && CONFIG_FILE_NAMES.includes(name)) return false
   return (rootDirs.has(dir) && RESTART_FILES.has(name)) || (dir === rootDir && DEPENDENCY_FILES.has(name))
-}
-
-function loaderFiles(routes: RouteRecord[], files = new Set<string>()): Set<string> {
-  for (const route of routes) {
-    if (route.loader) files.add(route.loader)
-    loaderFiles(route.children, files)
-  }
-  return files
 }
 
 function pageFiles(routes: RouteRecord[], files = new Set<string>()): Set<string> {
@@ -564,10 +557,7 @@ export async function runDev(
     return roots !== undefined && rendersNone(hamur, path, roots)
   }
 
-  /** macOS FSEvents reports a save tens of ms late, after Bun's dev bundler (its own watcher) may already have pushed the client update. */
-  async function catchUp(page?: string): Promise<void> {
-    const held = () => page === undefined || !spared(page)
-    if (held()) await settled()
+  const scanInputs = batchScans(async () => {
     const files = [...ssr.inputs].filter((file) => !file.includes("/node_modules/"))
     const times = await Promise.all(
       files.map((file) =>
@@ -583,6 +573,13 @@ export async function runDev(
       noticed.set(file, time)
       watcher?.notify(file)
     })
+  })
+
+  /** macOS FSEvents reports a save tens of ms late, after Bun's dev bundler (its own watcher) may already have pushed the client update. */
+  async function catchUp(page?: string): Promise<void> {
+    const held = () => page === undefined || !spared(page)
+    if (held()) await settled()
+    await scanInputs()
     // A save the watcher had not reported yet is one of the unhandled ones now, and may reach this page.
     if (held()) await settled()
   }
@@ -1384,13 +1381,9 @@ export async function runDev(
     ])
   }
 
-  /** Loaders, `.server.*` files and `server/` feed page data but not the client bundle, so HMR cannot show their edits. */
+  /** `.server.*` files and `server/` feed page data but not the client bundle, so HMR cannot show their edits. */
   function changesData(file: string): boolean {
-    return (
-      layered.some((dirs) => isInside(file, dirs.serverDir)) ||
-      SERVER_ONLY.test(file) ||
-      loaderFiles(hamur.routes).has(file)
-    )
+    return layered.some((dirs) => isInside(file, dirs.serverDir)) || SERVER_ONLY.test(file)
   }
 
   async function reloadErrorPages(): Promise<void> {

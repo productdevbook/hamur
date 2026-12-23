@@ -9,7 +9,6 @@ import { definePayloadReducer } from "../app/payload.ts"
 import { createError, forbidden, notFound, unauthorized } from "../app/error.ts"
 import { clearState } from "../app/state.ts"
 import { setRouteMatching, type PageModule } from "../app/routes.ts"
-import type { Loader, LoaderContext } from "../app/loader.ts"
 import type { Middleware } from "../app/middleware.ts"
 import { navigateTo, permanentRedirect, redirect } from "../app/redirect.ts"
 import {
@@ -46,14 +45,7 @@ import { readBodyBytes } from "../server/body.ts"
 import { resolveCsp, resolveSecurityHeaders } from "../config/defaults.ts"
 import { isHeld, settledOf } from "../shared/deferred.ts"
 import { handleCacheHeaders } from "../server/validators.ts"
-import {
-  getRequestHeader,
-  getRequestIP,
-  sendRedirect,
-  setHeader,
-  setResponseStatus,
-  useGlobalCss,
-} from "../server/utils.ts"
+import { getRequestHeader, getRequestIP, sendRedirect, setHeader, useGlobalCss } from "../server/utils.ts"
 import { eventHandler, isBufferedBody, isReadyBody } from "../server/handler.ts"
 import { keepImports } from "../shared/memo-import.ts"
 import { getCookie, setCookie } from "../server/cookie.ts"
@@ -73,7 +65,7 @@ import { markIsland, renderIsland } from "../app/island.ts"
 import { useRequestEvent } from "../app/request.ts"
 import { defineHandler } from "./function.ts"
 import { scrollRestoreText } from "./scroll-restore.ts"
-import { createAppHandler, fetchDependency, type LazyRoute } from "./handler.ts"
+import { createAppHandler, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 import { fromParam, readHandler, readsOf } from "../../../../tests/utils/server-reads.ts"
@@ -88,8 +80,6 @@ declare module "hamur" {
     mine: { list: string[]; match: RegExp }
   }
 }
-
-const typedLoad = <T>(load: Loader<T>) => load
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -1262,181 +1252,6 @@ test("an aborted request stops waiting: a streamed page closes its document, a b
     )
 })
 
-describe("blocking = false", () => {
-  type Mod = import("../app/loader.ts").LoaderModule
-  const dash = (load: Mod["load"]): LazyRoute => {
-    const mod: Mod = { load, blocking: false }
-    return {
-      name: "dash",
-      path: "/dash",
-      children: [],
-      component: async () => ({ default: "dash" }),
-      loader: async () => mod,
-      sharedLoader: async () => mod,
-      loaderFile: "/srv/app/pages/dash.load.ts",
-    }
-  }
-  /** Renders the route's whole data as `Await` would: its value once settled, else a fallback. */
-  const adapter = {
-    render: async (ctx: RenderContext) => {
-      const data = (ctx.payload.data as Record<string, unknown>).dash as Promise<{ stats: number } | undefined>
-      const settled = settledOf(data)
-      return { body: settled?.status === "fulfilled" ? `<p>${settled.value?.stats}</p>` : "<p>loading</p>" }
-    },
-  }
-  const LINE =
-    "[hamur] " +
-    diagnostic(
-      "HAMUR_W2020",
-      "load of app/pages/dash.load.ts has blocking = false and cannot redirect or set the status",
-    )
-  const page = (agent = "") =>
-    new Request("http://localhost/dash", { headers: { accept: "text/html", "user-agent": agent } })
-
-  test("a pending load lets the first chunk out; its whole result is one deferred value with its resolve script last", async () => {
-    const result = gate<{ stats: number }>()
-    const handler = createAppHandler({
-      routes: [dash(() => result.promise)],
-      adapter,
-      rootId: "r",
-      manifest: ENTRY_MANIFEST,
-    })
-    const response = await handler.fetch(page())
-    const { html, first } = await readStaged(response, () => result.resolve({ stats: 7 }))
-    expect(response.status).toBe(200)
-    expect(first).not.toContain("__hamur_resolve")
-    expect(html).toContain('<div id="r"><p>loading</p></div>')
-    expect(html).toContain('"dash":["$Q",0]')
-    expect(pendingPayloadOf(html).data.dash).toBeInstanceOf(Promise)
-    expect(
-      html.endsWith('<script>(self.__hamur_resolve||=[]).push([0,0,"{\\"stats\\":7}"])</script></body></html>'),
-    ).toBe(true)
-  })
-
-  test("an answer sent whole awaits it: the value is in the HTML and the payload holds the settled tag", async () => {
-    const handler = createAppHandler({
-      routes: [dash(() => delay(50, { stats: 7 }))],
-      adapter,
-      rootId: "r",
-      manifest: ENTRY_MANIFEST,
-    })
-    const html = await (await handler.fetch(page("facebookexternalhit/1.1"))).text()
-    expect(html).toContain('<div id="r"><p>7</p></div>')
-    expect(html).toContain('"dash":["$Q",0,0,{"stats":7}]')
-    expect(html).not.toContain("__hamur_resolve")
-  })
-
-  test("its redirect() gives the dev line and a 200; a status or a header it writes is dropped the same way", async () => {
-    const run = async (load: Mod["load"], dev: boolean, agent = "") => {
-      const lines: string[] = []
-      const handler = createAppHandler({
-        routes: [dash(load)],
-        adapter,
-        rootId: "r",
-        manifest: ENTRY_MANIFEST,
-        dev,
-        writeLine: (_level, line) => void lines.push(line),
-      })
-      const response = await handler.fetch(page(agent))
-      await response.text()
-      return {
-        status: response.status,
-        header: response.headers.get("x-dash"),
-        lines: lines.filter((line) => line.includes("blocking = false")),
-      }
-    }
-    const thrown = async () => {
-      await delay(20, undefined)
-      throw redirect("/login")
-    }
-    const returned = async () => (await delay(20, undefined), redirect("/login"))
-    const status = async (ctx: LoaderContext) => (setResponseStatus(ctx.event, 418), { stats: 1 })
-    const header = async (ctx: LoaderContext) => (
-      ctx.setHeaders({ "x-dash": "1" }),
-      setHeader(ctx.event, "x-dash", "2"),
-      { stats: 1 }
-    )
-    for (const load of [thrown, returned, status, header]) {
-      for (const agent of ["", "facebookexternalhit/1.1"])
-        expect(await run(load, true, agent)).toEqual({ status: 200, header: null, lines: [LINE] })
-      expect(await run(load, false)).toEqual({ status: 200, header: null, lines: [] })
-    }
-    expect(await run(async () => ({ stats: 1 }), true)).toEqual({ status: 200, header: null, lines: [] })
-  })
-
-  test("a cookie an in-process ctx.fetch forwards stays off the answer and gives the dev line, streamed and buffered", async () => {
-    for (const agent of ["", "facebookexternalhit/1.1"]) {
-      const lines: string[] = []
-      const handler = createAppHandler({
-        routes: [dash(async ({ fetch }) => (await fetch("/api/k"), { stats: 1 }))],
-        serverRoutes: csrfRoutes,
-        adapter,
-        rootId: "r",
-        manifest: ENTRY_MANIFEST,
-        dev: true,
-        writeLine: (_level, line) => void lines.push(line),
-      })
-      const response = await handler.fetch(page(agent))
-      await response.text()
-      expect(response.headers.getSetCookie()).toEqual([])
-      expect(lines.filter((line) => line.includes("blocking = false"))).toEqual([LINE])
-    }
-  })
-
-  test("a rejection is the deferred value's masked rejection; one that outlives a parent's redirect rejects with no unhandled rejection and no log", async () => {
-    const lines: string[] = []
-    const failing = dash(async () => {
-      await delay(20, undefined)
-      throw new Error("secret detail")
-    })
-    const handler = createAppHandler({
-      routes: [failing],
-      adapter,
-      rootId: "r",
-      manifest: ENTRY_MANIFEST,
-      writeLine: (_level, line) => void lines.push(line),
-    })
-    const html = await (await handler.fetch(page())).text()
-    const [, state, text] = html.match(/push\(\[0,(\d),("(?:[^"\\]|\\.)*")\]\)/)!
-    expect(state).toBe("1")
-    expect((parse(JSON.parse(text!) as string) as { status: number }).status).toBe(500)
-    expect(html).not.toContain("secret detail")
-
-    const late: Mod = {
-      load: async () => (await delay(20, undefined), Promise.reject(new Error("late"))),
-      blocking: false,
-    }
-    const parent: LazyRoute = {
-      ...loaderRoute("dash", "/dash", () => {
-        throw redirect("/elsewhere")
-      }),
-      children: [
-        {
-          name: "dash-x",
-          path: "/dash/x",
-          children: [],
-          component: async () => ({ default: "x" }),
-          loader: async () => late,
-          sharedLoader: async () => late,
-        },
-      ],
-    }
-    const away = createAppHandler({
-      routes: [parent],
-      adapter,
-      rootId: "r",
-      manifest: ENTRY_MANIFEST,
-      writeLine: (_level, line) => void lines.push(line),
-    })
-    lines.length = 0
-    expect(
-      (await away.fetch(new Request("http://localhost/dash/x", { headers: { accept: "text/html" } }))).status,
-    ).toBe(302)
-    await delay(60, undefined)
-    expect(lines.join("\n")).not.toContain("late")
-  })
-})
-
 test("routes are matched below baseURL and the route path excludes it", async () => {
   const paths: string[] = []
   const handler = createAppHandler({
@@ -1528,19 +1343,6 @@ const readRoute = (
   children: LazyRoute[] = [],
 ): LazyRoute => ({ ...route(name, path), children, ...(Object.keys(declared).length ? readsOf(declared) : {}) })
 
-const loaderRoute = (
-  name: string,
-  path: string,
-  load?: (ctx: LoaderContext) => unknown,
-  children: LazyRoute[] = [],
-): LazyRoute => ({
-  name,
-  path,
-  children,
-  component: async () => ({ default: name }),
-  ...(load ? { loader: async () => ({ load: typedLoad(load) }) } : {}),
-})
-
 const stringAdapter = { render: async () => ({ body: "<p>page</p>" }) }
 
 test("every production payload carries the build id, the page's, the shell's and the error page's; dev has none", async () => {
@@ -1564,84 +1366,6 @@ test("every production payload carries the build id, the page's, the shell's and
   for (const path of ["/", "/spa"]) expect(await idOf(production, path)).toBe(expected)
   const dev = make(true)
   for (const path of ["/", "/spa"]) expect(await idOf(dev, path)).toBeUndefined()
-})
-
-test("loaders of the matched chain run in parallel and parent() is the only ordering", async () => {
-  const events: string[] = []
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => (release = resolve))
-  const routes = [
-    loaderRoute(
-      "docs",
-      "/docs",
-      async () => {
-        events.push("parent:start")
-        await gate
-        events.push("parent:end")
-        return { section: "docs", at: new Date(0) }
-      },
-      [
-        loaderRoute("docs-page", "/docs/:page", async ({ parent, params }) => {
-          events.push("child:start")
-          release()
-          const up = await parent<{ section: string }>()
-          events.push("child:end")
-          return { page: params.page, section: up.section }
-        }),
-      ],
-    ),
-  ]
-  const handler = createAppHandler({ routes, adapter: stringAdapter, rootId: "r" })
-  const response = await handler.fetch(new Request("http://localhost/docs/intro"))
-  expect(response.status).toBe(200)
-  expect(events).toEqual(["parent:start", "child:start", "parent:end", "child:end"])
-  const payload = payloadOf(await response.text())
-  expect(payload.route).toBe("docs-page")
-  expect(payload.data).toEqual({
-    docs: { section: "docs", at: new Date(0) },
-    "docs-page": { page: "intro", section: "docs" },
-  })
-})
-
-test("parent() skips ancestors without a loader and is undefined at the top", async () => {
-  const seen: unknown[] = []
-  const routes = [
-    loaderRoute("a", "/a", () => "A", [
-      loaderRoute("a-b", "/a/b", undefined, [
-        loaderRoute("a-b-c", "/a/b/c", async ({ parent }) => seen.push(await parent())),
-      ]),
-    ]),
-    loaderRoute("top", "/top", async ({ parent }) => seen.push(await parent())),
-  ]
-  const handler = createAppHandler({ routes, adapter: stringAdapter, rootId: "r" })
-  await handler.fetch(new Request("http://localhost/a/b/c"))
-  await handler.fetch(new Request("http://localhost/top"))
-  expect(seen).toEqual(["A", undefined])
-})
-
-test("the loader context carries its fields", async () => {
-  let ctx!: LoaderContext
-  const handler = createAppHandler({
-    routes: [loaderRoute("post", "/post/:slug", (c) => ((ctx = c), null))],
-    adapter: stringAdapter,
-    rootId: "r",
-    runtimeConfig: { secret: "s", public: { site: "x" } },
-    runtime: { name: "bun" },
-  })
-  const request = new Request("http://localhost/post/hello?tag=a&tag=b")
-  await handler.fetch(request)
-  expect(ctx.params).toEqual({ slug: "hello" })
-  expect(ctx.query).toEqual({ tag: ["a", "b"] })
-  expect(ctx.url.href).toBe("http://localhost/post/hello?tag=a&tag=b")
-  expect(ctx.route.name).toBe("post")
-  expect(ctx.event.request).toBe(request)
-  expect(ctx.event.method).toBe("GET")
-  expect(ctx.event.params).toEqual({ slug: "hello" })
-  expect(ctx.event.runtime).toEqual({ name: "bun" })
-  expect(ctx.fetch).not.toBe(globalThis.fetch)
-  expect(typeof ctx.fetch.raw).toBe("function")
-  expect(ctx.runtimeConfig).toEqual({ secret: "s", public: { site: "x" } })
-  expect(typeof ctx.parent).toBe("function")
 })
 
 test("a header and a status a read sets reach the document response", async () => {
@@ -2827,18 +2551,6 @@ test("a page's useFetch of /api/csrf sends the session and CSRF cookies, so the 
   expect((await submit(handler, "", token)).status).toBe(403)
 })
 
-test("a loader's ctx.fetch forwards the cookies on the page", async () => {
-  const handler = createAppHandler({
-    routes: [loaderRoute("contact", "/contact", ({ fetch }) => fetch("/api/csrf"))],
-    serverRoutes: csrfRoutes,
-    adapter: stringAdapter,
-    rootId: "r",
-  })
-  const page = await handler.fetch(pageRequest("/contact"))
-  expect(page.headers.getSetCookie()).toHaveLength(2)
-  expect((await submit(handler, cookieHeader(page), payloadOf(await page.text()).data.contact.token)).status).toBe(200)
-})
-
 test("a forwarded cookie and the page's own setCookie of the same name keep one line, the later", async () => {
   const handler = createAppHandler({
     routes: [route("after", "/after"), route("before", "/before")],
@@ -3394,14 +3106,13 @@ const preloadsOf = (html: string) =>
     tag.slice('<link rel="modulepreload" href="'.length, -'" fetchpriority="low">'.length),
   )
 
-test("a page's document preloads the client plugins, then the page and its shared loader", async () => {
+test("a page's document preloads the client plugins, then the page", async () => {
   const manifest = {
     entry: "/_hamur/client-entry-e.js",
     css: [],
     app: { js: ["/_hamur/app.js"], css: [] },
     plugins: { js: ["/_hamur/plugin-dep.js", "/_hamur/plugin.js"], css: [] },
     routes: { post: { js: ["/_hamur/post.js"], css: [] }, other: { js: ["/_hamur/other.js"], css: [] } },
-    loaders: { post: { js: ["/_hamur/post-load.js"], css: [] }, other: { js: ["/_hamur/other-load.js"], css: [] } },
   }
   const handler = createAppHandler({
     routes: [route("post", "/post"), route("other", "/other")],
@@ -3418,26 +3129,22 @@ test("a page's document preloads the client plugins, then the page and its share
     "/_hamur/plugin-dep.js",
     "/_hamur/plugin.js",
     "/_hamur/post.js",
-    "/_hamur/post-load.js",
   ])
 })
 
-test("a built app's document preloads the chunk of a client plugin and of the page's shared loader, not a server plugin's", async () => {
+test("a built app's document preloads the chunk of a client plugin, not a server plugin's", async () => {
   const { hamur, fetch } = await builtFetch({
     "app/plugins/analytics.client.ts": `export default () => { (globalThis as any).analytics = "client"; };`,
     "app/plugins/seed.server.ts": `export default () => { (globalThis as any).seed = "server"; };`,
     "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-    "app/pages/index.load.ts": `export const load = () => ({ ok: true });`,
     "app/pages/plain.ts": `export default () => "<h1>plain</h1>";`,
   })
-  const { plugins, loaders } = hamur.manifest!
+  const { plugins } = hamur.manifest!
   expect(plugins!.js.length).toBeGreaterThan(0)
   const home = preloadsOf(await (await fetch("/")).text())
-  for (const js of [...plugins!.js, ...loaders!.index!.js]) expect(home).toContain(js)
+  for (const js of plugins!.js) expect(home).toContain(js)
   const plain = preloadsOf(await (await fetch("/plain")).text())
   for (const js of plugins!.js) expect(plain).toContain(js)
-  for (const js of loaders!.index!.js)
-    if (!hamur.manifest!.routes.plain!.js.includes(js)) expect(plain).not.toContain(js)
 })
 
 const SECURITY = {
@@ -4562,9 +4269,9 @@ test("a build sends no server-timing by default and calls performance.now() no m
   expect(counts[0]).toBe(0)
 })
 
-test("serverTiming answers mw, loader, render and total for a page and mw, handler and total for a server route, one decimal each", async () => {
+test("serverTiming answers mw, render and total for a page and mw, handler and total for a server route, one decimal each", async () => {
   const handler = createAppHandler({
-    routes: [loaderRoute("blog-slug", "/blog/:slug", () => ({ post: 1 }))],
+    routes: [route("blog-slug", "/blog/:slug")],
     adapter: stringAdapter,
     rootId: "r",
     server: { serverTiming: true },
@@ -4572,9 +4279,7 @@ test("serverTiming answers mw, loader, render and total for a page and mw, handl
   })
   const page = await handler.fetch(pageRequest("/blog/a"))
   expect(page.status).toBe(200)
-  expect(page.headers.get("server-timing")).toMatch(
-    /^mw;dur=\d+\.\d, loader;dur=\d+\.\d;desc="blog-slug", render;dur=\d+\.\d, total;dur=\d+\.\d$/,
-  )
+  expect(page.headers.get("server-timing")).toMatch(/^mw;dur=\d+\.\d, render;dur=\d+\.\d, total;dur=\d+\.\d$/)
   const api = await handler.fetch(jsonRequest("/api/hello"))
   expect(api.headers.get("server-timing")).toMatch(
     /^mw;dur=\d+\.\d, function;dur=\d+\.\d, handler;dur=\d+\.\d, total;dur=\d+\.\d$/,
@@ -4744,69 +4449,6 @@ test("useGlobalCss gives a server route and a cached handler manifest.css, not a
     expect(await (await override.fetch(jsonRequest(path))).json()).toEqual(["/_bun/asset/x.css"])
 })
 
-test("an app path is its dependency as written with the query applied; any other target is its href", () => {
-  expect(fetchDependency("/api/x")).toBe("/api/x")
-  expect(fetchDependency("/api/x", { query: { a: 1 } })).toBe("/api/x?a=1")
-  expect(fetchDependency("/api/x?a=1&b=2#top", { query: { a: [3, 4], c: undefined } })).toBe("/api/x?b=2&a=3&a=4")
-  expect(fetchDependency("https://api.example.test/v1/items", { query: { page: 2 } })).toBe(
-    "https://api.example.test/v1/items?page=2",
-  )
-  expect(fetchDependency("/items", { baseURL: "https://api.example.test/v1/" })).toBe(
-    "https://api.example.test/v1/items",
-  )
-})
-
-/** `admin` layout with a loader (redirects to `/login` unless `authed`), pages `a` and `b` in it, `c` with a loader that awaits `parent()`, `plain` with no layout. */
-function layoutApp() {
-  const state = { authed: true, layout: 0, page: 0 }
-  const page = (name: string, extra: Partial<LazyRoute> = {}): LazyRoute => ({
-    name,
-    path: `/${name}`,
-    children: [],
-    component: async () => ({ default: name, meta: { layout: "admin" } }),
-    ...extra,
-  })
-  const routes: LazyRoute[] = [
-    page("a", { loader: async () => ({ load: typedLoad(() => ({ page: ++state.page })) }) }),
-    page("b"),
-    page("c", { loader: async () => ({ load: typedLoad(async ({ parent }) => ({ up: await parent() })) }) }),
-    {
-      name: "plain",
-      path: "/plain",
-      children: [],
-      component: async () => ({ default: "plain", meta: { layout: false } }),
-    },
-    route("login", "/login"),
-  ]
-  const parents: unknown[] = []
-  const routesSeen: string[] = []
-  const layoutLoaders = {
-    admin: async () => ({
-      load: typedLoad(async ({ depends, parent, route, query }) => {
-        depends("user")
-        parents.push(await parent())
-        routesSeen.push(route.name)
-        if ("broken" in query) throw createError({ status: 503, message: "Down" })
-        if (!state.authed) throw redirect("/login")
-        return { user: "ada", run: ++state.layout }
-      }),
-    }),
-  }
-  const handler = createAppHandler({
-    routes,
-    layouts: { admin: async () => ({ default: "admin" }) },
-    layoutLoaders,
-    adapter: stringAdapter,
-    rootId: "r",
-    server: { logLevel: "silent" },
-  })
-  const get = async (path: string) =>
-    parse(await (await handler.fetch(jsonRequest(path))).text()) as Record<string, any>
-  const document = (path: string) =>
-    handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))
-  return { state, parents, routesSeen, get, document }
-}
-
 test("the payload of a page with reads carries the server time they were asked for; one without data carries none", async () => {
   const handler = createAppHandler({
     routes: [readRoute("a", "/a", { page: () => 1 }), route("plain", "/plain")],
@@ -4819,151 +4461,6 @@ test("the payload of a page with reads carries the server time they were asked f
   expect(payload.loadedAt).toBeGreaterThanOrEqual(before)
   expect(payload.loadedAt).toBeLessThanOrEqual(Date.now())
   expect(payloadOf(await (await document("/plain")).text())).not.toHaveProperty("loadedAt")
-})
-
-test("the payload carries what the layout's and the page's load read from the URL; a load left out of the payload has none", async () => {
-  const docs = (extra: Record<string, unknown> = {}): LazyRoute => ({
-    name: "doc",
-    path: "/docs/:lang/:slug",
-    children: [],
-    component: async () => ({ default: "doc", meta: { layout: "docs" } }),
-    loader: async () => ({
-      load: typedLoad(({ params, query }) => ({ slug: params.slug, page: query.page })),
-      ...extra,
-    }),
-  })
-  const app = (route: LazyRoute) =>
-    createAppHandler({
-      routes: [route],
-      layouts: { docs: async () => ({ default: "docs" }) },
-      layoutLoaders: { docs: async () => ({ load: typedLoad(({ params }) => ({ tree: params.lang })) }) },
-      adapter: stringAdapter,
-      rootId: "r",
-      server: { logLevel: "silent" },
-    })
-  const page = async (route: LazyRoute) =>
-    payloadOf(
-      await (
-        await app(route).fetch(
-          new Request("http://localhost/docs/en/a?page=2&tab=x", { headers: { accept: "text/html" } }),
-        )
-      ).text(),
-    ) as { data: Record<string, unknown>; urlReads?: unknown; omitted?: string[] }
-  const payload = await page(docs())
-  expect(payload.data).toEqual({ "layout:docs": { tree: "en" }, doc: { slug: "a", page: "2" } })
-  expect(payload.urlReads).toEqual({
-    "layout:docs": { params: ["lang"], search: [] },
-    doc: { params: ["slug"], search: ["page"] },
-  })
-  const omitted = await page(docs({ serialization: "never" }))
-  expect(omitted.omitted).toEqual(["doc"])
-  expect(omitted.urlReads).toEqual({ "layout:docs": { params: ["lang"], search: [] } })
-})
-
-test("a page loader with no loader above it gets the layout's data from parent(), in the document", async () => {
-  const { document } = layoutApp()
-  const payload = payloadOf(await (await document("/c")).text())
-  expect(payload.data).toEqual({ "layout:admin": { user: "ada", run: 1 }, c: { up: { user: "ada", run: 1 } } })
-})
-
-test("a loader with searchKeys sees only those keys in ctx.query, ctx.url.search and ctx.search; one without sees the whole query", async () => {
-  const seen: Record<string, unknown[]> = { posts: [], plain: [], layout: [] }
-  const look = (name: string) =>
-    typedLoad(({ query, url, search }) => (seen[name]!.push({ query, search: url.search, validated: search }), name))
-  const routes: LazyRoute[] = [
-    {
-      name: "posts",
-      path: "/posts",
-      children: [],
-      searchKeys: ["page"],
-      component: async () => ({ default: "posts", meta: { layout: "admin" } }),
-      loader: async () => ({ load: look("posts") }),
-    },
-    {
-      name: "plain",
-      path: "/plain",
-      children: [],
-      component: async () => ({ default: "plain" }),
-      loader: async () => ({ load: look("plain") }),
-    },
-  ]
-  const handler = createAppHandler({
-    routes,
-    layouts: { admin: async () => ({ default: "admin" }) },
-    layoutLoaders: { admin: async () => ({ load: look("layout") }) },
-    layoutSearchKeys: { admin: ["tab", "x"] },
-    adapter: stringAdapter,
-    rootId: "r",
-    server: { logLevel: "silent" },
-  })
-  await handler.fetch(
-    new Request("http://localhost/posts?utm_source=x&page=2&tab=a", { headers: { accept: "text/html" } }),
-  )
-  await handler.fetch(new Request("http://localhost/posts?page=3&utm_source=y", { headers: { accept: "text/html" } }))
-  await handler.fetch(new Request("http://localhost/plain?utm_source=x&page=2", { headers: { accept: "text/html" } }))
-  expect(seen.posts).toEqual([
-    { query: { page: "2" }, search: "?page=2", validated: { page: "2" } },
-    { query: { page: "3" }, search: "?page=3", validated: { page: "3" } },
-  ])
-  expect(seen.layout).toEqual([
-    { query: { tab: "a" }, search: "?tab=a", validated: { tab: "a" } },
-    { query: {}, search: "", validated: {} },
-  ])
-  expect(seen.plain).toEqual([
-    {
-      query: { utm_source: "x", page: "2" },
-      search: "?utm_source=x&page=2",
-      validated: { utm_source: "x", page: "2" },
-    },
-  ])
-})
-
-test("a loader with searchKeys sees ctx.route.query, ctx.route.search and ctx.route.fullPath narrowed the same way", async () => {
-  const seen: unknown[] = []
-  const routes: LazyRoute[] = [
-    {
-      name: "doc",
-      path: "/doc",
-      children: [],
-      searchKeys: ["page"],
-      component: async () => ({ default: "doc" }),
-      loader: async () => ({
-        load: typedLoad(
-          ({ route }) => (seen.push({ query: route.query, search: route.search, fullPath: route.fullPath }), 1),
-        ),
-      }),
-    },
-  ]
-  const handler = createAppHandler({ routes, adapter: stringAdapter, rootId: "r", server: { logLevel: "silent" } })
-  await handler.fetch(new Request("http://localhost/doc?share=tok&page=2", { headers: { accept: "text/html" } }))
-  await handler.fetch(new Request("http://localhost/doc?preview=1&page=3", { headers: { accept: "text/html" } }))
-  expect(seen).toEqual([
-    { query: { page: "2" }, search: { page: "2" }, fullPath: "/doc?page=2" },
-    { query: { page: "3" }, search: { page: "3" }, fullPath: "/doc?page=3" },
-  ])
-})
-
-test("a built app reads searchKeys of a page and of a layout loader into both bundles' route records", async () => {
-  const { app, fetch } = await builtFetch({
-    "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-    "app/pages/posts.ts": `export default () => "<h1>posts</h1>";`,
-    "app/pages/posts.load.ts": `export const searchKeys = ["page"] as const;\nexport const load = ({ query, url }: { query: object; url: URL }) => ({ query, search: url.search });`,
-    "app/layouts/default.ts": `export default ({ children }: { children: string }) => children;`,
-    "app/layouts/default.load.ts": `export const searchKeys = ['tab'];\nexport const load = ({ query }: { query: object }) => ({ query });`,
-  })
-  const answer = payloadOf(
-    await (await fetch("/posts?utm_source=x&page=2&tab=t", { headers: { accept: "text/html" } })).text(),
-  )
-  expect(answer.data).toEqual({
-    "layout:default": { query: { tab: "t" } },
-    posts: { query: { page: "2" }, search: "?page=2" },
-  })
-  const files = await Array.fromAsync(new Bun.Glob("**/*.js").scan(join(app.root, ".output/public")))
-  const client = (await Promise.all(files.map((file) => Bun.file(join(app.root, ".output/public", file)).text()))).join(
-    "\n",
-  )
-  expect(client).toMatch(/searchKeys:\s*\["page"\]/)
-  expect(client).toMatch(/default:\s*\["tab"\]/)
 })
 
 test("in dev a payload holding a private runtime config value logs once per page and key; a production server logs nothing", async () => {
@@ -4990,7 +4487,7 @@ test("in dev a payload holding a private runtime config value logs once per page
     "[hamur] " +
       diagnostic(
         "HAMUR_W2011",
-        "the payload of /secret holds the value of runtimeConfig.apiKey: load returns what the browser may see",
+        "the payload of /secret holds the value of runtimeConfig.apiKey: a read returns what the browser may see",
       ),
   ])
   expect(await run(false)).toEqual([])
@@ -5649,131 +5146,6 @@ describe("status helpers", () => {
   })
 })
 
-describe("the headers export of a load file", () => {
-  type Mod = import("../app/loader.ts").LoaderModule
-  const record = (name: string, path: string, mod: Mod, children: LazyRoute[] = [], file?: string): LazyRoute => ({
-    name,
-    path,
-    children,
-    component: async () => ({ default: name }),
-    loader: async () => mod,
-    sharedLoader: async () => mod,
-    ...(file ? { loaderFile: file } : {}),
-  })
-  const html = (handler: ReturnType<typeof createAppHandler>, path: string) =>
-    quietly(() => handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })))
-  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-  for (const [slow, label] of [
-    ["parent", "the parent's"],
-    ["child", "the child's"],
-  ] as const) {
-    test(`the deepest result wins whichever load finishes first (${label} load is slow)`, async () => {
-      const parent = record(
-        "dash",
-        "/dash",
-        {
-          load: async () => (slow === "parent" && (await sleep(20)), { n: 1 }),
-          headers: () => ({ "cache-control": "max-age=60", "x-parent": "1" }),
-        },
-        [
-          record("dash-x", "/dash/x", {
-            load: async () => (slow === "child" && (await sleep(20)), { n: 2 }),
-            headers: ({ data, parentHeaders }) => {
-              const merged = new Headers(parentHeaders)
-              merged.set("cache-control", "max-age=10")
-              merged.set("x-n", String((data as { n: number }).n))
-              return merged
-            },
-          }),
-        ],
-      )
-      const response = await html(
-        createAppHandler({ routes: [parent], adapter: stringAdapter, rootId: "r" }),
-        "/dash/x",
-      )
-      expect([
-        response.headers.get("cache-control"),
-        response.headers.get("x-parent"),
-        response.headers.get("x-n"),
-      ]).toEqual(["max-age=10", "1", "2"])
-    })
-  }
-
-  test("a route without the export keeps what an earlier result set", async () => {
-    const parent = record("dash", "/dash", { load: () => 1, headers: () => ({ "cache-control": "max-age=60" }) }, [
-      record("dash-x", "/dash/x", { load: () => 2 }),
-    ])
-    const response = await html(createAppHandler({ routes: [parent], adapter: stringAdapter, rootId: "r" }), "/dash/x")
-    expect(response.headers.get("cache-control")).toBe("max-age=60")
-  })
-
-  test("set-cookie in a result fails the answer and sets no cookie", async () => {
-    const route = record(
-      "index",
-      "/",
-      { load: () => 1, headers: () => ({ "set-cookie": "a=1" }) },
-      [],
-      "/srv/app/pages/index.load.ts",
-    )
-    const lines: string[] = []
-    const response = await html(
-      createAppHandler({
-        routes: [route],
-        adapter: stringAdapter,
-        rootId: "r",
-        writeLine: (_level, line) => void lines.push(line),
-      }),
-      "/",
-    )
-    expect(response.status).toBe(500)
-    expect(response.headers.get("set-cookie")).toBeNull()
-    expect(lines.some((line) => line.includes("HAMUR_E2107 headers() of "))).toBe(true)
-  })
-
-  test("a route boundary stops the chain at the failing route, whose headers gets error and no data", async () => {
-    const seen: unknown[] = []
-    const boundary = async () => ({ default: "DashError" })
-    const parent = record(
-      "dash",
-      "/dash",
-      { load: () => ({ nav: 1 }), headers: ({ data }) => (seen.push(["dash", data]), { "x-from": "dash" }) },
-      [
-        {
-          ...record("dash-x", "/dash/x", {
-            load: () => {
-              throw createError({ status: 500, message: "broken" })
-            },
-            headers: ({ data, error, parentHeaders }) => (
-              seen.push(["dash-x", data, error?.status, parentHeaders.get("x-from")]),
-              { "cache-control": "no-store" }
-            ),
-          }),
-          error: boundary,
-        },
-      ],
-    )
-    const response = await html(
-      createAppHandler({
-        routes: [{ ...parent, error: boundary }],
-        adapter: stringAdapter,
-        rootId: "r",
-        errorPage: "ErrorPage",
-      }),
-      "/dash/x",
-    )
-    expect([response.status, response.headers.get("cache-control"), response.headers.get("x-from")]).toEqual([
-      500,
-      "no-store",
-      "dash",
-    ])
-    expect(seen).toEqual([
-      ["dash", { nav: 1 }],
-      ["dash-x", undefined, 500, "dash"],
-    ])
-  })
-})
-
 describe("answer hooks", () => {
   const meta = '<meta name="x">'
   const injecting = (handler: ReturnType<typeof createAppHandler>) =>
@@ -6373,7 +5745,7 @@ describe("shells", () => {
     expect(shell.html).not.toContain("</body>")
     expect(shell.end).toBe("</body></html>")
     expect(shell.holes).toEqual([
-      { kind: "deferred", id: 0, route: "page", key: "greeting", read: true },
+      { kind: "deferred", id: 0, level: "page", read: "greeting" },
       { kind: "server-island", uid: "s0", name: "User", p: expect.any(String) },
     ])
   })
@@ -7206,38 +6578,30 @@ describe("kept imports", () => {
   afterEach(() => keepImports(false))
 
   const counted = () => {
-    const seen = { route: 0, loader: 0 }
+    let imports = 0
     const [record] = rawRoutes([serverRoute("text", "/api/text", () => "ok")])
     const handler = createAppHandler({
-      routes: [
-        {
-          ...loaderRoute("page", "/"),
-          loader: async () => (seen.loader++, { load: () => ({ n: 1 }) }),
-        },
-      ],
+      routes: [],
       adapter: stringAdapter,
       rootId: "r",
-      serverRoutes: [{ ...record!, handler: () => (seen.route++, record!.handler()) }],
+      serverRoutes: [{ ...record!, handler: () => (imports++, record!.handler()) }],
     })
-    return { seen, handler }
+    return { handler, imports: () => imports }
   }
   const twice = async (handler: ReturnType<typeof createAppHandler>) => {
     for (let i = 0; i < 2; i++) {
       expect((await handler.fetch(new Request("http://localhost/api/text"))).status).toBe(200)
-      expect((await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))).status).toBe(
-        200,
-      )
     }
   }
 
-  test("two requests import a server route once, and a load file once when kept and twice when not", async () => {
+  test("two requests import a server route once, kept or not", async () => {
     const off = counted()
     await twice(off.handler)
-    expect(off.seen).toEqual({ route: 1, loader: 2 })
+    expect(off.imports()).toBe(1)
     keepImports(true)
     const on = counted()
     await twice(on.handler)
-    expect(on.seen).toEqual({ route: 1, loader: 1 })
+    expect(on.imports()).toBe(1)
   })
 
   test("a rejected import is tried again by the next request", async () => {

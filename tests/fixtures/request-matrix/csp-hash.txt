@@ -124,7 +124,7 @@ GET /lost {accept: text/html}
     reporting-endpoints: hamur="/_hamur/reports"
     vary: accept
     body: 665 bytes, sha256 925abcfa7caf8301
-    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
     500 Internal Server Error
@@ -136,7 +136,7 @@ GET /broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     body: 687 bytes, sha256 b00dd2a2ab52edd8
-    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+    calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /hello.txt
     200

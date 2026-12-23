@@ -239,7 +239,6 @@ const DEVTOOLS_MARKERS = [
   "hamur:plugin:",
   "hamur:hook:",
   "hamur:middleware:",
-  "hamur:loader:",
   "hamur:read:",
   "hamur:navigation",
 ]
@@ -720,9 +719,6 @@ describe("client features reach the client only when asked for", () => {
     { file: "app/page-scripts.ts", marker: undefined },
   ]
   const BUILD_ONLY = ["app/navigator/intercept.ts", "app/navigator/pending.ts"]
-  const LOADER_CACHE = "app/loader-cache.ts"
-  const LOADS_MODULES = ["app/client-loader.ts", "app/loader.ts", "app/url-reads.ts"]
-  const LOADER_MODULES = [LOADER_CACHE, ...LOADS_MODULES]
   const SERVER_HTML = "app/server-component.ts"
   const ENGINE = "app/navigator/engine.ts"
   /** The navigation engine's chunk: the parts of the navigator only a navigation, a page prefetch or a repaint runs, and the modules only they import. */
@@ -800,30 +796,14 @@ describe("client features reach the client only when asked for", () => {
       expect({ path, found: text.includes(RULES_MARKER) }).toEqual({ path, found: false })
   }, 180_000)
 
-  test("an app with no load, no server-only component and no server-only page has no code that runs a load or shows server HTML, and the file that brings one back puts it in the entry's closure, what runs a load only beside a head export", async () => {
-    const plain = await built("no-load", "")
-    for (const file of [...LOADER_MODULES, SERVER_HTML])
-      expect({ file, held: holders(plain.metafile, file) }).toEqual({ file, held: [] })
-
-    const load = `export const load = () => "terms";\n`
-    const loading = await built("load", "", { "app/pages/legal.load.ts": load })
-    const heading = await built("load-head", "", {
-      "app/pages/legal.load.ts": `${load}export const head = () => ({ title: "Terms" });\n`,
-    })
-    const where = ({ metafile, closure }: typeof loading, file: string) => {
-      const held = holders(metafile, file)
-      return { file, held: held.length > 0, static: held.some((path) => closure.has(path)) }
-    }
-    expect(where(loading, LOADER_CACHE)).toEqual({ file: LOADER_CACHE, held: true, static: true })
-    for (const file of LOADS_MODULES) expect(where(loading, file)).toEqual({ file, held: true, static: false })
-    for (const file of LOADER_MODULES) expect(where(heading, file)).toEqual({ file, held: true, static: true })
-    expect(holders(loading.metafile, SERVER_HTML)).toEqual([])
+  test("an app with no server-only component and no server-only page has no code that shows server HTML, and the page that brings one back puts it in the entry's closure", async () => {
+    const plain = await built("no-server-only", "")
+    expect(holders(plain.metafile, SERVER_HTML)).toEqual([])
 
     const page = await built("server-only", "", {
       "app/pages/terms.ts": `export const meta = { serverOnly: true };\nexport default () => "terms";\n`,
     })
     expect(holders(page.metafile, SERVER_HTML).some((path) => page.closure.has(path))).toBe(true)
-    for (const file of LOADER_MODULES) expect({ file, held: holders(page.metafile, file) }).toEqual({ file, held: [] })
   }, 240_000)
 
   test("a server-only component brings the shared code into the client, and the adapter's wrapper with the page that imports it, not with the entry", async () => {

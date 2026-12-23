@@ -3987,6 +3987,29 @@ const DATE_FIELDS = {
     title: 'Time rules',
     strip: true,
   },
+  duration: {
+    name: 'DurationField',
+    segs: [
+      ['seg', '1', 40, 26],
+      ['lit', 'hr', 26, 20],
+      ['seg', '30', 50, 34],
+      ['lit', 'min', 32, 26],
+    ],
+    focus: 2,
+    size: [14, 17],
+    aria: ['minute', 'aria-valuemin 0 · max 59 · now 30'],
+    hidden: ['text', 'PT1H30M'],
+    valueText: '"1 hour, 30 minutes"',
+    pgs: 'day 7 · hour 6 · minute and second 15',
+    letters: 'not used',
+    rules: [
+      'value is an ISO 8601 duration',
+      'an empty segment counts as 0',
+      'the top segment ends at max or 999',
+      'the top stops, the others wrap',
+    ],
+    title: 'Duration rules',
+  },
   dateTime: {
     name: 'DateTimeField',
     segs: [
@@ -4200,6 +4223,8 @@ export const yearFieldDrawing = () => dateFieldSheetOf('year')
 export const yearFieldCover = () => dateFieldCoverOf('year')
 export const timeFieldDrawing = () => dateFieldSheetOf('time')
 export const timeFieldCover = () => dateFieldCoverOf('time')
+export const durationFieldDrawing = () => dateFieldSheetOf('duration')
+export const durationFieldCover = () => dateFieldCoverOf('duration')
 export const dateTimeFieldDrawing = () => dateFieldSheetOf('dateTime')
 export const dateTimeFieldCover = () => dateFieldCoverOf('dateTime')
 
@@ -9361,6 +9386,65 @@ export function bottomNavigationCover() {
   ])
 }
 
+// ════ Swipe Actions ══════════════════════════════════════════════════════════════════════════
+// A row whose Content is pulled toward the start, with the two Actions of the end side beside it
+export function swipeActionsDrawing() {
+  const x0 = 100,
+    w = 300,
+    h = 60,
+    top = 120,
+    aw = 64,
+    cw = w - aw * 2
+  return frame({
+    name: 'Swipe Actions',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'clips the row'],
+      ['Content', 'slides · swipe'],
+      ['Trigger', 'aria-expanded'],
+      ['Actions', 'one box per side'],
+      ['Action', 'button'],
+    ],
+    body: [
+      rect(x0, top, w, h, 8, 'part'),
+      rect(x0 + 4, top + 4, cw - 8, h - 8, 4, 'part tintp'),
+      bar(x0 + 16, top + 22, 74, 5),
+      bar(x0 + 16, top + 36, 50, 4),
+      rect(x0 + cw - 44, top + 18, 30, 24, 4, 'ink'),
+      rect(x0 + cw, top + 4, aw * 2 - 4, h - 8, 4, 'thin dashed'),
+      rect(x0 + cw + 4, top + 8, aw - 8, h - 16, 3, 'ink'),
+      rect(x0 + cw + aw, top + 8, aw - 8, h - 16, 3, 'part fw'),
+      text(x0, top - 28, '--swipe-actions-offset', 'dim start'),
+      text(x0, top - 14, '[data-open] · [data-swiping] · [data-full-swipe]', 'dim start'),
+      dimH(x0 + cw, x0 + w, top + h + 24, top + h + 4, '128'),
+    ],
+    bals: [
+      [1, x0 + 20, top, 72],
+      [2, x0 + 60, top + h - 4, 232],
+      [3, x0 + cw - 29, top + 18, 96],
+      [4, x0 + w - 4, top + 4, 136],
+      [5, x0 + w - 16, top + h - 14, 196],
+    ],
+  })
+}
+
+export function swipeActionsCover() {
+  const x0 = 45,
+    w = 190,
+    h = 40,
+    top = 30,
+    cw = 110
+  return cover('Swipe Actions', [
+    rect(x0, top, w, h, 6, 'part'),
+    rect(x0 + 3, top + 3, cw - 6, h - 6, 4, 'part tintp'),
+    bar(x0 + 14, top + 13, 56, 4),
+    bar(x0 + 14, top + 24, 38, 3),
+    rect(x0 + cw + 3, top + 5, 34, h - 10, 3, 'ink'),
+    rect(x0 + cw + 42, top + 5, 34, h - 10, 3, 'part fw'),
+  ])
+}
+
 // ════ Sticky ═════════════════════════════════════════════════════════════════════════════════
 // A scroll frame with two layers of one part stacked at its top edge, the second set off by
 // --sticky-offset, and the content that scrolls under them
@@ -9566,6 +9650,84 @@ export function announcementBannerCover() {
   ])
 }
 
+// ════ Drill-down Menu ════════════════════════════════════════════════════════════════════════
+// Root around the Viewport, which clips the Levels side by side: the one behind to the left, the
+// active one in the frame with its Back, Title and List of Items, each a Link or a Trigger
+export function drillDownMenuDrawing() {
+  const x0 = 170,
+    w = 190,
+    top = 66,
+    h = 196,
+    row = (k) => top + 76 + k * 28
+  return frame({
+    name: 'Drill Down Menu',
+    total: 9,
+    scale: 1,
+    parts: [
+      ['Root', 'nav · data-depth'],
+      ['Viewport', 'clips · height'],
+      ['Level', 'div · inert'],
+      ['Back', 'button'],
+      ['Title', 'h2 · focused'],
+      ['List', 'ul · named by Title'],
+      ['Item', 'li'],
+      ['Link', 'a · aria-current'],
+      ['Trigger', 'button · expanded'],
+    ],
+    rowH: 20,
+    body: [
+      rect(x0 - 8, top - 8, w + 16, h + 16, 6, 'thin'),
+      rect(x0, top, w, h, 4, 'part'),
+      rect(x0 - 96, top, 88, h, 4, 'thin dashed'),
+      bar(x0 - 84, row(0), 56, 4),
+      bar(x0 - 84, row(1), 44, 4),
+      path(`M${x0 + 18} ${top + 13}L${x0 + 13} ${top + 18}L${x0 + 18} ${top + 23}`, 'ink'),
+      bar(x0 + 28, top + 18, 60, 4),
+      bar(x0 + 14, top + 46, 70, 7),
+      rect(x0 + 6, top + 62, w - 12, 112, 2, 'thin dashed'),
+      rect(x0 + 10, row(0) - 11, w - 20, 22, 2, 'thin dashed'),
+      bar(x0 + 14, row(0), 92, 4),
+      rect(x0 + 10, row(1) - 11, w - 20, 22, 2, 'part tintp'),
+      bar(x0 + 14, row(1), 68, 4),
+      bar(x0 + 14, row(2), 82, 4),
+      path(
+        `M${x0 + w - 22} ${row(2) - 5}L${x0 + w - 17} ${row(2)}L${x0 + w - 22} ${row(2) + 5}`,
+        'ink',
+      ),
+      bar(x0 + 14, row(3), 56, 4),
+      text(x0 - 96, top - 26, '--drill-down-menu-height', 'dim start'),
+      text(x0 - 96, top - 12, '[data-active] · [data-behind]', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w + 8, top - 4, 40],
+      [2, x0 + w, top + 4, 62],
+      [3, x0 + w - 4, top + 34, 84],
+      [4, x0 + 90, top + 18, 106],
+      [5, x0 + 86, top + 46, 128],
+      [6, x0 + w - 6, top + 66, 150],
+      [7, x0 + w - 10, row(0), 172],
+      [8, x0 + 84, row(1), 196],
+      [9, x0 + w - 17, row(2), 224],
+    ],
+  })
+}
+export function drillDownMenuCover() {
+  const x0 = 95,
+    w = 100,
+    top = 10
+  return cover('Drill Down Menu', [
+    rect(x0 - 50, top, 44, 80, 4, 'thin dashed'),
+    bar(x0 - 42, 34, 26, 3),
+    bar(x0 - 42, 48, 20, 3),
+    rect(x0, top, w, 80, 4, 'part'),
+    path(`M${x0 + 12} 18L${x0 + 8} 22L${x0 + 12} 26`, 'ink'),
+    bar(x0 + 8, 38, 40, 6),
+    bar(x0 + 8, 54, 56, 3),
+    bar(x0 + 8, 68, 44, 3),
+    path(`M${x0 + w - 14} 64L${x0 + w - 10} 68L${x0 + w - 14} 72`, 'ink'),
+  ])
+}
+
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
@@ -9717,5 +9879,300 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+// ════ Animated Image ═════════════════════════════════════════════════════════════════════════
+// Root a box: the img, the canvas of its first frame over it and the PlayControl on the corner
+export function animatedImageDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 120 * S,
+    x0 = 70,
+    x1 = x0 + w,
+    top = 80,
+    cx = x1 - 30,
+    cy = top + h - 30
+  return frame({
+    name: 'Animated Image',
+    total: 4,
+    scale: S,
+    parts: [
+      ['Root', 'div · data-playing'],
+      ['PlayControl', 'button · before'],
+      ['Image', 'img · your alt'],
+      ['Still', 'canvas · aria-hidden'],
+    ],
+    body: [
+      rect(x0, top, w, h, 8, 'part'),
+      rect(x0 + 8, top + 8, w - 16, h - 16, 4, 'thin dashed'),
+      circle(x0 + 90, top + 76, 26, 'part tintp'),
+      circle(x0 + 150, top + 58, 26, 'thin dashed'),
+      circle(cx, cy, 18, 'part fw'),
+      path(`M${f(cx - 6)} ${f(cy - 8)}V${f(cy + 8)}M${f(cx + 6)} ${f(cy - 8)}V${f(cy + 8)}`, 'ink'),
+      text(x0, top - 14, '[data-playing] · [data-reduced-motion]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + 12],
+      [2, cx + 18, cy],
+      [3, x0 + 116, top + 76],
+      [4, x0 + 176, top + 58],
+    ],
+  })
+}
+export function animatedImageCover() {
+  return cover('Animated Image', [
+    rect(70, 14, 140, 72, 8, 'part'),
+    circle(120, 54, 16, 'part tintp'),
+    circle(156, 44, 16, 'thin dashed'),
+    circle(192, 68, 11, 'part fw'),
+    path('M188 63V73M196 63V73', 'ink'),
+  ])
+}
+
+// ════ List Detail ════════════════════════════════════════════════════════════════════════════
+// Root the pair side by side: the List with its Items, the second one open, and the Detail with
+// Back, Title and Empty
+export function listDetailDrawing() {
+  const x0 = 84,
+    w = 336,
+    x1 = x0 + w,
+    top = 80,
+    h = 160,
+    split = x0 + 120,
+    iy = (k) => top + 14 + k * 36
+  return frame({
+    name: 'List Detail',
+    total: 7,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-view'],
+      ['List', 'div'],
+      ['Item', 'button · aria-current'],
+      ['Detail', 'div · aria-labelledby'],
+      ['Back', 'button · hidden when wide'],
+      ['Title', 'h2 · focus target'],
+      ['Empty', 'div · while null'],
+    ],
+    body: [
+      rect(x0, top, w, h, 6, 'part'),
+      rect(x0 + 8, top + 8, 104, h - 16, 4, 'thin dashed'),
+      ...[0, 1, 2].flatMap((k) => [
+        rect(x0 + 14, iy(k), 92, 28, 3, k === 1 ? 'part tintp' : 'ink'),
+        bar(x0 + 22, iy(k) + 8, 44, 4),
+        bar(x0 + 22, iy(k) + 17, 68, 3),
+      ]),
+      rect(split, top + 8, x1 - split - 8, h - 16, 4, 'thin dashed'),
+      rect(split + 12, top + 18, 44, 18, 3, 'thin dashed'),
+      bar(split + 12, top + 50, 110, 8),
+      bar(split + 12, top + 72, 168, 4),
+      bar(split + 12, top + 86, 140, 4),
+      rect(split + 12, top + 106, 180, 34, 3, 'thin dashed'),
+      text(x0, top - 14, '[data-view] · [data-stacked]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + 4],
+      [2, x0 + 108, top + h - 14],
+      [3, x0 + 106, iy(1) + 14],
+      [4, x1 - 8, top + h - 14],
+      [5, split + 56, top + 24],
+      [6, split + 122, top + 54],
+      [7, split + 192, top + 122],
+    ],
+  })
+}
+export function listDetailCover() {
+  return cover('List Detail', [
+    rect(50, 16, 180, 68, 6, 'part'),
+    bar(62, 28, 40, 4),
+    rect(58, 40, 52, 14, 3, 'part tintp'),
+    bar(62, 64, 36, 4),
+    path('M118 16V84', 'thin'),
+    bar(132, 32, 56, 6),
+    bar(132, 50, 84, 4),
+    bar(132, 62, 66, 4),
+  ])
+}
+
+// ════ Zoomable View ══════════════════════════════════════════════════════════════════════════
+// the Viewport clipping a zoomed Content, with the buttons and the Value in a row under it
+export function zoomableViewDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 120 * S,
+    x0 = 70,
+    x1 = x0 + w,
+    top = 40,
+    row = top + h + 30,
+    b = 30,
+    at = (i) => x0 + i * (b + 8)
+  return frame({
+    name: 'Zoomable View',
+    total: 8,
+    scale: S,
+    parts: [
+      ['Root', 'status · instructions'],
+      ['Viewport', 'role group · clips'],
+      ['Content', 'transform from vars'],
+      ['ZoomIn', 'button'],
+      ['ZoomOut', 'button'],
+      ['Reset', 'button'],
+      ['Pan', 'button · direction'],
+      ['Value', 'span · 200%'],
+    ],
+    body: [
+      rect(x0 - 8, top - 8, w + 16, h + 66, 6, 'thin dashed'),
+      rect(x0 - 2, top + 8, w + 30, h + 2, 4, 'thin dashed'),
+      rect(x0, top, w, h, 6, 'part'),
+      rect(x0 + 40, top + 24, 110, 66, 4, 'part tintp'),
+      circle(x0 + 196, top + 78, 26, 'part muted'),
+      rect(at(0), row - b / 2, b, b, 6, 'part'),
+      minus(at(0) + b / 2, row, 6, 'ink'),
+      text(at(1) + b / 2, row + 4, '200%', 'val', 12),
+      rect(at(2), row - b / 2, b, b, 6, 'part'),
+      plus(at(2) + b / 2, row, 6, 'ink'),
+      rect(at(3), row - b / 2, b, b, 6, 'part'),
+      text(at(3) + b / 2, row + 4, 'Fit', 'val', 11),
+      rect(at(4), row - b / 2, b, b, 6, 'part'),
+      text(at(4) + b / 2, row + 5, '→', 'val', 14),
+      text(x0, top - 14, '--zoomable-view-zoom · pan-x · pan-y', 'dim start'),
+    ],
+    bals: [
+      [1, x1 + 8, top - 8],
+      [2, x1, top + 40],
+      [3, x0 + 196, top + 78],
+      [4, at(2) + b - 4, row - b / 2 + 4, row - 64],
+      [5, at(0) + 4, row + b / 2 - 4, row + 44],
+      [6, at(3) + b - 4, row + b / 2 - 4, row + 22],
+      [7, at(4) + b, row],
+      [8, at(1) + b / 2, row - 10, row - 36],
+    ],
+  })
+}
+export function zoomableViewCover() {
+  const x0 = 70,
+    top = 12,
+    w = 140,
+    h = 76
+  return cover('Zoomable View', [
+    rect(x0, top, w, h, 6, 'part'),
+    rect(x0 + 24, top + 16, 56, 34, 4, 'part tintp'),
+    circle(x0 + 106, top + 50, 14, 'part muted'),
+    rect(x0 + w - 22, top + h - 40, 16, 16, 4, 'part'),
+    plus(x0 + w - 14, top + h - 32, 4, 'ink'),
+    rect(x0 + w - 22, top + h - 22, 16, 16, 4, 'part'),
+    minus(x0 + w - 14, top + h - 14, 4, 'ink'),
+  ])
+}
+
+// ════ Table of Contents ══════════════════════════════════════════════════════════════════════
+// The Root beside the page it follows: a List of four Items, the second holding a nested List, each
+// with a Link; the second is current, its bar in the accent
+export function tableOfContentsDrawing() {
+  const x0 = 100,
+    w = 150,
+    top = 76,
+    rows = [0, 0, 1, 1, 0]
+  const y = (k) => top + 22 + k * 34
+  return frame({
+    name: 'Table of Contents',
+    total: 4,
+    scale: 1,
+    parts: [
+      ['Root', 'nav · named'],
+      ['List', 'ul · nests'],
+      ['Item', 'li · data-active'],
+      ['Link', 'a · aria-current'],
+    ],
+    body: [
+      rect(x0, top, w, 180, 6, 'part'),
+      rect(x0 + 8, top + 8, w - 16, 164, 4, 'thin dashed'),
+      ...rows.flatMap((depth, k) => [
+        rect(x0 + 16 + depth * 16, y(k) - 11, w - 32 - depth * 16, 22, 3, 'thin dashed'),
+        rect(x0 + 16 + depth * 16, y(k) - 11, 2.5, 22, 1, k === 1 ? 'part fw' : 'bar'),
+        bar(x0 + 26 + depth * 16, y(k), 72 - depth * 14, k === 1 ? 5 : 4, k === 1 ? 'bar dk' : 'bar'),
+      ]),
+      rect(x0 + w + 30, top, 120, 180, 4, 'thin'),
+      ...[0, 1, 2, 3, 4, 5, 6].map((k) => bar(x0 + w + 44, top + 24 + k * 22, k % 3 ? 92 : 56, 4)),
+      text(x0, top - 14, '[data-active] · aria-current="location"', 'dim start'),
+      dimH(x0, x0 + w, top + 204, top + 184, '150'),
+    ],
+    bals: [
+      [1, x0 + w, top + 10],
+      [2, x0 + w - 8, y(0) + 17],
+      [3, x0 + w - 16, y(1)],
+      [4, x0 + 98, y(2)],
+    ],
+  })
+}
+export function tableOfContentsCover() {
+  const rows = [0, 0, 1, 0]
+  return cover('Table of Contents', [
+    rect(52, 14, 80, 72, 4, 'part'),
+    ...rows.flatMap((depth, k) => [
+      rect(60 + depth * 10, 22 + k * 15, 2, 11, 1, k === 1 ? 'part fw' : 'bar'),
+      bar(68 + depth * 10, 27.5 + k * 15, 46 - depth * 10, k === 1 ? 4 : 3, k === 1 ? 'bar dk' : 'bar'),
+    ]),
+    rect(146, 14, 82, 72, 4, 'thin'),
+    ...[0, 1, 2, 3].map((k) => bar(156, 27 + k * 16, k % 2 ? 62 : 44, 3)),
+  ])
+}
+
+// ════ Truncated Text ═════════════════════════════════════════════════════════════════════════
+// Text a single line cut at the end in its box, the Popup above it with the whole string
+export function truncatedTextDrawing() {
+  const x0 = 120,
+    x1 = 310,
+    ty = 214,
+    h = 34,
+    pt = 92,
+    pb = 140,
+    cx = (x0 + x1) / 2
+  return frame({
+    name: 'Truncated Text',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Arrow', 'points at the text'],
+      ['Popup', 'aria-hidden'],
+      ['Positioner', 'sideOffset 8'],
+      ['Portal', 'document.body'],
+      ['Text', 'span · data-truncated'],
+      ['Root', 'no element'],
+    ],
+    body: [
+      vline(cx, 56, 272, 'axis'),
+      rect(x0 - 34, pt - 30, x1 - x0 + 68, pb - pt + 40, 3, 'thin dashed'),
+      rect(x0 - 24, pt - 8, x1 - x0 + 48, pb - pt + 16, 3, 'thin dashed'),
+      rect(x0 - 16, pt, x1 - x0 + 32, pb - pt, 8, 'part fw'),
+      bar(x0 - 2, pt + 17, x1 - x0 + 4, 6, 'bar w'),
+      bar(x0 + 30, pt + 32, x1 - x0 - 60, 6, 'bar w'),
+      arrow(cx, pb, 'down', 7, true),
+      rect(x0, ty, x1 - x0, h, 3, 'part'),
+      bar(x0 + 10, ty + h / 2, x1 - x0 - 48, 6, 'bar dk'),
+      text(x1 - 20, ty + h / 2 + 4, '…', 'glyph', 16),
+      dimH(x0, x1, ty + h + 30, ty + h + 4, '190'),
+    ],
+    bals: [
+      [1, cx + 4, pb + 4, pb + 18],
+      [2, x1 + 16, pt + 24],
+      [3, x1 + 24, pt - 6, pt - 4],
+      [4, x1 + 34, pt - 28, pt - 36],
+      [5, x1, ty + h / 2],
+      [6, x1 + 2, ty + h + 30, 270],
+    ],
+  })
+}
+export function truncatedTextCover() {
+  return cover('Truncated Text', [
+    rect(62, 10, 156, 34, 6, 'part fw'),
+    bar(74, 22, 132, 4.5, 'bar w'),
+    bar(96, 33, 88, 4.5, 'bar w'),
+    arrow(140, 44, 'down', 6, true),
+    rect(80, 62, 120, 24, 3, 'part'),
+    bar(88, 74, 86, 5, 'bar dk'),
+    text(188, 78, '…', 'glyph', 14),
   ])
 }

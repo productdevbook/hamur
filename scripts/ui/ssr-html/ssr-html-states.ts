@@ -126,7 +126,8 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason:
+        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -141,6 +142,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: () => true,
       reason:
         'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+  ],
+  'swipe-actions': [
+    {
+      match: /^hamur-swipe-actions: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style` on the Root; the offset, size and progress variables are measured when it binds, which the five do in their effects after hydrating',
     },
   ],
   toggle: [
@@ -216,6 +225,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: (state) => state.props.keepMounted === true && !state.props.loading,
       reason:
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
+    },
+  ],
+  'zoomable-view': [
+    {
+      match: /^hamur-zoomable-view-instructions: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason: 'the instructions, always hidden, write the `hidden` the server wrote again when they bind',
     },
   ],
   accordion: [
@@ -537,6 +553,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "the Viewport's id is generated, and Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
     },
   ],
+  'zoomable-view': (['id', 'aria-controls', 'aria-describedby'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the ids of the Viewport and the instructions are generated, and the buttons and the Viewport name them: the elements write both when they upgrade (the README's server references)",
+  })),
   'file-upload': [
     {
       framework: 'svelte',
@@ -592,6 +614,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       states: (state) => state.props.value === null,
       reason:
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Indicator with no tab selected",
+    },
+  ],
+  'list-detail': [
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason:
+        'the Title takes its generated id when it binds; the server template has none, so an author who points at one writes its id',
     },
   ],
   'loading-overlay': [
@@ -798,7 +828,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
+        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
     },
   ],
 }
@@ -831,13 +861,16 @@ const WEB_POPUP_REFS =
 const WEB_PORTAL =
   "the five render a Portal's subtree on the client only; the web template is the author's portal element with its parts, which moves to its container when it upgrades (`hidden` while the popup is closed)"
 const LABELLED = ['popover', 'popconfirm']
-for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
+for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card', 'truncated-text']) {
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
-    ...['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])].map(
+    ...(id === 'truncated-text'
+      ? []
+      : ['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])]
+    ).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(['data-base-ui-portal', 'hidden'] as const).map((attribute) => ({
+    ...['data-base-ui-portal', 'hidden'].map((attribute) => ({
       framework: 'web' as const,
       extra: 'div',
       attribute,
@@ -861,6 +894,27 @@ for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
     },
   ]
 }
+
+expectedLogs['truncated-text'].push({
+  match: /-(?:portal|positioner): the upgrade wrote hidden again$/,
+  states: () => true,
+  reason:
+    'a server cannot tell whether the text is cut, so the tooltip is closed there and its Portal and Positioner are written `hidden` again when they upgrade',
+})
+
+const announced = (state: State) => state.props.announce === true
+expectedLogs.popover.push(
+  {
+    match: /^Base UI: A Popover with `announce` opened with a focusable element inside its popup\./,
+    states: (state) => announced(state) && state.props.defaultOpen === true,
+    reason: "the tree's Popup holds a Close, and an announced one is only for text",
+  },
+  {
+    match: /^Base UI: <Popover\.Root> has both `announce` and `modal`\./,
+    states: (state) => announced(state) && state.props.modal !== false,
+    reason: 'the states cross `announce` with every `modal`, and the two props exclude each other',
+  },
+)
 
 // The color lane of BN-705: the form controls have no hidden input, and the picker's popup is
 // Popover's.
@@ -904,6 +958,26 @@ expectedLogs['image-compare'] = [
     states: () => true,
     reason:
       'the Handle names its input with its own `aria-label` when it binds, and the value text is spelled in the runtime locale once hydrated (en-US on the server), as the five do in their effects after hydrating',
+  },
+]
+knownDivergences['animated-image'] = (['id', 'aria-describedby'] as const).map((attribute) => ({
+  framework: 'web' as const,
+  attribute,
+  reason:
+    "the web server template renders each part on its own (`renderAttributes`), with no id for the Image nor the PlayControl's `aria-describedby` that names it: both write them when they upgrade",
+}))
+expectedLogs['animated-image'] = [
+  {
+    match: /^img: the upgrade wrote data-loading again$/,
+    states: () => true,
+    reason:
+      'the Image reads its loading status from the `img` when it binds (`data-loading` until it loads), as the five do in their effects after hydrating',
+  },
+  {
+    match: /^(?:canvas: the upgrade wrote (?:data-slot|aria-hidden|style)|img: the upgrade wrote style) again$/,
+    states: (state) => state.props.stillSrc === undefined,
+    reason:
+      'the server writes no canvas; the Still adds one when it upgrades and hides the stopped image under it, which the five do in their effects after hydrating',
   },
 ]
 expectedLogs['color-swatch-picker'] = [
@@ -1643,7 +1717,14 @@ expectedLogs['mention-input'] = [
 
 // The date fields of BN-706: the Root's id, which its segments' and value text's ids and the
 // group's name derive from, is generated when it binds, and there is no hidden input.
-for (const id of ['date-field', 'time-field', 'date-time-field', 'month-field', 'year-field'])
+for (const id of [
+  'date-field',
+  'time-field',
+  'duration-field',
+  'date-time-field',
+  'month-field',
+  'year-field',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -2129,11 +2210,22 @@ export const residues: Record<string, Residue> = {
     fixed: { name: 'agree', value: 'yes' },
     single: ['nativeButton'],
   },
-  popover: {},
+  popover: { single: ['announce'] },
   tooltip: {
     single: ['disableHoverablePopup'],
   },
   popconfirm: {},
+  'truncated-text': {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'truncate',
+        value: 'middle',
+        reason:
+          "the web server markup is the author's string; the element splits it into the two runs of `truncate=\"middle\"` when it upgrades",
+      },
+    ],
+  },
   // The web server template has no presence builder yet (BN-554), so the web column does not render it.
   presence: { frameworks: FIVE },
   'preview-card': {},
@@ -2476,6 +2568,8 @@ export const residues: Record<string, Residue> = {
   sticky: {},
   // The three Rows of `headerTree`.
   header: {},
+  // Install with Options below it, and Usage (`tableOfContentsTree`).
+  'table-of-contents': {},
   // The hidden root and its two empty regions.
   'live-announcer': {
     modes: [{ prop: 'style', values: [undefined, { color: 'red' }] }],
@@ -2765,6 +2859,13 @@ export const residues: Record<string, Residue> = {
   'bottom-navigation': {},
   // The Status and the Region with an outage and a release, each with its Close (`announcementBannerTree`).
   'announcement-banner': {},
+  // A PlayControl, an Image with an `alt`, and the Still, which the server never renders (`animatedImageTree`).
+  'animated-image': {
+    fixed: { src: '/cat.gif' },
+    options: [{ prop: 'stillSrc', values: [undefined, '/cat.png'] }],
+  },
+  // The root Level and the Levels Men and Shoes, each with its Back and Title (`drillDownMenuTree`).
+  'drill-down-menu': {},
   // Code active, Issues with its count, Settings and the Indicator; `prehydrate` adds its script (`sectionNavTree`).
   'section-nav': {},
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
@@ -2777,10 +2878,17 @@ export const residues: Record<string, Residue> = {
       },
     ],
   },
+  // A start Actions with one Action, the Content with its Trigger and an end Actions with two, the
+  // second a full swipe (`swipeActionsTree`).
+  'swipe-actions': {},
   // A Root with its Link (`linkCardTree`).
   'link-card': {},
+  // A List of two Items and a Detail with its Back, Title and Empty (`listDetailTree`).
+  'list-detail': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
+  // The Viewport with its Content, the six buttons, Value, the instructions and the status region (`zoomableViewTree`).
+  'zoomable-view': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],
@@ -2893,6 +3001,11 @@ export const residues: Record<string, Residue> = {
   // As DateField; `hourCycle` 24 drops the day period, `granularity` adds the seconds.
   'time-field': {
     single: ['forceLeadingZeros', 'autoAdvance', 'segmentRole'],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // As TimeField with a duration's segments; `max` bounds the first.
+  'duration-field': {
+    single: ['largestUnit', 'granularity', 'unitDisplay', 'autoAdvance', 'segmentRole'],
     unrendered: [WEB_NO_FIELD],
   },
   // As TimeField, with the date's segments first.

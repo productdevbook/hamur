@@ -6,7 +6,7 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
-Ported (131): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream), Section Nav (not upstream), AnnouncementBanner (not upstream).
+Ported (137): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream), DrillDownMenu (not upstream), Section Nav (not upstream), TableOfContents (not upstream), TruncatedText (not upstream), ListDetail (not upstream), ZoomableView (not upstream), AnnouncementBanner (not upstream), DurationField (not upstream).
 
 ## Install
 
@@ -43,6 +43,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Menubar } from '@hamur/ui-vue/menubar'`                                    | the component itself                                                                                                                                                                                                                                                                                                                                               |
 | `import { Popover } from '@hamur/ui-vue/popover'`                                    | `Root`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Arrow`, `Backdrop`, `Viewport`, `Title`, `Description`, `Close`, `Handle`, `createHandle`                                                                                                                                                                                                                     |
 | `import { Popconfirm } from '@hamur/ui-vue/popconfirm'`                              | `Root`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Arrow`, `Title`, `Description`, `Cancel`, `Confirm`, `Handle`, `createHandle`                                                                                                                                                                                                                                 |
+| `import { TruncatedText } from '@hamur/ui-vue/truncated-text'`                       | not upstream: `Root`, `Text`, `Portal`, `Positioner`, `Popup`, `Arrow`; `truncate="middle"` reads the string from the Text's slot or `text` prop                                                                                                                                                                                                                   |
 | `import { Spotlight } from '@hamur/ui-vue/spotlight'`                                | `Root`, `Trigger`, `Portal`, `Backdrop`, `Viewport`, `Popup`, `Title`, `Description`, `Close`, `Input`, `List`, `Group`, `GroupLabel`, `Collection`, `Item`, `Separator`, `Empty`, `Status`, `Handle`, `createHandle`                                                                                                                                              |
 | `import { Tooltip } from '@hamur/ui-vue/tooltip'`                                    | `Provider`, `Root`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Arrow`, `Viewport`, `Handle`, `createHandle`                                                                                                                                                                                                                                                      |
 | `import { PreviewCard } from '@hamur/ui-vue/preview-card'`                           | `Root`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Arrow`, `Backdrop`, `Viewport`, `Handle`, `createHandle`                                                                                                                                                                                                                                                      |
@@ -57,6 +58,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { DateField } from '@hamur/ui-vue/date-field'`                               | not upstream: `Root`, `Input`, `Segment`, `Clear`                                                                                                                                                                                                                                                                                                                  |
 | `import { TimeField } from '@hamur/ui-vue/time-field'`                               | not upstream: `Root` and the DateField parts                                                                                                                                                                                                                                                                                                                       |
 | `import { DateTimeField } from '@hamur/ui-vue/date-time-field'`                      | not upstream: `Root` and the DateField parts                                                                                                                                                                                                                                                                                                                       |
+| `import { DurationField } from '@hamur/ui-vue/duration-field'`                       | not upstream: `Root` and the DateField parts                                                                                                                                                                                                                                                                                                                       |
 | `import { DatePicker } from '@hamur/ui-vue/date-picker'`                             | not upstream: `Root`, `Control`, `Input`, `Segment`, `Clear`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Calendar`, `Preset`, `Close`                                                                                                                                                                                                                            |
 | `import { DateRangePicker } from '@hamur/ui-vue/date-range-picker'`                  | not upstream: `Root`, `Control`, `Input`, `Segment`, `Separator`, `Clear` and the DatePicker popup parts                                                                                                                                                                                                                                                           |
 | `import { MonthCalendar } from '@hamur/ui-vue/month-calendar'`                       | not upstream: `Root`, `PrevButton`, `NextButton`, `Heading`, `ViewTrigger`, `MonthGrid`, `YearGrid`, `GridBody`, `GridRow`, `Cell`, `Month`, `Year`                                                                                                                                                                                                                |
@@ -78,8 +80,11 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { ImageCompare } from '@hamur/ui-vue/image-compare'`                         | not upstream: Root, Before, After, Divider and Handle of the image compare research note's decision; the Handle renders its range input after its children                                                                                                                                                                                                         |
 | `import { BottomNavigation } from '@hamur/ui-vue/bottom-navigation'`                 | not upstream: Root, List, Item, Link, Icon, Label and Badge; the neutral suite `tests/ui/src/bottom-navigation/` is the spec; the Item is an instance of its own, and the Link's `active` is the app's current destination                                                                                                                                         |
 | `import { AnnouncementBanner } from '@hamur/ui-vue/announcement-banner'`             | not upstream: Root, Region, Item, Close and Status                                                                                                                                                                                                                                                                                                                 |
+| `import { DrillDownMenu } from '@hamur/ui-vue/drill-down-menu'`                      | not upstream: Root, Viewport, Level, Back, Title, List, Item, Link and Trigger; each Level is an instance of its own, given the Root's                                                                                                                                                                                                                             |
 | `import { Log } from '@hamur/ui-vue/log'`                                            | not upstream: Root, Viewport, Content, Item, JumpToEnd and Status; `following` also takes `v-model:following`                                                                                                                                                                                                                                                      |
 | `import { LinkCard } from '@hamur/ui-vue/link-card'`                                 | not upstream: Root and Link; a press on the Root's surface follows the Link                                                                                                                                                                                                                                                                                        |
+| `import { ListDetail } from '@hamur/ui-vue/list-detail'`                             | not upstream: Root, List, Item, Detail, Title, Back and Empty; `v-model:value` holds the open item                                                                                                                                                                                                                                                                 |
+| `import { TableOfContents } from '@hamur/ui-vue/table-of-contents'`                  | not upstream: Root, List, Item and Link; see Table of Contents below                                                                                                                                                                                                                                                                                               |
 | `import { PhoneInput } from '@hamur/ui-vue/phone-input'`                             | not upstream: the phone input research note's decision; the Root renders its group element with the hidden inputs of the number and the region after its children, and the picker's parts are the Combobox's                                                                                                                                                       |
 | `import { Pagination } from '@hamur/ui-vue/pagination'`                              | not upstream: `Root`, `Collection`, `Item`, `Ellipsis`, `First`, `Previous`, `Next`, `Last`, `Value`, `Status`, `PageSize`                                                                                                                                                                                                                                         |
 | `import { Rating } from '@hamur/ui-vue/rating'`                                      | not upstream: `Root`, `Item`, `Clear`, `Value`                                                                                                                                                                                                                                                                                                                     |
@@ -131,6 +136,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Sticky } from '@hamur/ui-vue/sticky'`                                      | not upstream: `Sticky`                                                                                                                                                                                                                                                                                                                                             |
 | `import { Header } from '@hamur/ui-vue/header'`                                      | not upstream: Root and Row                                                                                                                                                                                                                                                                                                                                         |
 | `import { LoadingOverlay } from '@hamur/ui-vue/loading-overlay'`                     | not upstream: Root, Content and Overlay                                                                                                                                                                                                                                                                                                                            |
+| `import { ZoomableView } from '@hamur/ui-vue/zoomable-view'`                         | not upstream: Root, Viewport, Content, ZoomIn, ZoomOut, Reset, Pan and Value                                                                                                                                                                                                                                                                                       |
 | `import { Presence } from '@hamur/ui-vue/presence'`                                  | not upstream: `Presence`                                                                                                                                                                                                                                                                                                                                           |
 | `import { LiveAnnouncer } from '@hamur/ui-vue/live-announcer'`                       | not upstream: `LiveAnnouncer`; also `announce`                                                                                                                                                                                                                                                                                                                     |
 | `import { registerHotkey } from '@hamur/ui-vue/hotkeys'`                             | not upstream: no part; `registerHotkey`, `matchesHotkey`, `isValidHotkey`, `getHotkeyKeys`                                                                                                                                                                                                                                                                         |
@@ -655,6 +661,30 @@ in the app's stylesheet:
 }
 ```
 
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-vue/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value` (`v-model:value`), `defaultValue`, `focusTarget` and `labels`.
+
+```vue
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
+
 ## Header
 
 `import { Header } from '@hamur/ui-vue/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
@@ -759,5 +789,77 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-vue/swipe-actions'`. `v-model:open-side` binds the open side.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `createParts` over dom's `animatedImagePrimitive`
+(`src/animated-image/index.ts`). The Image renders a `<picture>` with the `<source>` around the
+`<img>` when it has a `stillSrc`; `class` stays on the `<img>`, which the Image's `rootRef` exposes.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-vue/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. For a picture,
+give the Content an `img` through `render`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

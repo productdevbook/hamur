@@ -134,7 +134,9 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'skip-nav-link',
   'sticky',
   'header',
+  'drill-down-menu',
   'loading-overlay',
+  'zoomable-view',
   'live-announcer',
   'clipboard',
   'qr-code',
@@ -166,6 +168,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'date-field',
   'date-time-field',
   'time-field',
+  'duration-field',
   'month-field',
   'year-field',
   'image-cropper',
@@ -212,9 +215,14 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'image-compare',
   'bottom-navigation',
   'announcement-banner',
+  'animated-image',
   'section-nav',
   'log',
   'link-card',
+  'swipe-actions',
+  'list-detail',
+  'table-of-contents',
+  'truncated-text',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { computed, ref } from "vue"
 import type { ComputedRef } from "vue"
-import { clearError, useRouter, useFetch, useData, useHead, useSeoMeta } from "./index.ts"
+import { clearError, useRouter, useFetch, useHead, useSeoMeta } from "./index.ts"
 import type {
   UseAsyncDataResult,
   ErrorBoundaryFallbackProps,
@@ -102,16 +102,6 @@ test("useHead and useSeoMeta accept refs, computeds and getters as leaves", () =
     useSeoMeta({ description: ref("d"), ogTitle: () => "t" })
     // @ts-expect-error a number is no title
     useHead({ title: ref(1) })
-  }
-  expect(typeof typed).toBe("function")
-})
-
-test("useData<T> still gives T and useData() gives unknown", () => {
-  const typed = () => {
-    const data = useData<{ a: 1 }>()
-    const unnamed = useData()
-    const same: [Equal<typeof data, ComputedRef<{ a: 1 }>>, Equal<typeof unnamed, ComputedRef<unknown>>] = [true, true]
-    return same
   }
   expect(typeof typed).toBe("function")
 })
