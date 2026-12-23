@@ -27,6 +27,7 @@ import { MaskedInput } from '@hamur/ui-angular/masked-input'
 export default class Example {
   shortYear = (text: string) =>
     text
+      .trim()
       .replace(/^20(\d\d)\D(\d\d)$/, '$2/$1')
       .replace(/^(\d)\D+20(\d\d)$/, '0$1/$2')
       .replace(/^(\d\d)\D*20(\d\d)$/, '$1$2')

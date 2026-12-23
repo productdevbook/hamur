@@ -11209,6 +11209,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       ['1/2029', '01/29'],
       ['2029-12', '12/29'],
       ['122029', '12/29'],
+      ['12/2029 ', '12/29'],
       ['12/29', '12/29'],
     ]) {
       await maskedClear(page)
