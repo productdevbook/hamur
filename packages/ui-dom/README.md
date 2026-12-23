@@ -363,7 +363,7 @@ tab stop.
 
 `src/tabs.ts` is `tabsPrimitive`, `tabsTags` and `tabsDocs` (BN-485), beside the helpers the other
 renderers still import (`TabsListObserver`, `TabPressTracker`, `computeTabActivationDirection`,
-`getTabIndicatorGeometry`). The tab list is the `rovingFocusRoot` (its `list` slot), the tabs are
+`getTabIndicatorGeometry`, from `src/indicator-geometry.ts`). The tab list is the `rovingFocusRoot` (its `list` slot), the tabs are
 `rovingFocusSlots` keyed by a renderer-filled `key`, and their metadata (`disabled`, `id`, `value`)
 is the tab map the panels' `aria-labelledby`, the indicator and the uncontrolled fallback
 (`TabsValueReconciler`) read. A panel registers its id for `aria-controls` and its index as it is
@@ -1013,6 +1013,37 @@ without one. While a static Row holds the focus or an open popup, `--header-stat
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 
+## Section Nav
+
+`section-nav` exports `sectionNavPrimitive` (Root, List, Indicator) and `sectionNavItemPrimitive` (an Item's
+own instance: the Item and its Link), their tags, `sectionNavDocs` and `sectionNavTree`. The Link is
+`aria-current="page"` and `data-active` from `active`, on the server too; an `aria-current` among its props
+wins. The Items and Links register as they bind and the List finds its own with `contains`, so a List or an
+Item can also be another component's part, such as an Overflow List's Root and Items, or have an element
+between them.
+
+While bound, the List measures the active Link (`indicator-geometry`, shared with Tabs and Segment Group) in a
+microtask after a Link, an Item or its children change, and in a `ResizeObserver` on itself, its entries and
+its Links. The Indicator renders `--active-link-*`; it is `hidden` while no active Link takes room, and
+`data-resizing` for one frame when something else than another active Link moved it. The List writes
+`data-overflow-x-start` and `data-overflow-x-end` while its `overflow-x` is `auto` or `scroll`, and scrolls to
+the active Link with `scrollIntoViewIfNeeded`, which moves no other container. When the List is resized while
+something else in it has focus, it keeps that in view instead. A Link is in view as `scrollIntoViewIfNeeded`
+sees it, clear of the scroll padding (`getScrollIntoViewOffsets`), so one the reader left under a fade stays
+there when a counter changes. Left, Right, Home and End move
+between the Items' Links and the first tabbable element of an entry without one (`link-row`, shared with
+Bottom Navigation).
+
+`getSectionNavPrehydrationScript({ scrollActiveIntoView })` is the script an adapter renders right after the
+Indicator for `renderBeforeHydration`: it does the same before the first paint, and once more in that frame,
+after the script of an Overflow List has hidden Items. The Indicator's `bind` dispatches
+`INDICATOR_BOUND_EVENT` on it, which ends that script: from then on the client alone places it.
+`right` and `bottom` are measured from the padding box of the container, on the client and in the script, when
+that is where an absolutely positioned child is placed; else from the end of its content.
+`getIndicatorPrehydrationScript` writes it, and those
+of Tabs and Segment Group. `test/primitive/section-nav.test.ts` covers the roles, the keys and the warnings;
+`test/section-nav-browser.test.ts` covers the layout, with `VITEST_ENV=chromium`.
+
 ## Log
 
 `log` exports `logPrimitive` (Root, Viewport, Content, Item, JumpToEnd, Status), `logTags`, `logDocs`,
@@ -1086,8 +1117,9 @@ commits. When the overlay shows, focus in the Content moves to the Root and then
 `inert`; when it goes, `inert` is taken away, focus returns (`finalFocus`, else the element that had it,
 else the Root) if it is still on the Root, on the body or in the Overlay, and `onBlockedChange` is
 called last, so the app's own `focus()` wins. All of it is written to the elements in one step, before
-the renderer patches them. A region inside another one hands its focus over: what one gives back is
-kept on the Root of the one still blocked. The status region is outside the Content, whose
+the renderer patches them. A region inside another one hands its focus over: focus stays on the Root of
+the outermost one still blocked, and what the inner one decides (`finalFocus`, `false` too) waits until
+that one is given back. The status region is outside the Content, whose
 `aria-busy` would silence it, waits 200 ms after it was added before its first text and is emptied 7
 seconds after the last one. The enter and exit of the Overlay are state (`transitionStatus`), so a
 `keepMounted` one plays them too. A renderer passes `hydrating: true` on the server and while

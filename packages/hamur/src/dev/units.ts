@@ -212,6 +212,8 @@ interface UnitRecord {
 }
 
 export interface UnitStore {
+  /** Whether the store is full enough to try an incremental build. */
+  ready(): boolean
   /** Takes the graph of a whole build run in the current directory, and builds in the background each unit the store lacks or holds from other files. */
   adopt(inputs: Inputs): void
   /** Forgets the graph after a whole build that failed: until the next one serves, every edit builds the whole graph. */
@@ -647,6 +649,7 @@ export function createUnitStore(
   }
 
   return {
+    ready: () => ready,
     drop,
     async close() {
       closed = true

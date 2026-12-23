@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { commands } from 'vitest/browser'
 import { defaultKey } from '@hamur/ui-core/primitive/index'
+import { pickerScope } from '../src/internals/color-picker-scope'
+import type { PickerScope } from '../src/internals/color-picker-scope'
 import { instanceOf } from '../src/internals/primitive'
 import { builders, webTemplate } from './ssr-html/builders'
 import { upgradeLogs } from './ssr-html/upgrade'
@@ -60,7 +62,7 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
     for (const [key, descriptor] of Object.entries(instance.primitive.options)) {
       const prop = descriptor.controlled && expected[key] === undefined ? defaultKey(key) : key
       const value = expected[prop]
-      if (value === undefined) continue
+      if (!(prop in expected) && !(key in expected)) continue
       const label = `${component} ${state.name}: ${prop}`
       if (component === 'toggle' && state.props.group && key === 'pressed') {
         const button = element.querySelector('button')
@@ -68,11 +70,32 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
         continue
       }
       const actual = options[descriptor.controlled ? defaultKey(key) : key]
-      // A filter or picker switch wraps the root with a provider that supplies the model.
-      if ((key === 'filter' || key === 'picker') && typeof value === 'boolean')
-        expect(Boolean(actual), label).toBe(value)
-      else if (typeof value === 'function') expect(actual, label).toBeTypeOf('function')
-      else expect(actual === undefined ? descriptor.default : actual, label).toEqual(value)
+      if (key === 'filter' && component === 'menu') {
+        if (value) {
+          const provider = element.closest('hamur-menu-filter-provider')!
+          expect(actual, label).toMatchObject({
+            filter: provider.filter,
+            value: provider.value,
+            defaultValue: provider.defaultValue,
+            autoHighlight: provider.autoHighlight ?? false,
+            locale: provider.locale,
+          })
+        } else expect(actual, label).toBeUndefined()
+      } else if (
+        key === 'picker' &&
+        (component === 'color-swatch' || component === 'color-swatch-picker')
+      ) {
+        const scope = pickerScope(element)?.value as PickerScope | undefined
+        expect(actual, label).toBe(scope?.model)
+        if (value) {
+          const color = component === 'color-swatch' ? '#336699' : '#00ff00'
+          expect(actual, label).toHaveProperty('value', color)
+        } else expect(actual, label).toBeUndefined()
+      } else if (typeof value === 'function') expect(actual, label).toBe(value)
+      else {
+        const effective = (option: unknown) => (option === undefined ? descriptor.default : option)
+        expect(effective(actual), label).toEqual(effective(value))
+      }
     }
     host.remove()
     hydration[state.name] = logged
