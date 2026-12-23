@@ -4,7 +4,6 @@ import type { HamurRedirect } from "hamur/app"
 import { isActionFailure, type ActionFailure, type HamurEvent } from "hamur/server"
 import { diagnostic } from "hamur/server/internal"
 import { fakeApp, ORIGIN, type FakeApp } from "../../test/fake-app.ts"
-import { storeState } from "./copy.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
 
@@ -23,7 +22,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await app.close()
   for (const spy of spies.splice(0)) spy.mockRestore()
-  expect(logged.join("\n")).not.toMatch(/polar_cst_|\/fake\/|example\.com/)
+  expect(logged.join("\n")).not.toMatch(/polar_cst_|\/fake\/|buyer\.test/)
 })
 
 const shown = (answer: HamurRedirect | ActionFailure<object>): unknown =>
@@ -99,6 +98,7 @@ describe("changePlan", () => {
   test("has the customer read again within a minute, since what it reads can be old", async () => {
     await app.act("pay", "u1", "pro-monthly")
     await app.act("holdWebhooks")
+    await app.act("lag", { state: 1 })
     const due = async () => {
       const row = await app.db.first<{ check_at: string }>`select check_at from polar_customers where id = ${"u1"}`
       return Date.parse(row!.check_at) - app.state.now
@@ -107,7 +107,7 @@ describe("changePlan", () => {
     await change("pro-monthly")
     expect(await due()).toBeGreaterThan(3_600_000)
     await change("pro-yearly")
-    expect(await due()).toBe(60_000)
+    expect([await plans(), await due()]).toEqual([["pro-monthly"], 60_000])
   })
 
   test("changes nothing for the plan the customer has", async () => {
@@ -118,10 +118,9 @@ describe("changePlan", () => {
 
   test("undoes a change that the copy does not know yet", async () => {
     await app.act("pay", "u1", "pro-monthly")
-    const old = (await app.copy())!
+    await app.act("holdWebhooks")
+    await app.act("lag", { state: 1 })
     await change("pro-yearly")
-    const asOf = new Date(app.state.now + 60_000)
-    await storeState(app.db, "fake", "u1", { state: old, polarId: undefined, asOf })
     expect(await plans()).toEqual(["pro-monthly"])
     expect(await change("pro-monthly")).toEqual(ACCOUNT)
     expect(await sold()).toMatchObject([{ product: "pro-monthly" }])

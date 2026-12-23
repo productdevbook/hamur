@@ -39,12 +39,10 @@ interface FakeAppState {
   down: boolean
   /** How many of the next states Polar gives before it has granted anything. */
   ungranted: number
-  /** The email that the app has of a visitor, in the place of one at example.com. */
+  /** The email that the app has of a visitor, in the place of one at buyer.test. */
   email: string | undefined
   /** Runs once, before Polar is asked to make a customer. */
   beforeCustomer: (() => Promise<unknown>) | undefined
-  /** How many of the next questions about a checkout find its payment under way. */
-  confirmed: number
   /** Runs once, after Polar made a checkout and before the app has its answer. */
   afterCheckout: (() => Promise<unknown>) | undefined
   /** The status that a `PATCH` fails with. */
@@ -75,7 +73,6 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     ungranted: 0,
     email: undefined,
     beforeCustomer: undefined,
-    confirmed: 0,
     afterCheckout: undefined,
     failPatch: undefined,
     sleep: undefined,
@@ -118,8 +115,6 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
       state.afterCheckout = undefined
       await after()
     }
-    if (method === "GET" && path.startsWith("/v1/checkouts/") && answer.ok && state.confirmed-- > 0)
-      return { ...answer, data: { ...(answer.data as object), status: "confirmed" } }
     return answer
   }
   const read = async (id: string) => {
@@ -141,7 +136,7 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     ...shared,
     customerFile: async (event) => {
       const id = event.request.headers.get("x-user")
-      return id === null ? null : { id, email: state.email ?? `${id}@example.com`, name: "Ada Lovelace" }
+      return id === null ? null : { id, email: state.email ?? `${id}@buyer.test`, name: "Ada Lovelace" }
     },
     sessionUser: undefined,
   })

@@ -6,7 +6,7 @@ import { diagnostic } from "hamur/server/internal"
 import { fakeApp, ORIGIN, PRODUCTS, type FakeApp } from "../../test/fake-app.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
 import { HAMUR_E7213 } from "../diagnostics/HAMUR_E7213.ts"
-import type { FakeCheckout } from "../fake/data.ts"
+import type { FakeCheckout, FakeCustomer } from "../fake/data.ts"
 import type { CheckoutOptions } from "./checkout.ts"
 import { claimCheckout } from "./checkouts.ts"
 import { storeState } from "./copy.ts"
@@ -33,7 +33,7 @@ afterEach(async () => {
   const ids = existsSync(app.file) ? (await checkouts()).map(({ id }) => id) : []
   await app.close()
   for (const spy of spies.splice(0)) spy.mockRestore()
-  expect(lines).not.toMatch(/\/fake\/|polar_c_|example\.com/)
+  expect(lines).not.toMatch(/\/fake\/|polar_c_|polar_cst_|buyer\.test/)
   expect(ids.filter((id) => lines.includes(id))).toEqual([])
 })
 
@@ -55,7 +55,7 @@ const keyOf = (url: unknown) => String(url).slice(String(url).lastIndexOf("/") +
 /** Presses Pay on the checkout; the address the buyer is sent to. */
 async function pay(url: unknown): Promise<string> {
   app.state.now += 1000
-  const response = await app.page("checkout", keyOf(url), { action: "pay", email: "u1@example.com" })
+  const response = await app.page("checkout", keyOf(url), { action: "pay", email: "u1@buyer.test" })
   expect(response.status).toBe(303)
   return response.headers.get("location")!
 }
@@ -100,7 +100,7 @@ describe("a purchase", () => {
     expect(first).toMatchObject({
       products: ["pro-monthly"],
       externalCustomerId: "u1",
-      email: "u1@example.com",
+      email: "u1@buyer.test",
       name: "Ada Lovelace",
       allowTrial: false,
       metadata: { from: "footer" },
@@ -199,20 +199,19 @@ describe("someone who owns it", () => {
 
 describe("the customer at Polar", () => {
   const CUSTOMERS = "POST /v1/customers/"
-  const customers = async (): Promise<Array<{ externalId: string | null; email: string; name: string | null }>> =>
-    JSON.parse(await readFile(app.file, "utf8")).customers
+  const customers = async (): Promise<FakeCustomer[]> => JSON.parse(await readFile(app.file, "utf8")).customers
 
   test("is made before the first checkout, which is then theirs, and once", async () => {
     await start("handbook")
     await start("tip")
-    expect(await customers()).toMatchObject([{ externalId: "u1", email: "u1@example.com", name: "Ada Lovelace" }])
+    expect(await customers()).toMatchObject([{ externalId: "u1", email: "u1@buyer.test", name: "Ada Lovelace" }])
     expect((await checkouts()).map(({ customer }) => customer)).toEqual([expect.any(String), expect.any(String)])
     expect(app.calls.filter((call) => call === CUSTOMERS)).toHaveLength(1)
   })
 
   test("is never someone else who has the email address", async () => {
-    await app.act("pay", "other@example.com", "handbook")
-    app.state.email = "Other@example.com"
+    await app.act("pay", "other@buyer.test", "handbook")
+    app.state.email = "Other@buyer.test"
     const taken = { status: 409, reason: "email", problem: "taken" }
     expect(await start("pro-monthly")).toEqual(taken)
     expect(made()).toBe(0)
@@ -239,7 +238,8 @@ describe("the customer at Polar", () => {
     await app.act("holdWebhooks")
     await app.call("DELETE", "/v1/customers/external/u1", { query: { anonymize: true } })
     expect(await start("handbook")).toStartWith(ORIGIN)
-    expect((await customers()).map(({ externalId }) => externalId)).toEqual([null, "u1"])
+    expect((await customers()).map(({ deletedAt }) => deletedAt)).toEqual([expect.any(String), null])
+    expect((await checkouts())[0]!.customer).toBe((await customers())[1]!.id)
   })
 
   test("whose new address Polar refuses at the checkout can try again at once", async () => {
@@ -385,12 +385,11 @@ describe("the way back", () => {
 
   test("goes on while the payment is under way, and calls it neither paid nor unpaid", async () => {
     await app.act("holdWebhooks")
+    await app.act("lag", { payment: 5 })
     const location = await pay(await start("handbook"))
-    app.state.confirmed = 4
     expect(await statesIn(async () => expect(await back(location)).toBe("/account"))).toBe(0)
     expect(app.state.slept).toEqual([1000, 1000, 2000])
     expect(await activating()).toEqual([])
-    app.state.confirmed = 1
     expect(await back(location)).toBe("/account")
     expect(await app.benefits()).toEqual(["handbook"])
   })

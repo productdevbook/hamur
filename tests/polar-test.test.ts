@@ -34,7 +34,7 @@ export default defineConfig(() => ({
 
 const CUSTOMER = `export default async (event) => {
   const id = event.request.headers.get("x-user")
-  return id === null ? null : { id, email: id + "@example.com" }
+  return id === null ? null : { id, email: id + "@buyer.test" }
 }
 `
 
@@ -213,7 +213,7 @@ test("a form with and without JavaScript ends on the account page with access, w
     expect((await askAs(user, "/pro")).status).toBe(403)
     const paid = await fetch(below(checkout), {
       method: "POST",
-      body: new URLSearchParams({ action: "pay", email: user + "@example.com" }),
+      body: new URLSearchParams({ action: "pay", email: user + "@buyer.test" }),
       redirect: "manual",
     })
     const location = paid.headers.get("location")!
@@ -302,7 +302,7 @@ test("a purchase in hamur dev comes back to the server that was asked, not to si
   const checkout = new URL(posted.headers.get("location")!)
   const paid = await fetch(checkout.pathname.replace("/shop", ""), {
     method: "POST",
-    body: new URLSearchParams({ action: "pay", email: "u1@example.com" }),
+    body: new URLSearchParams({ action: "pay", email: "u1@buyer.test" }),
     redirect: "manual",
   })
   const back = new URL(paid.headers.get("location")!)
