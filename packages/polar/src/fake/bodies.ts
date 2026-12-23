@@ -1,9 +1,20 @@
 import { CURRENCY, idOf, ORGANIZATION, PRICE, type Catalog } from "./catalog.ts"
-import type { FakeCheckout, FakeCustomer, FakeData, FakeOrder, FakeSession, FakeSubscription } from "./data.ts"
+import type {
+  FakeCheckout,
+  FakeCustomer,
+  FakeData,
+  FakeOrder,
+  FakeRefund,
+  FakeSession,
+  FakeSubscription,
+} from "./data.ts"
 
 export type Bodies = ReturnType<typeof createBodies>
 
 const customerOf = (data: FakeData, id: string): FakeCustomer => data.customers.find((customer) => customer.id === id)!
+
+/** The tax that went back with what was refunded of the price. */
+export const refundedTax = ({ tax, refunded, amount }: FakeOrder): number => Math.round((tax * refunded) / amount)
 
 /** The units of `meter` the customer with the external ID used. */
 export const usedUnits = (data: FakeData, externalId: string | null, meter: string): number =>
@@ -172,7 +183,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
       const held = customerOf(data, row.customer)
       const orderProduct = catalog.orderProduct(product, data.createdAt)
       const total = row.amount + row.tax
-      const refundedTax = Math.round((row.tax * row.refunded) / row.amount)
+      const taxBack = refundedTax(row)
       return {
         id: row.id,
         ...dates(row.createdAt),
@@ -193,7 +204,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
         applied_balance_amount: 0,
         due_amount: row.paid ? 0 : total,
         refunded_amount: row.refunded,
-        refunded_tax_amount: refundedTax,
+        refunded_tax_amount: taxBack,
         currency: CURRENCY,
         billing_reason: row.reason,
         billing_name: held.name,
@@ -233,7 +244,27 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
         ],
         description: orderProduct.name,
         refundable_amount: row.paid ? row.amount - row.refunded : 0,
-        refundable_tax_amount: row.paid ? row.tax - refundedTax : 0,
+        refundable_tax_amount: row.paid ? row.tax - taxBack : 0,
+      }
+    },
+
+    refund(data: FakeData, row: FakeRefund) {
+      const order = data.orders.find(({ id }) => id === row.order)!
+      return {
+        ...dates(row.createdAt),
+        id: row.id,
+        metadata: {},
+        status: row.status,
+        reason: "customer_request",
+        amount: row.amount,
+        tax_amount: row.tax,
+        currency: CURRENCY,
+        organization_id: ORGANIZATION,
+        order_id: order.id,
+        subscription_id: order.subscription,
+        customer_id: order.customer,
+        revoke_benefits: row.revoke,
+        dispute: null,
       }
     },
 

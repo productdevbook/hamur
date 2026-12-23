@@ -5,7 +5,14 @@ import { requestStore } from "../../context.ts"
 import { workersEnv } from "../cloudflare.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
-import { parseRedisUrl, RespClient, UnsentWriteError, type RespConnect, type RespSocket } from "../resp.ts"
+import {
+  COMMAND_TIMEOUT,
+  parseRedisUrl,
+  RespClient,
+  UnsentWriteError,
+  type RespConnect,
+  type RespSocket,
+} from "../resp.ts"
 
 export interface RedisDriverOptions {
   /** Connection URL, `redis://[[user]:password@]host[:port][/db]` or `rediss://` for TLS; default `VALKEY_URL`, `REDIS_URL` (of `process.env`, on Workers of `env`) or `redis://localhost:6379`. */
@@ -20,6 +27,43 @@ export interface RedisLink {
   set(key: string, value: Uint8Array, ...options: string[]): Promise<unknown>
   send(command: string, args: string[]): Promise<unknown>
   close(): void
+}
+
+/** Bun's socket idle timer also closes a quiet connection. Time only the wait for
+ * the next command reply, as RespClient does. Closing rejects the whole pipeline. */
+function bunLink(url: string | undefined, timeout: number, discard: () => void): RedisLink {
+  const client: RedisLink = new Bun.RedisClient(url)
+  let pending = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let expired: DOMException | undefined
+  function arm() {
+    timer = setTimeout(() => {
+      expired = new DOMException(`The redis connection timed out: no reply in ${timeout} ms`, "TimeoutError")
+      discard()
+      client.close()
+    }, timeout)
+  }
+  async function wait<T>(reply: Promise<T>): Promise<T> {
+    if (++pending === 1) arm()
+    try {
+      return await reply
+    } catch (error) {
+      throw expired ?? error
+    } finally {
+      if (--pending === 0) clearTimeout(timer)
+      else if (!expired) timer?.refresh()
+    }
+  }
+  return {
+    getBuffer: (key) => wait(client.getBuffer(key)),
+    set: (key, value, ...options) => wait(client.set(key, value, ...options)),
+    send: (command, args) => wait(client.send(command, args)),
+    close() {
+      clearTimeout(timer)
+      timer = undefined
+      client.close()
+    },
+  }
 }
 
 const MGET_KEYS = 1000
@@ -166,6 +210,7 @@ async function platform(kind?: "node" | "cloudflare"): Promise<Platform> {
 export function redisDriver(
   options: RedisDriverOptions = {},
   client?: RedisLink | "bun" | "node" | "cloudflare",
+  commandTimeout = COMMAND_TIMEOUT,
 ): StorageDriver & { dispose(): Promise<void> } {
   const base = options.base ?? ""
   const kind = client ?? (typeof Bun === "undefined" ? undefined : "bun")
@@ -173,14 +218,18 @@ export function redisDriver(
   let linking: Promise<RedisLink> | undefined
   let disposed = false
   const link = async (): Promise<RedisLink> => {
-    if (kind === "bun") return new Bun.RedisClient(options.url)
+    if (kind === "bun")
+      return bunLink(options.url, commandTimeout, () => {
+        redis = undefined
+        linking = undefined
+      })
     const { connect, owner, env } = await platform(kind as "node" | "cloudflare" | undefined)
     let url = options.url
     if (url === undefined) {
       const vars = await env()
       url = String(vars.VALKEY_URL || vars.REDIS_URL || "redis://localhost:6379")
     }
-    return new RespClient(parseRedisUrl(url), connect, { owner })
+    return new RespClient(parseRedisUrl(url), connect, { owner, commandTimeout })
   }
   const connection = async (): Promise<RedisLink> => {
     if (disposed) throw new DiagnosticError(HAMUR_E2178, { driver: "redis" })

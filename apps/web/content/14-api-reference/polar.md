@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, the events that tell the app of payments and access, the task that puts lost webhooks right, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -25,7 +25,7 @@ export default defineConfig(() => ({
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "polar" } })`. Its setup checks the options (a wrong value is an error naming the key, such as `polar.server must be "production", "sandbox" or "fake" (got "test")`), adds its five tables to the `default` connection of `@hamur/db` under the namespace `polar`, and refuses `@hamur/polar/server` in client code.
+The module, as `defineModule({ meta: { name: "polar" } })`. Its setup checks the options (a wrong value is an error naming the key, such as `polar.server must be "production", "sandbox" or "fake" (got "test")`), adds its six tables to the `default` connection of `@hamur/db` under the namespace `polar`, adds the task [`polar:sync`](#polarsync), and refuses `@hamur/polar/server` in client code.
 
 It needs `db()` in `use`: `@hamur/polar needs db() in use: what a customer may open is kept in your database`. It also needs `auth()` or `polar.customer`: `@hamur/polar does not know who is buying: add auth() to use, or name a file in polar.customer`. `accessToken` and `webhookSecret` must be `env("NAME")`: `polar.accessToken must be env("NAME"); a secret in the config file ends up in the repository`.
 
@@ -38,12 +38,31 @@ With `"fake"` the module plays Polar in the app's own process. It sells the prod
 The `url` of a checkout and the `customer_portal_url` of a customer session are pages of the fake, plain forms that work without JavaScript and say that no money moves. A checkout has **Pay**, **Decline** and **Back**; the portal has **Cancel**, **Resume**, and **Pay** for a subscription whose payment failed. They lead only to the `success_url` and the `return_url` that the app sent. As Polar does, the fake adds a `customer_session_token` to the `success_url` of a buyer who paid: it opens the portal, so keep the query of that address out of logs.
 
 - A webhook that the app does not answer with a 2xx is kept, and sent again with the next one.
-- A call, a field or a filter that the module does not use itself has no answer: the call is a 503 whose `cause` says `Polar is the fake in this run, which has no answer to GET /v1/refunds/`.
+- A call, a field or a filter that the module does not use itself has no answer: the call is a 503 whose `cause` says `Polar is the fake in this run, which has no answer to GET /v1/discounts/`.
 - An email address whose domain takes no mail is a 422, as it is at Polar: `example.com`, `example.net`, `example.org`, a name without a period such as `localhost`, and all below `.example`, `.invalid` and `.localhost`. An address below `.test` works in the fake alone.
 - A checkout with an `external_customer_id` that no customer has is sold to the customer who has the email address, if there is one, and the ID is lost. `POST /v1/customers/` before the checkout makes sure of the ID, and is a 422 for an address that is taken.
 - There are no discounts and no trials, an order has a tax only where [`fakePolar.pay`](#fakepolar-fakepolar) gives it one, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar).
 
 A production build has no part of the fake, and no option, variable or header turns it on there.
+
+### `polar:sync`
+
+A task of the module that runs every 5 minutes, beside the app's own tasks of that schedule, so a webhook that never comes makes the app late and not wrong. Each run
+
+- reads the buyer of a checkout that began 15 minutes ago, so one who paid and closed the browser gets in within about 20 minutes. A buyer who waits and another customer are read in turn, at most 100 of each a run;
+- reads the buyer of an order that was paid or refunded, 2 minutes after its webhook, since the webhook with what they have may be lost;
+- reads the other customers that are due, those due the longest first: a day after the last state, an hour after a period, a trial or a cancelled subscription ends, 2 minutes after a benefit that was gone is back, since Polar may answer with an old state for some seconds, and for 30 days after a customer lost everything, since a card that failed may still be charged;
+- reads, once an hour, the orders of the last 3 days and tells of those no webhook told of, none older than the module's first run;
+- reads, once an hour, the refunds since the last look and tells of those no webhook told of, however old the order is;
+- warns once of an order that was paid 10 minutes ago and opened nothing: `order 7c0a1f0e… of "pro-monthly" is paid and Polar has granted none of its benefits (pro); attach them to the product in Polar`;
+- tells the [events](#events) that were not told;
+- once a day, reads the products of the options, and deletes the rows of events told 100 days ago and of customers deleted 100 days ago.
+
+An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for, or whose answer cannot be read, is asked about again an hour later, after those who are due by then, and the run goes on with the others. After three customers in a row without an answer the run reads no more of them, and after three orders no more orders; after a 429 it asks Polar nothing more. It then does what needs no answer, and a later run goes on where it stopped, so every customer has a turn. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`. Two processes that run it at once share the work.
+
+On a preset without [scheduled tasks](/tasks) nothing runs it: call it from a scheduler of your own, `runTask("polar:sync")`. Without it an event whose listener failed is not told again, and `polar.access.revoked` waits for the next state of the customer.
+
+The event of a payment that Polar took on a retry, more than 3 days after it made the order, is missing when its webhook is lost too; the access is right.
 
 ### `PolarConfig`, `PolarProduct`, `PolarInterval`, `PolarServer`
 
@@ -69,6 +88,40 @@ type PolarServer = "production" | "sandbox" | "fake"
 
 The names of the app's products, of their benefits and of its meters, as unions of strings, so a misspelt name is a type error. An app without meters has no meter name.
 
+### `PolarOrderPaid`, `PolarOrderRefunded`, `PolarAccessGranted`, `PolarAccessRevoked`
+
+The payloads of the [events](#events). Amounts are in the smallest unit of the currency.
+
+```ts
+interface PolarOrderPaid {
+  customer: string | null // the app's ID; null for a guest and for a customer deleted in Polar
+  order: string // Polar's ID of the order
+  product: ProductName
+  amount: number // with the tax
+  tax: number
+  currency: string
+  reason: string // "purchase", "subscription_create", "subscription_cycle" for a renewal, or another of Polar's
+  subscription: string | null // Polar's ID; null for a one-time purchase
+  paidAt: string // an ISO 8601 time
+}
+interface PolarOrderRefunded {
+  customer: string | null
+  order: string
+  product: ProductName
+  refunded: number // all that was given back so far, with its tax
+  currency: string
+  full: boolean // nothing of the payment is left
+}
+interface PolarAccessGranted {
+  customer: string
+  benefit: BenefitName
+}
+interface PolarAccessRevoked {
+  customer: string
+  benefit: BenefitName
+}
+```
+
 ### `HamurPolar`
 
 The interface behind the three names. Typegen fills it in from the options, in `.hamur/types/polar.d.ts`; an app never writes to it.
@@ -89,11 +142,44 @@ A webhook is Polar's when one of the secrets signed its ID, its time and its byt
 
 The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them and Polar's own ID of the customer, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row: that of the latest state. For a second or two it can go back to a state a little older, since Polar may send one with a later time. A customer deleted in Polar has nothing from then on, and what Polar still says of them does not count for a new customer with the same external ID.
 
-A product webhook changes the row of `polar_products` that [`getProducts`](#getproducts) reads. An order webhook marks the checkout it came from as paid, and as open to buy again once the whole order is refunded.
+A product webhook changes the row of `polar_products` that [`getProducts`](#getproducts) reads. An order webhook marks the checkout it came from as paid, and as open to buy again once the whole order is refunded. The [events](#events) of a state or an order are rows of `polar_events` before the 202, and their listeners run after it.
 
-An endpoint with another API version sends other fields. The module then reads the customer or the product from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
+An endpoint with another API version sends other fields. The module then reads the customer, the product or the order from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
 
 The log names a webhook's type, its ID and what was done, and never its body.
+
+### Events
+
+The module declares four [app events](/events), so code that sends a receipt or ships a book is a listener and not a part of the webhook:
+
+| Event                  | Payload                                                                                          | Told                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `polar.order.paid`     | [`PolarOrderPaid`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked)     | for each paid order, a renewal and an order of 0 too; `reason` tells a first purchase from a renewal                         |
+| `polar.order.refunded` | [`PolarOrderRefunded`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | each time the sum that was given back grows                                                                                  |
+| `polar.access.granted` | [`PolarAccessGranted`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | when a customer has a benefit they did not have, whatever gave it                                                            |
+| `polar.access.revoked` | [`PolarAccessRevoked`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | when a benefit has been gone for 2 minutes. Polar can take one away and give it back seconds later, which is not told at all |
+
+```ts
+// server/listeners/ship-handbook.ts
+import { defineListener } from "hamur/server"
+
+export default defineListener({
+  on: "polar.order.paid",
+  async run({ order, product, customer }) {
+    if (product === "handbook") await ship({ key: order, customer })
+  },
+})
+```
+
+- **At least once.** An event is told until its listeners are done: one that throws, or a process that stops, has it told again by [`polar:sync`](#polarsync) after 5 minutes. A listener that must act once uses `order` as its key, as above. One event has one row, however often Polar sends it, and of several processes one tells it.
+- **A listener has 5 minutes.** After that the log says so and the event is told again, also while the listener still runs. One that may need longer sets `queue: true`.
+- **Access is told as it is.** An event of access that is told late, and is no longer true by then, is not told. Two can still cross, so a listener that keeps a flag of its own asks [`hasAccess({ customer }, benefit)`](#hasaccess) and stores the answer, whichever of the two events it got.
+- **In no order.** Polar's webhooks may come late, so a refund can be told before the payment, and of two refunds the larger `refunded` is the later one.
+- An order for a product, or a benefit, that the options do not list tells nothing: it is of another app in the same organization.
+- `hasAccess` follows a lost benefit at once; only the event waits 2 minutes. With the fake it does not wait.
+- A refund says that money went back, not that access ended: that is `polar.access.revoked`.
+
+The row keeps the payload until the event is told, and then only its ID. The log names the event and the order when a listener throws, and never the customer.
 
 ## `@hamur/polar/server`
 
@@ -310,13 +396,13 @@ The data of a `fail(409)`: Polar does not know the customer, who has bought noth
 function changePlan(event: HamurEvent, product: ProductName): Promise<HamurRedirect | ActionFailure<PlanFailure>>
 ```
 
-Moves the customer's one active subscription to `product`, which must have an `interval`. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed.
+Moves the customer's one active subscription to `product`, which must have an `interval`. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
 
 ```ts
 export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
 ```
 
-Without a customer it throws a 401. A plan may show in `getBilling` some seconds after the redirect, when Polar's webhook has come. The access token needs the scopes `subscriptions:read`, `subscriptions:write` and `customers:read`.
+Without a customer it throws a 401. A plan may show in `getBilling` some seconds after the redirect, when Polar's webhook has come. The access token needs the scopes `subscriptions:read`, `subscriptions:write`, `customers:read` and `products:read`.
 
 ### `PlanFailure`
 
@@ -358,15 +444,17 @@ const orders = await polarRequest("GET", "/v1/orders/", { query: { external_cust
 
 Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost connection, any other method only after a 429. `Retry-After` is waited for up to 5 seconds; a longer one ends the call.
 
-| What happened                                               | What is thrown                                                                                                                                                                       |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| the variable is not set                                     | `polar.accessToken reads POLAR_ACCESS_TOKEN, which is not set`; a built server also logs it when it starts                                                                           |
-| 401                                                         | `Polar refused the access token (401); polar.server is "sandbox", and a token works only where it was made`                                                                          |
-| 403 for a scope                                             | `Polar refused POST /v1/checkouts/ (403): the access token has no scope checkouts:write`                                                                                             |
-| 404 without the version asked in its `polar-version` header | `Polar no longer answers API version 2027-01; update @hamur/polar`                                                                                                                   |
-| 422 for a product of the body                               | `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`                                 |
-| no answer, a 3xx, a 429 or a 5xx                            | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
-| any other 4xx                                               | a [`PolarRefusedError`](#polarrefusederror)                                                                                                                                          |
+| What happened                                                   | What is thrown                                                                                                                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| the variable is not set                                         | `polar.accessToken reads POLAR_ACCESS_TOKEN, which is not set`; a built server also logs it when it starts                                                                           |
+| 401                                                             | `Polar refused the access token (401); polar.server is "sandbox", and a token works only where it was made`                                                                          |
+| 403 for a scope                                                 | `Polar refused POST /v1/checkouts/ (403): the access token has no scope checkouts:write`                                                                                             |
+| 404 without the version asked in its `polar-version` header     | `Polar no longer answers API version 2027-01; update @hamur/polar`                                                                                                                   |
+| 422, the product does not exist                                 | `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`                                 |
+| 422, the product is archived                                    | `Polar's sandbox has archived product "pro-monthly" and sells it no more; bring it back in Polar: polar products update <id> --data '{"is_archived":false}'`                         |
+| 422, the product is sold once and the call needs a subscription | `Polar's sandbox sells product "pro-monthly" once and not as a subscription; make a recurring product with that external ID in Polar, or take its interval out of polar.products`    |
+| no answer, a 3xx, a 429 or a 5xx                                | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
+| any other 4xx                                                   | a [`PolarRefusedError`](#polarrefusederror)                                                                                                                                          |
 
 The log has the status and Polar's error type, and never a body, the token, a query or an ID of the path. With `"fake"` no request leaves the process: [the fake](#the-fake) answers.
 

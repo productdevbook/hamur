@@ -492,9 +492,9 @@ describe('<ImageCropper.Viewport />', () => {
       expect(onZoomChange).not.toHaveBeenCalled()
     })
 
-    it('does not prevent a Ctrl wheel at the zoom limit', async () => {
+    it('keeps a Ctrl wheel from the browser at the zoom limit too', async () => {
       const { onZoomChange } = await setup({ defaultZoom: 5 })
-      expect(await wheel({ ctrlKey: true })).toBe(true)
+      expect(await wheel({ ctrlKey: true })).toBe(false)
       expect(onZoomChange).not.toHaveBeenCalled()
     })
 

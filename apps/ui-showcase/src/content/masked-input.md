@@ -62,7 +62,7 @@ A text input (implicit `role="textbox"`) whose text the component formats as it 
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |
 | `hero`           | A phone number with a Guide; `normalizeValue` drops a leading `+1` from an autofill or a paste.              |
 | `card`           | A card number whose `mask` function groups 15 digits for 34 and 37, checked by Field's `validate`.           |
-| `expiry`         | An expiry date `99/99` with one message for an incomplete date and one for a month over 12.                  |
+| `expiry`         | An expiry date `99/99` labelled MM/YY; `normalizeValue` takes an autofilled 12/2029 as 12/29.               |
 | `code`           | A gift card code whose `tokens` upper-case letters, typed over with `overwrite`.                             |
 | `format-on-blur` | A phone number with `formatOnBlur`: raw digits while focused, formatted once the field is left.              |
 | `controlled`     | The raw `value` held by the app, set and cleared from outside, its formatted text from `MaskedInput.format`. |

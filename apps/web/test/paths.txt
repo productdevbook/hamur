@@ -1981,6 +1981,8 @@
 /errors/HAMUR_E7217
 /errors/HAMUR_E7218
 /errors/HAMUR_E7225
+/errors/HAMUR_E7226
+/errors/HAMUR_E7227
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192
