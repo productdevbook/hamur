@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PressOrigin, hasTextSelectionIn, isInsideControl } from '../src/surface-press'
+import {
+  PressOrigin,
+  hasTextSelectionIn,
+  isInTextSelection,
+  isInsideControl,
+} from '../src/surface-press'
 
 const at = (id: string) => document.getElementById(id)!
 
@@ -54,6 +59,33 @@ describe('hasTextSelectionIn', () => {
     select(text('before'), 0, text('before'), 3)
     expect(window.getSelection()!.toString()).toBe('bef')
     expect(hasTextSelectionIn(root)).toBe(false)
+  })
+})
+
+describe('isInTextSelection', () => {
+  it.each([
+    { name: 'inside', from: 'inside', to: 'inside', expected: true },
+    { name: 'across the root', from: 'before', to: 'after', expected: true },
+    { name: 'backward across the root', from: 'after', to: 'before', expected: true },
+    { name: 'before the root', from: 'before', to: 'before', expected: false },
+    { name: 'after the root', from: 'after', to: 'after', expected: false },
+  ])('is $expected for a selection $name', ({ from, to, expected }) => {
+    const root = setup()
+    select(text(from), 1, text(to), 4)
+    expect(window.getSelection()!.toString()).not.toBe('')
+    expect(isInTextSelection(root)).toBe(expected)
+  })
+
+  it.each([
+    { name: 'around the host', from: 'before', to: 'after', expected: true },
+    { name: 'beside the root in its tree', from: 'light', to: 'light', expected: false },
+  ])('is $expected for a root in a shadow tree and text $name', ({ from, to, expected }) => {
+    document.body.innerHTML =
+      '<p id="before">before</p><div id="host"><p id="light">light</p></div><p id="after">after</p>'
+    const shadow = at('host').attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<div>inside</div><slot></slot>'
+    select(text(from), 0, text(to), 4)
+    expect(isInTextSelection(shadow.querySelector('div')!)).toBe(expected)
   })
 })
 

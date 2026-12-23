@@ -1,6 +1,6 @@
 import { Frame } from './timeout'
 
-function isFinite(animation: Animation) {
+export function isFinite(animation: Animation) {
   return animation.effect?.getComputedTiming?.().iterations !== Infinity
 }
 

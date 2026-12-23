@@ -41,8 +41,8 @@
       "gzip": 38756
     },
     "calendar-heatmap": {
-      "min": 85690,
-      "gzip": 26985
+      "min": 86106,
+      "gzip": 26786
     },
     "carousel": {
       "min": 88850,
@@ -136,10 +136,6 @@
       "min": 208180,
       "gzip": 58821
     },
-    "duration-field": {
-      "min": 107288,
-      "gzip": 32928
-    },
     "editable": {
       "min": 82565,
       "gzip": 25591
@@ -157,8 +153,8 @@
       "gzip": 12201
     },
     "file-upload": {
-      "min": 97472,
-      "gzip": 29099
+      "min": 98599,
+      "gzip": 29157
     },
     "floating-panel": {
       "min": 162602,
@@ -225,8 +221,8 @@
       "gzip": 15190
     },
     "log": {
-      "min": 63861,
-      "gzip": 20956
+      "min": 65361,
+      "gzip": 21447
     },
     "marquee": {
       "min": 72821,
@@ -337,8 +333,8 @@
       "gzip": 15616
     },
     "prompt-input": {
-      "min": 87859,
-      "gzip": 27733
+      "min": 89982,
+      "gzip": 28127
     },
     "qr-code": {
       "min": 74045,
@@ -364,9 +360,13 @@
       "min": 36484,
       "gzip": 12565
     },
+    "save-bar": {
+      "min": 99811,
+      "gzip": 31827
+    },
     "scheduler": {
-      "min": 136159,
-      "gzip": 39644
+      "min": 137757,
+      "gzip": 39617
     },
     "scroll-area": {
       "min": 65539,
@@ -375,10 +375,6 @@
     "search-field": {
       "min": 69184,
       "gzip": 21649
-    },
-    "section-nav": {
-      "min": 57455,
-      "gzip": 19191
     },
     "segment-group": {
       "min": 128165,
@@ -409,8 +405,8 @@
       "gzip": 30338
     },
     "sortable-list": {
-      "min": 104880,
-      "gzip": 31542
+      "min": 107182,
+      "gzip": 31920
     },
     "splitter": {
       "min": 72136,
@@ -431,10 +427,6 @@
     "switch": {
       "min": 64532,
       "gzip": 20639
-    },
-    "table-of-contents": {
-      "min": 55758,
-      "gzip": 18241
     },
     "tabs": {
       "min": 95685,
@@ -508,10 +500,6 @@
       "min": 143454,
       "gzip": 40203
     },
-    "truncated-text": {
-      "min": 186523,
-      "gzip": 55321
-    },
     "unstable-carousel-controls": {
       "min": 2098,
       "gzip": 958
@@ -525,8 +513,8 @@
       "gzip": 2091
     },
     "virtualizer": {
-      "min": 87514,
-      "gzip": 26102
+      "min": 87758,
+      "gzip": 26162
     },
     "visually-hidden": {
       "min": 30690,
@@ -564,9 +552,93 @@
       "min": 373969,
       "gzip": 106442
     },
+    "repeater": {
+      "min": 109836,
+      "gzip": 32782
+    },
+    "availability-grid": {
+      "min": 99871,
+      "gzip": 31259
+    },
+    "inline-completion": {
+      "min": 91399,
+      "gzip": 28645
+    },
+    "reasoning-disclosure": {
+      "min": 80067,
+      "gzip": 24911
+    },
+    "search-highlight": {
+      "min": 81985,
+      "gzip": 26497
+    },
+    "voice-recorder": {
+      "min": 91440,
+      "gzip": 28688
+    },
+    "announcement-banner": {
+      "min": 59313,
+      "gzip": 19521
+    },
+    "camera-capture": {
+      "min": 65003,
+      "gzip": 21111
+    },
+    "duration-field": {
+      "min": 107288,
+      "gzip": 32928
+    },
+    "message-thread": {
+      "min": 92990,
+      "gzip": 29273
+    },
+    "payment-card": {
+      "min": 103230,
+      "gzip": 32111
+    },
+    "rolling-number": {
+      "min": 50098,
+      "gzip": 16661
+    },
+    "section-nav": {
+      "min": 57455,
+      "gzip": 19191
+    },
+    "stories": {
+      "min": 61962,
+      "gzip": 20217
+    },
+    "table-of-contents": {
+      "min": 55758,
+      "gzip": 18241
+    },
+    "token-field": {
+      "min": 365809,
+      "gzip": 102606
+    },
+    "truncated-text": {
+      "min": 186523,
+      "gzip": 55321
+    },
     "drill-down-menu": {
       "min": 54409,
       "gzip": 18071
+    },
+    "animated-image": {
+      "min": 49156,
+      "gzip": 16421
+    },
+    "list-detail": {
+      "min": 48108,
+      "gzip": 16149
+    },
+    "swipe-actions": {
+      "min": 60591,
+      "gzip": 19803
+    },
+    "zoomable-view": {
+      "min": 68247,
+      "gzip": 22027
     }
   },
   "vue": {
@@ -596,7 +668,7 @@
     },
     "bottom-navigation": {
       "min": 49719,
-      "gzip": 16639
+      "gzip": 16851
     },
     "breadcrumb": {
       "min": 37814,
@@ -611,8 +683,8 @@
       "gzip": 40225
     },
     "calendar-heatmap": {
-      "min": 155229,
-      "gzip": 44343
+      "min": 156393,
+      "gzip": 44347
     },
     "carousel": {
       "min": 90616,
@@ -706,13 +778,9 @@
       "min": 215974,
       "gzip": 61310
     },
-    "duration-field": {
-      "min": 110689,
-      "gzip": 34077
-    },
     "editable": {
       "min": 86259,
-      "gzip": 26833
+      "gzip": 27126
     },
     "emoji-picker": {
       "min": 107683,
@@ -727,8 +795,8 @@
       "gzip": 12137
     },
     "file-upload": {
-      "min": 102264,
-      "gzip": 30829
+      "min": 103394,
+      "gzip": 30851
     },
     "floating-panel": {
       "min": 171143,
@@ -764,7 +832,7 @@
     },
     "infinite-scroll": {
       "min": 74346,
-      "gzip": 23273
+      "gzip": 23531
     },
     "input": {
       "min": 53992,
@@ -792,11 +860,11 @@
     },
     "loading-overlay": {
       "min": 46521,
-      "gzip": 15628
+      "gzip": 15854
     },
     "log": {
-      "min": 158018,
-      "gzip": 46907
+      "min": 159541,
+      "gzip": 47408
     },
     "marquee": {
       "min": 74047,
@@ -903,8 +971,8 @@
       "gzip": 15612
     },
     "prompt-input": {
-      "min": 90498,
-      "gzip": 28617
+      "min": 92600,
+      "gzip": 29013
     },
     "qr-code": {
       "min": 76208,
@@ -930,9 +998,13 @@
       "min": 36026,
       "gzip": 12536
     },
+    "save-bar": {
+      "min": 101221,
+      "gzip": 32370
+    },
     "scheduler": {
-      "min": 137269,
-      "gzip": 40187
+      "min": 138870,
+      "gzip": 40246
     },
     "scroll-area": {
       "min": 65759,
@@ -941,10 +1013,6 @@
     "search-field": {
       "min": 73059,
       "gzip": 22958
-    },
-    "section-nav": {
-      "min": 58674,
-      "gzip": 19659
     },
     "segment-group": {
       "min": 129824,
@@ -975,8 +1043,8 @@
       "gzip": 30739
     },
     "sortable-list": {
-      "min": 110788,
-      "gzip": 33489
+      "min": 113090,
+      "gzip": 33880
     },
     "splitter": {
       "min": 74786,
@@ -997,10 +1065,6 @@
     "switch": {
       "min": 65127,
       "gzip": 20979
-    },
-    "table-of-contents": {
-      "min": 56460,
-      "gzip": 18589
     },
     "tabs": {
       "min": 95757,
@@ -1074,10 +1138,6 @@
       "min": 137921,
       "gzip": 39073
     },
-    "truncated-text": {
-      "min": 199496,
-      "gzip": 59317
-    },
     "unstable-carousel-controls": {
       "min": 2098,
       "gzip": 958
@@ -1091,8 +1151,8 @@
       "gzip": 2108
     },
     "virtualizer": {
-      "min": 89707,
-      "gzip": 27062
+      "min": 89951,
+      "gzip": 27116
     },
     "visually-hidden": {
       "min": 30690,
@@ -1130,9 +1190,93 @@
       "min": 394472,
       "gzip": 113381
     },
+    "repeater": {
+      "min": 112378,
+      "gzip": 33805
+    },
+    "availability-grid": {
+      "min": 180164,
+      "gzip": 52411
+    },
+    "inline-completion": {
+      "min": 94151,
+      "gzip": 29529
+    },
+    "reasoning-disclosure": {
+      "min": 82112,
+      "gzip": 25801
+    },
+    "search-highlight": {
+      "min": 105161,
+      "gzip": 33250
+    },
+    "voice-recorder": {
+      "min": 98684,
+      "gzip": 31353
+    },
+    "announcement-banner": {
+      "min": 59443,
+      "gzip": 19722
+    },
+    "camera-capture": {
+      "min": 64512,
+      "gzip": 21311
+    },
+    "duration-field": {
+      "min": 110689,
+      "gzip": 34077
+    },
+    "message-thread": {
+      "min": 186745,
+      "gzip": 54664
+    },
+    "payment-card": {
+      "min": 104106,
+      "gzip": 32371
+    },
+    "rolling-number": {
+      "min": 50332,
+      "gzip": 16918
+    },
+    "section-nav": {
+      "min": 58674,
+      "gzip": 19659
+    },
+    "stories": {
+      "min": 63441,
+      "gzip": 20797
+    },
+    "table-of-contents": {
+      "min": 56460,
+      "gzip": 18589
+    },
+    "token-field": {
+      "min": 393405,
+      "gzip": 110522
+    },
+    "truncated-text": {
+      "min": 199496,
+      "gzip": 59317
+    },
     "drill-down-menu": {
       "min": 56181,
       "gzip": 18714
+    },
+    "animated-image": {
+      "min": 146576,
+      "gzip": 43559
+    },
+    "list-detail": {
+      "min": 49822,
+      "gzip": 16765
+    },
+    "swipe-actions": {
+      "min": 61892,
+      "gzip": 20366
+    },
+    "zoomable-view": {
+      "min": 69641,
+      "gzip": 22646
     }
   },
   "svelte": {
@@ -1177,8 +1321,8 @@
       "gzip": 41589
     },
     "calendar-heatmap": {
-      "min": 96709,
-      "gzip": 28453
+      "min": 97125,
+      "gzip": 28248
     },
     "carousel": {
       "min": 96154,
@@ -1272,10 +1416,6 @@
       "min": 220458,
       "gzip": 61284
     },
-    "duration-field": {
-      "min": 114490,
-      "gzip": 34643
-    },
     "editable": {
       "min": 88965,
       "gzip": 26561
@@ -1293,8 +1433,8 @@
       "gzip": 13059
     },
     "file-upload": {
-      "min": 109355,
-      "gzip": 30894
+      "min": 110552,
+      "gzip": 30993
     },
     "floating-panel": {
       "min": 175637,
@@ -1361,8 +1501,8 @@
       "gzip": 16029
     },
     "log": {
-      "min": 69252,
-      "gzip": 21693
+      "min": 70753,
+      "gzip": 22157
     },
     "marquee": {
       "min": 78117,
@@ -1469,8 +1609,8 @@
       "gzip": 16901
     },
     "prompt-input": {
-      "min": 94324,
-      "gzip": 29253
+      "min": 97242,
+      "gzip": 29697
     },
     "qr-code": {
       "min": 79066,
@@ -1496,9 +1636,13 @@
       "min": 40258,
       "gzip": 13320
     },
+    "save-bar": {
+      "min": 104919,
+      "gzip": 32651
+    },
     "scheduler": {
-      "min": 152450,
-      "gzip": 41793
+      "min": 154048,
+      "gzip": 41811
     },
     "scroll-area": {
       "min": 70574,
@@ -1507,10 +1651,6 @@
     "search-field": {
       "min": 75644,
       "gzip": 23043
-    },
-    "section-nav": {
-      "min": 61923,
-      "gzip": 19739
     },
     "segment-group": {
       "min": 133076,
@@ -1541,8 +1681,8 @@
       "gzip": 31411
     },
     "sortable-list": {
-      "min": 113743,
-      "gzip": 33475
+      "min": 116051,
+      "gzip": 33787
     },
     "splitter": {
       "min": 76684,
@@ -1563,10 +1703,6 @@
     "switch": {
       "min": 68366,
       "gzip": 21520
-    },
-    "table-of-contents": {
-      "min": 61182,
-      "gzip": 19193
     },
     "tabs": {
       "min": 99568,
@@ -1640,10 +1776,6 @@
       "min": 150501,
       "gzip": 40680
     },
-    "truncated-text": {
-      "min": 197479,
-      "gzip": 57423
-    },
     "unstable-carousel-controls": {
       "min": 2098,
       "gzip": 958
@@ -1657,8 +1789,8 @@
       "gzip": 3491
     },
     "virtualizer": {
-      "min": 98452,
-      "gzip": 28461
+      "min": 98696,
+      "gzip": 28518
     },
     "visually-hidden": {
       "min": 33781,
@@ -1696,9 +1828,93 @@
       "min": 428808,
       "gzip": 111069
     },
+    "repeater": {
+      "min": 118784,
+      "gzip": 34256
+    },
+    "availability-grid": {
+      "min": 111159,
+      "gzip": 32910
+    },
+    "inline-completion": {
+      "min": 98639,
+      "gzip": 30158
+    },
+    "reasoning-disclosure": {
+      "min": 86308,
+      "gzip": 26058
+    },
+    "search-highlight": {
+      "min": 89356,
+      "gzip": 28070
+    },
+    "voice-recorder": {
+      "min": 102905,
+      "gzip": 31078
+    },
+    "announcement-banner": {
+      "min": 64289,
+      "gzip": 20263
+    },
+    "camera-capture": {
+      "min": 75936,
+      "gzip": 23094
+    },
+    "duration-field": {
+      "min": 114490,
+      "gzip": 34643
+    },
+    "message-thread": {
+      "min": 105260,
+      "gzip": 30471
+    },
+    "payment-card": {
+      "min": 111930,
+      "gzip": 33377
+    },
+    "rolling-number": {
+      "min": 55663,
+      "gzip": 17878
+    },
+    "section-nav": {
+      "min": 61923,
+      "gzip": 19739
+    },
+    "stories": {
+      "min": 69517,
+      "gzip": 21253
+    },
+    "table-of-contents": {
+      "min": 61182,
+      "gzip": 19193
+    },
+    "token-field": {
+      "min": 378871,
+      "gzip": 104601
+    },
+    "truncated-text": {
+      "min": 197479,
+      "gzip": 57423
+    },
     "drill-down-menu": {
       "min": 61867,
       "gzip": 19110
+    },
+    "animated-image": {
+      "min": 56015,
+      "gzip": 17619
+    },
+    "list-detail": {
+      "min": 54442,
+      "gzip": 17130
+    },
+    "swipe-actions": {
+      "min": 66407,
+      "gzip": 20657
+    },
+    "zoomable-view": {
+      "min": 75899,
+      "gzip": 23313
     }
   },
   "angular": {
@@ -1743,8 +1959,8 @@
       "gzip": 50535
     },
     "calendar-heatmap": {
-      "min": 108255,
-      "gzip": 31148
+      "min": 108671,
+      "gzip": 30899
     },
     "carousel": {
       "min": 109987,
@@ -1838,10 +2054,6 @@
       "min": 234133,
       "gzip": 63791
     },
-    "duration-field": {
-      "min": 153558,
-      "gzip": 43832
-    },
     "editable": {
       "min": 116847,
       "gzip": 33369
@@ -1859,8 +2071,8 @@
       "gzip": 14322
     },
     "file-upload": {
-      "min": 135527,
-      "gzip": 37146
+      "min": 136728,
+      "gzip": 37117
     },
     "floating-panel": {
       "min": 190321,
@@ -1927,8 +2139,8 @@
       "gzip": 17924
     },
     "log": {
-      "min": 78053,
-      "gzip": 24152
+      "min": 79561,
+      "gzip": 24622
     },
     "marquee": {
       "min": 86120,
@@ -2035,8 +2247,8 @@
       "gzip": 19051
     },
     "prompt-input": {
-      "min": 106019,
-      "gzip": 32227
+      "min": 108426,
+      "gzip": 32646
     },
     "qr-code": {
       "min": 85733,
@@ -2062,9 +2274,13 @@
       "min": 44756,
       "gzip": 14726
     },
+    "save-bar": {
+      "min": 112221,
+      "gzip": 34573
+    },
     "scheduler": {
-      "min": 174965,
-      "gzip": 45607
+      "min": 176549,
+      "gzip": 45595
     },
     "scroll-area": {
       "min": 76992,
@@ -2073,10 +2289,6 @@
     "search-field": {
       "min": 86532,
       "gzip": 25877
-    },
-    "section-nav": {
-      "min": 67574,
-      "gzip": 21414
     },
     "segment-group": {
       "min": 175601,
@@ -2107,8 +2319,8 @@
       "gzip": 35171
     },
     "sortable-list": {
-      "min": 146090,
-      "gzip": 41420
+      "min": 148389,
+      "gzip": 41746
     },
     "splitter": {
       "min": 82976,
@@ -2129,10 +2341,6 @@
     "switch": {
       "min": 79114,
       "gzip": 24354
-    },
-    "table-of-contents": {
-      "min": 66302,
-      "gzip": 20783
     },
     "tabs": {
       "min": 108350,
@@ -2206,10 +2414,6 @@
       "min": 163697,
       "gzip": 42771
     },
-    "truncated-text": {
-      "min": 212405,
-      "gzip": 61484
-    },
     "unstable-carousel-controls": {
       "min": 2098,
       "gzip": 958
@@ -2227,8 +2431,8 @@
       "gzip": 4887
     },
     "virtualizer": {
-      "min": 109760,
-      "gzip": 32412
+      "min": 112160,
+      "gzip": 32743
     },
     "visually-hidden": {
       "min": 38152,
@@ -2266,9 +2470,93 @@
       "min": 499864,
       "gzip": 129929
     },
+    "repeater": {
+      "min": 130309,
+      "gzip": 36757
+    },
+    "availability-grid": {
+      "min": 139301,
+      "gzip": 40021
+    },
+    "inline-completion": {
+      "min": 110348,
+      "gzip": 33154
+    },
+    "reasoning-disclosure": {
+      "min": 95109,
+      "gzip": 28211
+    },
+    "search-highlight": {
+      "min": 100274,
+      "gzip": 30648
+    },
+    "voice-recorder": {
+      "min": 133686,
+      "gzip": 37890
+    },
+    "announcement-banner": {
+      "min": 70063,
+      "gzip": 21899
+    },
+    "camera-capture": {
+      "min": 85413,
+      "gzip": 25193
+    },
+    "duration-field": {
+      "min": 153558,
+      "gzip": 43832
+    },
+    "message-thread": {
+      "min": 115411,
+      "gzip": 33032
+    },
+    "payment-card": {
+      "min": 127786,
+      "gzip": 37066
+    },
+    "rolling-number": {
+      "min": 64169,
+      "gzip": 19734
+    },
+    "section-nav": {
+      "min": 67574,
+      "gzip": 21414
+    },
+    "stories": {
+      "min": 77972,
+      "gzip": 23209
+    },
+    "table-of-contents": {
+      "min": 66302,
+      "gzip": 20783
+    },
+    "token-field": {
+      "min": 439625,
+      "gzip": 116744
+    },
+    "truncated-text": {
+      "min": 212405,
+      "gzip": 61484
+    },
     "drill-down-menu": {
       "min": 68532,
       "gzip": 20769
+    },
+    "animated-image": {
+      "min": 61694,
+      "gzip": 19287
+    },
+    "list-detail": {
+      "min": 60556,
+      "gzip": 18767
+    },
+    "swipe-actions": {
+      "min": 72777,
+      "gzip": 22466
+    },
+    "zoomable-view": {
+      "min": 87794,
+      "gzip": 26012
     }
   },
   "solid": {
@@ -2313,8 +2601,8 @@
       "gzip": 40499
     },
     "calendar-heatmap": {
-      "min": 87603,
-      "gzip": 27462
+      "min": 88136,
+      "gzip": 27295
     },
     "carousel": {
       "min": 90635,
@@ -2408,10 +2696,6 @@
       "min": 214453,
       "gzip": 60562
     },
-    "duration-field": {
-      "min": 109259,
-      "gzip": 33442
-    },
     "editable": {
       "min": 83791,
       "gzip": 25642
@@ -2429,8 +2713,8 @@
       "gzip": 12914
     },
     "file-upload": {
-      "min": 101678,
-      "gzip": 30321
+      "min": 102925,
+      "gzip": 30384
     },
     "floating-panel": {
       "min": 171042,
@@ -2497,8 +2781,8 @@
       "gzip": 15755
     },
     "log": {
-      "min": 65298,
-      "gzip": 21300
+      "min": 66914,
+      "gzip": 21809
     },
     "marquee": {
       "min": 75638,
@@ -2605,8 +2889,8 @@
       "gzip": 16180
     },
     "prompt-input": {
-      "min": 85289,
-      "gzip": 27139
+      "min": 87486,
+      "gzip": 27591
     },
     "qr-code": {
       "min": 76921,
@@ -2632,9 +2916,13 @@
       "min": 37926,
       "gzip": 12902
     },
+    "save-bar": {
+      "min": 101515,
+      "gzip": 32245
+    },
     "scheduler": {
-      "min": 139915,
-      "gzip": 40858
+      "min": 141627,
+      "gzip": 40898
     },
     "scroll-area": {
       "min": 66251,
@@ -2643,10 +2931,6 @@
     "search-field": {
       "min": 68043,
       "gzip": 21545
-    },
-    "section-nav": {
-      "min": 59356,
-      "gzip": 19655
     },
     "segment-group": {
       "min": 127098,
@@ -2677,8 +2961,8 @@
       "gzip": 29848
     },
     "sortable-list": {
-      "min": 106757,
-      "gzip": 32127
+      "min": 109220,
+      "gzip": 32582
     },
     "splitter": {
       "min": 74292,
@@ -2699,10 +2983,6 @@
     "switch": {
       "min": 62205,
       "gzip": 20219
-    },
-    "table-of-contents": {
-      "min": 58108,
-      "gzip": 18873
     },
     "tabs": {
       "min": 95487,
@@ -2776,10 +3056,6 @@
       "min": 142221,
       "gzip": 40118
     },
-    "truncated-text": {
-      "min": 194554,
-      "gzip": 57435
-    },
     "unstable-carousel-controls": {
       "min": 2098,
       "gzip": 958
@@ -2797,8 +3073,8 @@
       "gzip": 3470
     },
     "virtualizer": {
-      "min": 91750,
-      "gzip": 27355
+      "min": 92109,
+      "gzip": 27465
     },
     "visually-hidden": {
       "min": 32336,
@@ -2836,9 +3112,93 @@
       "min": 382800,
       "gzip": 108832
     },
+    "repeater": {
+      "min": 112800,
+      "gzip": 33493
+    },
+    "availability-grid": {
+      "min": 101791,
+      "gzip": 31755
+    },
+    "inline-completion": {
+      "min": 88866,
+      "gzip": 28073
+    },
+    "reasoning-disclosure": {
+      "min": 81765,
+      "gzip": 25427
+    },
+    "search-highlight": {
+      "min": 82394,
+      "gzip": 26612
+    },
+    "voice-recorder": {
+      "min": 96558,
+      "gzip": 30336
+    },
+    "announcement-banner": {
+      "min": 60748,
+      "gzip": 19866
+    },
+    "camera-capture": {
+      "min": 70085,
+      "gzip": 22648
+    },
+    "duration-field": {
+      "min": 109259,
+      "gzip": 33442
+    },
+    "message-thread": {
+      "min": 94834,
+      "gzip": 29716
+    },
+    "payment-card": {
+      "min": 100498,
+      "gzip": 31511
+    },
+    "rolling-number": {
+      "min": 52427,
+      "gzip": 17336
+    },
+    "section-nav": {
+      "min": 59356,
+      "gzip": 19655
+    },
+    "stories": {
+      "min": 64547,
+      "gzip": 20869
+    },
+    "table-of-contents": {
+      "min": 58108,
+      "gzip": 18873
+    },
+    "token-field": {
+      "min": 375863,
+      "gzip": 105469
+    },
+    "truncated-text": {
+      "min": 194554,
+      "gzip": 57435
+    },
     "drill-down-menu": {
       "min": 56834,
       "gzip": 18670
+    },
+    "animated-image": {
+      "min": 52668,
+      "gzip": 17438
+    },
+    "list-detail": {
+      "min": 50629,
+      "gzip": 16800
+    },
+    "swipe-actions": {
+      "min": 62966,
+      "gzip": 20419
+    },
+    "zoomable-view": {
+      "min": 70328,
+      "gzip": 22544
     }
   },
   "web": {
@@ -2883,8 +3243,8 @@
       "gzip": 44661
     },
     "calendar-heatmap": {
-      "min": 117444,
-      "gzip": 35759
+      "min": 118134,
+      "gzip": 35574
     },
     "carousel": {
       "min": 92616,
@@ -2978,10 +3338,6 @@
       "min": 214298,
       "gzip": 60211
     },
-    "duration-field": {
-      "min": 135085,
-      "gzip": 40407
-    },
     "editable": {
       "min": 105449,
       "gzip": 31643
@@ -2999,8 +3355,8 @@
       "gzip": 14450
     },
     "file-upload": {
-      "min": 119552,
-      "gzip": 35002
+      "min": 120924,
+      "gzip": 35080
     },
     "floating-panel": {
       "min": 170212,
@@ -3064,11 +3420,11 @@
     },
     "loading-overlay": {
       "min": 53228,
-      "gzip": 17046
+      "gzip": 17222
     },
     "log": {
-      "min": 69327,
-      "gzip": 22056
+      "min": 70690,
+      "gzip": 22455
     },
     "marquee": {
       "min": 78076,
@@ -3175,8 +3531,8 @@
       "gzip": 17547
     },
     "prompt-input": {
-      "min": 101708,
-      "gzip": 31287
+      "min": 104070,
+      "gzip": 31544
     },
     "qr-code": {
       "min": 80927,
@@ -3202,9 +3558,13 @@
       "min": 43598,
       "gzip": 14269
     },
+    "save-bar": {
+      "min": 107346,
+      "gzip": 33530
+    },
     "scheduler": {
-      "min": 170214,
-      "gzip": 49021
+      "min": 172130,
+      "gzip": 49178
     },
     "scroll-area": {
       "min": 68954,
@@ -3212,11 +3572,7 @@
     },
     "search-field": {
       "min": 81580,
-      "gzip": 24855
-    },
-    "section-nav": {
-      "min": 60537,
-      "gzip": 19352
+      "gzip": 25132
     },
     "segment-group": {
       "min": 135435,
@@ -3247,8 +3603,8 @@
       "gzip": 32448
     },
     "sortable-list": {
-      "min": 132338,
-      "gzip": 39013
+      "min": 134870,
+      "gzip": 39405
     },
     "splitter": {
       "min": 79491,
@@ -3269,10 +3625,6 @@
     "switch": {
       "min": 74656,
       "gzip": 23240
-    },
-    "table-of-contents": {
-      "min": 64798,
-      "gzip": 20500
     },
     "tabs": {
       "min": 96231,
@@ -3346,13 +3698,9 @@
       "min": 145249,
       "gzip": 40828
     },
-    "truncated-text": {
-      "min": 196033,
-      "gzip": 57452
-    },
     "virtualizer": {
-      "min": 98727,
-      "gzip": 29324
+      "min": 98971,
+      "gzip": 29395
     },
     "visually-hidden": {
       "min": 38505,
@@ -3390,9 +3738,93 @@
       "min": 410786,
       "gzip": 117540
     },
+    "repeater": {
+      "min": 121787,
+      "gzip": 35961
+    },
+    "availability-grid": {
+      "min": 133220,
+      "gzip": 40298
+    },
+    "inline-completion": {
+      "min": 105498,
+      "gzip": 32186
+    },
+    "reasoning-disclosure": {
+      "min": 87582,
+      "gzip": 26877
+    },
+    "search-highlight": {
+      "min": 117801,
+      "gzip": 36255
+    },
+    "voice-recorder": {
+      "min": 102765,
+      "gzip": 32076
+    },
+    "announcement-banner": {
+      "min": 64707,
+      "gzip": 20653
+    },
+    "camera-capture": {
+      "min": 71894,
+      "gzip": 23129
+    },
+    "duration-field": {
+      "min": 135085,
+      "gzip": 40407
+    },
+    "message-thread": {
+      "min": 99116,
+      "gzip": 30588
+    },
+    "payment-card": {
+      "min": 115664,
+      "gzip": 35171
+    },
+    "rolling-number": {
+      "min": 59309,
+      "gzip": 19121
+    },
+    "section-nav": {
+      "min": 60537,
+      "gzip": 19352
+    },
+    "stories": {
+      "min": 69456,
+      "gzip": 21997
+    },
+    "table-of-contents": {
+      "min": 64798,
+      "gzip": 20500
+    },
+    "token-field": {
+      "min": 382067,
+      "gzip": 106762
+    },
+    "truncated-text": {
+      "min": 196033,
+      "gzip": 57452
+    },
     "drill-down-menu": {
       "min": 63073,
       "gzip": 20203
+    },
+    "animated-image": {
+      "min": 57621,
+      "gzip": 18510
+    },
+    "list-detail": {
+      "min": 56282,
+      "gzip": 18126
+    },
+    "swipe-actions": {
+      "min": 68166,
+      "gzip": 21640
+    },
+    "zoomable-view": {
+      "min": 77734,
+      "gzip": 24430
     }
   }
 }

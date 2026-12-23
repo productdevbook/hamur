@@ -18,7 +18,7 @@ export const meta = { hydrate: "islands", rules: { prerender: true } }
 export default function Roadmap(): string {
   const description = "What is built, what is being built and what is planned before 1.0."
   useHead({ title: "Roadmap", meta: [{ name: "description", content: description }] })
-  useSocial("Roadmap", description)
+  useSocial("Roadmap", description, { path: PATH, drawing: "o-book" })
   const { milestones, generatedAt } = ROADMAP
   const done = milestones.filter((milestone) => milestone.closed >= milestone.total)
   const doing = milestones.filter((milestone) => milestone.closed > 0 && milestone.closed < milestone.total)

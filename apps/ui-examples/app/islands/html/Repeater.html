@@ -1,0 +1,54 @@
+<hamur-repeater class="repeater" id="contacts" name="contacts">
+  <hamur-repeater-list class="repeater-list" aria-label="Contacts">
+    <template>
+      <hamur-repeater-item class="repeater-item">
+        <hamur-repeater-handle><button type="button" class="repeater-handle">
+          <svg class="repeater-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" />
+          </svg>
+        </button></hamur-repeater-handle>
+        <fieldset class="repeater-fields">
+          <legend class="repeater-legend" data-label="Contact"></legend>
+          <hamur-field data-field="name" class="field">
+            <hamur-field-label><label>Name</label></hamur-field-label>
+            <hamur-input><input class="input" /></hamur-input>
+          </hamur-field>
+          <hamur-field data-field="email" class="field">
+            <hamur-field-label><label>Email</label></hamur-field-label>
+            <hamur-input><input class="input" type="email" /></hamur-input>
+          </hamur-field>
+        </fieldset>
+        <hamur-repeater-remove><button type="button" class="button repeater-remove">Remove</button></hamur-repeater-remove>
+      </hamur-repeater-item>
+    </template>
+  </hamur-repeater-list>
+  <div class="row">
+    <hamur-repeater-add><button type="button" class="button">Add contact</button></hamur-repeater-add>
+    <hamur-repeater-undo><button type="button" class="button">Undo remove</button></hamur-repeater-undo>
+  </div>
+</hamur-repeater>
+
+<style>
+  hamur-repeater,
+  hamur-repeater-list,
+  hamur-repeater-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/input'
+  import '@hamur/ui-web/repeater'
+
+  const root = document.querySelector('#contacts')
+  const number = (event) => {
+    const { row, element } = event.detail
+    const legend = element.querySelector('legend')
+    legend.textContent = `${legend.dataset.label} ${row.index + 1}`
+  }
+  let added = 0
+  root.addEventListener('rowrender', number)
+  root.createItem = () => ({ id: `contact-${(added += 1)}` })
+  root.value = [{ id: 'ada' }, { id: 'grace' }]
+</script>

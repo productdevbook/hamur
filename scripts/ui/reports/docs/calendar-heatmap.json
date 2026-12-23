@@ -2138,7 +2138,7 @@
         },
         {
           "name": "getLevel",
-          "type": "CalendarHeatmapGetLevel",
+          "type": "GetHeatLevel",
           "default": null,
           "required": false,
           "description": "Maps a day's value to its level, `0` to `levels - 1`, replacing the linear mapping to the\nrange's largest value.",

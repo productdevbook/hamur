@@ -1,0 +1,183 @@
+/*
+ * AvailabilityGrid: a table of slots under sticky day headers and beside sticky times. A selected
+ * slot is filled with the accent and rounded at the ends of a block; with responses the fill is
+ * mixed from the accent by `--availability-grid-level`. In forced colours, where fills are gone,
+ * a selected slot takes the system highlight and a level is the size of a dot.
+ */
+.availability-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 440px;
+  max-width: 100%;
+}
+.availability {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  font-size: 12px;
+}
+.availability-table {
+  display: block;
+  max-height: 320px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--demo-border);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--demo-surface);
+}
+.availability-table thead td,
+.availability-table th {
+  position: sticky;
+  padding: 0;
+  background: var(--demo-surface);
+}
+.availability-table thead th,
+.availability-table thead td {
+  top: 0;
+  z-index: 2;
+}
+.availability-table th:first-child,
+.availability-table thead td {
+  inset-inline-start: 0;
+}
+.availability-table tbody th {
+  z-index: 1;
+}
+.availability-table th button {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 8px;
+  color: var(--demo-muted);
+  font-size: 11px;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.availability-table th button:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.availability-table th button[aria-pressed='true'] {
+  color: var(--demo-text);
+}
+.availability-table th button[aria-disabled='true'] {
+  cursor: default;
+}
+.availability-table td[role='gridcell'] {
+  width: 64px;
+  min-width: 64px;
+  height: 24px;
+  padding: 0;
+  border-inline-start: 1px solid var(--demo-border);
+  border-top: 1px dotted var(--demo-border);
+  outline: 0;
+  cursor: pointer;
+}
+.availability-table td[data-hour-start] {
+  border-top-style: solid;
+}
+.availability-table td[data-selected] {
+  background: var(--demo-accent);
+}
+.availability-table td[data-partial] {
+  background: linear-gradient(var(--demo-accent) 50%, transparent 50%);
+}
+.availability-table td[data-range-start] {
+  border-start-start-radius: 6px;
+  border-start-end-radius: 6px;
+}
+.availability-table td[data-range-end] {
+  border-end-start-radius: 6px;
+  border-end-end-radius: 6px;
+}
+.availability-table td[data-preview='add'] {
+  background: color-mix(in oklab, var(--demo-accent) 60%, var(--demo-surface));
+}
+.availability-table td[data-preview='remove'] {
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in oklab, var(--demo-accent) 40%, var(--demo-surface)) 0 4px,
+    var(--demo-surface) 4px 8px
+  );
+}
+.availability-table td[data-unavailable] {
+  background: repeating-linear-gradient(-45deg, var(--demo-hover) 0 3px, transparent 3px 6px);
+  cursor: default;
+}
+.availability-table td[data-level] {
+  background: color-mix(
+    in oklab,
+    var(--demo-accent) calc(var(--availability-grid-level) * 25%),
+    var(--demo-surface)
+  );
+  cursor: default;
+}
+.availability-table td[role='gridcell']:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--demo-surface);
+}
+.availability[data-readonly] .availability-table td[role='gridcell'] {
+  cursor: default;
+}
+.availability[data-disabled] {
+  opacity: 0.5;
+}
+.availability-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 36px;
+  color: var(--demo-muted);
+}
+.availability-active {
+  color: var(--demo-text);
+}
+.availability-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-inline-start: auto;
+}
+.availability-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.availability-level::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--demo-border-strong);
+  background: color-mix(
+    in oklab,
+    var(--demo-accent) calc(var(--availability-grid-level) * 25%),
+    var(--demo-surface)
+  );
+}
+.availability-brush {
+  display: flex;
+  gap: 4px;
+}
+@media (forced-colors: active) {
+  .availability-table td[data-selected],
+  .availability-table td[data-preview='add'] {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  .availability-table td[data-level],
+  .availability-level::before {
+    background: radial-gradient(CanvasText calc(var(--availability-grid-level) * 18%), Canvas 0);
+    forced-color-adjust: none;
+  }
+}

@@ -2563,6 +2563,40 @@
           }
         },
         {
+          "name": "actionsRef",
+          "type": "React.RefObject<FileUploadActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `add(files)`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
           "name": "locale",
           "type": "Intl.LocalesArgument",
           "default": null,

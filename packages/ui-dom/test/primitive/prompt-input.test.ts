@@ -282,6 +282,58 @@ describe('the prompt input primitive in the DOM', () => {
     expect(field.value).toBe('')
   })
 
+  it('puts files back only into the source they came from, or a new one of its kind', async () => {
+    let fail!: (error: Error) => void
+    const submitAction = () =>
+      new Promise((_, reject) => {
+        fail = reject
+      })
+    const { form, submit } = render({ submitAction, onActionError() {} })
+    const source = (kind: string | undefined, own: readonly File[] = []) => {
+      const element = document.createElement('div')
+      form.prepend(element)
+      const link = { kind, files: own, unlink: () => {} }
+      link.unlink = links.linkFileUpload({
+        element,
+        kind,
+        files: () => link.files,
+        pending: () => false,
+        write(next) {
+          link.files = next
+        },
+        watch(fn) {
+          fn()
+          return () => {}
+        },
+      })
+      unmounts.push(link.unlink)
+      return link
+    }
+    const file = new File(['x'], 'take.webm')
+    const send = async (from: ReturnType<typeof source>) => {
+      await flush()
+      submit.click()
+      await flush()
+      expect(from.files).toEqual([])
+      from.unlink()
+    }
+    const first = source('recorder', [file])
+    const upload = source(undefined)
+    await send(first)
+    fail(new Error('offline'))
+    await flush()
+    expect(upload.files).toEqual([])
+
+    const second = source('recorder', [file])
+    await send(second)
+    const again = source('recorder')
+    await flush()
+    fail(new Error('offline'))
+    await flush()
+    expect(upload.files).toEqual([])
+    expect(again.files).toEqual([file])
+  })
+
   it('keeps focus in the field on a pointer press of the Submit', async () => {
     const { field, submit } = render()
     await flush()

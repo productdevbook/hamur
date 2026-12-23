@@ -3,7 +3,7 @@ import * as React from 'react'
 import type { FileUploadChangeReason, FileUploadLabels, FileUploadRejection } from '@hamur/ui-core'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { FileUploadFieldLink, fileUploadPrimitive, fileUploadTags } from '@hamur/ui-dom/file-upload'
-import type { FileUploadValidate } from '@hamur/ui-dom/file-upload'
+import type { FileUploadActions, FileUploadValidate } from '@hamur/ui-dom/file-upload'
 import type { GroupFieldInput } from '@hamur/ui-dom/primitive/groupField'
 import type { BaseUIComponentProps } from '../../internals/types'
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails'
@@ -205,6 +205,10 @@ export interface FileUploadRootProps extends Omit<
    */
   labels?: Partial<FileUploadLabels> | undefined
   /**
+   * A ref to imperative actions: `add(files)`.
+   */
+  actionsRef?: React.RefObject<FileUploadActions | null> | undefined
+  /**
    * The locale used by `Intl.NumberFormat` when formatting sizes and counts.
    * Defaults to the user's runtime locale.
    */
@@ -246,4 +250,5 @@ export namespace FileUploadRoot {
   export type Labels = FileUploadLabels
   export type Rejection = FileUploadRejection
   export type Validate = FileUploadValidate
+  export type Actions = FileUploadActions
 }

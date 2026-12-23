@@ -83,6 +83,9 @@ const mediaPlayerOptions = /* @__PURE__ */ defineOptions({
   onError: /* @__PURE__ */ opt.callback<Report<MediaPlayerError>>({
     doc: 'Event handler called when the media fails to load or play.',
   }),
+  duration: /* @__PURE__ */ opt.number({
+    doc: 'The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it.',
+  }),
   defaultCurrentTime: /* @__PURE__ */ opt.number({
     default: 0,
     doc: 'The time, in seconds, the media starts at once its metadata loads.',
@@ -169,6 +172,7 @@ function paramsOf(
     onDurationChange: options.onDurationChange,
     onPlayError: options.onPlayError,
     onError: options.onError,
+    duration: options.duration,
     defaultCurrentTime: options.defaultCurrentTime,
     seekStep: options.seekStep,
     volumeStep: options.volumeStep,
@@ -199,6 +203,7 @@ export function getMediaPlayerSnapshot(
     options.defaultMuted,
     options.playbackRate,
     options.defaultPlaybackRate,
+    options.duration,
     options.defaultCurrentTime,
   ])
   let snapshot = unbound.get(key)

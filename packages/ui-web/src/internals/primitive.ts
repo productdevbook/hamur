@@ -693,7 +693,7 @@ class PartElement extends Base {
       unbindPart(binding.unbind)
       binding.unregister?.()
       binding.unbind = binding.unregister = undefined
-      writeAttributes(target, {}, written)
+      writeAttributes(target, { type: written.get('type') }, written) // Its own click must not submit.
       renderedIds.set(target, target.getAttribute('id'))
       if (!target.hasAttribute('hidden')) target.setAttribute('hidden', '')
       hiddenByPart.add(target)
@@ -840,10 +840,9 @@ class PartElement extends Base {
   /** A controller reports the reset itself. Other controls restore their defaults silently. */
   formResetCallback() {
     if (this.#pending) this.#settle()
-    if (!this.#instance) return
-    const { form, primitive, hooks } = this.#config
-    const handled = this.#form?.reset() || form?.ownReset
-    const keys = handled ? (form?.resetKeys ?? []) : controlledKeys(primitive.options)
+    if (!this.#instance || this.#form?.held) return
+    const { primitive, hooks } = this.#config
+    const keys = this.#form?.reset() ?? controlledKeys(primitive.options)
     for (const key of keys) {
       const descriptor = primitive.options[key]
       const value = isAttribute(descriptor)

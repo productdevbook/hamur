@@ -1015,7 +1015,23 @@ hooks are `src/calendar-heatmap/calendarHeatmapParts.ts`). `hamurCalendarHeatmap
 for the `@for` of its rows, and ActiveDay `day`; a MonthHeader, WeekdayHeader, LegendItem and
 ActiveDay without content show their default text.
 
+### Availability Grid
+
+Not in upstream. `AvailabilityGrid` is the array of its 12 parts, generated over dom's
+`availabilityGridPrimitive` (`bun scripts/ui/gen-parts.ts availability-grid --framework angular`; the
+hooks are `src/availability-grid/availabilityGridParts.ts`). `hamurAvailabilityGridRoot` emits
+`valueChange` and appends the hidden input and the status region. The Grid exports `layout`
+(`#grid="hamurAvailabilityGridGrid"`) for the `@for` of its rows, and ActiveCell `cell`. A DayHeader
+and a TimeHeader put their content in a `<button>`; without content they, a LegendItem and
+ActiveCell show their default text.
+
 ### Prompt Input
+
+Not in upstream. `InlineCompletion` is the array of Root, Input, Ghost and Accept
+(`src/inline-completion/`): `textarea[hamurInlineCompletionInput]` or
+`input[hamurInlineCompletionInput]`, and `onAccept` and `onDismiss` are function inputs, as
+`details.cancel()` must run before anything happens. A `textarea[hamurPromptInputInput]` inside
+`hamurInlineCompletionRoot` takes its suggestions.
 
 Not in upstream. `PromptInput` is the array of Root, Input and Submit, generated over dom's
 `promptInputPrimitive` and `promptInputInputPrimitive` (`bun scripts/ui/gen-parts.ts prompt-input
@@ -1033,6 +1049,24 @@ angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root pass
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
 
+### Voice Recorder
+
+Not in upstream. `VoiceRecorder` is the array of Root, Trigger, Pause, Cancel, Time, Waveform,
+Audio, Error and Status, generated over dom's `voiceRecorderPrimitive` (`bun scripts/ui/gen-parts.ts
+voice-recorder --framework angular`), with the hooks in `src/voice-recorder/voiceRecorderParts.ts`.
+The Root has `valueChange`, `statusChange` and `error` outputs. Play a take with `<audio
+hamurVoiceRecorderAudio hamurMediaPlayerMedia>` and give the Media
+Player the take's duration with `[fallbackDuration]`.
+
+### Payment Card
+
+Not in upstream. `PaymentCard` is the array of Root, Number, Expiry, Cvc and Brand, generated over
+dom's `paymentCardPrimitive` and one primitive for each input (`bun scripts/ui/gen-parts.ts
+payment-card --framework angular`, and `payment-card-number`, `payment-card-expiry`,
+`payment-card-cvc`). The anatomy: `<div hamurPaymentCardRoot>`, `<input hamurPaymentCardNumber>`,
+`<input hamurPaymentCardExpiry>`, `<input hamurPaymentCardCvc>` and `<span hamurPaymentCardBrand>`.
+Outputs: `brandChange`, and `valueChange`, `valueComplete` and `valueInvalid` on each input.
+
 ### Bottom Navigation
 
 Not in upstream. `BottomNavigation` is the array of Root, List, Item, Link, Icon, Label and Badge,
@@ -1043,6 +1077,16 @@ anatomy: `<nav hamurBottomNavigationRoot aria-label>`, `<ul hamurBottomNavigatio
 hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `collapseOnScroll`,
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
+
+### Message Thread
+
+Not in upstream. `MessageThread` is the array of every part, generated over dom's
+`messageThreadPrimitive`, `messageThreadMessagePrimitive` and `messageThreadBranchesPrimitive`
+(the hooks are `src/message-thread/messageThreadParts.ts`). Put `hamurMessageThread<Part>` on the
+elements of the anatomy: `<article hamurMessageThreadMessage messageId>`,
+`<h3 hamurMessageThreadDateSeparator [date]>`, `<time hamurMessageThreadTime [date]>` and the rest.
+The Root's `actions` give `scrollToEnd()`, `scrollToMessage()` and `scrollToUnread()`.
+`getMessageThreadRows` is exported beside the parts.
 
 ### Drill-down Menu
 
@@ -1084,6 +1128,16 @@ Column's `items` (`@for`) and gives each `hamurWheelPickerItem` its `[value]`.
   </div>
 </div>
 ```
+
+### List Detail
+
+Not in upstream. `ListDetail` is the array of Root, List, Item, Detail, Title, Back and Empty, generated over
+dom's `listDetailPrimitive` (`bun scripts/ui/gen-parts.ts list-detail --framework angular`). Put the
+attributes on the elements of the anatomy: `<div hamurListDetailRoot>`, a `nav` or `div` with
+`hamurListDetailList`, `<button hamurListDetailItem value="a">` (or an `a` with `[nativeButton]="false"`), a
+`section` with `hamurListDetailDetail`, `<h2 hamurListDetailTitle>` and `<button hamurListDetailBack>`. The
+Root has `value` and `defaultValue` inputs and `valueChange` and `stackedChange` outputs. Keep the Empty
+element inside the Detail.
 
 ### Link Card
 
@@ -2265,6 +2319,8 @@ The Time ignores the content of its `<time>` host: it replaces it with its own t
   `volumeChange` (`{ volume, details }`), `mutedChange`, `playbackRateChange`, `textTrackChange`,
   `textTracksChange`, `playingChange`, `currentTimeChange`, `fullscreenChange`,
   `pictureInPictureChange`, `durationChange`; `playError` and `error` emit `{ error, details }`.
+  The `duration` option is the `fallbackDuration` input, because beside `durationChange` an input
+  named `duration` would accept `[(duration)]`, which would set it to that event object.
   `error` is also the name of a DOM event; media `error` events do not bubble to the Root.
 - `actionsRef` is an input (`{ current: null }`) that receives the actions.
 - `MediaPlayerSeek` and `MediaPlayerVolume` subclass `SliderRoot` and provide Slider's primitive
@@ -2333,6 +2389,23 @@ runtime with `mentionInputKind`: `bun scripts/ui/gen-parts.ts mention-input --fr
   `styleFn` functions receive it. The Positioner is aligned to `start` (the hook's `defaults`, which
   `injectPopupPart` merges under `provideDefaultInputs`), carries `dir`, and is anchored by the
   kind's `detached` hook at the trigger character; the Popup's focus manager is never modal.
+
+### TokenField
+
+Not in upstream. A field of text and tokens that suggests items after a trigger character,
+generated over `tokenFieldPrimitive`: `bun scripts/ui/gen-parts.ts token-field --framework angular`
+(the hooks are `src/token-field/tokenFieldParts.ts`, the event types `types.ts`).
+
+```html
+<ng-container hamurTokenFieldRoot name="message" (valueChange)="onValueChange($event)">
+  <div hamurTokenFieldInput aria-label="Message"></div>
+  <!-- the popup parts, as the Mention Input's -->
+</ng-container>
+```
+
+- `onSubmit` is a function input, not an output: with it, Enter submits and Shift+Enter breaks the
+  line.
+- The Root renders a hidden `<textarea>` and two status regions after itself.
 
 ### PhoneInput
 
@@ -3199,6 +3272,23 @@ Every popup part renders on `src/internals/primitive-popup.ts`, so `src/internal
 
 The Positioner hook, the anchored Viewport host, the "within a Positioner" check and `providePopupPositioner` are in `src/internals/primitive-popup-anchored.ts` (`anchoredKit`); the generated parts of a primitive with a `positioner` slot (and `primitive-api.ts`, by the primitive's slots) pass the kit as the fifth argument of `injectPopupPart`. Dialog, AlertDialog, Drawer, FloatingPanel and Spotlight's root pass none and ship none of it (BN-584, batch 64).
 
+## Announcement Banner
+
+`AnnouncementBanner` from `@hamur/ui-angular/announcement-banner` is the array of `AnnouncementBannerRoot` (`hamurAnnouncementBannerRoot`), `Region`, `Status`, `Item` and `Close`.
+
+```html
+<div hamurAnnouncementBannerRoot [items]="items">
+  <div hamurAnnouncementBannerStatus></div>
+  <section hamurAnnouncementBannerRegion>
+    <div hamurAnnouncementBannerItem value="release">
+      Version 4 is out. <button hamurAnnouncementBannerClose>x</button>
+    </div>
+  </section>
+</div>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. `(dismissedChange)` emits `{ dismissed, details }`.
+
 ## Sticky
 
 `Sticky` from `@hamur/ui-angular/sticky` is an attribute directive, `hamurSticky`, on the element to pin
@@ -3315,6 +3405,86 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`Repeater` from `@hamur/ui-angular/repeater` is the array of `RepeaterRoot`, `RepeaterList`,
+`RepeaterItem`, `RepeaterAdd`, `RepeaterRemove`, `RepeaterHandle`, `RepeaterMoveButton` and
+`RepeaterUndo`. A directive cannot render its children from a function: render an Item for each entry
+of the List's `rows()` signal, tracked by `row.key`.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+```html
+<div hamurRepeaterRoot name="lines" [defaultValue]="lines" [createItem]="newLine">
+  <ul hamurRepeaterList #list="hamurRepeaterList">
+    @for (row of list.rows(); track row.key) {
+    <li hamurRepeaterItem [value]="row.item">
+      <input [name]="row.name('title') ?? ''" [value]="row.item.title" />
+      <button hamurRepeaterRemove>Remove</button>
+    </li>
+    }
+  </ul>
+  <button hamurRepeaterAdd>Add line</button>
+  <button hamurRepeaterUndo>Undo remove</button>
+</div>
+```
+
+## Search Highlight
+
+`SearchHighlight` from `@hamur/ui-angular/search-highlight` is the array of `SearchHighlightRoot`
+(`hamurSearchHighlightRoot`), `SearchHighlightSearch` (`hamurSearchHighlightSearch`, a Search Field
+whose value is the query: put the Search Field's input, icon and clear inside), `SearchHighlightContent`,
+`SearchHighlightCount`, `SearchHighlightPrevious` and `SearchHighlightNext`. Put the last two on a
+`<button>`.
+
+```html
+<div hamurSearchHighlightRoot>
+  <div hamurSearchHighlightSearch>
+    <input hamurSearchFieldInput aria-label="Find" />
+  </div>
+  <div hamurSearchHighlightCount></div>
+  <button hamurSearchHighlightPrevious>Previous</button>
+  <button hamurSearchHighlightNext>Next</button>
+  <div hamurSearchHighlightContent>...</div>
+</div>
+```
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
@@ -3367,5 +3537,222 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Save Bar
+
+`SaveBar` from `@hamur/ui-angular/save-bar` is the array of `SaveBarRoot` (`hamurSaveBarRoot`, on an
+`ng-container`), `SaveBarBar`, `SaveBarStatus`, `SaveBarSave` and `SaveBarDiscard`, with the outputs
+`discard` (the event details) and `dirtyChange` (`{ dirty, details }`); `onActionError` is an
+input. `#bar="hamurSaveBarRoot"` gives `bar.actions`, as `actionsRef` does. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`.
+
+## Reasoning Disclosure
+
+`import { ReasoningDisclosure } from '@hamur/ui-angular/reasoning-disclosure'`: the directives `hamurReasoningDisclosureRoot`, `-Trigger`, `-Time`, `-Panel`, `-Viewport` and `-Status`, for `imports: [ReasoningDisclosure]`, over dom's
+`reasoningDisclosurePrimitive`. A block for the output of a run, such as the reasoning of an assistant
+or a tool call.
+
+The app gives `status` (`running`, `done` or `error`). The block opens while the run goes on and closes
+`closeDelay` after it is done, unless the reader has opened, closed or used it. Time says how long the
+run has taken (`duration` for a stored message), the Viewport stays at its end while running, and the
+Status says once that the run ended; place it outside the Trigger and the Panel, and leave it out
+inside a Log.
+
+## Rolling Number
+
+`RollingNumber` from `@hamur/ui-angular/rolling-number` is a component on your element
+(`<span hamurRollingNumber [value]="total"></span>`) that renders its own content.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `[animated]="false"` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+}
+```
+
+## Camera Capture
+
+`CameraCapture` from `@hamur/ui-angular/camera-capture` is the array of the ten directives.
+
+```html
+<div hamurCameraCaptureRoot (capture)="upload($event.value)">
+  <video hamurCameraCaptureVideo></video>
+  <img hamurCameraCapturePreview />
+  <div hamurCameraCaptureErrorMessage></div>
+  <button hamurCameraCaptureStartTrigger>Start camera</button>
+  <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+  <button hamurCameraCaptureRetakeTrigger>Retake</button>
+  <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+  <button hamurCameraCaptureStopTrigger>Stop</button>
+  <select hamurCameraCaptureDeviceSelect></select>
+</div>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`Stories` from `@hamur/ui-angular/stories` is the array of `StoriesRoot`, `StoriesProgress`,
+`StoriesProgressSegment`, `StoriesAutoplayControl`, `StoriesMuteButton`, `StoriesViewport`,
+`StoriesItem`, `StoriesPrevious` and `StoriesNext`, attributes such as `<div hamurStoriesRoot>`. The
+Root has the outputs `valueChange`, `playingChange`, `mutedChange`, `itemSeen` (`{ value, details }`,
+where `value` is the index), `complete` and `startReached`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`SwipeActions` from `@hamur/ui-angular/swipe-actions` is the array of the five directives
+(`hamurSwipeActionsRoot`, `hamurSwipeActionsContent`, `hamurSwipeActionsActions`,
+`hamurSwipeActionsAction`, `hamurSwipeActionsTrigger`), with the outputs `openSideChange` and
+`openSideChangeComplete` and `actions.open(side)` on the exported Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+### Animated Image
+
+Not in upstream. `AnimatedImage` is the array of Root, PlayControl, Picture, Source, Image and
+Still, generated over dom's `animatedImagePrimitive`. A directive cannot wrap its element, so with
+`stillSrc` the template writes the `<picture>` and its `<source>`; the Source leaves the DOM once
+the image plays. Bind `src` (`[src]`): a static attribute makes the browser fetch the animation
+before the directive runs.
+
+```html
+<div hamurAnimatedImageRoot (playingChange)="onPlayingChange($event)">
+  <button hamurAnimatedImagePlayControl></button>
+  <picture hamurAnimatedImagePicture>
+    <source hamurAnimatedImageSource stillSrc="cat.png" />
+    <img hamurAnimatedImageImage alt="A cat" [src]="'cat.gif'" stillSrc="cat.png" />
+  </picture>
+</div>
+```
+
+Without `stillSrc`, write the `<img hamurAnimatedImageImage>` and after it a
+`<canvas hamurAnimatedImageStill>`.
+
+## Zoomable View
+
+`ZoomableView` from `@hamur/ui-angular/zoomable-view` is the array of `ZoomableViewRoot`
+(`hamurZoomableViewRoot`), `ZoomableViewViewport`, `ZoomableViewContent`, `ZoomableViewZoomIn`,
+`ZoomableViewZoomOut`, `ZoomableViewReset`, `ZoomableViewPan` (with a `direction`) and
+`ZoomableViewValue`, with the outputs `zoomChange` and `panChange`. For a picture, write
+`<img hamurZoomableViewContent />`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

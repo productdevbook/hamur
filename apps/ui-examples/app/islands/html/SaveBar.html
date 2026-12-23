@@ -1,0 +1,62 @@
+<div class="save-bar-demo">
+  <div class="save-bar-frame" role="region" aria-label="Account settings" tabindex="0">
+    <div class="save-bar-forms">
+      <hamur-form>
+        <form id="save-bar-profile" class="stack">
+          <h3 class="save-bar-heading">Profile</h3>
+          <hamur-field name="name" class="field">
+            <hamur-field-label><label>Name</label></hamur-field-label>
+            <hamur-input><input class="input" required value="Ada Lovelace" /></hamur-input>
+            <hamur-field-error class="error"></hamur-field-error>
+          </hamur-field>
+          <hamur-field name="title" class="field">
+            <hamur-field-label><label>Job title</label></hamur-field-label>
+            <hamur-input><input class="input" value="Engineer" /></hamur-input>
+            <hamur-field-error class="error"></hamur-field-error>
+          </hamur-field>
+        </form>
+      </hamur-form>
+      <hamur-form>
+        <form id="save-bar-billing" class="stack">
+          <h3 class="save-bar-heading">Billing</h3>
+          <hamur-field name="city" class="field">
+            <hamur-field-label><label>City</label></hamur-field-label>
+            <hamur-input><input class="input" required value="London" /></hamur-input>
+            <hamur-field-error class="error"></hamur-field-error>
+          </hamur-field>
+        </form>
+      </hamur-form>
+    </div>
+    <hamur-save-bar id="save-bar">
+      <hamur-save-bar-status></hamur-save-bar-status>
+      <hamur-save-bar-bar class="save-bar">
+        <p class="save-bar-message">Unsaved changes</p>
+        <hamur-save-bar-discard>
+          <button type="button" class="button">Discard</button>
+        </hamur-save-bar-discard>
+        <hamur-save-bar-save>
+          <button type="button" class="button save-bar-primary">Save</button>
+        </hamur-save-bar-save>
+      </hamur-save-bar-bar>
+    </hamur-save-bar>
+  </div>
+</div>
+
+<style>
+  hamur-save-bar-bar {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/input'
+  import '@hamur/ui-web/save-bar'
+
+  const save = () => new Promise((resolve) => setTimeout(resolve, 800))
+  for (const id of ['save-bar-profile', 'save-bar-billing']) {
+    document.querySelector(`#${id}`).closest('hamur-form').submitAction = save
+  }
+  document.querySelector('#save-bar').forms = ['save-bar-profile', 'save-bar-billing']
+</script>

@@ -252,6 +252,19 @@ test('a known divergence gives the framework the names it leaves out, and only t
 
 const popup = (names: string) => `<div${names} role="dialog"><h2 id="t">a</h2></div>`
 
+test('a known style divergence covers a style left out on one element and shorter on another', () => {
+  const states = [{ name: 'a', props: {} }]
+  const full = '<div role="group" style="b:c;"><p style="a:b;b:c;">x</p></div>'
+  const known: KnownDivergence[] = [
+    { framework: 'angular', attribute: 'style', reason: 'drops b' },
+  ]
+  const compare = (angular: string) =>
+    compareStates(states, { 'react-next': { a: full }, angular: { a: angular } }, known)
+  assert.deepEqual(compare('<div role="group"><p style="a:b;">x</p></div>'), [])
+  assert.equal(compare('<div role="group"><p style="a:b;">y</p></div>').length, 1)
+  assert.equal(compare('<div role="group" hidden><p style="a:b;">x</p></div>').length, 1)
+})
+
 test('two entries give the framework two names it leaves out on one element', () => {
   const named = popup(' aria-labelledby="x" aria-describedby="y"')
   const entries: KnownDivergence[] = ['aria-labelledby', 'aria-describedby'].map((attribute) => ({

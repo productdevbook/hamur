@@ -147,6 +147,14 @@ test('angular: one output per change callback, emitting { <key>, details }', () 
   assert.equal(angular.match(/= output</g)?.length, 1)
 })
 
+test('angular: the output of a nullable option keeps its `null`', async () => {
+  const { files } = await generate('list-detail', 'angular')
+  assert.match(
+    files['index.ts'],
+    /readonly valueChange = output<\{\s*value: Exclude<Options\['value'\], undefined>/,
+  )
+})
+
 test("angular: host metadata names the slot's attributes, and binds no event (BN-582)", () => {
   assert.match(angular, /'\[attr\.aria-checked\]': "part\.attr\('aria-checked'\)"/)
   assert.match(angular, /'\[attr\.data-orientation\]'/)

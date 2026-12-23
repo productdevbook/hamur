@@ -7,6 +7,14 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+it('keeps the default value written on an input the server rendered', async () => {
+  document.body.innerHTML = '<hamur-input><input data-slot="input" value="given" /></hamur-input>'
+  await tick()
+  const input = document.querySelector('input')!
+  expect(input.value).toBe('given')
+  expect(input.defaultValue).toBe('given')
+})
+
 describe('Input moved in the document', () => {
   it('keeps an uncontrolled value its input was given, and one typed into it', async () => {
     const root = document.createElement('hamur-input')

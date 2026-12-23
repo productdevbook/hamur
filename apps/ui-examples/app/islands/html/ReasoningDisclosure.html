@@ -1,0 +1,87 @@
+<div class="stack">
+  <div id="run"></div>
+  <div class="row">
+    <button type="button" class="button" id="start">Run</button>
+    <button type="button" class="button" id="fail">Run and fail</button>
+  </div>
+  <template id="block">
+    <hamur-reasoning-disclosure class="reasoning-box">
+      <hamur-reasoning-disclosure-trigger>
+        <button type="button" class="reasoning-trigger">
+          <span class="reasoning-label"></span>
+          <hamur-reasoning-disclosure-time class="reasoning-time"></hamur-reasoning-disclosure-time>
+        </button>
+      </hamur-reasoning-disclosure-trigger>
+      <hamur-reasoning-disclosure-panel class="reasoning-panel">
+        <hamur-reasoning-disclosure-viewport
+          class="reasoning-viewport"
+        ></hamur-reasoning-disclosure-viewport>
+      </hamur-reasoning-disclosure-panel>
+      <hamur-reasoning-disclosure-status></hamur-reasoning-disclosure-status>
+    </hamur-reasoning-disclosure>
+  </template>
+</div>
+
+<style>
+  hamur-reasoning-disclosure,
+  hamur-reasoning-disclosure-panel,
+  hamur-reasoning-disclosure-viewport {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/reasoning-disclosure'
+
+  const steps = [
+    'Reading the question.',
+    'It asks why the nightly build is slow.',
+    'The log shows that the cache was not restored.',
+    'The cache key includes the date, so it changes every night.',
+    'A key made from the lockfile would be restored.',
+    'Checking that nothing else reads the date.',
+    'Writing the answer.',
+  ]
+  const labels = { running: 'Thinking', done: 'Thought for', error: 'Stopped after' }
+
+  const slot = document.querySelector('#run')
+  const template = document.querySelector('#block')
+  let timer
+
+  const write = (viewport, step) => {
+    const line = document.createElement('p')
+    line.className = 'reasoning-step'
+    line.textContent = step
+    viewport.append(line)
+  }
+  const show = (status, duration) => {
+    const block = template.content.firstElementChild.cloneNode(true)
+    block.status = status
+    if (duration !== undefined) block.duration = duration
+    block.querySelector('.reasoning-label').textContent = labels[status]
+    // A closed Panel is out of the page, with the Viewport in it.
+    const viewport = block.querySelector('hamur-reasoning-disclosure-viewport')
+    slot.replaceChildren(block)
+    return { block, viewport }
+  }
+  const start = (outcome) => {
+    clearInterval(timer)
+    const last = outcome === 'error' ? 4 : steps.length
+    const { block, viewport } = show('running')
+    let count = 0
+    timer = setInterval(() => {
+      write(viewport, steps[count])
+      count += 1
+      if (count === last || !block.isConnected) {
+        clearInterval(timer)
+        block.status = outcome
+        block.querySelector('.reasoning-label').textContent = labels[outcome]
+      }
+    }, 700)
+  }
+
+  const stored = show('done', 12000)
+  for (const step of steps) write(stored.viewport, step)
+  document.querySelector('#start').addEventListener('click', () => start('done'))
+  document.querySelector('#fail').addEventListener('click', () => start('error'))
+</script>

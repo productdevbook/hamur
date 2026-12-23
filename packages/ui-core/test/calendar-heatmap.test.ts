@@ -31,12 +31,42 @@ const model = (input: Partial<CalendarHeatmapInput> = {}, interaction?: object) 
 
 describe('getCalendarHeatmapRange', () => {
   it.each([
-    { name: 'both given', start: '2026-01-05', end: '2026-02-10', today: null, expected: { start: '2026-01-05', end: '2026-02-10' } },
-    { name: 'end defaults to today', start: '2026-01-05', end: null, today: '2026-02-10', expected: { start: '2026-01-05', end: '2026-02-10' } },
-    { name: 'start defaults to a year back plus a day', start: null, end: '2026-12-13', today: null, expected: { start: '2025-12-14', end: '2026-12-13' } },
-    { name: 'a leap day end', start: null, end: '2024-02-29', today: null, expected: { start: '2023-03-01', end: '2024-02-29' } },
+    {
+      name: 'both given',
+      start: '2026-01-05',
+      end: '2026-02-10',
+      today: null,
+      expected: { start: '2026-01-05', end: '2026-02-10' },
+    },
+    {
+      name: 'end defaults to today',
+      start: '2026-01-05',
+      end: null,
+      today: '2026-02-10',
+      expected: { start: '2026-01-05', end: '2026-02-10' },
+    },
+    {
+      name: 'start defaults to a year back plus a day',
+      start: null,
+      end: '2026-12-13',
+      today: null,
+      expected: { start: '2025-12-14', end: '2026-12-13' },
+    },
+    {
+      name: 'a leap day end',
+      start: null,
+      end: '2024-02-29',
+      today: null,
+      expected: { start: '2023-03-01', end: '2024-02-29' },
+    },
     { name: 'nothing known before mount', start: null, end: null, today: null, expected: null },
-    { name: 'an inverted range', start: '2026-03-01', end: '2026-02-01', today: null, expected: null },
+    {
+      name: 'an inverted range',
+      start: '2026-03-01',
+      end: '2026-02-01',
+      today: null,
+      expected: null,
+    },
   ])('$name', ({ start, end, today, expected }) => {
     expect(getCalendarHeatmapRange(start, end, today)).toEqual(expected)
   })
@@ -124,7 +154,11 @@ describe('getCalendarHeatmapLayout', () => {
   it('puts the weeks in columns from the first day of the week, padding outside the range', () => {
     // 2026-03-01 is a Sunday; en-US weeks start on Sunday.
     const layout = getCalendarHeatmapLayout(model({ start: '2026-03-03', end: '2026-03-20' }))
-    expect(layout.weeks.map((week) => week.start)).toEqual(['2026-03-01', '2026-03-08', '2026-03-15'])
+    expect(layout.weeks.map((week) => week.start)).toEqual([
+      '2026-03-01',
+      '2026-03-08',
+      '2026-03-15',
+    ])
     expect(layout.weeks[0].days.map((day) => day.padding)).toEqual([
       true,
       true,
@@ -184,7 +218,9 @@ describe('getCalendarHeatmapLayout', () => {
   })
 
   it('renders a range of one week and no weeks before the range is known', () => {
-    expect(getCalendarHeatmapLayout(model({ start: '2026-03-02', end: '2026-03-04' })).weeks).toHaveLength(1)
+    expect(
+      getCalendarHeatmapLayout(model({ start: '2026-03-02', end: '2026-03-04' })).weeks,
+    ).toHaveLength(1)
     const unknown = getCalendarHeatmapLayout(model({ start: null, end: null }))
     expect(unknown.weeks).toEqual([])
     expect(unknown.months).toEqual([])
@@ -205,7 +241,9 @@ describe('days', () => {
     expect(getCalendarHeatmapDayState(heatmap, '2026-03-03').text).toBe(
       '12 on Tuesday, March 3, 2026, today, selected',
     )
-    expect(getCalendarHeatmapDayState(heatmap, '2026-03-04').text).toBe('0 on Wednesday, March 4, 2026')
+    expect(getCalendarHeatmapDayState(heatmap, '2026-03-04').text).toBe(
+      '0 on Wednesday, March 4, 2026',
+    )
     expect(getCalendarHeatmapDayState(heatmap, '2026-03-05').text).toBe(
       'No data on Thursday, March 5, 2026',
     )
@@ -227,7 +265,10 @@ describe('days', () => {
 
   it('writes the gridcell attributes: tab stop, name, level, no aria-selected without selection', () => {
     const heatmap = model({ data, today: '2026-03-03' })
-    const attrs = getCalendarHeatmapCellAttributes(heatmap, getCalendarHeatmapDayState(heatmap, '2026-03-03'))
+    const attrs = getCalendarHeatmapCellAttributes(
+      heatmap,
+      getCalendarHeatmapDayState(heatmap, '2026-03-03'),
+    )
     expect(attrs).toMatchObject({
       role: 'gridcell',
       tabindex: '0',
@@ -239,13 +280,19 @@ describe('days', () => {
       style: '--calendar-heatmap-level: 4',
     })
     expect(attrs['aria-selected']).toBeUndefined()
-    const empty = getCalendarHeatmapCellAttributes(heatmap, getCalendarHeatmapDayState(heatmap, '2026-03-05'))
+    const empty = getCalendarHeatmapCellAttributes(
+      heatmap,
+      getCalendarHeatmapDayState(heatmap, '2026-03-05'),
+    )
     expect(empty).toMatchObject({ tabindex: '-1', 'data-level': '0', 'data-empty': '' })
   })
 
   it('writes a padding cell without tab index, name, level or aria-selected', () => {
     const heatmap = model({ start: '2026-03-03', selectionMode: 'single' })
-    const attrs = getCalendarHeatmapCellAttributes(heatmap, getCalendarHeatmapDayState(heatmap, '2026-03-01'))
+    const attrs = getCalendarHeatmapCellAttributes(
+      heatmap,
+      getCalendarHeatmapDayState(heatmap, '2026-03-01'),
+    )
     expect(attrs.tabindex).toBeUndefined()
     expect(attrs['aria-label']).toBeUndefined()
     expect(attrs['aria-selected']).toBeUndefined()
@@ -254,10 +301,17 @@ describe('days', () => {
   })
 
   it('writes explicit aria-selected on every day with selection', () => {
-    const heatmap = model({ selectionMode: 'range', value: { start: '2026-03-03', end: '2026-03-05' } })
+    const heatmap = model({
+      selectionMode: 'range',
+      value: { start: '2026-03-03', end: '2026-03-05' },
+    })
     const state = (date: DateString) => getCalendarHeatmapDayState(heatmap, date)
-    expect(getCalendarHeatmapCellAttributes(heatmap, state('2026-03-04'))['aria-selected']).toBe('true')
-    expect(getCalendarHeatmapCellAttributes(heatmap, state('2026-03-09'))['aria-selected']).toBe('false')
+    expect(getCalendarHeatmapCellAttributes(heatmap, state('2026-03-04'))['aria-selected']).toBe(
+      'true',
+    )
+    expect(getCalendarHeatmapCellAttributes(heatmap, state('2026-03-09'))['aria-selected']).toBe(
+      'false',
+    )
     expect(state('2026-03-03')).toMatchObject({ rangeStart: true, selected: true })
     expect(state('2026-03-04')).toMatchObject({ inRange: true })
     expect(state('2026-03-05')).toMatchObject({ rangeEnd: true })
@@ -279,11 +333,42 @@ describe('days', () => {
 describe('the tab stop', () => {
   it.each([
     { name: 'the range end by default', input: {}, interaction: undefined, expected: '2026-03-31' },
-    { name: 'today in the range', input: { today: '2026-03-10' }, interaction: undefined, expected: '2026-03-10' },
-    { name: 'not today outside the range', input: { today: '2026-05-10' }, interaction: undefined, expected: '2026-03-31' },
-    { name: 'the selected day', input: { today: '2026-03-10', selectionMode: 'single', value: '2026-03-12' }, interaction: undefined, expected: '2026-03-12' },
-    { name: "a range's end", input: { selectionMode: 'range', value: { start: '2026-03-02', end: '2026-03-06' } }, interaction: undefined, expected: '2026-03-06' },
-    { name: 'the last focused day', input: { today: '2026-03-10' }, interaction: { activeDate: '2026-03-20', anchor: null, hovered: null, focusedDate: null, status: '' }, expected: '2026-03-20' },
+    {
+      name: 'today in the range',
+      input: { today: '2026-03-10' },
+      interaction: undefined,
+      expected: '2026-03-10',
+    },
+    {
+      name: 'not today outside the range',
+      input: { today: '2026-05-10' },
+      interaction: undefined,
+      expected: '2026-03-31',
+    },
+    {
+      name: 'the selected day',
+      input: { today: '2026-03-10', selectionMode: 'single', value: '2026-03-12' },
+      interaction: undefined,
+      expected: '2026-03-12',
+    },
+    {
+      name: "a range's end",
+      input: { selectionMode: 'range', value: { start: '2026-03-02', end: '2026-03-06' } },
+      interaction: undefined,
+      expected: '2026-03-06',
+    },
+    {
+      name: 'the last focused day',
+      input: { today: '2026-03-10' },
+      interaction: {
+        activeDate: '2026-03-20',
+        anchor: null,
+        hovered: null,
+        focusedDate: null,
+        status: '',
+      },
+      expected: '2026-03-20',
+    },
   ] as const)('is $name', ({ input, interaction, expected }) => {
     expect(model(input as never, interaction).tabStop).toBe(expected)
   })
@@ -316,7 +401,9 @@ describe('headers and the grid', () => {
       'data-weekday': '0',
       'data-weekend': '',
     })
-    expect(getCalendarHeatmapWeekdayHeaderAttributes(model({ orientation: 'vertical' }), 3)).toMatchObject({
+    expect(
+      getCalendarHeatmapWeekdayHeaderAttributes(model({ orientation: 'vertical' }), 3),
+    ).toMatchObject({
       scope: 'col',
       'data-weekend': undefined,
     })
@@ -331,7 +418,14 @@ describe('headers and the grid', () => {
 describe('the legend', () => {
   it('bounds each level by the integer values it covers under the default mapping', () => {
     const heatmap = model({ data: { '2026-03-02': 10, '2026-03-03': 1 } })
-    expect(getCalendarHeatmapLegend(heatmap).map(({ level, min, max, text }) => ({ level, min, max, text }))).toEqual([
+    expect(
+      getCalendarHeatmapLegend(heatmap).map(({ level, min, max, text }) => ({
+        level,
+        min,
+        max,
+        text,
+      })),
+    ).toEqual([
       { level: 0, min: null, max: 0, text: 'None' },
       { level: 1, min: 1, max: 2, text: '1 to 2' },
       { level: 2, min: 3, max: 4, text: '3 to 4' },
@@ -352,6 +446,17 @@ describe('the legend', () => {
     }
   })
 
+  it('gives a level no integer value reaches no text', () => {
+    const heatmap = model({ data: { '2026-03-02': 2, '2026-03-03': 1 } })
+    expect(getCalendarHeatmapLegend(heatmap).map(({ text }) => text)).toEqual([
+      'None',
+      '',
+      '',
+      '1 to 1',
+      '2 to 2',
+    ])
+  })
+
   it('falls back to the level number without data or with getLevel', () => {
     expect(getCalendarHeatmapLegend(model()).map((entry) => entry.text)).toEqual([
       'None',
@@ -361,7 +466,12 @@ describe('the legend', () => {
       '4',
     ])
     const custom = model({ data: { '2026-03-02': 5 }, getLevel: () => 1 })
-    expect(getCalendarHeatmapLegend(custom)[2]).toEqual({ level: 2, min: null, max: null, text: '2' })
+    expect(getCalendarHeatmapLegend(custom)[2]).toEqual({
+      level: 2,
+      min: null,
+      max: null,
+      text: '2',
+    })
   })
 })
 
@@ -388,8 +498,12 @@ describe('keys', () => {
 
   it('goes to the range ends with Ctrl+Home and Ctrl+End, by month with Page, never outside', () => {
     const heatmap = model({ start: '2026-01-15', end: '2026-12-10' })
-    expect(getCalendarFocusTarget(heatmap.calendar, '2026-06-10', 'Home', false, true)).toBe('2026-01-15')
-    expect(getCalendarFocusTarget(heatmap.calendar, '2026-06-10', 'End', false, true)).toBe('2026-12-10')
+    expect(getCalendarFocusTarget(heatmap.calendar, '2026-06-10', 'Home', false, true)).toBe(
+      '2026-01-15',
+    )
+    expect(getCalendarFocusTarget(heatmap.calendar, '2026-06-10', 'End', false, true)).toBe(
+      '2026-12-10',
+    )
     expect(getCalendarFocusTarget(heatmap.calendar, '2026-06-10', 'PageDown')).toBe('2026-07-10')
     expect(getCalendarFocusTarget(heatmap.calendar, '2026-01-20', 'PageUp')).toBe('2026-01-15')
     expect(getCalendarFocusTarget(heatmap.calendar, '2026-12-10', 'ArrowRight')).toBe(null)

@@ -69,15 +69,32 @@ import { treesBuilders } from './trees'
 import { sidebarBuilders } from './sidebar'
 import { lightboxBuilders } from './lightbox'
 import { calendarHeatmapBuilders } from './calendar-heatmap'
+import { availabilityGridBuilders } from './availability-grid'
 import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
+import { paymentCardBuilders } from './payment-card'
+import { cameraCaptureBuilders } from './camera-capture'
+import { announcementBannerBuilders } from './announcement-banner'
 import { headerBuilders } from './header'
+import { saveBarBuilders } from './save-bar'
 import { drillDownMenuBuilders } from './drill-down-menu'
 import { sectionNavBuilders } from './section-nav'
 import { logBuilders } from './log'
+import { reasoningDisclosureBuilders } from './reasoning-disclosure'
+import { messageThreadBuilders } from './message-thread'
 import { linkCardBuilders } from './link-card'
+import { voiceRecorderBuilders } from './voice-recorder'
+import { swipeActionsBuilders } from './swipe-actions'
+import { listDetailBuilders } from './list-detail'
 import { loadingOverlayBuilders } from './loading-overlay'
+import { repeaterBuilders } from './repeater'
+import { searchHighlightBuilders } from './search-highlight'
+import { inlineCompletionBuilders } from './inline-completion'
+import { rollingNumberBuilders } from './rolling-number'
+import { storiesBuilders } from './stories'
+import { animatedImageBuilders } from './animated-image'
+import { zoomableViewBuilders } from './zoomable-view'
 import { tableOfContentsBuilders } from './table-of-contents'
 import { phoneInputBuilders } from './phone-input'
 import { wheelPickerBuilders } from './wheel-picker'
@@ -768,15 +785,32 @@ export const builders: Record<string, WebBuilder> = {
   ...sidebarBuilders(),
   ...lightboxBuilders(),
   ...calendarHeatmapBuilders(),
+  ...availabilityGridBuilders(),
   ...promptInputBuilders(),
   ...imageCompareBuilders(),
   ...bottomNavigationBuilders(),
+  ...paymentCardBuilders(),
+  ...cameraCaptureBuilders(),
+  ...announcementBannerBuilders(),
   ...sectionNavBuilders(),
   ...headerBuilders(),
+  ...saveBarBuilders(),
   ...drillDownMenuBuilders(),
   ...logBuilders(),
+  ...reasoningDisclosureBuilders(),
+  ...messageThreadBuilders(),
   ...linkCardBuilders(),
+  ...voiceRecorderBuilders(),
+  ...swipeActionsBuilders(),
+  ...listDetailBuilders(),
   ...loadingOverlayBuilders(),
+  ...repeaterBuilders(),
+  ...searchHighlightBuilders(),
+  ...inlineCompletionBuilders(),
+  ...rollingNumberBuilders(),
+  ...storiesBuilders(),
+  ...animatedImageBuilders(),
+  ...zoomableViewBuilders(),
   ...tableOfContentsBuilders(),
   ...phoneInputBuilders(),
   ...wheelPickerBuilders(),

@@ -16,13 +16,15 @@ export type FileUploadChangeReason =
   | typeof REASONS.inputPaste
   | typeof REASONS.itemRemovePress
   | typeof REASONS.clearPress
+  | typeof REASONS.imperativeAction
   | typeof REASONS.none
 
-/** The reason of an attempt that brings files: the picker, a drop or a paste. */
+/** The reason of an attempt that brings files: the picker, a drop, a paste or `actionsRef`. */
 export type FileUploadAddReason =
   | typeof REASONS.inputChange
   | typeof REASONS.drop
   | typeof REASONS.inputPaste
+  | typeof REASONS.imperativeAction
 
 export type FileUploadErrorCode =
   | 'duplicate'

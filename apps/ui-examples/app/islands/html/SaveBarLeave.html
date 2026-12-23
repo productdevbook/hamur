@@ -1,0 +1,114 @@
+<div class="save-bar-demo">
+  <div class="save-bar-frame" role="region" aria-label="Settings with two views" tabindex="0">
+    <nav class="save-bar-views" aria-label="Settings">
+      <a class="save-bar-view" href="#save-bar-account" data-view="account" aria-current="page">Account</a>
+      <a class="save-bar-view" href="#save-bar-plan" data-view="plan">Plan</a>
+    </nav>
+    <div class="save-bar-forms">
+      <div data-panel="account">
+        <hamur-form>
+          <form id="save-bar-leave" class="stack">
+            <hamur-field name="name" class="field">
+              <hamur-field-label><label>Display name</label></hamur-field-label>
+              <hamur-input><input class="input" required value="Ada" /></hamur-input>
+              <hamur-field-error class="error"></hamur-field-error>
+            </hamur-field>
+          </form>
+        </hamur-form>
+      </div>
+      <p class="muted" data-panel="plan" hidden>You are on the free plan.</p>
+    </div>
+    <hamur-save-bar id="save-bar-guarded">
+      <hamur-save-bar-status></hamur-save-bar-status>
+      <hamur-save-bar-bar class="save-bar">
+        <p class="save-bar-message">Unsaved changes</p>
+        <hamur-save-bar-discard>
+          <button type="button" class="button">Discard</button>
+        </hamur-save-bar-discard>
+        <hamur-save-bar-save>
+          <button type="button" class="button save-bar-primary">Save</button>
+        </hamur-save-bar-save>
+      </hamur-save-bar-bar>
+    </hamur-save-bar>
+  </div>
+  <hamur-alert-dialog id="save-bar-question">
+    <hamur-alert-dialog-portal>
+      <hamur-alert-dialog-backdrop class="save-bar-backdrop"></hamur-alert-dialog-backdrop>
+      <hamur-alert-dialog-popup class="save-bar-dialog">
+        <hamur-alert-dialog-title class="save-bar-dialog-title">Leave without saving?</hamur-alert-dialog-title>
+        <hamur-alert-dialog-description class="muted">
+          Your changes to this page are not saved.
+        </hamur-alert-dialog-description>
+        <div class="save-bar-choices">
+          <hamur-alert-dialog-close>
+            <button type="button" class="button">Stay</button>
+          </hamur-alert-dialog-close>
+          <button type="button" class="button danger" data-leave="discard">Discard and leave</button>
+          <button type="button" class="button" data-leave="save">Save and leave</button>
+        </div>
+      </hamur-alert-dialog-popup>
+    </hamur-alert-dialog-portal>
+  </hamur-alert-dialog>
+</div>
+
+<style>
+  hamur-save-bar-bar {
+    display: flex;
+  }
+  hamur-alert-dialog-title,
+  hamur-alert-dialog-description {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/alert-dialog'
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/input'
+  import '@hamur/ui-web/save-bar'
+
+  const bar = document.querySelector('#save-bar-guarded')
+  const question = document.querySelector('#save-bar-question')
+  const saveBar = { current: null }
+  const links = [...document.querySelectorAll('.save-bar-view')]
+  const panels = [...document.querySelectorAll('[data-panel]')]
+  const form = document.querySelector('#save-bar-leave')
+  form.closest('hamur-form').submitAction = () => new Promise((resolve) => setTimeout(resolve, 800))
+  bar.forms = [form]
+  bar.actionsRef = saveBar
+
+  let next = null
+  const show = (view) => {
+    for (const link of links) {
+      link.toggleAttribute('aria-current', false)
+      if (link.dataset.view === view) link.setAttribute('aria-current', 'page')
+    }
+    for (const panel of panels) panel.hidden = panel.dataset.panel !== view
+  }
+  const leave = () => {
+    question.open = false
+    show(next)
+  }
+  for (const link of links) {
+    link.addEventListener('click', (event) => {
+      event.preventDefault()
+      next = link.dataset.view
+      if (saveBar.current?.isDirty()) question.open = true
+      else show(next)
+    })
+  }
+  document.addEventListener('click', async (event) => {
+    const choice = event.target.closest('[data-leave]')?.dataset.leave
+    if (choice === 'discard') {
+      saveBar.current?.discard()
+      leave()
+    } else if (choice === 'save') {
+      if (await saveBar.current?.save()) leave()
+      else question.open = false
+    }
+  })
+  question.addEventListener('openchange', (event) => {
+    if (!event.detail.value) question.open = false
+  })
+</script>

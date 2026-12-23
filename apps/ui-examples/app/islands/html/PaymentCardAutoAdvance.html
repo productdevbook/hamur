@@ -1,0 +1,62 @@
+<div class="stack">
+  <p class="muted">Focus moves on once a field is full. Backspace in an empty field goes back.</p>
+  <fieldset class="payment-card-group">
+    <legend>Payment card</legend>
+    <hamur-payment-card class="payment-card" auto-advance>
+      <hamur-field class="field" validation-mode="onBlur">
+        <hamur-field-label><label for="card-number">Card number</label></hamur-field-label>
+        <hamur-payment-card-number>
+          <input id="card-number" class="input" />
+        </hamur-payment-card-number>
+        <hamur-field-description class="muted payment-card-brand-line"
+          ><hamur-payment-card-brand></hamur-payment-card-brand
+        ></hamur-field-description>
+        <hamur-field-error class="error" match="patternMismatch"
+          >Enter the whole card number.</hamur-field-error
+        >
+        <hamur-field-error class="error" match="customError"></hamur-field-error>
+      </hamur-field>
+      <div class="payment-card-row">
+        <hamur-field class="field" validation-mode="onBlur">
+          <hamur-field-label
+            ><label for="card-expiry">Expiry date (MM/YY)</label></hamur-field-label
+          >
+          <hamur-payment-card-expiry>
+            <input id="card-expiry" class="input" />
+          </hamur-payment-card-expiry>
+          <hamur-field-description class="muted">As printed on the card.</hamur-field-description>
+          <hamur-field-error class="error" match="patternMismatch"
+            >Enter the month and the year.</hamur-field-error
+          >
+          <hamur-field-error class="error" match="customError"></hamur-field-error>
+        </hamur-field>
+        <hamur-field class="field" validation-mode="onBlur">
+          <hamur-field-label><label for="card-cvc">Security code</label></hamur-field-label>
+          <hamur-payment-card-cvc>
+            <input id="card-cvc" class="input" />
+          </hamur-payment-card-cvc>
+          <hamur-field-description class="muted" id="code-hint"
+            >On the back of the card, 3 digits.</hamur-field-description
+          >
+          <hamur-field-error class="error" match="patternMismatch"
+            >Enter the whole code.</hamur-field-error
+          >
+          <hamur-field-error class="error" match="customError"></hamur-field-error>
+        </hamur-field>
+      </div>
+    </hamur-payment-card>
+  </fieldset>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/payment-card'
+
+  // A callback is not an attribute, so it is a property.
+  document.querySelector('hamur-payment-card').onBrandChange = (brand) => {
+    document.querySelector('#code-hint').textContent =
+      brand === 'american-express'
+        ? 'On the front of the card, 4 digits.'
+        : 'On the back of the card, 3 digits.'
+  }
+</script>

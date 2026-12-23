@@ -1,0 +1,39 @@
+<div class="availability-stack">
+  <hamur-availability-grid
+    id="availability-hours"
+    class="availability"
+    min-time="08:00"
+    max-time="18:00"
+  >
+    <hamur-availability-grid-grid><table class="availability-table"></table></hamur-availability-grid-grid>
+  </hamur-availability-grid>
+  <p class="muted" id="availability-total"></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/availability-grid'
+
+  function hoursOf(value) {
+    const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+    return value.reduce((sum, painted) => sum + minutes(painted.end) - minutes(painted.start), 0) / 60
+  }
+
+  const root = document.querySelector('#availability-hours')
+  const show = () => {
+    document.querySelector('#availability-total').textContent =
+      `${hoursOf(root.value)} hours a week`
+  }
+  root.days = [1, 2, 3, 4, 5]
+  root.labels = { grid: 'Working hours' }
+  // Written as a property, value is controlled: each change event writes it back.
+  root.value = [
+    { day: 1, start: '09:00', end: '12:00' },
+    { day: 1, start: '13:00', end: '17:00' },
+    { day: 3, start: '10:00', end: '16:00' },
+  ]
+  show()
+  root.addEventListener('valuechange', (event) => {
+    root.value = event.detail.value
+    show()
+  })
+</script>

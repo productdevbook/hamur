@@ -384,20 +384,17 @@ export function getTimerShownUnits(
   return TIMER_UNITS.slice(top, bottom + 1)
 }
 
-function localeKey(locale: Intl.LocalesArgument) {
-  if (Array.isArray(locale)) {
-    return locale.map(String).join(',')
-  }
-  return locale == null ? '' : String(locale)
-}
-
-/** The locale formatting uses: the runtime's when none is given, read each time. */
+/**
+ * The locale formatting uses: the first of a list that the runtime has, and the runtime's own when
+ * none is given, read each time.
+ */
 export function resolveTimerLocale(locale: Intl.LocalesArgument | undefined): string {
-  if (locale != null && localeKey(locale) !== '') {
-    return localeKey(locale)
+  const isList = Array.isArray(locale)
+  if (!isList && locale != null && String(locale) !== '') {
+    return String(locale)
   }
   try {
-    return new Intl.NumberFormat().resolvedOptions().locale
+    return new Intl.NumberFormat(isList ? locale : undefined).resolvedOptions().locale
   } catch {
     return 'en-US'
   }

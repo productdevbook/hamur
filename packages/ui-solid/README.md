@@ -360,6 +360,7 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - SegmentGroup (new, not in upstream; spec `docs/design/log/segment-group.md`, decision 62; on the primitives since BN-530): the Root is `createParts(segmentGroupPrimitive, segmentGroupTags, segmentGroupField)` and the Item `createParts(segmentGroupItemPrimitive, segmentGroupItemTags, radioParent)`; `segmentGroupPrimitive` and `segmentGroupItemPrimitive` are `RadioGroup`'s and `Radio`'s primitives extended in dom (`extend`), so the roving focus, the Field link and the hidden inputs are theirs. The Root's capability is RadioGroup's own (`radioGroupField`). Each Item provides the group's instance as the `RadioGroup` context around its own parts, so its `radioParent` links it as it links a RadioGroup, and a labelable context with no control id and no label id (descriptions pass through), so a Field's label names the group and not each Item. The Root passes `hasValueChangeHandler` (`onValueChange !== undefined`) for the controller's development warning. The Indicator is the slot's `usePart` followed by the prehydration script while hydrating, as Tabs.Indicator.
 - MediaPlayer (new, not in upstream; spec `docs/design/log/media-player.md`, decision 64; on the primitive since BN-537, `docs/design/log/as-built/537-solid.md`): the Root is `createParts(mediaPlayerPrimitive, mediaPlayerTags, mediaPlayerRoot, extra)`; `extra` gives the direction (`rtl`) and `mediaPlayerRoot` renders the `status` part as the Root's last child and runs `api.sync()` (the controlled settings; dom runs the development checks once, a microtask later, after the parts bound) from an effect of the snapshot and every option, from the Root's settling on. Every part is `usePart` on the Root's instance (`useMediaPlayerInstance`, which throws the old error outside a Root); the six buttons are one `useMediaPlayerButton` that passes the children's text (`withChildrenText`, an `aria-hidden` child is skipped) and the Time renders the `timeSpoken` and `timeDrawn` slots and ignores its children, as React's (decision 179). `Seek` and `Volume` are Slider's Root with `merge(omit(props, ...), own)` over `useMediaPlayerView` (the snapshot, labels, locale and `disabled` followed from the instance); `SeekThumb` and `VolumeThumb` wrap Slider's Thumb with the name and the value text; `SeekBuffered` gives its slot the Slider's orientation. `test/media-player-idioms.test.tsx` is the idiom audit.
 - MentionInput (new, not in upstream; spec `docs/design/log/mention-input.md`, decision 66; on the combobox primitive since #566; its own primitive since BN-513, `docs/design/log/as-built/513-solid.md`): `popupParts(mentionInputPrimitive, mentionInputTags, 'MentionInput', undefined, mentionInputRoot, fieldIdentity)`, the Combobox runtime with `mentionInputKind`. The Root's capability is Combobox's (`comboboxRoot(mentionInputKind)`) with the status region after its hidden input; the Root's `inputRef` goes to the Input through a context and is left out of the primitive's options. The Input is `usePart` for `input` as a `textarea`: its `id` is the author's, else the Root's, else a generated one, `disabled` joins the Field's and the Root's, the text is the primitive's `value` (a live text, written when it differs from the DOM) and `prop:defaultValue` (a form's reset), `spellcheck` is written as text, and `input` and `compositionend` put a text the app did not take back in a microtask. The other parts are Combobox's, whose state carries the Root's; the Positioner adds `align: 'start'` and `dir`. The runtime holds what the kind's `setup` asks of `afterEffects` (the checks and the lock) for the Root's commit (`holdEffects`, BN-596), which for a kind with its own input (`ComboboxKind.detached`) runs a microtask after the Root settled, once the Input is bound.
+- TokenField (new, not in upstream): `src/token-field/`, `tokenFieldPrimitive` with `comboboxRoot(tokenFieldKind, 'textarea')`. The Input sets the first value's content once; the controller writes it after that.
 - TransferList (new, not in upstream; spec `docs/design/log/transfer-list.md`, decision 65; on the primitives since BN-521, `docs/design/log/as-built/521-solid.md`): the Root is `createParts(transferListPrimitive, transferListTags, transferListRoot, extra)` and each List `createParts(transferListListPrimitive, transferListListTags, transferListListRoot)` with the Root's instance as `root`; the other parts are `usePart`. `transferListRoot` is the Field side (`TransferListFieldLink` written in the body and from a render effect, `api.sync()` in an effect of the value and every option the controller reads) and renders the children inside empty Field, Labelable and Fieldset contexts, then the hidden entries, the validation input and the `status` part as the element's last children; `extra` gives the direction, `hasValueChangeHandler` and `actionsRef` composed over `RefInput`. The side part provides its side and the ids of its List, Empty and Label from inside its own children, so on the server its List registers its selection before the Actions after it are rendered. A List's capability shares its Virtualizer registry with a `Virtualizer` among the children, calls a function child once per shown item (`For`) and renders the hidden input after the element (its style as text). An Item makes its key, takes the Virtualizer row's `elementProps` and provides its value to its ItemIndicator, which stays mounted through its exit. The Action's default name and the Filter's controlled-switch warning are dom's (BN-521 fix-up, `docs/design/log/as-built/521-522-fixup.md`). `test/transfer-list-idioms.test.tsx` is the idiom audit.
 - MaskedInput (new, not in upstream; spec `docs/design/log/masked-input.md`, decision 67; parts only since BN-506): Root is `createParts(maskedInputPrimitive, maskedInputTags, formattedControl, extra).Root`, where `extra` gives `hasValueChangeHandler`, and outside a Field it opens a labelable scope of its own (`createLabelable`). `formattedControl` is `formControl` for a primitive that renders its control and its form input itself: the hidden input (the `input` slot) is the Root's last child, the Field's control element is the instance's `controlElement`, and the Root hears the control's focus by `focusin` and `focusout`. Input is `usePart` over `control` with `useLabelableId({ id })`, the first text of the model as its uncontrolled value (`prop:defaultValue`, and the `value` property in its ref on a client-only render; the controller writes every later one) and the misplaced-prop warnings. Guide is `usePart` over `guide`; its default children are the typed and remaining spans from `maskedInputModel`.
 - CurrencyInput (new, not in upstream; spec `docs/design/log/currency-input.md`, decision 68; parts only since BN-506): wired as MaskedInput over `currencyInputPrimitive`. Symbol is `usePart` over `symbol` (the primitive renders it only with `currencyPlacement="outside"`), its default children the model's symbol.
@@ -376,17 +377,26 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - TimePicker and TimeRangePicker (new, not in upstream): `createPickerRoot(timePickerPrimitive | timeRangePickerPrimitive)` over DatePicker's and DateRangePicker's parts, the Control or Inputs a TimeField, and the time picker's own `List`, `Columns`, `Column`, `ColumnLabel` and `Option` (`src/time-picker/TimePickerParts.tsx`). `List` and `Column` read their view through `useSelect` and render an `Option` per time, or call a function child with `{ options, empty }`; `Columns` renders a `Column` per segment of the field when it has no children.
 - Sidebar (new, not in upstream; spec: the decision of the sidebar research note): `createParts` over dom's `sidebarPrimitive`, `sidebarGroupPrimitive` and `sidebarMenuItemPrimitive` (`src/sidebar/SidebarParts.tsx`). The Root's capability renders the local-storage prehydration script after its children while hydrating, with the `CSPProvider`'s nonce; a Group and a MenuItem make their instance with the sidebar's.
 - Lightbox (new, not in upstream; spec: the decision of the lightbox research note): `popupParts` over dom's `lightboxPrimitive` (`src/lightbox/index.parts.tsx`). The Viewport renders its function child `(item, index)` once per index the primitive keeps rendered; the Value renders "2 of 5" when it has no children.
+- Availability Grid (new, not in upstream): `createParts` over dom's `availabilityGridPrimitive` (`src/availability-grid/`). The Grid calls its function child with the layout and ActiveCell with the slot shown; DayHeader and TimeHeader render their children in a `<button>`, and the Root renders the hidden input and the status region after its children.
 - Calendar Heatmap (new, not in upstream; spec: the decision of the calendar heatmap research note): `createParts` over dom's `calendarHeatmapPrimitive` (`src/calendar-heatmap/index.parts.tsx`). The Grid calls its function child with the layout and ActiveDay with the day it shows; a MonthHeader, WeekdayHeader and LegendItem without children render their default text.
 - Prompt Input (new, not in upstream; spec: the decision of the prompt input research note): `createParts` over dom's `promptInputPrimitive` and `promptInputInputPrimitive` (`src/prompt-input/`). The Root renders the status region after its children, the Input the key description after the textarea, and the Submit drops an authored `type`.
+- Inline Completion (new, not in upstream): `createParts` over dom's `inlineCompletionPrimitive` and `inlineCompletionInputPrimitive` (`src/inline-completion/`). The Root renders the status region after its children, the Input the key description after the field, and a `PromptInput.Input` inside the Root takes its suggestions.
 - Image Compare (new, not in upstream; spec: the decision of the image compare research note): `createParts` over dom's `imageComparePrimitive` with the text direction as an extra option (`src/image-compare/`). The Handle renders its `<input type="range">` after its children and moves its `aria-*` names, `getAriaValueText`, `inputRef` and `tabIndex` onto it.
+- Voice Recorder (new, not in upstream; spec: the neutral suite `tests/ui/src/voice-recorder/`): `createParts` over dom's `voiceRecorderPrimitive` with the Time's texts and the Waveform's bars rendered by the adapter (`src/voice-recorder/`).
+
+- Payment Card (new, not in upstream; spec: the neutral suite `tests/ui/src/payment-card/`): `createParts` over dom's `paymentCardPrimitive` (Root, Brand) and one primitive for each of Number, Expiry and Cvc, each its Field's control (`src/payment-card/`).
 - Bottom Navigation (new, not in upstream; spec: the neutral suite `tests/ui/src/bottom-navigation/`): `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance) (`src/bottom-navigation/`). Nothing is added in the adapter: the Item finds its Root through the DOM, and the arrow keys read the computed direction.
+- Search Highlight (new, not in upstream): `createParts` over dom's `searchHighlightPrimitive` (`src/search-highlight/`). Search renders `SearchField.Root` over the query, and the Root hides the Field, Form and Fieldset around it.
 - Loading Overlay (new, not in upstream): `createParts` over dom's `loadingOverlayPrimitive` (`src/loading-overlay/`). The Root renders the status region after its children.
 - Header (new, not in upstream): `createParts` over dom's `headerPrimitive` (Root) and `headerRowPrimitive` (Row: each its own instance) (`src/header/`). The Root renders `HEADER_CSS` before its element; the Root finds its Rows through the DOM.
 - Drill-down Menu (new, not in upstream): `createParts` over dom's `drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level, Back, Title, List, Item, Link, Trigger: each Level its own instance, given the Root's) (`src/drill-down-menu/`).
 
 - Log (new, not in upstream): `createParts` over dom's `logPrimitive` (`src/log/`). The Viewport renders the prehydration script after itself with `renderBeforeHydration`, each Item has a key of its own, JumpToEnd without children renders `logJumpLabel`, and the Status takes no children, since the primitive writes them.
 - Wheel Picker (new, not in upstream; spec: the primitive of `@hamur/ui-dom/wheel-picker`): `createParts` over dom's `wheelPickerPrimitive` (Root, ColumnLabel, Indicator) and `wheelPickerColumnPrimitive` (Column, Item) (`src/wheel-picker/`). The Column's children are a function called for each of `items`.
+
+- Message Thread (new, not in upstream): `createParts` over dom's `messageThreadPrimitive`, `messageThreadMessagePrimitive` and `messageThreadBranchesPrimitive` (`src/message-thread/`), a Message and a Branches each their own instance. The Viewport renders the prehydration script after itself with `renderBeforeHydration`.
 - Link Card (new, not in upstream; spec: the primitive of `@hamur/ui-dom/link-card`): `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`). The deferral of a slot's held events knows `auxclick`, and runs a held press in the Root's own delegated handler (`replaces`), before the ancestors'.
+- List Detail (new, not in upstream; spec: the primitive of `@hamur/ui-dom/list-detail`): `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty) (`src/list-detail/`), with no renderer option.
 - Phone Input (new, not in upstream; spec: the decision of the phone input research note): `anchoredPopupParts` over dom's `phoneInputPrimitive`, with the Root's group element and the Field side (`insideControl('valueInput')`) rendered inside the popup root (`src/phone-input/`). The picker's parts are the Combobox's.
 - DataTable (new, not in upstream; spec `docs/design/log/data-table.md`; on the primitive since BN-522, `docs/design/log/as-built/522-solid.md`): the Root is `createParts(dataTablePrimitive, dataTableTags, dataTableRoot, direction)` and every other part is `usePart`. `dataTableRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from `rows`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the revision and the options. A section provides its section; a Row makes a key and provides a memo of its `DataTableRowPart` (value, `disabled`, `selectable`, index and a Virtualizer row's column range) to its cells, joins a Virtualizer row's element props (a live `merge` source, its measuring ref and style) with its own, and the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator. A RowCheckbox and the SelectAllCheckbox provide a `DataTableCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Ids of the Caption and the RowHeader are set on the server. `test/data-table-idioms.test.tsx` is the idiom audit.
 - Treegrid (new, not in upstream; spec `docs/design/log/treegrid-research.md`): the Root is `createParts(treegridPrimitive, treegridTags, treegridRoot, direction)` and every other part is `usePart`, as DataTable's. `treegridRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from the visible rows `useTreegridRows` reads through `useDerived`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the expanded rows, the revision and the options. The Body calls a function child `(row, index)` once per visible row through a keyed `For` (the key is `itemToStringValue` of the item, else the value or index); the row it passes is a live view of the current `TreeRow`. A Row makes a key and provides a memo of its `TreegridRowPart` (the `row` prop, index and a Virtualizer row's column range) to its cells; the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator; a RowCheckbox and the SelectAllCheckbox provide a `TreegridCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Its tests are the neutral suite in `tests/ui/src/treegrid/`.
@@ -403,6 +413,26 @@ The defaults read from core's spec are literals since core's `spec` is gone. The
 ## Popup glue removed (BN-641)
 
 Every popup part renders on `src/internals/primitive-popup.tsx`, so `internals/popups/popups.ts`, `internals/popups/positioning.ts` and `internals/popups/popupStore.ts` are deleted. What parts still read from them moved: `PopupBubblingContext`, `createPopupBubbling` and `usePortalBubbling` to `internals/popups/bubbling.ts`, `useOpenChangeComplete` to `internals/popups/valuePopup.ts` (its one user, `useMountTransition`), and the positioner prop types (`AnchorPositioningProps`, `AnchorProp`) to `internals/popups/positionerProps.ts`. `ValuePopupStore` and `useAnchoredScrollLock`, which no part used, went with them. The rest of `internals/popups` (the portal, the focus guards, the floating tree, the effects and the part helpers) is the primitive renderer's own and stays (`docs/design/log/as-built/641.md`).
+
+## Announcement Banner
+
+`import { AnnouncementBanner } from '@hamur/ui-solid/announcement-banner'`: `Root`, `Region`, `Item`, `Close` and `Status`.
+
+```tsx
+<AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+  <AnnouncementBanner.Status />
+  <AnnouncementBanner.Region>
+    <AnnouncementBanner.Item value="outage">
+      Uploads are failing. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+    <AnnouncementBanner.Item value="release">
+      Version 4 is out. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+  </AnnouncementBanner.Region>
+</AnnouncementBanner.Root>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted.
 
 ## Sticky
 
@@ -519,6 +549,56 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`import { Repeater } from '@hamur/ui-solid/repeater'`: `Repeater.Root`, `.List`, `.Item`, `.Add`,
+`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's children are a function of the item and
+its row; both follow the row when its item is replaced.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-solid/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
@@ -576,5 +656,200 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Save Bar
+
+`import { SaveBar } from '@hamur/ui-solid/save-bar'`: `SaveBar.Root`, `.Bar`, `.Status`, `.Save` and
+`.Discard`. The Root renders no element; give it the forms to track in `forms`. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`. `actionsRef` gives `save`, `discard`, `check`, `commit` and `isDirty`.
+
+## Reasoning Disclosure
+
+`import { ReasoningDisclosure } from '@hamur/ui-solid/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's
+`reasoningDisclosurePrimitive`. A block for the output of a run, such as the reasoning of an assistant
+or a tool call.
+
+The app gives `status` (`running`, `done` or `error`). The block opens while the run goes on and closes
+`closeDelay` after it is done, unless the reader has opened, closed or used it. Time says how long the
+run has taken (`duration` for a stored message), the Viewport stays at its end while running, and the
+Status says once that the run ended; place it outside the Trigger and the Panel, and leave it out
+inside a Log.
+
+## Rolling Number
+
+`import { RollingNumber } from '@hamur/ui-solid/rolling-number'`: one part, a `<span>`; `render` gives
+another element. It takes no children.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `animated={false}` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+}
+```
+
+## Camera Capture
+
+`import { CameraCapture } from '@hamur/ui-solid/camera-capture'`: `CameraCapture.Root`, `.Video`, `.Preview`, `.StartTrigger`, `.CaptureTrigger`,
+`.RetakeTrigger`, `.ConfirmTrigger`, `.StopTrigger`, `.DeviceSelect` and `.ErrorMessage`.
+
+```tsx
+<CameraCapture.Root onCapture={(file) => upload(file)}>
+  <CameraCapture.Video />
+  <CameraCapture.Preview />
+  <CameraCapture.ErrorMessage />
+  <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+  <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+  <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+  <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+  <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+  <CameraCapture.DeviceSelect />
+</CameraCapture.Root>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`import { Stories } from '@hamur/ui-solid/stories'`: `Stories.Root`, `.Progress`,
+`.ProgressSegment`, `.AutoplayControl`, `.MuteButton`, `.Viewport`, `.Item`, `.Previous` and `.Next`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-solid/swipe-actions'`. `openSide`, `onOpenSideChange` and
+`actionsRef` (`{ current }`) are on the Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `createParts` over dom's `animatedImagePrimitive`
+(`src/animated-image/`). The Image renders a `<picture>` with the `<source>` around the `<img>` when
+it has a `stillSrc`, and reads the element's `srcset` as the slot's `srcSet`. The PlayControl is
+`withChildrenText`, so one with a visible text gets no generated `aria-label`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-solid/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. For a picture,
+give the Content an `img` through `render`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

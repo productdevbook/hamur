@@ -2,24 +2,22 @@
 import { ContextMenu } from '@hamur/ui-vue/context-menu'
 
 export { ContextMenuRoot, ContextMenuTrigger } from '@hamur/ui-vue/context-menu'
-
-export const ContextMenuArrow: typeof ContextMenu.Arrow = ContextMenu.Arrow
-export const ContextMenuBackdrop: typeof ContextMenu.Backdrop = ContextMenu.Backdrop
-export const ContextMenuCheckboxItem: typeof ContextMenu.CheckboxItem = ContextMenu.CheckboxItem
-export const ContextMenuCheckboxItemIndicator: typeof ContextMenu.CheckboxItemIndicator =
-  ContextMenu.CheckboxItemIndicator
-export const ContextMenuGroup: typeof ContextMenu.Group = ContextMenu.Group
-export const ContextMenuGroupLabel: typeof ContextMenu.GroupLabel = ContextMenu.GroupLabel
-export const ContextMenuItem: typeof ContextMenu.Item = ContextMenu.Item
-export const ContextMenuLinkItem: typeof ContextMenu.LinkItem = ContextMenu.LinkItem
-export const ContextMenuPopup: typeof ContextMenu.Popup = ContextMenu.Popup
-export const ContextMenuPortal: typeof ContextMenu.Portal = ContextMenu.Portal
-export const ContextMenuPositioner: typeof ContextMenu.Positioner = ContextMenu.Positioner
-export const ContextMenuRadioGroup: typeof ContextMenu.RadioGroup = ContextMenu.RadioGroup
-export const ContextMenuRadioItem: typeof ContextMenu.RadioItem = ContextMenu.RadioItem
-export const ContextMenuRadioItemIndicator: typeof ContextMenu.RadioItemIndicator =
-  ContextMenu.RadioItemIndicator
+export {
+  MenuArrow as ContextMenuArrow,
+  MenuBackdrop as ContextMenuBackdrop,
+  MenuCheckboxItem as ContextMenuCheckboxItem,
+  MenuCheckboxItemIndicator as ContextMenuCheckboxItemIndicator,
+  MenuGroup as ContextMenuGroup,
+  MenuGroupLabel as ContextMenuGroupLabel,
+  MenuItem as ContextMenuItem,
+  MenuLinkItem as ContextMenuLinkItem,
+  MenuPopup as ContextMenuPopup,
+  MenuPortal as ContextMenuPortal,
+  MenuPositioner as ContextMenuPositioner,
+  MenuRadioGroup as ContextMenuRadioGroup,
+  MenuRadioItem as ContextMenuRadioItem,
+  MenuRadioItemIndicator as ContextMenuRadioItemIndicator,
+  MenuSubmenuRoot as ContextMenuSubmenuRoot,
+  MenuSubmenuTrigger as ContextMenuSubmenuTrigger,
+} from '@hamur/ui-vue/menu'
 export const ContextMenuSeparator: typeof ContextMenu.Separator = ContextMenu.Separator
-export const ContextMenuSubmenuRoot: typeof ContextMenu.SubmenuRoot = ContextMenu.SubmenuRoot
-export const ContextMenuSubmenuTrigger: typeof ContextMenu.SubmenuTrigger =
-  ContextMenu.SubmenuTrigger

@@ -1,0 +1,2721 @@
+{
+  "component": "VoiceRecorder",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/voice-recorder.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/voice-recorder/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/voice-recorder/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/voice-recorder/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/voice-recorder/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/voice-recorder/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Root",
+      "export": "VoiceRecorderRoot",
+      "description": "Groups all parts of the voice recorder and holds its recording.\nRenders a `<div>` element, with a hidden file input as its last child.",
+      "props": [
+        {
+          "name": "value",
+          "type": "VoiceRecording | null",
+          "default": null,
+          "required": false,
+          "description": "The recording. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "VoiceRecording | null",
+          "default": "null",
+          "required": false,
+          "description": "The recording when the component is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: VoiceRecording | null, eventDetails: VoiceRecorderRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when a recording is made or discarded. The form already has the new\nrecording, so it can be submitted from here.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "onStatusChange",
+          "type": "((status: VoiceRecorderStatus, eventDetails: VoiceRecorderRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when recording starts, pauses, goes on, stops or is discarded.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onStatusChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "statusChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onStatusChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "statusChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onStatusChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onStatusChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onError",
+          "type": "((error: VoiceRecorderError, eventDetails: VoiceRecorderRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the microphone or the recording fails.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "error",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onError",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "error",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onError",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "mode",
+          "type": "\"toggle\" | \"hold\"",
+          "default": "'toggle'",
+          "required": false,
+          "description": "What a press of the Trigger does. With `hold`, recording lasts while it is held, and a short\npress leaves it on, as in `toggle`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "mode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "mode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "mode",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "mode",
+              "via": "input"
+            },
+            "solid": {
+              "name": "mode",
+              "via": "prop"
+            },
+            "web": {
+              "name": "mode",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "cancelDistance",
+          "type": "number",
+          "default": "75",
+          "required": false,
+          "description": "The pixels to slide a held press toward the inline start to discard on release.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "cancelDistance",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "cancelDistance",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "cancelDistance",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "cancelDistance",
+              "via": "input"
+            },
+            "solid": {
+              "name": "cancelDistance",
+              "via": "prop"
+            },
+            "web": {
+              "name": "cancel-distance",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "lockDistance",
+          "type": "number",
+          "default": "50",
+          "required": false,
+          "description": "The pixels to slide a held press up to go on recording without holding.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "lockDistance",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "lockDistance",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "lockDistance",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "lockDistance",
+              "via": "input"
+            },
+            "solid": {
+              "name": "lockDistance",
+              "via": "prop"
+            },
+            "web": {
+              "name": "lock-distance",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minDuration",
+          "type": "number",
+          "default": "0.5",
+          "required": false,
+          "description": "The seconds under which a recording is dropped as a slip.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minDuration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minDuration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minDuration",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minDuration",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minDuration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-duration",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxDuration",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The seconds after which recording stops and is kept. No limit by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxDuration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxDuration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxDuration",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxDuration",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxDuration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-duration",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "warningTime",
+          "type": "number",
+          "default": "10",
+          "required": false,
+          "description": "The seconds before `maxDuration` at which the time left is announced.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "warningTime",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "warningTime",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "warningTime",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "warningTime",
+              "via": "input"
+            },
+            "solid": {
+              "name": "warningTime",
+              "via": "prop"
+            },
+            "web": {
+              "name": "warning-time",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "mimeType",
+          "type": "string | readonly string[]",
+          "default": null,
+          "required": false,
+          "description": "The format, or formats in order of preference: the first one the browser records is used.\nDefaults to the browser's own.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "mimeType",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "mimeType",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "mimeType",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "mimeType",
+              "via": "input"
+            },
+            "solid": {
+              "name": "mimeType",
+              "via": "prop"
+            },
+            "web": {
+              "name": "mimeType",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "constraints",
+          "type": "true | MediaTrackConstraints",
+          "default": "true",
+          "required": false,
+          "description": "The audio constraints of the microphone request: the device, noise suppression and so on.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "constraints",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "constraints",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "constraints",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "constraints",
+              "via": "input"
+            },
+            "solid": {
+              "name": "constraints",
+              "via": "prop"
+            },
+            "web": {
+              "name": "constraints",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "bitsPerSecond",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The audio bit rate. Defaults to the browser's own.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "bitsPerSecond",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "bitsPerSecond",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "bitsPerSecond",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "bitsPerSecond",
+              "via": "input"
+            },
+            "solid": {
+              "name": "bitsPerSecond",
+              "via": "prop"
+            },
+            "web": {
+              "name": "bits-per-second",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "bars",
+          "type": "number",
+          "default": "48",
+          "required": false,
+          "description": "The count of bars the Waveform draws and of `peaks` a recording has.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "bars",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "bars",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "bars",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "bars",
+              "via": "input"
+            },
+            "solid": {
+              "name": "bars",
+              "via": "prop"
+            },
+            "web": {
+              "name": "bars",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction. A recording in progress stops and is kept.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether a recording is required before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the form that owns the hidden input.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "Intl.LocalesArgument",
+          "default": null,
+          "required": false,
+          "description": "The locale of the times. Defaults to the user's runtime locale.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<VoiceRecorderLabels>",
+          "default": null,
+          "required": false,
+          "description": "The buttons' names, the spoken times, the announcements and the error texts, in English by\ndefault. An empty announcement is not made.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<VoiceRecorderActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `start()`, `pause()`, `resume()`, `stop()` and `cancel()`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `unsupported`, `idle`, `requesting`, `recording`, `paused`, `stopping` or\n`recorded`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, while there is one."
+        },
+        {
+          "name": "data-holding",
+          "description": "Present while the press that started the recording is held."
+        },
+        {
+          "name": "data-cancel-armed",
+          "description": "Present while letting go of the held press discards the recording."
+        },
+        {
+          "name": "data-muted",
+          "description": "Present while the browser or the device mutes the microphone."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the component is disabled."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the recording differs from the initial one (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when there is a recording (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the recorder has focus (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--voice-recorder-level",
+          "description": "The level of the microphone, from 0 to 1. Set while recording.",
+          "type": "number"
+        },
+        {
+          "name": "--voice-recorder-cancel-progress",
+          "description": "How far a held press slid to discard, from 0 to 1. Set while it is held.",
+          "type": "number"
+        },
+        {
+          "name": "--voice-recorder-lock-progress",
+          "description": "How far a held press slid to lock, from 0 to 1. Set while it is held.",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "name": "Trigger",
+      "export": "VoiceRecorderTrigger",
+      "description": "A toggle button that starts recording and stops it. Its name stays the same.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the button stays focusable while a press of it does nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `unsupported`, `idle`, `requesting`, `recording`, `paused`, `stopping` or\n`recorded`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, while there is one."
+        },
+        {
+          "name": "data-holding",
+          "description": "Present while the press that started the recording is held."
+        },
+        {
+          "name": "data-cancel-armed",
+          "description": "Present while letting go of the held press discards the recording."
+        },
+        {
+          "name": "data-muted",
+          "description": "Present while the browser or the device mutes the microphone."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while a press of the button does nothing."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the recording differs from the initial one (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when there is a recording (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the recorder has focus (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-mode",
+          "description": "Has the value `hold` with `mode=\"hold\"`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Pause",
+      "export": "VoiceRecorderPause",
+      "description": "A button that pauses recording and resumes it.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the button stays focusable while a press of it does nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderPauseState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderPauseState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderPauseState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder-pause",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `unsupported`, `idle`, `requesting`, `recording`, `paused`, `stopping` or\n`recorded`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, while there is one."
+        },
+        {
+          "name": "data-holding",
+          "description": "Present while the press that started the recording is held."
+        },
+        {
+          "name": "data-cancel-armed",
+          "description": "Present while letting go of the held press discards the recording."
+        },
+        {
+          "name": "data-muted",
+          "description": "Present while the browser or the device mutes the microphone."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while a press of the button does nothing."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the recording differs from the initial one (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when there is a recording (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the recorder has focus (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Cancel",
+      "export": "VoiceRecorderCancel",
+      "description": "A button that discards the recording, in progress or finished.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the button stays focusable while a press of it does nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderCancelState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderCancelState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderCancelState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder-cancel",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `unsupported`, `idle`, `requesting`, `recording`, `paused`, `stopping` or\n`recorded`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, while there is one."
+        },
+        {
+          "name": "data-holding",
+          "description": "Present while the press that started the recording is held."
+        },
+        {
+          "name": "data-cancel-armed",
+          "description": "Present while letting go of the held press discards the recording."
+        },
+        {
+          "name": "data-muted",
+          "description": "Present while the browser or the device mutes the microphone."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while a press of the button does nothing."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the recording differs from the initial one (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when there is a recording (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the recorder has focus (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Time",
+      "export": "VoiceRecorderTime",
+      "description": "The time recorded, or left: a hidden long form for screen readers and the drawn digits. It is\nnot announced as it changes.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "type",
+          "type": "VoiceRecorderTimeType",
+          "default": "'elapsed'",
+          "required": false,
+          "description": "Which time to show: the time recorded, or the time left of `maxDuration`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "type",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "type",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "type",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "type",
+              "via": "input"
+            },
+            "solid": {
+              "name": "type",
+              "via": "prop"
+            },
+            "web": {
+              "name": "type",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderTimeState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderTimeState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderTimeState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder-time",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `unsupported`, `idle`, `requesting`, `recording`, `paused`, `stopping` or\n`recorded`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, while there is one."
+        },
+        {
+          "name": "data-holding",
+          "description": "Present while the press that started the recording is held."
+        },
+        {
+          "name": "data-cancel-armed",
+          "description": "Present while letting go of the held press discards the recording."
+        },
+        {
+          "name": "data-muted",
+          "description": "Present while the browser or the device mutes the microphone."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the component is disabled."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the recording differs from the initial one (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when there is a recording (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the recorder has focus (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-type",
+          "description": "The time the part shows."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Waveform",
+      "export": "VoiceRecorderWaveform",
+      "description": "The levels as bars in the current text color: live while recording, then those of the\nrecording. Hidden from screen readers.\nRenders an `<svg>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderWaveformState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderWaveformState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderWaveformState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder-waveform",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `unsupported`, `idle`, `requesting`, `recording`, `paused`, `stopping` or\n`recorded`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, while there is one."
+        },
+        {
+          "name": "data-holding",
+          "description": "Present while the press that started the recording is held."
+        },
+        {
+          "name": "data-cancel-armed",
+          "description": "Present while letting go of the held press discards the recording."
+        },
+        {
+          "name": "data-muted",
+          "description": "Present while the browser or the device mutes the microphone."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the component is disabled."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the recording differs from the initial one (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when there is a recording (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the recorder has focus (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Audio",
+      "export": "VoiceRecorderAudio",
+      "description": "The recording to play. Rendered only while there is one. Use it as the `render` of a\nMediaPlayer.Media for the controls.\nRenders an `<audio>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderAudioState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderAudioState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderAudioState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder-audio",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Error",
+      "export": "VoiceRecorderError",
+      "description": "What went wrong, announced at once. Rendered only while there is an error; its children\nreplace the text.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderErrorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderErrorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderErrorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder-error",
+      "dataAttributes": [
+        {
+          "name": "data-error",
+          "description": "The error."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Status",
+      "export": "VoiceRecorderStatus",
+      "description": "The visually hidden live region where a stop, a pause and the time limit are announced. Place\nit in the Root.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: VoiceRecorderStatusState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VoiceRecorderStatusState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VoiceRecorderStatusState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-voice-recorder-status",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Trigger:aria-label:extra",
+      "message": "angular Trigger declares `aria-label`, which React does not",
+      "allowed": "The Angular Trigger takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Trigger:aria-labelledby:extra",
+      "message": "angular Trigger declares `aria-labelledby`, which React does not",
+      "allowed": "The Angular Trigger takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Pause:aria-label:extra",
+      "message": "angular Pause declares `aria-label`, which React does not",
+      "allowed": "The Angular Pause takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Pause:aria-labelledby:extra",
+      "message": "angular Pause declares `aria-labelledby`, which React does not",
+      "allowed": "The Angular Pause takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Cancel:aria-label:extra",
+      "message": "angular Cancel declares `aria-label`, which React does not",
+      "allowed": "The Angular Cancel takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Cancel:aria-labelledby:extra",
+      "message": "angular Cancel declares `aria-labelledby`, which React does not",
+      "allowed": "The Angular Cancel takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+      "tracked": null
+    },
+    {
+      "id": "web:TimeSpoken:extra",
+      "message": "web has a TimeSpoken part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:TimeDrawn:extra",
+      "message": "web has a TimeDrawn part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:Input:extra",
+      "message": "web has a Input part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

@@ -283,7 +283,8 @@ function createFieldRuntime(context: Context<typeof fieldOptions, FieldStateInit
     return {
       formElement: form.elementRef.current,
       form: form.formRef.current,
-      setValidityData,
+      // A Save Bar can move the initial value while an async `validate` runs.
+      setValidityData: (next) => setValidityData(({ initialValue }) => ({ ...next, initialValue })),
       validate: o.validate ?? (() => null),
       validityData: state().validityData,
       validationDebounceTime: o.validationDebounceTime,
@@ -400,11 +401,12 @@ function createFieldRuntime(context: Context<typeof fieldOptions, FieldStateInit
   })
 
   // What the registry last published: the root syncs it after a commit that changed one of these.
-  let synced: [boolean, string | undefined, FieldValidityData] | undefined
+  let synced: [boolean, string | undefined, FieldValidityData, object] | undefined
   const syncRoot = () => {
     const s = state()
     const o = options()
-    const next: typeof synced = [invalidOf(s, o), o.name, s.validityData]
+    const { current: form } = formOf(o).formRef
+    const next: typeof synced = [invalidOf(s, o), o.name, s.validityData, form]
     if (synced && synced.every((value, index) => value === next[index])) return
     synced = next
     registry.sync(true)

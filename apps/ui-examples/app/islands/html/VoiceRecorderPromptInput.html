@@ -1,0 +1,72 @@
+<div class="stack">
+  <hamur-prompt-input>
+    <form class="voice-recorder-composer">
+      <hamur-voice-recorder class="voice-recorder">
+        <div class="voice-recorder-bar">
+          <hamur-voice-recorder-trigger>
+            <button type="button" class="voice-recorder-button">
+              <svg class="voice-recorder-icon-record" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="6" />
+              </svg>
+              <svg class="voice-recorder-icon-stop" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 7h10v10H7z" />
+              </svg>
+            </button>
+          </hamur-voice-recorder-trigger>
+          <hamur-voice-recorder-pause>
+            <button type="button" class="voice-recorder-button">
+              <svg class="voice-recorder-icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5v14M16 5v14" />
+              </svg>
+              <svg class="voice-recorder-icon-resume" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 5v14l11-7z" />
+              </svg>
+            </button>
+          </hamur-voice-recorder-pause>
+          <hamur-voice-recorder-cancel>
+            <button type="button" class="voice-recorder-button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </hamur-voice-recorder-cancel>
+          <hamur-voice-recorder-waveform class="voice-recorder-waveform"><svg></svg></hamur-voice-recorder-waveform>
+          <hamur-voice-recorder-time class="voice-recorder-time"></hamur-voice-recorder-time>
+        </div>
+        <hamur-voice-recorder-error class="voice-recorder-error"></hamur-voice-recorder-error>
+        <hamur-voice-recorder-status></hamur-voice-recorder-status>
+      </hamur-voice-recorder>
+      <div class="voice-recorder-entry">
+        <hamur-prompt-input-input>
+          <textarea class="voice-recorder-textarea" aria-label="Message"></textarea>
+        </hamur-prompt-input-input>
+        <hamur-prompt-input-submit>
+          <button class="button">Send</button>
+        </hamur-prompt-input-submit>
+      </div>
+    </form>
+  </hamur-prompt-input>
+  <p class="muted" id="sent">Nothing sent yet</p>
+</div>
+
+<style>
+  hamur-voice-recorder-waveform {
+    display: flex;
+  }
+  hamur-voice-recorder-waveform svg {
+    width: 100%;
+    height: 100%;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/prompt-input'
+  import '@hamur/ui-web/voice-recorder'
+
+  // A function is not an attribute, so it is a property.
+  document.querySelector('hamur-prompt-input').onSubmit = (message) => {
+    const names = message.files.map((file) => file.name).join(', ')
+    document.querySelector('#sent').textContent =
+      `Sent: ${names ? `${message.text || '(no text)'} with ${names}` : message.text}`
+  }
+</script>

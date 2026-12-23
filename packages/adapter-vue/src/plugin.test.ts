@@ -1,14 +1,15 @@
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, spyOn, test } from "bun:test"
 import type { OnLoadArgs, OnLoadCallback, OnLoadResult, PluginBuilder } from "bun"
 import { readFileSync } from "node:fs"
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { SourceMap } from "node:module"
 import { join } from "node:path"
+import { devComponents, ServerComponents } from "hamur/adapter/internal"
 import { styleMark } from "hamur/adapter"
 import { appModuleId, devOnlyTags, vueFeatureFlags, vuePlugin } from "./plugin.ts"
 
-const dir = await mkdtemp(join(tmpdir(), "hamur-vue-plugin-"))
+const dir = await mkdtemp(join(await realpath(tmpdir()), "hamur-vue-plugin-"))
 await symlink(join(import.meta.dir, "../node_modules"), join(dir, "node_modules"))
 afterAll(() => rm(dir, { recursive: true, force: true }))
 
@@ -442,9 +443,12 @@ describe("style blocks", () => {
       })
     plugin.setup(build)
     const component = loads.find(({ filter, namespace }) => namespace === "file" && filter.test(file))!
-    const contents = load
-      ? ((await component.callback({ path: file, namespace: "file" } as OnLoadArgs)) as { contents: string }).contents
-      : ""
+    const output = load
+      ? ((await component.callback({ path: file, namespace: "file" } as OnLoadArgs)) as {
+          contents: string
+          errors?: unknown[]
+        })
+      : { contents: "" }
     const sheets = loads.find(({ namespace }) => namespace === "hamur-vue-style")!
     const sheet = async (index: number) =>
       (
@@ -452,8 +456,61 @@ describe("style blocks", () => {
           contents: string
         }
       ).contents
-    return { contents, sheet }
+    return { contents: output.contents, output, sheet }
   }
+
+  test("dev server rebuilds match fresh compiles across source, scope, style and imported type edits", async () => {
+    const cache = new ServerComponents()
+    const lookup = spyOn(cache, "lookup")
+    const ctx = { target: "server" as const, dev: true, hmr: true, rootDir: dir, buildDir: join(dir, ".hamur") }
+    const compare = async (source: string, rootDir = dir, files = {}) => {
+      const shared = { ...ctx, rootDir, [devComponents]: cache }
+      const fresh = await styled(source, { plugin: vuePlugin({ ...ctx, rootDir }), files })
+      for (let i = 0; i < 2; i++) {
+        const result = await styled(source, { plugin: vuePlugin(shared), files })
+        expect(result.output).toEqual(fresh.output)
+      }
+      return fresh.contents
+    }
+    const source = "<template><p>first</p></template><style scoped>p{color:red}</style>"
+    const first = await compare(source)
+    expect(lookup.mock.results.at(-1)).toMatchObject({ value: { output: { contents: first } } })
+    expect(await compare(source, join(dir, "outside"))).not.toBe(first)
+    expect(await compare(source.replace("red", "blue"))).not.toBe(first)
+    expect(await compare(source.replace("first", "second"))).toContain("second")
+    const props = `<script setup lang="ts">import type { Props } from "./props"
+defineProps<Props>()</script><template><p /></template>`
+    for (const field of ["beforeEdit", "afterEdit"]) {
+      expect(await compare(props, dir, { "props.ts": `export interface Props { ${field}: string }` })).toContain(field)
+    }
+  })
+
+  test("a dev server rebuild repeats Vue compiler warnings and never serves a failed compile", async () => {
+    const cache = new ServerComponents()
+    const ctx = {
+      target: "server" as const,
+      dev: true,
+      hmr: true,
+      rootDir: dir,
+      buildDir: join(dir, ".hamur"),
+      [devComponents]: cache,
+    }
+    const render = async (source: string) => (await styled(source, { plugin: vuePlugin(ctx) })).contents
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const source = `<script setup lang="ts">const { label } = withDefaults(defineProps<{label?: string}>(), { label: "ok" })</script><template><p>{{ label }}</p></template>`
+      const first = await render(source)
+      expect(await render(source)).toBe(first)
+      expect(warn.mock.calls.filter((args) => args.join(" ").includes("withDefaults() is unnecessary"))).toHaveLength(2)
+    } finally {
+      warn.mockRestore()
+    }
+    const broken = "<template><p></template>"
+    const failure = (await styled(broken, { target: "server", dev: true })).output
+    expect(failure.errors).toHaveLength(1)
+    for (let i = 0; i < 2; i++) expect((await styled(broken, { plugin: vuePlugin(ctx) })).output).toEqual(failure)
+    expect(await render("<template><p>fixed</p></template>")).toContain("fixed")
+  })
 
   test("trim recompiles an unchanged component after its imported props change", async () => {
     const plugin = vuePlugin({ target: "server", dev: false, hmr: false, rootDir: dir, buildDir: join(dir, ".hamur") })
