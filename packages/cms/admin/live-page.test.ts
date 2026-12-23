@@ -76,16 +76,28 @@ test("an entry a mounted component reads is changed in the app's data, and its e
   app.asyncData.onRefresh("list", async () => {})
   await settle()
   const painted: unknown[] = []
-  const loads = { page: { post: { collection: "posts", id: "a", title: "Old" } } }
-  const { start, edit, one } = framed(TITLE, { app, data: () => loads, show: async (data) => void painted.push(data) })
+  const later = Promise.resolve({ collection: "posts", id: "a", title: "Old" })
+  const reads = { "blog-slug": { post: { collection: "posts", id: "a", title: "Old" }, later } }
+  const { start, edit, one } = framed(TITLE, { app, data: () => reads, show: async (data) => void painted.push(data) })
   start()
   edit("title", "New")
   expect(app.asyncData.get("list")?.data).toEqual({ items: [other, { ...entry, title: "New" }] })
-  expect(painted).toEqual([{ page: { post: { collection: "posts", id: "a", title: "New" } } }])
+  expect(painted).toEqual([{ "blog-slug": { post: { collection: "posts", id: "a", title: "New" }, later } }])
+  expect((painted[0] as typeof reads)["blog-slug"].later).toBe(later)
   expect([entry.title, one("h1").textContent]).toEqual(["Old", "Old"])
   edit("body", ["root", {}, ["p", {}, "Typed"]])
   expect(app.asyncData.get("list")?.data).toMatchObject({ items: [other, { body: ["root", {}, ["p", {}, "Typed"]] }] })
   expect(painted).toHaveLength(1)
+})
+
+test("an entry only a lazy read gives is changed in its marked elements", () => {
+  const app = createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
+  const painted: unknown[] = []
+  const reads = { page: { post: Promise.resolve({ collection: "posts", id: "a", title: "Old" }) } }
+  const { start, edit, one } = framed(TITLE, { app, data: () => reads, show: async (data) => void painted.push(data) })
+  start()
+  edit("title", "New")
+  expect([painted, one("h1").textContent]).toEqual([[], "New"])
 })
 
 test("without an app the marked elements are changed: a nested field, and each block of the body that is another", () => {

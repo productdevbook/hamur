@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { redirect } from "../redirect.ts"
 import { navigatorReady, speculated, type Navigator, type NavigatorOptions } from "./index.ts"
-import type { LazyRoute } from "../routes.ts"
+import { read } from "../read.ts"
+import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import {
   AnchorStub,
   bindNavigator,
@@ -16,10 +17,12 @@ import {
   page,
   pop,
   prefetchSetup,
+  readPage,
   root,
   routesAnswer,
   settle,
   setup,
+  shownData,
   uninstall,
   until,
 } from "./test-helpers.ts"
@@ -193,25 +196,26 @@ describe("a navigation that settled no longer holds a hover on its target", () =
     }))
 })
 
-test("a prefetch that cannot know the target's layout does not answer a navigation that runs the layout's load", async () => {
+test("a navigation to a page a prefetch read also reads what its layout, which only the page's module names, asks for", async () => {
   const updates: Array<Record<string, unknown>> = []
+  const around = read(Object.assign(async () => "layout", { id: "shell" }))
   navigator = makeNavigator({
     root,
     routes: [
       page("index", "/"),
       {
-        ...page("inner", "/inner"),
-        hasLoader: true,
-        sharedLoader: async () => ({ load: () => "page" }),
+        ...readPage("inner", "/inner", () => "page"),
         component: async () => ({ default: "inner", meta: { layout: "shell" } }),
       },
     ],
-    layouts: { shell: async () => ({ default: "shell" }) },
-    layoutLoaders: ["shell"],
-    layoutSharedLoaders: { shell: async () => ({ load: () => "layout" }) },
+    layouts: {
+      shell: Object.assign(async () => ({ default: "shell", reads: { page: around } }), {
+        reads: { page: { h: "shell", code: true } },
+      }) as LayoutLoader,
+    },
     baseURL: "/",
     payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
-    adapter: { update: (ctx) => void updates.push(ctx.payload.data as Record<string, unknown>) },
+    adapter: { update: (ctx) => void updates.push(shownData(ctx.payload)) },
   })
   await navigator.prefetch("/inner")
   await navigator.navigate("/inner")
@@ -509,7 +513,7 @@ describe("plain anchors and document targets", () => {
 
   test("useRouter().prefetch of a scripts: false page follows the same rule, adding the document link once", async () => {
     const { requests, cleanup } = prefetchSetup(undefined, {
-      routes: [page("index", "/"), { ...bare, hasLoader: true }],
+      routes: [page("index", "/"), { ...page("bare", "/bare", true), component: bare.component }],
     })
     try {
       const links = documentLinks()
@@ -965,7 +969,7 @@ test("a hash-only navigate keeps the queued visible prefetches", async () => {
 })
 
 describe("dev: data prefetch off unless devServer.prefetch", () => {
-  test("visible links prefetch nothing; hover and focus load chunks only and no load runs", async () => {
+  test("visible links prefetch nothing; hover and focus load chunks only and no read runs", async () => {
     const { observed, requests, hover, focus, idle, cleanup, stats } = prefetchSetup(undefined, { dataPrefetch: false })
     try {
       expect(observed).toHaveLength(0)
@@ -982,7 +986,7 @@ describe("dev: data prefetch off unless devServer.prefetch", () => {
     }
   })
 
-  test("with data prefetch on, hover runs the load and visible links stay chunks only", async () => {
+  test("with data prefetch on, hover runs the read and visible links stay chunks only", async () => {
     const { requests, hover, showAll, runIdle, cleanup, stats } = prefetchSetup(undefined, { dataPrefetch: true })
     try {
       hover()

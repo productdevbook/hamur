@@ -8,7 +8,7 @@ export const INSTANT_BLOCK_MS = 200
 
 const seconds = (ms: number): string => String(Math.round(ms) / 1000)
 
-/** `loader of blog-slug is still running after 4 s (/blog/x)`; the other kinds read `middleware auth`, `plugin session`, `async data user`. */
+/** `loader of blog-slug is still running after 4 s (/blog/x)`; the other kinds read `read post of blog-slug`, `middleware auth`, `plugin session`, `async data user`. */
 export function slowMessage(kind: SlowKind, name: string, ms: number, where: string | undefined): string {
   return `${kind === "loader" ? "loader of" : kind} ${name} is still running after ${seconds(ms)} s${where === undefined ? "" : ` (${where})`}`
 }

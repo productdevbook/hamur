@@ -35,6 +35,9 @@ The three showcase jobs in UI verify also run `bun scripts/ui/ssr-html/ci.ts <in
 Use `0 3`, `1 3` or `2 3` to repeat one shard, or `0 1` for the whole pull request gate.
 Each component stays on one shard so its known divergences are checked against every state.
 A render failure, missing output, HTML difference, unexpected hydration log or stale divergence fails the job.
+The Web column also checks that the upgraded root received the state's options. When a builder
+translates a state into different options, share its conversion with `rootOptions` so the check
+uses the same inputs as the server. For example, Treegrid expands a list of row IDs.
 
 Each ID in `stateSpaces` belongs either to `components` (gated) or to `ungated` with a reason in
 `ssr-html/ci.ts`. The gate checks the adapters each state space declares. Eleven gated components

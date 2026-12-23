@@ -1,3 +1,4 @@
+import type { RequestInput } from "./request-input.ts"
 import { stripBase } from "./url.ts"
 
 export interface StaticFile {
@@ -191,7 +192,7 @@ export function staticHeaders(path: string, file: StaticFile, assetsPath = "", g
 
 /** Answers GET and HEAD for a public file; undefined when the request is not for one. */
 export async function servePublic(
-  request: Request,
+  request: RequestInput,
   { read, baseURL = "/", assetsPath = "", guarded = false }: StaticOptions,
 ): Promise<Response | undefined> {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined
@@ -233,7 +234,7 @@ export async function servePublic(
   return answerFile(request, body, headers)
 }
 
-function notModified(request: Request, headers: Headers): boolean {
+function notModified(request: RequestInput, headers: Headers): boolean {
   const ifNoneMatch = request.headers.get("if-none-match")
   const etag = headers.get("etag")
   if (ifNoneMatch !== null) return etag !== null && matchesETag(ifNoneMatch, etag)
@@ -243,7 +244,7 @@ function notModified(request: Request, headers: Headers): boolean {
 }
 
 /** The answer for a file whose headers are set: 304, `HEAD`, a precompressed body whole (`content-encoding` set), 206 or 416 for the `Range` of a `GET`, else 200. Shared by public files and `serveStatic`. */
-export async function answerFile(request: Request, file: StaticFile, headers: Headers): Promise<Response> {
+export async function answerFile(request: RequestInput, file: StaticFile, headers: Headers): Promise<Response> {
   if (notModified(request, headers)) {
     headers.delete("content-type")
     headers.delete("content-encoding")

@@ -25,6 +25,7 @@ describe('Menu through bindPart', () => {
     for (const unmount of unmounts.splice(0).reverse()) unmount()
     document.body.innerHTML = ''
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   const create = (options: Record<string, unknown> = {}, primitive = s.menuPrimitive) => {
@@ -327,6 +328,7 @@ describe('Menu through bindPart', () => {
     }
 
     it('hides the items the query does not match, and shows Empty when none do', async () => {
+      vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
       const { instance, trigger, input, items: entries, popup } = filterable()
       const empty = render(instance, 'empty', { tag: 'div', container: () => popup }).element
       trigger.click()
@@ -414,6 +416,7 @@ describe('Menu through bindPart', () => {
     })
 
     it('clears the query from Clear and returns focus to the input', () => {
+      vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
       const onValueChange = vi.fn()
       const {
         instance,

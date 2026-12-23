@@ -40,7 +40,7 @@ const THREE: ReadonlySpan[] = [
     traceId: TRACE,
     spanId: "b7ad6b7169203331",
     parentSpanId: "00f067aa0ba902b7",
-    name: "loader post",
+    name: "read post",
     kind: "internal",
     startTime: T0 + 1,
     endTime: T0 + 6.25,

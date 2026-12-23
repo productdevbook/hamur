@@ -391,7 +391,8 @@ function createApi(context: Context<any, any>): LogApi {
   const schedule = () => {
     if (scheduled) return
     scheduled = true
-    if (!state.following && !virtual()) follow.suspendScrollAnchoring(true)
+    // The first Items have no place to keep yet.
+    if (known && !state.following && !virtual()) follow.suspendScrollAnchoring(true)
     queueMicrotask(flush)
   }
 

@@ -1,8 +1,10 @@
-import { expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { noteOutlet } from "../adapter/outlet.ts"
 import { setDevWarnings } from "../app/dev-warn.ts"
+import type { LayoutLoader } from "../app/routes.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "./handler.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { defineHandler, nameServerFunction } from "./function.ts"
 
 const slowPage: LazyRoute = {
   name: "slow",
@@ -82,4 +84,54 @@ test("a parent that rendered no Outlet logs one line per pair however often the 
   const production = start([nested("oprod")], {})
   await html(await production.get("/oprod/child"))
   expect(production.lines.filter((line) => line.includes("rendered no Outlet"))).toEqual([])
+})
+
+describe("reads", () => {
+  const slow = (id: string) => {
+    const fn = defineHandler({ method: "GET", handler: async () => (await Bun.sleep(90), id) } as never)
+    nameServerFunction(fn, { id, label: `posts.ts#${id}`, url: `/_hamur/fn/${id}` })
+    return async () => fn
+  }
+  const [post, late, nav] = [slow("slow-post"), slow("slow-late"), slow("slow-nav")]
+  const loadStock = async () => (await Bun.sleep(90), "stock")
+  const page: LazyRoute = {
+    name: "posts-id",
+    path: "/posts/:id",
+    children: [],
+    component: async () => ({ default: "post", reads: { stock: { fn: loadStock } } }) as never,
+    reads: {
+      post: { h: "slow-post" },
+      again: { h: "slow-post" },
+      stock: { code: true },
+      late: { h: "slow-late", lazy: true },
+    },
+    readHandlers: { post, again: post, late },
+  }
+  const layout = Object.assign(async () => ({ default: "layout" }), {
+    reads: { nav: { h: "slow-nav" } },
+    readHandlers: { nav },
+  }) as unknown as LayoutLoader
+  const visit = async (options: Partial<AppHandlerOptions>) => {
+    const { get, lines } = start([page], { layouts: { default: layout }, ...options })
+    const response = await get("/posts/7")
+    expect(response.status).toBe(200)
+    await html(response)
+    await Bun.sleep(120)
+    return lines.filter((line) => line.includes("is still running"))
+  }
+  afterEach(() => setDevWarnings(undefined))
+
+  test("each run still running after devSlowWarning logs one line: a layout's, a lazy one's and a function of app/'s too", async () => {
+    const line = (read: string) =>
+      "[hamur] " + diagnostic("HAMUR_W1239", `read ${read} is still running after 0.02 s (/posts/7)`)
+    expect((await visit({ dev: true, devSlowWarning: 20 })).toSorted()).toEqual(
+      ["late of posts-id", "nav of layout:default", "post of posts-id", "stock of posts-id"].map(line),
+    )
+  })
+
+  test("devSlowWarning false and a production handler log none", async () => {
+    expect(await visit({ dev: true, devSlowWarning: false })).toEqual([])
+    setDevWarnings(undefined)
+    expect(await visit({ devSlowWarning: 20 })).toEqual([])
+  })
 })

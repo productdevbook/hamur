@@ -189,7 +189,7 @@ export async function renderPage(path: string, options: RenderPageTestOptions = 
   }
 }
 
-/** Renders the route of `route` in the stub's table; its loaders run in this process. */
+/** Renders the route of `route` in the stub's table; its reads run in this process. */
 async function renderStub(id: string, route: string, options: RenderComponentOptions): Promise<RenderedComponent> {
   const loader = await testLoader()
   const entry = await loader.load<ServerEntry>(await loader.stubEntry(id))

@@ -230,6 +230,7 @@ function calendar(target: Primitive, label: string, unit: Unit): WebBuilder {
     tags,
     nameOf: names,
     authored: named(target),
+    rootOptions: optionsOf,
     properties: ({ field: _, ...props }) => ({
       [names('root')]: authoredOf(target, optionsOf(props)).properties,
     }),

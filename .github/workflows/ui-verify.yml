@@ -128,7 +128,7 @@ jobs:
             chromium: "react-next-upstream"
             builds: "core,dom,react-next,vue,svelte,solid,angular,web"
           - name: 5
-            chromium: "neutral-vue,vue"
+            chromium: "neutral-vue,vue,dom"
           - name: 6
             jsdom: "neutral-solid neutral-svelte"
           - name: 7

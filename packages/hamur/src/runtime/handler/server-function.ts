@@ -1,3 +1,4 @@
+import type { RequestInput } from "../../shared/request-input.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { AppHooks } from "../../app/hooks.ts"
 import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
@@ -6,7 +7,7 @@ import { createError, isHamurError, type HamurError } from "../../app/error.ts"
 import { isRedirect, redirectFlags, type HamurRedirect } from "../../app/redirect.ts"
 import { withEvent } from "../../server/context.ts"
 import { taintCheck } from "../../server/taint.ts"
-import { eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
+import { inputOf, eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
 import { inSpan, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { ask } from "../../server/answer-mask.ts"
@@ -231,7 +232,7 @@ export function directAnswer(
 interface FunctionRequest {
   event: HamurEvent
   /** The request it came with; a handler may replace `event.request`. */
-  request: Request
+  request: RequestInput
   failed: ReturnType<typeof functionFailure>
 }
 
@@ -284,7 +285,7 @@ function functionRoute(
 ): MaybePromise<Response> {
   const { reportedErrors, at } = context
   const failed = functionFailure(context, event, route.fn.id, route.fn.name)
-  const { request } = event
+  const request = inputOf(event)
   return catching(
     () => {
       at(event, "function")
@@ -341,7 +342,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
       return answer
     }
     const written = () => answerHeaders(init, JSON_TYPE)
-    if (event.request.method === "HEAD") return markSerializedJson(new Response(null, { status, headers: written() }))
+    if (inputOf(event).method === "HEAD") return markSerializedJson(new Response(null, { status, headers: written() }))
     const prepared = init ? undefined : notesOf(event).prepared
     const headers = prepared ?? written()
     const text = encode(value, event)
