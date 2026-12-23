@@ -1031,9 +1031,9 @@ describe("server code in the wrong page file", () => {
     )
   })
 
-  test("a load file fails with the command that writes the reads, for each extension, beside a page, a slot page or a group layout, or alone", async () => {
-    const message =
-      "HAMUR_E1507 load files are gone; the page names its data in export const reads. Run: hamur upgrade --fix"
+  test("a load file fails with the command that writes the reads, or by hand where that reads none, for each extension, beside a page, a slot page or a group layout, or alone", async () => {
+    const gone = "HAMUR_E1507 load files are gone; the page names its data in export const reads."
+    const message = `${gone} Run: hamur upgrade --fix`
     for (const [extensions, page] of [
       [react, { "app/pages/x.tsx": "" }],
       [html, { "app/pages/x.ts": "export default {};" }],
@@ -1042,7 +1042,7 @@ describe("server code in the wrong page file", () => {
       for (const suffix of ["ts", "mts", "js", "mjs", "tsx", "jsx"]) {
         const file = `app/pages/x.load.${suffix}`
         await expect(scan({ ...page, [file]: "export const load = () => 1;" }, [...extensions])).rejects.toThrow(
-          `${file}: ${message}`,
+          `${file}: ${suffix.endsWith("x") ? `${gone} Write them by hand and delete the file` : message}`,
         )
       }
     for (const page of ["(app)", "dash/@team/[id]", "feed/@modal/(..)photo/[id]"]) {

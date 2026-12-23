@@ -13,7 +13,7 @@ GET /items/1 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 1298 bytes, sha256 c15eb3d2ac12c180
+    body: 1266 bytes, sha256 8eea047c06af1d79
     calls: hook request > read item > render item > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /items/1

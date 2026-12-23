@@ -120,7 +120,7 @@ test("x.server.ts, x.client.ts, x.shared.ts and x.load.ts in app/layouts fail wi
   )
   for (const suffix of ["ts", "mts", "js", "mjs", "tsx", "jsx"])
     await expect(scan(`dash.load.${suffix}`)).rejects.toThrow(
-      `app/layouts/dash.load.${suffix}: HAMUR_E1507 load files are gone; the layout names its data in export const reads. Run: hamur upgrade --fix`,
+      `app/layouts/dash.load.${suffix}: HAMUR_E1507 load files are gone; the layout names its data in export const reads. ${suffix.endsWith("x") ? "Write them by hand and delete the file" : "Run: hamur upgrade --fix"}`,
     )
 })
 

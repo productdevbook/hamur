@@ -3335,9 +3335,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1507: {
     title: "A page or a layout has a load file",
-    message: "load files are gone; the {owner} names its data in export const reads. Run: hamur upgrade --fix",
+    message: "load files are gone; the {owner} names its data in export const reads. {next}",
     cause:
       "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file.",
-    fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand, and delete the file.",
+    fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand.",
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -13658,9 +13658,9 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E1507: {
       readonly title: "A page or a layout has a load file"
-      readonly message: "load files are gone; the {owner} names its data in export const reads. Run: hamur upgrade --fix"
+      readonly message: "load files are gone; the {owner} names its data in export const reads. {next}"
       readonly cause: "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file."
-      readonly fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand, and delete the file."
+      readonly fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand."
     }
   } & {
     readonly HAMUR_W3001: {
@@ -26656,9 +26656,9 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E1507: {
       readonly title: "A page or a layout has a load file"
-      readonly message: "load files are gone; the {owner} names its data in export const reads. Run: hamur upgrade --fix"
+      readonly message: "load files are gone; the {owner} names its data in export const reads. {next}"
       readonly cause: "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file."
-      readonly fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand, and delete the file."
+      readonly fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand."
     }
   } & {
     readonly HAMUR_W3001: {

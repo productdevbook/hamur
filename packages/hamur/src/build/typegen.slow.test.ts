@@ -71,6 +71,34 @@ test("a page of a root with its own door keeps its route name in the app's progr
   expect(search).not.toContain("layers/base")
 })
 
+test("a page of a root with its own door has unknown data in Matches, which would check its reads under the app's #server", async () => {
+  const server = `import { defineHandler } from "hamur/server";\nexport const getShop = defineHandler({ method: "GET", handler: () => 1 });\n`
+  const page = (name: string) =>
+    `import { read } from "hamur/app";\nimport { ${name} } from "#server";\nexport const reads = { shop: read(${name}) };\nexport default () => "page";`
+  const app = await typegenApp(
+    {
+      "server/index.ts": server.replace("getShop", "getOwn"),
+      "app/pages/own.ts": page("getOwn"),
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
+      "layers/base/server/index.ts": server,
+      "layers/base/app/pages/shop.ts": page("getShop"),
+      "layers/base/app/pages/shop/[id].ts": `export default () => "item";`,
+    },
+    "use: [base()]",
+    BASE,
+  )
+  const pages = join(app.root, ".hamur/types/pages")
+  const own = await Bun.file(join(pages, "app/pages/+types/own.d.ts")).text()
+  expect(own).toContain(`data: DataOf<typeof import("../own.ts").reads> | undefined }`)
+  const shop = await Bun.file(join(pages, "layers/base/app/pages/+types/shop.d.ts")).text()
+  expect(shop).toContain(`  type Matches = readonly [{ name: "shop"; params: Params; data: unknown }];\n`)
+  const item = await Bun.file(join(pages, "layers/base/app/pages/shop/+types/[id].d.ts")).text()
+  expect(item).toContain(
+    `  type Matches = readonly [{ name: "shop"; params: {}; data: unknown }, { name: "shop-id"; params: Params; data: undefined }];\n`,
+  )
+  for (const text of [shop, item]) expect(text).not.toContain("import")
+})
+
 test("routes.d.ts gives each page, GET server route, public file and proxy or redirect rule its path, and none with typescript.typedPaths false", async () => {
   const server = [
     `import { defineHandler } from "hamur/server";`,

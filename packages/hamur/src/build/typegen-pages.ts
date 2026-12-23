@@ -196,16 +196,20 @@ export function ruleLayouts(
   return [...found]
 }
 
-function routeTypes(chain: RouteRecord[], code: string): string {
+function routeTypes(chain: RouteRecord[], code: string, included: (file: string) => boolean): string {
   const page = chain.at(-1)!
   const types = join(dirname(page.file), "+types")
   const from = (file: string) => `import(${q(relative(types, file).replace(/\\/g, "/"))})`
+  const dataOf = (route: RouteRecord) => {
+    if (!route.reads) return "undefined"
+    return included(route.file) ? `DataOf<typeof ${from(route.file)}.reads> | undefined` : "unknown"
+  }
   const matches = chain.map(
     (route) =>
-      `{ name: ${q(route.name)}; params: ${route === page ? "Params" : paramsType(route.path)}; data: ${route.reads ? `DataOf<typeof ${from(route.file)}.reads> | undefined` : "undefined"} }`,
+      `{ name: ${q(route.name)}; params: ${route === page ? "Params" : paramsType(route.path)}; data: ${dataOf(route)} }`,
   )
   return [
-    ...(chain.some((route) => route.reads) ? [`import type { DataOf } from "hamur/app";`] : []),
+    ...(chain.some((route) => route.reads && included(route.file)) ? [`import type { DataOf } from "hamur/app";`] : []),
     "export declare namespace Route {",
     `  type Name = ${q(page.name)};`,
     `  type Params = ${paramsType(page.path)};`,
@@ -239,6 +243,7 @@ export async function writePageTypes(hamur: HamurContext): Promise<void> {
   const dir = join(hamur.options.buildDir, "types")
   const targets = new Map<string, string>()
   const codes = new Map<string, Promise<string | undefined>>()
+  const included = inAppProgram(hamur)
   const codeOf = (file: string) => {
     let code = codes.get(file)
     if (!code)
@@ -258,14 +263,13 @@ export async function writePageTypes(hamur: HamurContext): Promise<void> {
       const chain = [...ancestors, route]
       const path = typesPath(hamur, route.file)
       const code = await codeOf(route.file)
-      if (path !== undefined && code !== undefined) targets.set(join(dir, path), routeTypes(chain, code))
+      if (path !== undefined && code !== undefined) targets.set(join(dir, path), routeTypes(chain, code, included))
       await visit(route.children, chain)
       for (const slot of Object.values(route.slots ?? {}))
         for (const list of [slot.routes, slot.intercepts]) await visit(list, [])
     }
   }
   await visit(hamur.routes, [])
-  const included = inAppProgram(hamur)
   const declared: string[] = []
   for (const route of flatten(hamur.routes)) {
     const code = await codeOf(route.file)

@@ -198,7 +198,7 @@ GET /moved/r/7 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1331 bytes, sha256 4cfb0445e1406df1
+    body: 1301 bytes, sha256 4cc0a15c9b189262
     calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /moved/up

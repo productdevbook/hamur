@@ -147,7 +147,6 @@ test("fetchPayload returns the island keys a payload file names and drops a malf
     answer({ route: "docs", data: {}, reads: { docs: { page: 1 } }, state: {}, islandKeys })
   expect(await fetchPayload("/docs/_payload.json", undefined, file(["islands/a", "islands/b"]))).toEqual({
     type: "data",
-    data: {},
     reads: { docs: { page: 1 } },
     async: {},
     state: {},
@@ -184,7 +183,6 @@ test("a payload file of another build is a full load once the client knows its b
     expect(await fetchData("/about/_payload.json?_b=old0000000000000", undefined, file())).toEqual({ type: "reload" })
     expect(await fetchData("/about/_payload.json?_b=old0000000000000", undefined, file("old0000000000000"))).toEqual({
       type: "data",
-      data: {},
       reads: { about: { v: 2 } },
       async: {},
       state: {},
@@ -249,7 +247,6 @@ test("a payload file with a part that cannot be read lacks its read alone on a s
   const read = () => fetchData("/a/_payload.json", undefined, fetcher, undefined, createPartReader("/_hamur/", fetcher))
   expect(await read()).toEqual({
     type: "data",
-    data: {},
     reads: { docs: { page: 1 } },
     unread: true,
     async: {},

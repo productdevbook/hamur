@@ -219,7 +219,7 @@ GET /users/7 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     x-request-id: <uuid>
-    body: 1343 bytes, sha256 f982ffa4d42eb672
+    body: 1313 bytes, sha256 ebd15ae593d933fd
     calls: hook request > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
     after: spans read user, render user, GET /users/:id
 

@@ -152,7 +152,7 @@ test("setState writes through the app's state store, so its subscribers hear it;
 test("before the page started, payload() measures the document's payload and setState throws", () => {
   fakeDocument('{"data":{}}')
   installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
-  expect(hook().payload()).toEqual({ data: {}, reads: [], state: {}, asyncData: [], bytes: 11 })
+  expect(hook().payload()).toEqual({ reads: [], state: {}, asyncData: [], bytes: 11 })
   expect(() => hook().setState("count", 1)).toThrow("The page hook has no app yet: the page has not started")
 })
 

@@ -187,7 +187,7 @@ GET /about {accept: text/html, x-beta: on}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1319 bytes, sha256 e202da603e212d39
+    body: 1289 bytes, sha256 04c23df37604852f
     calls: hook request > file about > file about/index.html > file about.html > file users/beta > file users/beta/index.html > file users/beta.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /about {accept: text/html, cookie: old=1}

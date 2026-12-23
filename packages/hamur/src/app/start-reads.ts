@@ -208,7 +208,7 @@ export async function readUnread({
   let slots: Array<{ slot: SlotPage; result: DataResult }>
   do {
     const [own, ...others] = await Promise.all(
-      [main, ...beside].map(async (part) => (await part?.join()) ?? { type: "data" }),
+      [main, ...beside].map(async (part): Promise<DataResult> => (await part?.join()) ?? { type: "data" }),
     )
     result = own!
     slots = lacking.map((slot, at) => ({ slot, result: others[at]! }))

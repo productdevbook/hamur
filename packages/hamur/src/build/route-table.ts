@@ -45,7 +45,7 @@ function checkShape(records: unknown[], shown: string): void {
 /** Refuses an `x.load.ts` beside a page file outside `app/pages/`, where no scan of the folder finds it. */
 async function refuseLoadBeside(file: string, rootDir: string): Promise<void> {
   const base = file.replace(/\.[^./\\]+$/, "")
-  for (const extension of MODULE_EXTENSIONS) {
+  for (const extension of [...MODULE_EXTENSIONS, ".tsx", ".jsx"]) {
     const load = `${base}.load${extension}`
     if (await Bun.file(load).exists()) throw oldFileError(load, "page", () => shownPath(rootDir, load))!
   }

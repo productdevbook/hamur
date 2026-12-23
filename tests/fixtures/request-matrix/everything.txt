@@ -1584,7 +1584,7 @@ GET /r/7 {accept: text/html}
     server-timing: mw;dur=<ms>, read;dur=<ms>;desc="user", render;dur=<ms>, total;dur=<ms>
     x-request-id: <uuid>
     x-rule: all
-    body: 1755 bytes, sha256 71016d153293ec55
+    body: 1725 bytes, sha256 9854f67c75f94312
     calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > outer before > render handler > read user > render user > hook render:html > outer after > hook beforeResponse 200 > log info GET /users/7 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
     after: spans read user, render user, middleware server/index.ts (middleware[0]), GET
 

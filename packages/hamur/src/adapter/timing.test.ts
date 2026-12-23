@@ -120,7 +120,7 @@ test("each read the browser sends is one measure, and the request of a handler c
           shown: url,
           signal: new AbortController().signal,
         })!
-        .join({ type: "data", data: {} })
+        .join({ type: "data" })
     }
     expect(await visit("1")).toMatchObject({
       reads: { above: { post: "post" }, page: { post: "post", stock: "stock" } },

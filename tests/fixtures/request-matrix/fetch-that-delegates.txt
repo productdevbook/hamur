@@ -199,7 +199,7 @@ GET /r/7 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1311 bytes, sha256 d37965fd332ae870
+    body: 1281 bytes, sha256 a5585f3f211d1995
     calls: hook request > fetch before > file r/7 > file r/7/index.html > file r/7.html > fetch before > file users/7 > file users/7/index.html > file users/7.html > step before > read user > render user > hook render:html > step after > fetch after 200 > fetch after 200 > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /api/item {origin: https://app.example.com}

@@ -604,7 +604,9 @@ test("a scan error in a running dev server prints its message on one line, witho
   )
   await Bun.sleep(200)
   const logged = output.slice(from)
-  expect(logged).toContain(`[hamur] app/pages/index.load.ts: ${diagnostic("HAMUR_E1507", { owner: "page" })}\n`)
+  expect(logged).toContain(
+    `[hamur] app/pages/index.load.ts: ${diagnostic("HAMUR_E1507", "load files are gone; the page names its data in export const reads. Run: hamur upgrade --fix")}\n`,
+  )
   expect(logged).not.toMatch(/at (?:async )?(?:checkPageFiles|scanPages)/)
   await rm(file)
   await until(

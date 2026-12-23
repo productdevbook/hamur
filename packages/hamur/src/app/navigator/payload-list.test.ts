@@ -30,5 +30,5 @@ test("fetchPayloadList returns the paths and the empty keys of the tab's build, 
 test("EMPTY_PAYLOAD is a frozen answer with no data, state or async entry", () => {
   expect(EMPTY_PAYLOAD).toEqual({ type: "data", state: {}, async: {} })
   expect(Object.isFrozen(EMPTY_PAYLOAD)).toBe(true)
-  expect(Object.isFrozen(EMPTY_PAYLOAD.data)).toBe(true)
+  expect(Object.isFrozen(EMPTY_PAYLOAD.state)).toBe(true)
 })

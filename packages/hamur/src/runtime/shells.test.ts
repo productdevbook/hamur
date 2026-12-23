@@ -18,9 +18,9 @@ test("a held promise never settles, and no other value is held", async () => {
 })
 
 test("the promise deferValues puts in the payload for a held value is held too", () => {
-  const data: Record<string, unknown> = { page: { greeting: heldPromise(), title: "Lamp" } }
+  const data: Record<string, Record<string, unknown>> = { page: { greeting: heldPromise(), title: "Lamp" } }
   const deferred = deferValues(data, { timeout: 10_000, mask: (error) => error, signal: new AbortController().signal })
-  const greeting = (data.page as Record<string, unknown>).greeting
+  const greeting = data.page!.greeting
   expect(isHeld(greeting)).toBe(true)
   deferred?.stop()
 })

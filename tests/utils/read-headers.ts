@@ -46,13 +46,14 @@ function tables(declared: Declared) {
   }
 }
 
-const page = (name: string, path: string, declared: Declared): LazyRoute => ({
+const page = (name: string, path: string, declared: Declared, more: Partial<LazyRoute> = {}): LazyRoute => ({
   name,
   path,
   file: `/srv/app/pages/${name}.ts`,
   children: [],
   component: async () => ({ default: name }),
   ...tables(declared),
+  ...more,
 })
 const layouts = (declared: Declared): Record<string, LayoutLoader> => ({
   default: Object.assign(async () => ({ default: "default" }), tables(declared)),
