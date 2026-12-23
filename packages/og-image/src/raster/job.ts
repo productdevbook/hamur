@@ -1,5 +1,5 @@
 import { fromBase64Url, toBase64Url } from "hamur/server/internal"
-import { isSide } from "../options.ts"
+import { isSide } from "../side.ts"
 
 /** One image to rasterise: the template's HTML, the content of the wrapper document's `<body>`. */
 export interface RasterJob {
