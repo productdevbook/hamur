@@ -2108,6 +2108,45 @@ const unsorted: ComponentInfo[] = [
     keys: [['—', 'Nothing to press']],
   },
   {
+    id: 'swipe-actions',
+    label: 'Swipe Actions',
+    group: 'Disclosure',
+    blurb: 'A list row that moves sideways to uncover its buttons.',
+    more: 'Delete also runs on a full swipe; More opens the row without one.',
+    parts: ['Root', 'Content', 'Actions', 'Action', 'Trigger'],
+    keys: [
+      ['Tab', 'Reaches More and every action; a focused action opens its side'],
+      ['Enter Space', 'Opens or closes the row from More, or runs the action'],
+      ['Esc', 'Closes the open row'],
+    ],
+  },
+  {
+    id: 'swipe-actions-grid-list',
+    label: 'Swipe Actions Grid List',
+    group: 'Disclosure',
+    blurb: 'Swipeable rows inside a Grid List.',
+    more: 'The list keeps its arrow keys, and a swipe does not run the row’s action.',
+    parts: ['Root', 'Content', 'Actions', 'Action', 'Trigger'],
+    keys: [
+      ['Tab', 'Reaches More and every action; a focused action opens its side'],
+      ['Enter Space', 'Opens or closes the row from More, or runs the action'],
+      ['Esc', 'Closes the open row'],
+    ],
+  },
+  {
+    id: 'swipe-actions-controlled',
+    label: 'Swipe Actions Controlled',
+    group: 'Disclosure',
+    blurb: 'A row whose open side the app holds.',
+    more: 'openSide holds the state; onOpenSideChange reports each change and its reason.',
+    parts: ['Root', 'Content', 'Actions', 'Action', 'Trigger'],
+    keys: [
+      ['Tab', 'Reaches More and every action; a focused action opens its side'],
+      ['Enter Space', 'Opens or closes the row from More, or runs the action'],
+      ['Esc', 'Closes the open row'],
+    ],
+  },
+  {
     id: 'collapsible',
     label: 'Collapsible',
     group: 'Disclosure',
@@ -6697,6 +6736,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'swipe-actions',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6746,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

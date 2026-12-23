@@ -895,6 +895,13 @@ export const components: Record<string, string[]> = {
     'StepperValue',
   ],
   sticky: ['Sticky'],
+  'swipe-actions': [
+    'SwipeActionsAction',
+    'SwipeActionsActions',
+    'SwipeActionsContent',
+    'SwipeActionsRoot',
+    'SwipeActionsTrigger',
+  ],
   switch: ['SwitchRoot', 'SwitchThumb'],
   tabs: ['TabsIndicator', 'TabsList', 'TabsPanel', 'TabsRoot', 'TabsTab'],
   'tag-group': [

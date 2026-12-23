@@ -93,6 +93,7 @@ import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
+import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
@@ -2363,6 +2364,24 @@ export const compositions: Record<string, Type<unknown>> = {
       </div>
       <button hamurLogJumpToEnd></button>
       <div hamurLogStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'swipe-actions': root(
+    [SwipeActions],
+    `
+    <div hamurSwipeActionsRoot>
+      <div hamurSwipeActionsActions side="start">
+        <button hamurSwipeActionsAction>Pin</button>
+      </div>
+      <div hamurSwipeActionsContent>
+        Report.pdf
+        <button hamurSwipeActionsTrigger aria-label="More actions for Report.pdf">More</button>
+      </div>
+      <div hamurSwipeActionsActions side="end">
+        <button hamurSwipeActionsAction>Archive</button>
+        <button hamurSwipeActionsAction [fullSwipe]="true">Delete</button>
+      </div>
     </div>
     <p>after</p>`,
   ),

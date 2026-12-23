@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'swipe-actions',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'swipe-actions',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -962,6 +964,18 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'swipe-actions': {
+    supplied: ['key'],
+    hooks: {
+      actions: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+      action: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+      trigger: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+    },
+    exports: [
+      "export type { SwipeActionsRootProps, SwipeActionsRootState, SwipeActionsRootActions, SwipeActionsRootChangeEventReason, SwipeActionsRootChangeEventDetails } from '../types'",
+      "export type { SwipeActionsContentProps, SwipeActionsContentState, SwipeActionsActionsProps, SwipeActionsActionsState, SwipeActionsActionProps, SwipeActionsActionState, SwipeActionsTriggerProps, SwipeActionsTriggerState } from '../types'",
+    ],
+  },
   'loading-overlay': {
     typedRef: true,
     skip: ['status'],
@@ -7995,6 +8009,27 @@ const ANGULAR_NAMES: Record<
     end: {
       hooks: { from: '../infiniteScrollParts', name: 'injectInfiniteScrollEnd' },
       types: { side: "'start' | 'end'" },
+    },
+  },
+  'swipe-actions': {
+    root: {
+      types: {
+        openSide: "import('@hamur/ui-core').SwipeActionsOpenSide",
+        defaultOpenSide: "import('@hamur/ui-core').SwipeActionsOpenSide",
+        onOpenSideChangeComplete: "import('@hamur/ui-core').SwipeActionsOpenSide",
+      },
+      injected: {
+        actions: { from: '../swipeActionsParts', name: 'injectSwipeActionsRootActions' },
+      },
+    },
+    actions: { hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' } },
+    action: {
+      hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
+      transforms: { closeOnClick: defaultTrueBoolean, nativeButton: defaultTrueBoolean },
+    },
+    trigger: {
+      hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
+      transforms: { nativeButton: defaultTrueBoolean },
     },
   },
   log: {

@@ -64131,6 +64131,347 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/swipe-actions/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-swipe-actions",
+          "attributes": [
+            {
+              "name": "open-side",
+              "fieldName": "openSide",
+              "type": {
+                "text": "number | string"
+              },
+              "description": "The default of `openSide`."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction: no swipe, and the Trigger and the\nActions are disabled."
+            },
+            {
+              "name": "full-swipe-threshold",
+              "fieldName": "fullSwipeThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.6",
+              "description": "The fraction of the Root's width a swipe covers before its release runs the `fullSwipe` Action."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "openSide",
+              "type": {
+                "text": "number | string"
+              },
+              "description": "The current value; a write changes it with no `opensidechange` event. The side whose Actions are uncovered, `null` while the row is closed."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenSideChangeComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called after the Content has settled at a changed `openSide`."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction: no swipe, and the Trigger and the\nActions are disabled.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fullSwipeThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.6",
+              "description": "The fraction of the Root's width a swipe covers before its release runs the `fullSwipe` Action.",
+              "attribute": "full-swipe-threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `open(side)` and `close()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "opensidechange",
+              "type": {
+                "text": "CustomEvent<{ value: number | string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `openSide` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-swipe-actions-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Actions",
+          "tagName": "hamur-swipe-actions-actions",
+          "attributes": [
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side of the Content the Actions are on."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side of the Content the Actions are on.",
+              "attribute": "side",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Action",
+          "tagName": "hamur-swipe-actions-action",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "full-swipe",
+              "fieldName": "fullSwipe",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a full swipe toward the Content clicks the action when it is released. One per side."
+            },
+            {
+              "name": "close-on-click",
+              "fieldName": "closeOnClick",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the row closes when the action is clicked."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fullSwipe",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a full swipe toward the Content clicks the action when it is released. One per side.",
+              "attribute": "full-swipe",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "closeOnClick",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the row closes when the action is clicked.",
+              "attribute": "close-on-click",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-swipe-actions-trigger",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the Trigger opens."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the Trigger opens.",
+              "attribute": "side",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions",
+          "declaration": {
+            "name": "Root",
+            "module": "src/swipe-actions/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/swipe-actions/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions-actions",
+          "declaration": {
+            "name": "Actions",
+            "module": "src/swipe-actions/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions-action",
+          "declaration": {
+            "name": "Action",
+            "module": "src/swipe-actions/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/swipe-actions/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

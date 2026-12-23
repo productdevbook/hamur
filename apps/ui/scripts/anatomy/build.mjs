@@ -115,6 +115,7 @@ const anatomy = {
   spotlight: [K.spotlightCover, K.spotlightDrawing],
   stepper: [K.stepperCover, K.stepperDrawing],
   sticky: [K.stickyCover, K.stickyDrawing],
+  'swipe-actions': [K.swipeActionsCover, K.swipeActionsDrawing],
   switch: [K.switchCover, K.switchDrawing],
   tabs: [K.tabsCover, K.tabsDrawing],
   'tag-group': [K.tagGroupCover, K.tagGroupDrawing],

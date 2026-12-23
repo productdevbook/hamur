@@ -110,6 +110,7 @@ import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
+import { SwipeActions } from '../../src/swipe-actions'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1608,6 +1609,24 @@ export const compositions: Record<string, Composition> = {
         <p>Text</p>
         <button type="button">Save</button>
       </LinkCard.Root>
+    ),
+  },
+  SwipeActions: {
+    covers: ['swipe-actions'],
+    render: () => (
+      <SwipeActions.Root>
+        <SwipeActions.Actions side="start">
+          <SwipeActions.Action>Pin</SwipeActions.Action>
+        </SwipeActions.Actions>
+        <SwipeActions.Content>
+          Report.pdf
+          <SwipeActions.Trigger aria-label="More actions for Report.pdf">More</SwipeActions.Trigger>
+        </SwipeActions.Content>
+        <SwipeActions.Actions side="end">
+          <SwipeActions.Action>Archive</SwipeActions.Action>
+          <SwipeActions.Action fullSwipe>Delete</SwipeActions.Action>
+        </SwipeActions.Actions>
+      </SwipeActions.Root>
     ),
   },
   Marquee: {

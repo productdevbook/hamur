@@ -110,6 +110,7 @@ import { lightboxTree } from '../../../../packages/ui-dom/src/lightbox'
 import { calendarHeatmapTree } from '../../../../packages/ui-dom/src/calendar-heatmap'
 import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
+import { swipeActionsTree } from '../../../../packages/ui-dom/src/swipe-actions'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
@@ -230,6 +231,7 @@ export const trees: Record<string, PartTree> = {
   'prompt-input': promptInputTree,
   'image-compare': imageCompareTree,
   'bottom-navigation': bottomNavigationTree,
+  'swipe-actions': swipeActionsTree,
   sticky: stickyTree,
   header: headerTree,
   'link-card': linkCardTree,

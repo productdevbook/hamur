@@ -71,6 +71,10 @@ Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger an
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
 the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
 `src/bottom-navigation/BottomNavigation.test.tsx`.
+`swipe-actions` has its fixtures in `src/swipe-actions/fixtures.tsx` (a Row with Pin at the start, Archive and Delete
+at the end and a link, an input and the Trigger in its Content; a page with a button before and after; pointer
+helpers for a slow drag; in jsdom the widths are the fixtures') and its cases in
+`src/swipe-actions/SwipeActions.test.tsx`; real touch and mouse input is tested in `ui-dom`.
 `sticky` has its fixture in `src/sticky/fixtures.tsx` (a banner and a header above rows and a bar below,
 in the page or in a scroller, the fixtures' own CSS that pins them, a reveal bar, a back-to-top link,
 nested scrollers, a popup portaled out of a layer and a shadow host) and its cases in

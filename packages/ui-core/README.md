@@ -1109,6 +1109,21 @@ is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingO
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
 
+## Swipe Actions
+
+`swipe-actions.ts` holds the decisions of Swipe Actions, a component upstream does not have: the
+defaults, the logical sides as physical offsets (`getSwipeActionsSign`, `getSwipeActionsRest`), what a
+drag shows (`getSwipeActionsDrag`: it follows the pointer up to the width of the side, or of the Root
+with a full swipe action, and resists past that, toward a side without Actions and past the closed
+position of an open row), where a release settles (`getSwipeActionsRelease`: a flick by its direction,
+else past half of the width; a full swipe action runs by distance only, from `fullSwipeThreshold` of the
+Root and at least 30px past the side, and not on a flick back), the edge margin left to the browser's
+back gesture and the development warnings. `test/swipe-actions.test.ts` covers them.
+
+`swipe.ts` has what every swipe shares: `SWIPE_AXIS_LOCK_SLOP` and `SWIPE_AXIS_LOCK_BIAS` with
+`getSwipeAxisLock` (the axis a drag belongs to), `SWIPE_FLICK_VELOCITY` and `SWIPE_FLICK_DISTANCE`.
+Drawer's and Lightbox's constants are aliases of them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

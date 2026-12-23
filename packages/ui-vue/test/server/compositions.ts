@@ -112,6 +112,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SwipeActions } from '../../src/swipe-actions'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1084,6 +1085,24 @@ export const compositions: Composition[] = [
         h(Log.JumpToEnd),
         h(Log.Status),
       ]),
+  },
+  {
+    name: 'SwipeActions',
+    render: () => [
+      h(SwipeActions.Root, null, () => [
+        h(SwipeActions.Actions, { side: 'start' }, () => [
+          h(SwipeActions.Action, null, () => 'Pin'),
+        ]),
+        h(SwipeActions.Content, null, () => [
+          'Report.pdf',
+          h(SwipeActions.Trigger, { 'aria-label': 'More actions for Report.pdf' }, () => 'More'),
+        ]),
+        h(SwipeActions.Actions, { side: 'end' }, () => [
+          h(SwipeActions.Action, null, () => 'Archive'),
+          h(SwipeActions.Action, { fullSwipe: true }, () => 'Delete'),
+        ]),
+      ]),
+    ],
   },
   {
     name: 'LinkCard',

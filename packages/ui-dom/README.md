@@ -1099,6 +1099,28 @@ hydrating: the overlay is then rendered shown, with no enter and no minimum time
 `tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link and Loading Overlay use
 it. `test/temporary-focus.test.ts` covers it.
 
+## Swipe Actions
+
+`swipe-actions` exports `swipeActionsPrimitive` (Root, Content, Actions, Action, Trigger),
+`swipeActionsTags`, `swipeActionsDocs` and `swipeActionsTree`. A renderer passes each Actions, Action
+and Trigger a `key`. The Root gets `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`, written to its `style` with no render; the CSS moves the Content. A
+`pointerdown` on the Content only records; the pointer is captured once the drag leads sideways past the
+slop, and the click that ends the swipe is taken in the capture phase, never one with `detail` 0
+(a key, `click()`). A press on the Content of an open row closes it the same way. The row leaves alone
+a press on a field, in a `data-base-ui-swipe-ignore` subtree, in a horizontal scroller, over selected
+text and, for touch, within 15px of the screen's edge. A full swipe calls `click()` on its Action.
+
+The Actions are never `inert` or hidden: focus in one opens its side, and closing moves focus off a
+covered one to the Trigger, else a focusable row of the list, else the Root. While a popup opened from
+the row is open (`data-popup-open`, or `aria-haspopup` with `aria-expanded`), a press outside, focus
+outside and Escape are the popup's. Clip the Root with `overflow: clip`: `hidden` can be scrolled by
+focus. `test/primitive/swipe-actions.test.ts` covers it, and `test/swipe-actions-browser.test.ts` with
+real touches and presses in Chromium (`VITEST_ENV=chromium`).
+
+`swipe-selection` exports `shouldIgnoreSwipeForTextSelection` and `clearSelectionWithin`, the
+text-selection guard Drawer and Swipe Actions share. `test/swipe-selection.test.ts` covers it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

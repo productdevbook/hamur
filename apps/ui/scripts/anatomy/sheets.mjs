@@ -9361,6 +9361,65 @@ export function bottomNavigationCover() {
   ])
 }
 
+// ════ Swipe Actions ══════════════════════════════════════════════════════════════════════════
+// A row whose Content is pulled toward the start, with the two Actions of the end side beside it
+export function swipeActionsDrawing() {
+  const x0 = 100,
+    w = 300,
+    h = 60,
+    top = 120,
+    aw = 64,
+    cw = w - aw * 2
+  return frame({
+    name: 'Swipe Actions',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'clips the row'],
+      ['Content', 'slides · swipe'],
+      ['Trigger', 'aria-expanded'],
+      ['Actions', 'one box per side'],
+      ['Action', 'button'],
+    ],
+    body: [
+      rect(x0, top, w, h, 8, 'part'),
+      rect(x0 + 4, top + 4, cw - 8, h - 8, 4, 'part tintp'),
+      bar(x0 + 16, top + 22, 74, 5),
+      bar(x0 + 16, top + 36, 50, 4),
+      rect(x0 + cw - 44, top + 18, 30, 24, 4, 'ink'),
+      rect(x0 + cw, top + 4, aw * 2 - 4, h - 8, 4, 'thin dashed'),
+      rect(x0 + cw + 4, top + 8, aw - 8, h - 16, 3, 'ink'),
+      rect(x0 + cw + aw, top + 8, aw - 8, h - 16, 3, 'part fw'),
+      text(x0, top - 28, '--swipe-actions-offset', 'dim start'),
+      text(x0, top - 14, '[data-open] · [data-swiping] · [data-full-swipe]', 'dim start'),
+      dimH(x0 + cw, x0 + w, top + h + 24, top + h + 4, '128'),
+    ],
+    bals: [
+      [1, x0 + 20, top, 72],
+      [2, x0 + 60, top + h - 4, 232],
+      [3, x0 + cw - 29, top + 18, 96],
+      [4, x0 + w - 4, top + 4, 136],
+      [5, x0 + w - 16, top + h - 14, 196],
+    ],
+  })
+}
+
+export function swipeActionsCover() {
+  const x0 = 45,
+    w = 190,
+    h = 40,
+    top = 30,
+    cw = 110
+  return cover('Swipe Actions', [
+    rect(x0, top, w, h, 6, 'part'),
+    rect(x0 + 3, top + 3, cw - 6, h - 6, 4, 'part tintp'),
+    bar(x0 + 14, top + 13, 56, 4),
+    bar(x0 + 14, top + 24, 38, 3),
+    rect(x0 + cw + 3, top + 5, 34, h - 10, 3, 'ink'),
+    rect(x0 + cw + 42, top + 5, 34, h - 10, 3, 'part fw'),
+  ])
+}
+
 // ════ Sticky ═════════════════════════════════════════════════════════════════════════════════
 // A scroll frame with two layers of one part stacked at its top edge, the second set off by
 // --sticky-offset, and the content that scrolls under them
@@ -9449,6 +9508,9 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+  ])
+}
+
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
@@ -9504,6 +9566,9 @@ export function logCover() {
     ...[110, 80, 120, 66].flatMap((length, k) => [bar(x0 + 10, 20 + 14 * k, length, 4)]),
     rect(x0 + 38, 70, 64, 15, 7.5, 'part tintp'),
     bar(x0 + 54, 77.5, 32, 3.5, 'bar dk'),
+  ])
+}
+
 // ════ Link Card ══════════════════════════════════════════════════════════════════════════════
 // Root a card whose whole surface follows the Link in its title; the text stays selectable and
 // the button in its footer is its own target

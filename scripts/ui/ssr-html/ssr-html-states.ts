@@ -119,7 +119,8 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason:
+        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -755,7 +756,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
+        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
     },
   ],
 }
@@ -2699,6 +2700,9 @@ export const residues: Record<string, Residue> = {
       },
     ],
   },
+  // A start Actions with one Action, the Content with its Trigger and an end Actions with two, the
+  // second a full swipe (`swipeActionsTree`).
+  'swipe-actions': {},
   // A Root with its Link (`linkCardTree`).
   'link-card': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).

@@ -1,0 +1,124 @@
+<div class="stack">
+  <ul class="swipe-actions-list" id="swipe-files" aria-label="Files">
+    <li>
+      <hamur-swipe-actions class="swipe-actions">
+        <hamur-swipe-actions-actions side="start" class="swipe-actions-actions">
+          <hamur-swipe-actions-action data-pin>
+            <button type="button" class="swipe-actions-action">Pin</button>
+          </hamur-swipe-actions-action>
+        </hamur-swipe-actions-actions>
+        <hamur-swipe-actions-content class="swipe-actions-content">
+          <span class="swipe-actions-body">
+            <span class="swipe-actions-name">Report.pdf</span>
+            <span class="swipe-actions-detail">2.4 MB, edited today</span>
+          </span>
+          <hamur-swipe-actions-trigger>
+            <button type="button" class="swipe-actions-trigger" aria-label="Actions for Report.pdf">More</button>
+          </hamur-swipe-actions-trigger>
+        </hamur-swipe-actions-content>
+        <hamur-swipe-actions-actions class="swipe-actions-actions">
+          <hamur-swipe-actions-action data-archive>
+            <button type="button" class="swipe-actions-action">Archive</button>
+          </hamur-swipe-actions-action>
+          <hamur-swipe-actions-action full-swipe data-delete>
+            <button type="button" class="swipe-actions-action swipe-actions-danger">Delete</button>
+          </hamur-swipe-actions-action>
+        </hamur-swipe-actions-actions>
+      </hamur-swipe-actions>
+    </li>
+    <li>
+      <hamur-swipe-actions class="swipe-actions">
+        <hamur-swipe-actions-actions side="start" class="swipe-actions-actions">
+          <hamur-swipe-actions-action data-pin>
+            <button type="button" class="swipe-actions-action">Pin</button>
+          </hamur-swipe-actions-action>
+        </hamur-swipe-actions-actions>
+        <hamur-swipe-actions-content class="swipe-actions-content">
+          <span class="swipe-actions-body">
+            <span class="swipe-actions-name">Invoice.pdf</span>
+            <span class="swipe-actions-detail">180 KB, edited yesterday</span>
+          </span>
+          <hamur-swipe-actions-trigger>
+            <button type="button" class="swipe-actions-trigger" aria-label="Actions for Invoice.pdf">More</button>
+          </hamur-swipe-actions-trigger>
+        </hamur-swipe-actions-content>
+        <hamur-swipe-actions-actions class="swipe-actions-actions">
+          <hamur-swipe-actions-action data-archive>
+            <button type="button" class="swipe-actions-action">Archive</button>
+          </hamur-swipe-actions-action>
+          <hamur-swipe-actions-action full-swipe data-delete>
+            <button type="button" class="swipe-actions-action swipe-actions-danger">Delete</button>
+          </hamur-swipe-actions-action>
+        </hamur-swipe-actions-actions>
+      </hamur-swipe-actions>
+    </li>
+    <li>
+      <hamur-swipe-actions class="swipe-actions">
+        <hamur-swipe-actions-actions side="start" class="swipe-actions-actions">
+          <hamur-swipe-actions-action data-pin>
+            <button type="button" class="swipe-actions-action">Pin</button>
+          </hamur-swipe-actions-action>
+        </hamur-swipe-actions-actions>
+        <hamur-swipe-actions-content class="swipe-actions-content">
+          <span class="swipe-actions-body">
+            <span class="swipe-actions-name">Notes.md</span>
+            <span class="swipe-actions-detail">12 KB, edited Monday</span>
+          </span>
+          <hamur-swipe-actions-trigger>
+            <button type="button" class="swipe-actions-trigger" aria-label="Actions for Notes.md">More</button>
+          </hamur-swipe-actions-trigger>
+        </hamur-swipe-actions-content>
+        <hamur-swipe-actions-actions class="swipe-actions-actions">
+          <hamur-swipe-actions-action data-archive>
+            <button type="button" class="swipe-actions-action">Archive</button>
+          </hamur-swipe-actions-action>
+          <hamur-swipe-actions-action full-swipe data-delete>
+            <button type="button" class="swipe-actions-action swipe-actions-danger">Delete</button>
+          </hamur-swipe-actions-action>
+        </hamur-swipe-actions-actions>
+      </hamur-swipe-actions>
+    </li>
+  </ul>
+  <div class="swipe-actions-bar">
+    <p class="muted" role="status" id="swipe-status">Swipe a row, or press More</p>
+    <button type="button" class="swipe-actions-button" id="swipe-undo" disabled>Undo</button>
+  </div>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/swipe-actions'
+
+  const list = document.querySelector('#swipe-files')
+  const status = document.querySelector('#swipe-status')
+  const undo = document.querySelector('#swipe-undo')
+  let removed = null
+
+  for (const item of list.children) {
+    const name = item.querySelector('.swipe-actions-name').textContent
+    const remove = (verb) => {
+      const index = Array.from(list.children).indexOf(item)
+      removed = { item, index, name }
+      item.remove()
+      undo.disabled = false
+      status.textContent = `${verb} ${name}`
+      // The row is gone: focus goes to the next row's Trigger, else the previous one's, else Undo.
+      setTimeout(() => {
+        const triggers = list.querySelectorAll('.swipe-actions-trigger')
+        ;(triggers[Math.min(index, triggers.length - 1)] ?? undo).focus()
+      })
+    }
+    item.querySelector('[data-pin]').addEventListener('click', () => {
+      status.textContent = `Pinned ${name}`
+    })
+    item.querySelector('[data-archive]').addEventListener('click', () => remove('Archived'))
+    item.querySelector('[data-delete]').addEventListener('click', () => remove('Deleted'))
+  }
+
+  undo.addEventListener('click', () => {
+    if (!removed) return
+    list.insertBefore(removed.item, list.children[removed.index] ?? null)
+    status.textContent = `Restored ${removed.name}`
+    removed = null
+    undo.disabled = true
+  })
+</script>

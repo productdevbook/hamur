@@ -2,7 +2,7 @@ import type { ImageLoadingStatus } from './avatar'
 import { formatCarouselLabel } from './carousel'
 import { REASONS, createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
-import { DEFAULT_SWIPE_THRESHOLD } from './swipe'
+import { DEFAULT_SWIPE_THRESHOLD, SWIPE_FLICK_DISTANCE, SWIPE_FLICK_VELOCITY } from './swipe'
 
 /**
  * The pure decisions of Lightbox, a component upstream does not have
@@ -357,7 +357,11 @@ export function clampLightboxZoom(zoom: number, minZoom: number, maxZoom: number
 }
 
 /** The zoom a double tap or double click goes to: the image's own pixels when larger, at least 2. */
-export function getLightboxDoubleTapZoom(naturalWidth: number, fittedWidth: number, maxZoom: number) {
+export function getLightboxDoubleTapZoom(
+  naturalWidth: number,
+  fittedWidth: number,
+  maxZoom: number,
+) {
   const own = fittedWidth > 0 && naturalWidth > 0 ? naturalWidth / fittedWidth : 0
   return Math.min(maxZoom, Math.max(2, own))
 }
@@ -516,7 +520,7 @@ export function getLightboxKeyAction(input: LightboxKeyInput): LightboxKeyAction
 // ---------------------------------------------------------------------------------------------
 
 /** The release velocity, in px/ms, that changes the item or closes whatever the distance. */
-export const LIGHTBOX_SWIPE_VELOCITY = 0.5
+export const LIGHTBOX_SWIPE_VELOCITY = SWIPE_FLICK_VELOCITY
 
 /**
  * Where a swipe along the axis ends: `1` the next item, `-1` the previous, `0` back. `delta` is
@@ -525,10 +529,13 @@ export const LIGHTBOX_SWIPE_VELOCITY = 0.5
  */
 export function getLightboxSwipeRelease(delta: number, velocity: number) {
   const fast = Math.abs(velocity) >= LIGHTBOX_SWIPE_VELOCITY
-  if (fast && Math.sign(velocity) === Math.sign(delta) && Math.abs(delta) >= 10) {
+  if (fast && Math.sign(velocity) === Math.sign(delta) && Math.abs(delta) >= SWIPE_FLICK_DISTANCE) {
     return delta < 0 ? 1 : -1
   }
-  if (Math.abs(delta) >= DEFAULT_SWIPE_THRESHOLD && !(fast && Math.sign(velocity) !== Math.sign(delta))) {
+  if (
+    Math.abs(delta) >= DEFAULT_SWIPE_THRESHOLD &&
+    !(fast && Math.sign(velocity) !== Math.sign(delta))
+  ) {
     return delta < 0 ? 1 : -1
   }
   return 0

@@ -179,7 +179,7 @@ function outputsOf(
     } else if (popup && key === 'onOpenChange') {
       lines.push(`  readonly openChange = output<${popup}OpenChangeEvent>()`)
     } else if (descriptor.kind === 'callback' && key.endsWith('Complete') && !payloads[key]) {
-      lines.push(`  readonly ${key.charAt(2).toLowerCase()}${key.slice(3)} = output<boolean>()`)
+      lines.push(`  readonly ${key.charAt(2).toLowerCase()}${key.slice(3)} = output<${types[key] ?? 'boolean'}>()`)
     } else if (descriptor.controlled) {
       lines.push(
         `  readonly ${key}Change = output<{\n` +
