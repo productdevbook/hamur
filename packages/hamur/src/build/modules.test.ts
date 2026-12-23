@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
-import { routeRulesSource, startTriggerSource } from "./modules/server-entry.ts"
+import { earlyTapsSource, routeRulesSource, startTriggerSource } from "./modules/server-entry.ts"
 import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -83,6 +83,13 @@ test("a resumable adapter's build entry passes resumes, exports started and take
   expect(devEntry).not.toContain("resumes")
   expect(devEntry).not.toContain("started")
   expect(await dev.vfs.source("#hamur/server-entry", "server")).not.toContain("startTrigger")
+  expect(server).not.toContain("earlyTaps")
+})
+
+test("a build's server entry holds the minified earlyTaps for an adapter that hydrates", async () => {
+  app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
+  const server = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/server-entry", "server")
+  expect(server).toContain(`  earlyTaps: ${JSON.stringify(earlyTapsSource())},\n`)
 })
 
 test("a build's server entry turns the render preload on for a resumable adapter that reports render imports; hamur dev and an adapter without them leave it off", async () => {

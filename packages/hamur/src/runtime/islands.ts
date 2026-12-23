@@ -4,6 +4,7 @@ import type { ErrorPageProps } from "../app/error.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import type { HeadDocument } from "../app/head.ts"
 import { logClient } from "../app/client-log.ts"
+import { releaseTaps } from "../app/early-taps.ts"
 import { islandFailed, noteIslandCall, noteIslandFailing } from "../app/island-run.ts"
 import {
   BUILT_IN_DIRECTIVES,
@@ -284,7 +285,7 @@ export async function hydrateElement(
   // Read as the element connects, before any island hydrates and changes the nodes inside its slot.
   const slots = islandSlots(el)
   const contextOf = () => (typeof shared === "function" ? shared() : shared)
-  const start = async () => {
+  const hydrate = async () => {
     if (!el.isConnected || islandFailed(el) || stale?.()) return
     if (fresh && styles) await styles(specifier.slice(chunkPrefix().length))
     const [loaded, entry, context] = await Promise.all([
@@ -315,6 +316,7 @@ export async function hydrateElement(
     noteIslandCall(el, "update")
     await entry.updateIsland(el, parse(current ?? "{}") as Record<string, unknown>)
   }
+  const start = () => hydrate().finally(() => void releaseTaps(el))
   if (on === "load" || on === "only") return start()
   const colon = on.indexOf(":")
   const name = colon < 0 ? on : on.slice(0, colon)

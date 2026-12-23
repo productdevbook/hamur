@@ -43,16 +43,17 @@ const options = (el: Element, ctx: IslandContext) => ({
   },
 })
 
-/** Hydrates the island's server HTML in `el` as a root of its own. */
+/** Hydrates the island's server HTML in `el` as a root of its own; resolves once React committed it, or failed to. */
 export function hydrateIsland(
   el: Element,
   component: unknown,
   props: Record<string, unknown>,
   ctx: IslandContext,
-): void {
+): Promise<void> {
   unhydrated.set(el, [])
   roots.set(el, hydrateRoot(el, tree(el, component, props, ctx), options(el, ctx)))
   sources.set(el, { component, ctx })
+  return new Promise((resolve) => afterHydration(el, resolve))
 }
 
 /** Renders the island into `el`, which holds no server HTML of it. */

@@ -368,11 +368,12 @@ function mcpMetadataRecords(hamur: HamurContext): McpMetadataRecord[] {
 /** The server entry imports `#hamur/mcp` first, before any definition loads, and only with an `mcp` key, so any other build carries no MCP code. */
 export const mcpImport = (hamur: HamurContext): string[] => (servesMcp(hamur) ? [`import "#hamur/mcp";`] : [])
 
-/** The one exported function of `src/runtime/<file>` as minified function text. */
-function runtimeFunctionSource(file: string): string {
-  const code = new Bun.Transpiler({ loader: "ts", minifyWhitespace: true }).transformSync(
-    readFileSync(join(RUNTIME, file), "utf8"),
-  )
+/** The one exported function of `src/runtime/<file>` as minified function text, with `names` its local names too. */
+function runtimeFunctionSource(file: string, names = false): string {
+  const code = new Bun.Transpiler({
+    loader: "ts",
+    ...(names ? { minify: { whitespace: true, identifiers: true, syntax: true } } : { minifyWhitespace: true }),
+  }).transformSync(readFileSync(join(RUNTIME, file), "utf8"))
   return code
     .trim()
     .replace(/^export\s+/, "")
@@ -384,6 +385,13 @@ export const startTriggerSource = (): string => runtimeFunctionSource("start-tri
 
 /** `earlyImport` of `src/runtime/early-import.ts` as minified function text. */
 export const earlyImportSource = (): string => runtimeFunctionSource("early-import.ts")
+
+/** `earlyTaps` of `src/runtime/early-taps.ts` as minified function text. */
+export const earlyTapsSource = (): string => runtimeFunctionSource("early-taps.ts", true)
+
+/** `earlyTaps` of `src/runtime/early-taps.ts` for the server's `earlyTaps` option; an adapter whose page resumes answers a tap itself. */
+export const earlyTapsOption = (hamur: HamurContext): string[] =>
+  hamur.adapter.resumes ? [] : [`earlyTaps: ${q(earlyTapsSource())}`]
 
 /** `edge` is the second bundle a `function: { runtime: "edge" }` rule asks of a vercel build. */
 export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
@@ -539,6 +547,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       ...(startsOnEvent(hamur) && hamur.entryImports?.length ? [`entryImports: ${q(hamur.entryImports)}`] : []),
       ...(startsOnEvent(hamur) && adapter.renderImports ? ["renderPreload: true"] : []),
       ...(resumes(hamur) ? [`earlyImport: ${q(earlyImportSource())}`] : []),
+      ...earlyTapsOption(hamur),
       `resourceInfo: ${q(resourceInfo(options.rootDir))}`,
     ])});`,
     ...(preset.startup === "request" ? [] : ["await handler.ready();"]),

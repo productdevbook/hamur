@@ -166,21 +166,21 @@ export function documentTags(
   head: string[],
   nonce: string | undefined,
   bare = !context.scripts,
-  speculationTag = "",
+  ...more: string[]
 ): string[] {
   const { siteOf, importMap, importMapSource, earlyText, earlyTag } = context
   const tags =
     siteOf(event)?.indexable === false ? [...head.filter((tag) => !ROBOTS_META.test(tag)), NOINDEX_META] : head
-  if (bare) return withImportMap(tags, speculationTag)
+  if (bare) return withImportMap(tags, ...more)
   return nonce
     ? withImportMap(
         tags,
         nonceMeta(nonce),
         importMapTag(importMapSource, nonce),
         earlyText ? startTriggerScript(earlyText, nonce) : "",
-        speculationTag,
+        ...more,
       )
-    : withImportMap(tags, importMap, earlyTag, speculationTag)
+    : withImportMap(tags, importMap, earlyTag, ...more)
 }
 
 /** How a document's inline scripts are allowed under `server.csp`; a nonce the app set wins, and `nonce` makes one when there is none. */

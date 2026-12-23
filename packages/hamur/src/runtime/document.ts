@@ -13,6 +13,7 @@ import {
   deferPartId,
   envTagId,
   globalAccess,
+  islandElement,
   modulesId,
   payloadId,
   scopedApp,
@@ -425,6 +426,18 @@ export function earlyImportText(
 ): string {
   const cross = crossOrigin ? `,${jsonForScript(crossOrigin)}` : ""
   return `(${source})(${jsonForScript(appGlobal("_import", appId))},${jsonForScript(graph)},${jsonForScript(chunkPrefix(appId))},${jsonForScript(payloadId(appId))}${cross})`
+}
+
+/** The holder's call: `source` is the minified `earlyTaps` the build wrote, given its global and the elements it holds taps for: the server's islands and, with `rootId`, the app root. */
+export function earlyTapsText(source: string, appId = DEFAULT_APP_ID, rootId?: string): string {
+  const root = rootId === undefined ? "" : `[id=${JSON.stringify(rootId)}],`
+  return `(${source})(${jsonForScript(appGlobal("_taps", appId))},${jsonForScript(`${root}${islandElement(appId)}[ssr]`)})`
+}
+
+/** The scripts that hold the visitor's taps until hydration (`earlyTapsText`), of a page and of an island page. */
+export interface HeldTapsTexts {
+  page: string
+  islands: string
 }
 
 /** An inline classic script of `text`: the start trigger's, with the render keys of the page on screen as `data-hamur-render`, or the early importer's. */

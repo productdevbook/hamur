@@ -4,6 +4,7 @@ import { whenInteraction } from "./triggers/interaction.ts"
 import { whenMedia } from "./triggers/media.ts"
 import { whenTime } from "./triggers/time.ts"
 import { whenVisible } from "./triggers/visible.ts"
+import { earlyTapsOf } from "./early-taps.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3028 } from "../shared/diagnostics/client/HAMUR_E3028.ts"
 
@@ -76,11 +77,12 @@ export function hydrateWrapper(on: HydrateOn, html: string): string {
 
 /**
  * Resolves once when `on` fires for `el`, never rejects, and releases what it watched on firing or on `signal`'s abort;
- * `"interaction"` listens in the window's capture phase and holds clicks inside `el` until `replayInteraction` or the abort.
+ * `"interaction"` fires at once when the page already holds a tap for `el`, which `replayInteraction` gives back.
  */
 export function whenTriggered(el: Element, on: HydrateOn, options: HydrateOnOptions = {}): Promise<void> {
   hydrateOnAttribute(on)
   if (on === "never" || options.signal?.aborted) return new Promise<void>(() => {})
+  earlyTapsOf()?.lazy.add(el)
   if (on === "load") return Promise.resolve()
   if (on === "idle") return whenIdle(options)
   if (on === "visible") return whenVisible(el, options)
