@@ -1108,7 +1108,7 @@
     "dom": 266,
     "packages": {
       "react-next": {
-        "lines": 332,
+        "lines": 336,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -1129,7 +1129,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 170,
+        "lines": 171,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
