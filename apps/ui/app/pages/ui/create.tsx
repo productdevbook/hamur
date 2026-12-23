@@ -1,12 +1,13 @@
 /**
- * `/ui/create` (10 · Docs): build a theme for the styled layer on live components, and take it with
- * one command. The page is a screen of its own, outside the docs shell; the theme is in the address
- * (`?c=`, `lib/ui-create.ts`). The builder is `app/ui-create/Creator.tsx`, rendered after hydration.
+ * `/ui/create`: build a theme for the styled layer on live components, and take it with
+ * one command. The theme is in the address (`?c=`, `lib/ui-create.ts`). The builder is
+ * `app/ui-create/Creator.tsx`, rendered after hydration.
  */
-import { read, useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead, useHydrated } from '@hamur/adapter-react'
 import { getUiCreate } from '#server'
-import { Suspense, lazy, useEffect, useState } from 'react'
-import { PageToasts } from '../../components/LivePreview'
+import { Suspense, lazy } from 'react'
+import { Shell } from '../../components/Shell'
+import { useUiFramework } from '../../lib/ui-framework'
 import '../../lib/component-page.css'
 import '../../lib/ui-tailwind.css'
 import '../../ui-create/fonts.css'
@@ -18,7 +19,7 @@ const Creator = lazy(() =>
 
 const HEAD = {
   title: 'Create',
-  titleTemplate: '%s %separator %site.name %separator Shape your own UI',
+  titleTemplate: '%s %separator %site.name %separator Make a theme',
   meta: [
     {
       name: 'description',
@@ -34,23 +35,27 @@ export const reads = { page: read(getUiCreate) }
 export default function UiCreate() {
   const data = useData(reads).page
   useHead(HEAD)
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
+  const hydrated = useHydrated()
+  const framework = useUiFramework()
   const loading = (
-    <main className="uc uc-loading">
-      <h1>Shape your own UI</h1>
-      <p>Loading the builder…</p>
-    </main>
+    <header className="u-wall uc-make">
+      <div className="uc-top">
+        <h1>Make a theme</h1>
+      </div>
+      <div className="uc-frame">
+        <p className="uc-loading">Loading the builder…</p>
+      </div>
+    </header>
   )
   return (
-    <PageToasts>
+    <Shell area="styled" side={false} framework={framework}>
       {hydrated ? (
         <Suspense fallback={loading}>
-          <Creator data={data} />
+          <Creator data={data} fw={framework[0]} setFramework={framework[1]} />
         </Suspense>
       ) : (
         loading
       )}
-    </PageToasts>
+    </Shell>
   )
 }

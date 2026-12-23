@@ -1,0 +1,113 @@
+/* The not-found page (prefix `nf-`): the search and the keys on its wall, and where to start from. */
+.u-wall:has(> .nf-ask) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 56px;
+  align-items: center;
+  padding-block: clamp(40px, 9svh, 90px);
+}
+.u-wall:has(> .nf-ask) h1 {
+  font-size: clamp(50px, 6.4vw, 96px);
+}
+.nf-ask form {
+  display: flex;
+  gap: 10px;
+  max-width: 480px;
+  margin-top: 26px;
+}
+.nf-ask .u-btn {
+  min-height: 60px;
+}
+.nf-field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 60px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  background: #fff;
+}
+.nf-field:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.nf-field svg {
+  flex: none;
+}
+.nf-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  outline: 0;
+}
+.nf-near {
+  margin: 22px 0 10px;
+  font-weight: 600;
+}
+.nf-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nf-caps .u-cap {
+  width: auto;
+  padding-inline: calc(var(--u) * 0.34);
+}
+.nf-404 {
+  grid-area: 1 / 2 / 3 / 3;
+  display: flex;
+  gap: 10px;
+}
+.nf-404 .u-cap {
+  --u: clamp(110px, 14vw, 200px);
+  margin: 0;
+  box-shadow: none;
+  font-weight: 700;
+  font-size: calc(var(--u) * 0.5);
+}
+.nf-404 i {
+  box-sizing: border-box;
+  width: clamp(110px, 14vw, 200px);
+  height: clamp(110px, 14vw, 200px);
+  border: 5px dashed var(--ink);
+  border-radius: 32px;
+}
+.nf-starts li {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.nf-starts a {
+  justify-self: start;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+@media (max-width: 720px) {
+  .u-wall:has(> .nf-ask) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nf-404 {
+    grid-area: auto;
+    order: -1;
+    margin-bottom: 26px;
+  }
+  .nf-404 .u-cap {
+    --u: 88px;
+  }
+  .nf-404 i {
+    width: 88px;
+    height: 88px;
+    border-width: 4px;
+    border-radius: 15px;
+  }
+  .nf-starts li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

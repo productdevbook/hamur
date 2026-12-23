@@ -1,9 +1,9 @@
 /**
- * API reference (Main3 board, BN-334): one block per part in the data's order, its name in the
- * framework, its one line and the element it renders; a table Prop, Type, Default with each prop's
- * name in the framework (events in the framework's syntax: `onOpenChange`, `@open-change`,
- * `(openChange)`); its data attributes and CSS variables. `className`, `style` and `render` once,
- * as the shared props. Generated from `scripts/ui/reports/docs/<id>.json`; nothing here names a part or a prop.
+ * API reference: one part to open per row, in the data's order, its name in the framework, its one
+ * line and the element it renders; a table Prop, Type, Default with each prop's name in the
+ * framework (events in the framework's syntax: `onOpenChange`, `@open-change`, `(openChange)`); its
+ * data attributes and CSS variables. `className`, `style` and `render` once, as the shared props.
+ * Generated from `scripts/ui/reports/docs/<id>.json`; nothing here names a part or a prop.
  */
 import {
   SHARED_PROPS,
@@ -15,7 +15,7 @@ import {
   type ApiFw,
   type PartData,
 } from '../lib/data'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { named } from '../lib/live'
 import { inline, plain } from '../lib/md'
 import { firstSentence, ownProps, type Ctx } from '../lib/sections'
@@ -34,13 +34,29 @@ function PartLine({ part }: { part: PartData }) {
       {own && (el || none) ? ' ' : ''}
       {el ? (
         <>
-          Renders {article(el)} <code className="cp-ic">{el}</code>.
+          Renders {article(el)} <code>{el}</code>.
         </>
       ) : none ? (
         'Doesn’t render its own element.'
       ) : null}
     </p>
   )
+}
+
+/** Opens the part an address (`#api-Popup`) names: on load, and when the contents' link is used. */
+function useOpenedByAddress() {
+  const reference = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const open = () => {
+      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)))
+      const part = target?.closest('details')
+      if (part && reference.current?.contains(part)) part.open = true
+    }
+    open()
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [])
+  return reference
 }
 
 export function ApiReference({
@@ -54,6 +70,7 @@ export function ApiReference({
   web?: boolean
 }) {
   const data = ctx.data
+  const reference = useOpenedByAddress()
   const fw: ApiFw = web ? 'web' : ctx.fwId
   const syntax = web ? 'Web' : ctx.fw.label
   if (!data)
@@ -85,7 +102,12 @@ export function ApiReference({
   }).filter((x): x is NonNullable<typeof x> => !!x)
 
   return (
-    <section aria-labelledby="api" data-api-props={count} data-api-parts={data.parts.length}>
+    <section
+      ref={reference}
+      aria-labelledby="api"
+      data-api-props={count}
+      data-api-parts={data.parts.length}
+    >
       <h2 id="api" className="u-h2">
         API reference
       </h2>
@@ -98,11 +120,15 @@ export function ApiReference({
       {data.parts.map((part) => {
         const props = ownProps(part, fw)
         return (
-          <div key={part.name} className="cp-part" data-api-part={part.name}>
-            <h3 id={`api-${part.name}`} className="cp-h3">
-              {part.name}
-              <code className="u-meta cp-h3-code">{partTitle(data.component, part.name, fw, part.element)}</code>
-            </h3>
+          <details key={part.name} className="u-details cp-part" data-api-part={part.name}>
+            <summary>
+              <h3 id={`api-${part.name}`}>
+                {part.name} <code>{partTitle(data.component, part.name, fw, part.element)}</code>
+              </h3>
+              <span className="u-muted">
+                {props.length === 1 ? '1 prop' : `${props.length} props`}
+              </span>
+            </summary>
             <PartLine part={part} />
             {props.length > 0 && (
               <ScrollBox label={`${part.name} props`}>
@@ -162,14 +188,14 @@ export function ApiReference({
                 rows={part.cssVariables}
               />
             )}
-          </div>
+          </details>
         )
       })}
       {shared.length > 0 && (
-        <div className="cp-part" data-shared-props="">
-          <h3 id="api-shared" className="cp-h3">
-            Shared props
-          </h3>
+        <details className="u-details cp-part" data-shared-props="">
+          <summary>
+            <h3 id="api-shared">Shared props</h3>
+          </summary>
           <p className="u-p">Every part that renders an element takes these.</p>
           <ScrollBox label="Shared props">
             <table className="u-tbl">
@@ -203,7 +229,7 @@ export function ApiReference({
               </tbody>
             </table>
           </ScrollBox>
-        </div>
+        </details>
       )}
     </section>
   )
@@ -237,7 +263,7 @@ function AttrTable({
                 <code>{a.name}</code>
               </td>
               <td
-                className="cp-muted"
+                className="u-muted"
                 dangerouslySetInnerHTML={{ __html: named(inline(a.description)) }}
               />
             </tr>

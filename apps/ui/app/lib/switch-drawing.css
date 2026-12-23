@@ -1,0 +1,57 @@
+/* The drawing of a key (components/SwitchDrawing.tsx): `--lift` 0 to 1 takes the cap off, a press
+   pushes it down. */
+.sw-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+  --go: 0;
+}
+.sw-art[data-pressed] {
+  --go: 1;
+}
+.sw-art text {
+  font-family: var(--font-sans);
+}
+.sw-low {
+  fill: light-dark(#17181c, #363a45);
+}
+.sw-cap {
+  transform: translateY(calc(96px + var(--lift) * -86px + var(--go) * 30px));
+  transition: transform 0.16s ease-out;
+}
+.sw-stem {
+  fill: var(--art-stem, #ff9fb8);
+  transform: translateY(calc(var(--go) * 30px));
+  transition: transform 0.1s;
+}
+.sw-low-stem {
+  fill: color-mix(in srgb, var(--art-stem, #ff9fb8) 88%, #17181c);
+}
+/* The stem is pink: on the pink wall it takes a darker one. */
+[data-wall='pink'] .u-wall {
+  --art-stem: color-mix(in srgb, var(--pink) 58%, #17181c);
+}
+.sw-spring {
+  transform: scaleY(calc(1 - var(--go) * 0.3));
+  transform-origin: 260px 452px;
+  transition: transform 0.1s;
+}
+.sw-art[data-drag] {
+  touch-action: pan-y;
+}
+.sw-art[data-drag] .sw-cap {
+  cursor: grab;
+  touch-action: none;
+}
+.sw-art[data-drag] .sw-cap:active {
+  cursor: grabbing;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-art {
+    --go: 0 !important;
+  }
+}

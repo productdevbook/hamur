@@ -1,31 +1,22 @@
 /**
- * `/apply`: early access, a page of its own in the docs shell. The components are built; this round
- * hunts bugs and measures performance before the first release. Where it stands reads its numbers
- * at build time (`getApplyCounts`). No date anywhere.
+ * `/apply`: early access. The components are built; this round hunts bugs and measures performance
+ * before 1.0. No date anywhere.
  */
-import { read, useData, useHead } from '@hamur/adapter-react'
-import { getApplyCounts } from '#server'
+import { useHead } from '@hamur/adapter-react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { frameworks } from '../../../ui-showcase/src/site'
-import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
+import { Cap } from '../components/Cap'
 import { EarlyAccess } from '../components/EarlyAccess'
-import { nf } from '../lib/data'
+import { useFrameworkParam } from '../components/links'
+import { Wall } from '../components/parts'
+import { Shell } from '../components/Shell'
 import { hrefOf } from '../lib/sections'
 import '../lib/takepart.css'
 
 const DESCRIPTION =
   'The components are built. Apply to try them early and help find bugs and measure performance. No account, no sign-in.'
 
-export const reads = { counts: read(getApplyCounts) }
-
 /** What the page shares when its link is posted (`app.tsx`). */
 export const meta = { share: { title: 'Apply for early access', text: DESCRIPTION } }
-
-const TOC: TocItem[] = [
-  { id: 'testing', label: 'What we are testing' },
-  { id: 'apply', label: 'Apply' },
-  { id: 'next', label: 'What happens next' },
-]
 
 const TESTING: [string, string][] = [
   [
@@ -34,112 +25,69 @@ const TESTING: [string, string][] = [
   ],
   [
     'Performance',
-    'Open and close times, memory over long sessions, and what the bundle really costs in your build.',
+    'Open and close times, memory over long sessions, and what the bundle costs in your build.',
   ],
   [
     'Accessibility',
-    'Screen readers, zoom, reduced motion and high contrast, on the devices you actually use.',
+    'Screen readers, zoom, reduced motion and high contrast, on the devices you use.',
   ],
-  [
-    'Real apps',
-    'Your forms, your styling setup, your router. Whether it fits a stack we have not thought of.',
-  ],
+  ['Real apps', 'Your forms, your styling setup, your router.'],
 ]
 
 const NEXT = [
-  'We read every application, by hand.',
+  'We read every application by hand.',
   'When a testing build is ready for your framework, we write to you with how to install it.',
-  'With a GitHub username, we invite you to the repository so you can file what you find.',
+  'With a GitHub username, we invite you to the repository.',
 ]
 
 export default function Apply() {
-  const { components, dialogReact } = useData(reads).counts
   useHead({
     title: 'Apply for early access',
     meta: [{ name: 'description', content: DESCRIPTION }],
   })
-  const [fw, setFramework] = useFrameworkParam()
-  const links = [
-    { href: `${GITHUB_URL}/issues/new`, label: 'Found a bug? Report it', icon: 'code' as const },
-    {
-      href: hrefOf(fw.id, 'dialog', '#metrics'),
-      label: "Today's measurements",
-      icon: 'list' as const,
-    },
-  ]
-  const stats: [string, string][] = [
-    [String(components), 'Components'],
-    [String(frameworks.length), 'Frameworks, one core'],
-    [dialogReact == null ? '[N]' : nf(dialogReact), 'Dialog tests passing in React'],
-  ]
+  const framework = useFrameworkParam()
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC} links={links}>
-      <div className="tp">
-        <p className="u-row u-eyebrow">
-          <span>Early access</span>
-          <span aria-hidden="true">·</span>
-          <span aria-hidden="true" className="ds-live" />
-          <b>Applications open</b>
-        </p>
-        <h1 className="u-h1" data-size="big">
-          It’s built. Help us break it.
-        </h1>
-        <p className="u-lead" data-wide="">
-          Every component now runs in React, Vue, Svelte, Solid and Angular on one shared core.
-          Before the first release we want it to fail in front of us, not in front of you: we are
-          hunting bugs and measuring performance in real apps. Apply, try it early, and tell us what
-          breaks.
-        </p>
-
-        <section aria-label="Where it stands" className="u-card u-stats u-mt" data-stack="">
-          {stats.map(([value, label]) => (
-            <div key={label} className="u-stat">
-              <div className="u-stat-v">{value}</div>
-              <div className="u-stat-k">{label}</div>
-            </div>
-          ))}
-          <div className="u-stat">
-            <div className="u-stat-v" data-small="">
-              Testing
-            </div>
-            <div className="u-stat-k">Release after this round</div>
-          </div>
-        </section>
-
-        <h2 id="testing" className="u-h2">
-          What we are testing now
-        </h2>
-        <p className="u-p">The parts are done. This round is about finding what we missed.</p>
-        <div className="u-defs">
-          {TESTING.map(([title, text]) => (
-            <div key={title}>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </div>
-          ))}
-        </div>
-
-        <h2 id="apply" className="u-h2">
-          Apply
-        </h2>
-        <p className="u-p">
-          No account and no sign-in. Two answers get you a place in line; the rest help us place
-          you.
-        </p>
-        <EarlyAccess />
-
-        <h2 id="next" className="u-h2">
-          What happens next
-        </h2>
-        <ol className="u-list u-box tp-steps">
+    <Shell area="site" framework={framework}>
+      <Wall
+        title="Break it before 1.0"
+        lead="Every component runs in React, Vue, Svelte, Solid and Angular. Use one in a real app and tell us where it fails."
+      >
+        <ol className="tp-next">
           {NEXT.map((text, i) => (
             <li key={text}>
-              <span className="tp-n">{String(i + 1).padStart(2, '0')}</span>
+              <Cap size={52} aria-hidden="true">
+                {String(i + 1)}
+              </Cap>
               <span>{text}</span>
             </li>
           ))}
         </ol>
-      </div>
-    </DocsLayout>
+        <EarlyAccess />
+      </Wall>
+      <section className="u-split" aria-labelledby="testing">
+        <h2 id="testing">Where to press</h2>
+        <dl className="tp-testing">
+          {TESTING.map(([title, text]) => (
+            <div key={title}>
+              <dt>{title}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section className="u-split" aria-labelledby="found">
+        <h2 id="found">Found one already?</h2>
+        <div className="u-prose">
+          <p>
+            You do not need to apply to{' '}
+            <a href={`${GITHUB_URL}/issues/new`} rel="noreferrer">
+              report a bug
+            </a>
+            . The size and tests of each component are on its page, for example{' '}
+            <a href={hrefOf(framework[0].id, 'dialog', '#metrics')}>Dialog</a>.
+          </p>
+        </div>
+      </section>
+    </Shell>
   )
 }

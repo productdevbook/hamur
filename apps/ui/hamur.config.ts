@@ -15,6 +15,19 @@ import uiExamples from '../ui-examples/hamur.config.ts'
  */
 const ANALYTICS_SCRIPT = `if(['hamur.dev','ui.productdevbook.com'].includes(location.hostname)){var s=document.createElement('script');s.defer=true;s.src='https://app.useyuva.com/yuva-analytics.js';s.dataset.key='yuva_ak_LgxVPSh1Cf5YtBjvQDSgBtZ9';s.setAttribute('data-outbound','');document.head.appendChild(s)}`
 
+/** The reader's own fonts for the scripts Onest does not have (tokens.css): no provider is asked. */
+const SYSTEM_FONTS = [
+  'Hiragino Sans',
+  'Yu Gothic',
+  'Noto Sans CJK JP',
+  'Apple SD Gothic Neo',
+  'Malgun Gothic',
+  'Noto Sans CJK KR',
+  'PingFang SC',
+  'Microsoft YaHei',
+  'Noto Sans CJK SC',
+]
+
 export default defineConfig(() => ({
   framework: 'react',
   preset: 'cloudflare',
@@ -22,27 +35,20 @@ export default defineConfig(() => ({
     uiExamples(),
     css({ postcss: { plugins: uiPostcss() } }),
     fonts({
-      providers: { 'inter-opsz': './app/lib/inter-opsz.ts' },
       families: [
         {
-          name: 'Inter',
-          provider: 'inter-opsz',
+          name: 'Onest',
+          provider: 'npm',
           weights: ['100 900'],
-          subsets: ['cyrillic-ext', 'cyrillic', 'greek-ext', 'greek', 'vietnamese', 'latin-ext', 'latin'],
+          subsets: ['cyrillic-ext', 'cyrillic', 'vietnamese', 'latin-ext', 'latin'],
         },
         {
-          name: 'M PLUS Rounded 1c',
+          name: 'JetBrains Mono',
           provider: 'npm',
-          weights: [900],
-          subsets: ['cyrillic-ext', 'cyrillic', 'greek-ext', 'greek', 'hebrew', 'vietnamese', 'latin-ext', 'latin'],
+          weights: ['100 800'],
+          subsets: ['latin'],
         },
-        ...['KO', 'JA', 'ZH'].map((lang) => ({
-          name: `Hamur Display ${lang}`,
-          src: `app/assets/display-${lang.toLowerCase()}.woff2`,
-          weights: [900],
-          preload: false,
-        })),
-        { name: 'Paper Mono', src: 'app/assets/paper-mono.woff2', weights: ['400 600'] },
+        ...SYSTEM_FONTS.map((name) => ({ name, provider: 'none' as const })),
       ],
     }),
     fromVite(uiSection(uiPreview())),
@@ -54,6 +60,9 @@ export default defineConfig(() => ({
   site: { url: 'https://hamur.dev', name: 'hamur' },
   experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },
   cloudflare: { observability: true },
+  routeRules: {
+    '/nuxt': { redirect: { to: '/integrations/nuxt', status: 308 } },
+  },
   prerender: {
     routes: () => [
       '/',
@@ -63,15 +72,17 @@ export default defineConfig(() => ({
       '/changelog',
       '/components',
       '/compare',
+      '/docs',
+      '/integrations',
+      '/integrations/hamur-server',
+      '/integrations/nuxt',
       '/llms.txt',
-      '/nuxt',
       '/ui',
       '/ui/cli',
       '/ui/components',
       '/ui/components/sonner',
       '/ui/create',
       '/ui/dark-mode',
-      '/ui/installation',
       '/ui/introduction',
       '/ui/themes',
       '/ui/theming',
@@ -87,7 +98,7 @@ export default defineConfig(() => ({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' },
-        { name: 'theme-color', content: '#14213d', media: '(prefers-color-scheme: dark)' },
+        { name: 'theme-color', content: '#121317', media: '(prefers-color-scheme: dark)' },
         { name: 'author', content: 'productdevbook' },
       ],
       link: [

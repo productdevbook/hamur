@@ -11,6 +11,8 @@ export interface UiItem {
   name: string
   title: string
   ready: Framework[]
+  /** The version of its copied files, the same in every framework. */
+  version: string
 }
 
 /** A `/ui` page in the shell's search. */
@@ -102,6 +104,65 @@ export function exportedNames(files: ShownFile[]) {
   return [...new Set(names)].filter((n) => /^[A-Z]/.test(n) && !/Variants$/.test(n))
 }
 
+/** A prop of an item that picks a look: its values, and the one it has without it. */
+export interface Look {
+  /** The part that takes it: `Button`, `ItemMedia`. */
+  part: string
+  prop: string
+  values: string[]
+  initial: string
+}
+
+/** The pieces of `text` between its top-level commas. */
+function pieces(text: string) {
+  const out: string[] = []
+  let depth = 0
+  let from = 0
+  let quote = ''
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (c === '\\') i++
+      else if (c === quote) quote = ''
+    } else if (c === "'" || c === '"' || c === '`') quote = c
+    else if ('([{'.includes(c)) depth++
+    else if (')]}'.includes(c)) {
+      if (depth === 0) return [...out, text.slice(from, i)]
+      depth--
+    } else if (c === ',' && depth === 0) {
+      out.push(text.slice(from, i))
+      from = i + 1
+    }
+  }
+  return [...out, text.slice(from)]
+}
+
+/** An object literal's members, as written. */
+const members = (literal: string) =>
+  pieces(literal.trim().slice(1)).flatMap((piece): [string, string][] => {
+    const m = piece.trim().match(/^['"]?([\w-]+)['"]?\s*:\s*([\s\S]+)$/)
+    return m ? [[m[1], m[2]]] : []
+  })
+
+/** The looks of an item, from the `cva` calls of its files. */
+export function looksOf(files: ShownFile[]): Look[] {
+  return files.flatMap(({ content }) =>
+    [...content.matchAll(/(\w+?)(?:Variants)? = cva\(/g)].flatMap((call) => {
+      const config = pieces(content.slice(call.index + call[0].length)).find((piece) =>
+        piece.trim().startsWith('{'),
+      )
+      const { variants, defaultVariants } = Object.fromEntries(config ? members(config) : [])
+      const initial = Object.fromEntries(defaultVariants ? members(defaultVariants) : [])
+      return (variants ? members(variants) : []).map(([prop, values]) => ({
+        part: call[1][0].toUpperCase() + call[1].slice(1),
+        prop,
+        values: members(values).map(([value]) => value),
+        initial: (initial[prop] ?? '').replace(/^['"]|['"]$/g, ''),
+      }))
+    }),
+  )
+}
+
 /** The import a reader writes after `npx shadcn add`, with the aliases the proofs' apps use. */
 export function importCode(fw: string, name: string, names: string[]) {
   const from =
@@ -157,7 +218,14 @@ export interface UiGuides {
     layout: { pattern: string; count: number; example: string }[]
     dialog: Partial<Record<Framework, ShownItem>>
     versions: Partial<Record<Framework, { version: string; versions: string | null }>>
+    /** What the Dialog's command writes: its files, then those of the items it depends on. */
+    writes: Partial<Record<Framework, string[]>>
   }
   themes: { presets: ThemePreset[]; origin: string; tools: ProofTools }
   create: CreateData
 }
+
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+
+/** A count at the start of a sentence. */
+export const countWord = (count: number) => WORDS[count] ?? String(count)

@@ -49,7 +49,7 @@ The framework menu of this site switches every example and every API table. [Com
 
 **Refs.** A template ref is the component's instance; its `$el` is the element.
 
-**On the server.** The components render on the server and hydrate. [The Nuxt module](/nuxt) imports them for you.
+**On the server.** The components render on the server and hydrate. [The Nuxt module](/integrations/nuxt) imports them for you.
 :::
 
 :::svelte

@@ -1,4 +1,4 @@
-/** The releases of both products (`/changelog`), as their receipts show them. */
+/** The releases of both products, as `/changelog` shows them. */
 
 export type ReceiptGroup =
   | 'New components'
@@ -12,14 +12,11 @@ export type ReceiptGroup =
   | 'Performance'
   | 'Refactors'
 
-export type Mark = 'new' | 'better' | 'fixed' | 'changed'
-
 export interface ReceiptLine {
   /** HTML. */
   html: string
-  /** The pull request or the commit; the UI changelog names none and has a mark instead. */
+  /** The pull request or the commit; the UI changelog names none. */
   ref?: { label: string; url: string }
-  mark?: Mark
 }
 
 export interface Receipt {
@@ -30,8 +27,11 @@ export interface Receipt {
   /** `YYYY-MM-DD`. */
   date: string
   latest: boolean
-  /** HTML paragraphs. */
-  summary: string[]
-  groups: { title: ReceiptGroup; folded: boolean; lines: ReceiptLine[] }[]
-  total: number
+  /** What it says above its groups, in Markdown. */
+  lead: string
+  /** The first paragraph, or the first change of a release without one, as HTML without links. */
+  line: string
+  groups: { title: ReceiptGroup; lines: ReceiptLine[] }[]
+  /** The sections that are no list of changes, in Markdown. */
+  notes: { title: string; text: string }[]
 }
