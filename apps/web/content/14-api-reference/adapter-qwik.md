@@ -106,6 +106,16 @@ A `component$` that navigates to `to` (`replace` to replace the entry, `state` t
 
 Renders `<form data-hamur-form>` around its content with no handler of its own, through a `component$` that gets the server function's id instead of the function, which Qwik cannot serialize. Without `action`, or with an app path or a named route, it is a `get` form that Hamur's submit listener sends through the navigator; `replace`, `reset`, `reloadDocument`, `refresh`, `restore`, `scroll`, `keepFocus`, `viewTransition` and `encType` write the attributes of the other adapters. `action={fn}`, a handler imported from `#server`, posts the form to the page with `?_fn=<id>`, which the server answers as a post without JavaScript.
 
+### `useAction`, `useForm`, `QwikAction`, `QwikActionOptions`, `QwikForm`
+
+Both take a handler of `#server` inside `$()`, since the page's state cannot hold the function: `useAction($(signUp))`, `useForm($(signUp))`. `useAction(handler, options?): QwikAction<I, O>` is a read-only store `{ state, pending, error, failure }` with `run(input)` and `reset()` as QRLs, and the options of the other adapters (`QwikActionOptions<O>`: `initial`, `instance`, `refresh`, `onSuccess`, `onError`) with the two callbacks as QRLs. `run` on a page whose client has not started starts it first.
+
+`useForm(handler): QwikForm<I, O>` is `{ fields, pending, result, for(key) }`. Read it in the component that calls it, as it renders: the field helpers are functions, which a `$` cannot capture and a prop of a `component$` cannot carry.
+
+@include samples/qwik/docs-actions.tsx
+
+A `Form action={fn}` posts the document, so the page that answers it has the result in both, `pending` follows the calls of `run` alone, and a page that several forms can post to shows the result of the last post.
+
 ### `useRoute`
 
 `useRoute(name?): Readonly<RouteValue>`, a store of the route the component renders under: read `route.path` in the render, or track it in a task with `track(() => route.path)`. In a slot that shows another route, it is that route.

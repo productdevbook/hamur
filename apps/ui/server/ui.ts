@@ -1,6 +1,8 @@
 /** What the `/ui` pages read. */
 import { notFound } from 'hamur/app'
 import { defineHandler, std } from 'hamur/server'
+import { loadContent } from '../app/lib/data'
+import { keyRowsOf, linkedKeys } from '../app/lib/keys'
 import { pageOf } from '../app/lib/pages'
 import { uiGuide, uiItemData, uiItems, uiNav, uiThemeCount, uiTools } from '../app/lib/ui-data'
 import { headlessOf, POINTERS } from '../app/lib/ui-plan'
@@ -43,11 +45,20 @@ export const getUiItem = defineHandler({
     if (at < 0) notFound('No such component')
     const { prose, item, sources } = await uiItemData(name)
     const headless = headlessOf(name)
+    const content = pageOf(headless) ? await loadContent(headless) : null
+    const keyed = await Promise.all(
+      [headless, ...linkedKeys(content).filter((id) => id !== headless)]
+        .filter((id) => pageOf(id))
+        .map(async (id) => ({ id, rows: keyRowsOf(id === headless ? content : await loadContent(id)) })),
+    )
     return {
       ...items[at],
       prose,
       item,
       headless: pageOf(headless) ? headless : null,
+      /** The keys of the headless component and of those its page names, and whose they are. */
+      keys: keyed.flatMap((one) => one.rows),
+      keysOf: keyed.map((one) => one.id),
       tools: uiTools(),
       sources,
       prev: items[(at - 1 + items.length) % items.length],

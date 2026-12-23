@@ -1,11 +1,8 @@
-/**
- * `/privacy` in the docs shell: what the site stores, in plain words, and the terms (`#terms`).
- * No date.
- */
+/** `/privacy`: what the site stores, in plain words, and the terms (`#terms`). No date. */
 import { useHead } from '@hamur/adapter-react'
-import type { ReactNode } from 'react'
-import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
-import '../lib/info-pages.css'
+import { GITHUB_URL } from '../../../ui-showcase/src/layout'
+import { Section, TocCase, Wall } from '../components/parts'
+import { Article, Shell, type TocItem } from '../components/Shell'
 
 const DESCRIPTION = 'What the site stores when you apply for early access, and the terms.'
 
@@ -19,52 +16,28 @@ const TOC: TocItem[] = [
   { id: 'terms', label: 'Terms' },
 ]
 
-const FACTS: [string, string][] = [
-  ['No cookies', 'the site sets none'],
-  ['No IP stored', 'only a one-way hash'],
-  ['Never sold', 'emails stay private'],
+const LINKS = [
+  { href: '/apply', label: 'Early access' },
+  { href: `${GITHUB_URL}/issues/new`, label: 'Open an issue' },
 ]
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} data-ip-section={id}>
-      <h2 id={id} className="u-h2">
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
 
 export default function Privacy() {
   useHead({
     title: 'Privacy and terms',
     meta: [{ name: 'description', content: DESCRIPTION }],
   })
-  const [fw, setFramework] = useFrameworkParam()
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC}>
-      <div className="ip-prose">
-        <p className="u-row u-eyebrow">
-          Privacy <span aria-hidden="true">·</span> Terms
-        </p>
-        <h1 className="u-h1" data-size="big">
-          What we keep.
-        </h1>
-        <dl className="u-card u-stats u-mt ip-facts" data-stack="">
-          {FACTS.map(([fact, detail]) => (
-            <div key={fact} className="u-stat">
-              <dt>{fact}</dt>
-              <dd className="u-stat-k">{detail}</dd>
-            </div>
-          ))}
-        </dl>
-
+    <Shell area="site">
+      <Wall
+        title="What we keep"
+        lead="Only what you type into the early access form. The site sets no cookies, stores no IP address and never sells an email."
+      >
+        <TocCase items={TOC} />
+      </Wall>
+      <Article toc={TOC} links={LINKS}>
         <Section id="stored" title="What we store">
-          <p className="ip-p">
-            There is no account and no sign-in. We store only what you type into a form here:
-          </p>
-          <ul className="u-list ip-stored">
+          <p>There is no account and no sign-in. We store only what you type into a form here:</p>
+          <ul>
             <li>
               <strong>An application</strong>: your email, the frameworks you picked, your GitHub
               username if you gave it, whether you agreed to emails, and when you applied.
@@ -74,23 +47,21 @@ export default function Privacy() {
               send, so one address cannot flood the form. The address itself is not stored.
             </li>
           </ul>
-          <p className="ip-note">
+          <p>
             We count visits with Yuva Analytics, which stores nothing on your device and keeps no
             address.
           </p>
         </Section>
-
         <Section id="use" title="How we use it">
-          <p className="ip-p">
+          <p>
             Applications decide who gets early access first. If you agreed, we write to your email
             when components open up for your frameworks; reply to any of those emails and we stop.
             With a GitHub username we may invite you to the repository. Emails are never shown to
             anyone else and never sold or shared.
           </p>
         </Section>
-
         <Section id="delete" title="Changing or deleting it">
-          <p className="ip-p">
+          <p>
             Send the application again with the same email to change your answers. To have your
             application deleted, or a name suggestion or vote from the earlier name vote, write to
             the address in the emails we send, or open an issue at{' '}
@@ -100,13 +71,10 @@ export default function Privacy() {
             without your email in it and we will reach out.
           </p>
         </Section>
-
         <Section id="terms" title="Terms">
-          <p className="ip-p">
-            This is an early preview, provided as it is. It can change or stop at any time.
-          </p>
+          <p>This is an early preview, provided as it is. It can change or stop at any time.</p>
         </Section>
-      </div>
-    </DocsLayout>
+      </Article>
+    </Shell>
   )
 }

@@ -800,6 +800,7 @@ export const noControlledMode = [
   '<RadioGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Tabs.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Slider.Root /> range variables > stays with a controlled value whose owner drops the change',
+  '<Slider.Root /> range variables > holds the kept value and its text on that focus when the change is refused',
   '<SegmentGroup.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Rating.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Editable.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
@@ -893,9 +894,11 @@ export const syntheticEvent = [
 /**
  * The test reads the DOM synchronously, straight after `clock.tick` or a `ReactDOM.flushSync` in a
  * handler: React renders before either returns, and the elements render what changed in a
- * microtask, which the adapter has no synchronous flush for.
+ * microtask, which the adapter has no synchronous flush for. Nor can the parent's render in an
+ * element's event be flushed: a `disabled` it sets there arrives after a part's next microtask.
  */
 export const synchronousRender = [
+  '<Slider.Root /> range variables > does not focus the thumb again when the change disables it',
   '<Field.Root /> > prop: validateDebounceTime > should debounce validation',
   '<Field.Root /> > prop: validateDebounceTime > should debounce validation for radio groups',
   '<ScrollArea.Viewport /> > handles a user scroll callback unmounting the viewport',

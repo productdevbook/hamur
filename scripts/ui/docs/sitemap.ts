@@ -1,6 +1,6 @@
 /**
- * The docs site's `public/sitemap.xml` (BN-256): Home, Components, Apply, Privacy, Brand, the changelog, every
- * guide, every component page, every Compare page, the blog and every post, from the site's own lists
+ * The docs site's `public/sitemap.xml` (BN-256): Home, Components, Apply, Privacy, Brand, the changelog, the
+ * docs start, every guide and integration, every component page, every Compare page, the blog and every post, from the site's own lists
  * (`apps/ui/app/lib/pages.ts`, the components Compare shows, `content/blog`), Home and the blog's
  * list in every language. The changelog and the posts are in English under each, so one address is
  * listed. A redirect and a `noindex` page are not listed.
@@ -19,6 +19,7 @@ import { dirname, resolve } from 'node:path'
 import { inLang, LANGS } from '../../../apps/ui/app/home/lang.ts'
 import { byDate, readPost } from '../../../apps/ui/app/lib/blog-source.ts'
 import { HANDBOOK } from '../../../apps/ui/app/lib/handbook.ts'
+import { INTEGRATION_PAGES } from '../../../apps/ui/app/lib/integration-pages.ts'
 import { isComparable } from '../../../apps/ui/app/lib/comparable.ts'
 import { pages } from '../../../apps/ui/app/lib/pages.ts'
 import { components } from '../../../apps/ui-showcase/src/site.ts'
@@ -52,11 +53,13 @@ export function sitemapEntries(): { path: string; lastmod?: string }[] {
   return [
     ...LANGS.map(({ code }) => ({ path: inLang(code, '/') })),
     { path: '/components' },
+    { path: '/docs' },
     { path: '/apply' },
     { path: '/privacy' },
     { path: '/brand' },
     { path: '/changelog' },
     ...HANDBOOK.map((page) => ({ path: `/handbook/${page.slug}` })),
+    ...INTEGRATION_PAGES.map((page) => ({ path: page.path })),
     ...pages.map((p) => ({ path: `/docs/${p.id}` })),
     ...comparable().map((id) => ({ path: `/compare/${id}` })),
     ...LANGS.map(({ code }) => ({ path: inLang(code, '/blog'), lastmod: blog[0]?.date })),

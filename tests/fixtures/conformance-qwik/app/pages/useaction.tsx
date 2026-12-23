@@ -1,13 +1,16 @@
-import { component$, useSignal, useComputed$ } from "@qwik.dev/core"
-import { Form, useData, read } from "@hamur/adapter-qwik"
+import { $, component$, useComputed$ } from "@qwik.dev/core"
+import { Form, useAction, useData, read } from "@hamur/adapter-qwik"
 import { addTodo, getTime, loadUseaction } from "#server"
 
 export const reads = { useaction: read(loadUseaction) }
 
+const stamp = (value: unknown) => (value instanceof Date ? `Date ${value.toISOString()}` : "none")
+
 export default component$(() => {
   const loaded = useData(reads)
   const data = useComputed$(() => loaded.value.useaction)
-  const time = useSignal<string>()
+  const add = useAction($(addTodo))
+  const time = useAction($(getTime))
   return (
     <main>
       <h1>Use action</h1>
@@ -17,9 +20,17 @@ export default component$(() => {
         ))}
       </ul>
       <p>{`Todos: ${data.value.todos.length}`}</p>
-      <p>{`Time: ${time.value ?? "none"}`}</p>
-      <button type="button" onClick$={async () => (time.value = `Date ${(await getTime()).toISOString()}`)}>
+      <p>{`Pending: ${add.pending}`}</p>
+      <p>{`Last: ${add.state ?? "none"}`}</p>
+      <p>{`Time: ${stamp(time.state)}`}</p>
+      <button type="button" onClick$={() => time.run()}>
         Get time
+      </button>
+      <button type="button" onClick$={() => add.run("one")}>
+        Add todo
+      </button>
+      <button type="button" onClick$={() => Promise.all([add.run("first"), add.run("second")])}>
+        Add two
       </button>
       <Form action={addTodo}>
         <input name="title" value="nojs" />

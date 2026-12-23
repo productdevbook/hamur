@@ -1,14 +1,13 @@
 /**
- * `/docs/:component` (the Main3 board of 2026-11-05, BN-334) in the docs shell (`DocsLayout`): one
- * component in the framework of `?framework=`. The board is Dialog's page; this is the template for
+ * `/docs/:component`: one component in the framework of `?framework=`. This is the template for
  * every page of `app/lib/pages.ts`, and it names no part and no prop.
  *
- * Top to bottom: the eyebrow (group · framework), the title with its actions (Copy page, View as
- * Markdown, Open on GitHub, previous and next), its line, Compare; the preview; the status card;
- * Installation; Anatomy; Examples; API reference; Keyboard and accessibility; previous and next.
- * The rail lists the sections, each example and each part.
+ * Top to bottom: on the wall, the group and framework, the title with its actions, its line, the
+ * live example and its keys; then the code under the framework tabs; then, at a reading measure,
+ * Status, Installation, Anatomy, Examples, API reference, Keyboard and accessibility, Or another
+ * part, Coming from Base UI, previous and next. The rail lists the sections, each example and part.
  */
-import { Button } from '@hamur/ui-react/button'
+import { Tabs } from '@hamur/ui-react/tabs'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { param, read, searchParam, useData, useHead, useRouter } from '@hamur/adapter-react'
 import { $fetch, type PageMeta } from 'hamur/app'
@@ -17,31 +16,23 @@ import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { forCopy, frameworks } from '../../../../ui-showcase/src/site'
 import { isWeb, type DocsFramework } from '../../lib/web'
 import { ApiReference } from '../../components/ApiTables'
-import {
-  DocsLayout,
-  useFrameworkParam,
-  type RailLink,
-  type TocItem,
-} from '../../components/DocsLayout'
+import { Chord } from '../../components/Cap'
+import { Highlighted } from '../../components/Code'
 import { useDocsFramework } from '../../components/links'
-import {
-  Code,
-  ExampleBlock,
-  Highlighted,
-  PageToasts,
-  Preview,
-  useCopyText,
-} from '../../components/LivePreview'
-import { PageActions, PageTitle } from '../../components/PageActions'
+import { ExampleBlock, Preview, PreviewCode } from '../../components/LivePreview'
+import { PageActions } from '../../components/PageActions'
+import { CodeBlock, Command, Section, Wall } from '../../components/parts'
 import { ScrollBox } from '../../components/ScrollBox'
-import { CrossLink, UI_ON } from '../../components/Sections'
+import { withFramework } from '../../components/Sections'
+import { UI_ON } from '../../lib/nav'
+import { Article, Shell, type RailLink, type TocItem } from '../../components/Shell'
 import { StatusCard } from '../../components/StatusCard'
 import { isComparable } from '../../lib/comparable'
 import { pageMarkdown } from '../../lib/export'
 import { NAMED_SCOPE, anatomyCode, markupLang, named } from '../../lib/live'
-import { blocksOf, inline, listOf, plain } from '../../lib/md'
+import { blocksOf, inline, listOf, plain, proseOf, tableOf } from '../../lib/md'
 import { ctxOf } from '../../lib/model'
-import { codeURL, pageOf } from '../../lib/pages'
+import { codeURL, groupId, pageOf } from '../../lib/pages'
 import {
   a11yRows,
   exampleTabs,
@@ -58,9 +49,6 @@ import '../../lib/component-page.css'
 
 import type { PageData } from '../../lib/model'
 import type { DocsPageData, Redirect } from '../../../server/docs'
-
-const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
-const word = (n: number) => WORDS[n] ?? String(n)
 
 /** Where each framework's package lives in the repository. */
 const PACKAGE_DIR = (fw: string) => `ui-${fw}`
@@ -85,28 +73,32 @@ export default function DocsPage() {
       ? { title: 'Moved', meta: [{ name: 'robots', content: 'noindex' }] }
       : {
           title: `${pageOf(data.id)?.label ?? 'Component'}`,
-          meta: [{ name: 'description', content: plain(data.content?.sections.get('Intro') ?? '') }],
+          meta: [
+            { name: 'description', content: plain(data.content?.sections.get('Intro') ?? '') },
+          ],
           link: data.styles ? [{ rel: 'stylesheet', href: data.styles }] : [],
         },
   )
-  return <PageToasts>{'redirect' in data ? <Moved to={data} /> : <Docs page={data} />}</PageToasts>
+  return 'redirect' in data ? <Moved to={data} /> : <Docs page={data} />
 }
 
 /** The redirect page: client side, keeping `?framework=`; a link without script. */
 function Moved({ to }: { to: Redirect }) {
   const { navigate } = useRouter()
-  const [fw, setFramework] = useFrameworkParam()
   const href = `/docs/${to.redirect}/${to.hash}`
   useEffect(() => {
     void navigate(`/docs/${to.redirect}${window.location.search}${to.hash}`, { replace: true })
   }, [to, navigate])
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework}>
-      <p className="u-p">
-        This example is on <a href={href}>{pageOf(to.redirect)?.label ?? to.redirect}</a>&apos;s
-        page.
-      </p>
-    </DocsLayout>
+    <Shell area="components">
+      <Wall title="Moved" />
+      <Article>
+        <p>
+          This example is on <a href={href}>{pageOf(to.redirect)?.label ?? to.redirect}</a>&apos;s
+          page.
+        </p>
+      </Article>
+    </Shell>
   )
 }
 
@@ -141,6 +133,7 @@ function Docs({ page }: { page: DocsPageData }) {
   const tabs = useMemo(() => (web ? [] : exampleTabs(ctx, page.extras)), [ctx, page.extras, web])
   const parts = page.data?.parts ?? []
   const coming = page.content?.sections.get('Coming from @base-ui/react')
+  const other = page.content?.sections.get('Or something else')
 
   const toc: TocItem[] = [
     { id: 'installation', label: 'Installation' },
@@ -150,6 +143,7 @@ function Docs({ page }: { page: DocsPageData }) {
     { id: 'api', label: 'API reference' },
     ...parts.map((p): TocItem => ({ id: `api-${p.name}`, label: p.name, depth: 1 })),
     { id: 'keyboard', label: 'Keyboard and accessibility' },
+    ...(other ? [{ id: 'other', label: 'Or another part' }] : []),
     ...(coming ? [{ id: 'coming', label: 'Coming from @base-ui/react' }] : []),
   ]
   const links: RailLink[] = [
@@ -158,68 +152,61 @@ function Docs({ page }: { page: DocsPageData }) {
           {
             href: `${GITHUB_URL}/blob/HEAD/apps/ui-showcase/src/content/${page.id}.md`,
             label: 'Edit this page',
-            icon: 'edit' as const,
           },
         ]
       : []),
-    { href: sourceUrl(fw.id, page.id), label: 'View source', icon: 'code' },
-    { href: `${GITHUB_URL}/issues/new`, label: 'Report an issue', icon: 'issue' },
+    { href: sourceUrl(fw.id, page.id), label: 'View source' },
+    { href: `${GITHUB_URL}/issues/new`, label: 'Report an issue' },
     // The styled component's page, where the /ui section is built (lib/ui-gate.ts).
-    ...(UI_ON && page.ui
-      ? [{ href: `/ui/components/${page.ui}`, label: 'Styled version', icon: 'link' as const }]
-      : []),
+    ...(UI_ON && page.ui ? [{ href: `/ui/components/${page.ui}`, label: 'Styled version' }] : []),
   ]
 
   const styled = UI_ON && page.ui ? `/ui/components/${page.ui}` : null
   const highlighted = useHighlights(page, fw.id)
   return (
     <Highlighted.Provider value={highlighted}>
-      <DocsLayout
-        framework={fw}
-        onFrameworkChange={setFramework}
-        page={comp}
-        counterpart={styled}
-        toc={toc}
-        links={links}
-      >
-        <div className="cp-page" data-component={page.id} data-fw={fw.id}>
+      <Shell area="components" framework={[fw, setFramework]} page={comp} counterpart={styled}>
+        <Tabs.Root
+          className="cp-page"
+          data-component={page.id}
+          data-fw={fw.id}
+          value={fw.id}
+          onValueChange={(v) => v !== fw.id && setFramework(String(v))}
+        >
           <Head ctx={ctx} fw={fw} page={page} raw={raw} styled={styled} />
-          <Preview ctx={ctx} fw={fw} raw={raw} onFramework={setFramework} />
-          {!web && <StatusCard ctx={ctx} />}
-          <Installation ctx={ctx} fw={fw} />
-          {!web && <Anatomy ctx={ctx} />}
-          <section aria-labelledby="examples">
-            <h2 id="examples" className="u-h2">
-              Examples
-            </h2>
-            {tabs.length ? (
-              tabs.map((t) => (
-                <div key={t.key}>
-                  <h3 id={`ex-${t.key}`} className="cp-h3">
-                    {t.title}
-                  </h3>
-                  <p className="u-p" dangerouslySetInnerHTML={{ __html: named(inline(t.how)) }} />
-                  <ExampleBlock ctx={ctx} tab={t} />
-                </div>
-              ))
-            ) : (
-              <p
-                className="u-p"
-                dangerouslySetInnerHTML={{ __html: named(inline(examplesProse(ctx))) }}
-              />
-            )}
-          </section>
-          <ApiReference ctx={ctx} web={web} note={web ? <WebNames /> : undefined} />
-          <Keyboard ctx={ctx} />
-          {coming && <ComingFrom section={coming} />}
-          <Pagination ctx={ctx} />
-        </div>
-      </DocsLayout>
+          <div className="ds-wide">
+            <PreviewCode ctx={ctx} fw={fw} raw={raw} />
+          </div>
+          <Article toc={toc} links={links}>
+            {!web && <StatusCard ctx={ctx} />}
+            <Installation ctx={ctx} fw={fw} />
+            {!web && <Anatomy ctx={ctx} />}
+            <Section id="examples" title="Examples">
+              {tabs.length ? (
+                tabs.map((t) => (
+                  <div key={t.key}>
+                    <h3 id={`ex-${t.key}`}>{t.title}</h3>
+                    <p dangerouslySetInnerHTML={{ __html: named(inline(t.how)) }} />
+                    <ExampleBlock ctx={ctx} tab={t} />
+                  </div>
+                ))
+              ) : (
+                <p dangerouslySetInnerHTML={{ __html: named(inline(examplesProse(ctx))) }} />
+              )}
+            </Section>
+            <ApiReference ctx={ctx} web={web} note={web ? <WebNames /> : undefined} />
+            <Keyboard ctx={ctx} />
+            {other && <Other section={other} fw={fw.id} />}
+            {coming && <ComingFrom section={coming} />}
+            <Pagination ctx={ctx} />
+          </Article>
+        </Tabs.Root>
+      </Shell>
     </Highlighted.Provider>
   )
 }
 
-/** The head: eyebrow, title and its actions, its line, Compare. */
+/** The wall: the group and framework, the title and its actions, its line, the live example. */
 function Head({
   ctx,
   fw,
@@ -254,60 +241,50 @@ function Head({
           }),
         )
   return (
-    <header className="cp-head">
-      <p className="u-row u-eyebrow">
-        <span>{ctx.comp.group}</span>
-        <span aria-hidden="true">·</span>
-        <span className="ds-dot" style={{ background: fw.color }} aria-hidden="true" />
-        <b>{fw.label}</b>
-      </p>
-      <PageTitle title={ctx.comp.label}>
-        <PageActions
-          markdown={markdown}
-          github={sourceUrl(fw.id, page.id)}
-          prev={{ href: hrefOf(fw.id, prev.id), label: prev.label }}
-          next={{ href: hrefOf(fw.id, next.id), label: next.label }}
-        />
-      </PageTitle>
-      <p className="u-lead">{introLine(ctx)}</p>
-      {styled && <CrossLink href={styled} fw={ctx.fw.id} label={ctx.comp.label} />}
-      {isComparable(page.data) && !isWeb(fw) && (
-        <p className="u-more u-row cp-headlinks">
-          <a href={`/compare/${page.id}?framework=${fw.id}`}>
-            Compare in {word(frameworks.length)} frameworks
-          </a>
-        </p>
-      )}
-    </header>
-  )
-}
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className="u-h2">
-        {title}
-      </h2>
-      {children}
-    </section>
+    <div className="cp-head">
+      <Wall
+        compact
+        crumb={
+          <>
+            <a href={`/components?framework=${fw.id}#${groupId(ctx.comp.group)}`}>
+              {ctx.comp.group}
+            </a>
+            <b>{fw.label}</b>
+          </>
+        }
+        title={ctx.comp.label}
+        lead={introLine(ctx)}
+        actions={
+          <PageActions
+            markdown={markdown}
+            github={sourceUrl(fw.id, page.id)}
+            prev={{ href: hrefOf(fw.id, prev.id), label: prev.label }}
+            next={{ href: hrefOf(fw.id, next.id), label: next.label }}
+          >
+            {styled && (
+              <a className="u-act" href={withFramework(styled, ctx.fw.id)} data-cross="ui">
+                Styled
+              </a>
+            )}
+            {isComparable(page.data) && !isWeb(fw) && (
+              <a className="u-act" href={`/compare/${page.id}?framework=${fw.id}`}>
+                Compare
+              </a>
+            )}
+          </PageActions>
+        }
+      >
+        <Preview ctx={ctx} fw={fw} raw={raw} keys={page.keys} ids={page.keysOf} />
+      </Wall>
+    </div>
   )
 }
 
 function Installation({ ctx, fw }: { ctx: Ctx; fw: DocsFramework }) {
-  const copy = useCopyText(ctx)
   const command = `npm i ${NAMED_SCOPE}/ui-${fw.id}`
   return (
     <Section id="installation" title="Installation">
-      <div className="u-row u-install">
-        <code>{command}</code>
-        <Button
-          className="u-btn"
-          data-variant="ghost"
-          onClick={() => void copy(command, 'Install command copied')}
-        >
-          Copy
-        </Button>
-      </div>
+      <Command command={command} label="Install command" />
       {isWeb(fw) && (
         <p className="u-note">
           Import each component from {`${NAMED_SCOPE}/ui-web/${ctx.comp.id}`}.
@@ -320,9 +297,9 @@ function Installation({ ctx, fw }: { ctx: Ctx; fw: DocsFramework }) {
 /** How the web names read, above the API tables. */
 function WebNames() {
   return (
-    <p className="u-p">
-      A plain name is an attribute (<code>loop-focus</code>) or an event, and a name that starts with
-      a dot is a property (<code>.value</code>). A string, number, boolean or enum option is an
+    <p>
+      A plain name is an attribute (<code>loop-focus</code>) or an event, and a name that starts
+      with a dot is a property (<code>.value</code>). A string, number, boolean or enum option is an
       attribute with a camel-case property of the same name; each change callback is an event with{' '}
       <code>detail: {'{ value, details }'}</code>.
     </p>
@@ -338,19 +315,17 @@ function Anatomy({ ctx }: { ctx: Ctx }) {
   return (
     <Section id="anatomy" title="Anatomy">
       {data && !data.parts.length ? (
-        <p className="u-p">
+        <p>
           {ctx.comp.label} has no parts. Import its functions from{' '}
           <code>{`${NAMED_SCOPE}/ui-${ctx.fwId}/${ctx.comp.id}`}</code> and call them.
         </p>
       ) : code ? (
         <>
-          <p className="u-p">Import the component and assemble its parts:</p>
-          <div className="u-box">
-            <Code code={code} lang={markupLang(ctx.fwId)} />
-          </div>
+          <p>Import the component and assemble its parts:</p>
+          <CodeBlock code={code} lang={markupLang(ctx.fwId)} />
         </>
       ) : (
-        <p className="u-p">The parts of {ctx.comp.label} are not generated yet.</p>
+        <p>The parts of {ctx.comp.label} are not generated yet.</p>
       )}
     </Section>
   )
@@ -363,7 +338,7 @@ function Keyboard({ ctx }: { ctx: Ctx }) {
   const focus = listOf(ctx.content?.sections.get('Focus order'))
   return (
     <Section id="keyboard" title="Keyboard and accessibility">
-      <h3 className="cp-h3">Keyboard</h3>
+      <h3>Keyboard</h3>
       {keys.length ? (
         <ScrollBox label="Keyboard">
           <table className="u-tbl" data-keys="">
@@ -385,18 +360,12 @@ function Keyboard({ ctx }: { ctx: Ctx }) {
                   <td>
                     <span className="cp-keys">
                       {k.keys.map((chord, j) => (
-                        <span key={j} className="cp-chord">
-                          {chord.map((key, n) => (
-                            <kbd key={n} className="cp-kbd">
-                              {key}
-                            </kbd>
-                          ))}
-                        </span>
+                        <Chord key={j} keys={chord} />
                       ))}
                     </span>
                   </td>
                   <td dangerouslySetInnerHTML={{ __html: named(k.html) }} />
-                  <td className="cp-muted">{k.part}</td>
+                  <td className="u-muted">{k.part}</td>
                 </tr>
               ))}
             </tbody>
@@ -404,13 +373,12 @@ function Keyboard({ ctx }: { ctx: Ctx }) {
         </ScrollBox>
       ) : (
         <p
-          className="u-p"
           dangerouslySetInnerHTML={{
             __html: named(proseHtml(ctx, 'Keyboard')) || 'Not written yet.',
           }}
         />
       )}
-      <h3 className="cp-h3">Accessibility</h3>
+      <h3>Accessibility</h3>
       {set.length ? (
         <ScrollBox label="What the parts set">
           <table className="u-tbl" data-a11y="">
@@ -429,7 +397,7 @@ function Keyboard({ ctx }: { ctx: Ctx }) {
                 <tr key={i}>
                   <td>{r.part}</td>
                   <td dangerouslySetInnerHTML={{ __html: named(r.sets) }} />
-                  <td className="cp-muted" dangerouslySetInnerHTML={{ __html: named(r.why) }} />
+                  <td className="u-muted" dangerouslySetInnerHTML={{ __html: named(r.why) }} />
                 </tr>
               ))}
             </tbody>
@@ -437,7 +405,6 @@ function Keyboard({ ctx }: { ctx: Ctx }) {
         </ScrollBox>
       ) : (
         <p
-          className="u-p"
           dangerouslySetInnerHTML={{
             __html: named(proseHtml(ctx, 'Accessibility')) || 'Not written yet.',
           }}
@@ -445,8 +412,8 @@ function Keyboard({ ctx }: { ctx: Ctx }) {
       )}
       {focus.length > 0 && (
         <>
-          <h3 className="cp-h3">Focus order</h3>
-          <ol className="cp-focus">
+          <h3>Focus order</h3>
+          <ol>
             {focus.map((f, i) => (
               <li key={i} dangerouslySetInnerHTML={{ __html: named(inline(f)) }} />
             ))}
@@ -457,23 +424,40 @@ function Keyboard({ ctx }: { ctx: Ctx }) {
   )
 }
 
+/** The parts to use instead, from the content file's table. */
+function Other({ section, fw }: { section: string; fw: string }) {
+  const link = (id: string) => (pageOf(id) ? hrefOf(fw, id) : null)
+  const lead = proseOf(section)
+  return (
+    <Section id="other" title="Or another part">
+      {lead && <p dangerouslySetInnerHTML={{ __html: named(inline(lead, link)) }} />}
+      <dl className="cp-other">
+        {(tableOf(section)?.rows ?? []).map(([part, when]) => (
+          <div key={part}>
+            <dt dangerouslySetInnerHTML={{ __html: named(inline(part, link)) }} />
+            <dd dangerouslySetInnerHTML={{ __html: named(inline(when, link)) }} />
+          </div>
+        ))}
+      </dl>
+    </Section>
+  )
+}
+
 /** The content file's migration notes: prose, a list and before and after code. */
 function ComingFrom({ section }: { section: string }) {
   return (
     <Section id="coming" title="Coming from @base-ui/react">
       {blocksOf(section).map((b, i) =>
         b.kind === 'code' ? (
-          <div key={i} className="u-box">
-            <Code code={b.code} lang={b.lang} />
-          </div>
+          <CodeBlock key={i} code={b.code} lang={b.lang} />
         ) : b.kind === 'ul' ? (
-          <ul key={i} className="cp-focus">
+          <ul key={i}>
             {b.items.map((t, j) => (
               <li key={j} dangerouslySetInnerHTML={{ __html: named(inline(t)) }} />
             ))}
           </ul>
         ) : (
-          <p key={i} className="u-p" dangerouslySetInnerHTML={{ __html: named(inline(b.text)) }} />
+          <p key={i} dangerouslySetInnerHTML={{ __html: named(inline(b.text)) }} />
         ),
       )}
     </Section>

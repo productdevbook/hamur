@@ -1,4 +1,4 @@
-import { SERVER_URL } from '../components/DocsLayout'
+import { SERVER_URL } from '../lib/urls'
 
 const SKILL =
   'https://raw.githubusercontent.com/productdevbook/hamur/main/plugins/hamur/skills/migrate/SKILL.md'

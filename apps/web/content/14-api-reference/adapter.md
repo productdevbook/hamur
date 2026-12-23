@@ -1723,7 +1723,7 @@ interface OptimisticSource {
 
 ### `runFunctionForm`, `linkActionRunner`
 
-`<Form action={fn}>` with JavaScript: `runFunctionForm(app, fn, input, formData, refresh, form?, options?)` calls the handler through its stub with `input` (the form's fields as `formToObject` makes them), one call after another per function and app, and refreshes the page as `useAction` does. The value lands in `state`, or the error in `error`, of the runners of the `useAction(fn)` called **below that form** (`form.owner`, which `useAction` finds through the form's context), else of the runners outside any form, linked with `linkActionRunner(app, fn.id, runner, instance?)` (the returned function unlinks). `options.instance` keys the post by (id, instance): its queue and its result stay with that instance, and only the runners linked with the same `instance` get it, through `form.owner.link(fn.id, runner, instance)` below a form. The runners are taken when the post starts: one that was unlinked, mounted later or `reset()` since does not get the result (`ActionRunner.epoch()` and `adopt(result, epoch)`), and a result with no runner goes nowhere but the form's own callbacks. `form.track` hears the post, which is how `useFormStatus` is pending for it. It resolves `true` after a success, `"invalid"` after a `fail()` or an error whose data holds `issues`, and `false` after any other end, a redirect included (the stub follows the redirect). `ActionRunner.adopt` leaves `pending` and the queue alone.
+`<Form action={fn}>` with JavaScript: `runFunctionForm(app, fn, input, formData, refresh, form?, options?)` calls the handler through its stub with `input` (the form's fields as `formToObject` makes them), one call after another per function and app, and refreshes the page as `useAction` does. The value lands in `state`, or the error in `error`, of the runners of the `useAction(fn)` called **below that form** (`form.owner`, which `useAction` finds through the form's context), else of the runners outside any form, linked with `linkActionRunner(app, fn.id, runner, instance?)` (the returned function unlinks). `options.instance` keys the post by (id, instance): its queue and its result stay with that instance, and only the runners linked with the same `instance` get it, through `form.owner.link(fn.id, runner, instance)` below a form. As the post's turn comes, their `failure` and `error` are cleared, as a `run` clears its own. The runners are taken when the post starts: one that was unlinked, mounted later or `reset()` since does not get the result (`ActionRunner.epoch()` and `adopt(result, epoch)`), and a result with no runner goes nowhere but the form's own callbacks. `form.track` hears the post, which is how `useFormStatus` is pending for it. It resolves `true` after a success, `"invalid"` after a `fail()` or an error whose data holds `issues`, and `false` after any other end, a redirect included (the stub follows the redirect). `ActionRunner.adopt` leaves `pending` and the queue alone, and `adopt({})` clears `failure` and `error` only.
 
 ```ts
 function runFunctionForm<I, O>(
@@ -1778,7 +1778,7 @@ function assertFormMethod(action: unknown, method: string | undefined): void
 
 ### `createActionRunner`, `ActionRunner`, `ActionRunnerConfig`, `ActionOptions`, `ActionSnapshot`, `Handler`
 
-What `useAction` is made of: `createActionRunner(fn, { options, refresh })` runs the handler `fn` one call after another and keeps `{ state, pending, error, failure }`. With `app`, each call is listed in `pendingRuns(app)` under `instance`, and `post` is `run` with the entry to list. A `fail()` lands in `failure`, with no `onSuccess` and no refresh, and the next run clears it. `options()` returns the `ActionOptions` (`initial`, `onSuccess`, `onError`, `refresh`) and is read on every call, so an adapter hands in new callbacks without a new runner; `refresh()` is `router.refresh()` and runs after each success unless `refresh` is `false`. `run(input)` queues a call and returns its value, `get()` returns the same `ActionSnapshot` until something changed, `subscribe(listener)` hears each change, and `reset()` aborts the running call, drops the waiting ones and returns to `initial`: none of them commits. `pending` is true from `run` until the call and its refresh ended and the calls behind it did. A redirect rejects `run` and is no error. `Handler<I, O>` is the type of a function and of its client stub (`hamur/server` exports it for server code).
+What `useAction` is made of: `createActionRunner(fn, { options, refresh })` runs the handler `fn` one call after another and keeps `{ state, pending, error, failure }`. With `app`, each call is listed in `pendingRuns(app)` under `instance`, and `post` is `run` with the entry to list and a `started` callback for the moment its turn comes. A `fail()` lands in `failure`, with no `onSuccess` and no refresh, and the next run clears it. `options()` returns the `ActionOptions` (`initial`, `onSuccess`, `onError`, `refresh`) and is read on every call, so an adapter hands in new callbacks without a new runner; `refresh()` is `router.refresh()` and runs after each success unless `refresh` is `false`. `run(input)` queues a call and returns its value, `get()` returns the same `ActionSnapshot` until something changed, `subscribe(listener)` hears each change, and `reset()` aborts the running call, drops the waiting ones and returns to `initial`: none of them commits. `pending` is true from `run` until the call and its refresh ended and the calls behind it did. A redirect rejects `run` and is no error. `Handler<I, O>` is the type of a function and of its client stub (`hamur/server` exports it for server code).
 
 ```ts
 function createActionRunner<I, O>(
@@ -1793,7 +1793,7 @@ function createActionRunner<I, O>(
 ): ActionRunner<I, O>
 interface ActionRunner<I, O> {
   run(input: I): Promise<O>
-  post(input: I, run: PendingRun): Promise<O>
+  post(input: I, run: PendingRun, started?: () => void): Promise<O>
   get(): ActionSnapshot<O>
   subscribe(listener: () => void): () => void
   reset(): void
@@ -1815,11 +1815,11 @@ interface ActionOptions<O> {
 
 ### `FailureOf`, `ActionValue`
 
-The type of `failure` in an `ActionSnapshot<O>`: the `ActionFailure<D>` members of the handler's value `O`, so `failure.data` is what the handler gave `fail()`. It is `ActionFailure`, whose `data` is `unknown`, when `O` has none. `ActionValue<O>` is `O` without its `ActionFailure` members: the type of `state` and of the `initial` and `onSuccess` of `ActionOptions`, since a `fail()` lands in `failure` and never in `state`.
+The type of `failure` in an `ActionSnapshot<O>`: the `ActionFailure<D>` members of the handler's value `O`, so `failure.data` is what the handler gave `fail()`. It is `ActionFailure`, whose `data` is `unknown`, when `O` has none. `ActionValue<O>` is `O` without its `ActionFailure` members and without a `redirect()`: the type of `state` and of the `initial` and `onSuccess` of `ActionOptions`, since a `fail()` lands in `failure`, and a redirect is followed and rejects the call.
 
 ```ts
 type FailureOf<O> = [Extract<O, ActionFailure<any>>] extends [never] ? ActionFailure : Extract<O, ActionFailure<any>>
-type ActionValue<O> = Exclude<O, ActionFailure<any>>
+type ActionValue<O> = WithoutRedirect<Exclude<O, ActionFailure<any>>> // WithoutRedirect<O>: O without its redirect()
 ```
 
 ### `createFormStatus`, `FormStatus`, `FormStatusStore`, `IDLE_FORM_STATUS`

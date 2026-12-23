@@ -7,6 +7,7 @@ import { defineHandler } from 'hamur/server'
 import { BLOG_LEAD } from '../app/lib/blog'
 import { loadPosts } from '../app/lib/blog-posts.server'
 import { HANDBOOK } from '../app/lib/handbook'
+import { INTEGRATION_PAGES } from '../app/lib/integration-pages'
 import { NAME } from '../app/lib/live'
 import { groups } from '../app/lib/pages'
 
@@ -27,7 +28,12 @@ export const llms = defineHandler({
       '',
       '## Guides',
       '',
+      `- [Docs home](${ORIGIN}/docs): the install command of each framework, and where to go from there`,
       ...HANDBOOK.map((page) => `- [${page.label}](${ORIGIN}/handbook/${page.slug}): ${page.text}`),
+      '',
+      '## Integrations',
+      '',
+      ...INTEGRATION_PAGES.map((page) => `- [${page.label}](${ORIGIN}${page.path}): ${page.text}`),
       '',
       ...groups.flatMap((group) => [
         `## ${group.name}`,
@@ -54,7 +60,6 @@ export const llms = defineHandler({
       `- [Privacy and terms](${ORIGIN}/privacy)`,
       `- [Brand](${ORIGIN}/brand): the logo, colors, type and images`,
       `- [MCP server](${ORIGIN}/mcp): the components' docs for coding agents, at ${ORIGIN}/api/mcp`,
-      `- [Nuxt](${ORIGIN}/nuxt): the Nuxt module, @hamur/ui-nuxt, which auto-imports the Vue components`,
       '',
     ].join('\n')
     return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })

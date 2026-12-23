@@ -1,3 +1,4 @@
+import { fetchStorage } from "../fetch.ts"
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2172, HAMUR_E2180, HAMUR_E2181, HAMUR_E2182 } from "../../../shared/diagnostics/texts/server.ts"
 import { azureAuthorization } from "../azure-shared-key.ts"
@@ -93,7 +94,7 @@ export function azureBlobDriver(options: AzureBlobDriverOptions): StorageDriver 
       if (init.body) signed.set("content-length", String(init.body.length))
       headers.set("authorization", await azureAuthorization({ method, url, headers: signed, accountName }, accountKey))
     }
-    return fetch(url, { method, headers, ...(init.body ? { body: init.body } : {}) })
+    return fetchStorage(url, { method, headers, ...(init.body ? { body: init.body } : {}) })
   }
 
   async function failure(

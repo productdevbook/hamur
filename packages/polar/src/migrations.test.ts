@@ -17,7 +17,18 @@ const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
 const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   polar_customers: {
-    columns: ["server", "id", "polar_id", "state", "as_of", "check_at", "delete_at", "deleted_at"],
+    columns: [
+      "server",
+      "id",
+      "polar_id",
+      "state",
+      "as_of",
+      "check_at",
+      "delete_at",
+      "deleted_at",
+      "version",
+      "waiting",
+    ],
     primaryKey: ["server", "id"],
   },
   polar_products: {
@@ -47,17 +58,20 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "back_path",
       "expires_at",
       "paid_at",
+      "order_id",
+      "check_at",
     ],
     primaryKey: ["server", "customer_id", "product"],
   },
   polar_events: {
-    columns: ["server", "id", "name", "payload", "claimed_until", "emitted_at"],
+    columns: ["server", "id", "name", "payload", "due_at", "emitted_at"],
     primaryKey: ["server", "id"],
   },
   polar_usage: {
     columns: ["server", "id", "customer_id", "meter", "amount", "used_at", "claimed_until", "error"],
     primaryKey: ["server", "id"],
   },
+  polar_sync: { columns: ["server", "name", "due_at", "since", "seen_to"], primaryKey: ["server", "name"] },
 }
 
 async function migrationsOf(dialect: Dialect): Promise<Migration[]> {
@@ -118,7 +132,7 @@ function suite(
 
     afterAll(() => db.close())
 
-    test("the file makes the five tables beside the app's own 0001_init.sql", async () => {
+    test("the file makes the six tables beside the app's own 0001_init.sql", async () => {
       expect(await columnsOf(db, "todos")).toEqual(["id"])
       for (const [table, shape] of Object.entries(TABLES)) {
         expect(await columnsOf(db, table), `${table} columns`).toEqual(shape.columns)
@@ -178,6 +192,6 @@ test("each dialect has the one file, and every key starts with server", async ()
     expect(await readdir(join(MIGRATIONS_DIR, dialect))).toEqual([FILE])
     const sql = await readFile(join(MIGRATIONS_DIR, dialect, FILE), "utf8")
     expect([...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1])).toEqual(Object.keys(TABLES))
-    expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(5)
+    expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(6)
   }
 })

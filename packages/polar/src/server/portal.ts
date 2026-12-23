@@ -64,6 +64,8 @@ export function createPortal(shop: Shop) {
       if (running.length > 1) return fail(409, { reason: "several" })
       const subscription = running[0]
       if (!subscription) return fail(409, { reason: open.length ? "unpaid" : "none" })
+      // Polar takes the present plan without a word, and the subscription still ends.
+      if (subscription.cancelled) return fail(409, { reason: "cancelled" })
       const body = await changeTo(name, subscription)
       if (body === "busy") return fail(409, { reason: "busy" })
       if (body) {
