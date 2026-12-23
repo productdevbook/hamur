@@ -18,7 +18,9 @@ This makes a React app in the folder `my-app` and installs its packages:
 
 @include samples/dev.sh
 
-Open `http://localhost:3000`. You see a page with the title "my-app" and a button that counts your clicks.
+Open `http://localhost:3000`. The React starter shows the heading "my-app" and a button that counts your clicks. The plain HTML starter has no counter.
+
+In the guides, run `hamur` commands from the app folder with `bunx`, for example `bunx hamur typegen`. The scripts in `package.json` already find the local command.
 
 ## Change the first page
 
