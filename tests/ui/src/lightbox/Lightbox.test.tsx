@@ -157,6 +157,33 @@ describe('Lightbox', () => {
       })
     })
 
+    it('asks again for an item a controlled value did not take', async () => {
+      const onValueChange = vi.fn()
+      const asked = () =>
+        onValueChange.mock.calls
+          .filter(([, details]) => details.reason === 'autoplay')
+          .map(([value]) => value)
+      function Held() {
+        const [value, setValue] = React.useState(0)
+        const rootProps = {
+          value,
+          defaultPlaying: true,
+          autoplayInterval: 40,
+          loop: true,
+          onValueChange: (next: number, details: any) => {
+            onValueChange(next, details)
+            if (asked().length > 1) setValue(next)
+          },
+        }
+        return <Gallery rootProps={rootProps} />
+      }
+      const { user } = await render(<Held />)
+      await user.click(byId('trigger-0'))
+      await waitFor(() => {
+        expect(asked().slice(0, 3)).toEqual([1, 1, 2])
+      })
+    })
+
     it('plays when it is open from the start', async () => {
       const onValueChange = vi.fn()
       const rootProps = { defaultPlaying: true, autoplayInterval: 40, loop: true, onValueChange }

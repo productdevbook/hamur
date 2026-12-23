@@ -11,6 +11,16 @@ export function disabledDuringHoverDelayTests(
   name: string,
   parts: Record<string, any>,
   triggerProps: Record<string, unknown> = {},
+  instance = (trigger: Record<string, unknown>, _delay: number) => (
+    <parts.Root>
+      <parts.Trigger {...trigger}>Trigger</parts.Trigger>
+      <parts.Portal>
+        <parts.Positioner>
+          <parts.Popup data-testid="popup">Content</parts.Popup>
+        </parts.Positioner>
+      </parts.Portal>
+    </parts.Root>
+  ),
 ) {
   describe(`<${name}.Trigger /> hover delay`, () => {
     const { render } = createRenderer()
@@ -24,21 +34,7 @@ export function disabledDuringHoverDelayTests(
           <button type="button" data-testid="disable" onClick={() => setDisabled(true)}>
             Disable
           </button>
-          <parts.Root>
-            <parts.Trigger
-              data-testid="trigger"
-              delay={DELAY}
-              disabled={disabled}
-              {...triggerProps}
-            >
-              Trigger
-            </parts.Trigger>
-            <parts.Portal>
-              <parts.Positioner>
-                <parts.Popup data-testid="popup">Content</parts.Popup>
-              </parts.Positioner>
-            </parts.Portal>
-          </parts.Root>
+          {instance({ 'data-testid': 'trigger', delay: DELAY, disabled, ...triggerProps }, DELAY)}
         </div>
       )
     }
