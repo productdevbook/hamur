@@ -2165,6 +2165,45 @@ const unsorted: ComponentInfo[] = [
     keys: [['—', 'Nothing to press']],
   },
   {
+    id: 'swipe-actions',
+    label: 'Swipe Actions',
+    group: 'Disclosure',
+    blurb: 'A list row that moves sideways to uncover its buttons.',
+    more: 'Delete also runs on a full swipe; More opens the row without one.',
+    parts: ['Root', 'Content', 'Actions', 'Action', 'Trigger'],
+    keys: [
+      ['Tab', 'Reaches More and every action; a focused action opens its side'],
+      ['Enter Space', 'Opens or closes the row from More, or runs the action'],
+      ['Esc', 'Closes the open row'],
+    ],
+  },
+  {
+    id: 'swipe-actions-grid-list',
+    label: 'Swipe Actions Grid List',
+    group: 'Disclosure',
+    blurb: 'Swipeable rows inside a Grid List.',
+    more: 'The list keeps its arrow keys, and a swipe does not run the row’s action.',
+    parts: ['Root', 'Content', 'Actions', 'Action', 'Trigger'],
+    keys: [
+      ['Tab', 'Reaches More and every action; a focused action opens its side'],
+      ['Enter Space', 'Opens or closes the row from More, or runs the action'],
+      ['Esc', 'Closes the open row'],
+    ],
+  },
+  {
+    id: 'swipe-actions-controlled',
+    label: 'Swipe Actions Controlled',
+    group: 'Disclosure',
+    blurb: 'A row whose open side the app holds.',
+    more: 'openSide holds the state; onOpenSideChange reports each change and its reason.',
+    parts: ['Root', 'Content', 'Actions', 'Action', 'Trigger'],
+    keys: [
+      ['Tab', 'Reaches More and every action; a focused action opens its side'],
+      ['Enter Space', 'Opens or closes the row from More, or runs the action'],
+      ['Esc', 'Closes the open row'],
+    ],
+  },
+  {
     id: 'collapsible',
     label: 'Collapsible',
     group: 'Disclosure',
@@ -3063,6 +3102,48 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'zoomable-view',
+    label: 'Zoomable View',
+    group: 'Display',
+    blurb:
+      'A box in the page that zooms and pans a picture or a drawing.',
+    more: 'The page still scrolls over a fitted view, and every gesture has a key and a button.',
+    parts: ['Root', 'Viewport', 'Content', 'ZoomIn', 'ZoomOut', 'Reset', 'Pan', 'Value'],
+    keys: [
+      ['+ - 0', 'Zooms in, out, or back to fit'],
+      ['← → ↑ ↓', 'Moves the content while zoomed'],
+      ['Esc', 'Fits a zoomed content'],
+    ],
+  },
+  {
+    id: 'zoomable-view-controlled',
+    label: 'Zoomable View Controlled',
+    group: 'Display',
+    blurb:
+      'A view whose zoom the page holds.',
+    more: 'zoom with its change event: buttons outside set a level and a readout shows it.',
+    parts: ['Root', 'Viewport', 'Content'],
+    keys: [
+      ['+ - 0', 'Zooms in, out, or back to fit'],
+      ['← → ↑ ↓', 'Moves the content while zoomed'],
+      ['Esc', 'Fits a zoomed content'],
+    ],
+  },
+  {
+    id: 'zoomable-view-diagram',
+    label: 'Zoomable View Diagram',
+    group: 'Display',
+    blurb:
+      'A drawing zoomed by the plain wheel.',
+    more: 'wheelZoom="always", with the Viewport named by a heading.',
+    parts: ['Root', 'Viewport', 'Content', 'ZoomIn', 'ZoomOut', 'Reset', 'Pan'],
+    keys: [
+      ['+ - 0', 'Zooms in, out, or back to fit'],
+      ['← → ↑ ↓', 'Moves the content while zoomed'],
+      ['Esc', 'Fits a zoomed content'],
+    ],
+  },
+  {
     id: 'lightbox',
     label: 'Lightbox',
     group: 'Display',
@@ -3664,6 +3745,36 @@ const unsorted: ComponentInfo[] = [
       ['↑ ↓', 'Moves between options'],
       ['Enter', 'Picks the highlighted option'],
     ],
+  },
+  {
+    id: 'animated-image',
+    label: 'Animated Image',
+    group: 'Display',
+    blurb: 'A GIF or animated WebP with a button that stops it.',
+    more: 'Stopped, it shows its first frame or a still of its own, and it starts stopped under reduced motion.',
+    parts: ['Root', 'PlayControl', 'Image', 'Still'],
+    keys: [
+      ['Tab', 'Moves to the play control'],
+      ['Enter Space', 'Stops or plays the image'],
+    ],
+  },
+  {
+    id: 'animated-image-still',
+    label: 'Animated Image Still',
+    group: 'Display',
+    blurb: 'A still of its own in place of the animation until it is asked to play.',
+    more: 'stillSrc keeps the animation from downloading and is right before any script runs.',
+    parts: ['Root', 'PlayControl', 'Image'],
+    keys: [['Enter Space', 'Stops or plays the image']],
+  },
+  {
+    id: 'animated-image-controlled',
+    label: 'Animated Image Controlled',
+    group: 'Display',
+    blurb: 'One button that stops every animation on the page.',
+    more: 'The app holds playing of each Root, and each keeps its own play control.',
+    parts: ['Root', 'PlayControl', 'Image', 'Still'],
+    keys: [['Enter Space', 'Stops or plays one image, or all of them']],
   },
   {
     id: 'link-card',
@@ -6834,6 +6945,33 @@ const unsorted: ComponentInfo[] = [
     keys: [['Tab', 'Moves on as through any content']],
   },
   {
+    id: 'list-detail',
+    label: 'List Detail',
+    group: 'Layout',
+    blurb: 'A list and the item picked from it, side by side or one at a time.',
+    more: 'Your CSS decides the layout; focus follows the pane that is shown and returns to the item.',
+    parts: ['Root', 'List', 'Item', 'Detail', 'Title', 'Back', 'Empty'],
+    keys: [['Enter Space', 'Opens an item, or goes back']],
+  },
+  {
+    id: 'list-detail-router',
+    label: 'List Detail Router',
+    group: 'Layout',
+    blurb: 'An address per item.',
+    more: 'Items and Back are links; a press adds an entry and a deep link is replaced on Back.',
+    parts: ['Root', 'List', 'Item', 'Detail', 'Title', 'Back', 'Empty'],
+    keys: [['Enter', 'Follows an item or Back']],
+  },
+  {
+    id: 'list-detail-splitter',
+    label: 'List Detail Splitter',
+    group: 'Layout',
+    blurb: 'A resize line between the panes.',
+    more: 'A Splitter keeps its sizes while a narrow box shows one pane.',
+    parts: ['Root', 'List', 'Item', 'Detail', 'Title', 'Back', 'Empty'],
+    keys: [['← →', 'Resizes the panes from the separator']],
+  },
+  {
     id: 'drill-down-menu',
     label: 'Drill Down Menu',
     group: 'Layout',
@@ -6901,16 +7039,16 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'swipe-actions',
+  'animated-image',
+  'list-detail',
+  'zoomable-view',
   'drill-down-menu',
   'duration-field',
   'table-of-contents',
   'truncated-text',
   'section-nav',
   'log',
-  'loading-overlay',
-  'header',
-  'color-mode',
-  'sticky',
 ])
 
 /** `0` -> `01` */

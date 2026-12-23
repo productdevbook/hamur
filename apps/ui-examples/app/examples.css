@@ -5,6 +5,7 @@
 @import './styles/AgentAvatar.css';
 @import './styles/AlertDialog.css';
 @import './styles/AngleSlider.css';
+@import './styles/AnimatedImage.css';
 @import './styles/Autocomplete.css';
 @import './styles/Avatar.css';
 @import './styles/BottomNavigation.css';
@@ -56,6 +57,7 @@
 @import './styles/Listbox.css';
 @import './styles/LiveAnnouncer.css';
 @import './styles/Log.css';
+@import './styles/ListDetail.css';
 @import './styles/LoadingOverlay.css';
 @import './styles/Marquee.css';
 @import './styles/MaskedInput.css';
@@ -106,6 +108,7 @@
 @import './styles/Spotlight.css';
 @import './styles/Stepper.css';
 @import './styles/Sticky.css';
+@import './styles/SwipeActions.css';
 @import './styles/Switch.css';
 @import './styles/TableOfContents.css';
 @import './styles/Tabs.css';
@@ -135,3 +138,4 @@
 @import './styles/YearPicker.css';
 @import './styles/YearRangeCalendar.css';
 @import './styles/YearRangePicker.css';
+@import './styles/ZoomableView.css';

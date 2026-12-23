@@ -1066,6 +1066,16 @@ over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`
 `<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
 also reachable through `#log="hamurLogRoot"`.
 
+### List Detail
+
+Not in upstream. `ListDetail` is the array of Root, List, Item, Detail, Title, Back and Empty, generated over
+dom's `listDetailPrimitive` (`bun scripts/ui/gen-parts.ts list-detail --framework angular`). Put the
+attributes on the elements of the anatomy: `<div hamurListDetailRoot>`, a `nav` or `div` with
+`hamurListDetailList`, `<button hamurListDetailItem value="a">` (or an `a` with `[nativeButton]="false"`), a
+`section` with `hamurListDetailDetail`, `<h2 hamurListDetailTitle>` and `<button hamurListDetailBack>`. The
+Root has `value` and `defaultValue` inputs and `valueChange` and `stackedChange` outputs. Keep the Empty
+element inside the Detail.
+
 ### Link Card
 
 Not in upstream. `LinkCardRoot` and `LinkCardLink` are generated over dom's `linkCardPrimitive` (`bun
@@ -3348,5 +3358,97 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Swipe Actions
+
+`SwipeActions` from `@hamur/ui-angular/swipe-actions` is the array of the five directives
+(`hamurSwipeActionsRoot`, `hamurSwipeActionsContent`, `hamurSwipeActionsActions`,
+`hamurSwipeActionsAction`, `hamurSwipeActionsTrigger`), with the outputs `openSideChange` and
+`openSideChangeComplete` and `actions.open(side)` on the exported Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+### Animated Image
+
+Not in upstream. `AnimatedImage` is the array of Root, PlayControl, Picture, Source, Image and
+Still, generated over dom's `animatedImagePrimitive`. A directive cannot wrap its element, so with
+`stillSrc` the template writes the `<picture>` and its `<source>`; the Source leaves the DOM once
+the image plays. Bind `src` (`[src]`): a static attribute makes the browser fetch the animation
+before the directive runs.
+
+```html
+<div hamurAnimatedImageRoot (playingChange)="onPlayingChange($event)">
+  <button hamurAnimatedImagePlayControl></button>
+  <picture hamurAnimatedImagePicture>
+    <source hamurAnimatedImageSource stillSrc="cat.png" />
+    <img hamurAnimatedImageImage alt="A cat" [src]="'cat.gif'" stillSrc="cat.png" />
+  </picture>
+</div>
+```
+
+Without `stillSrc`, write the `<img hamurAnimatedImageImage>` and after it a
+`<canvas hamurAnimatedImageStill>`.
+
+## Zoomable View
+
+`ZoomableView` from `@hamur/ui-angular/zoomable-view` is the array of `ZoomableViewRoot`
+(`hamurZoomableViewRoot`), `ZoomableViewViewport`, `ZoomableViewContent`, `ZoomableViewZoomIn`,
+`ZoomableViewZoomOut`, `ZoomableViewReset`, `ZoomableViewPan` (with a `direction`) and
+`ZoomableViewValue`, with the outputs `zoomChange` and `panChange`. For a picture, write
+`<img hamurZoomableViewContent />`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

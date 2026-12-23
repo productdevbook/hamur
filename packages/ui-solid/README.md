@@ -386,6 +386,7 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 
 - Log (new, not in upstream): `createParts` over dom's `logPrimitive` (`src/log/`). The Viewport renders the prehydration script after itself with `renderBeforeHydration`, each Item has a key of its own, JumpToEnd without children renders `logJumpLabel`, and the Status takes no children, since the primitive writes them.
 - Link Card (new, not in upstream; spec: the primitive of `@hamur/ui-dom/link-card`): `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`). The deferral of a slot's held events knows `auxclick`, and runs a held press in the Root's own delegated handler (`replaces`), before the ancestors'.
+- List Detail (new, not in upstream; spec: the primitive of `@hamur/ui-dom/list-detail`): `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty) (`src/list-detail/`), with no renderer option.
 - Phone Input (new, not in upstream; spec: the decision of the phone input research note): `anchoredPopupParts` over dom's `phoneInputPrimitive`, with the Root's group element and the Field side (`insideControl('valueInput')`) rendered inside the popup root (`src/phone-input/`). The picker's parts are the Combobox's.
 - DataTable (new, not in upstream; spec `docs/design/log/data-table.md`; on the primitive since BN-522, `docs/design/log/as-built/522-solid.md`): the Root is `createParts(dataTablePrimitive, dataTableTags, dataTableRoot, direction)` and every other part is `usePart`. `dataTableRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from `rows`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the revision and the options. A section provides its section; a Row makes a key and provides a memo of its `DataTableRowPart` (value, `disabled`, `selectable`, index and a Virtualizer row's column range) to its cells, joins a Virtualizer row's element props (a live `merge` source, its measuring ref and style) with its own, and the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator. A RowCheckbox and the SelectAllCheckbox provide a `DataTableCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Ids of the Caption and the RowHeader are set on the server. `test/data-table-idioms.test.tsx` is the idiom audit.
 - Treegrid (new, not in upstream; spec `docs/design/log/treegrid-research.md`): the Root is `createParts(treegridPrimitive, treegridTags, treegridRoot, direction)` and every other part is `usePart`, as DataTable's. `treegridRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from the visible rows `useTreegridRows` reads through `useDerived`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the expanded rows, the revision and the options. The Body calls a function child `(row, index)` once per visible row through a keyed `For` (the key is `itemToStringValue` of the item, else the value or index); the row it passes is a live view of the current `TreeRow`. A Row makes a key and provides a memo of its `TreegridRowPart` (the `row` prop, index and a Virtualizer row's column range) to its cells; the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator; a RowCheckbox and the SelectAllCheckbox provide a `TreegridCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Its tests are the neutral suite in `tests/ui/src/treegrid/`.
@@ -575,5 +576,79 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-solid/swipe-actions'`. `openSide`, `onOpenSideChange` and
+`actionsRef` (`{ current }`) are on the Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `createParts` over dom's `animatedImagePrimitive`
+(`src/animated-image/`). The Image renders a `<picture>` with the `<source>` around the `<img>` when
+it has a `stillSrc`, and reads the element's `srcset` as the slot's `srcSet`. The PlayControl is
+`withChildrenText`, so one with a visible text gets no generated `aria-label`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-solid/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. For a picture,
+give the Content an `img` through `render`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

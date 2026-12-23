@@ -892,6 +892,28 @@ writes the offsets as CSS variables (`--lightbox-pan-x`, `--lightbox-pan-y`, `--
 `getLightboxValueText` the Value's text, and `LightboxHandle` (Dialog's handle, the payload being
 the index) `createLightboxHandle`. `test/primitive/lightbox.test.ts` covers it.
 
+## Zoomable View
+
+`zoomable-view` exports `zoomableViewPrimitive` (Root, Viewport, Content, ZoomIn, ZoomOut, Reset,
+Pan with its `direction`, Value, and the `instructions` and `status` slots a renderer writes as the
+Root's last children), `zoomableViewTags`, `zoomableViewDocs`, `zoomableViewTree`,
+`zoomableViewSamples`, and the texts of Value and the instructions (`getZoomableViewValueText`,
+`getZoomableViewInstructionsText`). The Viewport is a focusable `group`; it acts on keys only while
+it has focus itself, and Escape fits before it reaches a dialog around it. The Content gets
+`--zoomable-view-zoom`, `--zoomable-view-pan-x` and `--zoomable-view-pan-y`; the app's CSS writes
+the `transform`. A zoom by a key, a button, a double tap or an action is announced once it is
+applied. A new `src` or `srcset` fits the image again (`image-change`), and an image with `srcset`,
+`width` and `height` gets a `sizes` that follows the zoom until it is unmounted or changed.
+
+`pan-zoom` holds `PanZoomController`, the gestures it is built on: a drag, a pinch about its moving
+midpoint, a double tap or double click, the wheel and Safari's gesture events. Its owner holds the
+zoom: the controller asks for one (`onZoom`) and moves the pan in `sync()`, once the zoom is
+applied, so a canceled or a controlled change leaves no wrong pan. A turn of the wheel belongs to
+the box or to the page until it rests, and one over a scroller inside the content to that scroller.
+`readPanZoomFrame` reads the box from the layout, which a transform or its transition does not
+change. `test/primitive/zoomable-view.test.ts` covers both, and
+`test/zoomable-view-browser.test.ts` the touches, the wheel and the layout in a browser.
+
 ## Prompt Input
 
 `prompt-input` exports `promptInputPrimitive` (Root form, Submit, and the key description and
@@ -1168,8 +1190,75 @@ hydrating: the overlay is then rendered shown, with no enter and no minimum time
 (`VITEST_ENV=all-browsers`) cover it.
 
 `temporary-focus` exports `focusWithTabIndex`, which focuses an element that takes no focus through a
-`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link and Loading Overlay use
-it. `test/temporary-focus.test.ts` covers it.
+`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link, Loading Overlay and
+List Detail use it. `test/temporary-focus.test.ts` covers it.
+
+## List Detail
+
+`list-detail` exports `listDetailPrimitive` (Root, List, Item, Detail, Title, Back and Empty),
+`listDetailTags`, `listDetailDocs`, `listDetailSamples` and `listDetailTree`. The app's CSS decides the
+layout: it hides one pane by the Root's `data-view`. The runtime observes the sizes of the Root and of
+both panes, so it also sees a rule that changes with no change of size of the Root. A pane with no
+client rects is not shown, nor is one that plays its exit (a running transition of `display` to
+`none`), which is `inert` until it ends. It writes `data-stacked` and calls `onStackedChange` last.
+
+A change of the value is handled a microtask after the Root's commit, when what the app renders for
+the item is in the page too. A pane that was shown again gets its scroll back, a stacked detail starts
+at its top, in a page that scrolls too, and focus moves by core's choice: `initialFocus`, the Title or
+the Detail; `finalFocus`, the Item of the value, the last focused element of the List or the List. Focus
+is read when the value changes, before a renderer patches it, and what the app or an `autofocus` moved
+since then is kept. A press counts as focus where the browser gives the pressed button none, and a
+blur that leaves its element in reach ends it. While focus is outside the Root the page is not
+scrolled. A change in a hidden Root waits until its layout is known. A Title
+that comes later takes the focus from the Detail.
+
+An Item and a Back are native buttons, or links with `nativeButton: false`. A press on a link leaves
+the navigation to it, and one the browser opens elsewhere (a modifier key, a `target`, a `download`)
+changes nothing. `aria-labelledby` names the Detail after its Title only when its element can have a
+name. `test/primitive/list-detail.test.ts` and, in a browser, `test/list-detail-browser.test.ts`
+(`VITEST_ENV=all-browsers`, with a Splitter on the same elements too) cover it.
+
+## Swipe Actions
+
+`swipe-actions` exports `swipeActionsPrimitive` (Root, Content, Actions, Action, Trigger),
+`swipeActionsTags`, `swipeActionsDocs` and `swipeActionsTree`. A renderer passes each Actions, Action
+and Trigger a `key`. The Root gets `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`, written to its `style` with no render; the CSS moves the Content. A
+`pointerdown` on the Content only records; the pointer is captured once the drag leads sideways past the
+slop, and the click that ends the swipe is taken in the capture phase, never one with `detail` 0
+(a key, `click()`). A press on the Content of an open row closes it the same way. The row leaves alone
+a press on a field, in a `data-base-ui-swipe-ignore` subtree, in a horizontal scroller, over selected
+text and, for touch, within 15px of the screen's edge. A full swipe calls `click()` on its Action.
+
+The Actions are never `inert` or hidden: focus in one opens its side, and closing moves focus off a
+covered one to the Trigger, else a focusable row of the list, else the Root. While a popup opened from
+the row is open (`data-popup-open`, or `aria-haspopup` with `aria-expanded`), a press outside, focus
+outside and Escape are the popup's. Clip the Root with `overflow: clip`: `hidden` can be scrolled by
+focus. `test/primitive/swipe-actions.test.ts` covers it, and `test/swipe-actions-browser.test.ts` with
+real touches and presses in Chromium (`VITEST_ENV=chromium`).
+
+`swipe-selection` exports `shouldIgnoreSwipeForTextSelection` and `clearSelectionWithin`, the
+text-selection guard Drawer and Swipe Actions share. `test/swipe-selection.test.ts` covers it.
+
+## Animated Image
+
+`animated-image` exports `animatedImagePrimitive` (Root, PlayControl, Image, Still, and the
+`picture` and `source` slots), `animatedImageTags`, `animatedImageDocs`, `animatedImageTree` and
+`hasAnimatedImagePicture`. While `hasAnimatedImagePicture(props)` holds, a renderer wraps the Image's
+`img` in the `picture` slot with the `source` slot before it, both given the Image's `stillSrc`; the
+app's class, ref and `render` stay on the `img`. The Source shows the still under reduced motion before
+any script runs, on the server's markup too, and is gone once the image is played. A stopped Image
+loads `stillSrc`. Without it the first frame is drawn on the Still, a canvas that is rendered once the
+Image is bound and never on the server: a canvas always gets the first frame of an animated image,
+and one from another origin can be shown there but not read. It is drawn on the stop, in the pixels of
+the shown file, and dropped on play, so a playing image holds none. The `img` under it is transparent, so it
+keeps its name and its box, and playing goes on where the animation is; with `stillSrc` it starts from
+the beginning in Chromium, while Firefox and WebKit may go on with one they have already shown. A stopped `img` is transparent whenever it could
+show the animation: also until `stillSrc` has loaded, and when the first frame cannot be drawn. Each PlayControl has a
+`key`, so its own text names it. The loading status is read from the `img` when it binds and when its source attributes
+change, then from `load` and `error`. `test/primitive/animated-image.test.ts` and, in a browser,
+`test/animated-image-browser.test.ts` (`VITEST_ENV=all-browsers`) cover it; the files in
+`packages/ui-dom/test/fixtures/animated-image` are red for two seconds, then blue for a minute.
 
 ## Active section
 

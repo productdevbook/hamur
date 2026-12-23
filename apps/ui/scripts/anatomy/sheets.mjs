@@ -9386,6 +9386,65 @@ export function bottomNavigationCover() {
   ])
 }
 
+// ════ Swipe Actions ══════════════════════════════════════════════════════════════════════════
+// A row whose Content is pulled toward the start, with the two Actions of the end side beside it
+export function swipeActionsDrawing() {
+  const x0 = 100,
+    w = 300,
+    h = 60,
+    top = 120,
+    aw = 64,
+    cw = w - aw * 2
+  return frame({
+    name: 'Swipe Actions',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'clips the row'],
+      ['Content', 'slides · swipe'],
+      ['Trigger', 'aria-expanded'],
+      ['Actions', 'one box per side'],
+      ['Action', 'button'],
+    ],
+    body: [
+      rect(x0, top, w, h, 8, 'part'),
+      rect(x0 + 4, top + 4, cw - 8, h - 8, 4, 'part tintp'),
+      bar(x0 + 16, top + 22, 74, 5),
+      bar(x0 + 16, top + 36, 50, 4),
+      rect(x0 + cw - 44, top + 18, 30, 24, 4, 'ink'),
+      rect(x0 + cw, top + 4, aw * 2 - 4, h - 8, 4, 'thin dashed'),
+      rect(x0 + cw + 4, top + 8, aw - 8, h - 16, 3, 'ink'),
+      rect(x0 + cw + aw, top + 8, aw - 8, h - 16, 3, 'part fw'),
+      text(x0, top - 28, '--swipe-actions-offset', 'dim start'),
+      text(x0, top - 14, '[data-open] · [data-swiping] · [data-full-swipe]', 'dim start'),
+      dimH(x0 + cw, x0 + w, top + h + 24, top + h + 4, '128'),
+    ],
+    bals: [
+      [1, x0 + 20, top, 72],
+      [2, x0 + 60, top + h - 4, 232],
+      [3, x0 + cw - 29, top + 18, 96],
+      [4, x0 + w - 4, top + 4, 136],
+      [5, x0 + w - 16, top + h - 14, 196],
+    ],
+  })
+}
+
+export function swipeActionsCover() {
+  const x0 = 45,
+    w = 190,
+    h = 40,
+    top = 30,
+    cw = 110
+  return cover('Swipe Actions', [
+    rect(x0, top, w, h, 6, 'part'),
+    rect(x0 + 3, top + 3, cw - 6, h - 6, 4, 'part tintp'),
+    bar(x0 + 14, top + 13, 56, 4),
+    bar(x0 + 14, top + 24, 38, 3),
+    rect(x0 + cw + 3, top + 5, 34, h - 10, 3, 'ink'),
+    rect(x0 + cw + 42, top + 5, 34, h - 10, 3, 'part fw'),
+  ])
+}
+
 // ════ Sticky ═════════════════════════════════════════════════════════════════════════════════
 // A scroll frame with two layers of one part stacked at its top edge, the second set off by
 // --sticky-offset, and the content that scrolls under them
@@ -9763,6 +9822,191 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+// ════ Animated Image ═════════════════════════════════════════════════════════════════════════
+// Root a box: the img, the canvas of its first frame over it and the PlayControl on the corner
+export function animatedImageDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 120 * S,
+    x0 = 70,
+    x1 = x0 + w,
+    top = 80,
+    cx = x1 - 30,
+    cy = top + h - 30
+  return frame({
+    name: 'Animated Image',
+    total: 4,
+    scale: S,
+    parts: [
+      ['Root', 'div · data-playing'],
+      ['PlayControl', 'button · before'],
+      ['Image', 'img · your alt'],
+      ['Still', 'canvas · aria-hidden'],
+    ],
+    body: [
+      rect(x0, top, w, h, 8, 'part'),
+      rect(x0 + 8, top + 8, w - 16, h - 16, 4, 'thin dashed'),
+      circle(x0 + 90, top + 76, 26, 'part tintp'),
+      circle(x0 + 150, top + 58, 26, 'thin dashed'),
+      circle(cx, cy, 18, 'part fw'),
+      path(`M${f(cx - 6)} ${f(cy - 8)}V${f(cy + 8)}M${f(cx + 6)} ${f(cy - 8)}V${f(cy + 8)}`, 'ink'),
+      text(x0, top - 14, '[data-playing] · [data-reduced-motion]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + 12],
+      [2, cx + 18, cy],
+      [3, x0 + 116, top + 76],
+      [4, x0 + 176, top + 58],
+    ],
+  })
+}
+export function animatedImageCover() {
+  return cover('Animated Image', [
+    rect(70, 14, 140, 72, 8, 'part'),
+    circle(120, 54, 16, 'part tintp'),
+    circle(156, 44, 16, 'thin dashed'),
+    circle(192, 68, 11, 'part fw'),
+    path('M188 63V73M196 63V73', 'ink'),
+  ])
+}
+
+// ════ List Detail ════════════════════════════════════════════════════════════════════════════
+// Root the pair side by side: the List with its Items, the second one open, and the Detail with
+// Back, Title and Empty
+export function listDetailDrawing() {
+  const x0 = 84,
+    w = 336,
+    x1 = x0 + w,
+    top = 80,
+    h = 160,
+    split = x0 + 120,
+    iy = (k) => top + 14 + k * 36
+  return frame({
+    name: 'List Detail',
+    total: 7,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-view'],
+      ['List', 'div'],
+      ['Item', 'button · aria-current'],
+      ['Detail', 'div · aria-labelledby'],
+      ['Back', 'button · hidden when wide'],
+      ['Title', 'h2 · focus target'],
+      ['Empty', 'div · while null'],
+    ],
+    body: [
+      rect(x0, top, w, h, 6, 'part'),
+      rect(x0 + 8, top + 8, 104, h - 16, 4, 'thin dashed'),
+      ...[0, 1, 2].flatMap((k) => [
+        rect(x0 + 14, iy(k), 92, 28, 3, k === 1 ? 'part tintp' : 'ink'),
+        bar(x0 + 22, iy(k) + 8, 44, 4),
+        bar(x0 + 22, iy(k) + 17, 68, 3),
+      ]),
+      rect(split, top + 8, x1 - split - 8, h - 16, 4, 'thin dashed'),
+      rect(split + 12, top + 18, 44, 18, 3, 'thin dashed'),
+      bar(split + 12, top + 50, 110, 8),
+      bar(split + 12, top + 72, 168, 4),
+      bar(split + 12, top + 86, 140, 4),
+      rect(split + 12, top + 106, 180, 34, 3, 'thin dashed'),
+      text(x0, top - 14, '[data-view] · [data-stacked]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + 4],
+      [2, x0 + 108, top + h - 14],
+      [3, x0 + 106, iy(1) + 14],
+      [4, x1 - 8, top + h - 14],
+      [5, split + 56, top + 24],
+      [6, split + 122, top + 54],
+      [7, split + 192, top + 122],
+    ],
+  })
+}
+export function listDetailCover() {
+  return cover('List Detail', [
+    rect(50, 16, 180, 68, 6, 'part'),
+    bar(62, 28, 40, 4),
+    rect(58, 40, 52, 14, 3, 'part tintp'),
+    bar(62, 64, 36, 4),
+    path('M118 16V84', 'thin'),
+    bar(132, 32, 56, 6),
+    bar(132, 50, 84, 4),
+    bar(132, 62, 66, 4),
+  ])
+}
+
+// ════ Zoomable View ══════════════════════════════════════════════════════════════════════════
+// the Viewport clipping a zoomed Content, with the buttons and the Value in a row under it
+export function zoomableViewDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 120 * S,
+    x0 = 70,
+    x1 = x0 + w,
+    top = 40,
+    row = top + h + 30,
+    b = 30,
+    at = (i) => x0 + i * (b + 8)
+  return frame({
+    name: 'Zoomable View',
+    total: 8,
+    scale: S,
+    parts: [
+      ['Root', 'status · instructions'],
+      ['Viewport', 'role group · clips'],
+      ['Content', 'transform from vars'],
+      ['ZoomIn', 'button'],
+      ['ZoomOut', 'button'],
+      ['Reset', 'button'],
+      ['Pan', 'button · direction'],
+      ['Value', 'span · 200%'],
+    ],
+    body: [
+      rect(x0 - 8, top - 8, w + 16, h + 66, 6, 'thin dashed'),
+      rect(x0 - 2, top + 8, w + 30, h + 2, 4, 'thin dashed'),
+      rect(x0, top, w, h, 6, 'part'),
+      rect(x0 + 40, top + 24, 110, 66, 4, 'part tintp'),
+      circle(x0 + 196, top + 78, 26, 'part muted'),
+      rect(at(0), row - b / 2, b, b, 6, 'part'),
+      minus(at(0) + b / 2, row, 6, 'ink'),
+      text(at(1) + b / 2, row + 4, '200%', 'val', 12),
+      rect(at(2), row - b / 2, b, b, 6, 'part'),
+      plus(at(2) + b / 2, row, 6, 'ink'),
+      rect(at(3), row - b / 2, b, b, 6, 'part'),
+      text(at(3) + b / 2, row + 4, 'Fit', 'val', 11),
+      rect(at(4), row - b / 2, b, b, 6, 'part'),
+      text(at(4) + b / 2, row + 5, '→', 'val', 14),
+      text(x0, top - 14, '--zoomable-view-zoom · pan-x · pan-y', 'dim start'),
+    ],
+    bals: [
+      [1, x1 + 8, top - 8],
+      [2, x1, top + 40],
+      [3, x0 + 196, top + 78],
+      [4, at(2) + b - 4, row - b / 2 + 4, row - 64],
+      [5, at(0) + 4, row + b / 2 - 4, row + 44],
+      [6, at(3) + b - 4, row + b / 2 - 4, row + 22],
+      [7, at(4) + b, row],
+      [8, at(1) + b / 2, row - 10, row - 36],
+    ],
+  })
+}
+export function zoomableViewCover() {
+  const x0 = 70,
+    top = 12,
+    w = 140,
+    h = 76
+  return cover('Zoomable View', [
+    rect(x0, top, w, h, 6, 'part'),
+    rect(x0 + 24, top + 16, 56, 34, 4, 'part tintp'),
+    circle(x0 + 106, top + 50, 14, 'part muted'),
+    rect(x0 + w - 22, top + h - 40, 16, 16, 4, 'part'),
+    plus(x0 + w - 14, top + h - 32, 4, 'ink'),
+    rect(x0 + w - 22, top + h - 22, 16, 16, 4, 'part'),
+    minus(x0 + w - 14, top + h - 14, 4, 'ink'),
   ])
 }
 

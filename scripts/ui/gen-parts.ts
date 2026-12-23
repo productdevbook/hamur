@@ -494,6 +494,10 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'swipe-actions',
+  'animated-image',
+  'list-detail',
+  'zoomable-view',
 ] as const
 
 /**
@@ -677,6 +681,10 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'swipe-actions',
+  'animated-image',
+  'list-detail',
+  'zoomable-view',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -733,6 +741,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
  * binds: the HTML parser moves a custom element out of a `<table>`.
  */
 const WEB_NATIVE: Record<string, readonly string[]> = {
+  'animated-image': ['picture', 'source'],
   virtualizer: ['padding'],
   'data-table': [
     'caption',
@@ -977,7 +986,29 @@ const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
 const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', name })
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
+  'animated-image': {
+    typedRef: true,
+    hidden: ['picture', 'source', 'image'],
+    hooks: {
+      playControl: { from: '../animatedImageParts.svelte', name: 'useAnimatedImagePlayControl' },
+      source: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageSource' },
+      image: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageImage' },
+    },
+    exports: ["export { default as Image } from '../AnimatedImageImage.svelte'"],
+  },
   'visually-hidden': {},
+  'zoomable-view': {
+    typedRef: true,
+    skip: ['instructions', 'status'],
+    hooks: { viewport: { from: '../zoomableViewParts.svelte', name: 'useZoomableViewViewport' } },
+    content: {
+      root: { from: '../ZoomableViewRootContent.svelte', name: 'ZoomableViewRootContent' },
+      value: { from: '../ZoomableViewValueText.svelte', name: 'ZoomableViewValueText' },
+    },
+    exports: [
+      "export type { ZoomableViewRootProps, ZoomableViewRootState, ZoomableViewRootActions, ZoomableViewViewportProps, ZoomableViewViewportState, ZoomableViewContentProps, ZoomableViewContentState, ZoomableViewZoomInProps, ZoomableViewZoomInState, ZoomableViewZoomOutProps, ZoomableViewZoomOutState, ZoomableViewResetProps, ZoomableViewResetState, ZoomableViewPanProps, ZoomableViewPanState, ZoomableViewValueProps, ZoomableViewValueState, ZoomableViewDirection, ZoomableViewLabels, ZoomableViewOffset, ZoomableViewWheelZoom, ZoomableViewZoomChangeEventReason, ZoomableViewZoomChangeEventDetails, ZoomableViewPanChangeEventReason, ZoomableViewPanChangeEventDetails } from '../types'",
+    ],
+  },
   sticky: {
     typedRef: true,
     preface: { from: '../StickyStyle.svelte', name: 'StickyStyle' },
@@ -988,6 +1019,19 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'swipe-actions': {
+    supplied: ['key'],
+    hooks: {
+      actions: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+      action: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+      trigger: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+    },
+    exports: [
+      "export type { SwipeActionsRootProps, SwipeActionsRootState, SwipeActionsRootActions, SwipeActionsRootChangeEventReason, SwipeActionsRootChangeEventDetails } from '../types'",
+      "export type { SwipeActionsContentProps, SwipeActionsContentState, SwipeActionsActionsProps, SwipeActionsActionsState, SwipeActionsActionProps, SwipeActionsActionState, SwipeActionsTriggerProps, SwipeActionsTriggerState } from '../types'",
+    ],
+  },
+  'list-detail': { typedRef: true },
   'loading-overlay': {
     typedRef: true,
     skip: ['status'],
@@ -4570,6 +4614,39 @@ const ANGULAR_NAMES: Record<
       hooks: { from: '../stickyParts', name: 'injectSticky' },
       // `null` is reveal mode with no target yet; the generator's type drops it.
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
+    },
+  },
+  'animated-image': {
+    root: {
+      transforms: {
+        playing: {
+          from: '../animatedImageParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultPlaying: {
+          from: '../animatedImageParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    playControl: {
+      hooks: { from: '../animatedImageParts', name: 'injectAnimatedImagePlayControl' },
+    },
+    source: {
+      inputs: { stillSrc: { type: 'string | undefined', initial: 'undefined' } },
+    },
+    image: {
+      hooks: { from: '../animatedImageParts', name: 'injectAnimatedImageImage' },
+      inputs: {
+        srcSet: { type: 'string | undefined', initial: 'undefined', alias: 'srcset' },
+        sizes: { type: 'string | undefined', initial: 'undefined' },
+      },
     },
   },
   'loading-overlay': {
@@ -8168,6 +8245,53 @@ const ANGULAR_NAMES: Record<
       hooks: { from: '../infiniteScrollParts', name: 'injectInfiniteScrollEnd' },
       types: { side: "'start' | 'end'" },
     },
+  },
+  'swipe-actions': {
+    root: {
+      types: {
+        openSide: "import('@hamur/ui-core').SwipeActionsOpenSide",
+        defaultOpenSide: "import('@hamur/ui-core').SwipeActionsOpenSide",
+        onOpenSideChangeComplete: "import('@hamur/ui-core').SwipeActionsOpenSide",
+      },
+      injected: {
+        actions: { from: '../swipeActionsParts', name: 'injectSwipeActionsRootActions' },
+      },
+    },
+    actions: { hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' } },
+    action: {
+      hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
+      transforms: { closeOnClick: defaultTrueBoolean, nativeButton: defaultTrueBoolean },
+    },
+    trigger: {
+      hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+  },
+  'zoomable-view': {
+    root: {
+      hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewRoot' },
+      afterContent: { from: '../zoomableViewParts', name: 'appendZoomableViewRegions' },
+      transforms: { pinchZoom: defaultTrueBoolean, doubleTapZoom: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewViewport' } },
+    zoomIn: { transforms: { nativeButton: defaultTrueBoolean } },
+    zoomOut: { transforms: { nativeButton: defaultTrueBoolean } },
+    reset: { transforms: { nativeButton: defaultTrueBoolean } },
+    pan: {
+      transforms: { nativeButton: defaultTrueBoolean },
+      own: ['direction'],
+      inputs: {
+        direction: {
+          type: "'up' | 'down' | 'left' | 'right'",
+          initial: 'undefined',
+          required: true,
+          doc: 'The way the view moves over the content.',
+        },
+      },
+    },
+    value: { hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewValue' } },
+    instructions: { skip: true },
+    status: { skip: true },
   },
   log: {
     root: {

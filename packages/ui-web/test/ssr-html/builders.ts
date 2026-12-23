@@ -77,7 +77,11 @@ import { drillDownMenuBuilders } from './drill-down-menu'
 import { sectionNavBuilders } from './section-nav'
 import { logBuilders } from './log'
 import { linkCardBuilders } from './link-card'
+import { swipeActionsBuilders } from './swipe-actions'
+import { listDetailBuilders } from './list-detail'
 import { loadingOverlayBuilders } from './loading-overlay'
+import { animatedImageBuilders } from './animated-image'
+import { zoomableViewBuilders } from './zoomable-view'
 import { tableOfContentsBuilders } from './table-of-contents'
 import { phoneInputBuilders } from './phone-input'
 import { treegridBuilders } from './treegrid'
@@ -775,7 +779,11 @@ export const builders: Record<string, WebBuilder> = {
   ...drillDownMenuBuilders(),
   ...logBuilders(),
   ...linkCardBuilders(),
+  ...swipeActionsBuilders(),
+  ...listDetailBuilders(),
   ...loadingOverlayBuilders(),
+  ...animatedImageBuilders(),
+  ...zoomableViewBuilders(),
   ...tableOfContentsBuilders(),
   ...phoneInputBuilders(),
   ...treegridBuilders(),

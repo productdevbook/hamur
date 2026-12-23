@@ -30,6 +30,12 @@ export const components: Record<string, string[]> = {
     'AngleSliderThumb',
     'AngleSliderValue',
   ],
+  'animated-image': [
+    'AnimatedImageImage',
+    'AnimatedImagePlayControl',
+    'AnimatedImageRoot',
+    'AnimatedImageStill',
+  ],
   autocomplete: [
     'AutocompleteArrow',
     'AutocompleteBackdrop',
@@ -463,6 +469,15 @@ export const components: Record<string, string[]> = {
     'LightboxZoomOut',
   ],
   'link-card': ['LinkCardLink', 'LinkCardRoot'],
+  'list-detail': [
+    'ListDetailBack',
+    'ListDetailDetail',
+    'ListDetailEmpty',
+    'ListDetailItem',
+    'ListDetailList',
+    'ListDetailRoot',
+    'ListDetailTitle',
+  ],
   listbox: [
     'ListboxEmpty',
     'ListboxGroup',
@@ -919,6 +934,13 @@ export const components: Record<string, string[]> = {
     'StepperValue',
   ],
   sticky: ['Sticky'],
+  'swipe-actions': [
+    'SwipeActionsAction',
+    'SwipeActionsActions',
+    'SwipeActionsContent',
+    'SwipeActionsRoot',
+    'SwipeActionsTrigger',
+  ],
   switch: ['SwitchRoot', 'SwitchThumb'],
   'table-of-contents': [
     'TableOfContentsItem',
@@ -1195,6 +1217,16 @@ export const components: Record<string, string[]> = {
     'YearRangePickerSegment',
     'YearRangePickerSeparator',
     'YearRangePickerTrigger',
+  ],
+  'zoomable-view': [
+    'ZoomableViewContent',
+    'ZoomableViewPan',
+    'ZoomableViewReset',
+    'ZoomableViewRoot',
+    'ZoomableViewValue',
+    'ZoomableViewViewport',
+    'ZoomableViewZoomIn',
+    'ZoomableViewZoomOut',
   ],
 }
 

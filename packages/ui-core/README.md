@@ -992,6 +992,13 @@ texts and the props.
 keeps the scaled content over the box) and `getZoomedPan` (the pan that holds a point still while
 the scale changes). Image Cropper's view calls them; its API and tests are unchanged.
 
+For a content of any size in a box that clips it (`PanZoomFrame`: both sizes and the content's
+centre at zoom 1) it has `getFramePanRange`, `clampFramePan`, `getZoomedFramePan` and
+`getFramePanDirections` (the ways a view can still move). What Lightbox and Zoomable View decide
+alike is here too: `clampPanZoom`, `getPanZoomDoubleTapZoom`, `getPanZoomSizes` (the `sizes` that
+follow the zoom) and `getPanZoomKeyAction`, which Lightbox's functions call, and
+`getPanZoomWheelZoom` with `getPanZoomWheelDistance`. `test/pan-zoom.test.ts` covers them.
+
 ## Lightbox
 
 `lightbox.ts` holds the decisions of Lightbox, a component upstream does not have: the item and
@@ -1004,6 +1011,16 @@ the zoom (`clampLightboxZoom`, `getLightboxDoubleTapZoom`, `getLightboxSizes`, `
 for the opening transition from the Trigger's thumbnail), `getLightboxKeyAction` (arrows, Home, End,
 `+`, `-`, `0` and the pan steps while zoomed) and the swipe (`getLightboxSwipeRelease`,
 `shouldLightboxSwipeClose`, `getLightboxDismissProgress`). `test/lightbox.test.ts` covers them.
+
+## Zoomable View
+
+`zoomable-view.ts` holds the decisions of Zoomable View, a component upstream does not have:
+`ZOOMABLE_VIEW_DEFAULTS`, the reasons of a zoom and of a pan, the zoom one step away
+(`getZoomableViewStepZoom`), the Viewport's `touch-action` (`getZoomableViewTouchAction`: one
+finger is the page's while fitted, and a pinch the component does not take stays the browser's), the
+fraction a Pan button moves (`ZOOMABLE_VIEW_PAN_STEP`) and the texts (`getZoomableViewLabels`,
+`getZoomableViewPanLabel`, `getZoomableViewZoomText`). The maths and the keys are `pan-zoom.ts`'s.
+`test/zoomable-view.test.ts` covers them.
 
 ## Prompt Input
 
@@ -1173,6 +1190,43 @@ keeps the overlay and its clock, and while the overlay exits shows it at once; o
 is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingOverlayBlocked`, the
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
+
+## Swipe Actions
+
+`swipe-actions.ts` holds the decisions of Swipe Actions, a component upstream does not have: the
+defaults, the logical sides as physical offsets (`getSwipeActionsSign`, `getSwipeActionsRest`), what a
+drag shows (`getSwipeActionsDrag`: it follows the pointer up to the width of the side, or of the Root
+with a full swipe action, and resists past that, toward a side without Actions and past the closed
+position of an open row), where a release settles (`getSwipeActionsRelease`: a flick by its direction,
+else past half of the width; a full swipe action runs by distance only, from `fullSwipeThreshold` of the
+Root and at least 30px past the side, and not on a flick back), the edge margin left to the browser's
+back gesture and the development warnings. `test/swipe-actions.test.ts` covers them.
+
+`swipe.ts` has what every swipe shares: `SWIPE_AXIS_LOCK_SLOP` and `SWIPE_AXIS_LOCK_BIAS` with
+`getSwipeAxisLock` (the axis a drag belongs to), `SWIPE_FLICK_VELOCITY` and `SWIPE_FLICK_DISTANCE`.
+Drawer's and Lightbox's constants are aliases of them.
+
+## Animated Image
+
+`animated-image.ts` holds the decisions of Animated Image, an animated GIF, WebP, APNG or AVIF with a
+button that stops it: the change an event asks for (`getAnimatedImagePlaybackChange`: a press, the
+actions, reduced motion at the start and later; nothing starts it but the user or the app), the
+PlayControl's `aria-label` (`getAnimatedImagePlayControlLabel`), what the `img` loads
+(`getAnimatedImageSource`: `stillSrc` in place of the whole source set while stopped,
+`getAnimatedImageSrcSet` for the reduced-motion `source`), when the canvas shows and the `img` is
+transparent (`isAnimatedImageStillVisible`, `isAnimatedImageHidden`: stopped, it never shows the
+animation), the canvas size (`getAnimatedImageStillSize`, with `getAnimatedImageDensity` for a `srcset`) and the
+development warnings. `test/animated-image.test.ts` covers them.
+
+## List Detail
+
+`list-detail.ts` holds the decisions of List Detail, a list and the item picked from it, side by side
+or one at a time: the pane a value shows (`getListDetailView`), the direction of the last change
+(`getListDetailActivationDirection`: `forward` into an item, `backward` to the list), whether the panes
+are stacked from what is painted (`getListDetailStacked`: one of the two, and `null`, no answer, for a
+hidden Root), the pane focus moves to (`getListDetailFocusMove`: stacked, the one that is shown; side
+by side, only when a change took the focused element away) and the warning about a missing pane.
+`test/list-detail.test.ts` covers them.
 
 ## Active section
 

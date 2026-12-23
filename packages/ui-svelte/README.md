@@ -966,6 +966,9 @@ drill-down-menu-level --framework svelte`. A Level is given the Root's instance
 --framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
 `LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
 
+`list-detail` is not in upstream. Its parts are generated over dom's `listDetailPrimitive` (Root, List, Item, Detail,
+Title, Back, Empty): `bun scripts/ui/gen-parts.ts list-detail --framework svelte`, with no hooks. `value` is bindable.
+
 `link-card` is not in upstream. Its parts are generated over dom's `linkCardPrimitive` (Root, Link): `bun
 scripts/ui/gen-parts.ts link-card --framework svelte`. The Root adds delegated `onclick` and `onauxclick`
 (`src/link-card/linkCardParts.svelte.ts`), so a press is read after the handlers inside the card.
@@ -1412,5 +1415,79 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-svelte/swipe-actions'`. `bind:openSide` binds the open side.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. The parts are generated over dom's `animatedImagePrimitive`
+(`bun scripts/ui/gen-parts.ts animated-image --framework svelte`, `src/animated-image/parts/`), with
+the hooks in `animatedImageParts.svelte.ts`. `AnimatedImageImage.svelte` renders a `<picture>` with
+the `<source>` around the `<img>` when it has a `stillSrc`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-svelte/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. `bind:zoom`
+follows the zoom; for a picture, render the Content as an `img`. The parts are generated from the
+primitive (`bun scripts/ui/gen-parts.ts zoomable-view --framework svelte`).
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

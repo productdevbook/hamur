@@ -75,6 +75,11 @@ Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger an
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
 the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
 `src/bottom-navigation/BottomNavigation.test.tsx`.
+`swipe-actions` has its fixtures in `src/swipe-actions/fixtures.tsx` (a Row with Pin at the start, Archive and Delete
+at the end and a link, an input and the Trigger in its Content; a page with a button before and after; pointer
+helpers for a slow drag; in jsdom the widths are the fixtures') and its cases in
+`src/swipe-actions/SwipeActions.test.tsx`; real touch and mouse input is tested in `ui-dom`.
+
 `drill-down-menu` has its fixture in `src/drill-down-menu/fixtures.tsx` (a named Root with the root
 Level, `men` with `shoes` below it and `sale` beside it, the fixtures' own CSS that slides the Levels, and a
 stand-in for `offsetHeight` and `ResizeObserver` in jsdom) and its cases in
@@ -90,6 +95,11 @@ the browsers only.
 in the page or in a scroller, the fixtures' own CSS that pins them, a reveal bar, a back-to-top link,
 nested scrollers, a popup portaled out of a layer and a shadow host) and its cases in
 `src/sticky/Sticky.test.tsx`; what a position or a scroll decides runs in the browsers only.
+`animated-image` has its fixture in `src/animated-image/fixtures.tsx` (a Root with the PlayControl, the Image and the
+Still, a controlled variant, stand-ins for a loaded `img` and for the canvas, and the animated files of
+`packages/ui-dom/test/fixtures/animated-image/`) and its cases in `src/animated-image/AnimatedImage.test.tsx`; what
+is drawn on the canvas is read in the browsers only.
+
 `table-of-contents` has its fixture in `src/table-of-contents/fixtures.tsx` (the list above a 400 px scroll
 container of sections, one with three short sections at the end, a shadow host, and the sizes and
 places jsdom cannot lay out) and its cases in `src/table-of-contents/TableOfContents.test.tsx`; real
@@ -115,6 +125,12 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`list-detail` has its fixtures in `src/list-detail/fixtures.tsx` (a Root of a List of three Items and a
+Detail with Back, a Title, a field and Empty, in a box whose width a container query reads; rows of
+the app's own, a URL per item over the History API, and a Splitter between the panes) and its cases
+in `src/list-detail/ListDetail.test.tsx`; jsdom has no layout, so a stand-in paints the panes from
+`data-view`, and the tab order, the scroll and the Splitter sizes run in a browser only.
+
 `duration-field` has its fixtures in `src/duration-field/fixtures.tsx` (a named Root with its Input and
 Clear) and its cases in `src/duration-field/DurationField.test.tsx`; the segment keys it shares are in
 `DateField.test.tsx`.

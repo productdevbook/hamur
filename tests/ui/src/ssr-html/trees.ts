@@ -111,16 +111,20 @@ import { lightboxTree } from '../../../../packages/ui-dom/src/lightbox'
 import { calendarHeatmapTree } from '../../../../packages/ui-dom/src/calendar-heatmap'
 import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
+import { swipeActionsTree } from '../../../../packages/ui-dom/src/swipe-actions'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
 import { sectionNavTree } from '../../../../packages/ui-dom/src/section-nav'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
+import { zoomableViewTree } from '../../../../packages/ui-dom/src/zoomable-view'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { tableOfContentsTree } from '../../../../packages/ui-dom/src/table-of-contents'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { truncatedTextTree } from '../../../../packages/ui-dom/src/truncated-text'
 import { drillDownMenuTree } from '../../../../packages/ui-dom/src/drill-down-menu'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
+import { listDetailTree } from '../../../../packages/ui-dom/src/list-detail'
 import { logTree } from '../../../../packages/ui-dom/src/log'
+import { animatedImageTree } from '../../../../packages/ui-dom/src/animated-image'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
@@ -134,6 +138,7 @@ import { directionProviderTree } from '../../../../packages/ui-core/src/directio
 /** The ids whose server HTML tree is their primitive's `<camel id>Tree` (BN-626). */
 export const trees: Record<string, PartTree> = {
   'loading-overlay': loadingOverlayTree,
+  'zoomable-view': zoomableViewTree,
   accordion: accordionTree,
   'alert-dialog': alertDialogTree,
   'angle-slider': angleSliderTree,
@@ -236,13 +241,16 @@ export const trees: Record<string, PartTree> = {
   'prompt-input': promptInputTree,
   'image-compare': imageCompareTree,
   'bottom-navigation': bottomNavigationTree,
+  'swipe-actions': swipeActionsTree,
   'section-nav': sectionNavTree,
   sticky: stickyTree,
   'table-of-contents': tableOfContentsTree,
   header: headerTree,
   'drill-down-menu': drillDownMenuTree,
   'link-card': linkCardTree,
+  'animated-image': animatedImageTree,
   'phone-input': phoneInputTree,
+  'list-detail': listDetailTree,
   log: logTree,
   'truncated-text': truncatedTextTree,
   'time-picker': timePickerTree,

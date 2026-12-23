@@ -563,6 +563,22 @@
     "drill-down-menu": {
       "min": 54409,
       "gzip": 18071
+    },
+    "animated-image": {
+      "min": 49156,
+      "gzip": 16421
+    },
+    "list-detail": {
+      "min": 48108,
+      "gzip": 16149
+    },
+    "swipe-actions": {
+      "min": 60591,
+      "gzip": 19803
+    },
+    "zoomable-view": {
+      "min": 68247,
+      "gzip": 22027
     }
   },
   "vue": {
@@ -1125,6 +1141,22 @@
     "drill-down-menu": {
       "min": 56181,
       "gzip": 18714
+    },
+    "animated-image": {
+      "min": 146576,
+      "gzip": 43559
+    },
+    "list-detail": {
+      "min": 49822,
+      "gzip": 16765
+    },
+    "swipe-actions": {
+      "min": 61892,
+      "gzip": 20366
+    },
+    "zoomable-view": {
+      "min": 69641,
+      "gzip": 22646
     }
   },
   "svelte": {
@@ -1687,6 +1719,22 @@
     "drill-down-menu": {
       "min": 61867,
       "gzip": 19110
+    },
+    "animated-image": {
+      "min": 56015,
+      "gzip": 17619
+    },
+    "list-detail": {
+      "min": 54442,
+      "gzip": 17130
+    },
+    "swipe-actions": {
+      "min": 66407,
+      "gzip": 20657
+    },
+    "zoomable-view": {
+      "min": 75899,
+      "gzip": 23313
     }
   },
   "angular": {
@@ -2253,6 +2301,22 @@
     "drill-down-menu": {
       "min": 68532,
       "gzip": 20769
+    },
+    "animated-image": {
+      "min": 61694,
+      "gzip": 19287
+    },
+    "list-detail": {
+      "min": 60556,
+      "gzip": 18767
+    },
+    "swipe-actions": {
+      "min": 72777,
+      "gzip": 22466
+    },
+    "zoomable-view": {
+      "min": 87794,
+      "gzip": 26012
     }
   },
   "solid": {
@@ -2819,6 +2883,22 @@
     "drill-down-menu": {
       "min": 56834,
       "gzip": 18670
+    },
+    "animated-image": {
+      "min": 52668,
+      "gzip": 17438
+    },
+    "list-detail": {
+      "min": 50629,
+      "gzip": 16800
+    },
+    "swipe-actions": {
+      "min": 62966,
+      "gzip": 20419
+    },
+    "zoomable-view": {
+      "min": 70328,
+      "gzip": 22544
     }
   },
   "web": {
@@ -3369,6 +3449,22 @@
     "drill-down-menu": {
       "min": 63073,
       "gzip": 20203
+    },
+    "animated-image": {
+      "min": 57621,
+      "gzip": 18510
+    },
+    "list-detail": {
+      "min": 56282,
+      "gzip": 18126
+    },
+    "swipe-actions": {
+      "min": 68166,
+      "gzip": 21640
+    },
+    "zoomable-view": {
+      "min": 77734,
+      "gzip": 24430
     }
   }
 }

@@ -93,12 +93,16 @@ import { BottomNavigation } from '../../src/bottom-navigation'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { ZoomableView } from '../../src/zoomable-view'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
+import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
+import { ListDetail } from '../../src/list-detail'
 import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
+import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
 import { WeekPicker } from '../../src/week-picker'
@@ -2449,6 +2453,24 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'swipe-actions': root(
+    [SwipeActions],
+    `
+    <div hamurSwipeActionsRoot>
+      <div hamurSwipeActionsActions side="start">
+        <button hamurSwipeActionsAction>Pin</button>
+      </div>
+      <div hamurSwipeActionsContent>
+        Report.pdf
+        <button hamurSwipeActionsTrigger aria-label="More actions for Report.pdf">More</button>
+      </div>
+      <div hamurSwipeActionsActions side="end">
+        <button hamurSwipeActionsAction>Archive</button>
+        <button hamurSwipeActionsAction [fullSwipe]="true">Delete</button>
+      </div>
+    </div>
+    <p>after</p>`,
+  ),
   'link-card': root(
     [LinkCardRoot, LinkCardLink],
     `
@@ -2461,12 +2483,57 @@ export const compositions: Record<string, Type<unknown>> = {
     </ul>
     <p>after</p>`,
   ),
+  'list-detail': root(
+    [ListDetail],
+    `
+    <div hamurListDetailRoot defaultValue="a">
+      <div hamurListDetailList>
+        <button hamurListDetailItem value="a">First</button>
+        <button hamurListDetailItem value="b" [disabled]="true">Second</button>
+      </div>
+      <section hamurListDetailDetail aria-label="Message">
+        <button hamurListDetailBack>Back</button>
+        <h2 hamurListDetailTitle>Subject</h2>
+      </section>
+    </div>
+    <p>after</p>`,
+  ),
   'loading-overlay': root(
     [LoadingOverlay],
     `
     <div hamurLoadingOverlayRoot [loading]="true" [delay]="0">
       <div hamurLoadingOverlayContent>Saved addresses</div>
       <div hamurLoadingOverlayOverlay>Saving</div>
+    </div>
+    <p>after</p>`,
+  ),
+  'animated-image': root(
+    [AnimatedImage],
+    `
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <picture hamurAnimatedImagePicture>
+        <source hamurAnimatedImageSource stillSrc="/cat.png" />
+        <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" stillSrc="/cat.png" />
+      </picture>
+    </div>
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" />
+      <canvas hamurAnimatedImageStill></canvas>
+    </div>
+    <p>after</p>`,
+  ),
+  'zoomable-view': root(
+    [ZoomableView],
+    `
+    <div hamurZoomableViewRoot [defaultZoom]="2">
+      <div hamurZoomableViewViewport><div hamurZoomableViewContent>Map of the valley</div></div>
+      <button hamurZoomableViewZoomIn>+</button>
+      <button hamurZoomableViewZoomOut>-</button>
+      <button hamurZoomableViewReset>Fit</button>
+      <button hamurZoomableViewPan direction="up">Up</button>
+      <span hamurZoomableViewValue></span>
     </div>
     <p>after</p>`,
   ),
