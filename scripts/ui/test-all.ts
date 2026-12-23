@@ -186,7 +186,7 @@ const SUITES: {
         'menu,context-menu,menubar,navigation-menu,spotlight',
         'hotkeys,visually-hidden,skip-nav-link,sticky,header,loading-overlay,list-detail,presence,live-announcer,clipboard,focus-trap,composite,qr-code,agent-avatar',
         'progress-group,meter-group,breadcrumb,pagination,segment-group,stepper,timer,overflow-list',
-        'splitter,floating-panel,carousel,marquee,tour,media-player,camera-capture,sidebar,lightbox,calendar-heatmap',stories,
+        'splitter,floating-panel,carousel,marquee,tour,media-player,camera-capture,sidebar,lightbox,calendar-heatmap,stories',
         'password-input,search-field,masked-input,currency-input,phone-input,textarea-autosize,editable,prompt-input,payment-card',
         'rating,rating-display,angle-slider,image-compare,bottom-navigation,table-of-contents,zoomable-view,announcement-banner,link-card,section-nav,drill-down-menu,animated-image,color-mode,swipe-actions,color-swatch,color-swatch-picker,color-picker',
         'tag-group,tags-input,mention-input,signature-pad,file-upload,image-cropper',
