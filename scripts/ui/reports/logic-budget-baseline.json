@@ -6553,7 +6553,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 1177,
+        "lines": 1179,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6594,21 +6594,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3405,
+        "lines": 3406,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4845,
+        "lines": 4870,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4625,
+        "lines": 4626,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
@@ -6620,6 +6620,54 @@
         "setTimeout": 1,
         "requestAnimationFrame": 0,
         "eventKey": 1
+      }
+    }
+  },
+  "section-nav": {
+    "core": 103,
+    "dom": 521,
+    "packages": {
+      "react-next": {
+        "lines": 160,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "vue": {
+        "lines": 84,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "svelte": {
+        "lines": 159,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "angular": {
+        "lines": 144,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "solid": {
+        "lines": 184,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "web": {
+        "lines": 36,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
       }
     }
   }

@@ -561,6 +561,7 @@ describe("idle timeout", () => {
     const quiet: Request[] = []
     const context = {
       request: asked,
+      input: asked,
       native: asked,
       platform: { disableTimeout: (request: Request) => void quiet.push(request) },
     }

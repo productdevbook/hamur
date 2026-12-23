@@ -12,6 +12,7 @@ import {
   page,
   pop,
   prefetchSetup,
+  readPage,
   root,
   settle,
   testApp,
@@ -38,23 +39,24 @@ afterEach(() => {
 
 const at = (path: string) => `http://localhost${path}`
 
-for (const hasLoad of [false, true])
-  describe(`a route with fixedParams "document" ${hasLoad ? "with" : "without"} a load`, () => {
-    /** Opens a document at `path`; `ran` lists each chunk, middleware and load of the route that ran. */
+for (const reads of [false, true])
+  describe(`a route with fixedParams "document" ${reads ? "with" : "without"} reads`, () => {
+    /** Opens a document at `path`; `ran` lists each chunk, middleware and read of the route that ran. */
     const open = (path: string, options: Partial<NavigatorOptions> = {}) => {
       history.replaceState(null, "", path)
       const ran: string[] = []
       const shown: string[] = []
       const orders = page("clients-client-orders", "/clients/:client/orders")
       const client: LazyRoute = {
-        ...page("clients-client", "/clients/:client", hasLoad),
+        ...(reads
+          ? readPage("clients-client", "/clients/:client", () => (ran.push("read"), { ok: true }))
+          : page("clients-client", "/clients/:client")),
         fixedParams: "document",
         children: [orders],
         component: async () => {
           ran.push("chunk")
           return { default: "client", meta: { middleware: [() => void ran.push("middleware")] } }
         },
-        ...(hasLoad ? { sharedLoader: async () => ({ load: () => (ran.push("load"), { ok: true }) }) } : {}),
       }
       const old: LazyRoute = {
         ...page("old", "/old"),

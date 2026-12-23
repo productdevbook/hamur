@@ -88,7 +88,12 @@ test("llms.txt links every page of the build except /errors/<code>, each once", 
   expect(new Set(listed).size).toBe(listed.length)
   const entries = (await docsEntries(docsSite)).map((entry) => entry.path).filter((path) => !isErrorCode(path))
   expect([...listed].sort()).toEqual([...entries].sort())
-  expect(paths.filter((path) => !isErrorCode(path) && !entries.includes(path))).toEqual(["/", "/changelog", "/roadmap"])
+  expect(paths.filter((path) => !isErrorCode(path) && !entries.includes(path))).toEqual([
+    "/",
+    "/changelog",
+    "/docs",
+    "/roadmap",
+  ])
   expect(text).toMatch(/^## Guide$/m)
   expect(text).toMatch(/^- \[Getting started\]\(https:\/\/server\.hamur\.dev\/getting-started\): .+\.$/m)
 }, 600_000)
@@ -136,19 +141,31 @@ test("every page is an island page, so no document loads the app entry", async (
   }
 }, 600_000)
 
-test("each page names the page scripts of the markup it renders, and the search box is the one island of the site", async () => {
-  const layout = ["nav-dialog", "theme-toggle", "toc"]
-  for (const [path, names] of [
+test("each page names the page scripts of the markup it renders, and the search box is the one island of every page but the home page, which has its demos too", async () => {
+  const layout = ["copy", "menus", "theme-toggle"]
+  for (const [path, names, islands = ["Search"]] of [
+    ["/", ["home", ...layout], ["Demos", "Search"]],
+    ["/docs", ["docs-filter", ...layout]],
     ["/roadmap", layout],
-    ["/getting-started", ["copy-code", ...layout]],
-    ["/module-list", ["module-filter", ...layout]],
-  ] as const) {
+    ["/changelog", ["change-filter", "toc", ...layout]],
+    ["/getting-started", ["toc", ...layout]],
+    ["/routing", ["library-tabs", "toc", ...layout]],
+    ["/module-list", ["list-filter", "toc", ...layout]],
+    ["/api-reference/db", ["toc", "toc-filter", ...layout]],
+    ["/api-reference/error-codes", ["error-list", ...layout]],
+  ] as [string, string[], string[]?][]) {
     const html = await output(pageFile(path))
     const scripts = (html.match(/<script\b[^>]*\bdata-hamur-script\b[^>]*>/g) ?? []).map(
       (tag) => /\bsrc="\/_hamur\/([\w-]+)-[0-9a-f]{16}\.js"/.exec(tag)?.[1] ?? tag,
     )
     expect(`${path}: ${scripts.sort().join(" ")}`).toBe(`${path}: ${[...names].sort().join(" ")}`)
-    expect(`${path}: ${html.includes("#hamur-chunk/islands/Shell")}`).toBe(`${path}: false`)
+    const rendered = [...html.matchAll(/<hamur-island\b[^>]*\bcomponent="#hamur-chunk\/islands\/([^"]+)"/g)]
+    expect(
+      `${path}: ${rendered
+        .map((match) => match[1])
+        .sort()
+        .join(" ")}`,
+    ).toBe(`${path}: ${islands.join(" ")}`)
   }
 }, 600_000)
 
@@ -161,4 +178,12 @@ test("the JS a docs page loads has no layout, menu, CSS or search code and stays
         expect(`${path} ${url} holds "${held}": ${code.includes(held)}`).toBe(`${path} ${url} holds "${held}": false`)
     checkCeiling(path, graph, PAGE_JS_CEILING)
   }
+}, 600_000)
+
+test("a static host answers an unknown URL with the not-found page: the header, the search and links into the docs", async () => {
+  const html = await output("404.html")
+  expect(html).toContain("<h1")
+  expect(html).toContain("data-search-open")
+  expect(html).toMatch(/<a\b[^>]*\bhref="\/docs"/)
+  expect(html).toMatch(/<link\b[^>]*\brel="stylesheet"/)
 }, 600_000)

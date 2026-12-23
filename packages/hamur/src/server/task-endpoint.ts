@@ -1,3 +1,4 @@
+import { requestOf } from "../shared/request-input.ts"
 import { createError } from "../app/error.ts"
 import type { Logger } from "../log/index.ts"
 import { stringify } from "../shared/serialize.ts"
@@ -74,7 +75,7 @@ export function createTaskEndpoint(options: TaskEndpointOptions, log: () => Logg
 
   async function run(event: HamurEvent, name: string): Promise<Response> {
     const { disableTimeout, native } = eventInternals(event)
-    disableTimeout?.(native)
+    disableTimeout?.(requestOf(native))
     const result = await runTaskWith(name, await readPayload(event), { trigger: "http" })
     if (dev) {
       let text: string

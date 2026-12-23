@@ -14,6 +14,8 @@ import {
   bindNavigator,
   flaky,
   install,
+  loadPage,
+  page,
   quiet,
   routesAnswer,
   settle,
@@ -35,6 +37,7 @@ afterEach(() => {
 })
 
 const LAZY = { features: { navigate: undefined } }
+const LOADS = [page("index", "/"), page("plain", "/plain"), loadPage("slow", "/slow")]
 
 /** Counts the loads of the navigation chunk while `run` runs. */
 async function counted(run: (loads: () => number) => Promise<void>): Promise<void> {
@@ -55,19 +58,20 @@ test("a navigator that does not navigate, prefetch or refresh loads no navigatio
     expect(loads()).toBe(0)
   }))
 
-test("under draft mode the chunk loads with the page, whose load data leaves out what useAsyncData read", () =>
+test("under draft mode the chunk loads with the page, whose data is the values of its reads by route and name", () =>
   counted(async (loads) => {
     const key = Symbol.for("hamur.draftPage")
     const app = testApp()
     startPreviewMode(app, true)
-    const data = { index: { title: "Home" }, $async: { list: { data: { title: "Home" } } } }
-    const payload = { route: "index", data, state: {}, config: {}, serverRendered: true }
+    const data = { $async: { list: { data: { title: "Home" } } } }
+    const reads = { index: { post: { title: "Home" } } }
+    const payload = { route: "index", data, reads, state: {}, config: {}, serverRendered: true }
     try {
       actionSetup(async () => routesAnswer({}), { ...LAZY, app, payload })
       await settle()
       expect(loads()).toBe(1)
       const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
-      expect(shared.data()).toEqual({ index: { title: "Home" } })
+      expect(shared.data()).toEqual({ index: { post: { title: "Home" } } })
     } finally {
       delete (globalThis as Record<symbol, unknown>)[key]
     }
@@ -134,6 +138,7 @@ test("what runs the loads loads beside the navigation chunk, once, and fills the
     let imports = 0
     const importLoads = () => (imports++, loadersFeature.importLoads())
     const { updates, navigator } = setup(async () => routesAnswer({ slow: { n: 1 } }), {
+      routes: LOADS,
       features: { navigate: undefined, loads: undefined, loaders: { ...loadersFeature, importLoads } },
     })
     await settle()
@@ -149,6 +154,7 @@ test("a chunk of the loads that fails to load loads the target as a document", (
   quiet(async () => {
     const importLoads = flaky(await loadersFeature.importLoads(), 2)
     const { updates, navigator } = setup(async () => routesAnswer({ slow: {} }), {
+      routes: LOADS,
       features: { loads: undefined, loaders: { ...loadersFeature, importLoads } },
     })
     await navigator.navigate("/slow")

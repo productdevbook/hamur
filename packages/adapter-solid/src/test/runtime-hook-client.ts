@@ -25,7 +25,7 @@ const dispose = createRoot((dispose) => {
     createComponent(AppContext, {
       value: () => ({ app }) as unknown as AppState,
       get children() {
-        useRuntimeHook("page:data", (ctx) => void order.push("data " + JSON.stringify(ctx.data)))
+        useRuntimeHook("page:data", (ctx) => void order.push("data " + JSON.stringify(ctx.data.index?.post)))
         useRuntimeHook("page:finish", () => void order.push("finish"))
         onAppReady(() => void ready++)
         onAppReady(() => {
@@ -42,11 +42,11 @@ const readyBefore = ready
 await app.hooks.callHook("app:mounted", app)
 await app.hooks.callHook("app:mounted", app)
 await wait(30)
-await app.hooks.callHook("page:data", { route, data: { index: { n: 1 } } })
+await app.hooks.callHook("page:data", { route, data: { index: { post: { id: 1 } } } })
 await app.hooks.callHook("page:finish", route)
 const whileMounted = [...order]
 dispose()
 await wait(20)
-await app.hooks.callHook("page:data", { route, data: { index: { n: 2 } } })
+await app.hooks.callHook("page:data", { route, data: { index: { post: { id: 2 } } } })
 await app.hooks.callHook("page:finish", route)
 console.log(JSON.stringify({ readyBefore, ready, whileMounted, order, errors }))

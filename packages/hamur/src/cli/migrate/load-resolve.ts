@@ -27,6 +27,7 @@ export interface Resolver {
   /** The specifier names neither a package nor a file that was found. */
   missing(from: string, specifier: string): boolean
   places(from: string, pattern: string): string[]
+  matching(place: string): string[]
 }
 
 const isFile = (path: string): boolean => {
@@ -223,6 +224,21 @@ export function resolverOf(dir: string, srcDir: string, texts: ReadonlyMap<strin
             ? [importsMatch(pattern, folder)?.path ?? ""].filter(isAbsolute)
             : matched(configOf(folder), pattern)
       return found.map((path) => relative(dir, path).split(sep).join("/"))
+    },
+    matching(place) {
+      const parts = place.split("/")
+      const at = parts.findIndex((part) => /[*?[\]{}]/.test(part))
+      const folder = parts.slice(0, at === -1 ? -1 : at)
+      const glob = new Bun.Glob(parts.slice(folder.length).join("/"))
+      try {
+        return [...glob.scanSync({ cwd: join(dir, ...folder), onlyFiles: true })]
+          .map((name) => name.split(sep))
+          .filter((names) => !names.includes("node_modules"))
+          .map((names) => posix.join(...folder, ...names))
+          .sort()
+      } catch {
+        return []
+      }
     },
   }
 }

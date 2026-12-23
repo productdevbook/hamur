@@ -1,7 +1,7 @@
 import { siteEntries } from "./docs-loader.ts"
 import type { OlderMajor } from "../lib/majors.ts"
 
-const PAGES_OUTSIDE_COLLECTION = ["/", "/roadmap", "/changelog"]
+const PAGES_OUTSIDE_COLLECTION = ["/", "/docs", "/roadmap", "/changelog"]
 
 function whole(name: string, value: string | undefined): number | undefined {
   if (value === undefined || value === "") return undefined

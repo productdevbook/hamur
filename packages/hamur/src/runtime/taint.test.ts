@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type { AppContext } from "../app/app.ts"
-import type { LoaderContext } from "../app/loader.ts"
 import type { LogRecord } from "../log/index.ts"
 import type { HamurServer } from "../server/plugin.ts"
 import type { RequestStore } from "../server/context.ts"
@@ -15,22 +14,23 @@ import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import { rootPlugins } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 
 const asyncContext = () => new AsyncLocalStorage<RequestStore>()
 const page = (path = "/") => new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })
 const payloadOf = (html: string) =>
   parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as {
-    data: Record<string, any>
+    reads: Record<string, any>
     state: Record<string, unknown>
   }
 
-const loaderApp = (load: (ctx: LoaderContext) => unknown, dev: boolean) => {
+const readApp = (value: () => unknown, dev: boolean) => {
   const route: LazyRoute = {
     name: "index",
     path: "/",
     children: [],
     component: async () => ({ default: "index" }),
-    loader: async () => ({ load }),
+    ...readsOf({ value }),
   }
   return createAppHandler({
     routes: [route],
@@ -48,17 +48,17 @@ const signIn = () => {
   return { user }
 }
 
-test("a load returning a tainted token fails the render in dev with the message and the path", async () => {
-  const response = await loaderApp(signIn, true).fetch(page())
+test("a read returning a tainted token fails the render in dev with the message and the path", async () => {
+  const response = await readApp(signIn, true).fetch(page())
   const html = await response.text()
   expect(response.status).toBe(500)
-  expect(html).toContain("session token: payload.data.index.user.token must not reach the client")
+  expect(html).toContain("session token: payload.reads.index.value.user.token must not reach the client")
   expect(html).not.toContain('id="__hamur_payload">{"route"')
 })
 
 test("in production the answer is the masked 500 and the token is not in it", async () => {
   let token = ""
-  const response = await loaderApp(() => {
+  const response = await readApp(() => {
     const data = signIn()
     token = data.user.token
     return data
@@ -73,36 +73,38 @@ test("in production the answer is the masked 500 and the token is not in it", as
 test("an untainted string of other text passes, and a string tainted in one request is free in the next", async () => {
   const token = `tok-${crypto.randomUUID()}`
   let first = true
-  const handler = loaderApp(() => {
+  const handler = readApp(() => {
     if (first) taint(token, "session token")
     first = false
     return { user: { token: `other-${crypto.randomUUID()}` } }
   }, true)
   expect((await handler.fetch(page())).status).toBe(200)
-  const free = loaderApp(() => ({ user: { token } }), true)
+  const free = readApp(() => ({ user: { token } }), true)
   const html = await (await free.fetch(page())).text()
-  expect(payloadOf(html).data.index.user.token).toBe(token)
+  expect(payloadOf(html).reads.index.value.user.token).toBe(token)
 })
 
 test("an equal string made separately is refused; a substring is not", async () => {
-  const handler = loaderApp(() => {
+  const handler = readApp(() => {
     const token = ["abcd", "efgh", "ijkl"].join("-")
     taint(token, "api key")
     return { copy: "abcd-efgh-ijkl".slice(0), part: "abcd-efgh" }
   }, true)
   expect(await (await handler.fetch(page())).text()).toContain(
-    "api key: payload.data.index.copy must not reach the client",
+    "api key: payload.reads.index.value.copy must not reach the client",
   )
-  const partOnly = loaderApp(() => (taint("abcd-efgh-ijkl", "api key"), { part: "abcd-efgh" }), true)
+  const partOnly = readApp(() => (taint("abcd-efgh-ijkl", "api key"), { part: "abcd-efgh" }), true)
   expect((await partOnly.fetch(page())).status).toBe(200)
 })
 
 test("a tainted object is refused by identity wherever it sits, and an equal copy passes", async () => {
   const secret = { hash: "x" }
   taint(secret, "password hash")
-  const nested = await loaderApp(() => ({ rows: [{ secret }] }), true).fetch(page())
-  expect(await nested.text()).toContain("password hash: payload.data.index.rows[0].secret must not reach the client")
-  const copy = await loaderApp(() => ({ rows: [{ secret: { ...secret } }] }), true).fetch(page())
+  const nested = await readApp(() => ({ rows: [{ secret }] }), true).fetch(page())
+  expect(await nested.text()).toContain(
+    "password hash: payload.reads.index.value.rows[0].secret must not reach the client",
+  )
+  const copy = await readApp(() => ({ rows: [{ secret: { ...secret } }] }), true).fetch(page())
   expect(copy.status).toBe(200)
 })
 
@@ -164,9 +166,9 @@ test("a handler result over the wire answers the 500, in dev with the path, in p
 })
 
 test("a tainted string used as a key is refused, the path naming the object that holds it", async () => {
-  const handler = loaderApp(() => (taint("key-12345678", "api key"), { byKey: { "key-12345678": 1 } }), true)
+  const handler = readApp(() => (taint("key-12345678", "api key"), { byKey: { "key-12345678": 1 } }), true)
   expect(await (await handler.fetch(page())).text()).toContain(
-    "api key: payload.data.index.byKey must not reach the client",
+    "api key: payload.reads.index.value.byKey must not reach the client",
   )
 })
 
@@ -184,7 +186,7 @@ test("in production the log record keeps the message and the path the answer mas
     path: "/",
     children: [],
     component: async () => ({ default: "index" }),
-    loader: async () => ({ load: signIn }),
+    ...readsOf({ value: signIn }),
   }
   const handler = createAppHandler({
     routes: [route],
@@ -202,7 +204,7 @@ test("in production the log record keeps the message and the path the answer mas
     .filter((record) => record.level === "error")
     .map((record) => record.err as { message?: string; cause?: { message?: string } })
   expect(logged.map((err) => err.cause?.message)).toContain(
-    "session token: payload.data.index.user.token must not reach the client",
+    "session token: payload.reads.index.value.user.token must not reach the client",
   )
 })
 
@@ -376,13 +378,13 @@ test("a string under 8 characters is a TypeError", () => {
 test("a string server middleware tainted is refused in an swr page fill, and nothing is stored", async () => {
   mountStorage("cache", memoryDriver())
   const token = `tok-${crypto.randomUUID()}`
-  let loads = 0
+  let runs = 0
   const route: LazyRoute = {
     name: "index",
     path: "/",
     children: [],
     component: async () => ({ default: "index" }),
-    loader: async () => ({ load: () => (loads++, { token }) }),
+    ...readsOf({ value: () => (runs++, { token }) }),
   }
   const handler = createAppHandler({
     routes: [route],
@@ -401,6 +403,6 @@ test("a string server middleware tainted is refused in an swr page fill, and not
     expect(response.status).toBe(500)
     expect(await response.text()).not.toContain(token)
   }
-  expect(loads).toBe(2)
+  expect(runs).toBe(2)
   expect(await useStorage("cache").getKeys()).toEqual([])
 })

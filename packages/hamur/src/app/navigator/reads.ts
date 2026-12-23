@@ -12,6 +12,7 @@ import {
   createPageReads,
   isNamed,
   leavesPage,
+  passing,
   readRounds,
   type EarlyRuns,
   type LazyRead,
@@ -20,13 +21,14 @@ import {
 import { readPlace } from "../read-place.ts"
 import { renderTree, type LazyRoute, type PageModule, type SlotErrors, type TableMatch } from "../routes.ts"
 import type { PayloadSource } from "./payload.ts"
+import { pagePayload } from "./state.ts"
 import type { NavigatorOptions } from "./types.ts"
 import { startedReads } from "../start-reads.ts"
 import type { HookChain } from "./index.ts"
 import type { NavigatorHost } from "./host.ts"
 
 export { redirectHold, statusNote } from "../reads.ts"
-export { startEarly, startReads } from "../start-reads.ts"
+export { readUnread, startEarly, startReads } from "../start-reads.ts"
 
 /** What the reads of the navigator take of its closure. */
 export type NavigatorReadsContext = Pick<
@@ -145,6 +147,8 @@ export interface RefreshedReads {
   commit(shown: Payload, meta: ResolvedRoute["meta"]): void
   /** The failures that left a value on screen, and those a slot shows. */
   failed(): readonly unknown[]
+  /** The network failure or 5xx of a read of the layout this opens, which has no value on screen to keep. */
+  missed(): { error: unknown } | undefined
   /** The keys that have a value of this refresh on screen, once `commit` ran. */
   given(): readonly string[]
 }
@@ -477,14 +481,30 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
   const gaveStatus = (match: TableMatch): boolean => reads.gaveStatus(statusLevels(match))
 
   /** The status of the page `shown` once `group` shows on it; `loaded`: what the load files that ran answered. */
-  function statusWith(group: PageReads | undefined, match: TableMatch, shown: Payload, loaded?: DataResult): unknown {
+  function statusWith(
+    group: PageReads | undefined,
+    match: TableMatch,
+    shown: Payload,
+    loaded?: DataResult,
+    { opened, isGone = () => false }: { opened?: PageReads | undefined; isGone?(level: string): boolean } = {},
+  ): unknown {
     const before = loaded?.type === "data" ? loaded.status : gaveStatus(match) ? undefined : shown.status
-    return reads.statusWith(group, statusLevels(match), before)
+    const own = opened?.given().findLast(({ lazy, held }) => !lazy && held?.status !== undefined)?.held?.status
+    const of = statusLevels(match)
+    return reads.statusWith(group, (level) => of(level) && !isGone(level), own ?? before)
+  }
+
+  /** The layout of `route` when it has reads and the page on screen does not show them. */
+  function layoutToOpen(route: ResolvedRoute): string | undefined {
+    const layout = layoutOf(route)
+    if (layout === undefined || !runsInBrowser(layouts[layout]?.reads)) return undefined
+    return Object.hasOwn((state.shownPayload.reads ?? {}) as object, `layout:${layout}`) ? undefined : layout
   }
 
   /**
    * The reads on screen of what `functions` names or, with `given`, of its key, which then take its value; else every one whose page
-   * does not keep it: `ask` gives the answer of its `shouldRefresh`.
+   * does not keep it: `ask` gives the answer of its `shouldRefresh`. `route` is the page as it shows after the refresh: the reads of
+   * a layout it does not have are left out, and those of one that is not on screen yet are opened.
    */
   async function refresh({
     match,
@@ -492,10 +512,12 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     functions,
     input,
     given,
+    route,
     ask,
   }: {
     match: TableMatch
     url: URL
+    route?: ResolvedRoute | undefined
     functions?: readonly ReadFunction[] | undefined
     input?: unknown
     given?: GivenRead | undefined
@@ -508,8 +530,14 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     const pages = [...match.chain, ...slots.flatMap((slot) => slot.match.chain)]
     const modules = names || given ? [] : await loadModules(pages)
     const keeps = new Set(modules.flatMap((page, at) => (ask(page) === false ? [pages[at]!.name] : [])))
+    const around = route && layoutOf(route)
+    const isGone = (level: string) => !!route && level.startsWith("layout:") && level !== `layout:${around}`
     const runs = (level: string, keys: readonly string[]) =>
-      given ? keys[0] === given.key : names ? keys.some((key) => isNamed(names, key)) : !keeps.has(level)
+      given
+        ? keys[0] === given.key
+        : names
+          ? keys.some((key) => isNamed(names, key))
+          : !keeps.has(level) && !isGone(level)
     const slotOf = new Map(slots.flatMap((slot) => slot.match.chain.map(({ name }) => [name, slot] as const)))
     const send: ReadsRefresh["send"] = (request) => {
       if (request.signal.aborted) return undefined
@@ -521,21 +549,42 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
           given: given && { data: given.data, sent: given.sent },
           covers: (level) => slotOf.get(level) === slot,
         })
+      const layout = route && !request.lazy ? layoutToOpen(route) : undefined
+      const opened =
+        layout === undefined
+          ? undefined
+          : reads.open({
+              ...request,
+              chain: match.chain,
+              layout,
+              layouts,
+              place: { ...readPlace(match, route!), path: match.path },
+              url,
+              fresh: true,
+              covers: (level) => level === `layout:${layout}`,
+            })
       const main = group(match.chain)
       const beside = slots.flatMap((slot) => {
         const part = group(slot.match.chain, slot)
         return part ? [{ slot, part }] : []
       })
-      const parts = [...(main ? [main] : []), ...beside.map(({ part }) => part)]
-      if (!parts.length) return undefined
+      const parts = [...(opened ? [opened] : []), ...(main ? [main] : []), ...beside.map(({ part }) => part)]
+      const leaves = !request.lazy && Object.keys((state.shownPayload.reads ?? {}) as object).some(isGone)
+      if (!parts.length && !leaves) return undefined
+      let missed: { error: unknown } | undefined
       let failures: Array<{ key: string; chain: LazyRoute[]; error: unknown; shown: SlotErrors[string] }> = []
       return {
         outdated: () => parts.some((part) => part.outdated()),
-        given: () => parts.flatMap((part) => part.given().map(({ key }) => key)),
+        given: () =>
+          parts.flatMap((part) => part.given().flatMap(({ key, lazy }) => (part === opened && lazy ? [] : [key]))),
         failed: () => [...parts.flatMap((part) => part.failed()), ...failures.map(({ error }) => error)],
+        missed: () => missed,
         async join(load) {
           failures = []
-          const result = main ? await main.join(load) : load
+          missed = undefined
+          const above = opened ? await opened.join(load) : load
+          if (load.type === "data" && above.type === "error" && passing(above.error)) missed = { error: above.error }
+          const result = main ? await main.join(above) : above
           if (result.type !== "data") return result
           for (const { slot, part } of beside) {
             const answer = await part.join(NO_DATA)
@@ -559,11 +608,12 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         payload(shown, loaded) {
           let values: Record<string, unknown> = { ...(shown.reads as DataReads), ...state.interception?.reads }
           for (const { chain } of failures) for (const { name } of chain) delete values[name]
+          if (!request.lazy) for (const level of Object.keys(values)) if (isGone(level)) delete values[level]
           for (const part of parts) values = part.onto(values)
           return {
             ...shown,
             reads: values,
-            status: statusWith(main, match, shown, loaded),
+            status: statusWith(main, match, shown, loaded, request.lazy ? {} : { opened, isGone }),
             ...(failures.length
               ? {
                   slotErrors: {
@@ -606,10 +656,10 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     own,
     /** `refresh` was asked for these functions: none of their values is taken from here on. */
     dropFunctions: reads.dropNamed,
-    /** Whether reads are on screen that a refresh may send. */
-    async shows(): Promise<boolean> {
+    /** Whether a refresh that ends with `route` may send reads: some are on screen, or its layout has some that are not. */
+    async shows(route: ResolvedRoute | undefined): Promise<boolean> {
       await seeded()
-      return reads.shows()
+      return reads.shows() || (route !== undefined && layoutToOpen(route) !== undefined)
     },
     /** Whether a value on screen is of before the last drop. */
     due: reads.due,
@@ -676,13 +726,10 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       const instances = page && instancesOf(page.match, page.modules, page.route)
       reads.show(groups, shown.reads, state.screenKey, cacheTimes(meta).gcTime, instances)
     },
-    /** The intercepting page closes, and what it still waits for ends; the payload on screen has its values too. */
+    /** The intercepting page closes: what it still waits for ends, and its values leave the payload on screen. */
     uncovered(): void {
-      const over = state.interception?.reads ?? {}
-      const left = Object.entries((state.shownPayload.reads as DataReads) ?? {}).filter(
-        ([level]) => !Object.hasOwn(over, level),
-      )
-      reads.show([], Object.fromEntries(left), state.screenKey, cacheTimes(state.currentRoute?.meta).gcTime)
+      state.shownPayload = pagePayload(state)
+      reads.show([], state.shownPayload.reads ?? {}, state.screenKey, cacheTimes(state.currentRoute?.meta).gcTime)
     },
     /** The error page is on screen: what the page before it still waits for ends. */
     async leaveToError(): Promise<void> {

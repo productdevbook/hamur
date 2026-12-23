@@ -63357,6 +63357,193 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/section-nav/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-section-nav",
+          "attributes": [
+            {
+              "name": "navigation-keys",
+              "fieldName": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Left, Right, Home and End move focus between the Links, and to the first focusable\nelement of an entry of the List without one. Every Link stays in the tab order."
+            },
+            {
+              "name": "scroll-active-into-view",
+              "fieldName": "scrollActiveIntoView",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link\nbecomes active, and on a resize unless focus is on another Link. It never scrolls the page."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Left, Right, Home and End move focus between the Links, and to the first focusable\nelement of an entry of the List without one. Every Link stays in the tab order.",
+              "attribute": "navigation-keys",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scrollActiveIntoView",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link\nbecomes active, and on a resize unless focus is on another Link. It never scrolls the page.",
+              "attribute": "scroll-active-into-view",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-section-nav-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-section-nav-indicator",
+          "attributes": [
+            {
+              "name": "render-before-hydration",
+              "fieldName": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to place the Indicator, and scroll the List to the active Link, from the server HTML\nbefore the page hydrates."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to place the Indicator, and scroll the List to the active Link, from the server HTML\nbefore the page hydrates.",
+              "attribute": "render-before-hydration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav",
+          "declaration": {
+            "name": "Root",
+            "module": "src/section-nav/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/section-nav/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/section-nav/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/section-nav/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-section-nav-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-section-nav-link",
+          "attributes": [
+            {
+              "name": "active",
+              "fieldName": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current section: it gets `aria-current=\"page\"`, the link and its Item get\n`data-active`, and the Indicator moves to it. An `aria-current` given to the link wins: `location`\nor `true` for a page below the section."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current section: it gets `aria-current=\"page\"`, the link and its Item get\n`data-active`, and the Indicator moves to it. An `aria-current` given to the link wins: `location`\nor `true` for a page below the section.",
+              "attribute": "active",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-item",
+          "declaration": {
+            "name": "Root",
+            "module": "src/section-nav/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/section-nav/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/sticky/index.ts",
       "declarations": [
         {

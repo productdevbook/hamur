@@ -12,10 +12,14 @@ const FIXTURES = join(import.meta.dir, "../fixtures")
 const TIMEOUT = 300_000
 
 const FILES: Record<string, string> = {
+  "bunfig.toml": '[test]\npreload = ["hamur/test/preload"]\n',
   "app/components/StubHome.tsx": `import { Link, useData } from "@hamur/adapter-react";
+import { read } from "hamur/app";
+
+export const reads = { n: read(() => 0) };
 
 export default function StubHome() {
-  const data = useData<{ n: number }>();
+  const data = useData(reads);
   return (
     <main>
       <p>{\`n:\${data.n}\`}</p>
@@ -24,11 +28,44 @@ export default function StubHome() {
   );
 }
 `,
-  "app/components/StubSecond.tsx": `import { useData } from "@hamur/adapter-react";
+  "app/components/StubSecond.tsx": `import { Link, useData } from "@hamur/adapter-react";
+import { read } from "hamur/app";
+
+export const reads = { m: read(() => 0) };
 
 export default function StubSecond() {
-  const data = useData<{ m: number }>();
-  return <p>{\`second:\${data.m}\`}</p>;
+  const data = useData(reads);
+  return (
+    <main>
+      <p>{\`second:\${data.m}\`}</p>
+      <Link id="greet" to="/greet/ada">Greet</Link>
+    </main>
+  );
+}
+`,
+  "app/components/StubGreet.tsx": `import { useData } from "@hamur/adapter-react";
+import { param, read } from "hamur/app";
+import { k74Greet } from "#server";
+
+export const reads = { hello: read(k74Greet, { name: param("name") }) };
+
+export default function StubGreet() {
+  const { hello } = useData(reads);
+  return <p>{hello.greeting}</p>;
+}
+`,
+  "app/components/StubQuery.tsx": `import { useData } from "@hamur/adapter-react";
+import { read, searchParam } from "hamur/app";
+import { k74Greet } from "#server";
+
+export const reads = {
+  hello: read(k74Greet, { name: searchParam<string>("q") }),
+  m: read((_: { q?: string }) => "", { q: searchParam("q") }),
+};
+
+export default function StubQuery() {
+  const { hello, m } = useData(reads);
+  return <p>{\`\${hello.greeting}, \${m}\`}</p>;
 }
 `,
 }
@@ -36,6 +73,9 @@ export default function StubSecond() {
 const CHILD_TEST = `import { expect, test } from "bun:test";
 import { createRouteStub, hasBrowser } from "hamur/test";
 import { mountSuspended } from "@hamur/test-utils/react";
+import { read, searchParam } from "hamur/app";
+import { reads as greetReads } from "./app/components/StubGreet.tsx";
+import { reads as queryReads } from "./app/components/StubQuery.tsx";
 
 async function shown(mounted: { text(): Promise<string> }, text: string): Promise<string> {
   const end = Date.now() + 10_000;
@@ -47,23 +87,46 @@ async function shown(mounted: { text(): Promise<string> }, text: string): Promis
   return current;
 }
 
-test.skipIf(!hasBrowser())("a Link between stubbed routes shows the next route's text from the loader of the test process, with no document request", async () => {
+test.skipIf(!hasBrowser())("a Link between stubbed routes shows what a function of the test process and a handler give, with no document request", async () => {
   const stub = createRouteStub([
-    { path: "/", component: "app/components/StubHome.tsx", load: () => ({ n: 1 }) },
+    { path: "/", component: "app/components/StubHome.tsx", reads: { n: read(() => 1) } },
     {
       path: "/second",
       component: "app/components/StubSecond.tsx",
-      load: () => ({ m: 2 }),
+      reads: { m: read(() => 2) },
     },
+    { path: "/greet/:name", component: "app/components/StubGreet.tsx", reads: greetReads },
   ]);
   const mounted = await mountSuspended(stub);
   try {
     expect(await shown(mounted, "n:1")).toContain("n:1");
     await mounted.click("a");
     expect(await shown(mounted, "second:2")).toContain("second:2");
+    await mounted.click("#greet");
+    expect(await shown(mounted, "hello ada")).toContain("hello ada");
     const requests = mounted.page.requests;
     expect(requests.map((request) => request.type + " " + request.url)).toContainEqual(expect.stringMatching(/^\\w+ http:\\/\\/127\\.0\\.0\\.1:\\d+\\/second\\/_payload\\.json\\?_b=hamur-test-mount-\\d+$/));
     expect(requests.filter((request) => request.type === "Document")).toHaveLength(1);
+  } finally {
+    await mounted.unmount().catch(() => {});
+  }
+}, 120_000);
+
+test.skipIf(!hasBrowser())("a read with an input from the query gets it in the browser, a function in the test process and a handler", async () => {
+  const seen: unknown[] = [];
+  const m = read(
+    (input: { q?: string }) => {
+      seen.push(input);
+      return "from the test: " + input.q;
+    },
+    { q: searchParam("q") },
+  );
+  const stub = createRouteStub([{ path: "/query", component: "app/components/StubQuery.tsx", reads: { ...queryReads, m } }], { initialURL: "/query?q=two" });
+  const mounted = await mountSuspended(stub);
+  try {
+    expect(await shown(mounted, "from the test: two")).toContain("hello two, from the test: two");
+    expect(seen).toContainEqual({ q: "two" });
+    expect(mounted.page.requests.filter((request) => request.type === "Document")).toHaveLength(1);
   } finally {
     await mounted.unmount().catch(() => {});
   }
@@ -103,7 +166,7 @@ async function run(): Promise<{ code: number; output: string }> {
 }
 
 test.skipIf(!(runnerEnabled() && hasBrowser()))(
-  "mountSuspended of a react route stub navigates with a Link, loads from the test process and sends no second document request",
+  "mountSuspended of a react route stub navigates with a Link, runs its reads in the test process and sends no second document request",
   async () => {
     expect(await run()).toMatchObject({ code: 0 })
   },

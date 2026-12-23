@@ -76,6 +76,7 @@ import { scrollRestoreText } from "./scroll-restore.ts"
 import { createAppHandler, fetchDependency, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
+import { fromParam, readHandler, readsOf } from "../../../../tests/utils/server-reads.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cspHash } from "../shared/csp.ts"
 import { ADAPTER_CONTRACT } from "../adapter/types.ts"
@@ -1038,7 +1039,7 @@ function deferredAdapter(asString = false) {
   const encoder = new TextEncoder()
   return {
     render: async (ctx: RenderContext) => {
-      const slow = (ctx.payload.data as Record<string, Record<string, Promise<unknown>>>).page?.slow
+      const slow = (ctx.payload.reads as Record<string, Record<string, Promise<unknown>>>).page?.slow
       const settled = slow && settledOf(slow)
       const html = !settled
         ? "<p>loading</p>"
@@ -1059,6 +1060,7 @@ const ENTRY_MANIFEST = { entry: "/_hamur/e.js", css: [], routes: {} }
 const pendingPayloadOf = (html: string) =>
   parse(html.match(/id="__hamur_payload"[^>]*>(.*?)<\/script>/)![1]!, undefined, undefined, new Map()) as {
     data: Record<string, Record<string, unknown>>
+    reads: Record<string, Record<string, unknown>>
   }
 
 const gate = <T>() => {
@@ -1080,11 +1082,11 @@ async function readStaged(response: Response, afterFirst: () => void) {
   return { html, first }
 }
 
-test("a streamed page with { fast: 1, slow: delay(500, 2) } sends its first chunk before slow settles and the resolve script of slow after the entry, last", async () => {
+test("a streamed page with a read that has ended and a slow lazy one sends its first chunk before slow settles and the resolve script of slow after the entry, last", async () => {
   for (const asString of [false, true]) {
     const slow = gate<number>()
     const handler = createAppHandler({
-      routes: [loaderRoute("page", "/", () => ({ fast: 1, slow: slow.promise }))],
+      routes: [readRoute("page", "/", { fast: () => 1, slow: { fn: () => slow.promise, lazy: true } })],
       adapter: deferredAdapter(asString),
       rootId: "r",
       manifest: ENTRY_MANIFEST,
@@ -1093,7 +1095,7 @@ test("a streamed page with { fast: 1, slow: delay(500, 2) } sends its first chun
     const { html, first } = await readStaged(response, () => slow.resolve(2))
     expect(first).not.toContain("__hamur_resolve")
     expect(html).toContain('<div id="r"><p>loading</p></div>')
-    const page = pendingPayloadOf(html).data.page!
+    const page = pendingPayloadOf(html).reads.page!
     expect(page.fast).toBe(1)
     expect(page.slow).toBeInstanceOf(Promise)
     expect(html).toContain('"slow":["$Q",0]')
@@ -1105,7 +1107,7 @@ test("a streamed page with { fast: 1, slow: delay(500, 2) } sends its first chun
 
 test("a bot's buffered page waits for its deferred values: the value is in the HTML, the payload holds the settled tag, and no resolve script is written", async () => {
   const handler = createAppHandler({
-    routes: [loaderRoute("page", "/", () => ({ fast: 1, slow: delay(50, 2) }))],
+    routes: [readRoute("page", "/", { fast: () => 1, slow: { fn: () => delay(50, 2), lazy: true } })],
     adapter: deferredAdapter(),
     rootId: "r",
     manifest: ENTRY_MANIFEST,
@@ -1118,17 +1120,17 @@ test("a bot's buffered page waits for its deferred values: the value is in the H
   expect(html).toContain('<div id="r"><p>2</p></div>')
   expect(html).toContain('"slow":["$Q",0,0,2]')
   expect(html).not.toContain("__hamur_resolve")
-  expect(settledOf(payloadOf(html).data.page.slow)).toEqual({ status: "fulfilled", value: 2 })
+  expect(settledOf(payloadOf(html).reads.page.slow)).toEqual({ status: "fulfilled", value: 2 })
 })
 
 test("under app.streamTimeout a value that never settles is rejected with 504 Deferred value timed out, a rejection is masked, every script carries the nonce, and the stream then ends", async () => {
   const lines: string[] = []
   const handler = createAppHandler({
     routes: [
-      loaderRoute("page", "/", () => ({
-        bad: new Promise((_, reject) => setTimeout(() => reject(new Error("secret detail")), 50)),
-        slow: new Promise(() => {}),
-      })),
+      readRoute("page", "/", {
+        bad: { fn: () => delay(50, undefined).then(throwing(new Error("secret detail"))), lazy: true },
+        slow: { fn: () => new Promise(() => {}), lazy: true },
+      }),
     ],
     adapter: deferredAdapter(),
     rootId: "r",
@@ -1168,7 +1170,7 @@ test("a value that settles after the render but before the payload is written pe
   const gate = new Promise<number>((resolve) => (release = resolve))
   const adapter = {
     render: async (ctx: RenderContext) => {
-      const slow = (ctx.payload.data as Record<string, Record<string, Promise<unknown>>>).page!.slow!
+      const slow = (ctx.payload.reads as Record<string, Record<string, Promise<unknown>>>).page!.slow!
       const html = settledOf(slow) ? "<p>value</p>" : "<p>loading</p>"
       ctx.app.hooks.hook("page:finish", async () => {
         release(2)
@@ -1178,7 +1180,7 @@ test("a value that settles after the render but before the payload is written pe
     },
   }
   const handler = createAppHandler({
-    routes: [loaderRoute("page", "/", () => ({ slow: gate }))],
+    routes: [readRoute("page", "/", { slow: { fn: () => gate, lazy: true } })],
     adapter,
     rootId: "r",
     manifest: ENTRY_MANIFEST,
@@ -1196,16 +1198,22 @@ test("a page that redirects from its render stops its deferred values: no 504 la
   let seen: Promise<unknown> | undefined
   const adapter = {
     render: async (ctx: RenderContext) => {
-      seen = (ctx.payload.data as Record<string, Record<string, Promise<unknown>>>).page!.slow
+      seen = (ctx.payload.reads as Record<string, Record<string, Promise<unknown>>>).page!.slow
       throw redirect("/elsewhere")
     },
   }
-  const load = () => ({
-    slow: new Promise(() => {}),
-    late: new Promise((_, reject) => setTimeout(() => reject(new Error("late failure")), 40)),
-  })
+  const reads = {
+    slow: { fn: () => new Promise(() => {}) },
+    late: { fn: () => delay(40, undefined).then(throwing(new Error("late failure"))) },
+  }
   const handler = createAppHandler({
-    routes: [loaderRoute("page", "/", load)],
+    routes: [
+      {
+        ...route("page", "/"),
+        component: async () => ({ default: "page", reads }) as unknown as PageModule,
+        reads: { slow: { code: true, lazy: true }, late: { code: true, lazy: true } },
+      },
+    ],
     adapter,
     rootId: "r",
     manifest: ENTRY_MANIFEST,
@@ -1221,7 +1229,7 @@ test("a page that redirects from its render stops its deferred values: no 504 la
 })
 
 test("an aborted request stops waiting: a streamed page closes its document, a buffered one answers without waiting for the timeout (600 s here, so waiting for it fails the test)", async () => {
-  const routes = [loaderRoute("page", "/", () => ({ slow: new Promise(() => {}) }))]
+  const routes = [readRoute("page", "/", { slow: { fn: () => new Promise(() => {}), lazy: true } })]
   const handler = createAppHandler({
     routes,
     adapter: deferredAdapter(),
@@ -1507,7 +1515,18 @@ test("files that are not under public stay private and files do not shadow route
 })
 
 const payloadOf = (html: string) =>
-  parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as { data: Record<string, any>; route: string }
+  parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as {
+    data: Record<string, any>
+    reads: Record<string, any>
+    route: string
+  }
+
+const readRoute = (
+  name: string,
+  path: string,
+  declared: Parameters<typeof readsOf>[0] = {},
+  children: LazyRoute[] = [],
+): LazyRoute => ({ ...route(name, path), children, ...(Object.keys(declared).length ? readsOf(declared) : {}) })
 
 const loaderRoute = (
   name: string,
@@ -1528,8 +1547,8 @@ test("every production payload carries the build id, the page's, the shell's and
   const manifest = { entry: "/_hamur/e.js", css: [], routes: {} }
   const expected = new Bun.CryptoHasher("sha256").update(JSON.stringify(manifest)).digest("hex").slice(0, 16)
   const routes = [
-    loaderRoute("index", "/"),
-    { ...loaderRoute("spa", "/spa"), component: async () => ({ default: "spa", meta: { ssr: false } }) },
+    route("index", "/"),
+    { ...route("spa", "/spa"), component: async () => ({ default: "spa", meta: { ssr: false } }) },
   ]
   const make = (dev: boolean) =>
     createAppHandler({ routes, adapter: stringAdapter, rootId: "r", manifest, errorPage: () => "x", dev })
@@ -1625,13 +1644,15 @@ test("the loader context carries its fields", async () => {
   expect(typeof ctx.parent).toBe("function")
 })
 
-test("setHeaders and event.response reach the document response", async () => {
+test("a header and a status a read sets reach the document response", async () => {
   const handler = createAppHandler({
     routes: [
-      loaderRoute("index", "/", ({ setHeaders, event }) => {
-        setHeaders({ "cache-control": "max-age=60", "x-loader": "1" })
-        event.response.status = 203
-        return {}
+      readRoute("index", "/", {
+        n: (_input, { event }) => {
+          setHeader(event, "x-read", "1")
+          event.response.status = 203
+          return 1
+        },
       }),
     ],
     adapter: stringAdapter,
@@ -1639,16 +1660,13 @@ test("setHeaders and event.response reach the document response", async () => {
   })
   const response = await handler.fetch(new Request("http://localhost/"))
   expect(response.status).toBe(203)
-  expect(response.headers.get("cache-control")).toBe("max-age=60")
-  expect(response.headers.get("x-loader")).toBe("1")
+  expect(response.headers.get("x-read")).toBe("1")
   expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8")
 })
 
-test("createError in a loader renders the error page with its status", async () => {
+test("createError in a read renders the error page with its status", async () => {
   const routes = [
-    loaderRoute("post", "/post/:slug", () => {
-      throw createError({ status: 404, message: "Post not found" })
-    }),
+    readRoute("post", "/post/:slug", { post: throwing(createError({ status: 404, message: "Post not found" })) }),
   ]
   const plain = await createAppHandler({ routes, adapter: throwingAdapter, rootId: "r" }).fetch(
     new Request("http://localhost/post/x"),
@@ -1666,13 +1684,11 @@ test("createError in a loader renders the error page with its status", async () 
   expect(await custom.text()).toContain("<h1>custom 404 Post not found</h1>")
 })
 
-test("a redirect from a loader answers a Location response", async () => {
+test("a redirect from a read, returned or thrown, answers a Location response", async () => {
   const handler = createAppHandler({
     routes: [
-      loaderRoute("old", "/old", () => redirect("/new", 301)),
-      loaderRoute("thrown", "/thrown", () => {
-        throw redirect("/login")
-      }),
+      readRoute("old", "/old", { go: () => redirect("/new", 301) }),
+      readRoute("thrown", "/thrown", { go: throwing(redirect("/login")) }),
     ],
     adapter: stringAdapter,
     rootId: "r",
@@ -1685,12 +1701,12 @@ test("a redirect from a loader answers a Location response", async () => {
   expect(login.headers.get("location")).toBe("/login")
 })
 
-test("a redirect to a path outside ASCII sends it percent-encoded from a loader, a middleware, a route rule and sendRedirect", async () => {
+test("a redirect to a path outside ASCII sends it percent-encoded from a read, a middleware, a route rule and sendRedirect", async () => {
   const handler = createAppHandler({
     routes: [
-      loaderRoute("loader", "/loader", () => redirect("/日本")),
+      readRoute("read", "/read", { go: () => redirect("/日本") }),
       {
-        ...loaderRoute("middleware", "/middleware"),
+        ...route("middleware", "/middleware"),
         component: async () => ({ default: "page", meta: { middleware: [() => redirect("/日本")] } }),
       },
     ],
@@ -1708,7 +1724,7 @@ test("a redirect to a path outside ASCII sends it percent-encoded from a loader,
     server: { logLevel: "silent" },
   })
   for (const [path, status] of [
-    ["/loader", 302],
+    ["/read", 302],
     ["/middleware", 302],
     ["/rule", 307],
     ["/sent", 302],
@@ -1721,8 +1737,8 @@ test("a redirect to a path outside ASCII sends it percent-encoded from a loader,
 test("an absolute redirect to the answered URL on the public origin is a redirect loop", async () => {
   const handler = createAppHandler({
     routes: [
-      loaderRoute("login", "/login", () => redirect("https://example.com/login")),
-      loaderRoute("away", "/away", () => redirect("https://example.com/login")),
+      readRoute("login", "/login", { go: () => redirect("https://example.com/login") }),
+      readRoute("away", "/away", { go: () => redirect("https://example.com/login") }),
     ],
     adapter: stringAdapter,
     rootId: "r",
@@ -1736,7 +1752,7 @@ test("an absolute redirect to the answered URL on the public origin is a redirec
 
 test("on cloudflare a first request without an env does not fix the public origin; the next one's HAMUR_ORIGIN does", async () => {
   const handler = createAppHandler({
-    routes: [loaderRoute("go", "/go", () => redirect("https://example.com/x"))],
+    routes: [readRoute("go", "/go", { go: () => redirect("https://example.com/x") })],
     adapter: stringAdapter,
     rootId: "r",
     runtime: { name: "cloudflare" },
@@ -1754,7 +1770,7 @@ test("on cloudflare a first request without an env does not fix the public origi
   expect([pinned.status, pinned.headers.get("location")]).toEqual([302, "https://example.com/x"])
 })
 
-test("a redirect to a named route answers its URL from middleware, a loader and the data endpoint, under baseURL", async () => {
+test("a redirect to a named route answers its URL from middleware and a read, under baseURL", async () => {
   const blog: LazyRoute = { ...route("blog", "/blog"), children: [route("blog-slug", "/blog/:slug")] }
   const guarded: LazyRoute = {
     ...route("guarded", "/guarded"),
@@ -1768,12 +1784,10 @@ test("a redirect to a named route answers its URL from middleware, a loader and 
       routes: [
         blog,
         guarded,
-        loaderRoute("old", "/old", () =>
-          redirect({ name: "blog-slug", params: { slug: "from loader" }, query: { a: "1" } }, 301),
-        ),
-        loaderRoute("thrown", "/thrown", () => {
-          throw redirect({ name: "blog-slug", params: { slug: "t" } })
+        readRoute("old", "/old", {
+          go: () => redirect({ name: "blog-slug", params: { slug: "from read" }, query: { a: "1" } }, 301),
         }),
+        readRoute("thrown", "/thrown", { go: throwing(redirect({ name: "blog-slug", params: { slug: "t" } })) }),
       ],
       adapter: stringAdapter,
       rootId: "r",
@@ -1788,7 +1802,7 @@ test("a redirect to a named route answers its URL from middleware, a loader and 
     const middleware = await get("/guarded")
     expect([middleware.status, middleware.headers.get("location")]).toEqual([302, `${prefix}/blog/x`])
     const moved = await get("/old")
-    expect([moved.status, moved.headers.get("location")]).toEqual([301, `${prefix}/blog/from%20loader?a=1`])
+    expect([moved.status, moved.headers.get("location")]).toEqual([301, `${prefix}/blog/from%20read?a=1`])
     expect((await get("/thrown")).headers.get("location")).toBe(`${prefix}/blog/t`)
   }
 })
@@ -1803,7 +1817,7 @@ test("a redirect to a { query } location stays on the URL asked for, under baseU
     ["/docs/", "/docs"],
   ] as const) {
     const handler = createAppHandler({
-      routes: [guarded, loaderRoute("list", "/list", () => redirect({ query: { a: 1 }, hash: "top" }))],
+      routes: [guarded, readRoute("list", "/list", { go: () => redirect({ query: { a: 1 }, hash: "top" }) })],
       routeRules: { "/shown": { rewrite: "/list" } },
       adapter: stringAdapter,
       rootId: "r",
@@ -1819,7 +1833,7 @@ test("a redirect to a { query } location stays on the URL asked for, under baseU
   }
 })
 
-test("a string redirect is an app path: middleware, navigateTo in middleware and a loader answer it under baseURL once; a URL and a relative target stay", async () => {
+test("a string redirect is an app path: middleware, navigateTo in middleware and a read answer it under baseURL once; a URL and a relative target stay", async () => {
   const guarded = (name: string, path: string, middleware: Middleware): LazyRoute => ({
     ...route(name, path),
     component: async () => ({ default: name, meta: { middleware: [middleware] } }),
@@ -1830,12 +1844,10 @@ test("a string redirect is an app path: middleware, navigateTo in middleware and
         route("login", "/login"),
         guarded("guarded", "/guarded", () => redirect("/login")),
         guarded("navigated", "/navigated", () => navigateTo("/login")),
-        loaderRoute("old", "/old", () => redirect("/login?a=1", 301)),
-        loaderRoute("thrown", "/thrown", () => {
-          throw redirect("/login")
-        }),
-        loaderRoute("away", "/away", () => redirect("https://x.example/a", { external: true })),
-        loaderRoute("near", "/near", () => redirect("login")),
+        readRoute("old", "/old", { go: () => redirect("/login?a=1", 301) }),
+        readRoute("thrown", "/thrown", { go: throwing(redirect("/login")) }),
+        readRoute("away", "/away", { go: () => redirect("https://x.example/a", { external: true }) }),
+        readRoute("near", "/near", { go: () => redirect("login") }),
       ],
       adapter: stringAdapter,
       rootId: "r",
@@ -1864,8 +1876,8 @@ test("a redirect to an unknown route name or with a missing param is a 500 witho
   const handler = createAppHandler({
     routes: [
       blog,
-      loaderRoute("unknown", "/unknown", () => redirect({ name: "nope" } as never)),
-      loaderRoute("missing", "/missing", () => redirect({ name: "blog-slug" } as never)),
+      readRoute("unknown", "/unknown", { go: () => redirect({ name: "nope" } as never) }),
+      readRoute("missing", "/missing", { go: () => redirect({ name: "blog-slug" } as never) }),
     ],
     adapter: stringAdapter,
     rootId: "r",
@@ -1877,34 +1889,34 @@ test("a redirect to an unknown route name or with a missing param is a 500 witho
   }
 })
 
-test("loader data in the payload cannot close the script tag", async () => {
+test("the value of a read in the payload cannot close the script tag", async () => {
   const evil = "</script><script>alert(1)</script>\u2028"
   const handler = createAppHandler({
-    routes: [loaderRoute("index", "/", () => ({ evil }))],
+    routes: [readRoute("index", "/", { evil: () => evil })],
     adapter: stringAdapter,
     rootId: "r",
   })
   const html = await (await handler.fetch(new Request("http://localhost/"))).text()
   expect(html).not.toContain("<script>alert(1)")
-  expect(payloadOf(html).data.index.evil).toBe(evil)
+  expect(payloadOf(html).reads.index.evil).toBe(evil)
 })
 
 test("data that cannot be serialized is a 500 naming the path", async () => {
   const handler = createAppHandler({
-    routes: [loaderRoute("index", "/", () => ({ post: { save() {} } }))],
+    routes: [readRoute("index", "/", { post: () => ({ save() {} }) })],
     adapter: stringAdapter,
     rootId: "r",
     dev: true,
   })
   const response = await quietly(() => handler.fetch(new Request("http://localhost/")))
   expect(response.status).toBe(500)
-  expect(await response.text()).toContain("payload.data.index.post.save")
+  expect(await response.text()).toContain("payload.reads.index.post.save")
 })
 
-test("loaders do not run for a page rendered as an SPA shell", async () => {
+test("reads do not run for a page rendered as an SPA shell", async () => {
   let ran = false
   const handler = createAppHandler({
-    routes: [loaderRoute("index", "/", () => (ran = true))],
+    routes: [readRoute("index", "/", { ran: () => (ran = true) })],
     adapter: stringAdapter,
     rootId: "r",
     ssr: false,
@@ -1912,6 +1924,7 @@ test("loaders do not run for a page rendered as an SPA shell", async () => {
   const html = await (await handler.fetch(new Request("http://localhost/"))).text()
   expect(ran).toBe(false)
   expect(payloadOf(html).data).toEqual({})
+  expect(payloadOf(html)).not.toHaveProperty("reads")
 })
 
 describe("a route with shellMeta", () => {
@@ -1996,15 +2009,18 @@ test("ctx.head is the request's head manager: components add to it on top of app
   expect(html).not.toContain('content="app"')
 })
 
-test("a built app runs the .load.ts load next to a page and puts its data in the payload", async () => {
+test("a built app runs the read of a page with its param and puts its value in the payload", async () => {
   const { fetch } = await builtFetch({
-    "app/pages/post/[slug].ts": `export default (props: any) => "<h1>" + props.slug + "</h1>";`,
-    "app/pages/post/[slug].load.ts": `export const load = ({ params, setHeaders }: any) => { setHeaders({ "x-post": params.slug }); return { title: "Post " + params.slug, when: new Date(5) }; };`,
+    "app/pages/post/[slug].ts": `import { param, read } from "hamur/app";\nimport { getPost } from "#server";\nexport const reads = { post: read(getPost, { slug: param("slug") }) };\nexport default (props: any) => "<h1>" + props.slug + "</h1>";`,
+    "server/posts.ts": `import { defineHandler, setHeader } from "hamur/server";\nexport const getPost = defineHandler({ method: "GET", handler: ({ slug }: { slug: string }, { event }) => { setHeader(event, "x-post", slug); return { title: "Post " + slug, when: new Date(5) }; } });`,
+    "server/index.ts": `export { getPost } from "./posts.ts";`,
   })
   const response = await fetch("/post/hello")
   expect(response.status).toBe(200)
   expect(response.headers.get("x-post")).toBe("hello")
-  expect(payloadOf(await response.text()).data).toEqual({ "post-slug": { title: "Post hello", when: new Date(5) } })
+  expect(payloadOf(await response.text()).reads).toEqual({
+    "post-slug": { post: { title: "Post hello", when: new Date(5) } },
+  })
 })
 
 test("payload.state carries each request's own store; parallel requests do not share it", async () => {
@@ -2217,12 +2233,8 @@ test("the server render shows the masked useAsyncData error, the same as the pay
   })
 })
 
-test("outside dev the error page and payload.error show a loader's foreign error masked", async () => {
-  const routes = [
-    loaderRoute("index", "/", () => {
-      throw new Error("db secret")
-    }),
-  ]
+test("outside dev the error page and payload.error show a read's foreign error masked", async () => {
+  const routes = [readRoute("index", "/", { rows: throwing(new Error("db secret")) })]
   const handler = createAppHandler({
     routes,
     adapter: throwingAdapter as never,
@@ -2346,13 +2358,12 @@ test("headers set by middleware reach redirects and error pages", async () => {
   })
   const failing: LazyRoute = {
     ...route("boom", "/boom"),
-    loader: async () => ({
-      load: (ctx: LoaderContext) => {
-        ctx.setHeaders({ "cache-control": "no-store" })
+    ...readsOf({
+      denied: (_input, { event }) => {
+        setHeader(event, "x-denied", "1")
         throw createError({ status: 403 })
       },
     }),
-    hasLoader: true,
   }
   const plain = { render: async () => ({ body: "page" }) }
   const makeHandler = (errorPage?: unknown) =>
@@ -2380,7 +2391,7 @@ test("headers set by middleware reach redirects and error pages", async () => {
     expectTracked(missing)
     const denied = await get("/boom")
     expect(denied.status).toBe(403)
-    expect(denied.headers.get("cache-control")).toBe("no-store")
+    expect(denied.headers.get("x-denied")).toBe("1")
     expectTracked(denied)
     expect(denied.headers.get("content-type")).toBe("text/html; charset=utf-8")
   }
@@ -2395,9 +2406,9 @@ test("negotiated answers carry Vary: Accept, appended once; plain routes carry n
   })
   const handler = createAppHandler({
     routes: [
-      loaderRoute("feed", "/feed", () => "items"),
-      loaderRoute("origin", "/origin"),
-      loaderRoute("twice", "/twice"),
+      readRoute("feed", "/feed", { items: () => "items" }),
+      readRoute("origin", "/origin"),
+      readRoute("twice", "/twice"),
     ],
     adapter: stringAdapter,
     rootId: "r",
@@ -2471,14 +2482,14 @@ test("getRouteRules gives the merged rule the handler matched, frozen, and {} wh
   expect(getRouteRules(createEvent(new Request("http://localhost/api/x")))).toEqual({})
 })
 
-test("a local 404 FetchError from $fetch keeps its status, message and data in routes, loaders and the data endpoint", async () => {
+test("a local 404 FetchError from $fetch keeps its status, message and data in a route and in a read", async () => {
   const serverRoutes = rawRoutes([
     serverRoute("missing", "/api/missing", () => {
       throw createError({ status: 404, message: "upstream detail", data: { secret: 1 } })
     }),
     serverRoute("proxy", "/api/proxy", () => $fetch("/api/missing")),
   ])
-  const routes = [loaderRoute("p", "/p", ({ fetch }) => fetch("/api/missing"))]
+  const routes = [readRoute("p", "/p", { missing: () => $fetch("/api/missing") })]
   for (const dev of [false, true]) {
     const handler = createAppHandler({ routes, serverRoutes, adapter: stringAdapter, rootId: "r", dev })
     const message = "upstream detail"
@@ -2630,22 +2641,22 @@ describe("an error of a library with a status of its own", () => {
     }
   })
 
-  test("is a 500 page from a load, route middleware and a render, and a 404 of it is not the not-found component's", async () => {
+  test("is a 500 page from a read, route middleware and a render, and a 404 of it is not the not-found component's", async () => {
     for (const error of thrown) {
       const notFound = async () => ({ default: "NotFound" })
       const handler = createAppHandler({
         ...silent,
         routes: [
-          loaderRoute("load", "/load", throwing(error)),
-          { ...loaderRoute("covered", "/covered", throwing(error)), notFound },
+          readRoute("read", "/read", { x: throwing(error) }),
+          { ...readRoute("covered", "/covered", { x: throwing(error) }), notFound },
           {
-            ...loaderRoute("guarded", "/guarded"),
+            ...route("guarded", "/guarded"),
             component: async () => ({ default: "x", meta: { middleware: [throwing(error)] } }),
           },
-          { ...loaderRoute("render", "/render"), component: async () => ({ default: throwing(error) }) },
+          { ...route("render", "/render"), component: async () => ({ default: throwing(error) }) },
         ],
       })
-      for (const path of ["/load", "/covered", "/guarded", "/render"])
+      for (const path of ["/read", "/covered", "/guarded", "/render"])
         expect(await fails(handler, pageRequest(path))).toContain("Internal Server Error")
     }
   })
@@ -2691,10 +2702,10 @@ describe("an error of a library with a status of its own", () => {
   })
 })
 
-test("with app.baseURL $fetch, ctx.fetch and AppContext.fetch reach routes below the base", async () => {
+test("with app.baseURL $fetch, that of a read too, and AppContext.fetch reach routes below the base", async () => {
   let seen: AppContext | undefined
   const handler = createAppHandler({
-    routes: [loaderRoute("p", "/p", ({ fetch }) => fetch("/api/x"))],
+    routes: [readRoute("p", "/p", { x: () => $fetch("/api/x") })],
     serverRoutes: rawRoutes([
       serverRoute("x", "/api/x", () => ({ x: 1 })),
       serverRoute("viaFetch", "/api/via", () => $fetch("/api/x")),
@@ -2707,7 +2718,8 @@ test("with app.baseURL $fetch, ctx.fetch and AppContext.fetch reach routes below
   expect(await (await handler.fetch(jsonRequest("/base/api/via"))).json()).toEqual({ x: 1 })
   expect(await $fetch("/api/x")).toEqual({ x: 1 })
   expect(await $fetch("/base/api/x", { baseURL: "/" })).toEqual({ x: 1 })
-  await handler.fetch(new Request("http://localhost/base/p", { headers: { accept: "text/html" } }))
+  const page = await handler.fetch(new Request("http://localhost/base/p", { headers: { accept: "text/html" } }))
+  expect(payloadOf(await page.text()).reads.p).toEqual({ x: { x: 1 } })
   expect(await seen!.fetch!("/api/x")).toEqual({ x: 1 })
   const original = globalThis.fetch
   const calls: string[] = []
@@ -2777,6 +2789,12 @@ const useFetchAdapter = (url: string, onRender?: () => void) => ({
     return { body: "<p>page</p>" }
   },
 })
+/** `run` is what the page's component does while it renders; its result is the page's text. */
+const fetchingAdapter = (run: (app: AppContext, page: string) => Promise<unknown>) => ({
+  render: async ({ app, route }: RenderContext) => ({
+    body: `<p>${JSON.stringify(await run(app as AppContext, route.name))}</p>`,
+  }),
+})
 const pageRequest = (path: string) => new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })
 const cookieHeader = (response: Response) =>
   response.headers
@@ -2823,20 +2841,13 @@ test("a loader's ctx.fetch forwards the cookies on the page", async () => {
 
 test("a forwarded cookie and the page's own setCookie of the same name keep one line, the later", async () => {
   const handler = createAppHandler({
-    routes: [
-      loaderRoute(
-        "after",
-        "/after",
-        async ({ fetch, event }) => (await fetch("/api/k"), setCookie(event, "k", "page"), {}),
-      ),
-      loaderRoute(
-        "before",
-        "/before",
-        async ({ fetch, event }) => (setCookie(event, "k", "page"), await fetch("/api/k"), {}),
-      ),
-    ],
+    routes: [route("after", "/after"), route("before", "/before")],
     serverRoutes: csrfRoutes,
-    adapter: stringAdapter,
+    adapter: fetchingAdapter(async ({ fetch, event }, name) => {
+      if (name === "before") setCookie(event!, "k", "page")
+      await fetch!("/api/k")
+      if (name === "after") setCookie(event!, "k", "page")
+    }),
     rootId: "r",
   })
   expect((await handler.fetch(pageRequest("/after"))).headers.getSetCookie()).toEqual(["k=page; Path=/"])
@@ -2866,8 +2877,8 @@ test("a cookie set by a network call is never forwarded", async () => {
     fetch: () => Response.json({ ok: true }, { headers: { "set-cookie": "net=1; Path=/" } }),
   })
   const handler = createAppHandler({
-    routes: [loaderRoute("p", "/p", ({ fetch }) => fetch(`http://localhost:${server.port}/api/k`))],
-    adapter: stringAdapter,
+    routes: [route("p", "/p")],
+    adapter: fetchingAdapter(({ fetch }) => fetch!(`http://localhost:${server.port}/api/k`)),
     rootId: "r",
   })
   const page = await handler.fetch(
@@ -2883,31 +2894,27 @@ test("a proxy route rule's upstream cookie reaches a direct request but is never
     fetch: () => Response.json({ up: true }, { headers: { "set-cookie": "third=1; Path=/" } }),
   })
   const handler = createAppHandler({
-    routes: [loaderRoute("p", "/p", async ({ fetch }) => (await fetch("/up/x"), fetch("/api/seen")))],
+    routes: [route("p", "/p")],
     serverRoutes: rawRoutes([
       serverRoute("seen", "/api/seen", (event) => ({ cookie: event.request.headers.get("cookie") })),
     ]),
     routeRules: { "/up/**": { proxy: `http://localhost:${upstream.port}/**` } },
-    adapter: stringAdapter,
+    adapter: fetchingAdapter(async ({ fetch }) => (await fetch!("/up/x"), fetch!("/api/seen"))),
     rootId: "r",
   })
   expect((await handler.fetch(jsonRequest("/up/x"))).headers.getSetCookie()).toEqual(["third=1; Path=/"])
   const page = await handler.fetch(pageRequest("/p"))
   expect(page.headers.has("set-cookie")).toBe(false)
-  expect(payloadOf(await page.text()).data.p).toEqual({ cookie: null })
+  expect(await page.text()).toContain('<p>{"cookie":null}</p>')
 })
 
-test("the error page carries the cookies a loader's call got before it threw", async () => {
+test("the error page carries the cookies a page's call got before it threw", async () => {
   const handler = createAppHandler({
-    routes: [
-      loaderRoute(
-        "p",
-        "/p",
-        async ({ fetch }) => (await fetch("/api/k"), Promise.reject(createError({ status: 404 }))),
-      ),
-    ],
+    routes: [route("p", "/p")],
     serverRoutes: csrfRoutes,
-    adapter: stringAdapter,
+    adapter: fetchingAdapter(
+      async ({ fetch }) => (await fetch!("/api/k"), Promise.reject(createError({ status: 404 }))),
+    ),
     rootId: "r",
   })
   const page = await quietly(() => handler.fetch(pageRequest("/p")))
@@ -3138,7 +3145,7 @@ test("a HEAD to a cached server route does not empty the GET answer; invalidateR
     handler: async () => ({ default: respond }) as never,
   })
   const handler = createAppHandler({
-    routes: [loaderRoute("home", "/")],
+    routes: [readRoute("home", "/")],
     adapter: stringAdapter,
     rootId: "r",
     serverRoutes: rawRoutes([
@@ -3445,12 +3452,7 @@ const securityOf = (response: Response) =>
 function hardened(options: Partial<Parameters<typeof createAppHandler>[0]> = {}) {
   const ran: string[] = []
   const handler = createAppHandler({
-    routes: [
-      loaderRoute("index", "/"),
-      loaderRoute("boom", "/boom", () => {
-        throw new Error("loader failed")
-      }),
-    ],
+    routes: [route("index", "/"), readRoute("boom", "/boom", { x: throwing(new Error("read failed")) })],
     adapter: stringAdapter,
     rootId: "r",
     errorPage: "E",
@@ -4109,26 +4111,36 @@ test("a route throw reaches the hook with phase function and the matched pattern
   expect(seen[0]!.ctx.requestId).toBe(response.headers.get("x-request-id")!)
 })
 
-test("a loader throw is phase loader", async () => {
-  const boom = new Error("loader secret")
-  const { get, seen, html } = reporting({ routes: [loaderRoute("boom", "/boom", throwing(boom))] })
-  const page = await get("/boom", html)
-  expect(page.status).toBe(500)
-  expect(await page.text()).not.toContain("loader secret")
-  expect(seen).toHaveLength(1)
-  expect(seen[0]!.error).toBe(boom)
-  expect(seen[0]!.ctx).toMatchObject({
-    phase: "loader",
-    route: "/boom",
-    handled: true,
-    masked: { status: 500, message: "Internal Server Error" },
-  })
+test("a throw of a read is phase function from a handler and phase read from a function of app/", async () => {
+  const boom = new Error("read secret")
+  const own: LazyRoute = {
+    ...route("own", "/own"),
+    component: async () => ({ default: "own", reads: { x: { fn: throwing(boom) } } }) as unknown as PageModule,
+    reads: { x: { code: true } },
+  }
+  for (const [page, phase] of [
+    [readRoute("boom", "/boom", { x: throwing(boom) }), "function"],
+    [own, "read"],
+  ] as const) {
+    const { get, seen, html } = reporting({ routes: [page] })
+    const answer = await get(page.path, html)
+    expect(answer.status).toBe(500)
+    expect(await answer.text()).not.toContain("read secret")
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.error).toBe(boom)
+    expect(seen[0]!.ctx).toMatchObject({
+      phase,
+      route: page.path,
+      handled: true,
+      masked: { status: 500, message: "Internal Server Error" },
+    })
+  }
 })
 
 test("a render throw is phase render; a failing error page adds phase error-page with the status the client got", async () => {
   const failure = new Error("render secret")
   const adapter = { render: async () => Promise.reject(failure) } as never
-  const { get, seen, html } = reporting({ routes: [loaderRoute("index", "/")], adapter })
+  const { get, seen, html } = reporting({ routes: [route("index", "/")], adapter })
   const response = await get("/", html)
   expect(response.status).toBe(500)
   expect(await response.text()).not.toContain("render secret")
@@ -4643,7 +4655,7 @@ test("HAMUR_SERVER_TIMING=1 turns it on in a build and 0 turns it off in dev", a
 test("with createMetrics and server.metrics a plugin's exporter gets the request histogram by route pattern at close; a cached page keeps its route; the scrape is not counted", async () => {
   const snapshots: MetricsSnapshot[] = []
   const handler = createAppHandler({
-    routes: [loaderRoute("post", "/posts/:id", () => ({ ok: 1 })), route("cached", "/cached")],
+    routes: [readRoute("post", "/posts/:id", { ok: () => 1 }), route("cached", "/cached")],
     adapter: stringAdapter,
     rootId: "r",
     createMetrics: createServerMetrics,
@@ -4795,8 +4807,13 @@ function layoutApp() {
   return { state, parents, routesSeen, get, document }
 }
 
-test("the payload of a page with loader data carries the server time its loaders started; one without data carries none", async () => {
-  const { document } = layoutApp()
+test("the payload of a page with reads carries the server time they were asked for; one without data carries none", async () => {
+  const handler = createAppHandler({
+    routes: [readRoute("a", "/a", { page: () => 1 }), route("plain", "/plain")],
+    adapter: stringAdapter,
+    rootId: "r",
+  })
+  const document = (path: string) => handler.fetch(pageRequest(path))
   const before = Date.now()
   const payload = payloadOf(await (await document("/a")).text()) as { loadedAt?: number }
   expect(payload.loadedAt).toBeGreaterThanOrEqual(before)
@@ -4954,7 +4971,11 @@ test("in dev a payload holding a private runtime config value logs once per page
     const lines: string[] = []
     const handler = createAppHandler({
       routes: [
-        loaderRoute("secret", "/secret", () => ({ token: "sk_live_abcdef", short: "abc", site: "https://demo.test" })),
+        readRoute("secret", "/secret", {
+          token: () => "sk_live_abcdef",
+          short: () => "abc",
+          site: () => "https://demo.test",
+        }),
       ],
       adapter: stringAdapter,
       rootId: "r",
@@ -5093,23 +5114,22 @@ describe("route boundaries", () => {
   const boundary = async () => ({ default: "DashError" })
   const dash = (child: Partial<LazyRoute>, covered = true): LazyRoute[] => [
     {
-      ...loaderRoute("dash", "/dash", () => ({ nav: "dash-nav" })),
+      ...readRoute("dash", "/dash", { nav: () => "dash-nav" }),
       ...(covered ? { error: boundary } : {}),
-      children: [{ ...loaderRoute("dash-broken", "/dash/broken"), ...(covered ? { error: boundary } : {}), ...child }],
+      children: [{ ...route("dash-broken", "/dash/broken"), ...(covered ? { error: boundary } : {}), ...child }],
     },
   ]
-  const throwing = (error: () => unknown): Partial<LazyRoute> => ({
-    loader: async () => ({
-      load: () => {
+  const throwing = (error: () => unknown): Partial<LazyRoute> =>
+    readsOf({
+      x: () => {
         throw error()
       },
-    }),
-  })
+    })
   const errorPage = "ErrorPage"
   const get = (handler: ReturnType<typeof createAppHandler>, path: string) =>
     quietly(() => handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })))
 
-  test("a child load's error renders the boundary in the child's place, below the parent with its data, with the error's status", async () => {
+  test("the error of a child's read renders the boundary in the child's place, below the parent with its reads, with the error's status", async () => {
     const errors: unknown[] = []
     const handler = createAppHandler({
       routes: dash(throwing(() => createError({ status: 500, message: "broken" }))),
@@ -5123,12 +5143,12 @@ describe("route boundaries", () => {
     const html = await response.text()
     expect(html).toContain('<div id="r">[dash][dash-broken:error DashError 500 broken]</div>')
     const payload = payloadOf(html) as unknown as {
-      data: Record<string, unknown>
+      reads: Record<string, unknown>
       status: number
       boundary: unknown
       error?: unknown
     }
-    expect(payload.data).toEqual({ dash: { nav: "dash-nav" } })
+    expect(payload.reads).toEqual({ dash: { nav: "dash-nav" } })
     expect(payload.status).toBe(500)
     expect(payload.boundary).toEqual({
       id: "dash-broken:error",
@@ -5150,7 +5170,7 @@ describe("route boundaries", () => {
     expect(html).not.toContain("db password")
   })
 
-  test("a route middleware's throw renders the boundary of its route; the parent's load still runs, the failing route's does not", async () => {
+  test("a route middleware's throw renders the boundary of its route; the parent's read still runs, the failing route's does not", async () => {
     let ran = false
     const child: Partial<LazyRoute> = {
       component: async () => ({
@@ -5163,18 +5183,18 @@ describe("route boundaries", () => {
           ],
         },
       }),
-      loader: async () => ({ load: () => void (ran = true) }),
+      ...readsOf({ ran: () => (ran = true) }),
     }
     const handler = createAppHandler({ routes: dash(child), adapter: nestingAdapter, rootId: "r", errorPage })
     const response = await get(handler, "/dash/broken")
     expect(response.status).toBe(403)
     const html = await response.text()
     expect(html).toContain("[dash][dash-broken:error DashError 403 no]")
-    expect(payloadOf(html).data).toEqual({ dash: { nav: "dash-nav" } })
+    expect(payloadOf(html).reads).toEqual({ dash: { nav: "dash-nav" } })
     expect(ran).toBe(false)
   })
 
-  test("a redirect from the same load is followed, not caught", async () => {
+  test("a redirect from the same read is followed, not caught", async () => {
     const handler = createAppHandler({
       routes: dash(throwing(() => redirect("/login"))),
       adapter: nestingAdapter,
@@ -5225,14 +5245,14 @@ describe("route boundaries", () => {
         .join("")
     const slotted = (failing: Partial<LazyRoute>): LazyRoute[] => [
       {
-        ...loaderRoute("dash", "/dash", () => ({ nav: "dash-nav" })),
-        children: [loaderRoute("dash-a", "/dash/a", () => ({ main: "a" }))],
+        ...readRoute("dash", "/dash", { nav: () => "dash-nav" }),
+        children: [readRoute("dash-a", "/dash/a", { main: () => "a" })],
         slots: {
           team: {
             routes: [
               {
-                ...loaderRoute("dash@team", "/dash", () => ({ team: "top" })),
-                children: [{ ...loaderRoute("dash@team-a", "/dash/a"), ...failing }],
+                ...readRoute("dash@team", "/dash", { team: () => "top" }),
+                children: [{ ...route("dash@team-a", "/dash/a"), ...failing }],
               },
             ],
           },
@@ -5254,7 +5274,7 @@ describe("route boundaries", () => {
       })
     const down = () => createError({ status: 503, message: "team down" })
 
-    test("a failing load renders the boundary in that outlet below the slot's entries above it; the page keeps its status and data", async () => {
+    test("a failing read renders the boundary in that outlet below the slot's entries above it; the page keeps its status and reads", async () => {
       const handler = slotHandler({ ...throwing(down), error: boundary })
       const seen: string[] = []
       handler.hooks.hook("error", (error) => void seen.push(`error ${(error as Error).message}`))
@@ -5264,7 +5284,11 @@ describe("route boundaries", () => {
       expect(response.status).toBe(200)
       expect(html).toContain("[dash]{[dash@team][dash@team-a:error DashError 503 team down]}[dash-a]</div>")
       const payload = payloadOf(html) as unknown as Record<string, unknown>
-      expect(payload.data).toEqual({ dash: { nav: "dash-nav" }, "dash-a": { main: "a" }, "dash@team": { team: "top" } })
+      expect(payload.reads).toEqual({
+        dash: { nav: "dash-nav" },
+        "dash-a": { main: "a" },
+        "dash@team": { team: "top" },
+      })
       expect(payload.slotErrors).toEqual({
         "dash@team": {
           id: "dash@team-a:error",
@@ -5301,11 +5325,15 @@ describe("route boundaries", () => {
 
     test("no cache keeps the page with a failed slot, and a prerender of it fails", async () => {
       let failing = true
-      const load = () => {
-        if (failing) throw down()
-        return { team: "up" }
+      const child = {
+        ...readsOf({
+          team: () => {
+            if (failing) throw down()
+            return "up"
+          },
+        }),
+        error: boundary,
       }
-      const child = { loader: async () => ({ load }), error: boundary }
       const handler = slotHandler(child, { "/dash/a": { isr: 60 } })
       const first = await get(handler, "/dash/a")
       expect(first.status).toBe(200)
@@ -5344,19 +5372,24 @@ describe("not-found components", () => {
   const boundary = async () => ({ default: "Boundary" })
   const routes = (): LazyRoute[] => [
     {
-      ...loaderRoute("shop", "/shop", () => ({ nav: "shop-nav" })),
+      ...readRoute("shop", "/shop", { nav: () => "shop-nav" }),
       notFound: rootNotFound,
       outletNotFound: shopNotFound,
       children: [
         {
-          ...loaderRoute("shop-id", "/shop/:id", (ctx) => {
-            if (ctx.params.id === "7") notFound("No product 7")
-            throw createError({ status: 500, message: "down" })
+          ...readRoute("shop-id", "/shop/:id", {
+            product: {
+              fn: ({ id }) => {
+                if (id === "7") notFound("No product 7")
+                throw createError({ status: 500, message: "down" })
+              },
+              input: { id: fromParam("id") },
+            },
           }),
           notFound: shopNotFound,
           error: boundary,
         },
-        { ...loaderRoute("shop-sold", "/shop/sold/:id", () => forbidden()), notFound: shopNotFound },
+        { ...readRoute("shop-sold", "/shop/sold/:id", { sold: () => forbidden() }), notFound: shopNotFound },
       ],
     },
     { ...route("docs", "/docs"), children: [route("docs-a", "/docs/a")], notFound: rootNotFound },
@@ -5375,14 +5408,14 @@ describe("not-found components", () => {
   const get = (handler: ReturnType<typeof createAppHandler>, path: string) =>
     quietly(() => handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })))
 
-  test("notFound() in a load renders the nearest not-found component in its place, before the route boundary, with 404 and the parent's data", async () => {
+  test("notFound() in a read renders the nearest not-found component in its place, before the route boundary, with 404 and the parent's reads", async () => {
     const response = await get(handlerOf(), "/shop/7")
     expect(response.status).toBe(404)
     const html = await response.text()
     expect(html).toContain("[layout:default][shop][shop-id:not-found not-found ShopNotFound 404 No product 7]")
     expect(payloadOf(html) as unknown as Record<string, unknown>).toMatchObject({
       status: 404,
-      data: { shop: { nav: "shop-nav" } },
+      reads: { shop: { nav: "shop-nav" } },
       boundary: { id: "shop-id:not-found", error: { status: 404, message: "No product 7", route: "shop-id" } },
     })
   })
@@ -5419,14 +5452,14 @@ describe("not-found components", () => {
     )
   })
 
-  test('"fuzzy" renders the deepest parent whose path is a prefix, with its data, and its outlet not-found component; else the root one', async () => {
+  test('"fuzzy" renders the deepest parent whose path is a prefix, with its reads, and its outlet not-found component; else the root one', async () => {
     const handler = handlerOf("fuzzy")
     const response = await get(handler, "/shop/7/x")
     expect(response.status).toBe(404)
     const html = await response.text()
     expect(html).toContain("[layout:default][shop][shop:outlet-not-found not-found ShopNotFound 404 Not Found]")
     expect(payloadOf(html) as unknown as Record<string, unknown>).toMatchObject({
-      data: { shop: { nav: "shop-nav" } },
+      reads: { shop: { nav: "shop-nav" } },
       boundary: { id: "shop:outlet-not-found" },
     })
     expect(await (await get(handler, "/docs/missing")).text()).toContain(
@@ -5434,13 +5467,16 @@ describe("not-found components", () => {
     )
   })
 
-  test('under "fuzzy" a parent whose own load throws a 404 renders its not-found component in its place, with an id apart from the outlet entry', async () => {
+  test('under "fuzzy" a parent whose own read throws a 404 renders its not-found component in its place, with an id apart from the outlet entry', async () => {
     const handler = createAppHandler({
       routes: [
         {
-          ...loaderRoute("item", "/item/:id", (ctx) =>
-            ctx.params.id === "999" ? notFound("No item") : { id: ctx.params.id },
-          ),
+          ...readRoute("item", "/item/:id", {
+            item: {
+              fn: ({ id }) => (id === "999" ? notFound("No item") : { id }),
+              input: { id: fromParam("id") },
+            },
+          }),
           notFound: shopNotFound,
           outletNotFound: shopNotFound,
           children: [route("item-a", "/item/:id/a")],
@@ -5520,14 +5556,16 @@ describe("status helpers", () => {
   const get = (handler: ReturnType<typeof createAppHandler>, path: string, accept = "text/html") =>
     quietly(() => handler.fetch(new Request(`http://localhost${path}`, { headers: { accept } })))
 
-  test("a load's forbidden() answers 403 with the app error page; its notFound() under a route boundary renders the boundary in its place with 404", async () => {
+  test("a read's forbidden() answers 403 with the app error page; its notFound() under a route boundary renders the boundary in its place with 404", async () => {
     const handler = createAppHandler({
       routes: [
-        loaderRoute("admin", "/admin", () => forbidden()),
+        readRoute("admin", "/admin", { x: () => forbidden() }),
         {
-          ...loaderRoute("shop", "/shop", () => ({ nav: "shop-nav" })),
+          ...readRoute("shop", "/shop", { nav: () => "shop-nav" }),
           error: boundary,
-          children: [{ ...loaderRoute("shop-id", "/shop/:id", () => notFound("No product 7")), error: boundary }],
+          children: [
+            { ...readRoute("shop-id", "/shop/:id", { product: () => notFound("No product 7") }), error: boundary },
+          ],
         },
       ],
       adapter: nestingAdapter,
@@ -5543,7 +5581,7 @@ describe("status helpers", () => {
     expect(html).toContain("[shop][shop-id:error Boundary 404 No product 7]")
     expect(payloadOf(html) as unknown as Record<string, unknown>).toMatchObject({
       status: 404,
-      data: { shop: { nav: "shop-nav" } },
+      reads: { shop: { nav: "shop-nav" } },
       boundary: { id: "shop-id:error", error: { status: 404, message: "No product 7", route: "shop-id" } },
     })
   })
@@ -5566,15 +5604,13 @@ describe("status helpers", () => {
     expect(await plain.text()).toContain("[error ErrorPage 401 Unauthorized]")
   })
 
-  test("permanentRedirect answers 308 with its Location from a load, returned or thrown, and from a route middleware, under baseURL", async () => {
+  test("permanentRedirect answers 308 with its Location from a read, returned or thrown, and from a route middleware, under baseURL", async () => {
     const make = (baseURL: string) =>
       createAppHandler({
         routes: [
           route("x", "/x"),
-          loaderRoute("returned", "/returned", () => permanentRedirect("/x")),
-          loaderRoute("thrown", "/thrown", () => {
-            throw permanentRedirect("/x")
-          }),
+          readRoute("returned", "/returned", { go: () => permanentRedirect("/x") }),
+          readRoute("thrown", "/thrown", { go: throwing(permanentRedirect("/x")) }),
           guarded("moved", "/moved", [() => permanentRedirect("/x")]),
         ],
         adapter: stringAdapter,
@@ -5766,12 +5802,13 @@ describe("answer hooks", () => {
   })
 
   test("through a render:stream hook a deferred page ends after its last resolve script, masks a late rejection, and an abort closes the document", async () => {
-    const load = () => ({
-      slow: delay(100, 2),
-      bad: new Promise((_, reject) => setTimeout(() => reject(new Error("secret detail")), 50)),
-    })
     const handler = createAppHandler({
-      routes: [loaderRoute("page", "/", load)],
+      routes: [
+        readRoute("page", "/", {
+          slow: { fn: () => delay(100, 2), lazy: true },
+          bad: { fn: () => delay(50, undefined).then(throwing(new Error("secret detail"))), lazy: true },
+        }),
+      ],
       adapter: deferredAdapter(),
       rootId: "r",
       manifest: ENTRY_MANIFEST,
@@ -5787,7 +5824,7 @@ describe("answer hooks", () => {
     expect(html.endsWith('<script>(self.__hamur_resolve||=[]).push([0,0,"2"])</script></body></html>')).toBe(true)
 
     const pending = createAppHandler({
-      routes: [loaderRoute("page", "/", () => ({ slow: new Promise(() => {}) }))],
+      routes: [readRoute("page", "/", { slow: { fn: () => new Promise(() => {}), lazy: true } })],
       adapter: deferredAdapter(),
       rootId: "r",
       manifest: ENTRY_MANIFEST,
@@ -5899,7 +5936,7 @@ describe("answer hooks", () => {
     let slow: Promise<unknown> | undefined
     const adapter = {
       render: async (ctx: RenderContext) => {
-        slow = (ctx.payload.data as Record<string, Record<string, Promise<unknown>>>).page!.slow
+        slow = (ctx.payload.reads as Record<string, Record<string, Promise<unknown>>>).page!.slow
         return {
           body: new ReadableStream<Uint8Array>({
             start: (controller) => controller.enqueue(new TextEncoder().encode("<p>shell</p>")),
@@ -5910,7 +5947,7 @@ describe("answer hooks", () => {
       },
     }
     const handler = createAppHandler({
-      routes: [loaderRoute("page", "/", () => ({ slow: new Promise(() => {}) }))],
+      routes: [readRoute("page", "/", { slow: { fn: () => new Promise(() => {}), lazy: true } })],
       adapter,
       rootId: "r",
       manifest: ENTRY_MANIFEST,
@@ -6235,7 +6272,7 @@ describe("shells", () => {
     async render(ctx: RenderContext) {
       const entry = ctx.tree.components.at(-1)!
       if (typeof entry.component === "function") return { body: String(await entry.component(entry.props ?? {}, ctx)) }
-      const greeting = (ctx.payload.data as Record<string, Record<string, Promise<unknown>>>).page?.greeting
+      const greeting = (ctx.payload.reads as Record<string, Record<string, Promise<unknown>>>).page?.greeting
       const settled = greeting && settledOf(greeting)
       const { attributes } = renderServerIsland(ctx.app, "user", "User", { tone: "warm" })
       const written = Object.entries(await attributes)
@@ -6267,7 +6304,10 @@ describe("shells", () => {
     } = {},
   ) {
     const greeting = options.greeting ?? ((event: HamurEvent) => delay(300, `Hello ${who(event)}`))
-    const page = loaderRoute("page", "/product", ({ event }) => ({ title: "Lamp", greeting: greeting(event) }))
+    const page = readRoute("page", "/product", {
+      title: () => "Lamp",
+      greeting: { fn: (_input, { event }) => greeting(event), lazy: true },
+    })
     return createAppHandler({
       routes: [
         options.document
@@ -6333,7 +6373,7 @@ describe("shells", () => {
     expect(shell.html).not.toContain("</body>")
     expect(shell.end).toBe("</body></html>")
     expect(shell.holes).toEqual([
-      { kind: "deferred", id: 0, route: "page", key: "greeting" },
+      { kind: "deferred", id: 0, route: "page", key: "greeting", read: true },
       { kind: "server-island", uid: "s0", name: "User", p: expect.any(String) },
     ])
   })
@@ -6431,7 +6471,7 @@ describe("shells", () => {
     await response.body?.cancel()
   })
 
-  test("a value the request's load gives as plain data where the build saw a promise fills the hole as settled", async () => {
+  test("a value the request's lazy read gives at once where the build held a promise fills the hole as settled", async () => {
     const shell = await builtShell()
     const handler = shellApp({ shells: { "/product": shell }, greeting: (event) => `Hi ${who(event)}` })
     const { rest } = await chunks(
@@ -6477,25 +6517,21 @@ describe("shells", () => {
 })
 
 describe("ensureStatic", () => {
-  type Mod = import("../app/loader.ts").LoaderModule
+  type Run = Parameters<typeof readHandler>[0]
   const adapter = { render: async () => ({ body: "<p>page</p>" }) }
-  const route = (load: Mod["load"]): LazyRoute => {
-    const mod: Mod = { load }
-    return {
-      name: "x",
-      path: "/x",
-      children: [],
-      component: async () => ({ default: "x" }),
-      loader: async () => mod,
-      sharedLoader: async () => mod,
-      loaderFile: "/srv/app/pages/x.load.ts",
-    }
-  }
-  const reading = ({ event }: { event: HamurEvent }) => ({ cookie: getCookie(event, "x") })
+  const route = (run: Run, lazy?: true): LazyRoute => ({
+    name: "x",
+    path: "/x",
+    file: "/srv/app/pages/x.ts",
+    children: [],
+    component: async () => ({ default: "x" }),
+    ...readsOf({ value: { fn: run, ...(lazy ? { lazy } : {}) } }),
+  })
+  const reading: Run = (_input, { event }) => ({ cookie: getCookie(event, "x") })
   const request = () => new Request("http://localhost/x", { headers: { accept: "text/html" } })
-  const handlerOf = (load: Mod["load"], rule: RouteRule, dev = false, lines: string[] = []) =>
+  const handlerOf = (run: Run, rule: RouteRule, dev = false, lines: string[] = []) =>
     createAppHandler({
-      routes: [route(load)],
+      routes: [route(run)],
       adapter,
       rootId: "r",
       manifest: ENTRY_MANIFEST,
@@ -6504,22 +6540,22 @@ describe("ensureStatic", () => {
       writeLine: (_level, line) => void lines.push(line),
     })
 
-  test("a prerender request reads the cookie, a header and the client address: each throws and is listed with the load file", async () => {
-    const reads = async (load: Mod["load"]) => {
+  test("a prerender request reads the cookie, a header and the client address: each throws and is listed with the page file", async () => {
+    const reads = async (run: Run) => {
       const asked = markPrerender(request())
       const list = collectStaticReads(asked)
-      const response = await handlerOf(load, { ensureStatic: true }).fetch(asked)
+      const response = await handlerOf(run, { ensureStatic: true }).fetch(asked)
       await response.text()
       return { status: response.status, list }
     }
     const cookie = await reads(reading)
     expect(cookie.status).toBe(500)
-    expect(cookie.list).toEqual(['app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request'])
-    expect((await reads(({ event }) => ({ h: getRequestHeader(event, "x-token") }))).list).toEqual([
-      'app/pages/x.load.ts reads the header "x-token"; a static page cannot read the request',
+    expect(cookie.list).toEqual(['app/pages/x.ts reads the cookie "x"; a static page cannot read the request'])
+    expect((await reads((_input, { event }) => ({ h: getRequestHeader(event, "x-token") }))).list).toEqual([
+      'app/pages/x.ts reads the header "x-token"; a static page cannot read the request',
     ])
-    expect((await reads(({ event }) => ({ ip: getRequestIP(event) }))).list).toEqual([
-      "app/pages/x.load.ts reads the client address; a static page cannot read the request",
+    expect((await reads((_input, { event }) => ({ ip: getRequestIP(event) }))).list).toEqual([
+      "app/pages/x.ts reads the client address; a static page cannot read the request",
     ])
   })
 
@@ -6537,63 +6573,57 @@ describe("ensureStatic", () => {
     for (let index = 0; index < 2; index++) expect((await handler.fetch(request())).status).toBe(200)
     expect(lines.filter((line) => line.includes("a static page cannot read the request"))).toEqual([
       "[hamur] " +
-        diagnostic("HAMUR_W2021", 'app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request'),
+        diagnostic("HAMUR_W2021", 'app/pages/x.ts reads the cookie "x"; a static page cannot read the request'),
     ])
   })
 
-  const LOADS = [
+  const READS = [
     "const keep = (value) => ({ value: String(value) })",
-    'export const get = ({ event }) => keep(event.request.headers.get("X-Tenant"))',
-    'export const has = ({ event }) => keep(event.request.headers.has("x-tenant"))',
-    "export const entries = ({ event }) => keep([...event.request.headers.entries()])",
-    "export const keys = ({ event }) => keep([...event.request.headers.keys()])",
-    "export const values = ({ event }) => keep([...event.request.headers.values()])",
-    "export const forEach = ({ event }) => keep(event.request.headers.forEach(() => {}))",
-    "export const iteration = ({ event }) => keep(Object.fromEntries(event.request.headers))",
-    "export const getSetCookie = ({ event }) => keep(event.request.headers.getSetCookie())",
-    "export const clone = ({ event }) => keep(event.request.clone().url)",
-    "export const copy = ({ event }) => keep(new Request(event.request).url)",
-    "export const url = ({ event }) => keep(new URL(event.request.url).pathname + event.request.method)",
+    'export const get = (_input, { event }) => keep(event.request.headers.get("X-Tenant"))',
+    'export const has = (_input, { event }) => keep(event.request.headers.has("x-tenant"))',
+    "export const entries = (_input, { event }) => keep([...event.request.headers.entries()])",
+    "export const keys = (_input, { event }) => keep([...event.request.headers.keys()])",
+    "export const values = (_input, { event }) => keep([...event.request.headers.values()])",
+    "export const forEach = (_input, { event }) => keep(event.request.headers.forEach(() => {}))",
+    "export const iteration = (_input, { event }) => keep(Object.fromEntries(event.request.headers))",
+    "export const getSetCookie = (_input, { event }) => keep(event.request.headers.getSetCookie())",
+    "export const clone = (_input, { event }) => keep(event.request.clone().url)",
+    "export const copy = (_input, { event }) => keep(new Request(event.request).url)",
+    "export const url = (_input, { event }) => keep(new URL(event.request.url).pathname + event.request.method)",
     "export const nothing = () => ({ ok: true })",
     "const wait = (ms) => new Promise((done) => setTimeout(done, ms))",
-    'export const late = async ({ event }) => { await wait(40); return keep(event.request.headers.get("x-tenant")) }',
+    'export const late = async (_input, { event }) => { await wait(40); return keep(event.request.headers.get("x-tenant")) }',
     "export const slow = async () => { await wait(40); return { ok: true } }",
     "export const quick = async () => { await wait(10); return { ok: true } }",
-    "export const lib = ({ event }) => keep(user(event.request))",
-    'export const me = async ({ fetch }) => keep(await fetch("/api/me").catch(() => null))',
+    "export const lib = (_input, { event }) => keep(user(event.request))",
+    'export const me = (fetchOf) => async (_input, { event }) => keep(await fetchOf(event)("/api/me").catch(() => null))',
     'import { user } from "../../node_modules/auth-lib/index.js"',
-    'export const tail = ({ event }) => event.request.headers.get("x-tenant")',
-    "export const guarded = (check) => async ({ event }) => { await check(event); return { ok: true } }",
+    'export const tail = (_input, { event }) => event.request.headers.get("x-tenant")',
+    "export const guarded = (check) => async (_input, { event }) => { await check(event); return { ok: true } }",
   ].join("\n")
-  const directLoads = async () => {
+  const directReads = async () => {
     const app = await createApp({
-      "app/pages/x.load.ts": LOADS,
+      "app/lib/reads.ts": READS,
       "node_modules/auth-lib/index.js":
         'export const user = (request) => {\n  const cookie = request.headers.get("cookie")\n  return cookie\n}',
     })
     apps.push(app)
-    const file = join(app.root, "app/pages/x.load.ts")
-    return { file, loads: (await import(file)) as Record<string, Mod["load"]> }
+    return (await import(join(app.root, "app/lib/reads.ts"))) as Record<string, Run>
   }
   const directHandler = (
-    file: string,
-    load: Mod["load"],
+    run: Run,
     dev = false,
     lines: string[] = [],
     options: {
-      blocking?: false
-      slot?: Mod["load"]
+      lazy?: true
+      slot?: Run
       render?: (ctx: RenderContext) => Promise<{ body: string }>
       trustProxy?: true
       noContext?: true
     } = {},
   ) => {
-    const page: LazyRoute = { ...route(load), loaderFile: file }
-    if (options.blocking === false) {
-      const mod: Mod = { load, blocking: false }
-      page.loader = page.sharedLoader = async () => mod
-    }
-    if (options.slot) page.slots = { side: { routes: [{ ...route(options.slot), name: "x@side", loaderFile: file }] } }
+    const page = route(run, options.lazy)
+    if (options.slot) page.slots = { side: { routes: [{ ...route(options.slot), name: "x@side" }] } }
     return createAppHandler({
       routes: [page],
       ...(options.noContext ? {} : { asyncContext: () => new AsyncLocalStorage<RequestStore>() }),
@@ -6624,7 +6654,7 @@ describe("ensureStatic", () => {
     return lines.filter((text) => text.includes("a static page cannot read the request"))
   }
   const READ = (what: string, at: string) =>
-    `app/pages/x.load.ts reads ${what}; a static page cannot read the request (at ${at})`
+    `app/pages/x.ts reads ${what}; a static page cannot read the request (at ${at})`
 
   test.each([
     ["get", 2, 'the header "x-tenant"'],
@@ -6637,96 +6667,93 @@ describe("ensureStatic", () => {
     ["getSetCookie", 9, 'the header "set-cookie"'],
     ["clone", 10, "the request"],
     ["copy", 11, "the request headers"],
-  ] as const)("a load's own %s of event.request fails the prerender and warns in dev", async (name, line, what) => {
-    const { file, loads } = await directLoads()
-    const message = `app/pages/x.load.ts reads ${what}; a static page cannot read the request (at ${name} app/pages/x.load.ts:${line})`
+  ] as const)("a read's own %s of event.request fails the prerender and warns in dev", async (name, line, what) => {
+    const reads = await directReads()
+    const message = `app/pages/x.ts reads ${what}; a static page cannot read the request (at ${name} app/lib/reads.ts:${line})`
     const asked = markPrerender(request())
     const list = collectStaticReads(asked)
-    const response = await directHandler(file, loads[name]).fetch(asked)
+    const response = await directHandler(reads[name]!).fetch(asked)
     await response.text()
     expect(response.status).toBe(500)
     expect(list).toEqual([message])
     const lines: string[] = []
-    expect((await directHandler(file, loads[name], true, lines).fetch(request())).status).toBe(200)
+    expect((await directHandler(reads[name]!, true, lines).fetch(request())).status).toBe(200)
     expect(lines.filter((text) => text.includes("a static page cannot read the request"))).toEqual([
       "[hamur] " + diagnostic("HAMUR_W2021", message),
     ])
   })
 
   test("a read of the request during the prerender fails it with its code", async () => {
-    const { file, loads } = await directLoads()
+    const reads = await directReads()
     const lines: string[] = []
-    const response = await directHandler(file, loads.get, false, lines).fetch(markPrerender(request()))
+    const response = await directHandler(reads.get!, false, lines).fetch(markPrerender(request()))
     await response.text()
     expect(response.status).toBe(500)
-    expect(lines.some((line) => line.includes("HAMUR_E2108 app/pages/x.load.ts reads"))).toBe(true)
+    expect(lines.some((line) => line.includes("HAMUR_E2108 app/pages/x.ts reads"))).toBe(true)
   })
 
-  test("a load that reads only the url and the method, or nothing, prerenders", async () => {
-    const { file, loads } = await directLoads()
+  test("a read that takes only the url and the method, or nothing, prerenders", async () => {
+    const reads = await directReads()
     for (const name of ["url", "nothing"]) {
       const asked = markPrerender(request())
       const list = collectStaticReads(asked)
-      expect((await directHandler(file, loads[name]).fetch(asked)).status).toBe(200)
+      expect((await directHandler(reads[name]!).fetch(asked)).status).toBe(200)
       expect(list).toEqual([])
     }
   })
 
-  test("a slot load that reads after the page's loads ended still counts", async () => {
-    const { file, loads } = await directLoads()
-    const message = READ('the header "x-tenant"', "app/pages/x.load.ts:15")
-    expect((await prerendered(directHandler(file, loads.quick, false, [], { slot: loads.late }))).list).toEqual([
-      message,
-    ])
+  test("a slot's read that reads the request after the page's reads ended still counts", async () => {
+    const reads = await directReads()
+    const message = READ('the header "x-tenant"', "app/lib/reads.ts:15")
+    expect((await prerendered(directHandler(reads.quick!, false, [], { slot: reads.late! }))).list).toEqual([message])
     const lines: string[] = []
-    expect(await warned(directHandler(file, loads.quick, true, lines, { slot: loads.late }), lines)).toEqual([
+    expect(await warned(directHandler(reads.quick!, true, lines, { slot: reads.late! }), lines)).toEqual([
       "[hamur] " + diagnostic("HAMUR_W2021", message),
     ])
   })
 
-  test("the guard ends with the last of the page and slot loads, so the render reads freely", async () => {
-    const { file, loads } = await directLoads()
+  test("the guard ends with the last of the page's and the slot's reads, so the render reads freely", async () => {
+    const reads = await directReads()
     const render = async (ctx: RenderContext) => ({ body: `<p>${getCookie(ctx.app.event!, "theme") ?? ""}</p>` })
-    const built = await prerendered(directHandler(file, loads.quick, false, [], { slot: loads.slow, render }))
+    const built = await prerendered(directHandler(reads.quick!, false, [], { slot: reads.slow!, render }))
     expect(built).toEqual({ status: 200, list: [] })
   })
 
-  test("a blocking = false load that reads after its first await still counts", async () => {
-    const { file, loads } = await directLoads()
-    const message = READ('the header "x-tenant"', "app/pages/x.load.ts:15")
-    expect((await prerendered(directHandler(file, loads.late, false, [], { blocking: false }))).list).toEqual([message])
+  test("a lazy read that reads the request after its first await still counts", async () => {
+    const reads = await directReads()
+    const message = READ('the header "x-tenant"', "app/lib/reads.ts:15")
+    expect((await prerendered(directHandler(reads.late!, false, [], { lazy: true }))).list).toEqual([message])
     const lines: string[] = []
-    expect(await warned(directHandler(file, loads.late, true, lines, { blocking: false }), lines)).toEqual([
+    expect(await warned(directHandler(reads.late!, true, lines, { lazy: true }), lines)).toEqual([
       "[hamur] " + diagnostic("HAMUR_W2021", message),
     ])
   })
 
-  test("a blocking = false load still pending while the page renders leaves the render's reads alone", async () => {
-    const { file, loads } = await directLoads()
+  test("a lazy read still pending while the page renders leaves the render's reads alone", async () => {
+    const reads = await directReads()
     const render = async (ctx: RenderContext) => ({ body: `<p>${getCookie(ctx.app.event!, "theme") ?? ""}</p>` })
-    const built = await prerendered(directHandler(file, loads.slow, false, [], { blocking: false, render }))
+    const built = await prerendered(directHandler(reads.slow!, false, [], { lazy: true, render }))
     expect(built).toEqual({ status: 200, list: [] })
   })
 
-  test("a load whose read is a tail call, which Bun drops from the stack, still counts", async () => {
-    const { file, loads } = await directLoads()
-    expect((await prerendered(directHandler(file, loads.tail))).list).toEqual([
-      expect.stringContaining('app/pages/x.load.ts reads the header "x-tenant"; a static page cannot read the request'),
+  test("a read of the request in a tail call, which Bun drops from the stack, still counts", async () => {
+    const reads = await directReads()
+    expect((await prerendered(directHandler(reads.tail!))).list).toEqual([
+      expect.stringContaining('app/pages/x.ts reads the header "x-tenant"; a static page cannot read the request'),
     ])
   })
 
-  test("without an async context a pending blocking = false load's direct read still counts", async () => {
-    const { file, loads } = await directLoads()
-    const built = await prerendered(directHandler(file, loads.late, false, [], { blocking: false, noContext: true }))
-    expect(built.list).toEqual([READ('the header "x-tenant"', "app/pages/x.load.ts:15")])
+  test("without an async context a pending lazy read's direct read of the request still counts", async () => {
+    const reads = await directReads()
+    const built = await prerendered(directHandler(reads.late!, false, [], { lazy: true, noContext: true }))
+    expect(built.list).toEqual([READ('the header "x-tenant"', "app/lib/reads.ts:15")])
   })
 
-  test("a cached function a load calls reads only the headers its fork copies, which is not a read for the visitor", async () => {
+  test("a cached function a read calls reads only the headers its fork copies, which is not a read for the visitor", async () => {
     mountStorage("static-guard-cache", memoryDriver())
     const getPosts = defineCachedFunction(async () => ({ posts: 1 }), { maxAge: 60, base: "static-guard-cache" })
-    const { file } = await directLoads()
     const built = await prerendered(
-      directHandler(file, () => getPosts(), false, [], { trustProxy: true }),
+      directHandler(() => getPosts(), false, [], { trustProxy: true }),
       {
         "x-forwarded-host": "a.example",
         "x-forwarded-proto": "https",
@@ -6758,32 +6785,33 @@ describe("ensureStatic", () => {
       (event: HamurEvent) => getRequestFingerprint(event, { ip: false, userAgent: true }),
       'the header "user-agent"',
     ],
-  ] as const)("%s called from an app's load counts", async (_name, check, what) => {
-    const { file, loads } = await directLoads()
-    const guarded = loads.guarded as unknown as (check: (event: HamurEvent) => unknown) => Mod["load"]
-    const built = await prerendered(directHandler(file, guarded(check)), { authorization: "Bearer t", cookie: "big=1" })
+  ] as const)("%s called from an app's read counts", async (_name, check, what) => {
+    const reads = await directReads()
+    const guarded = reads.guarded as unknown as (check: (event: HamurEvent) => unknown) => Run
+    const built = await prerendered(directHandler(guarded(check)), { authorization: "Bearer t", cookie: "big=1" })
     expect(built.list).toEqual([
-      expect.stringContaining(`app/pages/x.load.ts reads ${what}; a static page cannot read the request`),
+      expect.stringContaining(`app/pages/x.ts reads ${what}; a static page cannot read the request`),
     ])
   })
 
-  test("a library under node_modules that reads the cookie for a load counts", async () => {
-    const { file, loads } = await directLoads()
-    const message = READ('the header "cookie"', "lib app/pages/x.load.ts:18")
-    expect((await prerendered(directHandler(file, loads.lib))).list).toEqual([message])
+  test("a library under node_modules that reads the cookie for a read counts", async () => {
+    const reads = await directReads()
+    const message = READ('the header "cookie"', "lib app/lib/reads.ts:18")
+    expect((await prerendered(directHandler(reads.lib!))).list).toEqual([message])
   })
 
-  test("ctx.fetch forwarding the visitor's cookie or authorization counts", async () => {
-    const { file, loads } = await directLoads()
-    const forwarded = async (header: string, value: string) =>
-      (await prerendered(directHandler(file, loads.me), { [header]: value })).list
+  test("a fetch on the event forwarding the visitor's cookie or authorization counts", async () => {
+    const reads = await directReads()
+    const me = reads.me as unknown as (fetchOf: (event: HamurEvent) => ReturnType<typeof createFetch>) => Run
+    const handler: ReturnType<typeof directHandler> = directHandler(
+      me((event) => createFetch({ event, local: () => (request) => handler.fetch(request) })),
+    )
+    const forwarded = async (header: string, value: string) => (await prerendered(handler, { [header]: value })).list
     expect(await forwarded("cookie", "sid=1")).toEqual([
-      expect.stringContaining('app/pages/x.load.ts reads the header "cookie"; a static page cannot read the request'),
+      expect.stringContaining('app/pages/x.ts reads the header "cookie"; a static page cannot read the request'),
     ])
     expect(await forwarded("authorization", "Bearer t")).toEqual([
-      expect.stringContaining(
-        'app/pages/x.load.ts reads the header "authorization"; a static page cannot read the request',
-      ),
+      expect.stringContaining('app/pages/x.ts reads the header "authorization"; a static page cannot read the request'),
     ])
     expect(await forwarded("x-other", "1")).toEqual([])
   })
@@ -6947,7 +6975,7 @@ test("a redirect, a cached page, a HEAD request and a no-store page get no Link 
   expect((await noStore.get("/")).headers.get("link")).toBeNull()
 })
 
-test("page:data gets the route and the loader data keyed by route name once, before page:start and the render", async () => {
+test("page:data gets the route and the values of its reads by route and name once, before page:start and the render", async () => {
   const calls: string[] = []
   const watcher = {
     name: "watcher",
@@ -6960,15 +6988,36 @@ test("page:data gets the route and the loader data keyed by route name once, bef
   }
   const adapter = { render: async () => (calls.push("render"), { body: "<p>page</p>" }) }
   const handler = createAppHandler({
-    routes: [loaderRoute("page", "/", () => ({ n: 1 }))],
+    routes: [
+      {
+        ...route("blog-slug", "/blog/:slug"),
+        reads: { post: { i: { slug: { "~p": "slug" } }, code: true }, rows: { h: "rows" } },
+        readHandlers: { rows: async () => async () => [1, 2] },
+        component: async () => ({
+          default: "page",
+          reads: { post: { fn: ({ slug }: { slug: string }) => ({ slug }) } },
+        }),
+      },
+      route("plain", "/plain"),
+    ],
     adapter,
     rootId: "r",
     manifest: ENTRY_MANIFEST,
     plugins: [watcher],
     writeLine: () => {},
   })
-  await (await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))).text()
-  expect(calls).toEqual(['data page {"page":{"n":1}}', "start", "render"])
+  const get = async (path: string) =>
+    (await handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))).text()
+  await get("/blog/a")
+  await get("/plain")
+  expect(calls).toEqual([
+    'data blog-slug {"blog-slug":{"post":{"slug":"a"},"rows":[1,2]}}',
+    "start",
+    "render",
+    "data plain {}",
+    "start",
+    "render",
+  ])
 })
 
 describe("server.health", () => {
@@ -7084,7 +7133,7 @@ describe("a page whose stream ends within the turn", () => {
 
   test("a page with a deferred value streams", async () => {
     const handler = createAppHandler({
-      routes: [loaderRoute("page", "/", () => ({ slow: delay(20, 2) }))],
+      routes: [readRoute("page", "/", { slow: { fn: () => delay(20, 2), lazy: true } })],
       adapter: { render: async () => ({ body: streamOf(["<p>page</p>"]) }) },
       rootId: "r",
       manifest: ENTRY_MANIFEST,
@@ -7252,11 +7301,7 @@ describe("page scripts in the document", () => {
         page("empty", undefined, { islands: true }),
         page("bare", { scripts: false }),
         page("boom", undefined, {
-          loader: async () => ({
-            load: () => {
-              throw createError({ status: 500, message: "no" })
-            },
-          }),
+          ...readsOf({ x: throwing(createError({ status: 500, message: "no" })) }),
         }),
       ],
       adapter: {
@@ -7911,7 +7956,7 @@ test("a file-only page with dynamicParams = false answers a param its entries di
   expect(lines.filter((line) => line.includes("HAMUR_E2122"))).toEqual([])
 })
 
-test("an unlisted param of a file-only page under a not-found component answers the 404 an untrimmed page answers: the layout, the page above with its data and headers, and the component", async () => {
+test("an unlisted param of a file-only page under a not-found component answers the 404 an untrimmed page answers: the layout, the page above with its reads and headers, and the component", async () => {
   const adapter = {
     render: async (ctx: {
       tree: {
@@ -7926,10 +7971,12 @@ test("an unlisted param of a file-only page under a not-found component answers 
         .join(""),
     }),
   }
-  const guide = {
-    load: async () => ({ nav: "guide-nav" }),
-    headers: () => ({ "cache-control": "max-age=60", "x-guide": "1" }),
-  }
+  const guide = readsOf({
+    nav: async (_input, { event }) => {
+      setHeader(event, "x-guide", "1")
+      return "guide-nav"
+    },
+  })
   const handlerOf = (trimmed: boolean) => {
     const slug: LazyRoute = trimmed
       ? {
@@ -7937,16 +7984,14 @@ test("an unlisted param of a file-only page under a not-found component answers 
           path: "/guide/:slug",
           children: [],
           component: fileOnlyPage,
-          loader: fileOnlyPage as never,
-          sharedLoader: fileOnlyPage as never,
+          fileOnly: true,
         }
       : {
           name: "guide-slug",
           path: "/guide/:slug",
           children: [],
           component: async () => ({ default: "Slug" }),
-          loader: async () => ({ load: typedLoad(() => ({ post: 1 })) }),
-          sharedLoader: async () => ({ load: typedLoad(() => ({ post: 1 })) }),
+          ...readsOf({ post: () => 1 }),
         }
     return createAppHandler({
       routes: [
@@ -7955,8 +8000,7 @@ test("an unlisted param of a file-only page under a not-found component answers 
           path: "/guide",
           children: [{ ...slug, notFound: async () => ({ default: "GuideNotFound" }) }],
           component: async () => ({ default: "Guide" }),
-          loader: async () => guide,
-          sharedLoader: async () => guide,
+          ...guide,
         },
       ],
       layouts: { default: async () => ({ default: "Layout" }) },
@@ -7979,6 +8023,7 @@ test("an unlisted param of a file-only page under a not-found component answers 
   expect(answers[0]!.body).toContain(
     "[layout:default Layout][guide Guide][guide-slug:not-found GuideNotFound 404 Page Not Found: /guide/zzz]",
   )
+  expect(answers[0]!.body).toContain('"reads":{"guide":{"nav":"guide-nav"}}')
   expect(new Headers(answers[0]!.headers).get("x-guide")).toBe("1")
   expect(answers[1]).toEqual(answers[0]!)
   const listed = await handlerOf(true).fetch(new Request("http://localhost/guide/a", html))
@@ -8320,15 +8365,10 @@ describe("the chunk table of an island page's payload", () => {
     }
   })
 
-  test('a loader that throws answers the app error page as an island page when its meta.hydrate is "islands"', async () => {
+  test('a read that throws answers the app error page as an island page when its meta.hydrate is "islands"', async () => {
     const failing: LazyRoute = {
       ...route("bad", "/bad"),
-      loader: async () => ({
-        load: () => {
-          throw createError({ status: 500, message: "boom" })
-        },
-      }),
-      hasLoader: true,
+      ...readsOf({ x: throwing(createError({ status: 500, message: "boom" })) }),
     }
     const read: unknown[] = []
     const answer = async (meta: PageModule["meta"], island: boolean) => {
@@ -8477,11 +8517,7 @@ describe("the registration script of the service worker", () => {
         page("bare", "/bare", { scripts: false }),
         {
           ...route("boom", "/boom"),
-          loader: async () => ({
-            load: () => {
-              throw createError({ status: 500, message: "no" })
-            },
-          }),
+          ...readsOf({ x: throwing(createError({ status: 500, message: "no" })) }),
         },
       ],
       adapter: {

@@ -4,7 +4,7 @@ export type ErrorPhase =
   | "request"
   | "middleware"
   | "route"
-  | "loader"
+  | "read"
   | "function"
   | "render"
   | "error-page"
