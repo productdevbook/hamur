@@ -21,6 +21,7 @@ const HAMUR = [
   [SERVER_URL, "Hamur Server"],
   [GITHUB_URL, "GitHub"],
   [DISCORD_URL, "Discord"],
+  [X_URL, "X"],
 ] as const
 
 const COLUMNS: FootColumn[] = [

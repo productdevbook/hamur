@@ -8,6 +8,7 @@ import { Link, useRoute } from '@hamur/adapter-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DISCORD_URL, GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { useTheme } from '../lib/theme'
+import { X_URL } from '../lib/urls'
 import { Icon } from './icons'
 import { Logo, LogoArt } from './Logo'
 import { AHEAD, NavLink } from './NavLink'
@@ -89,6 +90,9 @@ export function Bar({
       </a>
       <a href={DISCORD_URL} className="ds-icon ds-ext" aria-label="Discord" rel="noreferrer">
         <Icon name="discord" />
+      </a>
+      <a href={X_URL} className="ds-icon ds-ext" aria-label="X" rel="noreferrer">
+        <Icon name="x" />
       </a>
       <Toggle
         className="ds-icon"
