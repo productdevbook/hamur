@@ -1,11 +1,9 @@
-/** The builder's dialogs: the code to take, a theme to open, a component to find. */
+/** The ways a theme goes into an app, and the way one comes back from its code. */
 import { Button } from '@hamur/ui-react/button'
-import { Dialog } from '@hamur/ui-react/dialog'
-import { Switch } from '@hamur/ui-react/switch'
 import { Tabs } from '@hamur/ui-react/tabs'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
-import { Code } from '../components/Code'
+import { CodeBlock } from '../components/parts'
 import { useCopyText } from '../components/Toasts'
 import { byBoardOrder } from '../lib/live'
 import {
@@ -49,45 +47,6 @@ export function Segments<T extends string | number>({
   )
 }
 
-function Window({
-  title,
-  open,
-  onClose,
-  wide,
-  children,
-}: {
-  title: string
-  open: boolean
-  onClose: () => void
-  wide?: boolean
-  children: ReactNode
-}) {
-  const popup = useRef<HTMLDivElement>(null)
-  return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="uc-scrim" />
-        <Dialog.Popup
-          ref={popup}
-          className="uc-layer uc-window"
-          data-wide={wide || undefined}
-          initialFocus={() =>
-            popup.current?.querySelector<HTMLElement>('.uc-input:not(.uc-name)') ?? true
-          }
-        >
-          <header>
-            <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Close className="uc-button" data-quiet="">
-              Close
-            </Dialog.Close>
-          </header>
-          {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  )
-}
-
 function Line({ text, label }: { text: string; label: string }) {
   const copy = useCopyText()
   return (
@@ -110,7 +69,7 @@ const PARTS: [Part, string, string][] = [
   ['fonts', 'Fonts only', 'The heading and text fonts. Your components stay as they are.'],
 ]
 
-/** The New project tab: what to start with, and the commands for it. */
+/** The New app tab: what to start with, and the commands for it. */
 function NewProject({
   config,
   data,
@@ -228,32 +187,27 @@ function NewProject({
   )
 }
 
-export function CodeWindow({
-  open,
-  onClose,
+/** The theme's code, and the ways into an app: a new one, one the reader has, CSS, a prompt. */
+export function TakeIt({
   config,
   data,
   fw,
   onFramework,
   manager,
   onManager,
-  onPointer,
 }: {
-  open: boolean
-  onClose: () => void
   config: Config
   data: CreateData
   fw: FrameworkInfo
   onFramework: (id: string) => void
   manager: number
   onManager: (manager: number) => void
-  onPointer: (on: boolean) => void
 }) {
   const [tab, setTab] = useState('new')
   const [part, setPart] = useState<Part>('all')
   const copy = useCopyText()
   const command = themeCommand(config, fw.id, manager, data, 'all')
-  const css = open && tab === 'css' ? cssOf(config, data) : ''
+  const css = tab === 'css' ? cssOf(config, data) : ''
   const prompt = [
     `Use the hamur registry for this ${fw.label} app.`,
     '',
@@ -291,16 +245,24 @@ export function CodeWindow({
     </p>
   )
   return (
-    <Window title="Get the code" open={open} onClose={onClose} wide>
+    <section className="uc-take" aria-labelledby="uc-take" data-ui-create-take="">
+      <div>
+        <h2 id="uc-take">Take it with you</h2>
+        <p className="u-lead">
+          The code <code>{codeOf(config)}</code> is the whole theme. The same code always gives the
+          same theme.
+        </p>
+        <Line text={`${data.origin}/ui/create?c=${codeOf(config)}`} label="Link" />
+      </div>
       <Tabs.Root value={tab} onValueChange={(value) => setTab(String(value))}>
-        <Tabs.List className="uc-tabs" aria-label="How to use it">
+        <Tabs.List className="u-tabs" aria-label="How to use it">
           {[
-            ['new', 'New project'],
-            ['old', 'Existing project'],
+            ['new', 'New app'],
+            ['old', 'The app I have'],
             ['css', 'CSS'],
             ['prompt', 'Prompt'],
           ].map(([value, text]) => (
-            <Tabs.Tab key={value} value={value}>
+            <Tabs.Tab key={value} value={value} className="u-tab">
               {text}
             </Tabs.Tab>
           ))}
@@ -322,15 +284,8 @@ export function CodeWindow({
           {setup}
         </Tabs.Panel>
         <Tabs.Panel value="css" className="uc-panel">
-          <div className="uc-panel-head">
-            <p className="uc-note">The same theme as a stylesheet, to paste into your app.</p>
-            <Button className="uc-button" onClick={() => void copy(css, 'CSS copied')}>
-              Copy CSS
-            </Button>
-          </div>
-          <div className="uc-source">
-            <Code code={css} lang="css" />
-          </div>
+          <p className="uc-note">The same theme as a stylesheet, to paste into your app.</p>
+          <CodeBlock code={css} lang="css" name="app.css" />
         </Tabs.Panel>
         <Tabs.Panel value="prompt" className="uc-panel">
           {pickers}
@@ -340,46 +295,30 @@ export function CodeWindow({
               Copy prompt
             </Button>
           </div>
-          <pre className="uc-source">{prompt}</pre>
+          <pre className="uc-source" tabIndex={0}>
+            {prompt}
+          </pre>
         </Tabs.Panel>
       </Tabs.Root>
-      <footer>
-        <label className="uc-switch">
-          <Switch.Root checked={config.pointer === 1} onCheckedChange={onPointer}>
-            <Switch.Thumb />
-          </Switch.Root>
-          Pointer cursor on buttons
-        </label>
-        <Line text={`${data.origin}/ui/create?c=${codeOf(config)}`} label="Link" />
-      </footer>
-    </Window>
+    </section>
   )
 }
 
-export function OpenWindow({
-  open,
-  onClose,
-  onPick,
-}: {
-  open: boolean
-  onClose: () => void
-  onPick: (config: Config) => void
-}) {
+/** A theme from its code, or from a link or a command that has it. */
+export function OpenCode({ onPick }: { onPick: (config: Config) => void }) {
   const [text, setText] = useState('')
   const config = parseCode(text)
   const bad = text.trim() !== '' && !config
   return (
-    <Window title="Open a theme" open={open} onClose={onClose}>
-      <form
-        className="uc-panel"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!config) return
-          setText('')
-          onPick(config)
-        }}
-      >
-        <label htmlFor="uc-open">A code, a link or a command</label>
+    <form
+      className="uc-open"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (config) onPick(config)
+      }}
+    >
+      <label htmlFor="uc-open">A code, a link or a command</label>
+      <div>
         <input
           id="uc-open"
           className="uc-input"
@@ -388,74 +327,18 @@ export function OpenWindow({
           autoComplete="off"
           placeholder="a00030002000"
           aria-invalid={bad || undefined}
-          aria-describedby="uc-open-note"
+          aria-describedby={bad ? 'uc-open-note' : undefined}
           onChange={(event) => setText(event.currentTarget.value)}
         />
-        <p id="uc-open-note" className="uc-note" data-bad={bad || undefined}>
-          {bad
-            ? 'There is no theme code in this text.'
-            : 'The code is under the choices in the sidebar.'}
-        </p>
-        <Button type="submit" className="uc-button" data-primary="" disabled={!config}>
-          Open the theme
+        <Button type="submit" className="uc-button" disabled={!config}>
+          Open
         </Button>
-      </form>
-    </Window>
-  )
-}
-
-export function FindWindow({
-  open,
-  onClose,
-  onPick,
-  items,
-}: {
-  open: boolean
-  onClose: () => void
-  onPick: (name: string) => void
-  items: { name: string; title: string }[]
-}) {
-  const [text, setText] = useState('')
-  const found = items.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()))
-  return (
-    <Window title="Find a component" open={open} onClose={onClose}>
-      <form
-        className="uc-panel"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!found[0]) return
-          setText('')
-          onPick(found[0].name)
-        }}
-      >
-        <input
-          className="uc-input"
-          value={text}
-          aria-label="Component"
-          autoComplete="off"
-          placeholder="Button, calendar, tree"
-          onChange={(event) => setText(event.currentTarget.value)}
-        />
-        <p role="status" className="uc-note">
-          {found.length ? `${found.length} found` : 'None by that name.'}
+      </div>
+      {bad && (
+        <p id="uc-open-note" className="uc-note" data-bad="">
+          There is no theme code in this text.
         </p>
-        <ul className="uc-found">
-          {found.map(({ name, title }) => (
-            <li key={name}>
-              <button
-                type="button"
-                onClick={() => {
-                  setText('')
-                  onPick(name)
-                }}
-              >
-                {title}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <a href="/ui/components">All components</a>
-      </form>
-    </Window>
+      )}
+    </form>
   )
 }
