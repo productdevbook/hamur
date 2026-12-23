@@ -315,18 +315,38 @@ describe("a refusal", () => {
     await expect(readState(SANDBOX, "u1", polar(answer(404, { detail: "Not Found" })).deps)).rejects.toThrow("(404)")
   })
 
-  test("a product Polar does not sell is HAMUR_E7217, and any other 422 is the caller's", async () => {
-    const invalid = (...loc: Array<string | number>) =>
-      answer(422, { detail: [{ loc: ["body", ...loc], msg: "Invalid", type: "value_error", input: EMAIL }] })
-    const body = { external_products: ["handbook", "pro-monthly"], customer_email: EMAIL }
-    const { call, request } = polar(invalid("external_products", 1), invalid("customer_email"))
-    expect((await caught(request("POST", "/v1/checkouts/", { body }))).message).toBe(
-      text(
-        "HAMUR_E7217",
-        `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{{"external_id":"pro-monthly"}}'`,
-      ),
-    )
-    expect(await call("POST", "/v1/checkouts/", { body })).toMatchObject({ ok: false, status: 422 })
+  const invalid = (msg: string, ...loc: Array<string | number>) =>
+    answer(422, { detail: [{ loc: ["body", ...loc], msg, type: "value_error", input: EMAIL }] })
+
+  test.each([
+    [
+      "Product does not exist.",
+      "HAMUR_E7217",
+      `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{{"external_id":"pro-monthly"}}'`,
+    ],
+    [
+      "Product is archived.",
+      "HAMUR_E7226",
+      `Polar's sandbox has archived product "pro-monthly" and sells it no more; bring it back in Polar: polar products update <id> --data '{{"is_archived":false}}'`,
+    ],
+    [
+      "Product is not recurring.",
+      "HAMUR_E7227",
+      `Polar's sandbox sells product "pro-monthly" once and not as a subscription; make a recurring product with that external ID in Polar, or take its interval out of polar.products`,
+    ],
+  ] as const)("a 422 that says %p of a product says how to correct it", async (msg, code, shown) => {
+    const { request } = polar(invalid(msg, "external_products", 1), invalid(msg, "external_product_id"))
+    const products = { external_products: ["handbook", "pro-monthly"] }
+    expect((await caught(request("POST", "/v1/checkouts/", { body: products }))).message).toBe(text(code, shown))
+    const plan = { external_product_id: "pro-monthly" }
+    expect((await caught(request("PATCH", "/v1/subscriptions/s1", { body: plan }))).message).toBe(text(code, shown))
+  })
+
+  test("any other 422 is the caller's", async () => {
+    const body = { external_products: ["pro-monthly"], customer_email: EMAIL }
+    const { call } = polar(invalid("Invalid", "customer_email"), invalid("Invalid", "external_products", 0))
+    for (let sent = 0; sent < 2; sent++)
+      expect(await call("POST", "/v1/checkouts/", { body })).toMatchObject({ ok: false, status: 422 })
   })
 
   test("polarRequest throws a refusal as an error with its status, type and detail, and an outage as a 503", async () => {

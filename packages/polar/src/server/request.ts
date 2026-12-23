@@ -11,6 +11,8 @@ import { HAMUR_E7215 } from "../diagnostics/HAMUR_E7215.ts"
 import { HAMUR_E7216 } from "../diagnostics/HAMUR_E7216.ts"
 import { HAMUR_E7217 } from "../diagnostics/HAMUR_E7217.ts"
 import { HAMUR_E7218 } from "../diagnostics/HAMUR_E7218.ts"
+import { HAMUR_E7226 } from "../diagnostics/HAMUR_E7226.ts"
+import { HAMUR_E7227 } from "../diagnostics/HAMUR_E7227.ts"
 
 export type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
@@ -171,18 +173,35 @@ function scopesOf(response: Response): string | undefined {
   return scope?.split(" ").filter(Boolean).join(" or ") || undefined
 }
 
-/** The external ID of a product in the `body` sent that a 422 is about. */
-function refusedProduct(detail: unknown, body: unknown): string | undefined {
+/** What Polar's text of a 422 says is wrong with a product; only the text tells them apart. */
+const PRODUCT_PROBLEMS = {
+  "Product does not exist.": (server: PolarServer, product: string) =>
+    new DiagnosticError(HAMUR_E7217, { server, product }),
+  "Product is archived.": (server: PolarServer, product: string) =>
+    new DiagnosticError(HAMUR_E7226, { server, product }),
+  "Product is not recurring.": (server: PolarServer, product: string) =>
+    new DiagnosticError(HAMUR_E7227, { server, product }),
+}
+
+interface RefusedProduct {
+  name: string
+  problem: (typeof PRODUCT_PROBLEMS)[keyof typeof PRODUCT_PROBLEMS]
+}
+
+/** The external ID of a product in the `body` sent that a 422 is about, and what is wrong with it. */
+function refusedProduct(detail: unknown, body: unknown): RefusedProduct | undefined {
   if (!Array.isArray(detail) || !isObject(body)) return undefined
   for (const item of detail) {
-    const loc: unknown[] = isObject(item) && Array.isArray(item.loc) ? item.loc : []
+    if (!isObject(item) || typeof item.msg !== "string" || !Object.hasOwn(PRODUCT_PROBLEMS, item.msg)) continue
+    const problem = PRODUCT_PROBLEMS[item.msg as keyof typeof PRODUCT_PROBLEMS]
+    const loc: unknown[] = Array.isArray(item.loc) ? item.loc : []
     if (loc.includes("external_product_id") && typeof body.external_product_id === "string")
-      return body.external_product_id
+      return { name: body.external_product_id, problem }
     const at = loc.indexOf("external_products")
     if (at === -1 || !Array.isArray(body.external_products)) continue
     const index = loc[at + 1]
     const name: unknown = body.external_products[typeof index === "number" ? index : 0]
-    if (typeof name === "string") return name
+    if (typeof name === "string") return { name, problem }
   }
   return undefined
 }
@@ -318,7 +337,7 @@ function answerOf(response: Response, text: string, { server, request, body, wai
     throw new DiagnosticError(HAMUR_E7216, { version: POLAR_VERSION })
   if (status === 422) {
     const product = refusedProduct(detail, body)
-    if (product !== undefined) throw new DiagnosticError(HAMUR_E7217, { server, product: JSON.stringify(product) })
+    if (product) throw product.problem(server, JSON.stringify(product.name))
   }
   if (status < 400 || status === 429 || status >= 500)
     throw unavailable(`answered ${status} to ${request}`, { status, ...(type ? { error: type } : {}) }, wait)

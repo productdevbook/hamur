@@ -65,7 +65,7 @@ export const POLAR_FIELDS = {
     CustomerIndividualCreate: ["external_id", "email", "name"],
     CustomerUpdate: ["external_id", "email"],
     ListResource_Subscription_: ["items", "pagination"],
-    Subscription: ["id", "status", "product", "pending_update"],
+    Subscription: ["id", "status", "cancel_at_period_end", "product", "pending_update"],
     PendingSubscriptionUpdate: [
       "product_id",
       "seats",

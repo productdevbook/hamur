@@ -39,6 +39,8 @@ export interface OpenSubscription {
   /** The product's external ID. */
   product: string | null
   status: string
+  /** It ends with its period. */
+  cancelled: boolean
   /** What changes when the next period begins: Polar's ID of the product, and whether nothing but the customer's own change of it waits. */
   pending: { product: string | null; alone: boolean } | null
 }
@@ -138,6 +140,7 @@ export function createShop(options: ShopOptions) {
         return {
           id: item.id,
           status: item.status,
+          cancelled: item.cancel_at_period_end === true,
           product: typeof product === "string" ? product : null,
           pending: pendingOf(item.pending_update),
         }

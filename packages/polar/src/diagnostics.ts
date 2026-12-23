@@ -168,4 +168,19 @@ export const DIAGNOSTICS = {
     cause: "`fakePolar` acts on the app under test, and the test file has none.",
     fix: "Call `setup()` from `hamur/test` at the top level of the file, or add `hamur/test/preload` to `preload` under `[test]` in `bunfig.toml`.",
   },
+  HAMUR_E7226: {
+    title: "A Polar product is archived",
+    message:
+      "Polar's {server} has archived product {product} and sells it no more; bring it back in Polar: polar products update <id> --data '{{\"is_archived\":false}}'",
+    cause: "A key of `polar.products` is the external ID of a product that was archived in Polar.",
+    fix: "Bring the product back in Polar, or take it out of `polar.products` and of the pages that sell it.",
+  },
+  HAMUR_E7227: {
+    title: "A Polar product is not a subscription",
+    message:
+      "Polar's {server} sells product {product} once and not as a subscription; make a recurring product with that external ID in Polar, or take its interval out of polar.products",
+    cause:
+      "`changePlan` moves a subscription to a product with an `interval` in `polar.products`, and Polar sells that product once.",
+    fix: "Give the external ID to a recurring product in Polar, or take `interval` out of the product in `polar.products` and sell it with `startCheckout`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

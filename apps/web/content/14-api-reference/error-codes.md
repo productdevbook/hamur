@@ -2263,3 +2263,5 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W7223](/errors/HAMUR_W7223) | Polar refuses a usage row | retired |
 | [HAMUR_W7224](/errors/HAMUR_W7224) | A polar.redirect path has no page |  |
 | [HAMUR_E7225](/errors/HAMUR_E7225) | fakePolar has no app |  |
+| [HAMUR_E7226](/errors/HAMUR_E7226) | A Polar product is archived |  |
+| [HAMUR_E7227](/errors/HAMUR_E7227) | A Polar product is not a subscription |  |

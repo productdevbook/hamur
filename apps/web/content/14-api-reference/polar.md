@@ -395,13 +395,13 @@ The data of a `fail(409)`: Polar does not know the customer, who has bought noth
 function changePlan(event: HamurEvent, product: ProductName): Promise<HamurRedirect | ActionFailure<PlanFailure>>
 ```
 
-Moves the customer's one active subscription to `product`, which must have an `interval`. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed.
+Moves the customer's one active subscription to `product`, which must have an `interval`. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
 
 ```ts
 export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
 ```
 
-Without a customer it throws a 401. A plan may show in `getBilling` some seconds after the redirect, when Polar's webhook has come. The access token needs the scopes `subscriptions:read`, `subscriptions:write` and `customers:read`.
+Without a customer it throws a 401. A plan may show in `getBilling` some seconds after the redirect, when Polar's webhook has come. The access token needs the scopes `subscriptions:read`, `subscriptions:write`, `customers:read` and `products:read`.
 
 ### `PlanFailure`
 
@@ -443,15 +443,17 @@ const orders = await polarRequest("GET", "/v1/orders/", { query: { external_cust
 
 Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost connection, any other method only after a 429. `Retry-After` is waited for up to 5 seconds; a longer one ends the call.
 
-| What happened                                               | What is thrown                                                                                                                                                                       |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| the variable is not set                                     | `polar.accessToken reads POLAR_ACCESS_TOKEN, which is not set`; a built server also logs it when it starts                                                                           |
-| 401                                                         | `Polar refused the access token (401); polar.server is "sandbox", and a token works only where it was made`                                                                          |
-| 403 for a scope                                             | `Polar refused POST /v1/checkouts/ (403): the access token has no scope checkouts:write`                                                                                             |
-| 404 without the version asked in its `polar-version` header | `Polar no longer answers API version 2027-01; update @hamur/polar`                                                                                                                   |
-| 422 for a product of the body                               | `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`                                 |
-| no answer, a 3xx, a 429 or a 5xx                            | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
-| any other 4xx                                               | a [`PolarRefusedError`](#polarrefusederror)                                                                                                                                          |
+| What happened                                                   | What is thrown                                                                                                                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| the variable is not set                                         | `polar.accessToken reads POLAR_ACCESS_TOKEN, which is not set`; a built server also logs it when it starts                                                                           |
+| 401                                                             | `Polar refused the access token (401); polar.server is "sandbox", and a token works only where it was made`                                                                          |
+| 403 for a scope                                                 | `Polar refused POST /v1/checkouts/ (403): the access token has no scope checkouts:write`                                                                                             |
+| 404 without the version asked in its `polar-version` header     | `Polar no longer answers API version 2027-01; update @hamur/polar`                                                                                                                   |
+| 422, the product does not exist                                 | `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`                                 |
+| 422, the product is archived                                    | `Polar's sandbox has archived product "pro-monthly" and sells it no more; bring it back in Polar: polar products update <id> --data '{"is_archived":false}'`                         |
+| 422, the product is sold once and the call needs a subscription | `Polar's sandbox sells product "pro-monthly" once and not as a subscription; make a recurring product with that external ID in Polar, or take its interval out of polar.products`    |
+| no answer, a 3xx, a 429 or a 5xx                                | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
+| any other 4xx                                                   | a [`PolarRefusedError`](#polarrefusederror)                                                                                                                                          |
 
 The log has the status and Polar's error type, and never a body, the token, a query or an ID of the path. With `"fake"` no request leaves the process: [the fake](#the-fake) answers.
 
