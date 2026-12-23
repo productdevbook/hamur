@@ -15,7 +15,7 @@ import {
 import { isServer } from "@qwik.dev/core/build"
 import { _SERIALIZABLE_STATE } from "@qwik.dev/core/internal"
 import { dataOfLevel, fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
-import type { RenderEntry, RenderTree, RouteLoaderData, UseDataArgs } from "hamur/adapter"
+import type { RenderEntry, RenderTree } from "hamur/adapter"
 export { param, read, searchParam } from "hamur/app"
 import { $fetch, clearAsyncData, useCookie as cookieOf } from "hamur/app"
 import type {
@@ -63,31 +63,19 @@ const componentHash = (component: unknown): unknown => {
 const keepsInstance = (was: RenderEntry, now: RenderEntry): boolean =>
   (was.key ?? was.id) === (now.key ?? now.id) && componentHash(was.component) === componentHash(now.component)
 
-function useLevelData(declared: Reads): Readonly<Signal<unknown>> {
+/** The values of `reads` for the route the component renders in, a read-only signal. */
+export function useData<R extends Reads>(reads: R): Readonly<Signal<DataOf<R>>> {
   const app = appOf("useData")
   const level = useContext(HAMUR_LEVEL, NO_PATH)
   const scope = useContext(HAMUR_ERROR, null)
-  const reads = plainReads(declared)
+  const declared = plainReads(reads) as R
   // Qwik evaluates the signals of the page being left as soon as the store holds the next tree.
   const last = useConstant(() => ({}))
   return useComputed$(() => {
     const id = scope?.id ?? treeAt(app, level.path)?.components[level.index]?.id
     const tree = { components: app.tree } as unknown as RenderTree
     const route = routeAt(app, level.path)
-    return dataOfLevel("useData", reads, { tree, id, reads: app.reads, route, keeps: keepsInstance }, last)
-  })
-}
-
-/** The loader data of the route the component renders for, a read-only signal; `null` when it has none. */
-export function useData<R extends Reads>(reads: R): Readonly<Signal<DataOf<R>>>
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Readonly<Signal<RouteLoaderData<T>>>
-export function useData(...args: unknown[]): unknown {
-  if (args.length > 0) return useLevelData(args[0] as Reads)
-  const app = appOf("useData")
-  const level = useContext(HAMUR_LEVEL, NO_PATH)
-  return useComputed$(() => {
-    const id = treeAt(app, level.path)?.components[level.index]?.id
-    return id === undefined ? null : (app.data[id] ?? null)
+    return dataOfLevel("useData", declared, { tree, id, reads: app.reads, route, keeps: keepsInstance }, last)
   })
 }
 

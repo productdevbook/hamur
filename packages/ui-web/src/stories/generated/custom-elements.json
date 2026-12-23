@@ -1,0 +1,468 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/stories/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-stories",
+          "attributes": [
+            {
+              "name": "count",
+              "fieldName": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items. The items are named, and the last one is known, from it."
+            },
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "playing",
+              "fieldName": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `playing`."
+            },
+            {
+              "name": "muted",
+              "fieldName": "muted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `muted`."
+            },
+            {
+              "name": "duration",
+              "fieldName": "duration",
+              "type": {
+                "text": "number"
+              },
+              "default": "5000",
+              "description": "The time an item without a video or audio is shown, in milliseconds."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items. The items are named, and the last one is known, from it.",
+              "attribute": "count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The current value; a write changes it with no `valuechange` event. The index of the current item, 0-based. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `playingchange` event. Whether the items play and advance. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "muted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `mutedchange` event. Whether every `video` and `audio` in the Root is muted. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number"
+              },
+              "default": "5000",
+              "description": "The time an item without a video or audio is shown, in milliseconds.",
+              "attribute": "duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onItemSeen",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once per item, when it is on the screen and loaded."
+            },
+            {
+              "kind": "field",
+              "name": "onComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the last item ends, or when Next is pressed on it."
+            },
+            {
+              "kind": "field",
+              "name": "onStartReached",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when Previous is pressed on the first item, which then starts over."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default. `{index}` and `{count}` are replaced in `item`."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `play()`, `pause()`, `previous()`, `next()` and `restart()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "playingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `playing` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "mutedchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `muted` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Progress",
+          "tagName": "hamur-stories-progress",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ProgressSegment",
+          "tagName": "hamur-stories-progress-segment",
+          "attributes": [
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the item the segment stands for, 0-based."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the item the segment stands for, 0-based.",
+              "attribute": "index",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AutoplayControl",
+          "tagName": "hamur-stories-autoplay-control",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MuteButton",
+          "tagName": "hamur-stories-mute-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-stories-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-stories-item",
+          "attributes": [
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the item, 0-based."
+            },
+            {
+              "name": "duration",
+              "fieldName": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The time the item is shown, in milliseconds. Overrides the Root's. A video or audio ends\nafter it, or at its own end if that comes first."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the item, 0-based.",
+              "attribute": "index",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The time the item is shown, in milliseconds. Overrides the Root's. A video or audio ends\nafter it, or at its own end if that comes first.",
+              "attribute": "duration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-stories-previous",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-stories-next",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories",
+          "declaration": {
+            "name": "Root",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-progress",
+          "declaration": {
+            "name": "Progress",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-progress-segment",
+          "declaration": {
+            "name": "ProgressSegment",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-autoplay-control",
+          "declaration": {
+            "name": "AutoplayControl",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-mute-button",
+          "declaration": {
+            "name": "MuteButton",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/stories/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -56,16 +56,8 @@ test("injectData(reads) has the types of the declared functions, with none writt
     read(getPost, { idd: param("id") })
     // @ts-expect-error not a declaration
     injectData({ post: 1 })
-  }
-  expect(typeof typed).toBe("function")
-})
-
-test("injectData() without a declaration is typed as before", () => {
-  const typed = () => {
-    const free = injectData<{ greeting: string }>()
-    const unnamed = injectData()
-    is<{ greeting: string }>()(free())
-    is<unknown>()(unnamed())
+    // @ts-expect-error a page names what it reads
+    injectData()
   }
   expect(typeof typed).toBe("function")
 })

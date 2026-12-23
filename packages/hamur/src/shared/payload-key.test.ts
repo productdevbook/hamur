@@ -3,7 +3,7 @@ import { folderQuery, narrowSearch, payloadKey, queryFolder } from "./payload-ke
 
 const keyOf = (path: string, search: string, keys: string[]) => payloadKey(path, narrowSearch(search, keys).slice(1))
 
-test("the key of a page whose loaders declare framework keeps that key alone, sorted and in URL order", () => {
+test("the key of a page whose reads take framework keeps that key alone, sorted and in URL order", () => {
   const rows: Array<[string, string, string]> = [
     ["", "/docs/dialog", ""],
     ["?utm_source=x", "/docs/dialog", ""],

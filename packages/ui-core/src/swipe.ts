@@ -27,6 +27,14 @@ export const MIN_VELOCITY_DURATION_MS = 50
 export const MIN_RELEASE_VELOCITY_DURATION_MS = 4
 export const MAX_RELEASE_VELOCITY_AGE_MS = 80
 export const MIN_VELOCITY_SAMPLE_DISTANCE = 1
+/** The px a drag travels before it belongs to an axis. */
+export const SWIPE_AXIS_LOCK_SLOP = 6
+/** The px it must lead the other axis by. */
+export const SWIPE_AXIS_LOCK_BIAS = 2
+/** The release velocity of a flick, in px/ms. */
+export const SWIPE_FLICK_VELOCITY = 0.5
+/** The least px of travel a flick needs. */
+export const SWIPE_FLICK_DISTANCE = 10
 export const DEFAULT_SWIPE_IGNORE_SELECTOR = 'button,a,input,select,textarea,label,[role="button"]'
 
 /** Which of the four directions a swipe may go in. */
@@ -286,6 +294,17 @@ export function getCandidateSwipeDirection(deltaX: number, deltaY: number): Swip
     return deltaX > 0 ? 'right' : 'left'
   }
   return deltaY > 0 ? 'down' : 'up'
+}
+
+/**
+ * The axis a drag belongs to, from its travel along the swipe's axis and across it: the first to
+ * pass the slop and lead the other by the bias, `null` while neither does.
+ */
+export function getSwipeAxisLock(along: number, across: number): 'along' | 'across' | null {
+  const leads = (own: number, other: number) =>
+    Math.abs(own) >= SWIPE_AXIS_LOCK_SLOP && Math.abs(own) > Math.abs(other) + SWIPE_AXIS_LOCK_BIAS
+  if (leads(along, across)) return 'along'
+  return leads(across, along) ? 'across' : null
 }
 
 /**

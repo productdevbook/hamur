@@ -178,9 +178,21 @@ const ROUTED_WHEN_PORTED = [
   'sticky',
   'color-mode',
   'header',
+  'announcement-banner',
+  'drill-down-menu',
+  'section-nav',
   'log',
   'link-card',
+  'animated-image',
   'loading-overlay',
+  'camera-capture',
+  'stories',
+  'swipe-actions',
+  'list-detail',
+  'zoomable-view',
+  'table-of-contents',
+  'truncated-text',
+  'duration-field',
 ]
 
 /**
@@ -196,6 +208,21 @@ export const UPSTREAM_BROWSER_RACES = [
   // Upstream React's own `act` ends in a task too, so the frame can land there as well.
   '<Menu.Popup /> filter input focus > leaves focus on the list when the input did not have it',
 ]
+
+/**
+ * Upstream drives the long press of ContextMenu.Trigger with touch events; it listens to Pointer
+ * Events here (`apps/ui/BREAKING.md`). `src/context-menu/ContextMenuLongPress.test.tsx` has the
+ * pointer version of each.
+ */
+export const RETIRED_TOUCH_LONG_PRESS = [
+  'should open menu on long press on touchscreen devices',
+  'should cancel long press when touch moves beyond threshold',
+  'keeps a pending long press when touch movement stays within the threshold',
+  'cancels a pending long press when the touch ends',
+  'cancels a pending long press when the gesture becomes multi-touch',
+  'delays outside-press dismissal after opening from a long press',
+  'does not open on long press when disabled',
+].map((name) => `<ContextMenu.Trigger /> > long press > ${name}`)
 
 export function skipPattern(names: string[]) {
   return names.length
@@ -295,7 +322,7 @@ export function neutralProject(options: NeutralProjectOptions) {
           : []),
         ...routedWhenPorted(options.sourceDir),
         {
-          find: /^@base-ui\/react\/(select|combobox|autocomplete|listbox|calendar|range-calendar|date-field|time-field|date-time-field|date-picker|date-range-picker|pagination|rating|rating-display|file-upload|color-picker|color-swatch|color-swatch-picker|tree|tree-select|carousel|grid-list|emoji-picker|splitter|data-table|stepper|breadcrumb|password-input|tags-input|tag-group|tour|editable|search-field|cascader|image-cropper|signature-pad|composite|focus-trap|meter-group|progress-group|angle-slider|clipboard|virtualizer|qr-code|agent-avatar|timer|floating-panel|marquee|segment-group|media-player|scheduler|navigation-menu|toast|drawer|preview-card|number-field|scroll-area|toolbar|slider|tabs|accordion|media-player|mention-input|transfer-list|masked-input|currency-input|month-calendar|month-range-calendar|year-calendar|year-range-calendar|month-field|year-field|month-picker|month-range-picker|year-picker|year-range-picker|textarea-autosize|week-calendar|week-picker|sortable-list|json-tree-view|infinite-scroll|overflow-list|visually-hidden|skip-nav-link|live-announcer|hotkeys|presence|popconfirm|time-picker|time-range-picker|sidebar|lightbox|calendar-heatmap|prompt-input|image-compare|bottom-navigation|sticky|phone-input|treegrid|loading-overlay|log|payment-card)$/,
+          find: /^@base-ui\/react\/(select|combobox|autocomplete|listbox|calendar|range-calendar|date-field|time-field|date-time-field|date-picker|date-range-picker|pagination|rating|rating-display|file-upload|color-picker|color-swatch|color-swatch-picker|tree|tree-select|carousel|grid-list|emoji-picker|splitter|data-table|stepper|breadcrumb|password-input|tags-input|tag-group|tour|editable|search-field|cascader|image-cropper|signature-pad|composite|focus-trap|meter-group|progress-group|angle-slider|clipboard|virtualizer|qr-code|agent-avatar|timer|floating-panel|marquee|segment-group|media-player|scheduler|navigation-menu|toast|drawer|preview-card|number-field|scroll-area|toolbar|slider|tabs|accordion|media-player|mention-input|transfer-list|masked-input|currency-input|month-calendar|month-range-calendar|year-calendar|year-range-calendar|month-field|year-field|month-picker|month-range-picker|year-picker|year-range-picker|textarea-autosize|week-calendar|week-picker|sortable-list|json-tree-view|infinite-scroll|overflow-list|visually-hidden|skip-nav-link|live-announcer|hotkeys|presence|popconfirm|time-picker|time-range-picker|sidebar|lightbox|calendar-heatmap|prompt-input|image-compare|bottom-navigation|section-nav|sticky|phone-input|treegrid|swipe-actions|announcement-banner|loading-overlay|drill-down-menu|list-detail|log|table-of-contents|truncated-text|animated-image|zoomable-view|stories|camera-capture|payment-card|duration-field)$/,
           replacement: resolve(NEUTRAL, 'shims/unported.tsx'),
         },
         // The form controls the React mirror has (BN-075 to BN-095). An adapter that has the port
@@ -339,6 +366,7 @@ export function neutralProject(options: NeutralProjectOptions) {
     test: {
       name: options.name,
       testNamePattern: skipPattern([
+        ...RETIRED_TOUCH_LONG_PRESS,
         ...(options.knownDivergences ?? []),
         ...(getBrowserConfig() ? UPSTREAM_BROWSER_RACES : []),
       ]),

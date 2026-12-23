@@ -3,14 +3,15 @@ import { stringify } from "../../shared/serialize.ts"
 import { navigatorReady, type Navigator } from "./index.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
 import type { LazyRoute } from "../routes.ts"
-import type { LoaderModule } from "../loader.ts"
 import {
   bindNavigator,
   install,
   makeNavigator,
   page,
+  readPage,
   root,
   routesAnswer,
+  shownData,
   stubFetch,
   testApp,
   uninstall,
@@ -172,23 +173,11 @@ describe("the status a handler sets reaches the navigation that called it", () =
       status,
       headers: { "content-type": "application/json", "x-hamur-fn": "value" },
     })
-  const signalOf = (ctx: unknown) => (ctx as { signal: AbortSignal }).signal
   const statusRoutes = (gate?: Promise<void>): LazyRoute[] => [
     page("index", "/"),
-    {
-      ...page("tea", "/tea", true),
-      sharedLoader: async (): Promise<LoaderModule> => ({ load: (ctx) => read(1, { signal: signalOf(ctx) }) }),
-    },
-    {
-      ...page("fine", "/fine", true),
-      sharedLoader: async (): Promise<LoaderModule> => ({ load: (ctx) => read(2, { signal: signalOf(ctx) }) }),
-    },
-    {
-      ...page("late", "/late", true),
-      sharedLoader: async (): Promise<LoaderModule> => ({
-        load: async (ctx) => (await gate, read(3, { signal: signalOf(ctx) })),
-      }),
-    },
+    readPage("tea", "/tea", (_input, { signal }) => read(1, { signal })),
+    readPage("fine", "/fine", (_input, { signal }) => read(2, { signal })),
+    readPage("late", "/late", async (_input, { signal }) => (await gate, read(3, { signal }))),
   ]
   function statusSetup(gate?: Promise<void>) {
     const shown: Array<{ route: string; status: unknown; data: unknown }> = []
@@ -198,8 +187,10 @@ describe("the status a handler sets reaches the navigation that called it", () =
       baseURL: "/",
       payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
       app: testApp(),
+      data: { staleReload: "blocking" },
       adapter: {
-        update: (ctx) => void shown.push({ route: ctx.route.name, status: ctx.payload.status, data: ctx.payload.data }),
+        update: (ctx) =>
+          void shown.push({ route: ctx.route.name, status: ctx.payload.status, data: shownData(ctx.payload) }),
       },
     })
     return { shown, navigator }

@@ -62,6 +62,7 @@ function checkControlled(kind: 'month' | 'year', authored: () => Props) {
 /** The options the Root fills from its context and its attributes (the primitive's `internal` ones). */
 export const useDateFieldRootOptions = segmentOptions
 export const useTimeFieldRootOptions = segmentOptions
+export const useDurationFieldRootOptions = segmentOptions
 export const useDateTimeFieldRootOptions = segmentOptions
 export function useMonthFieldRootOptions(uid: string, authored: () => Props, rest: () => Props) {
   checkControlled('month', authored)

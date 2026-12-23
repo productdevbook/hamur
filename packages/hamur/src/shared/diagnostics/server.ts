@@ -66,12 +66,13 @@ export const DIAGNOSTICS = {
     title: "Several loaders prime one key",
     cause: "In dev, two loaders primed one `useAsyncData` key. The message names the key.",
     fix: "Prime a key in one loader.",
+    retired: true,
   },
   HAMUR_W2011: {
     title: "The payload holds a private runtime config value",
-    message: "the payload of {path} holds the value of {key}: load returns what the browser may see",
+    message: "the payload of {path} holds the value of {key}: a read returns what the browser may see",
     cause: "In dev, the payload of a page holds the value of a private `runtimeConfig` key. The browser can see it.",
-    fix: "Do not return the value from `load`. Keep secrets in the private part of `runtimeConfig`.",
+    fix: "Do not return the value from a read. Keep secrets in the private part of `runtimeConfig`.",
   },
   HAMUR_W2012: {
     title: "A signed cookie is read after the response started streaming",
@@ -79,14 +80,14 @@ export const DIAGNOSTICS = {
       "useCookie({name}, {{ signed: true }}) was read after the response started streaming on {path}; its value is not in the payload, so the client reads it as absent",
     cause:
       "`useCookie(name, { signed: true })` was read after the response started to stream. Its value is not in the payload, so the client reads it as absent.",
-    fix: "Read the cookie before the first chunk, in the loader or a plugin.",
+    fix: "Read the cookie before the first chunk, in a component that renders before it or in a plugin.",
   },
   HAMUR_W2013: {
     title: "A status or header is set after the response headers are final",
     message: "{message} on {path}; ignored",
     cause:
       "In dev, a component set the response status or a response header after the document's headers were final. It is ignored.",
-    fix: "Set the status or header in the loader or in middleware.",
+    fix: "Set the status or header in a component that renders before the first chunk, in a read's handler or in middleware.",
   },
   HAMUR_W2014: {
     title: "A parallel route slot has no page for the path and no default",
@@ -117,7 +118,7 @@ export const DIAGNOSTICS = {
       "redirect({to}) from useAsyncData after the response started streaming on {path}; the browser follows it after hydration",
     cause:
       "A `useAsyncData` handler redirected after the response had started streaming. The browser follows the redirect after hydration.",
-    fix: "Redirect before the response starts, in `load` or in middleware.",
+    fix: "Redirect before the response starts, in a read or in middleware.",
   },
   HAMUR_W2019: {
     title: "Island pages do not hydrate under hamur dev",
@@ -131,6 +132,7 @@ export const DIAGNOSTICS = {
     message: "load of {file} has blocking = false and cannot redirect or set the status",
     cause: "A load with `blocking = false` redirected or set the status. The response was already sent.",
     fix: "Use a blocking load for a redirect or a status.",
+    retired: true,
   },
   HAMUR_W2021: {
     title: "A static page reads the request",
@@ -699,12 +701,13 @@ export const DIAGNOSTICS = {
     message: "headers() of {file} returned set-cookie; set a cookie with setCookie in the handler",
     cause: "The `headers` export of a page, layout or error page returned a `set-cookie` header.",
     fix: "Remove `set-cookie` from `headers`; set the cookie with `setCookie` in a handler or a load.",
+    retired: true,
   },
   HAMUR_E2108: {
     title: "A static page reads the request and the prerender fails",
     message: "{file} reads {what}; a static page cannot read the request{at}",
     cause:
-      "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load or its reads, where no visitor's request exists.",
+      "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its reads, where no visitor's request exists.",
     fix: "Move the read to a page that is rendered per request, or remove `ensureStatic` from the route rule.",
   },
   HAMUR_E2109: {
@@ -3162,5 +3165,13 @@ export const DIAGNOSTICS = {
     cause:
       "The platform chooses the Node that runs the server, and the newest stable one it offers is older than Hamur's minimum, or its pages name none. The preset was named by `--preset`, `preset` or `HAMUR_PRESET`, or detected from a variable the platform sets in its builds. The build stops before it writes anything.",
     fix: "Build with the preset of a host that runs Node 26, Bun or Workers, such as `node`, `bun`, `vercel` or `cloudflare`. On a host that also runs a container, deploy the image of `hamur build --docker --preset node`, which brings its own Node. A site with no server builds with `hamur generate`. The preset opens again once the platform offers Node 26.",
+  },
+  HAMUR_E2490: {
+    title: "A handler answers rewrite()",
+    message:
+      "{handler} answered rewrite({target}); a handler has no page to render in its place. Return the rewrite from the route middleware of the page, or from a function of app/ that the page reads",
+    cause:
+      "A handler, or a middleware of it, returned or threw `rewrite()`. A handler is an address of its own, which a click, a form or another service calls too, and none of them has a page to change. The call fails with status 500; the visitor does not see this text in production.",
+    fix: "Return the `rewrite()` from the route middleware of the page, or from a function of `app/` that the page reads, which may call the handler and look at its answer. A handler can answer `redirect()`, `notFound()` or `createError({ status: 401 })`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -6,12 +6,7 @@ import { ContextMenu } from '@hamur/ui-angular/context-menu'
   imports: [ContextMenu],
   template: `
     <ng-container hamurContextMenuRoot>
-      <div
-        hamurContextMenuTrigger
-        style="padding: 32px 48px; border: 1px dashed var(--demo-border); border-radius: 12px; color: var(--demo-muted); font-size: 14px; user-select: none; -webkit-user-select: none;"
-      >
-        Right click here
-      </div>
+      <div hamurContextMenuTrigger class="context-area">Right click here</div>
       <ng-template hamurMenuPortal>
         <div hamurMenuPositioner>
           <div hamurMenuPopup class="menu">

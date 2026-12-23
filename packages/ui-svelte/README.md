@@ -98,6 +98,9 @@ other frameworks:
   Confirm are generic parts, and `onConfirm` is a plain Root prop whose return value the dom
   runtime awaits. The Trigger takes no `openOnHover`, `delay` or `closeDelay`: a stray one falls
   into the spread as an attribute and does nothing. No line in the renderer.
+- Truncated Text (not in upstream) is generated parts over `truncatedTextPrimitive`
+  (`truncated-text/parts`). `truncate="middle"` needs the Text's `text` prop, because a snippet's
+  string cannot be read; `TruncatedTextTextContent.svelte` renders the two runs.
 - Spotlight (BN-541, decision 88) is generated parts over `spotlightPrimitive` (`spotlight/parts`, the
   `spotlight` target of `gen-parts.ts`; types in `spotlight/types.ts`): Dialog's nine parts on the
   `dialog` family, so a Spotlight inside a Dialog nests. Its Popup renders its children inside
@@ -324,6 +327,10 @@ Field link (`SegmentFieldLink`), the options the Root fills (the text direction,
 MonthField and YearField, the warning for a `value` without `onValueChange`. Every Root provides its
 instance under `date-field` as well as its own name, so a part of any kind finds it. The value text
 and the hidden input are rendered after the Root by `SegmentFieldAfter.svelte`.
+
+`duration-field` is not in upstream. It is a sixth kind of the same layer (`durationFieldPrimitive`):
+its Root is generated (`bun scripts/ui/gen-parts.ts duration-field --framework svelte`) and its Input,
+Segment and Clear are DateField's; the value is an ISO 8601 duration string.
 `DateField.Input` takes a `children` snippet of `{ segments }` (`{#snippet children({ segments })}`)
 instead of a function child; without one it renders every segment. `DateFieldRootImpl.svelte` is
 what a picker's Control and a range's Inputs render: it picks the kind's Root and maps the
@@ -954,9 +961,18 @@ generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item,
 bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-navigation-item
 --framework svelte`, with no hooks and no hand-written content.
 
+`drill-down-menu` is not in upstream. Its parts are generated over dom's `drillDownMenuPrimitive`
+(Root, Viewport) and `drillDownMenuLevelPrimitive` (Level, Back, Title, List, Item, Link, Trigger):
+`bun scripts/ui/gen-parts.ts drill-down-menu --framework svelte` and `bun scripts/ui/gen-parts.ts
+drill-down-menu-level --framework svelte`. A Level is given the Root's instance
+(`src/drill-down-menu/drillDownMenuParts.svelte.ts`), and `path` is bindable.
+
 `log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
 --framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
 `LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
+
+`list-detail` is not in upstream. Its parts are generated over dom's `listDetailPrimitive` (Root, List, Item, Detail,
+Title, Back, Empty): `bun scripts/ui/gen-parts.ts list-detail --framework svelte`, with no hooks. `value` is bindable.
 
 `link-card` is not in upstream. Its parts are generated over dom's `linkCardPrimitive` (Root, Link): `bun
 scripts/ui/gen-parts.ts link-card --framework svelte`. The Root adds delegated `onclick` and `onauxclick`
@@ -1231,6 +1247,26 @@ The defaults read from core's spec are literals since core's `spec` is gone. The
 
 Every popup part renders on `src/internals/primitive-popup.svelte.ts`, so `src/internals/popups.svelte.ts` and `src/internals/positioning.svelte.ts` are deleted. What parts still read from them moved: `usePopupBubbling` and `usePortalBubbling` to `src/internals/portal-bubbling.ts`, `useOpenChangeComplete` to `src/internals/valuePopup.svelte.ts` (its one user, `useMountTransition`), and the positioner prop types (`AnchorPositioningProps`, `AnchorProp`) to `src/internals/positionerProps.ts`. `ValuePopupStore` and `useAnchoredScrollLock`, which no part used, went with them (`docs/design/log/as-built/641.md`).
 
+## Announcement Banner
+
+`import { AnnouncementBanner } from '@hamur/ui-svelte/announcement-banner'`: `Root`, `Region`, `Item`, `Close` and `Status`.
+
+```svelte
+<AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+  <AnnouncementBanner.Status />
+  <AnnouncementBanner.Region>
+    <AnnouncementBanner.Item value="outage">
+      Uploads are failing. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+    <AnnouncementBanner.Item value="release">
+      Version 4 is out. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+  </AnnouncementBanner.Region>
+</AnnouncementBanner.Root>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. `bind:dismissed` follows the dismissed values.
+
 ## Sticky
 
 `import { Sticky } from '@hamur/ui-svelte/sticky'`: one part, a `<div>`, generated over dom's `stickyPrimitive`
@@ -1273,6 +1309,30 @@ in the app's stylesheet:
   --sticky-focus-scroll-padding: 0px;
 }
 ```
+
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-svelte/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value`, `defaultValue`, `onValueChange`, `focusTarget` and `labels`.
+
+```svelte
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
 
 ## Header
 
@@ -1324,6 +1384,39 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-svelte/section-nav'
+```
+
+```svelte
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>Code</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
 ## Loading Overlay
 
 `import { LoadingOverlay } from '@hamur/ui-svelte/loading-overlay'`: `LoadingOverlay.Root`,
@@ -1347,5 +1440,141 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Camera Capture
+
+`import { CameraCapture } from '@hamur/ui-svelte/camera-capture'`: `CameraCapture.Root`, `.Video`, `.Preview`, `.StartTrigger`, `.CaptureTrigger`,
+`.RetakeTrigger`, `.ConfirmTrigger`, `.StopTrigger`, `.DeviceSelect` and `.ErrorMessage`.
+
+```svelte
+<CameraCapture.Root onCapture={(file) => upload(file)}>
+  <CameraCapture.Video />
+  <CameraCapture.Preview />
+  <CameraCapture.ErrorMessage />
+  <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+  <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+  <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+  <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+  <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+  <CameraCapture.DeviceSelect />
+</CameraCapture.Root>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`import { Stories } from '@hamur/ui-svelte/stories'`: `Stories.Root`, `.Progress`,
+`.ProgressSegment`, `.AutoplayControl`, `.MuteButton`, `.Viewport`, `.Item`, `.Previous` and `.Next`.
+The parts are generated (`bun scripts/ui/gen-parts.ts stories --framework svelte`); `value`,
+`playing` and `muted` can be bound.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-svelte/swipe-actions'`. `bind:openSide` binds the open side.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. The parts are generated over dom's `animatedImagePrimitive`
+(`bun scripts/ui/gen-parts.ts animated-image --framework svelte`, `src/animated-image/parts/`), with
+the hooks in `animatedImageParts.svelte.ts`. `AnimatedImageImage.svelte` renders a `<picture>` with
+the `<source>` around the `<img>` when it has a `stillSrc`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-svelte/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. `bind:zoom`
+follows the zoom; for a picture, render the Content as an `img`. The parts are generated from the
+primitive (`bun scripts/ui/gen-parts.ts zoomable-view --framework svelte`).
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

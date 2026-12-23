@@ -315,6 +315,45 @@ describe('server rendering and hydration', () => {
     }
   })
 
+  it.each([
+    { name: 'section-nav', part: 'section-nav-indicator', width: '--active-link-width' },
+    {
+      name: 'tabs (before hydration)',
+      part: 'tabs-indicator',
+      width: '--active-tab-width',
+      next: '[role="tab"]:not([data-active])',
+    },
+    {
+      name: 'segment-group (before hydration)',
+      part: 'segment-group-indicator',
+      width: '--active-segment-width',
+      next: '[role="radio"]:not([data-checked])',
+    },
+  ])('moves the Indicator of $name off the place its script gave it', async (row) => {
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80)
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
+    const root = compositions[row.name]
+    const { html } = await serverRender(root)
+    const find = () => document.querySelector<HTMLElement>(`[data-slot="${row.part}"]`)!
+    const hydrated = await hydrate(root, html, () => {
+      find().style.setProperty(row.width, '54px')
+      find().removeAttribute('hidden')
+    })
+    try {
+      await vi.waitFor(() => expect(find().style.getPropertyValue(row.width)).toBe('80px'))
+      expect(find().hidden).toBe(false)
+      if (row.next) {
+        width.mockReturnValue(120)
+        document.querySelector<HTMLElement>(row.next)!.click()
+        await vi.waitFor(() => expect(find().style.getPropertyValue(row.width)).toBe('120px'))
+      }
+    } finally {
+      hydrated.destroy()
+      width.mockRestore()
+      height.mockRestore()
+    }
+  })
+
   // Angular writes a template listener's `jsaction` when it serializes the server DOM, after every
   // attribute the parts wrote. An attribute read from an input (`aria-label` on an OTP slot) that
   // the hydrating part took out and wrote again ended up after it.

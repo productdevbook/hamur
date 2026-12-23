@@ -1,3 +1,4 @@
+import { currentOf } from "../../shared/request-input.ts"
 import { BUILD_HEADER } from "../../app/app-update.ts"
 import { holdAfterWork } from "../../server/after.ts"
 import {
@@ -154,7 +155,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep(
     "head",
     (_facts, { method }) => method === "HEAD",
-    ({ request }, response) => withoutBodyForHead(request, response),
+    ({ input }, response) => withoutBodyForHead(input, response),
   ),
   answerStep(
     "pretty json",
@@ -162,8 +163,8 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     ({ context, request }, response) => (context.dev ? prettyJson(response, request) : response),
   ),
 
-  answerStep("cdn cache control", asked, ({ context, event, request, state }, response) =>
-    cdnCacheControl(context.cdnContext, response, event, request, state.targetRule ?? state.matched.rule),
+  answerStep("cdn cache control", asked, ({ context, event, input, state }, response) =>
+    cdnCacheControl(context.cdnContext, response, event, input, state.targetRule ?? state.matched.rule),
   ),
   answerStep("bypass status", asked, ({ event }, response) => withBypassStatus(response, event)),
   answerStep(
@@ -237,7 +238,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     (facts, route) =>
       (route.method === "GET" || route.method === "HEAD") &&
       (Boolean(facts.server.etag) || foreignOrRuled(facts, route)),
-    ({ context, event, request }, response) => withETag(context.responseContext, response, event, request),
+    ({ context, event, input }, response) => withETag(context.responseContext, response, event, input),
   ),
 
   answerStep("before response hook", asked, async ({ context, event }, response) => {
@@ -260,19 +261,19 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep(
     "request log",
     ({ log }) => log.requestLog !== undefined,
-    ({ context, event, request, url, state }, response) => {
+    ({ context, event, input, url, state }, response) => {
       const { log, devFetchLog, matchContext } = context
       const { requestLog } = log
       if (
         !state.warmup &&
         requestLog?.wants(url.pathname, state.file === true) &&
-        !(devFetchLog && hasFetchRecord(request))
+        !(devFetchLog && hasFetchRecord(currentOf(input)))
       )
         requestLog.write(
           event,
           response,
           state.start,
-          routeOf(matchContext, request),
+          routeOf(matchContext, input),
           functionLabelOf(matchContext, url.pathname),
         )
       return response
@@ -289,9 +290,9 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep(
     "metrics",
     ({ setupContext }) => setupContext.metrics !== undefined,
-    ({ context, event, request, state }, response) => {
+    ({ context, event, input, state }, response) => {
       const { counted, start } = state
-      counted?.end(request.method, eventStage(event).route, response.status, (performance.now() - start) / 1000)
+      counted?.end(input.method, eventStage(event).route, response.status, (performance.now() - start) / 1000)
       if (counted && context.lifetime === "request") event.waitUntil(counted.flush())
       return response
     },
@@ -299,9 +300,9 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep(
     "request span",
     ({ setupContext }) => setupContext.tracer !== undefined,
-    ({ context, event, request, state }, response) =>
+    ({ context, event, input, state }, response) =>
       state.trace?.span
-        ? endRequestSpan(context.tracingContext, state.trace.span, event, request, response, state.platform)
+        ? endRequestSpan(context.tracingContext, state.trace.span, event, input, response, state.platform)
         : response,
   ),
   // The request log and the span above read the id, too late to ask for it.
@@ -340,9 +341,9 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep("deadline body", asked, ({ event }, response) =>
     eventInternals(event).deadline ? timedBody(event, response) : response,
   ),
-  answerStep("after work", foreign, ({ event, request, state }, response) =>
+  answerStep("after work", foreign, ({ event, input, state }, response) =>
     holdAfterWork(event, isStreamBody(response) && response.body !== null)
-      ? afterSent(event, request, response, state.platform)
+      ? afterSent(event, input, response, state.platform)
       : response,
   ),
   answerStep("network mark", asked, ({ state }, response) => {

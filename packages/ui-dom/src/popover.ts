@@ -31,6 +31,7 @@ const popoverOptions = /* @__PURE__ */ defineOptions({
   onOpenChangeComplete: /* @__PURE__ */ opt.callback<(open: boolean) => void>(),
   actionsRef: value<{ current: unknown } | undefined>(),
   modal: /* @__PURE__ */ opt.value<boolean | 'trap-focus'>({ default: false }),
+  announce: /* @__PURE__ */ opt.boolean({ default: false }),
   triggerId: /* @__PURE__ */ opt.id({ nullable: true }),
   defaultTriggerId: /* @__PURE__ */ opt.id({ nullable: true }),
   handle: value<PopoverHandle<any> | undefined>(),
@@ -68,8 +69,11 @@ export const popoverPrimitive = /* @__PURE__ */ definePrimitive({
     },
   ],
   state: popoverState,
-  asleep: popupPrimitiveAsleep,
-  api: /* @__PURE__ */ retainedRuntime(createPopoverRuntime),
+  // An announced popup's status region has to be in the page before the first press.
+  asleep: (options) => !options.announce && popupPrimitiveAsleep(options),
+  api: /* @__PURE__ */ retainedRuntime((kernel) =>
+    createPopoverRuntime(kernel, { announce: (options) => options.announce }),
+  ),
   // The api's type is not inferred through `retainedRuntime`: the member is checked on the runtime.
   agent: { actions: [{ call: 'setOpen' satisfies keyof PopoverRuntime as never, args: ['open'] }] },
   slots: (slot) => ({
@@ -86,7 +90,7 @@ export const popoverPrimitive = /* @__PURE__ */ definePrimitive({
       attrs: {
         id: (_, __, props) => props.key,
         'data-base-ui-click-trigger': '',
-        'aria-haspopup': 'dialog',
+        'aria-haspopup': (_, options) => (options.announce ? undefined : 'dialog'),
         'aria-expanded': (state, _, props) => String(owns(state, props.key)),
         'aria-controls': /* @__PURE__ */ ref(
           'popup',
@@ -156,7 +160,7 @@ export const popoverPrimitive = /* @__PURE__ */ definePrimitive({
         finalFocus: /* @__PURE__ */ opt.value(),
       },
       attrs: {
-        role: 'dialog',
+        role: (_, options) => (options.announce ? 'note' : 'dialog'),
         'aria-modal': (state) => (state.modal ? 'true' : undefined),
         tabindex: '-1',
         'data-base-ui-focusable': '',
@@ -563,6 +567,10 @@ export const popoverDocs = {
           type: 'boolean | "trap-focus"',
           description:
             "Determines if the popover enters a modal state when open.\n- `true`: user interaction is limited to the popover: document page scroll is locked, and pointer interactions on outside elements are disabled.\n- `false`: user interaction with the rest of the document is allowed.\n- `'trap-focus'`: focus is trapped inside the popover, but document page scroll is not locked and pointer interactions outside of it remain enabled.\n\nOn touch devices, a `true` modal blocks outside taps but leaves the page scrollable unless the popup spans nearly the full viewport width, matching native iOS behavior.\n\nWhen `modal` is `true`, focus trapping is enabled only if `<Popover.Close>` is rendered\ninside `<Popover.Popup>`. It can be visually hidden with your own CSS if needed, such as\nTailwind's `sr-only` utility.\n\nWhen `modal` is `'trap-focus'`, render `<Popover.Close>` inside `<Popover.Popup>` so touch\nscreen readers can escape the popup.",
+        },
+        announce: {
+          description:
+            'Whether the popup is a short note that is read out when a press on the trigger opens it.\nFocus stays on the trigger, the popup has the `note` role instead of `dialog`, and its text is\nannounced to screen readers. Only for text: use a plain popover when the popup has links,\nbuttons or fields.',
         },
         onOpenChangeComplete: {
           type: '((open: boolean) => void)',

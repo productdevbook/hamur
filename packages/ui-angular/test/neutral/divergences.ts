@@ -993,7 +993,16 @@ export const sliderServerLabel = [
   '<Slider.Root /> > server-side rendering > does not link Slider.Label before hydration',
 ]
 
+/**
+ * A directive does not read the text its template writes, which is Angular's to update:
+ * `truncate="middle"` takes the string as `text`.
+ */
+export const truncatedTextDivergences = [
+  '<TruncatedText /> > truncate="middle" > reads a string child without the `text` prop',
+]
+
 export const knownDivergences = [
+  ...truncatedTextDivergences,
   ...sliderServerLabel,
   ...decision91TopLayer,
   ...spotlightDivergences,

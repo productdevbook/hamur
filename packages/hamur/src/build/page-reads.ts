@@ -300,13 +300,13 @@ export function layoutReadsOf(hamur: HamurContext, chain: RouteRecord[]): boolea
 
 function queryNamesOf(hamur: HamurContext, scan: ReadsScan, route: RouteRecord): string[] {
   const chain = chainOf(hamur.routes, route) ?? [route]
-  const owners = [...(scan.any ? anyLayoutOf(hamur, scan, chain) : hamur.layouts), ...chain]
-  return [...new Set(owners.flatMap((owner) => [...searchNames(owner.reads), ...(owner.searchKeys ?? [])]))]
+  const owners = [...(scan.any ? anyLayoutOf(hamur, scan, chain) : []), ...chain]
+  return [...new Set(owners.flatMap((owner) => searchNames(owner.reads)))]
 }
 
 /**
  * The query keys an entry of a page that exports `entries` may list: the `searchParam()` names of its chain and of a layout it may
- * render in, with the `searchKeys` of their load files.
+ * render in.
  */
 export function entryQueryNames(hamur: HamurContext, route: RouteRecord): string[] {
   const scan = scans.get(hamur)

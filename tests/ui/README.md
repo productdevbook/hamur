@@ -66,15 +66,44 @@ and helpers to type, press a key and place the caret) and its cases in
 `image-compare` has its fixture in `src/image-compare/fixtures.tsx` (a 200 by 100 Root with both
 layers, the Divider and a named Handle, a controlled variant, and pointer helpers that compute
 each point from the Root's box) and its cases in `src/image-compare/ImageCompare.test.tsx`.
+`truncated-text` has its fixture in `src/truncated-text/fixtures.tsx` (a Text and a Popup in a box of a
+set width between two buttons, and a stand-in for layout and `ResizeObserver` in jsdom) and its cases in
+`src/truncated-text/TruncatedText.test.tsx`; the real layout, pointer and clipboard cases run in the
+browsers only.
 `bottom-navigation` has its fixture in `src/bottom-navigation/fixtures.tsx` (a named Root of three Items, each a
 Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger and no Link, an Extra Item, a
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
 the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
 `src/bottom-navigation/BottomNavigation.test.tsx`.
+`swipe-actions` has its fixtures in `src/swipe-actions/fixtures.tsx` (a Row with Pin at the start, Archive and Delete
+at the end and a link, an input and the Trigger in its Content; a page with a button before and after; pointer
+helpers for a slow drag; in jsdom the widths are the fixtures') and its cases in
+`src/swipe-actions/SwipeActions.test.tsx`; real touch and mouse input is tested in `ui-dom`.
+
+`drill-down-menu` has its fixture in `src/drill-down-menu/fixtures.tsx` (a named Root with the root
+Level, `men` with `shoes` below it and `sale` beside it, the fixtures' own CSS that slides the Levels, and a
+stand-in for `offsetHeight` and `ResizeObserver` in jsdom) and its cases in
+`src/drill-down-menu/DrillDownMenu.test.tsx`; focus under the slide, Tab, scroll and the measured height run in
+the browsers only.
+
+`section-nav` has its fixture in `src/section-nav/fixtures.tsx` (a named Root of Links with an
+Indicator, plain or as a sideways scrolling strip, an entry with a trigger and no Link, the More
+composition with Overflow List and Popover, and the stylesheet every case reads) and its cases in
+`src/section-nav/SectionNav.test.tsx`; the Indicator's place, the scroll and the overflow edges run in
+the browsers only.
 `sticky` has its fixture in `src/sticky/fixtures.tsx` (a banner and a header above rows and a bar below,
 in the page or in a scroller, the fixtures' own CSS that pins them, a reveal bar, a back-to-top link,
 nested scrollers, a popup portaled out of a layer and a shadow host) and its cases in
 `src/sticky/Sticky.test.tsx`; what a position or a scroll decides runs in the browsers only.
+`animated-image` has its fixture in `src/animated-image/fixtures.tsx` (a Root with the PlayControl, the Image and the
+Still, a controlled variant, stand-ins for a loaded `img` and for the canvas, and the animated files of
+`packages/ui-dom/test/fixtures/animated-image/`) and its cases in `src/animated-image/AnimatedImage.test.tsx`; what
+is drawn on the canvas is read in the browsers only.
+
+`table-of-contents` has its fixture in `src/table-of-contents/fixtures.tsx` (the list above a 400 px scroll
+container of sections, one with three short sections at the end, a shadow host, and the sizes and
+places jsdom cannot lay out) and its cases in `src/table-of-contents/TableOfContents.test.tsx`; real
+jumps, keys and scroll insets run in the browsers only.
 `color-mode` is state, not a component: `src/color-mode/fixtures.tsx` has a Reader of the store's state, the three
 recipe controls (SegmentGroup, Menu radio items, Toggle) and stand-ins for the system's scheme and another tab,
 and its cases are in `src/color-mode/ColorMode.test.tsx`. Each adapter's `test/neutral` has a `ColorModeHost`
@@ -83,6 +112,14 @@ that calls its `useColorMode`.
 with a jump link and a search, one to three Rows of any policy, the fixtures' own CSS that pins and moves
 them, and a page or a scroller under it) and its cases in `src/header/Header.test.tsx`; what a scroll
 decides runs in the browsers only.
+`stories` has its fixture in `src/stories/fixtures.tsx` (a Root named Lisbon with every part and three Items,
+each optionally holding a `video`, a fake clock and a stand-in for `IntersectionObserver`) and its cases in
+`src/stories/Stories.test.tsx`; media elements are faked as in Media Player.
+
+`announcement-banner` has its fixture in `src/announcement-banner/fixtures.tsx` (a Root with an outage above a
+release, each an Item with a Close, buttons before and after it, a Root pinned by Sticky above a header, and
+helpers that read what is shown and stored, dismiss from another tab and run the server's script) and its cases
+in `src/announcement-banner/AnnouncementBanner.test.tsx`; the transitions and Sticky run in the browsers only.
 `log` has its fixtures in `src/log/fixtures.tsx` (a named Log of fixed-height lines with its JumpToEnd
 and Status, one with a Collapsible near the end, and one windowed by a Virtualizer) and its cases in
 `src/log/Log.test.tsx`; jsdom releases it through `following`, and everything that reads a scroll
@@ -100,6 +137,16 @@ cases run in the browsers only.
 Number, Expiry and Cvc, each in a Field of its own with its errors, the Brand in the Number's
 description, and a controlled variant) and its cases in `src/payment-card/PaymentCard.test.tsx`; the
 input-event helpers are Masked Input's.
+
+`list-detail` has its fixtures in `src/list-detail/fixtures.tsx` (a Root of a List of three Items and a
+Detail with Back, a Title, a field and Empty, in a box whose width a container query reads; rows of
+the app's own, a URL per item over the History API, and a Splitter between the panes) and its cases
+in `src/list-detail/ListDetail.test.tsx`; jsdom has no layout, so a stand-in paints the panes from
+`data-view`, and the tab order, the scroll and the Splitter sizes run in a browser only.
+
+`duration-field` has its fixtures in `src/duration-field/fixtures.tsx` (a named Root with its Input and
+Clear) and its cases in `src/duration-field/DurationField.test.tsx`; the segment keys it shares are in
+`DateField.test.tsx`.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,
@@ -109,6 +156,11 @@ are not loaded, a Name column whose RowHeader holds the RowToggle and an optiona
 Size column, an optional Actions column with two buttons, and a virtualized grid of a hundred files
 whose window follows `onRowHighlighted`) and its cases in `src/treegrid/Treegrid.test.tsx`; it runs
 on every adapter.
+
+`camera-capture` has its fixture in `src/camera-capture/fixtures.tsx` (a Root with every part, and `installCamera`, a
+fake `mediaDevices` whose requests the test grants or refuses: fake tracks and a stubbed canvas in jsdom, real tracks
+of a canvas stream in a browser) and its cases in `src/camera-capture/CameraCapture.test.tsx`; the frame that is
+written into the file and the displayed state of the Root run in a browser only.
 
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.

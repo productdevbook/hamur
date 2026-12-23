@@ -1,6 +1,6 @@
 # Adapters
 
-One core runs every library. An adapter, `@hamur/adapter-<library>`, renders pages and layouts with its library and hands you the hooks. Routing, loaders, head, state and the server are the same everywhere. Pick the library in `hamur.config.ts` with `framework`, or install one `@hamur/adapter-<library>` and Hamur detects it. One app uses one library.
+One core runs every library. An adapter, `@hamur/adapter-<library>`, renders pages and layouts with its library and hands you the hooks. Routing, data, head, state and the server are the same everywhere. Pick the library in `hamur.config.ts` with `framework`, or install one `@hamur/adapter-<library>` and Hamur detects it. One app uses one library.
 
 | Library    | Package                  | Install next to it                                                                                                                                                                             | Files     | Server rendering                                                |
 | ---------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------- |
@@ -16,7 +16,7 @@ Hamur has no dependencies of its own. The library and its compiler are peers tha
 
 ## The same page in each library
 
-A page that reads loader data, sets the title and keeps a counter in shared state. Every library has `useData`, `useHead` and `useState`; the form of the value differs.
+A page that reads data, sets the title and keeps a counter in shared state. Every library has `useData`, `useHead` and `useState`; the form of the value differs.
 
 React:
 
@@ -44,7 +44,7 @@ Angular uses a standalone component, and its inject functions return signals:
 
 @include samples/angular/post-state.ts
 
-html returns a string. It does not escape what a template literal interpolates, so an html page must escape every value it interpolates: route parameters, loader data and state. Only the HTML that `Link` and `Outlet` return goes in as it is.
+html returns a string. It does not escape what a template literal interpolates, so an html page must escape every value it interpolates: route parameters, data and state. Only the HTML that `Link` and `Outlet` return goes in as it is.
 
 @include samples/post-state-html.ts
 
@@ -55,7 +55,7 @@ html returns a string. It does not escape what a template literal interpolates, 
 | Layout content                                                         | `children`               | default slot                   | `children` snippet      | `props.children`           | `children`, a string                                                  | `<hamur-outlet />`                                                          |
 | `Outlet`                                                               | component                | component                      | component               | component                  | function returning a string                                           | component, `<hamur-outlet />`                                               |
 | `useRoute()`                                                           | the route                | a reactive object              | an object of getters    | an accessor                | the route of this render                                              | a `Signal`, `injectRoute()`                                                 |
-| `useData()`                                                            | the data                 | `ComputedRef`                  | `{ value }`             | accessor                   | the data                                                              | a `Signal`, `injectData()`                                                  |
+| `useData(reads)`                                                       | the data                 | `ComputedRef`                  | `{ value }`             | accessor                   | the data                                                              | a `Signal`, `injectData(reads)`                                             |
 | `useState()`                                                           | `[value, set]`           | `Ref`                          | `{ value }`             | `[accessor, set]`          | `{ value }`, not reactive                                             | a `WritableSignal`, `injectState()`                                         |
 | `useHead()` takes                                                      | an object                | object, ref or getter          | object or getter        | object or accessor         | an object                                                             | an object or a function; a function is read in an `effect`                  |
 | `useRouter()`                                                          | yes                      | yes                            | yes                     | yes                        | yes                                                                   | yes, `injectRouter()`                                                       |
@@ -131,7 +131,7 @@ In Vue the server waits without an `await`. An `await` at the top of `<script se
 
 ## Angular
 
-Pages, layouts, the app root, the error page and islands are standalone `@Component` classes in `.ts` files. The adapter compiles them ahead of time with Angular's own compiler, in the same build as the rest of the app, and links Angular's partial-compiled packages. Routing, loaders, head, state and the server come from Hamur: the adapter does not use `@angular/router` or `@angular/ssr`.
+Pages, layouts, the app root, the error page and islands are standalone `@Component` classes in `.ts` files. The adapter compiles them ahead of time with Angular's own compiler, in the same build as the rest of the app, and links Angular's partial-compiled packages. Routing, data, head, state and the server come from Hamur: the adapter does not use `@angular/router` or `@angular/ssr`.
 
 Install the peers:
 
@@ -147,7 +147,7 @@ The app's host element, `<hamur-app>`, is a custom element, which a browser lays
 
 ### Inject functions
 
-Each `useX(args)` of the other adapters is `injectX(args)` in Angular, with the same arguments: `injectRoute()`, `injectData()`, `injectHead()`, `injectState()`, `injectI18n()`. The rule is Angular's: call it in an injection context, which is a constructor, a field initializer, a factory, or a function you run with `runInInjectionContext`. Anywhere else it throws Angular's `NG0203: injectRoute() can only be used within an injection context such as a constructor, a factory function, a field initializer, or a function used with runInInjectionContext`. The name is `inject…` because Angular names its own calls that read the injector so; `use…` would teach React's rule.
+Each `useX(args)` of the other adapters is `injectX(args)` in Angular, with the same arguments: `injectRoute()`, `injectData(reads)`, `injectHead()`, `injectState()`, `injectI18n()`. The rule is Angular's: call it in an injection context, which is a constructor, a field initializer, a factory, or a function you run with `runInInjectionContext`. Anywhere else it throws Angular's `NG0203: injectRoute() can only be used within an injection context such as a constructor, a factory function, a field initializer, or a function used with runInInjectionContext`. The name is `inject…` because Angular names its own calls that read the injector so; `use…` would teach React's rule.
 
 What changes returns a `Signal`; a value you write returns a `WritableSignal`; async data returns an `AsyncDataResource<T>`, Angular's `Resource` with `refresh()` and `clear()`. The `onX(fn)` registrations keep their names, need an injection context and end with the component. `clearState`, `callOnce`, `showError`, `clearError`, `notFound`, `forbidden`, `unauthorized`, `permanentRedirect` and `navigateTo` keep their names too. Each one is in the [reference](/api-reference/adapters).
 

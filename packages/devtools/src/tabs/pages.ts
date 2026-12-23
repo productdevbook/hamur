@@ -14,7 +14,6 @@ const COLUMNS: Array<[string, string, string]> = [
   ["file", "File", "font-mono text-xs text-fg-4"],
   ["layout", "Layout", "text-xs text-fg-3"],
   ["middleware", "Middleware", "text-xs text-fg-3"],
-  ["loader", "Loader", "font-mono text-xs text-fg-4"],
   ["reads", "Reads", "font-mono text-xs text-fg-3"],
   ["rules", "Route rules", "font-mono text-xs text-fg-3"],
   ["copies", "i18n copies", "font-mono text-xs text-fg-3"],
@@ -39,7 +38,7 @@ function readsOf(page: Page): Node | string {
   )
 }
 
-function chainView(match: DevRouteMatch | null | undefined, data: Record<string, unknown> | undefined): HTMLElement {
+function chainView(match: DevRouteMatch | null | undefined): HTMLElement {
   const box = element("div", { className: "flex flex-col gap-1" })
   if (!match) {
     box.append(element("p", { className: "m-0 text-sm text-fg-3" }, "No page matches"))
@@ -54,17 +53,6 @@ function chainView(match: DevRouteMatch | null | undefined, data: Record<string,
       element("span", { className: `${UI.rowValue} font-mono text-xs` }, route.path),
     )
     item.dataset.route = route.name
-    const value = data?.[route.name]
-    if (value !== undefined) {
-      item.className = "flex flex-col gap-1 text-sm"
-      item.append(
-        element(
-          "pre",
-          { className: "m-0 px-3 py-2.5 rounded-lg bg-field font-mono text-xs text-fg-2 whitespace-pre-wrap" },
-          JSON.stringify(value, null, 2),
-        ),
-      )
-    }
     list.append(item)
   }
   const params = element(
@@ -121,7 +109,6 @@ export default defineDevtoolsApp({
         file: sourceLink(page.file),
         layout: page.layout ?? NONE,
         middleware: page.middleware.length ? page.middleware.join(", ") : NONE,
-        loader: page.loader ? sourceLink(page.loader) : NONE,
         reads: readsOf(page),
         rules: rulesOf(page),
         copies: page.copies?.length ? page.copies.map((copy) => `${copy.locale} ${copy.path}`).join(", ") : NONE,
@@ -155,7 +142,7 @@ export default defineDevtoolsApp({
       event.preventDefault()
       result.replaceChildren(
         element("h2", { className: `m-0 ${UI.label}` }, "Match"),
-        chainView(await ctx.rpc<DevRouteMatch | null>("devtools:match", { path: input.value }), undefined),
+        chainView(await ctx.rpc<DevRouteMatch | null>("devtools:match", { path: input.value })),
       )
     })
 
@@ -176,9 +163,7 @@ export default defineDevtoolsApp({
         row.classList.toggle("bg-active", on)
         row.toggleAttribute("data-current", on)
       }
-      current.replaceChildren(
-        chainView(match, Object.fromEntries(route.matches.map((matched) => [matched.name, matched.data]))),
-      )
+      current.replaceChildren(chainView(match))
     }
     await refresh()
     const timer = setInterval(() => void refresh().catch(() => undefined), POLL_MS)

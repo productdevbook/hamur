@@ -71,7 +71,7 @@ test("navigate({ query }) and replace({ query }) write the trimmed result of the
   expect(location.href).toBe("http://localhost/posts")
 })
 
-test("a { query } location is the page on screen with that query, trimmed, from the navigator, a guard and a load", async () => {
+test("a { query } location is the page on screen with that query, trimmed, from the navigator and a guard", async () => {
   searchSetup(postsSearch)
   await navigator!.navigate("/posts?page=3&tab=a")
   await navigator!.navigate({ query: { page: 1, tab: "b" } })
