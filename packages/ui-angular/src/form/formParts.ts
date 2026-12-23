@@ -20,7 +20,6 @@ import { toRef } from '../internals/refs'
 interface Owner {
   [member: string]: any
   noValidate(): boolean
-  submitAction(): unknown
   actionsRef(): unknown
 }
 

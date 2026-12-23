@@ -412,7 +412,6 @@ export const checkboxPrimitive = /* @__PURE__ */ definePrimitive({
         state.group ? state.group.state.value : inputChecked(state, options),
       labelable: (options: CheckboxFlags) => (options.nativeButton ? 'root' : 'input'),
       disabled: isDisabled,
-      formReset: true,
       grouped: (state: CheckboxView) => state.group !== undefined,
       ownsControlId: (state: CheckboxView, scope: unknown) => state.group?.state.scope !== scope,
       registration: (state: CheckboxView, options: CheckboxFlags) =>

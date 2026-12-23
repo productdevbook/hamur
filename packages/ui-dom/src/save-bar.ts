@@ -11,22 +11,16 @@ import {
   comesBeforeInSameTree,
   createChangeEventDetails,
   createGenericEventDetails,
-  getFormOwner,
   getInvalidFieldsWithin,
-  getOwnerForm,
   getSaveBarFormWarning,
   getSaveBarLabels,
   getSaveBarStatus,
   isSaveBarShown,
   mergeSaveBarValues,
-  onFormControlChange,
-  onFormReset,
   reduceSaveBar,
 } from '@hamur/ui-core'
 import type {
   FormErrors,
-  FormOwner,
-  FormPhase,
   SaveBarActionEventDetails,
   SaveBarActions,
   SaveBarDirtyChangeEventDetails,
@@ -46,6 +40,9 @@ import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { FormBaseline } from './form-baseline'
+import { getOwnerForm, watchFormControls } from './form-controls'
+import { getFormOwner } from './form-owner'
+import type { FormOwner, FormPhase } from './form-owner'
 import { registerHotkey } from './hotkeys'
 import { LiveStatus } from './live-status'
 import { getFirstTabbableElement } from './popups/focusScope'
@@ -486,9 +483,7 @@ function createSaveBarRuntime(context: {
           leaving = { form, event }
         }
       }),
-      onFormReset(form, (reset, event) => {
-        if (reset !== form) return
-        baseline.restore()
+      baseline.watchReset((event) => {
         const own = discarding?.forms.delete(form)
           ? discarding
           : { reason: REASONS.formReset, event }
@@ -759,7 +754,7 @@ function createSaveBarRuntime(context: {
         if (!target || contains(bar, target)) return
         if (tracked.size === 0 || tracked.has(getOwnerForm(target)!)) lastFocused = target
       }),
-      onFormControlChange((form) => {
+      watchFormControls((form) => {
         if (tracked.has(form)) changed()
       }),
       instance.watch((tracker) => {

@@ -1,7 +1,6 @@
 import type { FormRegistry, FormValidationMode } from './field'
 import type { ChangeAction } from './action'
 import { createGenericEventDetails, REASONS } from './events'
-import { captureFormControls, onFormReset } from './form-controls'
 import type { Ref } from './field'
 import { defineOptions, definePrimitive, opt, registeredActions } from './primitive'
 import type { Context } from './primitive'
@@ -205,21 +204,15 @@ export interface FormContextValue {
   readonly submitCountRef: Ref<number>
 }
 
-export type FormPhase = 'start' | 'success' | 'failure' | 'abort' | 'errors'
-
-export interface FormOwner {
-  readonly registry: FormRegistry
-  readonly pending: boolean
-  validate(): void
-  values(): Record<string, unknown>
-  applyErrors(errors: FormErrors): void
-  holdFocus(): () => void
-  subscribe(listener: (phase: FormPhase, hasErrors: boolean) => void): () => void
+/** What a Save Bar does in a Form it watches. */
+export interface FormFollower {
+  /** Runs `submitAction` in place of the Form. */
+  run(action: (...args: any[]) => unknown, values: object, details: object): unknown
+  /** Whether it moves the focus to an invalid field itself. */
+  focuses(): boolean
+  /** Whether the errors of a field stay though its value changed. */
+  keeps(name: string): boolean
 }
-
-const owners = new WeakMap<Element, FormOwner>()
-
-export const getFormOwner = (form: Element): FormOwner | undefined => owners.get(form)
 
 export interface FormApi {
   /** The Form context of these state and options: the same object while they are equal. */
@@ -235,6 +228,9 @@ export interface FormApi {
   finish(event: Event): void
   /** `actionsRef`'s `validate`: every field, or the field named `fieldName`. */
   validate(fieldName?: string): void
+  /** Writes the errors in effect until the `errors` option changes. */
+  setErrors(errors: FormErrors | undefined): void
+  follow(follower: FormFollower | undefined): void
   /** After each commit of the root (its `bind`): focuses the first invalid field when the errors changed after a submit. */
   commit(): void
   /** The root's `bind`: the element is `elementRef`'s. */
@@ -291,76 +287,29 @@ function createFormApi(context: FormCtx): FormApi {
   let submitted = false
   let committed: FormErrors | undefined
   let last: [FormErrors | undefined, FormContextValue] | undefined
-  const listeners = new Set<Parameters<FormOwner['subscribe']>[0]>()
-  let holds = 0
-  const emit = (phase: FormPhase, hasErrors = false) => {
-    for (const listener of Array.from(listeners)) listener(phase, hasErrors)
-  }
-  const capture = () => {
-    // What the action is not given stays unsaved.
-    const sent = Array.from(formRef.current.fields.values()).filter(({ name }) => name)
-    const commits = sent.map((field) => field.capture?.())
-    if (elementRef.current) {
-      const names = new Set(sent.map(({ name }) => name!))
-      commits.push(captureFormControls(elementRef.current, names))
-    }
-    return () => {
-      for (const commit of commits) commit?.()
-    }
-  }
-  // The errors an action returned: a reset clears them, never the ones the app gives.
-  let returned: FormErrors | undefined
-  const writeErrors = (errors: FormErrors | undefined) => {
+  let follower: FormFollower | undefined
+  const setErrors = (errors: FormErrors | undefined) => {
     context.set('errors', errors)
     context.set('errorsFrom', context.options.errors)
   }
-  const setErrors = (errors: FormErrors) => {
-    returned = errors
-    writeErrors(errors)
-  }
-  const clearReturned = () => {
-    if (returned && errorsOf(context.state, context.options) === returned) writeErrors(undefined)
-    returned = undefined
-  }
   const clearErrors = (name: string | undefined) => {
-    if (!name) return
-    const errors = errorsOf(context.state, context.options)
-    const next = omitFormError(errors, name)
-    if (errors === returned) returned = next
-    writeErrors(next)
+    if (!name || follower?.keeps(name)) return
+    setErrors(omitFormError(errorsOf(context.state, context.options), name))
   }
   const applyErrors = (result: unknown) => {
     const errors = (result as FormSubmitResult | null | undefined)?.errors
-    const hasErrors = Boolean(errors) && typeof errors === 'object'
-    if (hasErrors) setErrors(errors as FormErrors)
-    return hasErrors && Object.keys(errors as FormErrors).length > 0
+    if (errors && typeof errors === 'object') setErrors(errors)
+    return result
   }
   const submitAction = () => {
     const action = context.options.submitAction
     return (
       action &&
       ((values: Record<string, any>, details: FormSubmitEventDetails) => {
-        const commit = capture()
-        const { signal } = details as { signal?: AbortSignal }
-        const succeed = (result: unknown) => {
-          const hasErrors = applyErrors(result)
-          if (signal?.aborted) return
-          if (!hasErrors) context.instance.batch(commit)
-          emit(hasErrors ? 'failure' : 'success', hasErrors)
-        }
-        const fail = (error: unknown): never => {
-          if (!signal?.aborted) emit('failure')
-          throw error
-        }
-        signal?.addEventListener('abort', () => emit('abort'), { once: true })
-        emit('start')
-        let result: unknown
-        try {
-          result = action(values, details as never)
-        } catch (error) {
-          return fail(error)
-        }
-        return isThenable(result) ? Promise.resolve(result).then(succeed, fail) : succeed(result)
+        const result = follower
+          ? follower.run(action, values, details)
+          : action(values, details as never)
+        return isThenable(result) ? Promise.resolve(result).then(applyErrors) : applyErrors(result)
       })
     )
   }
@@ -385,38 +334,6 @@ function createFormApi(context: FormCtx): FormApi {
         submitted = true
       },
     })
-  }
-  const owner: FormOwner = {
-    get registry() {
-      return formRef.current
-    },
-    get pending() {
-      return context.state.pending
-    },
-    validate() {
-      // As a submit: from now on the fields validate as they change.
-      submitCountRef.current += 1
-      validateFormFields(formRef.current)
-    },
-    values: () => getFormValues(formRef.current),
-    applyErrors(errors) {
-      submitted = true
-      context.instance.batch(() => setErrors(errors))
-    },
-    holdFocus() {
-      holds += 1
-      let held = true
-      return () => {
-        if (held) holds -= 1
-        held = false
-      }
-    },
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
   }
   return {
     context(state, options) {
@@ -443,17 +360,17 @@ function createFormApi(context: FormCtx): FormApi {
     begin,
     finish,
     validate: (fieldName) => validateFormFields(formRef.current, fieldName),
+    setErrors,
+    follow(next) {
+      follower = next
+    },
     commit() {
       const errors = errorsOf(context.state, context.options)
       if (errors === committed) return
       committed = errors
-      if (!submitted) return
+      const wasSubmitted = submitted
       submitted = false
-      if (holds > 0) {
-        // After the fields that render with the Form, or right after it (Solid), show their errors.
-        queueMicrotask(() => emit('errors', true))
-        return
-      }
+      if (follower?.focuses() || !wasSubmitted) return
       // A renderer that commits a parent before its children (Angular) finds no field invalid yet.
       if (!focusFirstInvalid(formRef.current)) {
         queueMicrotask(() => focusFirstInvalid(formRef.current))
@@ -461,13 +378,7 @@ function createFormApi(context: FormCtx): FormApi {
     },
     attachForm(element) {
       elementRef.current = element as HTMLFormElement
-      owners.set(element, owner)
-      const stop = onFormReset(element, (form) => {
-        if (form === element) context.instance.batch(clearReturned)
-      })
       return () => {
-        stop()
-        if (owners.get(element) === owner) owners.delete(element)
         if (elementRef.current === element) elementRef.current = null
       }
     },

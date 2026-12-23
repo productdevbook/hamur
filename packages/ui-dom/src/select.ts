@@ -1106,7 +1106,6 @@ export const selectPrimitive = /* @__PURE__ */ definePrimitive({
     /* @__PURE__ */ fieldControl({
       slot: 'trigger',
       parts: ['label'],
-      formReset: true,
       value: selectValueOf,
       disabled: isSelectDisabled,
     }),

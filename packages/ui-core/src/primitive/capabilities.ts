@@ -1,7 +1,6 @@
 import { toNativeEvent } from '../events'
-import { trackFormControl } from '../form-controls'
 import { ref } from './define'
-import type { AnyInstance, AttrFn, Behavior, PartContext, SlotDef } from './types'
+import type { AttrFn, Behavior, PartContext, SlotDef } from './types'
 
 type Get<T> = (state: any, options: any) => T
 
@@ -241,11 +240,6 @@ export interface FieldControlConfig<St = any, Op = any> {
    */
   readonly filled?: boolean | ((value: unknown) => boolean) | undefined
   /**
-   * Whether a form reset puts the default value back; the slot that stands for the control in its
-   * form, when that is not `slot` (a Combobox's, whose input can be in the popup).
-   */
-  readonly formReset?: boolean | string | undefined
-  /**
    * The control id when no labelable scope or `id` option gives one, from the base of the ids the
    * control generates. Default `` `${id}-control` ``; NumberField's input takes the base itself.
    */
@@ -308,11 +302,6 @@ export function fieldControl<St = any, Op = any>(
   const slot = config.slot ?? 'root'
   const labelable = config.labelable ?? (() => slot)
   const { nativeValue } = config
-  const inForm = typeof config.formReset === 'string' ? config.formReset : slot
-  const track = (el: Element, part: PartContext<any, any, any, any>) => {
-    const { instance } = part as { instance?: AnyInstance }
-    return instance && trackFormControl(instance, el as HTMLElement)
-  }
   const invalid = isInvalid(config.disabled ?? ((_, options) => options.disabled))
   const styled: SlotDef = {
     attrs: {
@@ -342,17 +331,10 @@ export function fieldControl<St = any, Op = any>(
         'aria-invalid': invalid,
         ...styled.attrs,
       },
-      bind(el, part) {
-        const detach =
-          nativeValue === undefined
-            ? undefined
-            : (part.api as { attachControl(el: Element): () => void }).attachControl(el)
-        const untrack = inForm === slot ? track(el, part) : undefined
-        return () => {
-          untrack?.()
-          detach?.()
-        }
-      },
+      ...(nativeValue && {
+        bind: (el, { api }) =>
+          (api as { attachControl(el: Element): () => void }).attachControl(el),
+      }),
     },
     fieldLabel: { present: () => false },
     fieldDescription: { present: () => false },
@@ -368,7 +350,6 @@ export function fieldControl<St = any, Op = any>(
       },
     }
   }
-  if (inForm !== slot) slots[inForm] = { ...slots[inForm], bind: track }
   return {
     name: 'fieldControl',
     capability: {
@@ -386,7 +367,6 @@ export function fieldControl<St = any, Op = any>(
       idOnRoot: config.idOnRoot,
       focusParts: config.focusParts,
       filled: config.filled,
-      formReset: config.formReset,
       defaultControlId: config.defaultControlId,
     },
     state: () => ({

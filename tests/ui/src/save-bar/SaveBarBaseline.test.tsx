@@ -12,14 +12,7 @@ import { Select } from '@base-ui/react/select'
 import { Slider } from '@base-ui/react/slider'
 import { Switch } from '@base-ui/react/switch'
 import { createRenderer } from '#test-utils'
-
-async function settle() {
-  for (let i = 0; i < 4; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    })
-  }
-}
+import { Bar, settle } from './fixtures'
 
 const form = () => screen.getByTestId<HTMLFormElement>('form')
 const email = () => screen.getByTestId<HTMLInputElement>('email')
@@ -35,19 +28,48 @@ const reset = async () => {
   await settle()
 }
 
+function Watched({ children, ...props }: Record<string, any>) {
+  return (
+    <div>
+      <Form id="form" data-testid="form" {...props}>
+        {children}
+      </Form>
+      <Bar forms={['form']} />
+    </div>
+  )
+}
+
 function EmailForm(props: { submitAction?: (() => any) | undefined }) {
   return (
-    <Form data-testid="form" submitAction={props.submitAction}>
+    <Watched submitAction={props.submitAction}>
       <Field.Root name="email" data-testid="field">
         <Field.Control defaultValue="a@b.c" data-testid="email" />
       </Field.Root>
       <button type="submit">Send</button>
-    </Form>
+    </Watched>
   )
 }
 
-describe('<Form /> baseline', () => {
+describe('<SaveBar /> baseline of a Form', () => {
   const { render } = createRenderer()
+
+  it('is the first values without a Save Bar, whatever was saved', async () => {
+    await render(
+      <Form data-testid="form" submitAction={() => Promise.resolve()}>
+        <Field.Root name="email" data-testid="field">
+          <Field.Control defaultValue="a@b.c" data-testid="email" />
+        </Field.Root>
+        <button type="submit">Send</button>
+      </Form>,
+    )
+    await type('new')
+    send()
+    await settle()
+    expect(isDirty('field')).toBe(true)
+    await type('newer')
+    await reset()
+    expect(email().value).toBe('a@b.c')
+  })
 
   it('is the saved values after a `submitAction` that succeeded', async () => {
     await render(<EmailForm submitAction={() => Promise.resolve()} />)
@@ -98,7 +120,7 @@ describe('<Form /> baseline', () => {
 
   it('is what every control goes back to on a reset, before a save and after it', async () => {
     await render(
-      <Form data-testid="form" submitAction={() => Promise.resolve()}>
+      <Watched submitAction={() => Promise.resolve()}>
         <Field.Root name="email" data-testid="field">
           <Field.Control defaultValue="a@b.c" data-testid="email" />
         </Field.Root>
@@ -122,7 +144,7 @@ describe('<Form /> baseline', () => {
           </NumberField.Root>
         </Field.Root>
         <button type="submit">Send</button>
-      </Form>,
+      </Watched>,
     )
     const change = async () => {
       await type('new')
@@ -162,7 +184,7 @@ describe('<Form /> baseline', () => {
 
   it('takes the text of a number field and a slider back on a reset', async () => {
     await render(
-      <Form data-testid="form">
+      <Watched>
         <NumberField.Root name="count" defaultValue={1}>
           <NumberField.Input data-testid="count" />
         </NumberField.Root>
@@ -173,7 +195,7 @@ describe('<Form /> baseline', () => {
             </Slider.Track>
           </Slider.Control>
         </Slider.Root>
-      </Form>,
+      </Watched>,
     )
     const count = screen.getByTestId<HTMLInputElement>('count')
     fireEvent.change(count, { target: { value: '5' } })
@@ -187,7 +209,7 @@ describe('<Form /> baseline', () => {
 
   it('takes the choice of a combobox and a select back on a reset', async () => {
     const { user } = await render(
-      <Form data-testid="form">
+      <Watched>
         <Combobox.Root name="city" items={['Ankara', 'Izmir']} defaultValue="Ankara">
           <Combobox.Input data-testid="city" />
           <Combobox.Portal>
@@ -217,7 +239,7 @@ describe('<Form /> baseline', () => {
             </Select.Positioner>
           </Select.Portal>
         </Select.Root>
-      </Form>,
+      </Watched>,
     )
     const city = screen.getByTestId<HTMLInputElement>('city')
     await user.clear(city)
@@ -240,7 +262,7 @@ describe('<Form /> baseline', () => {
     function App() {
       const [checked, setChecked] = React.useState(false)
       return (
-        <Form data-testid="form" submitAction={() => Promise.resolve()}>
+        <Watched submitAction={() => Promise.resolve()}>
           <Field.Root name="news">
             <Switch.Root
               value="yes"
@@ -253,7 +275,7 @@ describe('<Form /> baseline', () => {
             />
           </Field.Root>
           <button type="submit">Send</button>
-        </Form>
+        </Watched>
       )
     }
     await render(<App />)
@@ -281,11 +303,7 @@ describe('<Form /> baseline', () => {
     function App() {
       const [errors, setErrors] = React.useState<Record<string, string>>({})
       return (
-        <Form
-          data-testid="form"
-          errors={errors}
-          submitAction={async () => ({ errors: { email: 'Returned' } })}
-        >
+        <Watched errors={errors} submitAction={async () => ({ errors: { email: 'Returned' } })}>
           <Field.Root name="email">
             <Field.Control defaultValue="a@b.c" data-testid="email" />
             <Field.Error data-testid="email-error" />
@@ -308,7 +326,7 @@ describe('<Form /> baseline', () => {
           >
             Answer
           </button>
-        </Form>
+        </Watched>
       )
     }
     await render(<App />)
@@ -337,14 +355,14 @@ describe('<Form /> baseline', () => {
   it('puts a control with a change action back without calling the action', async () => {
     const checkedChangeAction = vi.fn(() => Promise.resolve())
     await render(
-      <Form data-testid="form">
+      <Watched>
         <Switch.Root
           name="news"
           value="yes"
           data-testid="news"
           checkedChangeAction={checkedChangeAction}
         />
-      </Form>,
+      </Watched>,
     )
     fireEvent.click(screen.getByTestId('news'))
     await settle()
@@ -355,35 +373,104 @@ describe('<Form /> baseline', () => {
     expect(checkedChangeAction).toHaveBeenCalledTimes(1)
   })
 
-  it('takes a control back from a change action that still runs', async () => {
-    let fail!: (reason: unknown) => void
-    const onActionError = vi.fn()
-    await render(
-      <Form data-testid="form">
-        <Switch.Root
-          name="news"
-          value="yes"
-          data-testid="news"
-          onActionError={onActionError}
-          checkedChangeAction={() => new Promise<void>((_, reject) => (fail = reject))}
-        />
-      </Form>,
-    )
+  it.each([
+    { name: 'succeeds', isSaved: true },
+    { name: 'fails', isSaved: false },
+  ])(
+    'takes a control back once a change action that still runs $name',
+    async ({ isSaved }: { isSaved: boolean }) => {
+      let finish!: () => void
+      const onActionError = vi.fn()
+      const checkedChangeAction = vi.fn(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            finish = isSaved ? resolve : () => reject(new Error('late'))
+          }),
+      )
+      await render(
+        <Watched>
+          <Switch.Root
+            name="news"
+            value="yes"
+            data-testid="news"
+            onActionError={onActionError}
+            checkedChangeAction={checkedChangeAction}
+          />
+        </Watched>,
+      )
+      fireEvent.click(screen.getByTestId('news'))
+      await settle()
+      await reset()
+      expect(screen.getByTestId('news')).toHaveAttribute('data-pending')
+      finish()
+      await settle()
+      expect(screen.getByTestId('news')).not.toHaveAttribute('data-pending')
+      expect(values()).toEqual({})
+      expect(checkedChangeAction).toHaveBeenCalledTimes(1)
+      expect(onActionError).toHaveBeenCalledTimes(isSaved ? 0 : 1)
+    },
+  )
+
+  it('is what a control goes back to that was added after the Save Bar', async () => {
+    function App() {
+      const [isAdded, setAdded] = React.useState(false)
+      return (
+        <Watched>
+          <button type="button" onClick={() => setAdded(true)}>
+            Add
+          </button>
+          {isAdded && <Switch.Root name="news" value="yes" defaultChecked data-testid="news" />}
+        </Watched>
+      )
+    }
+    await render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await settle()
     fireEvent.click(screen.getByTestId('news'))
     await settle()
-    expect(screen.getByTestId('news')).toHaveAttribute('data-pending')
+    expect(values()).toEqual({})
     await reset()
-    expect(screen.getByTestId('news')).not.toHaveAttribute('data-pending')
-    expect(values()).toEqual({})
-    fail(new Error('late'))
+    expect(values()).toEqual({ news: 'yes' })
+  })
+
+  it('is gone with the Save Bar', async () => {
+    function App() {
+      const [isWatched, setWatched] = React.useState(true)
+      return (
+        <div>
+          <Form id="form" data-testid="form">
+            <NumberField.Root name="count" defaultValue={1}>
+              <NumberField.Input aria-label="Count" />
+            </NumberField.Root>
+          </Form>
+          <button type="button" onClick={() => setWatched(false)}>
+            Remove
+          </button>
+          {isWatched && <Bar forms={['form']} />}
+        </div>
+      )
+    }
+    await render(<App />)
+    const count = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Count' })
+    const change = async (value: string) => {
+      fireEvent.change(count(), { target: { value } })
+      await settle()
+    }
+    await change('5')
+    await reset()
+    expect(values()).toEqual({ count: '1' })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await settle()
-    expect(values()).toEqual({})
-    expect(onActionError).not.toHaveBeenCalled()
+    await change('5')
+    await reset()
+    fireEvent.blur(count())
+    await settle()
+    expect(values()).toEqual({ count: '5' })
   })
 
   it('keeps what was changed right after the reset', async () => {
     await render(
-      <Form data-testid="form" submitAction={() => Promise.resolve()}>
+      <Watched submitAction={() => Promise.resolve()}>
         <Field.Root name="email">
           <Field.Control defaultValue="a@b.c" data-testid="email" />
         </Field.Root>
@@ -391,7 +478,7 @@ describe('<Form /> baseline', () => {
           <Switch.Root value="yes" data-testid="news" />
         </Field.Root>
         <button type="submit">Send</button>
-      </Form>,
+      </Watched>,
     )
     await type('saved')
     send()
@@ -408,7 +495,7 @@ describe('<Form /> baseline', () => {
 
   it('does not put a file back, and puts back the controls after it', async () => {
     const { user } = await render(
-      <Form data-testid="form" submitAction={() => Promise.resolve()}>
+      <Watched submitAction={() => Promise.resolve()}>
         <Field.Root name="photo">
           <Field.Control type="file" data-testid="photo" />
         </Field.Root>
@@ -416,7 +503,7 @@ describe('<Form /> baseline', () => {
           <Field.Control defaultValue="a@b.c" data-testid="email" />
         </Field.Root>
         <button type="submit">Send</button>
-      </Form>,
+      </Watched>,
     )
     const onError = vi.fn((event: Event) => event.preventDefault())
     window.addEventListener('error', onError)
@@ -441,13 +528,13 @@ describe('<Form /> baseline', () => {
   it('takes a control that was not sent back to its default', async () => {
     const submitAction = vi.fn((_: object) => Promise.resolve())
     await render(
-      <Form data-testid="form" submitAction={submitAction}>
+      <Watched submitAction={submitAction}>
         <Field.Root name="email">
           <Field.Control defaultValue="a@b.c" data-testid="email" />
         </Field.Root>
         <Switch.Root name="news" value="yes" data-testid="news" />
         <button type="submit">Send</button>
-      </Form>,
+      </Watched>,
     )
     await type('saved')
     fireEvent.click(screen.getByTestId('news'))

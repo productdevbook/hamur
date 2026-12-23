@@ -1118,6 +1118,21 @@ are unsaved changes. The Status is rendered beside the Bar, not in it. A rendere
 `hydrating: true` while hydrating. `test/primitive/save-bar.test.ts` and, in a browser,
 `test/save-bar-browser.test.ts` cover it.
 
+An app without a Save Bar has none of the following, in bytes or in behavior: only `save-bar` imports
+it, and it finds the Forms, Fields and controls in the instance registry of core (`realm`).
+
+- `form-baseline` puts the saved values back after a reset, two tasks after the event: in the
+  components and native controls that were in the form then and that nothing changed since, never in a
+  controlled value or a file. A control mounted later goes back to the value it was mounted with.
+- `form-controls` reads and writes the controls. A value is put back with an automatic change, which
+  runs no change action; one that still runs is not ended, so the control goes back once it has.
+- `form-owner` is the Form's follower: `validate` without a move of focus, `values`, `applyErrors`,
+  `holdFocus` and `subscribe` to the runs of `submitAction`. A run that succeeded makes the values it
+  sent the baseline of every Field. A reset clears the errors an action returned, not the ones the app
+  gives in `errors`.
+- `heldForms` in `form-reset` names the forms a Save Bar resets, so custom elements leave their own
+  reset to it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

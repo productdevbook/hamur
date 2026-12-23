@@ -16,9 +16,7 @@ import type { Signal } from '@angular/core'
 import { createChangeEventDetails, fieldValidityMapping, REASONS } from '@hamur/ui-core'
 import type { ChangeEventDetails, FieldRootState, Props } from '@hamur/ui-core'
 import { FieldEnter } from '@hamur/ui-dom/primitive/fieldControl'
-import { trackFormControl } from '@hamur/ui-core/form-controls'
 import { slotMark } from '@hamur/ui-core/primitive/index'
-import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { primitive as INPUT } from '@hamur/ui-core/input/primitive'
 import { useValueChanged } from '../internals/reactiveHost'
 import { injectFieldContext, useFieldFocus } from '../internals/fieldContext'
@@ -97,7 +95,6 @@ export class FieldControl {
     const { validation, validityData } = field
     const form = injectFormContext()
     const labelable = injectLabelable()
-    const givenValue = () => untracked(() => this.controlValue())
 
     const isDisabled = computed(
       () => Boolean(field.disabled()) || this.disabled() || this.controlDisabled(),
@@ -149,21 +146,8 @@ export class FieldControl {
     )
     const setFocused = focus.track
     const enter = new FieldEnter()
-    const destroyRef = inject(DestroyRef)
-    destroyRef.onDestroy(enter.clear)
+    inject(DestroyRef).onDestroy(enter.clear)
     afterNextRender(() => {
-      // The input as its form's controls know one: the primitive, with what this directive holds.
-      const control = {
-        primitive: INPUT,
-        api: {},
-        get state() {
-          return { inputElement: host, field: { name: untracked(name) } }
-        },
-        get options() {
-          return { value: givenValue() }
-        },
-      }
-      destroyRef.onDestroy(trackFormControl(control as unknown as AnyInstance, host))
       focus.reclaim()
       if (untracked(this.autoFocus)) {
         host.focus()

@@ -8,7 +8,6 @@ import {
   getFormError,
   getValidationProps,
   hasFormError,
-  onFormReset,
 } from '@hamur/ui-core'
 import type {
   FieldControlRegistration,
@@ -284,7 +283,7 @@ function createFieldRuntime(context: Context<typeof fieldOptions, FieldStateInit
     return {
       formElement: form.elementRef.current,
       form: form.formRef.current,
-      // A save can move the baseline while an async `validate` runs.
+      // A Save Bar can move the initial value while an async `validate` runs.
       setValidityData: (next) => setValidityData(({ initialValue }) => ({ ...next, initialValue })),
       validate: o.validate ?? (() => null),
       validityData: state().validityData,
@@ -311,7 +310,6 @@ function createFieldRuntime(context: Context<typeof fieldOptions, FieldStateInit
       setValidityData((prev) =>
         prev.initialValue === initialValue ? prev : { ...prev, initialValue },
       ),
-    setDirty: (dirty) => setters.setDirty(dirty),
     validityData: state().validityData,
   }))
 
@@ -471,19 +469,7 @@ function createFieldRuntime(context: Context<typeof fieldOptions, FieldStateInit
     },
     attachRoot(part) {
       syncRoot()
-      const stopProps = part.watchProps?.(syncRoot)
-      const stopReset = onFormReset(part.el, (form) =>
-        instance.batch(() => {
-          const value = registry.followReset(form)
-          if (value === undefined) return
-          setters.setFilled(value !== '')
-          if (state().validityData.state.valid === false) validator.change(value)
-        }),
-      )
-      return () => {
-        stopProps?.()
-        stopReset()
-      }
+      return part.watchProps?.(syncRoot) ?? (() => {})
     },
     attachLabel(el, part) {
       if (process.env.NODE_ENV !== 'production' && !warned.has(el)) {

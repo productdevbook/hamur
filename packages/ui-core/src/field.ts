@@ -1,4 +1,3 @@
-import { getFormResetValue } from './form-controls'
 import { mergeProps } from './props'
 import type { Props } from './props'
 
@@ -50,7 +49,6 @@ export interface FormField {
   validityData: FieldValidityData
   controlRef: Ref<HTMLElement | null>
   getValue: () => unknown
-  capture?: (() => () => void) | undefined
 }
 
 export interface FormRegistry {
@@ -418,18 +416,6 @@ export interface FieldControlRegistration {
   name?: string | undefined
   getValue?: (() => unknown) | undefined
   value: unknown
-  isDirty?: ((value: unknown, initialValue: unknown) => boolean) | undefined
-}
-
-/**
- * Whether a field's value differs from its initial one; arrays (a range slider's) by their items,
- * an empty (`null`) value (NumberField's) to the initial value as it is.
- */
-export function isFieldValueDirty(value: unknown, initial: unknown) {
-  if (Array.isArray(value) && Array.isArray(initial)) {
-    return value.length !== initial.length || value.some((item, index) => item !== initial[index])
-  }
-  return value !== (value === null ? initial : (initial ?? ''))
 }
 
 export interface FieldRegistryParams {
@@ -442,7 +428,6 @@ export interface FieldRegistryParams {
   setRegisteredFieldName: (name: string | undefined) => void
   registeredFieldIdRef: Ref<string | undefined>
   setInitialValue: (value: unknown) => void
-  setDirty?: ((dirty: boolean) => void) | undefined
   validityData: FieldValidityData
 }
 
@@ -496,33 +481,7 @@ export class FieldRegistry {
       controlRef: registration.controlRef,
       validityData: getCombinedFieldValidityData(validityData, invalid),
       validate: this.validate,
-      capture: this.capture,
     })
-  }
-
-  private setBaseline(value: unknown) {
-    const { setInitialValue, setDirty } = this.getParams()
-    const { registration } = this
-    setInitialValue(value)
-    if (!registration) return
-    const { isDirty = isFieldValueDirty } = registration
-    setDirty?.(isDirty(this.getRegistrationValue(registration), value))
-  }
-
-  capture = () => {
-    const { registration } = this
-    if (!registration) return () => {}
-    const value = this.getRegistrationValue(registration)
-    return () => this.setBaseline(value)
-  }
-
-  followReset(form: HTMLFormElement): unknown {
-    const { registration } = this
-    const control = registration?.controlRef.current as HTMLInputElement | null | undefined
-    if (!registration || registration.value !== undefined || !control) return undefined
-    if (!('defaultValue' in control) || control.form !== form) return undefined
-    this.setBaseline(getFormResetValue(control))
-    return control.value
   }
 
   delete(id = this.registration?.id) {

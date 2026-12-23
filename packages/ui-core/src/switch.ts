@@ -209,7 +209,6 @@ export const switchPrimitive = /* @__PURE__ */ definePrimitive({
     /* @__PURE__ */ fieldControl({
       input: 'input',
       parts: ['thumb'],
-      formReset: true,
       value: (state: SwitchView) => state.checked,
       labelable: (options: SwitchFlags) => (options.nativeButton ? 'root' : 'input'),
     }),

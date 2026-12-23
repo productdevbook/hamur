@@ -1,6 +1,8 @@
-import { joinFormReset } from '@hamur/ui-core/form-controls'
 import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
+
+/** The forms whose controls a Save Bar resets: a custom element does not reset itself there. */
+export const heldForms = new WeakMap<object, number>()
 
 const pendingByControl = new WeakMap<object, () => void>()
 
@@ -59,13 +61,12 @@ export class FormReset {
         pendingByControl.delete(control)
       }
       timeout.clear()
-      if (!this.timeouts.delete(timeout)) return
+      this.timeouts.delete(timeout)
       if (!event.defaultPrevented) {
         this.onReset(event)
       }
     }
     if (control) pendingByControl.set(control, commit)
     timeout.start(0, commit)
-    joinFormReset(event, commit)
   }
 }

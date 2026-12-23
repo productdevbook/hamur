@@ -24,7 +24,6 @@ import {
   resolveSelectedLabels,
   stringifyAsValue,
 } from '@hamur/ui-core'
-import { trackFormControl } from '@hamur/ui-core/form-controls'
 import { handleLabelInteraction } from '@hamur/ui-dom'
 import { autocompleteKind } from '@hamur/ui-dom/autocomplete'
 import {
@@ -51,7 +50,6 @@ import type { PartHooks, Root } from '../internals/primitive'
 import { injectDefaultInputs } from '../internals/defaultInputs'
 import { POPUP_POSITIONER } from '../internals/primitive-popup'
 import { plain } from '../internals/primitiveForm'
-import { injectSsrState } from '../internals/ssr'
 import { useTransitionStatus } from '../internals/transition'
 import { injectVirtualizerItem, provideVirtualizerHost } from '../internals/virtualizerHost'
 import {
@@ -191,19 +189,10 @@ export function injectKindRoot(
     computed(() => NONE),
   )
   const autofill = (event: Event) => api().rootController.handleAutofill(event)
-  const { server } = injectSsrState()
   let unbind: (() => void) | undefined
   const bindHidden = (element: HTMLInputElement | null) => {
     unbind?.()
-    unbind = undefined
-    if (element) {
-      const stop = api().bindHiddenInput(element)
-      const untrack = server ? undefined : trackFormControl(instanceOf(root), element)
-      unbind = () => {
-        untrack?.()
-        stop()
-      }
-    }
+    unbind = element ? api().bindHiddenInput(element) : undefined
     const ref = given() as { current?: unknown } | ((value: unknown) => void) | null | undefined
     if (typeof ref === 'function') ref(element)
     else if (ref && typeof ref === 'object') ref.current = element

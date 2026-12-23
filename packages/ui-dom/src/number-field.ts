@@ -22,7 +22,6 @@ import {
   getNumberFieldWheelDirection,
   getSteppedValue,
   isNumberFieldAtBoundary,
-  onFormReset,
   parseNumber,
   resolveNumberFieldStep,
   resolveNumberFieldValue,
@@ -650,6 +649,8 @@ export function isNumberFieldScrubCursorShown(state: NumberFieldView, area: Elem
 export interface NumberFieldApi {
   /** Focuses the input with the caret at its end. */
   focusInput(): void
+  /** Shows the value in place of the typed text. */
+  syncText(): void
   /** `onValueCommitted` with a generic event's details. */
   commit(value: number | null, reason: string, event: Event | undefined): void
   /** The parts' elements (their `bind`); each returns its detach. */
@@ -939,6 +940,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
 
   const api: NumberFieldApi = {
     focusInput,
+    syncText: sync,
     commit,
     attachRoot(_, part) {
       committed()
@@ -966,11 +968,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
         }
       }
       const stop = part.watchProps?.(update)
-      const stopReset = onFormReset(el, (form) => {
-        if (form === state.inputElement?.form) sync()
-      })
       return () => {
-        stopReset()
         stop?.()
         wheel.stop()
         focusField(false)
@@ -1326,7 +1324,6 @@ export const numberFieldPrimitive = /* @__PURE__ */ definePrimitive({
       labelable: () => 'control',
       ariaLabelWins: false,
       focusParts: true,
-      formReset: true,
       filled: (value) => value !== null,
       defaultControlId: (id) => id,
     }),

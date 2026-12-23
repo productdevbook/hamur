@@ -102,7 +102,8 @@ regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and
 click and read the hidden input) and its cases in `src/phone-input/PhoneInput.test.tsx`.
 `save-bar` has its fixture in `src/save-bar/fixtures.tsx` (a profile and a billing Form before a bar, one case
 of each form control, and helpers to type, press and hand the save shortcut) and its cases in
-`src/save-bar/SaveBar.test.tsx`.
+`src/save-bar/SaveBar.test.tsx`; `src/save-bar/SaveBarBaseline.test.tsx` holds what a save and a reset
+leave in the controls of a watched Form.
 `treegrid` has its fixture in `src/treegrid/fixtures.tsx` (a file tree with a parent whose children
 are not loaded, a Name column whose RowHeader holds the RowToggle and an optional RowCheckbox, a
 Size column, an optional Actions column with two buttons, and a virtualized grid of a hundred files

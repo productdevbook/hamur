@@ -382,7 +382,7 @@ describe('saveBarPrimitive', () => {
         { name: 'first' },
         { name: 'last' },
       ])
-      const city = addForm(rendered.form('address'), { submitAction: address }, [{ name: 'city' }])
+      addForm(rendered.form('address'), { submitAction: address }, [{ name: 'city' }])
       rendered.type('first', 'Grace')
       rendered.type('city', 'Atlantis')
       rendered.save.focus()
@@ -403,7 +403,7 @@ describe('saveBarPrimitive', () => {
       address.mockResolvedValueOnce(undefined as never)
       void rendered.api.save()
       await pass(100)
-      expect(city.baseline.city).toBe('Atlantis')
+      expect(rendered.field('city').defaultValue).toBe('Atlantis')
       expect(isShown(rendered)).toBe(true)
       expect(rendered.api.isDirty()).toBe(true)
       await reset(rendered.form('profile'))

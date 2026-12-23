@@ -1245,7 +1245,6 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
     }),
     /* @__PURE__ */ fieldControl({
       input: 'input',
-      formReset: true,
       value: (state: any) => state.value,
       disabled: (_: unknown, options: EmojiPickerOptions) => Boolean(options.disabled),
     }),

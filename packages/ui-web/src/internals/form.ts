@@ -5,10 +5,9 @@
  * `ElementInternals`, so the page has no hidden input. The Field side is dom's `FieldControlLink`,
  * given the Field, Form and labelable scope the root sits in (`contextOf`).
  */
-import { noteFormReset, writeReset } from '@hamur/ui-core/form-controls'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { FieldControlLink, fieldValueChanged } from '@hamur/ui-dom/primitive/fieldControl'
-import { flushFormReset } from '@hamur/ui-dom/form-reset'
+import { flushFormReset, heldForms } from '@hamur/ui-dom/form-reset'
 import { Timeout } from '@hamur/ui-dom/popups/timeout'
 import { authoredAttributes, defineParts, writtenOf } from './primitive'
 import type { DefineOptions } from './primitive'
@@ -442,12 +441,10 @@ export class FormControl {
     }
   }
 
-  writeReset(key: string, value: unknown) {
-    writeReset(this.instance, key, value)
-  }
-
-  noteReset() {
-    noteFormReset(this.instance)
+  /** Whether a Save Bar resets the form's controls. */
+  get held() {
+    const form = this.internals?.form
+    return Boolean(form && heldForms.has(form))
   }
 
   /** The keys the element still has to reset, when the control resets the others itself. */

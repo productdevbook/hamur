@@ -5,24 +5,6 @@ Each entry is a dated decision of `docs/design/README.md` (Decisions) that break
 
 ## Unreleased
 
-- **2026-12-22 · Form and Field · every UI package.**
-  A `submitAction` that succeeded makes the values it sent the ones a Field compares with: the Field
-  loses `data-dirty`, and gets it back when its value differs from the saved one, the first value
-  included. Before, a saved Field stayed dirty until its first value was typed back. Returned
-  `errors`, a rejection, `onFormSubmit` and `onSubmit` change nothing. A form reset puts every control
-  back: to the saved values after such a save, else to the defaults, also for the controls that kept
-  their value before (Checkbox, Switch, Radio Group, Slider, Number Field, OTP Field, Select, Combobox,
-  Autocomplete, Listbox, Angle Slider and Emoji Picker), and the Fields are clean again. A reset calls
-  the change handler with reason `none` and no change action (`checkedChangeAction`, `valueChangeAction`
-  and the others), and ends a run that is pending. It never touches a controlled value, a control changed
-  right after it, or a file input, which the browser empties. The errors an action returned are cleared; the
-  ones the app gives through `errors` stay until the field is edited, so a `<form action>` in React, which
-  resets the form by itself, can still answer with them. A control `submitAction` was not given (one
-  with no Field in the Form) is not saved: it goes back to its default.
-  Migration: an app that remounted the form or changed its `key` after a save to clear `data-dirty` can
-  stop. One that reads the first values after a save keeps them itself. A control that is given its
-  value without a default is the app's to reset, as before.
-
 - **2026-12-09 · Decision 218 · every UI package · `@hamur/core`, `@hamur/dom`, `@hamur/react`,
   `@hamur/vue`, `@hamur/svelte`, `@hamur/angular`, `@hamur/solid`, `@hamur/web`, `@hamur/mcp` and
   `@hamur/behavior-tests` · rename.**

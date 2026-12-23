@@ -465,7 +465,6 @@ export const listboxPrimitive = /* @__PURE__ */ definePrimitive({
     // The list moves its own roving focus: an item's handler that prevents a key stops the list's.
     /* @__PURE__ */ eventsAfterParts({ root: ['keydown'] }),
     /* @__PURE__ */ fieldControl({
-      formReset: true,
       value: valueOf,
       disabled: isListboxDisabled,
     }),

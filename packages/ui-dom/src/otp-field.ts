@@ -725,7 +725,6 @@ export const otpFieldPrimitive = /* @__PURE__ */ definePrimitive({
       parts: ['slot'],
       focusParts: true,
       ariaLabelWins: false,
-      formReset: true,
       value: getOTPFieldValue,
       labelable: () => 'slot',
     }),

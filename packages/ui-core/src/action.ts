@@ -245,12 +245,7 @@ class ActionKey implements ControlledKey {
       if (change.commit)
         return this.commit(value, change.shared as ChangeEventDetails) ? change.shared : undefined
       if (!this.known) this.remember(this.base.view(undefined))
-      const written = this.base.change(value, change, source, callback)
-      if (written && change.automatic === 'reset') {
-        this.runner?.dispose()
-        this.remember(value)
-      }
-      return written
+      return this.base.change(value, change, source, callback)
     }
     const details =
       change.shared ??
@@ -261,7 +256,6 @@ class ActionKey implements ControlledKey {
     callback?.(value, details)
     if (!details.isCanceled) change.beforeWrite?.(details)
     if (details.isCanceled) return undefined
-    if (change.automatic === 'reset') this.runner?.dispose()
     if (change.automatic || !this.request(value, details, change.hold)) this.base.set(value)
     return details
   }

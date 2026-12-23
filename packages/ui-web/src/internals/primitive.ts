@@ -840,7 +840,7 @@ class PartElement extends Base {
   /** A controller reports the reset itself. Other controls restore their defaults silently. */
   formResetCallback() {
     if (this.#pending) this.#settle()
-    if (!this.#instance) return
+    if (!this.#instance || this.#form?.held) return
     const { primitive, hooks } = this.#config
     const keys = this.#form?.reset() ?? controlledKeys(primitive.options)
     for (const key of keys) {
@@ -850,9 +850,8 @@ class PartElement extends Base {
         : this.#values[key]
       ;(this.#pending ??= {})[key] = value ?? descriptor.default
     }
-    if (keys.length) this.#flush('reset')
+    if (keys.length) this.#flush()
     hooks?.formReset?.(this)
-    this.#form?.noteReset()
   }
 
   /** The browser restores a form's state (back navigation, autofill): the controlled values. */
@@ -911,7 +910,7 @@ class PartElement extends Base {
   }
 
   /** The writes of a task in one update: the options, then the controlled keys written by property. */
-  #flush(automatic?: 'reset') {
+  #flush() {
     this.#queued = false
     const config = this.#config
     const instance = this.#instance
@@ -950,14 +949,14 @@ class PartElement extends Base {
         }
         for (const key in pending) {
           const descriptor = config.primitive.options[key]
+          const reason = descriptor.reasons?.[0] ?? 'none'
           const value = pending[key]
           // An unset value is the default, as a controlled `undefined` is in the five.
           const next =
             value === undefined || (value === null && descriptor.nullDefault)
               ? descriptor.default
               : value
-          if (automatic && this.#form) this.#form.writeReset(key, next)
-          else api['~change'](key, next, { reason: descriptor.reasons?.[0] ?? 'none', automatic })
+          api['~change'](key, next, { reason })
         }
       } finally {
         silent = false

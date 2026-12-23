@@ -126,7 +126,6 @@ export function renderForm(
 ) {
   const instance = create(loaded.k, loaded.core.formPrimitive, options)
   const api = instance.api as Core.FormApi
-  const baseline: Record<string, string> = {}
   const { formRef } = api.context(instance.state, instance.options)
   for (const { name, isInvalid } of fields) {
     const control = form.elements.namedItem(name) as HTMLInputElement
@@ -137,12 +136,6 @@ export function renderForm(
       getValue: () => control.value,
       validate() {
         field.validityData.state.valid = !isInvalid?.(control.value)
-      },
-      capture() {
-        const { value } = control
-        return () => {
-          baseline[name] = value
-        }
       },
     }
     formRef.current.fields.set(name, field as never)
@@ -160,10 +153,10 @@ export function renderForm(
     }
   })
   root.bind()
+  instance.keep()
   const submit = (event: Event) => api.submit(event)
   form.addEventListener('submit', submit)
   return {
-    baseline,
     unmount() {
       form.removeEventListener('submit', submit)
       stopErrors()
