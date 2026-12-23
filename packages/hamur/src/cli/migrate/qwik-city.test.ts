@@ -133,8 +133,8 @@ test("--write on migrate-qwik-city-in gives migrate-qwik-city-out byte for byte"
     err: (line) => err.push(line),
   })
   expect([code, err]).toEqual([0, []])
-  expect(out[0]).toMatch(/^hamur migrate qwik-city: \d+ uses in 16 files: \d+ same, \d+ manual, \d+ none$/)
-  expect(out[1]).toMatch(/^Rewrote 10 files, moved 11, deleted 1; \d+ uses are left to do \(hamur-migration\.md\)$/)
+  expect(out[0]).toMatch(/^hamur migrate qwik-city: \d+ uses in 20 files: \d+ same, \d+ manual, \d+ none$/)
+  expect(out[1]).toMatch(/^Rewrote 13 files, moved 13, deleted 1; \d+ uses are left to do \(hamur-migration\.md\)$/)
   const written = await files(dir)
   expect(written["hamur-migration.md"]).toContain("| done |")
   delete written["hamur-migration.md"]

@@ -88,7 +88,8 @@ export interface MigrationSource {
   leave?: string[]
   /** Reads `paths` of `tsconfig.json` or `jsconfig.json` into the `aliases` of each `SourceFile`. */
   aliases?: true
-  transforms?: Record<string, (file: SourceFile) => FixResult>
+  /** `texts` is every file read, by its path. */
+  transforms?: Record<string, (file: SourceFile, texts: ReadonlyMap<string, string>) => FixResult>
   /** Rewrites that run over every code file `--write` may change, with no row to name them: a prop the source and Hamur spell differently. */
   renames?: Record<string, (file: SourceFile) => FixResult>
 }

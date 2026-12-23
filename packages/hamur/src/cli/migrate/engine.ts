@@ -1735,7 +1735,7 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
       const name = transformOf(entry.fix)
       if (name === undefined || results.has(name)) continue
       const transform = source.transforms?.[name]
-      if (transform) results.set(name, transform(file))
+      if (transform) results.set(name, transform(file, texts))
     }
     found = found.map((entry) => placed(entry, results))
     read.set(path, { file, found, results })
