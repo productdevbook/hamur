@@ -4,9 +4,10 @@
  * markup as code; the classes are the theme's utilities, so no file is added to an app.
  */
 import { useHead } from '@hamur/adapter-react'
-import type { TocItem } from '../../../components/Shell'
-import { UiLayout, UiSection } from '../../../components/UiLayout'
-import { Code } from '../../../components/Code'
+import { CodeBlock, Section, Wall } from '../../../components/parts'
+import { Article, type TocItem } from '../../../components/Shell'
+import { UiLayout, UiPager } from '../../../components/UiLayout'
+import '../../../lib/component-page.css'
 import '../../../lib/ui-tailwind.css'
 
 interface Sample {
@@ -124,7 +125,7 @@ const TABLE = `<div class="my-6 w-full overflow-y-auto">
 
 function Stage({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <div className="u-stage cp-stage cp-stage-example ui-surface" data-ui-typography={id}>
+    <div className="cp-stage cp-stage-example ui-surface" data-ui-typography={id}>
       {children}
     </div>
   )
@@ -142,83 +143,84 @@ export default function UiTypography() {
     ],
   })
   return (
-    <UiLayout
-      section="Components"
-      title="Typography"
-      lead="There is no Typography item: the headings, text, list and code styles are classes you put on the elements."
-      toc={[
-        { id: 'usage', label: 'Usage' },
-        { id: 'examples', label: 'Examples' },
-        ...SAMPLES.map((s): TocItem => ({ id: `ty-${s.id}`, label: s.title, depth: 1 })),
-        { id: 'ty-list', label: 'List', depth: 1 } satisfies TocItem,
-        { id: 'ty-table', label: 'Table', depth: 1 } satisfies TocItem,
-      ]}
-    >
+    <UiLayout>
       {(fw) => (
         <>
-          <UiSection id="usage" title="Usage">
-            <p className="u-p" data-ui-docs-only="typography">
-              Typography adds no file to your app. Each example below is a plain element with the
-              classes the theme&apos;s tokens style (<code>text-muted-foreground</code>,{' '}
-              <code>bg-muted</code>, <code>border</code>). Copy the markup; write{' '}
-              <code>{fw.id === 'react' || fw.id === 'solid' ? 'className' : 'class'}</code> where{' '}
-              {fw.label} expects it, and every other part of the markup stays as shown.
-            </p>
-          </UiSection>
-          <UiSection id="examples" title="Examples">
-            {SAMPLES.map((s) => {
-              const Tag = s.tag as 'p'
-              return (
-                <div key={s.id}>
-                  <h3 id={`ty-${s.id}`}>{s.title}</h3>
-                  <Stage id={s.id}>
-                    <Tag className={s.classes}>{s.text}</Tag>
-                  </Stage>
-                  <div className="u-box">
-                    <Code code={markup(s)} lang="html" />
+          <Wall
+            crumb={<a href="/ui/components">Styled components</a>}
+            title="Typography"
+            lead="There is no Typography item: the headings, text, list and code styles are classes you put on the elements."
+          />
+          <Article
+            toc={[
+              { id: 'usage', label: 'Usage' },
+              { id: 'examples', label: 'Examples' },
+              ...SAMPLES.map((s): TocItem => ({ id: `ty-${s.id}`, label: s.title, depth: 1 })),
+              { id: 'ty-list', label: 'List', depth: 1 } satisfies TocItem,
+              { id: 'ty-table', label: 'Table', depth: 1 } satisfies TocItem,
+            ]}
+          >
+            <Section id="usage" title="Usage">
+              <p data-ui-docs-only="typography">
+                Typography adds no file to your app. Each example below is a plain element with the
+                classes the theme&apos;s tokens style (<code>text-muted-foreground</code>,{' '}
+                <code>bg-muted</code>, <code>border</code>). Copy the markup; write{' '}
+                <code>{fw.id === 'react' || fw.id === 'solid' ? 'className' : 'class'}</code> where{' '}
+                {fw.label} expects it, and every other part of the markup stays as shown.
+              </p>
+            </Section>
+            <Section id="examples" title="Examples">
+              {SAMPLES.map((s) => {
+                const Tag = s.tag as 'p'
+                return (
+                  <div key={s.id}>
+                    <h3 id={`ty-${s.id}`}>{s.title}</h3>
+                    <Stage id={s.id}>
+                      <Tag className={s.classes}>{s.text}</Tag>
+                    </Stage>
+                    <CodeBlock code={markup(s)} lang="html" />
                   </div>
+                )
+              })}
+              <h3 id="ty-list">List</h3>
+              <Stage id="list">
+                <ul className="my-6 ml-6 list-disc [&>li]:mt-2">
+                  <li>1st level of puns: 5 gold coins</li>
+                  <li>2nd level of jokes: 10 gold coins</li>
+                  <li>3rd level of one-liners: 20 gold coins</li>
+                </ul>
+              </Stage>
+              <CodeBlock code={LIST} lang="html" />
+              <h3 id="ty-table">Table</h3>
+              <Stage id="table">
+                <div className="my-6 w-full overflow-y-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="even:bg-muted m-0 border-t p-0">
+                        <th className="border px-4 py-2 text-left font-bold">
+                          King&apos;s Treasury
+                        </th>
+                        <th className="border px-4 py-2 text-left font-bold">
+                          People&apos;s happiness
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="even:bg-muted m-0 border-t p-0">
+                        <td className="border px-4 py-2 text-left">Empty</td>
+                        <td className="border px-4 py-2 text-left">Overflowing</td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
-              )
-            })}
-            <h3 id="ty-list">List</h3>
-            <Stage id="list">
-              <ul className="my-6 ml-6 list-disc [&>li]:mt-2">
-                <li>1st level of puns: 5 gold coins</li>
-                <li>2nd level of jokes: 10 gold coins</li>
-                <li>3rd level of one-liners: 20 gold coins</li>
-              </ul>
-            </Stage>
-            <div className="u-box">
-              <Code code={LIST} lang="html" />
-            </div>
-            <h3 id="ty-table">Table</h3>
-            <Stage id="table">
-              <div className="my-6 w-full overflow-y-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="even:bg-muted m-0 border-t p-0">
-                      <th className="border px-4 py-2 text-left font-bold">King&apos;s Treasury</th>
-                      <th className="border px-4 py-2 text-left font-bold">
-                        People&apos;s happiness
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="even:bg-muted m-0 border-t p-0">
-                      <td className="border px-4 py-2 text-left">Empty</td>
-                      <td className="border px-4 py-2 text-left">Overflowing</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </Stage>
-            <div className="u-box">
-              <Code code={TABLE} lang="html" />
-            </div>
-            <p className="u-p">
-              For a styled table with parts, see <a href="/ui/components/table">Table</a>.
-            </p>
-          </UiSection>
+              </Stage>
+              <CodeBlock code={TABLE} lang="html" />
+              <p>
+                For a styled table with parts, see <a href="/ui/components/table">Table</a>.
+              </p>
+            </Section>
+            <UiPager prev={{ href: '/ui/components', label: 'All components' }} />
+          </Article>
         </>
       )}
     </UiLayout>

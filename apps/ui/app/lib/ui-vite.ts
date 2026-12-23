@@ -68,6 +68,23 @@ interface PostcssPlugin {
 const VIRTUAL = /^virtual:ui\//
 const json = (value: unknown) => JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029')
 
+/** The files `add` writes for an item, per framework: its own, then its registry dependencies'. */
+function writtenBy(name: string, origin: string) {
+  const own = shownItem(name, origin)
+  return Object.fromEntries(
+    Object.entries(own).map(([fw, item]) => {
+      const files = (each: string): string[] => {
+        const one = each === name ? item : shownItem(each, origin)[fw as keyof typeof own]
+        return [
+          ...(one?.files.map((file) => file.target) ?? []),
+          ...(one?.registryDependencies.flatMap(files) ?? []),
+        ]
+      }
+      return [fw, [...new Set(files(name))]]
+    }),
+  )
+}
+
 /** The guide pages' data, by page: what each page reads. */
 const GUIDES: Record<string, (origin: string) => unknown> = {
   introduction: () => ({ notice: noticeText(), count: uiItems().length }),
@@ -85,6 +102,7 @@ const GUIDES: Record<string, (origin: string) => unknown> = {
     layout: registryLayout(origin),
     dialog: shownItem('dialog', origin),
     versions: itemVersions('dialog', origin),
+    writes: writtenBy('dialog', origin),
   }),
   themes: (origin) => ({ presets: themePresets(origin), origin, tools: proofTools() }),
   create: createData,

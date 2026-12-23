@@ -5,8 +5,10 @@
  */
 import { read, useData, useHead } from '@hamur/adapter-react'
 import { getUiSonner } from '#server'
-import { Command } from '../../../components/parts'
-import { UiLayout, UiSection, addCommand } from '../../../components/UiLayout'
+import { Command, Section, Wall } from '../../../components/parts'
+import { ScrollBox } from '../../../components/ScrollBox'
+import { Article } from '../../../components/Shell'
+import { UiLayout, UiPager, addCommand } from '../../../components/UiLayout'
 import { POINTERS } from '../../../lib/ui-plan'
 
 const TARGET = POINTERS.sonner
@@ -32,62 +34,70 @@ export default function UiSonner() {
     ],
   })
   return (
-    <UiLayout
-      section="Components"
-      title="Sonner"
-      lead="There is no Sonner item: Toast stands in for it, on the headless Toast."
-      toc={[
-        { id: 'use-toast', label: 'Use Toast' },
-        { id: 'calls', label: 'From sonner' },
-      ]}
-    >
+    <UiLayout>
       {(fw) => {
         const toast = item[fw.id]
         return (
           <>
-            <UiSection id="use-toast" title="Use Toast">
-              <p className="u-p" data-ui-pointer-to={TARGET}>
-                shadcn&apos;s <code>sonner</code> item installs the sonner library. Here the same
-                job is done by the <a href={`/ui/components/${TARGET}`}>Toast</a> item, which adds
-                no library: stacking, timeouts, swiping and the live region come from the headless{' '}
-                <a href="/docs/toast">Toast</a>.
-              </p>
-              {toast && (
-                <Command command={addCommand(fw.id, toast.url, tools)} label="Add command" />
-              )}
-            </UiSection>
-            <UiSection id="calls" title="From sonner">
-              <p className="u-p">
-                Render <code>Toaster</code> once, as with sonner, and call the layer&apos;s{' '}
-                <code>toast</code> manager:
-              </p>
-              <div className="u-box u-scroll">
-                <table className="u-tbl">
-                  <thead>
-                    <tr>
-                      <th scope="col">sonner</th>
-                      <th scope="col">Toast</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {CALLS.map(([from, to]) => (
-                      <tr key={from}>
-                        <td>
-                          <code>{from}</code>
-                        </td>
-                        <td>
-                          <code>{to}</code>
-                        </td>
+            <Wall
+              crumb={<a href="/ui/components">Styled components</a>}
+              title="Sonner"
+              lead="There is no Sonner item: Toast stands in for it, on the headless Toast."
+            />
+            <Article
+              toc={[
+                { id: 'use-toast', label: 'Use Toast' },
+                { id: 'calls', label: 'From sonner' },
+              ]}
+            >
+              <Section id="use-toast" title="Use Toast">
+                <p data-ui-pointer-to={TARGET}>
+                  shadcn&apos;s <code>sonner</code> item installs the sonner library. Here the same
+                  job is done by the <a href={`/ui/components/${TARGET}`}>Toast</a> item, which adds
+                  no library: stacking, timeouts, swiping and the live region come from the headless{' '}
+                  <a href="/docs/toast">Toast</a>.
+                </p>
+                {toast && (
+                  <Command command={addCommand(fw.id, toast.url, tools)} label="Add command" />
+                )}
+              </Section>
+              <Section id="calls" title="From sonner">
+                <p>
+                  Render <code>Toaster</code> once, as with sonner, and call the layer&apos;s{' '}
+                  <code>toast</code> manager:
+                </p>
+                <ScrollBox label="From sonner">
+                  <table className="u-tbl">
+                    <thead>
+                      <tr>
+                        <th scope="col">sonner</th>
+                        <th scope="col">Toast</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="u-p">
-                The <a href={`/ui/components/${TARGET}#examples`}>Toast page</a> lists the other
-                differences.
-              </p>
-            </UiSection>
+                    </thead>
+                    <tbody>
+                      {CALLS.map(([from, to]) => (
+                        <tr key={from}>
+                          <td>
+                            <code>{from}</code>
+                          </td>
+                          <td>
+                            <code>{to}</code>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ScrollBox>
+                <p>
+                  The <a href={`/ui/components/${TARGET}#examples`}>Toast page</a> lists the other
+                  differences.
+                </p>
+              </Section>
+              <UiPager
+                prev={{ href: '/ui/components', label: 'All components' }}
+                next={{ href: `/ui/components/${TARGET}`, label: 'Toast' }}
+              />
+            </Article>
           </>
         )
       }}

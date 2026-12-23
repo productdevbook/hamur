@@ -1,8 +1,9 @@
 /**
  * `/ui/components/:name`: one item of `packages/ui/registry.ts`, in the section's
- * framework. Title and one sentence, Preview/Code, Installation (CLI and Manual: the files from the
- * item's registry JSON), Usage, Examples, the headless API reference, previous and next. The prose
- * is `packages/ui/docs/<name>.md`; nothing on the page names a component.
+ * framework. On the wall the title, its line, the live preview and its keys; then the preview's code,
+ * Installation (CLI and by hand), Usage, the files of the registry JSON, the looks its `cva` calls
+ * give, Examples, the headless API reference, previous and next. The prose is
+ * `packages/ui/docs/<name>.md`; nothing on the page names a component.
  */
 import { Tabs } from '@hamur/ui-react/tabs'
 import { param, read, useData, useHead, type DataOf } from '@hamur/adapter-react'
@@ -11,18 +12,26 @@ import { getUiItem, listUiItemParams } from '#server'
 import { useState } from 'react'
 import { GITHUB_URL } from '../../../../../ui-showcase/src/layout'
 import type { FrameworkInfo } from '../../../../../ui-showcase/src/site'
-import type { RailLink, TocItem } from '../../../components/Shell'
-import { Code } from '../../../components/Code'
 import { PageActions } from '../../../components/PageActions'
-import { CrossLink } from '../../../components/Sections'
-import { UiExample, useUiSource } from '../../../components/UiExample'
-import { Command } from '../../../components/parts'
-import { EmittedFile, UiLayout, UiSection, addCommand } from '../../../components/UiLayout'
+import { CodeBlock, Command, Section, Steps, Wall } from '../../../components/parts'
+import { ScrollBox } from '../../../components/ScrollBox'
+import { withFramework } from '../../../components/Sections'
+import { Article, type RailLink, type TocItem } from '../../../components/Shell'
+import { UiExample, UiPreview, UiPreviewCode, useUiSource } from '../../../components/UiExample'
+import { EmittedFile, UiLayout, UiPager, addCommand } from '../../../components/UiLayout'
 import { uiPageMarkdown } from '../../../lib/export'
 import { named } from '../../../lib/live'
 import { inline } from '../../../lib/md'
 import { pageOf } from '../../../lib/pages'
-import { exportedNames, importCode, type ProofTools, type ShownItem } from '../../../lib/ui-code'
+import {
+  exportedNames,
+  importCode,
+  looksOf,
+  type Look,
+  type ProofTools,
+  type ShownItem,
+} from '../../../lib/ui-code'
+import { hasUiExample } from '../../../lib/ui-examples'
 
 export const meta = { dynamicParams: false } satisfies PageMeta
 export const entries = listUiItemParams
@@ -34,7 +43,7 @@ type Page = DataOf<typeof reads>['page']
 const html = (text: string) =>
   text
     .split(/\n\s*\n/)
-    .map((p) => `<p class="u-p">${inline(p.replace(/\s*\n\s*/g, ' '))}</p>`)
+    .map((p) => `<p>${inline(p.replace(/\s*\n\s*/g, ' '))}</p>`)
     .join('')
 
 export default function UiComponentPage() {
@@ -49,127 +58,174 @@ export default function UiComponentPage() {
   const examples = page.prose?.examples.length
     ? page.prose.examples
     : [{ id: page.name, title: 'Default', how: '' }]
-  const toc: TocItem[] = [
-    { id: 'installation', label: 'Installation' },
-    { id: 'usage', label: 'Usage' },
-    { id: 'examples', label: 'Examples' },
-    ...examples.map((e): TocItem => ({ id: `ex-${e.id}`, label: e.title, depth: 1 })),
-    { id: 'api', label: 'API reference' },
-  ]
   const headless = page.headless ? pageOf(page.headless) : null
   const lead = page.prose?.lead || `${page.title}, styled with the theme's tokens.`
   return (
-    <UiLayout
-      section="Components"
-      title={page.title}
-      lead={lead}
-      toc={toc}
-      links={railLinks(page)}
-      counterpart={headless && `/docs/${headless.id}`}
-      actions={(fw) => <Actions page={page} fw={fw} lead={lead} />}
-    >
+    <UiLayout counterpart={headless && `/docs/${headless.id}`}>
       {(fw, setFramework) => {
         const item = page.item[fw.id]
+        const looks = item ? looksOf(item.files) : []
+        // A component with many looks has a preview of all of them, which stands on the wall.
+        const all = `${page.name}-looks`
+        const main = hasUiExample(fw.id, all) ? all : page.name
+        const toc: TocItem[] = [
+          { id: 'installation', label: 'Installation' },
+          { id: 'usage', label: 'Usage' },
+          ...(item ? [{ id: 'files', label: filesTitle(item) }] : []),
+          ...(looks.length ? [{ id: 'looks', label: 'Variants and sizes' }] : []),
+          { id: 'examples', label: 'Examples' },
+          ...examples.map((e): TocItem => ({ id: `ex-${e.id}`, label: e.title, depth: 1 })),
+          { id: 'api', label: 'API reference' },
+        ]
         return (
           <>
-            {headless && (
-              <CrossLink href={`/docs/${headless.id}`} fw={fw.id} label={headless.label} />
-            )}
-            <p>
-              <a href={item ? new URL(item.url).pathname : '#'} data-ui-json="">
-                Registry item (JSON)
-              </a>
-            </p>
-            {!page.ready.includes(fw.id) && (
-              <div role="note" className="u-callout u-mt" data-ui-not-ready="">
-                <p>
-                  <b>Not built for {fw.label} yet.</b> Ready in{' '}
-                  {page.ready.map((id) => id[0].toUpperCase() + id.slice(1)).join(', ')}.
-                </p>
+            <div className="cp-head">
+              <Wall
+                compact
+                crumb={<a href="/ui/components">Styled components</a>}
+                title={page.title}
+                lead={lead}
+                actions={<Actions page={page} fw={fw} lead={lead} />}
+              >
+                <UiPreview
+                  fw={fw}
+                  id={main}
+                  label={page.title}
+                  keys={page.keys}
+                  ids={page.keysOf}
+                />
+              </Wall>
+            </div>
+            {hasUiExample(fw.id, main) && (
+              <div className="ds-wide">
+                <UiPreviewCode fw={fw} id={main} onFramework={setFramework} />
               </div>
             )}
-            <div className="u-mt" id="preview">
-              <UiExample
-                fw={fw}
-                id={page.name}
-                label={page.title}
-                main
-                onFramework={setFramework}
-              />
-            </div>
-            <UiSection id="installation" title="Installation">
-              {item ? (
-                <Installation fw={fw} item={item} tools={page.tools} />
-              ) : (
-                <p className="u-p">No {fw.label} item yet.</p>
+            <Article toc={toc} links={railLinks(page)}>
+              {!page.ready.includes(fw.id) && (
+                <div role="note" className="u-callout" data-ui-not-ready="">
+                  <p>
+                    <b>Not built for {fw.label} yet.</b> Ready in{' '}
+                    {page.ready.map((id) => id[0].toUpperCase() + id.slice(1)).join(', ')}.
+                  </p>
+                </div>
               )}
-            </UiSection>
-            <UiSection id="usage" title="Usage">
-              {page.prose?.usage && (
-                <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.usage)) }} />
-              )}
-              {item && (
-                <div className="u-box">
-                  <Code
+              <Section id="installation" title="Installation">
+                {item ? (
+                  <Installation fw={fw} item={item} tools={page.tools} />
+                ) : (
+                  <p>No {fw.label} item yet.</p>
+                )}
+              </Section>
+              <Section id="usage" title="Usage">
+                {item && (
+                  <CodeBlock
                     code={importCode(fw.id, page.name, exportedNames(item.files))}
                     lang={fw.lang}
                   />
-                </div>
+                )}
+                {page.prose?.usage && (
+                  <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.usage)) }} />
+                )}
+              </Section>
+              {item && (
+                <Section id="files" title={filesTitle(item)}>
+                  {item.files.map((file) => (
+                    <EmittedFile
+                      key={file.target}
+                      fw={fw.id}
+                      target={file.target}
+                      code={file.content}
+                    />
+                  ))}
+                </Section>
               )}
-            </UiSection>
-            <UiSection id="examples" title="Examples">
-              {examples.map((e) => (
-                <div key={e.id}>
-                  <h3 id={`ex-${e.id}`}>{e.title}</h3>
-                  {e.how && (
-                    <p className="u-p" dangerouslySetInnerHTML={{ __html: named(inline(e.how)) }} />
-                  )}
-                  {/* The default is the preview at the top. Mounting it again here would run it
-                      twice: Toast's two Toasters share one manager, so a click showed two toasts. */}
-                  {e.id === page.name ? (
-                    <p className="u-p" data-ui-default-example="">
-                      <a href="#preview">Its preview and code are at the top of the page.</a>
-                    </p>
-                  ) : (
-                    <UiExample fw={fw} id={e.id} label={`${page.title}: ${e.title}`} />
-                  )}
-                </div>
-              ))}
-              {page.prose?.notes && (
-                <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.notes)) }} />
-              )}
-            </UiSection>
-            <UiSection id="api" title="API reference">
-              {page.headless ? (
-                <p className="u-p">
-                  The styled parts pass every prop to the headless part they wrap and add classes.
-                  The props, data attributes and keyboard are on{' '}
-                  <a href={`/docs/${page.headless}`}>
-                    {headless?.label ?? page.title}&apos;s API reference
-                  </a>
-                  .
-                </p>
-              ) : (
-                <p className="u-p">
-                  {page.title} wraps no headless component of its own: its parts are elements with
-                  classes, and their props are the element&apos;s.
-                </p>
-              )}
-            </UiSection>
-            <nav aria-label="Pagination" className="u-pager">
-              <a href={`/ui/components/${page.prev.name}`} rel="prev">
-                <span>Previous</span>
-                {page.prev.title}
-              </a>
-              <a href={`/ui/components/${page.next.name}`} rel="next">
-                <span>Next</span>
-                {page.next.title}
-              </a>
-            </nav>
+              {looks.length > 0 && <Looks looks={looks} />}
+              <Section id="examples" title="Examples">
+                {examples.map((e) => (
+                  <div key={e.id}>
+                    <h3 id={`ex-${e.id}`}>{e.title}</h3>
+                    {e.how && <p dangerouslySetInnerHTML={{ __html: named(inline(e.how)) }} />}
+                    {/* Mounting the preview at the top again would run it twice: Toast's two
+                        Toasters share one manager, so a click showed two toasts. */}
+                    {e.id === main ? (
+                      <p data-ui-default-example="">
+                        <a href="#preview">Its preview and code are at the top of the page.</a>
+                      </p>
+                    ) : (
+                      <UiExample fw={fw} id={e.id} label={`${page.title}: ${e.title}`} />
+                    )}
+                  </div>
+                ))}
+                {page.prose?.notes && (
+                  <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.notes)) }} />
+                )}
+              </Section>
+              <Section id="api" title="API reference">
+                {page.headless ? (
+                  <p>
+                    The styled parts pass every prop to the headless part they wrap and add classes.
+                    The props, data attributes and keyboard are on{' '}
+                    <a href={`/docs/${page.headless}`}>
+                      {headless?.label ?? page.title}&apos;s API reference
+                    </a>
+                    .
+                  </p>
+                ) : (
+                  <p>
+                    {page.title} wraps no headless component of its own: its parts are elements with
+                    classes, and their props are the element&apos;s.
+                  </p>
+                )}
+              </Section>
+              <UiPager
+                prev={{ href: `/ui/components/${page.prev.name}`, label: page.prev.title }}
+                next={{ href: `/ui/components/${page.next.name}`, label: page.next.title }}
+              />
+            </Article>
           </>
         )
       }}
     </UiLayout>
+  )
+}
+
+const filesTitle = (item: ShownItem) => (item.files.length === 1 ? 'The file' : 'The files')
+
+/** What each look prop takes. */
+function Looks({ looks }: { looks: Look[] }) {
+  const parts = new Set(looks.map((look) => look.part)).size > 1
+  return (
+    <Section id="looks" title="Variants and sizes">
+      <ScrollBox label="Variants and sizes">
+        <table className="u-tbl ui-looks">
+          <thead>
+            <tr>
+              {parts && <th scope="col">Part</th>}
+              <th scope="col">Prop</th>
+              <th scope="col">Values</th>
+              <th scope="col">Default</th>
+            </tr>
+          </thead>
+          <tbody>
+            {looks.map(({ part, prop, values, initial }) => (
+              <tr key={`${part}-${prop}`}>
+                {parts && <td>{part}</td>}
+                <th scope="row">
+                  <code>{prop}</code>
+                </th>
+                <td>
+                  {values.map((value) => (
+                    <code key={value}>{value}</code>
+                  ))}
+                </td>
+                <td>{initial && <code>{initial}</code>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollBox>
+    </Section>
   )
 }
 
@@ -205,7 +261,18 @@ function Actions({ page, fw, lead }: { page: Page; fw: FrameworkInfo; lead: stri
       github={`${GITHUB_URL}/${source.dir ? 'tree' : 'blob'}/HEAD/${source.path}`}
       prev={{ href: `/ui/components/${page.prev.name}`, label: page.prev.title }}
       next={{ href: `/ui/components/${page.next.name}`, label: page.next.title }}
-    />
+    >
+      {item && (
+        <a className="u-act" href={new URL(item.url).pathname} data-ui-json="">
+          Registry JSON
+        </a>
+      )}
+      {headless && (
+        <a className="u-act" href={withFramework(`/docs/${headless.id}`, fw.id)} data-cross="docs">
+          Headless {headless.label}
+        </a>
+      )}
+    </PageActions>
   )
 }
 
@@ -232,33 +299,33 @@ function Installation({
   const [how, setHow] = useState('cli')
   const deps = item.registryDependencies
   return (
-    <Tabs.Root value={how} onValueChange={(v) => setHow(String(v))} className="u-card">
+    <Tabs.Root value={how} onValueChange={(v) => setHow(String(v))} className="ui-how">
       <Tabs.List className="u-tabs" aria-label="Installation">
         <Tabs.Tab value="cli" className="u-tab">
           CLI
         </Tabs.Tab>
-        <Tabs.Tab value="manual" className="u-tab">
-          Manual
+        <Tabs.Tab value="hand" className="u-tab">
+          By hand
         </Tabs.Tab>
       </Tabs.List>
-      <Tabs.Panel value="cli" className="ui-pad">
+      <Tabs.Panel value="cli">
         <Command command={addCommand(fw.id, item.url, tools)} label="Add command" />
-        <p className="u-note">
+        <p>
           {deps.length > 0 && <>It also adds {deps.join(', ')}. </>}
           The app needs its setup first: <a href="/ui/installation">Installation</a>.
         </p>
       </Tabs.Panel>
-      <Tabs.Panel value="manual" className="ui-pad" data-ui-manual="">
-        <ol className="ui-steps">
+      <Tabs.Panel value="hand" data-ui-manual="">
+        <Steps>
           {item.dependencies.length > 0 && (
             <li>
-              <p className="u-p">Install the packages it imports:</p>
+              <p>Install the packages it imports:</p>
               <Command command={named(`npm i ${item.dependencies.join(' ')}`)} label="Install" />
             </li>
           )}
           {deps.length > 0 && (
             <li>
-              <p className="u-p">
+              <p>
                 Add what it uses first:{' '}
                 {deps.map((dep, i) => (
                   <span key={dep}>
@@ -273,14 +340,11 @@ function Installation({
             </li>
           )}
           <li>
-            <p className="u-p">
-              Copy the {item.files.length === 1 ? 'file' : 'files'} into the app:
+            <p>
+              Copy <a href="#files">{filesTitle(item).toLowerCase()}</a> into the app.
             </p>
-            {item.files.map((file) => (
-              <EmittedFile key={file.target} fw={fw.id} target={file.target} code={file.content} />
-            ))}
           </li>
-        </ol>
+        </Steps>
       </Tabs.Panel>
     </Tabs.Root>
   )

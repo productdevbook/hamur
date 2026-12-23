@@ -87,7 +87,7 @@ const integrations = (fw: string): NavEntry[] => [
 export const STYLED: NavEntry[] = !(typeof __UI_PREVIEW__ !== 'undefined' && __UI_PREVIEW__)
   ? []
   : [
-      { label: 'Introduction', href: '/ui/introduction' },
+      { label: 'Introduction', href: '/ui' },
       { label: 'Installation', href: '/ui/installation' },
       { label: 'Theming', href: '/ui/theming' },
       { label: 'Dark mode', href: '/ui/dark-mode' },
@@ -126,7 +126,12 @@ export const docsNav = (fw: string): NavGroup[] => [
 ]
 
 export const styledNav = (items: UiNavItem[]): NavGroup[] => [
-  { title: 'Styled layer', entries: STYLED },
+  {
+    title: 'Styled layer',
+    entries: STYLED.map((entry) =>
+      entry.href === '/ui/components' ? { ...entry, tag: String(items.length) } : entry,
+    ),
+  },
   {
     title: 'Components',
     entries: [],

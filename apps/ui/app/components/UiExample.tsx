@@ -1,19 +1,31 @@
 /**
- * A `/ui` preview (Preview/Code): an example of `lib/ui-examples.ts` live on the stage, its file
- * under Code. React renders it in the page's own tree; Vue, Svelte, Angular and Solid mount as
- * islands, in the browser only, since the preview follows the framework the reader chose. An
- * example imports the styled layer as an app does; the Code tab shows it with the app's own aliases
- * (`shownExample`).
+ * A `/ui` preview: an example of `lib/ui-examples.ts` live on a stage, and its file. React renders
+ * it in the page's own tree; Vue, Svelte, Angular and Solid mount as islands, in the browser only,
+ * since the preview follows the framework the reader chose. An example imports the styled layer as
+ * an app does; its code shows with the app's own aliases (`shownExample`).
  */
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { Tabs } from '@hamur/ui-react/tabs'
-import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useHydrated } from '@hamur/adapter-react'
+import {
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
+import type { KeyRow } from '../lib/keys'
 import { byBoardOrder } from '../lib/live'
 import { runtimeVersion } from '../lib/runtimes'
 import { hasUiExample, readUiExample, uiExampleOf } from '../lib/ui-examples'
 import { Code } from './Code'
-import { CopyButton } from './parts'
+import { Keyboard } from './Keyboard'
+import { CodeBlock, CopyButton } from './parts'
+import '../lib/component-page.css'
 import '../lib/ui-tailwind.css'
 
 /** The example's file, as the Code tab shows it (and the page's Markdown has it). */
@@ -30,13 +42,6 @@ export function useUiSource(fw: FrameworkInfo, id: string) {
   return code
 }
 
-/** After hydration: the prerendered HTML has no preview (it depends on the reader's framework). */
-function useHydrated() {
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
-  return hydrated
-}
-
 /** Tells the stage when React has committed the example. */
 function Committed({ onCommit, children }: { onCommit: () => void; children: ReactNode }) {
   useEffect(onCommit, [onCommit])
@@ -45,7 +50,7 @@ function Committed({ onCommit, children }: { onCommit: () => void; children: Rea
 
 /**
  * The example alone, live: React's in the page's tree, any other library as an island. For a
- * page that shows several at once (the `/ui` landing's preview); `onMounted` runs once it is on
+ * page that shows several at once; `onMounted` runs once it is on
  * the page.
  */
 export function UiMount({
@@ -94,24 +99,20 @@ export function UiMount({
   )
 }
 
-export function UiExample({
+/** The example on its stage, and what renders it. */
+function Stage({
   fw,
   id,
   label,
-  main = false,
-  onFramework,
+  className,
+  ref,
 }: {
   fw: FrameworkInfo
-  /** The file name without extension: `button`, `button-variants`. */
   id: string
   label: string
-  /** The page's first preview (taller stage). */
-  main?: boolean
-  /** Shows the framework tabs above the stage, as the docs pages' previews do. */
-  onFramework?: (id: string) => void
+  className: string
+  ref?: RefObject<HTMLDivElement | null>
 }) {
-  const exists = hasUiExample(fw.id, id)
-  const code = useUiSource(fw, id)
   // A new framework or example measures again, from the render that starts loading it (in
   // render, not an effect: the example's own effects run before this component's).
   const key = `${fw.id}/${id}`
@@ -126,81 +127,115 @@ export function UiExample({
       }),
     [],
   )
-  const ms = measured?.key === key ? measured.ms : null
+  return (
+    <div
+      ref={ref}
+      className={`cp-stage ${className} ui-surface`}
+      role="group"
+      aria-label={`${label} in ${fw.label}`}
+      data-ui-stage=""
+    >
+      {hasUiExample(fw.id, id) ? (
+        <>
+          <UiMount fw={fw} id={id} onMounted={mounted} />
+          <div className="cp-status">
+            <p role="status" className="u-rendered">
+              Rendered by{' '}
+              <b>
+                {fw.label} {runtimeVersion[fw.id]}
+              </b>
+              {measured?.key === key && ` · mounted in ${measured.ms} ms`}
+            </p>
+          </div>
+        </>
+      ) : (
+        <p className="cp-stage-note" data-ui-missing="">
+          No {fw.label} preview of {label} yet. Its {fw.label} files are below.
+        </p>
+      )}
+    </div>
+  )
+}
 
+/** The first preview of a component's page, on the wall, with the keys its docs list. */
+export function UiPreview({
+  fw,
+  id,
+  label,
+  keys,
+  ids,
+}: {
+  fw: FrameworkInfo
+  id: string
+  label: string
+  keys: KeyRow[]
+  /** The headless components on the stage, by their docs id. */
+  ids: string[]
+}) {
+  const stage = useRef<HTMLDivElement>(null)
+  return (
+    <section
+      id="preview"
+      className="cp-preview"
+      aria-label={`${label} preview`}
+      data-ui-main=""
+      data-ui-example={id}
+    >
+      <Stage ref={stage} fw={fw} id={id} label={label} className="cp-stage-main" />
+      {hasUiExample(fw.id, id) && <Keyboard stage={stage} rows={keys} ids={ids} label={label} />}
+    </section>
+  )
+}
+
+/** The first preview's code, under the framework tabs. */
+export function UiPreviewCode({
+  fw,
+  id,
+  onFramework,
+}: {
+  fw: FrameworkInfo
+  id: string
+  onFramework: (id: string) => void
+}) {
+  const code = useUiSource(fw, id)
+  return (
+    <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && onFramework(String(v))}>
+      <Tabs.Panel value={fw.id} className="ui-preview-code">
+        <CodeBlock
+          code={code}
+          lang={fw.lang}
+          name={`${id}.${fw.ext}`}
+          tabs={
+            <Tabs.List className="u-tabs" aria-label="Framework">
+              {byBoardOrder(frameworks).map((f) => (
+                <Tabs.Tab key={f.id} value={f.id} className="u-tab" data-framework={f.id}>
+                  {f.label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          }
+        />
+      </Tabs.Panel>
+    </Tabs.Root>
+  )
+}
+
+/** An example of a page, with its code clamped to Show code. */
+export function UiExample({ fw, id, label }: { fw: FrameworkInfo; id: string; label: string }) {
+  const code = useUiSource(fw, id)
   const codeId = useId()
   const [expanded, setExpanded] = useState(false)
   const fileName = `${id}.${fw.ext}`
-
-  const stage = exists ? (
-    <>
-      <UiMount fw={fw} id={id} onMounted={mounted} />
-      <p role="status" className="u-rendered">
-        <span>
-          Rendered by{' '}
-          <b>
-            {fw.label} {runtimeVersion[fw.id]}
-          </b>
-          {ms != null && ` · mounted in ${ms} ms`}
-        </span>
-      </p>
-    </>
-  ) : (
-    <p className="cp-stage-note" data-ui-missing="">
-      No {fw.label} preview of {label} yet. Installation below has the {fw.label} files.
-    </p>
-  )
-
-  // The code bar as the docs pages have it: the file, Copy, and the code clamped to Show code.
-  const codeHead = (
-    <div className="u-codebar">
-      <span className="u-codename">{fileName}</span>
-      <CopyButton text={code} said={`${fileName} copied`} />
-    </div>
-  )
-
-  // The same parts as the docs pages' preview (`LivePreview`) and examples (`ExampleBlock`).
   return (
-    <section
-      className={`u-card ui-example ${main ? 'cp-preview' : 'cp-example'}`}
-      aria-label={`${label} preview`}
-      data-ui-example={id}
-      data-ui-main={main || undefined}
-      data-fw={fw.id}
-    >
-      {main && onFramework ? (
-        <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && onFramework(String(v))}>
-          <Tabs.List className="u-tabs" aria-label="Preview framework">
-            {byBoardOrder(frameworks).map((f) => (
-              <Tabs.Tab key={f.id} value={f.id} className="u-tab" data-framework={f.id}>
-                {f.label}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          <Tabs.Panel
-            value={fw.id}
-            className="u-stage cp-stage cp-stage-main ui-surface"
-            data-stage-size="main"
-            aria-label={`${label} in ${fw.label}`}
-            data-ui-stage=""
-          >
-            {stage}
-          </Tabs.Panel>
-        </Tabs.Root>
-      ) : (
-        <div
-          className="u-stage cp-stage cp-stage-example ui-surface"
-          data-stage-size={main ? 'main' : undefined}
-          aria-label={`${label} in ${fw.label}`}
-          data-ui-stage=""
-        >
-          {stage}
-        </div>
-      )}
-      {exists && (
+    <section className="cp-example" aria-label={`${label} preview`} data-ui-example={id}>
+      <Stage fw={fw} id={id} label={label} className="cp-stage-example" />
+      {hasUiExample(fw.id, id) && (
         <div className="cp-example-code">
-          {codeHead}
-          {/* Clamped with Show code, as Base UI's docs show a demo's code. */}
+          <div className="u-codebar">
+            <span className="u-codename">{fileName}</span>
+            <CopyButton text={code} said={`${fileName} copied`} />
+          </div>
+          {/* The code shows clamped while closed, so there is no Panel: the trigger controls it. */}
           <Collapsible.Root open={expanded} onOpenChange={setExpanded}>
             <div className="cp-clamp" data-expanded={expanded || undefined}>
               <Code code={code} lang={fw.lang} id={codeId} />
