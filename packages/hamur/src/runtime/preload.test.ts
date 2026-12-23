@@ -667,6 +667,84 @@ describe("__hamur_import and cssURL", () => {
     expect(await cssURL("route/missing")).toBeUndefined()
   })
 
+  describe("a graph in parts", () => {
+    const FOLDER = "/_hamur/chunks/0123456789abcdef/"
+    const part = (keys: Record<string, string[]>, more: Partial<ChunkGraph> = {}): ChunkGraph => ({
+      ...graphOf(keys),
+      ...more,
+    })
+    const parts: Record<string, ChunkGraph> = {
+      entry: part({ page: ["shared"], other: [] }, { parts: [1], styles: ["sheet"], css: { app: 0 } }),
+      page: part({ page: [], late: ["shared"], widget: [] }, { dynamic: { "1": [0] }, parts: [3] }),
+      widget: part({ deep: [] }),
+      "islands/vue": part({ "islands/vue/Cart": [] }),
+    }
+    const install = (imports: Record<string, string> = {}, query = "") => {
+      const { added } = fakeDocument()
+      const map = { imports: { "#hamur-chunk/graph": `${FOLDER}entry.json${query}`, ...imports } }
+      const base = globalThis.document as unknown as { querySelector(selector: string): unknown }
+      base.querySelector = (selector) =>
+        selector === 'script[type="importmap"]' ? { textContent: JSON.stringify(map) } : null
+      const calls = serveGraph((url) => {
+        const found = parts[url.slice(FOLDER.length).replace(/\.json.*$/, "")]
+        return found ? Response.json(found) : new Response("", { status: 404 })
+      })
+      installPreload("#hamur-chunk/graph", false, async (specifier) => (calls.push(specifier), { from: specifier }))
+      return { added, calls }
+    }
+
+    test("an import() reads the part of the chunk it is written in and no other, once", async () => {
+      const { calls } = install({ "#hamur-chunk/page": "/_hamur/page.js" })
+      await globalThis.__hamur_import!("#hamur-chunk/page")
+      expect(await globalThis.__hamur_import!("#hamur-chunk/late", "page")).toEqual({ from: "/_hamur/late.js" })
+      await globalThis.__hamur_import!("#hamur-chunk/late", "page")
+      expect(calls.filter((call) => call.endsWith(".json"))).toEqual([`${FOLDER}page.json`])
+    })
+
+    test("a chunk with a part of its own has it read as it is imported, so its first import() waits for the chunk only", async () => {
+      const { calls } = install()
+      await globalThis.__hamur_import!("#hamur-chunk/page")
+      await settle()
+      expect(calls).toEqual([`${FOLDER}entry.json`, `${FOLDER}page.json`, "/_hamur/page.js"])
+      await globalThis.__hamur_import!("#hamur-chunk/widget", "page")
+      await settle()
+      expect(calls.slice(3)).toEqual([`${FOLDER}widget.json`, "/_hamur/widget.js"])
+    })
+
+    test("a chunk no import() of a chunk names is in the part of its folder, else in the entry's, which has the CSS; each URL keeps the graph's query", async () => {
+      const { calls } = install({}, "?dpl=1")
+      expect(await importChunk("#hamur-chunk/islands/vue/Cart")).toEqual({ from: "/_hamur/islands/vue/Cart.js?dpl=1" })
+      expect(await importChunk("#hamur-chunk/other")).toEqual({ from: "/_hamur/other.js?dpl=1" })
+      expect(await cssURL("app")).toBe("/_hamur/sheet.css?dpl=1")
+      expect(calls.filter((call) => call.includes(".json"))).toEqual([
+        `${FOLDER}islands/vue.json?dpl=1`,
+        `${FOLDER}entry.json?dpl=1`,
+      ])
+    })
+
+    test("an idle page reads the parts of the chunks its start imported and prefetches what they list", async () => {
+      const { added, calls } = install({ "#hamur-chunk/page": "/_hamur/page.js" })
+      await globalThis.__hamur_import!("#hamur-chunk/page")
+      expect(calls).toEqual(["#hamur-chunk/page"])
+      globalThis.__hamur_prefetch!()
+      await settle()
+      await settle()
+      expect(calls.slice(1)).toEqual([`${FOLDER}entry.json`, `${FOLDER}page.json`])
+      expect(added.map(({ rel, href }) => [rel, href])).toEqual([
+        ["prefetch", "/_hamur/late.js"],
+        ["prefetch", "/_hamur/shared.js"],
+      ])
+    })
+
+    test("a part that does not load rejects its own import()s only", async () => {
+      install()
+      const error = (await importChunk("#hamur-chunk/late", "gone").catch((reason: unknown) => reason)) as Error
+      expect(error.message).toBe(`[hamur] The chunk graph ${FOLDER}gone.json did not load: 404`)
+      expect(isChunkError(error)).toBe(true)
+      expect(await importChunk("#hamur-chunk/other")).toEqual({ from: "/_hamur/other.js" })
+    })
+  })
+
   test("a key the graph does not list rejects with an error isChunkError takes", async () => {
     mapped({ "#hamur-chunk/graph": "/_hamur/g.json" })
     installPreload("#hamur-chunk/graph", false, modules().load)

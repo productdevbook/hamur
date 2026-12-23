@@ -493,7 +493,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const workers = await trace.step("client/workers", () =>
     buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
   )
-  const { metafile, importMap, urls, graph } = await trace.step("client/stable-chunks", () =>
+  const { metafile, importMap, urls, graph, loads } = await trace.step("client/stable-chunks", () =>
     stableChunks(hamur, output, {
       outdir: config.outdir!,
       sourcemap: config.sourcemap,
@@ -547,6 +547,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const graphURL = await writeChunkGraph(
     hamur,
     withoutPrefetch(graph, new Set(Object.keys(hamur.precacheExclusion?.files ?? {}))),
+    loads,
     cssKeys(manifest),
     config.outdir!,
     metafile,

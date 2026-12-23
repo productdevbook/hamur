@@ -282,6 +282,6 @@ test("a lazy glob of two pages gives two client chunks, each with a chunk specif
   expect(beta).toHaveLength(1)
   expect(alpha[0]!.specifier).not.toBe(beta[0]!.specifier)
   const all = chunks.map((chunk) => chunk.text).join("\n")
-  expect(all).toContain(`__hamur_import("${alpha[0]!.specifier}")`)
-  expect(all).toContain(`__hamur_import("${beta[0]!.specifier}")`)
+  expect(all).toContain(`__hamur_import("${alpha[0]!.specifier}",`)
+  expect(all).toContain(`__hamur_import("${beta[0]!.specifier}",`)
 }, 60_000)

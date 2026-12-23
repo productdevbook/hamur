@@ -8,6 +8,7 @@ import { createVfs } from "./vfs.ts"
 import {
   applyEdits,
   chunkGraph,
+  chunkGraphParts,
   chunkKey,
   dynamicImportURLs,
   dynamicImports,
@@ -27,6 +28,7 @@ import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { createContentMemo } from "./memo.ts"
 import { islandChunkEntries } from "./islands.ts"
 import { installPreload, type ChunkGraph } from "../runtime/preload.ts"
+import { graphPart } from "../shared/app-id.ts"
 import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -675,6 +677,64 @@ describe("dynamicImports", () => {
     expect(graph.dynamic).toEqual({ "0": [1], "1": [3] })
   })
 
+  describe("chunkGraphParts", () => {
+    const keys = ["aaaaaaaa", "bbbbbbbb", "cccccccc", "dddddddd", "eeeeeeee", "islands/vue/Cart", "swap"]
+    const graph: ChunkGraph = {
+      keys,
+      imports: [[2], [2], [], [], [], [2], []],
+      dynamic: { "0": [1], "1": [3] },
+      files: keys.map((key) => `file-${key}`),
+      styles: ["sheet"],
+      css: { app: 0 },
+    }
+    const loads = { entry: ["aaaaaaaa"], aaaaaaaa: ["bbbbbbbb"], bbbbbbbb: ["dddddddd", "eeeeeeee"] }
+    const listed = (part: ChunkGraph) => part.keys.map((key, at) => [key, part.imports[at]!.map((to) => part.keys[to])])
+
+    test("each part lists what its import()s name with their static closure, and names the chunks whose own part it leaves out", () => {
+      const parts = chunkGraphParts(graph, loads, 0)
+      expect([...parts.keys()]).toEqual(["entry", "aaaaaaaa", "bbbbbbbb", "islands/vue"])
+      const entry = parts.get("entry")!
+      expect(listed(entry)).toEqual([
+        ["aaaaaaaa", ["cccccccc"]],
+        ["cccccccc", []],
+        ["swap", []],
+      ])
+      expect(entry.parts).toEqual([0])
+      expect(entry.dynamic).toEqual({})
+      expect(entry.css).toEqual({ app: 0 })
+      const page = parts.get("aaaaaaaa")!
+      expect(listed(page)).toEqual([
+        ["aaaaaaaa", []],
+        ["bbbbbbbb", ["cccccccc"]],
+        ["cccccccc", []],
+      ])
+      expect(page.dynamic).toEqual({ "0": [1] })
+      expect(page.parts).toEqual([1])
+      expect(page.css).toEqual({})
+      expect(parts.get("bbbbbbbb")!.dynamic).toEqual({ "0": [1] })
+      expect(listed(parts.get("islands/vue")!)).toEqual([
+        ["cccccccc", []],
+        ["islands/vue/Cart", ["cccccccc"]],
+      ])
+      for (const part of parts.values()) expect(part.files).toEqual(part.keys.map((key) => `file-${key}`))
+    })
+
+    test("a part takes in the parts of its chunks that fit, so it leaves none out", () => {
+      const entry = chunkGraphParts(graph, loads, 1000).get("entry")!
+      expect(entry.keys).toEqual(["aaaaaaaa", "bbbbbbbb", "cccccccc", "dddddddd", "eeeeeeee", "swap"])
+      expect(entry.parts).toEqual([])
+      expect(entry.dynamic).toEqual({ "0": [1], "1": [3] })
+    })
+
+    test("the entry's part holds the routes and what the render imports reach", () => {
+      const rendered = { ...graph, render: { "3": [4] }, routes: { index: 3 } }
+      const entry = chunkGraphParts(rendered, loads, 0).get("entry")!
+      const at = (key: string) => entry.keys.indexOf(key)
+      expect(entry.routes).toEqual({ index: at("dddddddd") })
+      expect(entry.render).toEqual({ [String(at("dddddddd"))]: [at("eeeeeeee")] })
+    })
+  })
+
   test("withoutPrefetch drops the edges to the left-out chunks, and a chunk with no other edge", () => {
     const dynamic: Record<string, number[]> = { "0": [1, 2], "2": [1] }
     const graph = { files: ["a", "b", "c"], dynamic }
@@ -848,6 +908,86 @@ describe("stableChunks", () => {
     for (const url of Object.values(hamur.chunkURLs!))
       expect(await read(url)).not.toMatch(/(from|import)\s*\(?\s*"\/_hamur\//)
   }, 60_000)
+
+  test("a large chunk graph is written in parts: each import() finds its chunk and static closure in the part it names, a table is not prefetched, and a page edit renames only the page and the folder of the parts", async () => {
+    const table = Array.from({ length: 500 }, (_, at) => [
+      `app/table/entry-${at}.ts`,
+      `export default "entry ${at}";\n`,
+    ])
+    const files = {
+      ...PAGES,
+      ...Object.fromEntries(table),
+      "app/utils/lazy.ts": `import { shout } from "./shared.ts";\nexport const lazy = () => shout("lazy");\n`,
+      "app/utils/table.ts": `export const table = {${table.map((_, at) => `"${at}": () => import("../table/entry-${at}.ts")`).join()}};\n`,
+      "app/pages/table.ts": `import { table } from "../utils/table.ts";\nexport default async () => Object.keys(table).length + (await import("../utils/lazy.ts")).lazy() + (await table["1"]!()).default;`,
+    }
+    const { manifest, hamur, dir } = await build(files)
+    const url = manifest.importMap!["#hamur-chunk/graph"]!
+    expect(url).toMatch(/^\/_hamur\/chunks\/[0-9a-f]{16}\/entry\.json$/)
+    const folder = join(dir, url.slice("/_hamur/".length, -"/entry.json".length))
+    const parts = new Map<string, ChunkGraph>()
+    for (const name of (await readdir(folder, { recursive: true })).filter((name) => name.endsWith(".json")))
+      parts.set(name.slice(0, -".json".length), JSON.parse(await readFile(join(folder, name), "utf8")) as ChunkGraph)
+
+    const urls = hamur.chunkURLs!
+    const tableURL = manifest.routes.table!.js.at(-1)!
+    const page = Object.keys(urls)
+      .find((specifier) => urls[specifier] === tableURL)!
+      .slice("#hamur-chunk/".length)
+    const buckets = new Set<string>()
+    let calls = 0
+    for (const file of (await readdir(dir)).filter((name) => name.endsWith(".js"))) {
+      const code = await readFile(join(dir, file), "utf8")
+      for (const [, key, from] of code.matchAll(/__hamur_import\("#hamur-chunk\/([^"]+)"(?:,"([^"]+)")?\)/g)) {
+        calls++
+        const part = parts.get(from ?? graphPart(key!))!
+        const at = part.keys.indexOf(key!)
+        expect(`/_hamur/${part.files[at]}.js`).toBe(urls[`#hamur-chunk/${key}`]!)
+        for (const to of part.imports[at]!) expect(part.files[to]).toBeDefined()
+        if (from?.includes("/")) buckets.add(from)
+      }
+    }
+    expect(calls).toBeGreaterThan(500)
+    expect(buckets.size).toBe(16)
+    for (const name of buckets) expect(name).toMatch(new RegExp(`^${page}/[0-9a-f]$`))
+    const entry = parts.get("entry")!
+    expect(entry.keys.length).toBeLessThan(50)
+    const lazy = entry.dynamic[String(entry.keys.indexOf(page))]!
+    expect(lazy).toHaveLength(1)
+    expect(await readFile(join(dir, `${entry.files[lazy[0]!]}.js`), "utf8")).toContain("lazy")
+
+    const edited = await build({ ...files, "app/pages/plain.ts": `export default () => "plain, changed";` })
+    const names = async (at: string) =>
+      (await readdir(at, { recursive: true })).filter((name) => /\.js(?:on)?$/.test(name))
+    const before = new Set(await names(dir))
+    const added = (await names(edited.dir)).filter((name) => !before.has(name))
+    expect(added.filter((name) => name.endsWith(".js"))).toHaveLength(1)
+    expect(new Set(added.filter((name) => name.endsWith(".json")).map((name) => name.split("/")[1])).size).toBe(1)
+  }, 120_000)
+
+  test("the pages of an app with more than 512 of them are listed in parts of their own", async () => {
+    const pages = Array.from({ length: 520 }, (_, at) => [
+      `app/pages/p${at}.ts`,
+      `import "./p.css";\nexport default () => "page ${at}";\n`,
+    ])
+    const { manifest, hamur, dir, read } = await build({
+      ...PAGES,
+      ...Object.fromEntries(pages),
+      "app/pages/p.css": ".p { color: red }",
+    })
+    const url = manifest.importMap!["#hamur-chunk/graph"]!
+    const entryPart = JSON.parse(await read(url)) as ChunkGraph
+    const calls = [
+      ...(await read(manifest.entry!)).matchAll(/__hamur_import\("#hamur-chunk\/([^"]+)","(entry\/[0-9a-f]{2})"\)/g),
+    ]
+    expect(calls.length).toBeGreaterThan(520)
+    for (const [, key, from] of calls) {
+      expect(entryPart.keys).not.toContain(key!)
+      const part = JSON.parse(await read(url.replace(/entry\.json$/, `${from}.json`))) as ChunkGraph
+      expect(`/_hamur/${part.files[part.keys.indexOf(key!)]}.js`).toBe(hamur.chunkURLs![`#hamur-chunk/${key}`]!)
+    }
+    expect((await readdir(join(dir, url.slice("/_hamur/".length, -".json".length)))).length).toBeLessThanOrEqual(256)
+  }, 120_000)
 
   test("build.sri lists the chunk graph's file in integrity", async () => {
     const { manifest, read } = await build(

@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import type { Manifest } from "../packages/hamur/src/build/context.ts"
@@ -28,7 +28,11 @@ async function buildOnce(root: string, minChunkSize = 0): Promise<Snapshot> {
   const islandKeys = islandChunkEntries(hamur).map(({ key }) => key)
   const dir = join(root, ".output/public/_hamur")
   const files = new Map<string, string>()
-  for (const file of (await readdir(dir)).sort()) files.set(file, await readFile(join(dir, file), "utf8"))
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const path = join(entry.parentPath, entry.name)
+    files.set(relative(dir, path).replaceAll("\\", "/"), await readFile(path, "utf8"))
+  }
   return {
     files,
     manifest: JSON.parse(await readFile(join(root, ".output/server/manifest.json"), "utf8")) as Manifest,
@@ -38,11 +42,17 @@ async function buildOnce(root: string, minChunkSize = 0): Promise<Snapshot> {
 }
 
 const js = (snapshot: Snapshot) => [...snapshot.files.keys()].filter((file) => /\.(?:js|json)$/.test(file))
+/** The files of the chunk graph at `url`: one, or every part in the folder of its `entry.json`. */
+const graphFiles = (snapshot: Snapshot, url: string) => {
+  const file = url.slice("/_hamur/".length)
+  if (!file.endsWith("/entry.json")) return [file]
+  return js(snapshot).filter((name) => name.startsWith(file.slice(0, -"entry.json".length)))
+}
 const others = (snapshot: Snapshot) =>
   [...snapshot.files.keys()].filter((file) => !/\.(?:js(?:\.map)?|json)$/.test(file))
 
 describe.each([0, 16384])(
-  "one page edit renames one client chunk and the chunk graph's file (minChunkSize %d)",
+  "one page edit renames one client chunk and the chunk graph's file or folder (minChunkSize %d)",
   (minChunkSize) => {
     const roots: string[] = []
     afterAll(async () => {
@@ -90,9 +100,9 @@ describe.each([0, 16384])(
           const newAbout = edited.manifest.routes.about!.js.at(-1)!
           const oldGraph = first.manifest.importMap!["#hamur-chunk/graph"]!
           const newGraph = edited.manifest.importMap!["#hamur-chunk/graph"]!
-          const name = (url: string) => url.split("/").at(-1)!
-          expect(gone.sort()).toEqual([name(oldAbout), name(oldGraph)].sort())
-          expect(added.sort()).toEqual([name(newAbout), name(newGraph)].sort())
+          const name = (url: string) => url.slice("/_hamur/".length)
+          expect(gone.sort()).toEqual([name(oldAbout), ...graphFiles(first, oldGraph)].sort())
+          expect(added.sort()).toEqual([name(newAbout), ...graphFiles(edited, newGraph)].sort())
           expect(others(edited)).toEqual(others(first))
           expect(
             JSON.parse(JSON.stringify(first.manifest).replaceAll(oldAbout, newAbout).replaceAll(oldGraph, newGraph)),
