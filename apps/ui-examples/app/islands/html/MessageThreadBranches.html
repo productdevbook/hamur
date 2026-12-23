@@ -1,0 +1,102 @@
+<hamur-message-thread class="thread-box" locale="en-US" time-zone="UTC">
+  <hamur-message-thread-viewport class="thread-view" aria-label="Assistant">
+    <hamur-message-thread-content class="thread-content">
+      <hamur-message-thread-message class="thread-message" message-id="question" own>
+        <hamur-message-thread-author class="thread-author">You</hamur-message-thread-author>
+        <hamur-message-thread-time class="thread-time"></hamur-message-thread-time>
+        <hamur-message-thread-body class="thread-body"></hamur-message-thread-body>
+      </hamur-message-thread-message>
+      <hamur-message-thread-message class="thread-message" message-id="answer">
+        <hamur-message-thread-author class="thread-author">Assistant</hamur-message-thread-author>
+        <hamur-message-thread-time class="thread-time"></hamur-message-thread-time>
+        <hamur-message-thread-body class="thread-body"></hamur-message-thread-body>
+        <div class="thread-actions">
+          <hamur-message-thread-branches class="thread-branches" id="branches">
+            <hamur-message-thread-branch-previous>
+              <button type="button" class="thread-step">‹</button>
+            </hamur-message-thread-branch-previous>
+            <hamur-message-thread-branch-count></hamur-message-thread-branch-count>
+            <hamur-message-thread-branch-next>
+              <button type="button" class="thread-step">›</button>
+            </hamur-message-thread-branch-next>
+          </hamur-message-thread-branches>
+          <button type="button" class="button" id="regenerate">Regenerate</button>
+        </div>
+      </hamur-message-thread-message>
+    </hamur-message-thread-content>
+  </hamur-message-thread-viewport>
+  <hamur-message-thread-jump-to-end>
+    <button type="button" class="button thread-jump"></button>
+  </hamur-message-thread-jump-to-end>
+  <hamur-message-thread-status></hamur-message-thread-status>
+</hamur-message-thread>
+
+<style>
+  hamur-message-thread,
+  hamur-message-thread-viewport,
+  hamur-message-thread-content,
+  hamur-message-thread-status,
+  hamur-message-thread-date-separator,
+  hamur-message-thread-unread-marker,
+  hamur-message-thread-body {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/message-thread'
+
+  const question = 'How should we release the upload step?'
+  const initial = [
+    'Ship it behind a flag, then turn it on for the team first and watch the error rate for a day.',
+    'Release it in two parts: the new endpoint first, the form a week later.',
+  ]
+  const next = 'Run both paths for a week and compare the results before the old one is removed.'
+  const asked = Date.UTC(2026, 2, 10, 9, 30)
+
+  const [first, second] = document.querySelectorAll('hamur-message-thread-message')
+  const body = second.querySelector('hamur-message-thread-body')
+  const branches = document.querySelector('#branches')
+  const regenerate = document.querySelector('#regenerate')
+  let answers = initial
+  let branch = 1
+  let writing = null
+
+  for (const time of document.querySelectorAll('hamur-message-thread-time')) time.date = asked
+  first.querySelector('hamur-message-thread-body').textContent = question
+
+  const render = () => {
+    body.textContent = answers[branch]
+    second.pending = writing === branch
+    branches.branchCount = answers.length
+    branches.branch = branch
+    regenerate.setAttribute('aria-disabled', String(writing !== null))
+  }
+
+  branches.addEventListener('branchchange', (event) => {
+    branch = event.detail.value
+    render()
+  })
+
+  regenerate.addEventListener('click', () => {
+    if (writing !== null) return
+    const index = answers.length
+    answers = [...answers, '']
+    branch = index
+    writing = index
+    render()
+    const words = next.split(' ')
+    let count = 0
+    const timer = setInterval(() => {
+      count += 1
+      answers = answers.map((text, at) => (at === index ? words.slice(0, count).join(' ') : text))
+      if (count === words.length || !body.isConnected) {
+        writing = null
+        clearInterval(timer)
+      }
+      render()
+    }, 120)
+  })
+
+  render()
+</script>

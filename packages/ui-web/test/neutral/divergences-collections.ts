@@ -1,5 +1,5 @@
 /**
- * The divergences of TagGroup, TagsInput, MentionInput, SignaturePad, FileUpload and ImageCropper
+ * The divergences of TagGroup, TagsInput, MentionInput, TokenField, SignaturePad, FileUpload and ImageCropper
  * (BN-705, the collections lane), by the reasons of `divergences.ts`. A name is a fragment of the
  * full test name.
  */
@@ -9,11 +9,12 @@ const serverRendering = [
   '<TagGroup /> > server rendering > ',
   '<TagsInput /> > server rendering > ',
   '<MentionInput /> > server rendering > ',
+  '<TokenField /> > server rendering > ',
   '<SignaturePad /> > server rendering > ',
   '<ImageCropper.Root /> > server rendering > ',
 ]
 
-/** An absent part keeps its element, `hidden` (`absentPartKeepsElement`): TagGroup's Empty while there are tags, TagsInput's TagEditInput while its tag is not being edited and Clear while there is nothing to clear, an ImageCropper's Handles with `fixedArea` and its Area while the image failed, a Field's Error before the FileUpload is validated. */
+/** An absent part keeps its element, `hidden` (`absentPartKeepsElement`): TagGroup's Empty while there are tags, TagsInput's TagEditInput while its tag is not being edited and Clear while there is nothing to clear, an ImageCropper's Handles with `fixedArea` and its Area while the image failed, a Field's Error before the FileUpload or the TokenField is validated. */
 const absentPartKeepsElement = [
   '<TagGroup /> > roles and ARIA > renders no Empty part while there are tags',
   '<TagsInput /> > between the Input and the tags > Enter on a tag does nothing when not editable',
@@ -24,6 +25,7 @@ const absentPartKeepsElement = [
   '<TagsInput /> > prop: editable > offers no editing when ',
   '<TagsInput /> > Clear > renders only while there is something to clear, unless keepMounted',
   '<FileUpload /> > Field and Form integration > blocks a required submit without files and focuses the Dropzone, with no aria-invalid',
+  '<TokenField /> > form > shows the Field error for a required empty field on submit',
   '<ImageCropper.Handle /> > fixedArea > renders no Handle',
   '<ImageCropper.Image /> > loading status > reports error, sets data-error, renders no Area and says so in the Status',
 ]
@@ -134,6 +136,13 @@ const noChildrenFunction = [
   '<MentionInput /> > triggers > opens on @ at the start',
   '<MentionInput /> > value > inserts into a controlled value',
   '<MentionInput /> on Android > refilters the list while composing',
+  '<TokenField /> > ARIA > is a combobox on one line with items, naming the list and the highlight while open',
+  '<TokenField /> > suggestions > opens at the trigger, filters and highlights the first item',
+  '<TokenField /> > suggestions > inserts the highlighted item as a token on Enter and says so',
+  '<TokenField /> > suggestions > inserts on a press and keeps focus in the field',
+  '<TokenField /> > suggestions > uses itemToToken and insertSuffix',
+  '<TokenField /> > suggestions > inserts nothing when onItemInsert cancels',
+  '<TokenField /> > suggestions > takes the run of text as the query without a trigger',
   '<FileUpload /> > Clear > empties the value and the rejections with reason clear-press and keeps focus',
   '<FileUpload /> > Item > sets data-status from status',
   '<FileUpload /> > ItemName > renders the file name',
@@ -206,6 +215,7 @@ const noHiddenInput = [
   '<SignaturePad /> > form and Field > the hidden input hands its focus to the Control',
   '<SignaturePad /> > roles and names > renders a hidden input in the Root, out of the tab order and hidden from the accessibility tree',
   '<SignaturePad /> > the alternative > a typed name lets the form submit with an empty pad; clearing it makes the pad required again',
+  '<TokenField /> > form > blocks a required empty field and points the validation at the Input',
   '<FileUpload /> > Field and Form integration > takes the Field name over its own',
   '<FileUpload /> > the input > hands the input to inputRef',
   '<FileUpload /> > the input > sets name and form on the input, and no name without one',

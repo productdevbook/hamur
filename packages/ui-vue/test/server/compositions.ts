@@ -59,6 +59,7 @@ import { Marquee } from '../../src/marquee'
 import { MaskedInput } from '../../src/masked-input'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { MonthCalendar } from '../../src/month-calendar'
 import { MonthField } from '../../src/month-field'
 import { MonthPicker } from '../../src/month-picker'
@@ -101,6 +102,7 @@ import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { RollingNumber } from '../../src/rolling-number'
 import { Stories } from '../../src/stories'
 import { ZoomableView } from '../../src/zoomable-view'
 import { LiveAnnouncer } from '../../src/live-announcer'
@@ -114,6 +116,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { PaymentCard } from '../../src/payment-card'
@@ -164,6 +167,10 @@ const ColorModeText = defineComponent(() => {
 })
 
 const FRUITS = ['Apple', 'Banana', 'Cherry']
+const TOKENS = [
+  { type: 'text' as const, text: 'Ask ' },
+  { type: 'token' as const, text: '@Alice' },
+]
 
 function weekGrid() {
   return h(WeekCalendar.Grid, null, {
@@ -1187,6 +1194,42 @@ export const compositions: Composition[] = [
       ]),
   },
   {
+    name: 'MessageThread',
+    render: () => {
+      const date = Date.UTC(2026, 0, 5, 9, 30)
+      const message = (props: { messageId: string }, author: string, body: string) =>
+        h(MessageThread.Message, props, () => [
+          h(MessageThread.Author, null, () => author),
+          h(MessageThread.Time, { date }),
+          h(MessageThread.Body, null, () => body),
+        ])
+      return h(MessageThread.Root, { locale: 'en-US', timeZone: 'UTC' }, () => [
+        h(
+          MessageThread.Viewport,
+          { 'aria-label': 'Conversation', renderBeforeHydration: true },
+          () =>
+            h(MessageThread.Content, null, () => [
+              h(MessageThread.DateSeparator, { date }),
+              message({ messageId: 'a' }, 'Ada', 'Is the report ready?'),
+              h(MessageThread.UnreadMarker),
+              h(MessageThread.Message, { messageId: 'b', pending: true }, () => [
+                h(MessageThread.Author, null, () => 'Grace'),
+                h(MessageThread.Time, { date }),
+                h(MessageThread.Body, null, () => 'Sending'),
+                h(MessageThread.Branches, { defaultBranch: 1, branchCount: 3 }, () => [
+                  h(MessageThread.BranchPrevious, null, () => '<'),
+                  h(MessageThread.BranchCount),
+                  h(MessageThread.BranchNext, null, () => '>'),
+                ]),
+              ]),
+            ]),
+        ),
+        h(MessageThread.JumpToEnd),
+        h(MessageThread.Status),
+      ])
+    },
+  },
+  {
     name: 'SwipeActions',
     render: () => [
       h(SwipeActions.Root, null, () => [
@@ -1297,6 +1340,23 @@ export const compositions: Composition[] = [
               h(MentionInput.Empty, null, () => 'No fruits found.'),
               h(MentionInput.List, null, (item: string) =>
                 h(MentionInput.Item, { key: item, value: item }, () => item),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+  },
+  {
+    name: 'TokenField',
+    render: () =>
+      h(TokenField.Root, { items: FRUITS, name: 'message', defaultValue: TOKENS }, () => [
+        h(TokenField.Input, { 'aria-label': 'Message' }),
+        h(TokenField.Portal, null, () =>
+          h(TokenField.Positioner, null, () =>
+            h(TokenField.Popup, null, () => [
+              h(TokenField.Empty, null, () => 'No fruits found.'),
+              h(TokenField.List, null, (item: string) =>
+                h(TokenField.Item, { key: item, value: item }, () => item),
               ),
             ]),
           ),
@@ -1724,6 +1784,18 @@ export const compositions: Composition[] = [
         h(Header.Row, { scrollPolicy: 'static' }, () => 'Free shipping'),
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
+      ]),
+  },
+  {
+    name: 'RollingNumber',
+    render: () =>
+      h('p', null, [
+        h(RollingNumber, {
+          value: 1234.5,
+          locale: 'en-US',
+          format: { style: 'currency', currency: 'USD' },
+          announce: true,
+        }),
       ]),
   },
   {

@@ -428,6 +428,7 @@ const COMPONENTS = [
   'color-picker-input',
   'file-upload',
   'mention-input',
+  'token-field',
   'date-field',
   'time-field',
   'duration-field',
@@ -496,6 +497,10 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'rolling-number',
+  'message-thread',
+  'message-thread-message',
+  'message-thread-branches',
   'payment-card',
   'payment-card-number',
   'payment-card-expiry',
@@ -620,6 +625,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'tag-group',
   'tags-input',
   'mention-input',
+  'token-field',
   'signature-pad',
   'file-upload',
   'image-cropper',
@@ -691,6 +697,10 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'rolling-number',
+  'message-thread',
+  'message-thread-message',
+  'message-thread-branches',
   'payment-card',
   'payment-card-number',
   'payment-card-expiry',
@@ -729,6 +739,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'color-picker': ['hiddenInput'],
   'tags-input': ['hiddenInput', 'nameInput'],
   'mention-input': ['hiddenInput'],
+  'token-field': ['hiddenInput'],
   'signature-pad': ['hiddenInput'],
   'emoji-picker': ['input'],
   'image-cropper': ['hiddenInput'],
@@ -757,6 +768,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
  * binds: the HTML parser moves a custom element out of a `<table>`.
  */
 const WEB_NATIVE: Record<string, readonly string[]> = {
+  'rolling-number': ['value', 'display', 'number', 'text', 'digit', 'glyph', 'status'],
   'animated-image': ['picture', 'source'],
   virtualizer: ['padding'],
   'data-table': [
@@ -808,6 +820,14 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
     root: 'hamur-bottom-navigation-item',
     parts: 'hamur-bottom-navigation',
   },
+  'message-thread-message': {
+    root: 'hamur-message-thread-message',
+    parts: 'hamur-message-thread',
+  },
+  'message-thread-branches': {
+    root: 'hamur-message-thread-branches',
+    parts: 'hamur-message-thread-branch',
+  },
   'drill-down-menu-level': {
     root: 'hamur-drill-down-menu-level',
     parts: 'hamur-drill-down-menu',
@@ -837,10 +857,14 @@ const withPhoneInput = <T extends object>(
   alsoSelectedBy: [...(entry.alsoSelectedBy ?? []), `hamurPhoneInput${part}`],
   exportAs: `${entry.exportAs ?? `hamurCombobox${own}`}, hamurPhoneInput${part}`,
 })
-/** A Combobox part that a Mention Input takes too, beside the Autocomplete: it also answers to `hamurMentionInput<Part>`. */
+/** A Combobox part that a Mention Input and a Token Field take too, beside the Autocomplete: it also answers to their selectors. */
 const sharedWithMentionInput = <T extends object = object>(part: string, rest?: T) => ({
-  alsoSelectedBy: [`hamurAutocomplete${part}`, `hamurMentionInput${part}`],
-  exportAs: `hamurCombobox${part}, hamurAutocomplete${part}, hamurMentionInput${part}`,
+  alsoSelectedBy: [
+    `hamurAutocomplete${part}`,
+    `hamurMentionInput${part}`,
+    `hamurTokenField${part}`,
+  ],
+  exportAs: `hamurCombobox${part}, hamurAutocomplete${part}, hamurMentionInput${part}, hamurTokenField${part}`,
   ...(rest as T),
 })
 const comboboxHook = (name: string, from = '../comboboxParts') => ({ from, name })
@@ -1101,6 +1125,16 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
     ],
   },
+  'rolling-number': {
+    typedRef: true,
+    skip: ['value', 'display', 'number', 'text', 'digit', 'glyph', 'status'],
+    content: {
+      root: { from: '../RollingNumberRootContent.svelte', name: 'RollingNumberRootContent' },
+    },
+    exports: [
+      "export type { RollingNumberProps, RollingNumberState, RollingNumberDirection, RollingNumberTrend } from '../types'",
+    ],
+  },
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
@@ -1348,6 +1382,62 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { LogViewportProps, LogViewportState, LogContentProps, LogContentState, LogItemProps, LogItemState } from '../types'",
       "export type { LogJumpToEndProps, LogJumpToEndState, LogStatusProps, LogStatusState } from '../types'",
     ],
+  },
+  'message-thread': {
+    typedRef: ['jumpToEnd'],
+    skip: ['viewport'],
+    supplied: ['key'],
+    hooks: {
+      dateSeparator: {
+        from: '../messageThreadParts.svelte',
+        name: 'useMessageThreadDateSeparator',
+      },
+    },
+    content: {
+      dateSeparator: {
+        from: '../MessageThreadDateText.svelte',
+        name: 'MessageThreadDateText',
+        props: ['date', 'format'],
+      },
+      unreadMarker: {
+        from: '../MessageThreadUnreadText.svelte',
+        name: 'MessageThreadUnreadText',
+      },
+      jumpToEnd: { from: '../MessageThreadJumpText.svelte', name: 'MessageThreadJumpText' },
+    },
+    exports: [
+      "export { default as Viewport } from '../MessageThreadViewport.svelte'",
+      "export type { MessageThreadRootProps, MessageThreadRootState, MessageThreadRootActions, MessageThreadRootFollowingChangeEventReason, MessageThreadRootFollowingChangeEventDetails } from '../types'",
+      "export type { MessageThreadViewportProps, MessageThreadViewportState, MessageThreadContentProps, MessageThreadContentState, MessageThreadDateSeparatorProps, MessageThreadDateSeparatorState } from '../types'",
+      "export type { MessageThreadUnreadMarkerProps, MessageThreadUnreadMarkerState, MessageThreadJumpToEndProps, MessageThreadJumpToEndState, MessageThreadStatusProps, MessageThreadStatusState } from '../types'",
+    ],
+  },
+  'message-thread-message': {
+    component: 'MessageThread',
+    root: 'Message',
+    names: { root: 'Message' },
+    before: { from: '../messageThreadParts.svelte', name: 'useMessageThreadMessage' },
+    content: {
+      time: {
+        from: '../MessageThreadTimeText.svelte',
+        name: 'MessageThreadTimeText',
+        props: ['date', 'format'],
+      },
+    },
+  },
+  'message-thread-branches': {
+    component: 'MessageThread',
+    root: 'Branches',
+    names: {
+      root: 'Branches',
+      previous: 'BranchPrevious',
+      next: 'BranchNext',
+      count: 'BranchCount',
+    },
+    before: { from: '../messageThreadParts.svelte', name: 'useMessageThreadBranches' },
+    content: {
+      count: { from: '../MessageThreadCountText.svelte', name: 'MessageThreadCountText' },
+    },
   },
   'table-of-contents': {
     slotFromRest: ['aria-label', 'aria-labelledby'],
@@ -1662,6 +1752,53 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { MentionInputGroupProps, MentionInputGroupState, MentionInputGroupLabelProps, MentionInputGroupLabelState, MentionInputRowProps, MentionInputRowState } from '../types'",
       "export type { MentionInputSeparatorProps, MentionInputSeparatorState } from '../types'",
       "export type { ComboboxCollectionProps as MentionInputCollectionProps } from '../../combobox/types'",
+    ],
+  },
+  'token-field': {
+    // The parts are the Combobox's family on the Token Field's own editing host: the Input, the
+    // Positioner (aligned to the start) and the Separator are hand-written.
+    skip: [
+      'input',
+      'positioner',
+      'separator',
+      'status',
+      'tokenStatus',
+      'trigger',
+      'inputGroup',
+      'clear',
+      'label',
+      'icon',
+      'backdrop',
+      'value',
+      'hiddenInput',
+    ],
+    rootProps: ['id', 'name'],
+    rootOptions: {
+      from: '../tokenFieldParts.svelte',
+      name: 'useTokenFieldRootOptions',
+      keys: ['id', 'name'],
+    },
+    after: { from: '../TokenFieldAfter.svelte', name: 'TokenFieldAfter' },
+    hooks: {
+      root: { from: '../tokenFieldParts.svelte', name: 'useTokenFieldRoot' },
+      item: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxItem' },
+      group: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxGroup' },
+      groupLabel: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxGroupLabel' },
+      row: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxRow' },
+      empty: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxEmpty' },
+    },
+    exports: [
+      "export { default as Input } from '../TokenFieldInput.svelte'",
+      "export { default as Positioner } from '../TokenFieldPositioner.svelte'",
+      "export { default as Separator } from '../TokenFieldSeparator.svelte'",
+      "export { default as Collection } from '../../combobox/ComboboxCollectionView.svelte'",
+      "export type { TokenFieldRootProps, TokenFieldRootState, TokenFieldRootActions, TokenFieldRootChangeEventReason, TokenFieldRootChangeEventDetails, TokenFieldRootOpenChangeEventDetails } from '../types'",
+      "export type { TokenFieldRootInsertEventDetails, TokenFieldRootSubmitEventDetails, TokenFieldRootHighlightEventDetails, TokenFieldInputProps, TokenFieldInputState, TokenFieldPortalProps, TokenFieldPortalState } from '../types'",
+      "export type { TokenFieldPositionerProps, TokenFieldPositionerState, TokenFieldPopupProps, TokenFieldPopupState, TokenFieldArrowProps, TokenFieldArrowState } from '../types'",
+      "export type { TokenFieldListProps, TokenFieldListState, TokenFieldItemProps, TokenFieldItemState, TokenFieldEmptyProps, TokenFieldEmptyState } from '../types'",
+      "export type { TokenFieldGroupProps, TokenFieldGroupState, TokenFieldGroupLabelProps, TokenFieldGroupLabelState, TokenFieldRowProps, TokenFieldRowState } from '../types'",
+      "export type { TokenFieldSeparatorProps, TokenFieldSeparatorState } from '../types'",
+      "export type { ComboboxCollectionProps as TokenFieldCollectionProps } from '../../combobox/types'",
     ],
   },
   'phone-input': {
@@ -3517,6 +3654,7 @@ const virtualizerNumber = (name: string) => ({
   type: 'number',
 })
 const mentionInputHook = (name: string) => ({ from: '../mentionInputParts', name })
+const tokenFieldHook = (name: string) => ({ from: '../tokenFieldParts', name })
 const phoneInputHook = (name: string) => ({ from: '../phoneInputParts', name })
 const defaultTrueBoolean = {
   from: '../../internals/defaultInputs',
@@ -8581,6 +8719,74 @@ const ANGULAR_NAMES: Record<
       transforms: { nativeButton: defaultTrueBoolean },
     },
   },
+  'message-thread': {
+    root: {
+      injected: { actions: { from: '../messageThreadParts', name: 'injectMessageThreadActions' } },
+      transforms: { defaultFollowing: defaultTrueBoolean, followOwn: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../messageThreadParts', name: 'injectMessageThreadViewport' } },
+    dateSeparator: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadDateSeparator' },
+    },
+    unreadMarker: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadUnreadMarker' },
+    },
+    jumpToEnd: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadJumpToEnd' },
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+  },
+  'message-thread-message': {
+    root: {
+      class: 'MessageThreadMessage',
+      selector: 'hamurMessageThreadMessage',
+      exportAs: 'hamurMessageThreadMessage',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadMessage' },
+      transforms: { groupStart: defaultTrueBoolean, groupEnd: defaultTrueBoolean },
+    },
+    author: {
+      class: 'MessageThreadAuthor',
+      selector: 'hamurMessageThreadAuthor',
+      exportAs: 'hamurMessageThreadAuthor',
+    },
+    time: {
+      class: 'MessageThreadTime',
+      selector: 'hamurMessageThreadTime',
+      exportAs: 'hamurMessageThreadTime',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadTime' },
+    },
+    body: {
+      class: 'MessageThreadBody',
+      selector: 'hamurMessageThreadBody',
+      exportAs: 'hamurMessageThreadBody',
+    },
+  },
+  'message-thread-branches': {
+    root: {
+      class: 'MessageThreadBranches',
+      selector: 'hamurMessageThreadBranches',
+      exportAs: 'hamurMessageThreadBranches',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadBranches' },
+    },
+    previous: {
+      class: 'MessageThreadBranchPrevious',
+      selector: 'hamurMessageThreadBranchPrevious',
+      exportAs: 'hamurMessageThreadBranchPrevious',
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+    next: {
+      class: 'MessageThreadBranchNext',
+      selector: 'hamurMessageThreadBranchNext',
+      exportAs: 'hamurMessageThreadBranchNext',
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+    count: {
+      class: 'MessageThreadBranchCount',
+      selector: 'hamurMessageThreadBranchCount',
+      exportAs: 'hamurMessageThreadBranchCount',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadBranchCount' },
+    },
+  },
   virtualizer: {
     root: {
       class: 'Virtualizer',
@@ -8681,6 +8887,92 @@ const ANGULAR_NAMES: Record<
       host: { '[attr.dir]': 'direction()' },
       injected: { direction: { from: '../../internals/direction', name: 'injectDirection' } },
     },
+    portal: { skip: true },
+    popup: { skip: true },
+    arrow: { skip: true },
+    list: { skip: true },
+    item: { skip: true },
+    empty: { skip: true },
+    group: { skip: true },
+    groupLabel: { skip: true },
+    row: { skip: true },
+    status: { skip: true },
+    trigger: { skip: true },
+    inputGroup: { skip: true },
+    clear: { skip: true },
+    label: { skip: true },
+    icon: { skip: true },
+    backdrop: { skip: true },
+    itemIndicator: { skip: true },
+    separator: { skip: true },
+    value: { skip: true },
+    chip: { skip: true },
+    chipRemove: { skip: true },
+    chips: { skip: true },
+    hiddenInput: { skip: true },
+  },
+  'token-field': {
+    root: {
+      hooks: tokenFieldHook('injectTokenFieldRoot'),
+      providers: [tokenFieldHook('provideComboboxRoot')],
+      injected: { state: { ...tokenFieldHook('injectTokenFieldRootState'), owner: true } },
+      types: {
+        value: "import('@hamur/ui-core').TokenFieldValue",
+        defaultValue: "import('@hamur/ui-core').TokenFieldValue",
+        items: 'any',
+        filteredItems: 'readonly any[]',
+        filter: '((item: any, query: string, toString?: any) => boolean) | null',
+        actionsRef: "{ current: import('../types').TokenFieldRootActions | null }",
+        trigger:
+          "string | readonly (string | import('@hamur/ui-core').MentionInputTrigger)[] | null",
+        onValueChange: "import('../types').TokenFieldValueChangeEvent",
+        onQueryChange: "import('../types').TokenFieldQueryChangeEvent",
+        onItemInsert: "import('../types').TokenFieldItemInsertEvent",
+        onItemHighlighted: "import('../types').TokenFieldItemHighlightedEvent",
+      },
+      inputs: {
+        itemToStringValue: {
+          type: '((itemValue: any) => string) | undefined',
+          initial: 'undefined',
+          doc: 'Converts an item to the string it is filtered and inserted by.',
+        },
+        itemToToken: {
+          type: "((itemValue: any, trigger: string) => import('@hamur/ui-core').TokenFieldTokenInit | string) | undefined",
+          initial: 'undefined',
+          doc: 'Converts an item to the token, or the text, that replaces the query.',
+        },
+        tokenize: {
+          type: "((text: string) => import('@hamur/ui-core').TokenFieldValue | null | undefined) | undefined",
+          initial: 'undefined',
+          doc: 'Turns typed or pasted text into segments, so that it can become tokens.',
+        },
+        getTokenProps: {
+          type: "((token: import('@hamur/ui-core').TokenFieldToken) => import('@hamur/ui-dom/token-field').TokenFieldTokenProps | undefined) | undefined",
+          initial: 'undefined',
+          doc: "The class and the data attributes of a token's element.",
+        },
+        getFormValue: {
+          type: "((value: import('@hamur/ui-core').TokenFieldValue) => string) | undefined",
+          initial: 'undefined',
+          doc: 'The text a form submits for the content.',
+        },
+        onSubmit: {
+          type: "((value: import('@hamur/ui-core').TokenFieldValue, details: import('@hamur/ui-core').TokenFieldSubmitEventDetails) => void) | undefined",
+          initial: 'undefined',
+          doc: 'Called on Enter. A function input: with it, a multiline field breaks the line with Shift+Enter.',
+        },
+      },
+    },
+    input: {
+      hooks: tokenFieldHook('injectTokenFieldInput'),
+      inputs: ID_INPUT,
+    },
+    positioner: {
+      hooks: tokenFieldHook('injectTokenFieldPositioner'),
+      host: { '[attr.dir]': 'direction()' },
+      injected: { direction: { from: '../../internals/direction', name: 'injectDirection' } },
+    },
+    tokenStatus: { skip: true },
     portal: { skip: true },
     popup: { skip: true },
     arrow: { skip: true },
@@ -10683,6 +10975,7 @@ const SHARED_MODULES: Record<
   combobox: { module: 'combobox-primitive' },
   calendar: { module: 'calendar-primitive' },
   scheduler: { module: 'scheduler-primitive' },
+  'rolling-number': { module: 'rolling-number', frameworks: ['svelte', 'web'] },
   treegrid: { module: 'treegrid-primitive', frameworks: ['svelte', 'angular', 'web'] },
   'transfer-list': { module: 'transfer-list-primitive' },
   'transfer-list-list': {
@@ -10805,6 +11098,20 @@ const SHARED_MODULES: Record<
     types: 'bottom-navigation',
     dir: 'bottom-navigation/item',
     webModule: 'src/bottom-navigation/index.ts',
+  },
+  'message-thread-message': {
+    module: 'message-thread',
+    tags: 'messageThreadMessageTags',
+    types: 'message-thread',
+    dir: 'message-thread/message',
+    webModule: 'src/message-thread/index.ts',
+  },
+  'message-thread-branches': {
+    module: 'message-thread',
+    tags: 'messageThreadBranchesTags',
+    types: 'message-thread',
+    dir: 'message-thread/branches',
+    webModule: 'src/message-thread/index.ts',
   },
   'drill-down-menu-level': {
     module: 'drill-down-menu',

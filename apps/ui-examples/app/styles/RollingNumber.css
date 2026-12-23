@@ -1,0 +1,57 @@
+/*
+ * RollingNumber: the component clips each digit and swaps its glyphs; the movement is this CSS.
+ */
+.rolling-number-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 320px;
+  font-size: 14px;
+}
+.rolling-number-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.rolling-number-list {
+  margin: 0;
+}
+.rolling-number-list .rolling-number-row {
+  padding: 10px 0;
+  border-block-end: 1px solid var(--demo-border);
+}
+.rolling-number-list dt {
+  color: var(--demo-muted);
+}
+.rolling-number-list dd {
+  margin: 0;
+}
+.rolling-number {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rolling-number-large {
+  font-size: 28px;
+  font-weight: 600;
+}
+.rolling-number [data-slot='rolling-number-glyph'] {
+  transition:
+    translate 0.3s,
+    opacity 0.3s;
+}
+.rolling-number[data-direction='up'] [data-starting-style],
+.rolling-number[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+  opacity: 0;
+}
+.rolling-number[data-direction='up'] [data-ending-style],
+.rolling-number[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+  opacity: 0;
+}
+.rolling-number-tinted[data-direction='down'] {
+  color: var(--demo-error);
+}

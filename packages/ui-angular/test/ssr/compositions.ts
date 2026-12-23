@@ -81,6 +81,7 @@ import { Scheduler } from '../../src/scheduler'
 import { SegmentGroup } from '../../src/segment-group'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { TransferList } from '../../src/transfer-list'
 import { SortableList } from '../../src/sortable-list'
 import { InfiniteScroll } from '../../src/infinite-scroll'
@@ -88,6 +89,7 @@ import { JsonTreeView } from '../../src/json-tree-view'
 import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { PaymentCard } from '../../src/payment-card'
@@ -96,6 +98,7 @@ import { AnnouncementBanner } from '../../src/announcement-banner'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { RollingNumber } from '../../src/rolling-number'
 import { Stories } from '../../src/stories'
 import { ZoomableView } from '../../src/zoomable-view'
 import { Sticky } from '../../src/sticky'
@@ -924,6 +927,32 @@ export const compositions: Record<string, Type<unknown>> = {
     </ng-container>
     <p>after</p>`,
     { items: ['Alice', 'Alan', 'Bob'] },
+  ),
+  'token-field': root(
+    [TokenField],
+    `
+    <ng-container hamurTokenFieldRoot name="message" [defaultValue]="value" [items]="items">
+      <div hamurTokenFieldInput aria-label="Message"></div>
+      <ng-template hamurTokenFieldPortal>
+        <div hamurTokenFieldPositioner>
+          <div hamurTokenFieldPopup>
+            <div hamurTokenFieldList aria-label="People">
+              <ng-template hamurTokenFieldCollection let-item>
+                <div hamurTokenFieldItem [value]="item">{{ item }}</div>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+      </ng-template>
+    </ng-container>
+    <p>after</p>`,
+    {
+      items: ['Alice', 'Alan', 'Bob'],
+      value: [
+        { type: 'text', text: 'Ask ' },
+        { type: 'token', text: '@Alice' },
+      ],
+    },
   ),
   scheduler: root(
     [Scheduler],
@@ -2506,6 +2535,36 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'message-thread': root(
+    [MessageThread],
+    `
+    <div hamurMessageThreadRoot locale="en-US" timeZone="UTC">
+      <div hamurMessageThreadViewport aria-label="Conversation" [renderBeforeHydration]="true">
+        <div hamurMessageThreadContent>
+          <h3 hamurMessageThreadDateSeparator [date]="1767605400000"></h3>
+          <article hamurMessageThreadMessage messageId="a" [own]="true">
+            <span hamurMessageThreadAuthor>Ada</span>
+            <time hamurMessageThreadTime [date]="1767605400000"></time>
+            <div hamurMessageThreadBody>Is the report ready?</div>
+          </article>
+          <div hamurMessageThreadUnreadMarker></div>
+          <article hamurMessageThreadMessage messageId="b" [pending]="true">
+            <span hamurMessageThreadAuthor>Grace</span>
+            <time hamurMessageThreadTime [date]="1767605400000"></time>
+            <div hamurMessageThreadBody>Sending</div>
+            <div hamurMessageThreadBranches [defaultBranch]="1" [branchCount]="3">
+              <button hamurMessageThreadBranchPrevious>&lt;</button>
+              <span hamurMessageThreadBranchCount></span>
+              <button hamurMessageThreadBranchNext>&gt;</button>
+            </div>
+          </article>
+        </div>
+      </div>
+      <button hamurMessageThreadJumpToEnd></button>
+      <div hamurMessageThreadStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
   'swipe-actions': root(
     [SwipeActions],
     `
@@ -2578,6 +2637,10 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurLoadingOverlayOverlay>Saving</div>
     </div>
     <p>after</p>`,
+  ),
+  'rolling-number': root(
+    [RollingNumber],
+    `<p><span hamurRollingNumber [value]="1234.5" locale="en-US" announce></span></p>`,
   ),
   'animated-image': root(
     [AnimatedImage],

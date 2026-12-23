@@ -25,6 +25,11 @@ import { TreeSelect } from '@base-ui/react/tree-select'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { metadata as phoneMetadata } from '../phone-input/fixtures'
 import { focus as focusMention, type as typeMention } from '../mention-input/fixtures'
+import {
+  TokenField,
+  focus as focusTokenField,
+  type as typeTokenField,
+} from '../token-field/fixtures'
 import { OTPField } from '@base-ui/react/otp-field'
 import { Popover } from '@base-ui/react/popover'
 import { PreviewCard } from '@base-ui/react/preview-card'
@@ -172,6 +177,92 @@ const ariaGroups = [{ value: 'People', items: ['alice', 'bob'] }]
 
 const viewTrigger = (id: string) => `${id}-view-trigger`
 
+/** The scenes of a field that suggests items: Mention Input and Token Field have the same parts. */
+const suggestionScenes = (Field: any, write: (text: string) => Promise<void>): Scene[] => [
+  {
+    parts: ['Arrow', 'Empty', 'List', 'Popup', 'Portal', 'Positioner'],
+    tree: () => (
+      <Field.Root items={[{ id: 'alice', label: 'Alice' }]}>
+        <Field.Input data-testid="input" aria-label="Comment" />
+        <Field.Portal>
+          <Field.Positioner>
+            <Field.Popup>
+              <Field.Arrow />
+              <Field.Empty>None</Field.Empty>
+              <Field.List aria-label="People">
+                {(item: { id: string; label: string }) => (
+                  <Field.Item key={item.id} value={item}>
+                    {item.label}
+                  </Field.Item>
+                )}
+              </Field.List>
+            </Field.Popup>
+          </Field.Positioner>
+        </Field.Portal>
+      </Field.Root>
+    ),
+    act: async () => {
+      await write('@zz')
+    },
+  },
+  {
+    parts: ['Item'],
+    tree: () => (
+      <Field.Root items={[{ id: 'alice', label: 'Alice' }]}>
+        <Field.Input data-testid="input" aria-label="Comment" />
+        <Field.Portal>
+          <Field.Positioner>
+            <Field.Popup>
+              <Field.List aria-label="People">
+                {(item: { id: string; label: string }) => (
+                  <Field.Item key={item.id} value={item}>
+                    {item.label}
+                  </Field.Item>
+                )}
+              </Field.List>
+            </Field.Popup>
+          </Field.Positioner>
+        </Field.Portal>
+      </Field.Root>
+    ),
+    act: async () => {
+      await write('@')
+    },
+  },
+  {
+    parts: ['Group', 'GroupLabel', 'Row', 'Separator'],
+    tree: () => (
+      <Field.Root items={ariaGroups}>
+        <Field.Input data-testid="input" aria-label="Comment" />
+        <Field.Portal>
+          <Field.Positioner>
+            <Field.Popup>
+              <Field.List aria-label="People">
+                {(group: { value: string; items: string[] }) => (
+                  <Field.Group key={group.value} items={group.items}>
+                    <Field.GroupLabel>{group.value}</Field.GroupLabel>
+                    <Field.Collection>
+                      {(person: string) => (
+                        <Field.Row key={person}>
+                          <Field.Item value={person}>{person}</Field.Item>
+                        </Field.Row>
+                      )}
+                    </Field.Collection>
+                    <Field.Separator />
+                  </Field.Group>
+                )}
+              </Field.List>
+            </Field.Popup>
+          </Field.Positioner>
+        </Field.Portal>
+      </Field.Root>
+    ),
+    act: async () => {
+      await write('@')
+    },
+  },
+]
+
 export const scenes: Record<string, Scene[]> = {
   'camera-capture': [
     {
@@ -265,93 +356,14 @@ export const scenes: Record<string, Scene[]> = {
       },
     },
   ],
-  'mention-input': [
-    {
-      parts: ['Arrow', 'Empty', 'List', 'Popup', 'Portal', 'Positioner'],
-      tree: () => (
-        <MentionInput.Root items={[{ id: 'alice', label: 'Alice' }]}>
-          <MentionInput.Input data-testid="input" aria-label="Comment" />
-          <MentionInput.Portal>
-            <MentionInput.Positioner>
-              <MentionInput.Popup>
-                <MentionInput.Arrow />
-                <MentionInput.Empty>None</MentionInput.Empty>
-                <MentionInput.List aria-label="People">
-                  {(item: { id: string; label: string }) => (
-                    <MentionInput.Item key={item.id} value={item}>
-                      {item.label}
-                    </MentionInput.Item>
-                  )}
-                </MentionInput.List>
-              </MentionInput.Popup>
-            </MentionInput.Positioner>
-          </MentionInput.Portal>
-        </MentionInput.Root>
-      ),
-      act: async () => {
-        await focusMention(slot('mention-input-input'))
-        await typeMention('@zz', slot('mention-input-input') as HTMLTextAreaElement)
-      },
-    },
-    {
-      parts: ['Item'],
-      tree: () => (
-        <MentionInput.Root items={[{ id: 'alice', label: 'Alice' }]}>
-          <MentionInput.Input data-testid="input" aria-label="Comment" />
-          <MentionInput.Portal>
-            <MentionInput.Positioner>
-              <MentionInput.Popup>
-                <MentionInput.List aria-label="People">
-                  {(item: { id: string; label: string }) => (
-                    <MentionInput.Item key={item.id} value={item}>
-                      {item.label}
-                    </MentionInput.Item>
-                  )}
-                </MentionInput.List>
-              </MentionInput.Popup>
-            </MentionInput.Positioner>
-          </MentionInput.Portal>
-        </MentionInput.Root>
-      ),
-      act: async () => {
-        await focusMention(slot('mention-input-input'))
-        await typeMention('@', slot('mention-input-input') as HTMLTextAreaElement)
-      },
-    },
-    {
-      parts: ['Group', 'GroupLabel', 'Row', 'Separator'],
-      tree: () => (
-        <MentionInput.Root items={ariaGroups}>
-          <MentionInput.Input data-testid="input" aria-label="Comment" />
-          <MentionInput.Portal>
-            <MentionInput.Positioner>
-              <MentionInput.Popup>
-                <MentionInput.List aria-label="People">
-                  {(group: { value: string; items: string[] }) => (
-                    <MentionInput.Group key={group.value} items={group.items}>
-                      <MentionInput.GroupLabel>{group.value}</MentionInput.GroupLabel>
-                      <MentionInput.Collection>
-                        {(person: string) => (
-                          <MentionInput.Row key={person}>
-                            <MentionInput.Item value={person}>{person}</MentionInput.Item>
-                          </MentionInput.Row>
-                        )}
-                      </MentionInput.Collection>
-                      <MentionInput.Separator />
-                    </MentionInput.Group>
-                  )}
-                </MentionInput.List>
-              </MentionInput.Popup>
-            </MentionInput.Positioner>
-          </MentionInput.Portal>
-        </MentionInput.Root>
-      ),
-      act: async () => {
-        await focusMention(slot('mention-input-input'))
-        await typeMention('@', slot('mention-input-input') as HTMLTextAreaElement)
-      },
-    },
-  ],
+  'mention-input': suggestionScenes(MentionInput, async (text) => {
+    await focusMention(slot('mention-input-input'))
+    await typeMention(text, slot('mention-input-input') as HTMLTextAreaElement)
+  }),
+  'token-field': suggestionScenes(TokenField, async (text) => {
+    await focusTokenField()
+    await typeTokenField(text)
+  }),
   'tree-select': [
     {
       parts: ['Group', 'ItemIndicator'],

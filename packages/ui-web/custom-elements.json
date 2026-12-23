@@ -31890,6 +31890,1146 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/token-field/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-token-field",
+          "attributes": [
+            {
+              "name": "limit",
+              "fieldName": "limit",
+              "type": {
+                "text": "number"
+              },
+              "default": "-1"
+            },
+            {
+              "name": "highlight-item-on-hover",
+              "fieldName": "highlightItemOnHover",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "loop-focus",
+              "fieldName": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "grid",
+              "fieldName": "grid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "virtualized",
+              "fieldName": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "id",
+              "fieldName": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the combobox."
+            },
+            {
+              "name": "multiline",
+              "fieldName": "multiline",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "placeholder",
+              "fieldName": "placeholder",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "insert-suffix",
+              "fieldName": "insertSuffix",
+              "type": {
+                "text": "string"
+              },
+              "default": "\" \""
+            },
+            {
+              "name": "auto-highlight",
+              "fieldName": "autoHighlight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "keep-highlight",
+              "fieldName": "keepHighlight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onItemHighlighted",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "filteredItems",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "limit",
+              "type": {
+                "text": "number"
+              },
+              "default": "-1",
+              "attribute": "limit",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "highlightItemOnHover",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "highlight-item-on-hover",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "loop-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "grid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "grid",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "virtualized",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the combobox.",
+              "attribute": "id",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onValueChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "multiline",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "multiline",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "placeholder",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "trigger",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"@\""
+            },
+            {
+              "kind": "field",
+              "name": "itemToToken",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "insertSuffix",
+              "type": {
+                "text": "string"
+              },
+              "default": "\" \"",
+              "attribute": "insert-suffix",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "tokenize",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "getTokenProps",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "getFormValue",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "autoHighlight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "auto-highlight",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "keepHighlight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-highlight",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringValue",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onQueryChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onItemInsert",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onSubmit",
+              "type": {
+                "text": "Function"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-token-field-input",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-token-field-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "InputGroup",
+          "tagName": "hamur-token-field-input-group",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Clear",
+          "tagName": "hamur-token-field-clear",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-token-field-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-token-field-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Label",
+          "tagName": "hamur-token-field-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Icon",
+          "tagName": "hamur-token-field-icon",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Portal",
+          "tagName": "hamur-token-field-portal",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "container",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Backdrop",
+          "tagName": "hamur-token-field-backdrop",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Positioner",
+          "tagName": "hamur-token-field-positioner",
+          "attributes": [
+            {
+              "name": "sticky",
+              "fieldName": "sticky",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "disable-anchor-tracking",
+              "fieldName": "disableAnchorTracking",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "anchor",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "positionMethod",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sideOffset",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "align",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "alignOffset",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "collisionBoundary",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "collisionPadding",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sticky",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "sticky",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "arrowPadding",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "disableAnchorTracking",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disable-anchor-tracking",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "collisionAvoidance",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "nodeId",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "parentId",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Popup",
+          "tagName": "hamur-token-field-popup",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-token-field-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-token-field-item",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Group",
+          "tagName": "hamur-token-field-group",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GroupLabel",
+          "tagName": "hamur-token-field-group-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Row",
+          "tagName": "hamur-token-field-row",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Separator",
+          "tagName": "hamur-token-field-separator",
+          "attributes": [
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\""
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "attribute": "orientation",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Arrow",
+          "tagName": "hamur-token-field-arrow",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TokenStatus",
+          "tagName": "hamur-token-field-token-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field",
+          "declaration": {
+            "name": "Root",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-input-group",
+          "declaration": {
+            "name": "InputGroup",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-clear",
+          "declaration": {
+            "name": "Clear",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-label",
+          "declaration": {
+            "name": "Label",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-icon",
+          "declaration": {
+            "name": "Icon",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-portal",
+          "declaration": {
+            "name": "Portal",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-backdrop",
+          "declaration": {
+            "name": "Backdrop",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-positioner",
+          "declaration": {
+            "name": "Positioner",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-popup",
+          "declaration": {
+            "name": "Popup",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-group",
+          "declaration": {
+            "name": "Group",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-group-label",
+          "declaration": {
+            "name": "GroupLabel",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-row",
+          "declaration": {
+            "name": "Row",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-separator",
+          "declaration": {
+            "name": "Separator",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-arrow",
+          "declaration": {
+            "name": "Arrow",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-token-status",
+          "declaration": {
+            "name": "TokenStatus",
+            "module": "src/token-field/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/date-field/index.ts",
       "declarations": [
         {
@@ -65952,6 +67092,934 @@
           "declaration": {
             "name": "Status",
             "module": "src/loading-overlay/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/rolling-number/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-rolling-number",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number to show."
+            },
+            {
+              "name": "trend",
+              "fieldName": "trend",
+              "type": {
+                "text": "\"auto\" | \"up\" | \"down\""
+              },
+              "default": "\"auto\"",
+              "description": "The direction the digits move in. `auto` is up when the value grows and down when it shrinks."
+            },
+            {
+              "name": "animated",
+              "fieldName": "animated",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the digits that change move. Set it to `false` while the value follows a drag or typing."
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether screen readers announce a new value."
+            },
+            {
+              "name": "announce-delay",
+              "fieldName": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "The milliseconds without another change before a new value is announced, so only the last of\nseveral is."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number to show.",
+              "attribute": "value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale used by `Intl.NumberFormat` when formatting the value.\nDefaults to the user's runtime locale, and to `en-US` until the page has hydrated."
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Options to format the value: a currency, a unit, a percentage or the compact form."
+            },
+            {
+              "kind": "field",
+              "name": "trend",
+              "type": {
+                "text": "\"auto\" | \"up\" | \"down\""
+              },
+              "default": "\"auto\"",
+              "description": "The direction the digits move in. `auto` is up when the value grows and down when it shrinks.",
+              "attribute": "trend",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "animated",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the digits that change move. Set it to `false` while the value follows a drag or typing.",
+              "attribute": "animated",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether screen readers announce a new value.",
+              "attribute": "announce",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "The milliseconds without another change before a new value is announced, so only the last of\nseveral is.",
+              "attribute": "announce-delay",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-rolling-number",
+          "declaration": {
+            "name": "Root",
+            "module": "src/rolling-number/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/message-thread/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-message-thread",
+          "attributes": [
+            {
+              "name": "following",
+              "fieldName": "following",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `following`."
+            },
+            {
+              "name": "end-threshold",
+              "fieldName": "endThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "16",
+              "description": "How close to the end counts as at the end, in px."
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "\"text\" | \"count\" | \"off\""
+              },
+              "default": "\"text\"",
+              "description": "What screen readers hear of new messages: their author and `text`, only their `count`, or nothing\n(`off`)."
+            },
+            {
+              "name": "announce-delay",
+              "fieldName": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long new messages are collected before they are announced together, and how long a message\nis `pending` before its wait is announced, in milliseconds."
+            },
+            {
+              "name": "announce-limit",
+              "fieldName": "announceLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The most messages announced by their text at once; above it their number is announced."
+            },
+            {
+              "name": "initial-position",
+              "fieldName": "initialPosition",
+              "type": {
+                "text": "\"unread\" | \"end\""
+              },
+              "default": "\"unread\"",
+              "description": "Where the thread opens: at its UnreadMarker (`unread`), with the end released, or at its `end`.\nWithout an UnreadMarker, or with all that follows it in view, it opens at the end."
+            },
+            {
+              "name": "follow-own",
+              "fieldName": "followOwn",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a new message of the reader's own brings the view back to the end."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "description": "The locale of the dates and times, the runtime's by default. Pass it with server rendering."
+            },
+            {
+              "name": "time-zone",
+              "fieldName": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone of the dates and times, the runtime's by default. Pass it with server rendering."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "following",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `followingchange` event. Whether the thread stays at its end as messages are added. Scrolling away from the end releases\nit; returning to the end follows again."
+            },
+            {
+              "kind": "field",
+              "name": "endThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "16",
+              "description": "How close to the end counts as at the end, in px.",
+              "attribute": "end-threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "\"text\" | \"count\" | \"off\""
+              },
+              "default": "\"text\"",
+              "description": "What screen readers hear of new messages: their author and `text`, only their `count`, or nothing\n(`off`).",
+              "attribute": "announce",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long new messages are collected before they are announced together, and how long a message\nis `pending` before its wait is announced, in milliseconds.",
+              "attribute": "announce-delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The most messages announced by their text at once; above it their number is announced.",
+              "attribute": "announce-limit",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "initialPosition",
+              "type": {
+                "text": "\"unread\" | \"end\""
+              },
+              "default": "\"unread\"",
+              "description": "Where the thread opens: at its UnreadMarker (`unread`), with the end released, or at its `end`.\nWithout an UnreadMarker, or with all that follows it in view, it opens at the end.",
+              "attribute": "initial-position",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "followOwn",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a new message of the reader's own brings the view back to the end.",
+              "attribute": "follow-own",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "description": "The locale of the dates and times, the runtime's by default. Pass it with server rendering.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone of the dates and times, the runtime's by default. Pass it with server rendering.",
+              "attribute": "time-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default. JumpToEnd's: `jumpToEnd`, and `unread` with new messages. The\nannouncements: `message`, `added` for several, `replying`, and `branch`; an empty one is not\nannounced. The parts': `unreadMarker`, `branches`, `previousBranch`, `nextBranch`."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `scrollToEnd()`, `scrollToMessage(id, { focus })` and\n`scrollToUnread()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "followingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `following` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-message-thread-viewport",
+          "attributes": [
+            {
+              "name": "render-before-hydration",
+              "fieldName": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to where the thread opens before React\nhydrates, so server-rendered HTML shows the right messages at once."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to where the thread opens before React\nhydrates, so server-rendered HTML shows the right messages at once.",
+              "attribute": "render-before-hydration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-message-thread-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "DateSeparator",
+          "tagName": "hamur-message-thread-date-separator",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A moment of the day the messages below it were written on."
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "How the date is written. With it \"Today\" and \"Yesterday\" are not used."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "UnreadMarker",
+          "tagName": "hamur-message-thread-unread-marker",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "JumpToEnd",
+          "tagName": "hamur-message-thread-jump-to-end",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the button in the DOM, `inert`, while the log follows its end."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the button in the DOM, `inert`, while the log follows its end.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-message-thread-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread",
+          "declaration": {
+            "name": "Root",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-date-separator",
+          "declaration": {
+            "name": "DateSeparator",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-unread-marker",
+          "declaration": {
+            "name": "UnreadMarker",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-jump-to-end",
+          "declaration": {
+            "name": "JumpToEnd",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/message-thread/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/message-thread/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-message-thread-message",
+          "attributes": [
+            {
+              "name": "message-id",
+              "fieldName": "messageId",
+              "type": {
+                "text": "string"
+              },
+              "description": "What names the message to `scrollToMessage`. It is unique in the thread."
+            },
+            {
+              "name": "own",
+              "fieldName": "own",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the reader wrote it. It brings the view back to the end when it is added."
+            },
+            {
+              "name": "pending",
+              "fieldName": "pending",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the message is still being written. It is announced once, when this turns `false`."
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the message is announced. By default all but the reader's `own` are."
+            },
+            {
+              "name": "group-start",
+              "fieldName": "groupStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether it is the first of its author's messages in a row. The Author of one that is not is\nhidden from sight and still names the message."
+            },
+            {
+              "name": "group-end",
+              "fieldName": "groupEnd",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether it is the last of its author's messages in a row."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "messageId",
+              "type": {
+                "text": "string"
+              },
+              "description": "What names the message to `scrollToMessage`. It is unique in the thread.",
+              "attribute": "message-id",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "own",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the reader wrote it. It brings the view back to the end when it is added.",
+              "attribute": "own",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "pending",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the message is still being written. It is announced once, when this turns `false`.",
+              "attribute": "pending",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the message is announced. By default all but the reader's `own` are.",
+              "attribute": "announce",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "groupStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether it is the first of its author's messages in a row. The Author of one that is not is\nhidden from sight and still names the message.",
+              "attribute": "group-start",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "groupEnd",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether it is the last of its author's messages in a row.",
+              "attribute": "group-end",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Author",
+          "tagName": "hamur-message-thread-author",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Time",
+          "tagName": "hamur-message-thread-time",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "When the message was written."
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "How the time is written: the hour and the minute by default."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Body",
+          "tagName": "hamur-message-thread-body",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-message",
+          "declaration": {
+            "name": "Root",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-author",
+          "declaration": {
+            "name": "Author",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-time",
+          "declaration": {
+            "name": "Time",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-body",
+          "declaration": {
+            "name": "Body",
+            "module": "src/message-thread/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/message-thread/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-message-thread-branches",
+          "attributes": [
+            {
+              "name": "branch",
+              "fieldName": "branch",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The default of `branch`."
+            },
+            {
+              "name": "branch-count",
+              "fieldName": "branchCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "How many branches the message has. Nothing is rendered for one."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "branch",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The current value; a write changes it with no `branchchange` event. The branch of the message that is shown, from 0."
+            },
+            {
+              "kind": "field",
+              "name": "branchCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "How many branches the message has. Nothing is rendered for one.",
+              "attribute": "branch-count",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "branchchange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `branch` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-message-thread-branch-previous",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-message-thread-branch-next",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Count",
+          "tagName": "hamur-message-thread-branch-count",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-branches",
+          "declaration": {
+            "name": "Root",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-branch-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-branch-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-branch-count",
+          "declaration": {
+            "name": "Count",
+            "module": "src/message-thread/index.ts"
           }
         }
       ]

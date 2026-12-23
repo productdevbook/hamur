@@ -1053,6 +1053,16 @@ hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
 
+### Message Thread
+
+Not in upstream. `MessageThread` is the array of every part, generated over dom's
+`messageThreadPrimitive`, `messageThreadMessagePrimitive` and `messageThreadBranchesPrimitive`
+(the hooks are `src/message-thread/messageThreadParts.ts`). Put `hamurMessageThread<Part>` on the
+elements of the anatomy: `<article hamurMessageThreadMessage messageId>`,
+`<h3 hamurMessageThreadDateSeparator [date]>`, `<time hamurMessageThreadTime [date]>` and the rest.
+The Root's `actions` give `scrollToEnd()`, `scrollToMessage()` and `scrollToUnread()`.
+`getMessageThreadRows` is exported beside the parts.
+
 ### Drill-down Menu
 
 Not in upstream. `DrillDownMenu` is the array of Root, Viewport, Level, Back, Title, List, Item, Link
@@ -2334,6 +2344,23 @@ runtime with `mentionInputKind`: `bun scripts/ui/gen-parts.ts mention-input --fr
   `injectPopupPart` merges under `provideDefaultInputs`), carries `dir`, and is anchored by the
   kind's `detached` hook at the trigger character; the Popup's focus manager is never modal.
 
+### TokenField
+
+Not in upstream. A field of text and tokens that suggests items after a trigger character,
+generated over `tokenFieldPrimitive`: `bun scripts/ui/gen-parts.ts token-field --framework angular`
+(the hooks are `src/token-field/tokenFieldParts.ts`, the event types `types.ts`).
+
+```html
+<ng-container hamurTokenFieldRoot name="message" (valueChange)="onValueChange($event)">
+  <div hamurTokenFieldInput aria-label="Message"></div>
+  <!-- the popup parts, as the Mention Input's -->
+</ng-container>
+```
+
+- `onSubmit` is a function input, not an output: with it, Enter submits and Shift+Enter breaks the
+  line.
+- The Root renders a hidden `<textarea>` and two status regions after itself.
+
 ### PhoneInput
 
 Not in upstream: the decision of `docs/design/log/phone-input-research.md` and
@@ -3384,6 +3411,48 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Rolling Number
+
+`RollingNumber` from `@hamur/ui-angular/rolling-number` is a component on your element
+(`<span hamurRollingNumber [value]="total"></span>`) that renders its own content.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `[animated]="false"` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
 }
 ```
 

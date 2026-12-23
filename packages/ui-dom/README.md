@@ -1195,10 +1195,14 @@ With a `Virtualizer` that scrolls the Viewport (`scrollElement`, `anchor="end"`)
 itself: it reads `readEnd()`, asks for `scrollToEnd()`, decides as its follower whether the end is
 kept, and counts by the row keys. A row that is not mounted is announced by the count.
 
-For a component made of Log, the internal options `getItemText` (an Item's announced text) and
+For a component made of Log, `createLogApi(context, { actions, warning, isItemKey })` (Log's api over a
+context with its options and state, more `actionsRef` actions, the warnings in the component's words,
+which of a Virtualizer's rows are Items), the internal options `getItemText` (an Item's announced text) and
 `getInitialElement` (where it opens while not following), and on the api `resync()` (the commit in
-progress changes content that is not new lines), `pauseFollowing()`, `holdFollowing()`,
-`scrollToElement()` and `announce()`. `test/primitive/log.test.ts` covers the state and the
+progress changes content that is not new lines: what it takes away is no longer counted or announced),
+`keepElement()` (holds what was pressed at its place on the screen while the content around it changes),
+`pauseFollowing()`, `holdFollowing()`, `showEnd()` (goes to the end without following it),
+`scrollToElement()` (less the element's `scroll-margin-top`) and `announce(text, append)`. `test/primitive/log.test.ts` covers the state and the
 announcements; `test/log-layout.test.ts` needs layout and runs in a browser
 (`VITEST_ENV=all-browsers`).
 
@@ -1214,6 +1218,42 @@ end is caught up with after that only if what was pressed stays in view (the con
 `scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
 moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
 event yet stays.
+
+## Message Thread
+
+`message-thread` exports `messageThreadPrimitive` (Root, Viewport, Content, DateSeparator, UnreadMarker,
+JumpToEnd, Status), `messageThreadMessagePrimitive` (a message's own instance: Message, Author, Time,
+Body) and `messageThreadBranchesPrimitive` (Branches, BranchPrevious, BranchNext, BranchCount), their
+tags, `messageThreadDocs`, `messageThreadTree` and the texts a part has when the app gives none
+(`messageThreadDate`, `messageThreadTime`, `messageThreadUnreadLabel`, `messageThreadBranchCount`,
+`messageThreadJumpLabel`). A renderer passes the Message the Root's instance as `root`, the Branches
+the Message's as `message`, the DateSeparator a `key`, and renders
+`getMessageThreadPrehydrationScript(options)`, with the Root's options, right after the Viewport in server HTML with
+`renderBeforeHydration`.
+
+The Root is Log's, over `createLogApi`: a message is an Item whose text is its Author's and its Body's.
+Its microtask is queued before Log's, so what it decides holds for Log's reading of the same change.
+It opens once, at the UnreadMarker with the end released (reason `initial`) unless a scroll to the marker,
+its scroll margin included, goes to the end; a controlled `following` that does not answer stays at the end. Released from the
+start (`defaultFollowing={false}`) it opens at the same place. Messages that fill an empty thread are its
+history, not new, unless they are one, or two that end in a `pending` one. A new `own` message
+while released calls `scrollToEnd()`. A `pending` message that is still pending after `announceDelay` is
+announced as a wait once. One message is the tab stop, the newest until focus enters another; the arrow
+keys, Home and End move from a message itself and never from a control inside it. The focus of a removed
+message goes to the next one, else the one before, else the Viewport.
+
+A press on a branch button keeps the button in place through `keepElement()`. A new `branch` or
+`branchCount`, from a press or the app, is announced, and the change that then replaces what follows the
+message is Log's `resync()`: neither counted nor announced. When the replies go first, the ones that
+come in their place are not new either, unless a single `own` or `pending` one comes. After a branch
+that was added only the same change is not.
+
+With a `Virtualizer` the rows are told by the keys of `getMessageThreadRows`: a `date-` or `unread` row is
+no message. A message that is not mounted is scrolled to by its index and focused once it mounts, unless
+the focus or the reader went elsewhere since; the arrow keys reach it too. The Virtualizer keeps the last
+ten rows mounted (`keepTail()` of its handle), so a new message's author, text and `own` are known
+wherever the reader is. "Today" and "Yesterday" are read again after midnight and when the page is shown. `test/primitive/message-thread.test.ts`
+covers the state; `test/message-thread-layout.test.ts` needs layout and runs in a browser.
 
 ## Link Card
 
@@ -1413,6 +1453,27 @@ stays, that text follows the strings, and the tooltip moves to the next cut Text
 or leaves. A tab stop that has focus stays until the blur. The Popup is `aria-hidden` and nothing names it, because the Text already holds the whole
 string. Copying a middle cut gives the selected part of the original string.
 `test/primitive/truncated-text.test.ts` covers both modules.
+
+## Rolling Number
+
+`rolling-number` exports `rollingNumberPrimitive` (one public part, the Root, which renders the slots
+`value`, `display`, `number`, `text`, `digit`, `glyph` and `status`), `rollingNumberTags`,
+`rollingNumberDocs`, `rollingNumberTree`, `getRollingNumberText` (the text of `value`, always the newest)
+and `getRollingNumberDisplay` (the places to render in `display`: `before`, `number` inside the `number`
+slot, `after`). A renderer keys a place by its `key` within its list and a glyph by its `id`, and passes
+`place` to a `text` or a `digit` and `glyph` to a `glyph`. The roll follows from the Root's commit
+(`watchProps`), so a renderer calls nothing. A digit's old glyph goes when the animations of the digit
+and its glyphs (not of their pseudo-elements) have finished, before the next paint when there are none,
+and when what is left of them has stood still for half a second (paused). A renderer that patches after
+the frame that starts a roll shows both glyphs until it does: Angular's renders at once for that. The
+starts of every number share a frame and the lookups of their animations one batch. The first render, another locale or format, reduced
+motion, `animated={false}`, a hidden page and an element without a box swap the glyphs with no second
+one. `display` is `dir="ltr"` and each `text` is isolated, or a separator next to a digit's box would
+take another order; a `plain` text has the direction of the page. A digit is an inline block, not a
+grid: Chrome puts a line break into a copy after a grid. With `announce` the status region gets the last
+value of a burst after `announceDelay` and is emptied 7 seconds later.
+`test/primitive/rolling-number.test.ts` and, in a browser, `test/rolling-number-browser.test.ts`
+(`VITEST_ENV=all-browsers`) cover it.
 
 ## Calendar Heatmap
 
@@ -1792,6 +1853,30 @@ makes them props), and `mentionInputTags` are Autocomplete's without `value`. `v
 option: the runtime warns once in development when it switches between defined and `undefined`
 (`warnControlledSwitch`).
 `test/primitive/mention-input.test.ts` mounts the slots in jsdom.
+What the controller shares with Token Field is in `text-suggestions`: `SuggestionController` (the
+query, what opens and closes the popup, the keys, the highlight and the status) over a
+`SuggestionTextSource` (`element()`, `query()`, `editable()`), `createSuggestionStore`,
+`suggestionSharedOptions`, `getSuggestionKindAria`, `followSuggestionPopup` and `suggestionKeyGate`.
+
+## Token Field
+
+Experimental. `token-field` exports `tokenFieldPrimitive`: the Combobox runtime with
+`tokenFieldKind`, on an editing host whose children `TokenFieldController` owns. The `input` slot is
+the host: a renderer emits its content once with `getTokenFieldHTML(value, getTokenProps)` (every
+text escaped) and never patches it; the controller takes those nodes over when the Input binds. The
+`hiddenInput` slot is the form's control, a `<textarea>` so that line breaks reach the form. `status`
+(polite) and `tokenStatus` (assertive, the token at the caret) are the live regions a renderer
+renders after the Root's children. Without `items` or `filteredItems` the Input is a plain textbox.
+
+The browser types and deletes plain text, and the controller reads the nodes back on `input`. It
+cancels `beforeinput` and edits by itself when a token or a line break is involved, and for the
+history, the clipboard and a drop. During a composition it writes no node. A zero-width space stands
+where the caret needs text beside a token; it is never part of the value, and an arrow key passes it
+in the same press. A controlled value the app did not accept is put back after 20 ms.
+The popup anchors to a character through `ComboboxAria.createCaretAnchor`.
+`test/primitive/token-field.test.ts` mounts the slots in jsdom, and
+`test/token-field-browser.test.ts` uses real keys in Chromium, Firefox and WebKit
+(`VITEST_ENV=all-browsers`), with composition in Chromium.
 
 ## Transfer List
 
@@ -2415,7 +2500,7 @@ scrolled-in cell once it mounts (a `MutationObserver` on the table while one is 
 next commit, once the spacer has its new size, and so does a scroller that changes size, unless the
 reader is past the end, in what follows the list in an outer scroller. The handle also has what Log
 needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the end, in place of the
-1px rule), `subscribeKeys()`, `getRowElement()` and `getRowKey()`; `watchVirtualizers` tells
+1px rule), `getKeys()`, `subscribeKeys()`, `getRowElement()` and `getRowKey()`; `watchVirtualizers` tells
 which Virtualizers are mounted inside an element. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
 `LIST_PAGE_SIZE` items, only while a Virtualizer is registered. `ComboboxRootController` resets a
 registered Virtualizer's scroll on typing (`virtualizerRegistry`), and `checkTreeItem` skips the

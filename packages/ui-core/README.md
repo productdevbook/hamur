@@ -523,6 +523,23 @@ query (`getMentionInputQuery`, `isSameMentionInputQuery`, `shouldOpenMentionInpu
 the field's ARIA (`getMentionInputInputAria`), the key map (`getMentionInputKeyAction`) and
 `mentionInputStateAttributesMapping`. The defaults are in `spec/mention-input.ts`.
 
+## Token Field
+
+Experimental. `token-field.ts` holds Token Field, a text field whose value mixes text and tokens. It
+never reads the DOM. The value is a list of `TokenFieldSegment`s; a position counts a token as 1 and
+a text by its UTF-16 length. `normalizeTokenFieldValue`, `sliceTokenField`,
+`replaceTokenFieldRange`, `getTokenFieldRun`, `hasTokenFieldStructure`, `foldTokenFieldValue` and
+`isSameTokenFieldValue` edit and compare it; `mapTokenFieldSelection` moves a caret to a value the
+app replaced; `getTokenFieldDeletion` gives the range Backspace or Delete removes (a token whole, a
+grapheme, a word by `Intl.Segmenter`, a line). The history is immutable
+(`createTokenFieldHistory`, `recordTokenFieldHistory`, `closeTokenFieldHistory`,
+`moveTokenFieldHistory`, `getTokenFieldHistoryAction`). The clipboard is plain text beside
+`TOKEN_FIELD_CLIPBOARD_TYPE` (`serializeTokenField`; `parseTokenField` rebuilds only known fields).
+`getTokenFieldQuery` applies Mention Input's query rules to the run of text at the caret, and
+`getTokenFieldInsertion`, `tokenizeTokenFieldText`, `getTokenFieldFormValue`,
+`getTokenFieldMovedToken`, `getTokenFieldLabels`, `getTokenFieldInputAria` and
+`tokenFieldStateAttributesMapping` are the rest. `test/token-field.test.ts` covers them.
+
 ## Transfer List
 
 `transfer-list.ts` holds Transfer List, a component upstream does not have
@@ -1219,6 +1236,25 @@ content shrinks. With `reattach` an arrival at the target follows again; a targe
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.
 
+## Message Thread
+
+`message-thread.ts` holds the decisions of Message Thread, a component upstream does not have, made on
+Log: `MESSAGE_THREAD_DEFAULTS`, the texts (`DEFAULT_MESSAGE_THREAD_LABELS`: Log's, with `{author}`,
+`{text}`, `{branch}` and `{count}` as placeholders) and the rows of a list of messages.
+`getMessageThreadRows` puts a `date` row before the first message of each day of the `timeZone`, one
+`unread` row before `unreadId`, and says of each message whether it starts and ends a group: the same
+author, no more than `groupGap` after the message before, on the same day, with no unread row between.
+Row keys are `message-<id>`, `date-<YYYY-MM-DD>` and `unread`. `getMessageThreadDate` and
+`getMessageThreadTime` write a date with its `datetime` ("Today" and "Yesterday" when `now` is known and
+the app gives no `format`; `now: null` is the server and the first client render, in `en-US` and UTC
+unless `locale` and `timeZone` are given; a `format` is written in that zone, whatever it names itself).
+`isMessageThreadMessageKey` tells a message's row by its key, the app's own keys included. The rest: the arrow keys, Home and End
+(`getMessageThreadKeyTarget`, no wrap), the branches (`clampMessageThreadBranch`,
+`getMessageThreadBranchCount`, `isMessageThreadTailReplaced`: whether a change of the list is another
+branch's replies in place of the ones after a message) and the development warnings (a repeated
+`messageId`, a message with no name, an announced one with no Body, and Log's in the thread's words).
+`test/message-thread.test.ts` covers them.
+
 ## Link Card
 
 `link-card.ts` holds the decisions of Link Card, a surface that follows its link:
@@ -1250,6 +1286,20 @@ keeps the overlay and its clock, and while the overlay exits shows it at once; o
 is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingOverlayBlocked`, the
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
+
+## Rolling Number
+
+`rolling-number.ts` holds the decisions of Rolling Number, a component upstream does not have:
+`ROLLING_NUMBER_DEFAULTS`, the places of a value (`getRollingNumberView`: the parts of
+`formatToParts`, with the digit run apart from what is before and after it, an integer digit keyed by
+its distance from the decimal separator, a group separator by the digits after it, a fraction digit by
+its distance on the other side), the direction (`getRollingNumberDirection`) and the steps of a roll:
+`rollRollingNumber` puts the new glyph beside the old one in each digit that differs, two at most, and
+keeps the digits that are no longer there, and the separators among them, on their way out;
+`startRollingNumber` takes the starting style away a frame later; `finishRollingNumberDigit` drops a
+digit's old glyph once it has left. A text that holds bidi controls or right-to-left letters is
+`plain`: one text, with no digits and no movement, since its order is worked out over the whole string.
+`test/rolling-number.test.ts` covers them.
 
 ## Swipe Actions
 

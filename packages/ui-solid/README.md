@@ -360,6 +360,7 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - SegmentGroup (new, not in upstream; spec `docs/design/log/segment-group.md`, decision 62; on the primitives since BN-530): the Root is `createParts(segmentGroupPrimitive, segmentGroupTags, segmentGroupField)` and the Item `createParts(segmentGroupItemPrimitive, segmentGroupItemTags, radioParent)`; `segmentGroupPrimitive` and `segmentGroupItemPrimitive` are `RadioGroup`'s and `Radio`'s primitives extended in dom (`extend`), so the roving focus, the Field link and the hidden inputs are theirs. The Root's capability is RadioGroup's own (`radioGroupField`). Each Item provides the group's instance as the `RadioGroup` context around its own parts, so its `radioParent` links it as it links a RadioGroup, and a labelable context with no control id and no label id (descriptions pass through), so a Field's label names the group and not each Item. The Root passes `hasValueChangeHandler` (`onValueChange !== undefined`) for the controller's development warning. The Indicator is the slot's `usePart` followed by the prehydration script while hydrating, as Tabs.Indicator.
 - MediaPlayer (new, not in upstream; spec `docs/design/log/media-player.md`, decision 64; on the primitive since BN-537, `docs/design/log/as-built/537-solid.md`): the Root is `createParts(mediaPlayerPrimitive, mediaPlayerTags, mediaPlayerRoot, extra)`; `extra` gives the direction (`rtl`) and `mediaPlayerRoot` renders the `status` part as the Root's last child and runs `api.sync()` (the controlled settings; dom runs the development checks once, a microtask later, after the parts bound) from an effect of the snapshot and every option, from the Root's settling on. Every part is `usePart` on the Root's instance (`useMediaPlayerInstance`, which throws the old error outside a Root); the six buttons are one `useMediaPlayerButton` that passes the children's text (`withChildrenText`, an `aria-hidden` child is skipped) and the Time renders the `timeSpoken` and `timeDrawn` slots and ignores its children, as React's (decision 179). `Seek` and `Volume` are Slider's Root with `merge(omit(props, ...), own)` over `useMediaPlayerView` (the snapshot, labels, locale and `disabled` followed from the instance); `SeekThumb` and `VolumeThumb` wrap Slider's Thumb with the name and the value text; `SeekBuffered` gives its slot the Slider's orientation. `test/media-player-idioms.test.tsx` is the idiom audit.
 - MentionInput (new, not in upstream; spec `docs/design/log/mention-input.md`, decision 66; on the combobox primitive since #566; its own primitive since BN-513, `docs/design/log/as-built/513-solid.md`): `popupParts(mentionInputPrimitive, mentionInputTags, 'MentionInput', undefined, mentionInputRoot, fieldIdentity)`, the Combobox runtime with `mentionInputKind`. The Root's capability is Combobox's (`comboboxRoot(mentionInputKind)`) with the status region after its hidden input; the Root's `inputRef` goes to the Input through a context and is left out of the primitive's options. The Input is `usePart` for `input` as a `textarea`: its `id` is the author's, else the Root's, else a generated one, `disabled` joins the Field's and the Root's, the text is the primitive's `value` (a live text, written when it differs from the DOM) and `prop:defaultValue` (a form's reset), `spellcheck` is written as text, and `input` and `compositionend` put a text the app did not take back in a microtask. The other parts are Combobox's, whose state carries the Root's; the Positioner adds `align: 'start'` and `dir`. The runtime holds what the kind's `setup` asks of `afterEffects` (the checks and the lock) for the Root's commit (`holdEffects`, BN-596), which for a kind with its own input (`ComboboxKind.detached`) runs a microtask after the Root settled, once the Input is bound.
+- TokenField (new, not in upstream): `src/token-field/`, `tokenFieldPrimitive` with `comboboxRoot(tokenFieldKind, 'textarea')`. The Input sets the first value's content once; the controller writes it after that.
 - TransferList (new, not in upstream; spec `docs/design/log/transfer-list.md`, decision 65; on the primitives since BN-521, `docs/design/log/as-built/521-solid.md`): the Root is `createParts(transferListPrimitive, transferListTags, transferListRoot, extra)` and each List `createParts(transferListListPrimitive, transferListListTags, transferListListRoot)` with the Root's instance as `root`; the other parts are `usePart`. `transferListRoot` is the Field side (`TransferListFieldLink` written in the body and from a render effect, `api.sync()` in an effect of the value and every option the controller reads) and renders the children inside empty Field, Labelable and Fieldset contexts, then the hidden entries, the validation input and the `status` part as the element's last children; `extra` gives the direction, `hasValueChangeHandler` and `actionsRef` composed over `RefInput`. The side part provides its side and the ids of its List, Empty and Label from inside its own children, so on the server its List registers its selection before the Actions after it are rendered. A List's capability shares its Virtualizer registry with a `Virtualizer` among the children, calls a function child once per shown item (`For`) and renders the hidden input after the element (its style as text). An Item makes its key, takes the Virtualizer row's `elementProps` and provides its value to its ItemIndicator, which stays mounted through its exit. The Action's default name and the Filter's controlled-switch warning are dom's (BN-521 fix-up, `docs/design/log/as-built/521-522-fixup.md`). `test/transfer-list-idioms.test.tsx` is the idiom audit.
 - MaskedInput (new, not in upstream; spec `docs/design/log/masked-input.md`, decision 67; parts only since BN-506): Root is `createParts(maskedInputPrimitive, maskedInputTags, formattedControl, extra).Root`, where `extra` gives `hasValueChangeHandler`, and outside a Field it opens a labelable scope of its own (`createLabelable`). `formattedControl` is `formControl` for a primitive that renders its control and its form input itself: the hidden input (the `input` slot) is the Root's last child, the Field's control element is the instance's `controlElement`, and the Root hears the control's focus by `focusin` and `focusout`. Input is `usePart` over `control` with `useLabelableId({ id })`, the first text of the model as its uncontrolled value (`prop:defaultValue`, and the `value` property in its ref on a client-only render; the controller writes every later one) and the misplaced-prop warnings. Guide is `usePart` over `guide`; its default children are the typed and remaining spans from `maskedInputModel`.
 - CurrencyInput (new, not in upstream; spec `docs/design/log/currency-input.md`, decision 68; parts only since BN-506): wired as MaskedInput over `currencyInputPrimitive`. Symbol is `usePart` over `symbol` (the primitive renders it only with `currencyPlacement="outside"`), its default children the model's symbol.
@@ -386,6 +387,7 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - Drill-down Menu (new, not in upstream): `createParts` over dom's `drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level, Back, Title, List, Item, Link, Trigger: each Level its own instance, given the Root's) (`src/drill-down-menu/`).
 
 - Log (new, not in upstream): `createParts` over dom's `logPrimitive` (`src/log/`). The Viewport renders the prehydration script after itself with `renderBeforeHydration`, each Item has a key of its own, JumpToEnd without children renders `logJumpLabel`, and the Status takes no children, since the primitive writes them.
+- Message Thread (new, not in upstream): `createParts` over dom's `messageThreadPrimitive`, `messageThreadMessagePrimitive` and `messageThreadBranchesPrimitive` (`src/message-thread/`), a Message and a Branches each their own instance. The Viewport renders the prehydration script after itself with `renderBeforeHydration`.
 - Link Card (new, not in upstream; spec: the primitive of `@hamur/ui-dom/link-card`): `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`). The deferral of a slot's held events knows `auxclick`, and runs a held press in the Root's own delegated handler (`replaces`), before the ancestors'.
 - List Detail (new, not in upstream; spec: the primitive of `@hamur/ui-dom/list-detail`): `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty) (`src/list-detail/`), with no renderer option.
 - Phone Input (new, not in upstream; spec: the decision of the phone input research note): `anchoredPopupParts` over dom's `phoneInputPrimitive`, with the Root's group element and the Field side (`insideControl('valueInput')`) rendered inside the popup root (`src/phone-input/`). The picker's parts are the Combobox's.
@@ -597,6 +599,48 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Rolling Number
+
+`import { RollingNumber } from '@hamur/ui-solid/rolling-number'`: one part, a `<span>`; `render` gives
+another element. It takes no children.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `animated={false}` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
 }
 ```
 

@@ -90,6 +90,7 @@
   <url><loc>https://hamur.dev/docs/mention-input</loc></url>
   <url><loc>https://hamur.dev/docs/menu</loc></url>
   <url><loc>https://hamur.dev/docs/menubar</loc></url>
+  <url><loc>https://hamur.dev/docs/message-thread</loc></url>
   <url><loc>https://hamur.dev/docs/meter</loc></url>
   <url><loc>https://hamur.dev/docs/meter-group</loc></url>
   <url><loc>https://hamur.dev/docs/month-calendar</loc></url>
@@ -118,6 +119,7 @@
   <url><loc>https://hamur.dev/docs/range-calendar</loc></url>
   <url><loc>https://hamur.dev/docs/rating</loc></url>
   <url><loc>https://hamur.dev/docs/rating-display</loc></url>
+  <url><loc>https://hamur.dev/docs/rolling-number</loc></url>
   <url><loc>https://hamur.dev/docs/scheduler</loc></url>
   <url><loc>https://hamur.dev/docs/scroll-area</loc></url>
   <url><loc>https://hamur.dev/docs/search-field</loc></url>
@@ -149,6 +151,7 @@
   <url><loc>https://hamur.dev/docs/toast</loc></url>
   <url><loc>https://hamur.dev/docs/toggle</loc></url>
   <url><loc>https://hamur.dev/docs/toggle-group</loc></url>
+  <url><loc>https://hamur.dev/docs/token-field</loc></url>
   <url><loc>https://hamur.dev/docs/toolbar</loc></url>
   <url><loc>https://hamur.dev/docs/tooltip</loc></url>
   <url><loc>https://hamur.dev/docs/tour</loc></url>

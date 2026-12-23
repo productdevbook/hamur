@@ -31,7 +31,7 @@
  *     [--browser chromium|webkit|all]
  */
 import { withTypescript6 } from './lib/sources'
-import { chromium, type Page } from '@playwright/test'
+import { chromium, type Locator, type Page } from '@playwright/test'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -500,6 +500,9 @@ const components = [
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
+  'RollingNumber',
+  'RollingNumberFormat',
+  'RollingNumberLive',
   'CameraCapture',
   'CameraCaptureAvatar',
   'CameraCaptureDocument',
@@ -523,6 +526,9 @@ const components = [
   'LogChat',
   'LogSearch',
   'LogGroups',
+  'MessageThread',
+  'MessageThreadBranches',
+  'MessageThreadHistory',
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
@@ -612,6 +618,9 @@ const components = [
   'AutocompleteVirtualized',
   'MentionInput',
   'MentionInputTriggers',
+  'TokenField',
+  'TokenFieldForm',
+  'TokenFieldTokenize',
 ]
 /** Waits until the nth range input in the example reports `aria-valuenow` = `want`. */
 async function rangeValue(page: Page, nth: number, want: string) {
@@ -3859,6 +3868,18 @@ const mentionClosed = (page: Page, step: string) =>
     0,
     () => `${step}: the suggestions are still open`,
   )
+/** Waits until a Token Field holds `text` with just `tokens` in it; its zero-width guards are left out. */
+const tokenFieldIs = (field: Scope, text: string, tokens: string[], step: string) =>
+  until(
+    field.page(),
+    async () => [
+      ((await field.textContent()) ?? '').replaceAll('\u200b', ''),
+      ...(await field.locator('[data-token]').allTextContents()),
+    ],
+    [text, ...tokens],
+    (got) =>
+      `${step}: the field and its tokens are ${JSON.stringify(got)}, expected ${JSON.stringify([text, ...tokens])}`,
+  )
 interface InfiniteNode {
   textContent: string | null
   scrollTop: number
@@ -4114,6 +4135,22 @@ const loadingOverlayOf = (page: Page) => {
     note: page.locator('.host .loading-overlay-note').last(),
   }
 }
+const rollingNumberIs = (page: Page, root: Locator, text: string) =>
+  until(
+    page,
+    () =>
+      root.evaluate((el) =>
+        el.hasAttribute('data-changing')
+          ? 'moving'
+          : [
+              el.querySelector('[data-slot=rolling-number-value]')?.textContent,
+              el.querySelector('[data-slot=rolling-number-display]')?.textContent?.replace(/\s/g, ''),
+            ].join('|'),
+      ),
+    `${text}|${text}`,
+    (got) => `the rolling number reads ${got}`,
+  )
+
 const cameraOf = (page: Page) => {
   const root = page.locator('.camera-capture')
   const button = (name: string) => root.getByRole('button', { name, exact: true })
@@ -18162,6 +18199,38 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(rows.nth(1), 'data-hidden', null, 'a scroll up')
     return 'in a view taller than the media query the header hides and returns'
   },
+  async RollingNumber(page) {
+    const total = page.locator('.host .rolling-number-large')
+    await rollingNumberIs(page, total, '$50.00')
+    await page.locator('.host').getByRole('button', { name: 'Add a seat' }).click()
+    await rollingNumberIs(page, total, '$62.50')
+    await until(
+      page,
+      () => total.locator('[role=status]').textContent(),
+      '$62.50',
+      (got) => `the status says ${got}`,
+    )
+    return 'a seat more rolls the total, which is then announced'
+  },
+  async RollingNumberFormat(page) {
+    const numbers = page.locator('.host .rolling-number')
+    await rollingNumberIs(page, numbers.first(), '12.8K')
+    await page.locator('.host').getByRole('button', { name: 'Next week' }).click()
+    await rollingNumberIs(page, numbers.first(), '13.2K')
+    await rollingNumberIs(page, numbers.nth(3), '13,00,002')
+    return 'compact and Indian grouping roll to the next values'
+  },
+  async RollingNumberLive(page) {
+    const quote = page.locator('.host .rolling-number')
+    const host = page.locator('.host')
+    await rollingNumberIs(page, quote, '$184.20')
+    await host.getByRole('button', { name: 'Start updates' }).click()
+    await rollingNumberIs(page, quote, '$184.95')
+    await host.getByRole('button', { name: 'Pause updates' }).click()
+    await page.waitForTimeout(2000)
+    await rollingNumberIs(page, quote, '$184.95')
+    return 'updates start, move the digits and stop when paused'
+  },
   async LoadingOverlay(page) {
     const { root, content, overlay, status, note } = loadingOverlayOf(page)
     const name = root.locator('input[name=name]')
@@ -19219,6 +19288,99 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return 'released by a scroll to the top, a line added to the closed last group is counted as "1 new"'
   },
+  async MessageThread(page) {
+    const log = page.locator('.host [role=log][aria-label="Release team"]')
+    const messages = log.locator('[role=article], article')
+    const marker = log.locator('.thread-new')
+    const input = page.locator('.host .thread-input')
+    const status = page.locator('.host [aria-live=polite]')
+    await log.waitFor({ timeout: 5000 })
+    await countIs(messages, 8, 'on mount')
+    await countIs(log.locator('.thread-day'), 2, 'the days')
+    await textIs(marker, 'New messages', 'on mount')
+    const [box, unread] = await Promise.all([log.boundingBox(), marker.boundingBox()])
+    if (!box || !unread || unread.y < box.y || unread.y + unread.height > box.y + box.height)
+      throw new Error(
+        `the unread marker is not in view on mount: ${JSON.stringify({ box, unread, scroll: await virtualizerScroll(log) })}`,
+      )
+    await messages.nth(3).focus()
+    await page.keyboard.press('ArrowDown')
+    await focusIs(messages.nth(4), true, 'ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await focusIs(messages.nth(3), true, 'ArrowUp')
+    await input.fill('Is it in?')
+    await input.press('Enter')
+    await countIs(messages, 10, 'after sending')
+    await attributeIs(messages.nth(9), 'aria-busy', 'true', 'while the reply streams')
+    await attributeIs(messages.nth(9), 'aria-busy', null, 'when the reply is done')
+    await until(
+      page,
+      async () => (await status.textContent())?.includes('Grace: Added it under Uploads.'),
+      true,
+      () => 'the finished reply was not announced',
+    )
+    if ((await status.textContent())!.includes('Is it in?'))
+      throw new Error('the own message was announced')
+    await until(
+      page,
+      async () => (await virtualizerScroll(log)).bottom <= 1,
+      true,
+      () => 'the thread does not follow its end after sending',
+    )
+    return 'eight messages on two days, opened with "New messages" in view; the arrows move between messages; Enter sends one, which is followed, and the reply streams as a busy message, announced with its author when done without the own message'
+  },
+  async MessageThreadBranches(page) {
+    const host = page.locator('.host')
+    const answer = host.locator('.thread-message').nth(1)
+    const body = answer.locator('.thread-body')
+    const count = answer.locator('.thread-branches').getByText(/^\d+ \/ \d+$/)
+    const previous = answer.getByRole('button', { name: 'Previous response' })
+    const next = answer.getByRole('button', { name: 'Next response' })
+    await textIs(count, '2 / 2', 'on mount')
+    await attributeIs(next, 'aria-disabled', 'true', 'at the last response')
+    await previous.click()
+    await textIs(count, '1 / 2', 'Previous')
+    if (!(await body.textContent())?.includes('Ship it behind a flag'))
+      throw new Error('Previous does not show the first response')
+    await attributeIs(previous, 'aria-disabled', 'true', 'at the first response')
+    await focusIs(previous, true, 'at the first response')
+    await answer.getByRole('button', { name: 'Regenerate' }).click()
+    await textIs(count, '3 / 3', 'Regenerate')
+    await attributeIs(answer, 'aria-busy', 'true', 'while the response streams')
+    await attributeIs(answer, 'aria-busy', null, 'when the response is done')
+    if (!(await body.textContent())?.includes('the old one is removed.'))
+      throw new Error('the new response is not whole')
+    return 'the second of two responses; Previous shows the first and keeps focus where it ends, Regenerate adds a third that streams as a busy message'
+  },
+  async MessageThreadHistory(page) {
+    const log = page.locator('.host [role=log][aria-label="Project history"]')
+    const messages = log.locator('.thread-message')
+    const pinned = messages.filter({ hasText: 'Release notes are due on Friday.' })
+    await log.waitFor({ timeout: 5000 })
+    await countIs(messages, 20, 'on mount')
+    await until(
+      page,
+      async () => (await virtualizerScroll(log)).bottom <= 1,
+      true,
+      () => 'the thread does not open at its end',
+    )
+    await page.locator('.host .button', { hasText: 'Show the pinned message' }).click()
+    await focusIs(pinned, true, 'Show the pinned message')
+    const toStart = () =>
+      log.evaluate((el) => {
+        ;(el as unknown as { scrollTop: number }).scrollTop = 0
+      })
+    for (const loaded of [40, 60]) {
+      await toStart()
+      await readoutShows(page, `${loaded} of 60 messages loaded`, 'at the start')
+      await countIs(messages, loaded, 'at the start')
+      const { top } = await virtualizerScroll(log)
+      if (top <= 0) throw new Error('older messages moved the ones on screen')
+    }
+    await focusIs(pinned, true, 'after the older messages')
+    await log.getByText('This is the start of the conversation.').waitFor({ timeout: 3000 })
+    return 'opens at its end; the pinned message is scrolled to and focused; reaching the start loads 20 older ones twice above the ones on screen, with focus kept, and then says that it is the start'
+  },
   async VirtualizerChat(page) {
     const log = page.locator('.host [role=log][aria-label="Messages"]')
     await log.waitFor({ timeout: 5000 })
@@ -20044,6 +20206,72 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await inputValueIs(field, '#design @Ben ', 'Enter on Ben')
     await mentionClosed(page, 'Enter on Ben')
     return '"#de" lists the channel #design and Enter puts it in; "@" lists the six people, "@be" Ben, and Enter puts in @Ben; the list is named Channels or People and data-trigger follows'
+  },
+  async TokenField(page) {
+    const field = page.locator('.host .token-field')
+    await field.waitFor({ timeout: 3000 })
+    await attributeIs(field, 'role', 'textbox', 'on mount')
+    await attributeIs(field, 'aria-haspopup', 'listbox', 'on mount')
+    await field.click()
+    await field.pressSequentially('Ask @al', { delay: 30 })
+    await mentionOptionsAre(page, ['Alice Johnson'], '"Ask @al"')
+    const named = (name: string) => (isHtml() ? 'Suggestions' : name)
+    const list = page.locator('[role=listbox]')
+    await attributeIs(list, 'aria-label', named('Teammates'), '"Ask @al"')
+    const alice = page.locator('[role=option]', { hasText: 'Alice Johnson' })
+    await attributeIs(field, 'aria-activedescendant', await alice.getAttribute('id'), '"Ask @al"')
+    await page.keyboard.press('Enter')
+    await tokenFieldIs(field, 'Ask @alice ', ['@alice'], 'Enter')
+    await mentionClosed(page, 'Enter')
+    await page.keyboard.press('Backspace')
+    await tokenFieldIs(field, 'Ask @alice', ['@alice'], 'Backspace')
+    await page.keyboard.press('Backspace')
+    await tokenFieldIs(field, 'Ask ', [], 'Backspace beside the token')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await tokenFieldIs(field, '', [], 'Backspace on everything')
+    await field.pressSequentially('/su', { delay: 30 })
+    await mentionOptionsAre(page, ['Summarize'], '"/su"')
+    await attributeIs(list, 'aria-label', named('Commands'), '"/su"')
+    await page.locator('[role=option]', { hasText: 'Summarize' }).click()
+    await tokenFieldIs(field, '/summarize ', ['/summarize'], 'a press on Summarize')
+    await mentionClosed(page, 'a press on Summarize')
+    return '"@al" lists Alice Johnson and Enter puts in the token @alice, Backspace beside it takes it out whole, "/su" lists the command Summarize and a press puts it in'
+  },
+  async TokenFieldForm(page) {
+    const field = page.locator('.host .token-field')
+    const output = page.locator('.host .token-field-output')
+    await field.waitFor({ timeout: 3000 })
+    await page.locator('.host button[type=submit]').click()
+    await page
+      .locator('.host .error', { hasText: 'Pick at least one person.' })
+      .waitFor({ timeout: 3000 })
+    await field.click()
+    await field.pressSequentially('@be', { delay: 30 })
+    await mentionOptionsAre(page, ['Ben Okafor'], '"@be"')
+    await page.keyboard.press('Enter')
+    await tokenFieldIs(field, '@ben ', ['@ben'], 'Enter')
+    await page.locator('.host button[type=submit]').click()
+    await output.filter({ hasText: /\bben\b/ }).waitFor({ timeout: 3000 })
+    await page.locator('.host button[type=reset]').click()
+    await tokenFieldIs(field, '', [], 'Reset')
+    return 'an empty submit shows the error, "@be" and Enter put in @ben, Send submits its handle and Reset empties the field'
+  },
+  async TokenFieldTokenize(page) {
+    const field = page.locator('.host .token-field')
+    const tags = (text: string) =>
+      page.locator('.host .muted', { hasText: `Tags: ${text}` }).waitFor({ timeout: 3000 })
+    await field.waitFor({ timeout: 3000 })
+    await tags('none')
+    await field.click()
+    await field.pressSequentially('Fix #bug', { delay: 30 })
+    await tokenFieldIs(field, 'Fix #bug', [], '"Fix #bug"')
+    await page.keyboard.press('Space')
+    await tokenFieldIs(field, 'Fix #bug ', ['#bug'], 'Space')
+    await tags('#bug')
+    await page.keyboard.press('ControlOrMeta+Z')
+    await tags('none')
+    return 'a space after #bug makes it a token and lists the tag, undo gives the plain text back'
   },
   async OTPField(page) {
     const slots = page.locator('.host input.otp-input')

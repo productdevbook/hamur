@@ -124,6 +124,11 @@ in `src/announcement-banner/AnnouncementBanner.test.tsx`; the transitions and St
 and Status, one with a Collapsible near the end, and one windowed by a Virtualizer) and its cases in
 `src/log/Log.test.tsx`; jsdom releases it through `following`, and everything that reads a scroll
 position runs in a browser, where `wheelOver` (`browser-commands.mts`) turns the real wheel.
+`message-thread` has its fixtures in `src/message-thread/fixtures.tsx` (a named thread built from the
+rows of its messages, a turn whose replies change with its branch, one paged by InfiniteScroll without
+its Feed and one windowed by a Virtualizer) and its cases in `src/message-thread/MessageThread.test.tsx`;
+following and the scroll pauses are `log`'s, and everything that reads a scroll position runs in a
+browser.
 `link-card` has its fixture in `src/link-card/fixtures.tsx` (a Card of a Root, a Link in a heading and a paragraph
 of surface text, and helpers that dispatch and record clicks, spy on `window.open` and select text) and its cases
 in `src/link-card/LinkCard.test.tsx`; the cases with a real pointer and keyboard run in a browser only.
@@ -151,6 +156,10 @@ Clear) and its cases in `src/duration-field/DurationField.test.tsx`; the segment
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,
 click and read the hidden input) and its cases in `src/phone-input/PhoneInput.test.tsx`.
+`rolling-number` has its fixture in `src/rolling-number/fixtures.tsx` (a Root in a wrapper, readers of its
+slots and glyphs, a log of an element's texts and an animation the test ends) and its cases in
+`src/rolling-number/RollingNumber.test.tsx`; the transition, baseline, order, box and copy cases run in the
+browsers only.
 `treegrid` has its fixture in `src/treegrid/fixtures.tsx` (a file tree with a parent whose children
 are not loaded, a Name column whose RowHeader holds the RowToggle and an optional RowCheckbox, a
 Size column, an optional Actions column with two buttons, and a virtualized grid of a hundred files

@@ -24,13 +24,13 @@ and `overflow-list`, and the layout family `splitter`, `floating-panel`, `carous
 `tour` and `media-player`; and of wave 5 (BN-705), the inputs `password-input`, `search-field`,
 `masked-input`, `currency-input`, `phone-input`, `textarea-autosize`, `editable`, `rating`,
 `rating-display`, `angle-slider`, `color-swatch`, `color-swatch-picker`, `color-picker`,
-`tag-group`, `tags-input`, `mention-input`, `signature-pad`, `file-upload` and `image-cropper`;
+`tag-group`, `tags-input`, `mention-input`, `token-field`, `signature-pad`, `file-upload` and `image-cropper`;
 and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-field`,
 `month-field` and `year-field` and
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; `rolling-number`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -553,6 +553,11 @@ what the input would.
   as `value`, and `items`, `itemToStringValue` and `itemToInsertText` are properties of the root;
   `valuechange` and `querychange` report the text and the query. Form-associated: the form gets the
   text under the root's `name`.
+- **TokenField.** `<hamur-token-field-input>` is the editing host itself: leave it empty. The
+  popup parts are an Autocomplete's. `value`, `defaultValue`, `items`, `itemToToken`,
+  `tokenize`, `getTokenProps` and `onSubmit` are properties of the root; `valuechange` and
+  `querychange` report the content and the query. Form-associated: the form gets the text under the
+  root's `name`.
 - **SignaturePad.** The Strokes wrap your `<svg>`, which gets one `<path>` per stroke; Clear, Undo
   and Redo wrap your `<button>` (an `aria-label` you write on one replaces its label text).
   `valuechange` reports the strokes. Form-associated: the form gets them under the root's `name`,
@@ -776,6 +781,13 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
+- **Message Thread.** `<hamur-message-thread>` with `-viewport`, `-content`, `-date-separator`,
+  `-unread-marker`, `-jump-to-end` and `-status`; one `<hamur-message-thread-message>` per message
+  with `<hamur-message-thread-author>`, `-time` and `-body`; and
+  `<hamur-message-thread-branches>` with `<hamur-message-thread-branch-previous>`,
+  `<hamur-message-thread-branch-count>` and `<hamur-message-thread-branch-next>`, where previous and next wrap your `<button>`. `date` and `format` are properties. The
+  elements have no prehydration script.
+
 - **List Detail.** `<hamur-list-detail>` with `-list`, `-item`, `-detail`, `-title`, `-back` and `-empty`.
   An Item and a Back wrap your `<button>`, or your `<a href>` with `native-button="false"`; an Item's
   `value` is an attribute. A `value` attribute on the Root is the starting value and the property
@@ -1194,6 +1206,49 @@ The component writes no layout style, so the app positions the two:
 }
 [data-slot='loading-overlay-overlay'][hidden] {
   display: none;
+}
+```
+
+## Rolling Number
+
+`import '@hamur/ui-web/rolling-number'` defines `<hamur-rolling-number value="1234">`, which renders
+its parts as native elements. `value`, `locale`, `trend`, `animated`, `announce` and
+`announce-delay` are attributes; `format` is a property.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `animated="false"` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announce-delay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
 }
 ```
 

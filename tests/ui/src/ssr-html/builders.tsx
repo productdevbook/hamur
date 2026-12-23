@@ -34,6 +34,7 @@ import { Menu } from '@base-ui/react/menu'
 import { MonthField } from '@base-ui/react/month-field'
 import { Menubar } from '@base-ui/react/menubar'
 import { MentionInput } from '@base-ui/react/mention-input'
+import { TokenField } from '@base-ui/react/token-field'
 import { NavigationMenu } from '@base-ui/react/navigation-menu'
 import { Meter } from '@base-ui/react/meter'
 import { MeterGroup } from '@base-ui/react/meter-group'
@@ -73,6 +74,7 @@ import { BottomNavigation } from '@base-ui/react/bottom-navigation'
 import { SwipeActions } from '@base-ui/react/swipe-actions'
 import { SectionNav } from '@base-ui/react/section-nav'
 import { LoadingOverlay } from '@base-ui/react/loading-overlay'
+import { RollingNumber } from '@base-ui/react/rolling-number'
 import { ZoomableView } from '@base-ui/react/zoomable-view'
 import { Sticky } from '@base-ui/react/sticky'
 import { TableOfContents } from '@base-ui/react/table-of-contents'
@@ -83,6 +85,7 @@ import { PhoneInput } from '@base-ui/react/phone-input'
 import { CameraCapture } from '@base-ui/react/camera-capture'
 import { ListDetail } from '@base-ui/react/list-detail'
 import { Log } from '@base-ui/react/log'
+import { MessageThread } from '@base-ui/react/message-thread'
 import { LinkCard } from '@base-ui/react/link-card'
 import { AnimatedImage } from '@base-ui/react/animated-image'
 import { TruncatedText } from '@base-ui/react/truncated-text'
@@ -381,6 +384,7 @@ const components: Record<string, unknown> = {
   MonthField,
   Menubar,
   MentionInput,
+  TokenField,
   NavigationMenu,
   Meter,
   MeterGroup,
@@ -483,9 +487,11 @@ const components: Record<string, unknown> = {
   DrillDownMenu,
   SectionNav,
   Log,
+  MessageThread,
   LinkCard,
   AnimatedImage,
   LoadingOverlay,
+  RollingNumber,
   CameraCapture,
   SwipeActions,
   ZoomableView,

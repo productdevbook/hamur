@@ -685,6 +685,12 @@ controller and binds it to the runtime. The Positioner is hand-written: the Comb
 `align="start"` and the text direction. The Separator is the Listbox's, wrapped so its `class`, `style`
 and `render` get the Root state under its own; `Collection` is Combobox's as it is.
 
+`token-field` is not in upstream. The parts are generated over dom's `tokenFieldPrimitive`
+(`bun scripts/ui/gen-parts.ts token-field --framework svelte`; `src/token-field/parts/`).
+`TokenFieldAfter.svelte` renders the hidden `<textarea>` and the two status regions after the Root's
+children; `TokenFieldInput.svelte` renders the first value's content once and leaves it to the
+controller.
+
 `masked-input` is not in upstream; the spec is `docs/design/log/masked-input.md` (decision 67) and the neutral suite `tests/ui/src/masked-input/`. Parts only, generated from `maskedInputPrimitive` (`src/masked-input/parts/`; hooks in `maskedInputParts.svelte.ts`). The Root renders the hidden input as its last child (`MaskedInputRootContent.svelte`) and reports focus from `focusin`/`focusout`; the Guide's `children` snippet gets the part's state through `usePartState` (BN-506, `docs/design/log/as-built/506-svelte.md`).
 
 `currency-input` is not in upstream; the spec is `docs/design/log/currency-input.md` (decision 68) and the neutral suite `tests/ui/src/currency-input/`. Parts only, generated from `currencyInputPrimitive`, built as MaskedInput is (`currencyInputParts.svelte.ts`; BN-506).
@@ -1442,6 +1448,62 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Rolling Number
+
+`import { RollingNumber } from '@hamur/ui-svelte/rolling-number'`: one part, a `<span>`. Its Root is
+generated over dom's `rollingNumberPrimitive` (`bun scripts/ui/gen-parts.ts rolling-number --framework svelte`)
+and renders the places itself.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `animated={false}` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+}
+```
+
+## Message Thread
+
+`import { MessageThread } from '@hamur/ui-svelte/message-thread'`: a conversation over Log. `Root`,
+`Viewport` (name it with `aria-label`), `Content` and `Status` hold it; each message is a `Message`
+with an `Author`, a `Time` and a `Body`; `DateSeparator` and `UnreadMarker` sit between messages;
+`Branches` with `BranchPrevious`, `BranchCount` and `BranchNext` step through a message's
+alternative replies; `JumpToEnd` returns to the end.
+
+`getMessageThreadRows(messages, { getId, getAuthor, getDate, timeZone, unreadId, groupGap })` gives
+the rows to render, with their keys. Pass `locale` and `timeZone` to the Root with server rendering.
+The Root's `actionsRef` gives `scrollToEnd()`, `scrollToMessage(id, { focus })` and
+`scrollToUnread()`. Only a Body is announced; `data-log-ignore` leaves an element out.
 
 ## Camera Capture
 

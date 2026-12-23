@@ -9942,6 +9942,198 @@ export function loadingOverlayCover() {
   ])
 }
 
+// ── Token Field: one box of text with two tokens inside it, the caret after the second one and the
+// list that opens at it ────────────────────────────────────────────────────────────────────────
+export function tokenFieldDrawing() {
+  return frame({
+    name: 'Token Field',
+    total: 6,
+    scale: 2,
+    parts: [
+      ['Input', 'div · plaintext editing'],
+      ['token', 'span · data-token'],
+      ['Positioner', 'at the caret'],
+      ['Popup', 'div'],
+      ['List', 'role listbox'],
+      ['Item', 'role option'],
+    ],
+    body: [
+      rect(40, 56, 380, 72, 4, 'part'),
+      bar(54, 80, 44, 5, 'bar'),
+      rect(106, 70, 70, 20, 3, 'part tintp'),
+      bar(116, 80, 50, 5, 'bar'),
+      bar(184, 80, 60, 5, 'bar'),
+      rect(252, 70, 90, 20, 3, 'part tintp'),
+      bar(262, 80, 70, 5, 'bar'),
+      line(348, 70, 348, 90, 'thin'),
+      bar(54, 108, 120, 5, 'bar'),
+      rect(264, 144, 150, 96, 4, 'part'),
+      rect(270, 150, 138, 84, 3, 'thin dashed'),
+      rect(276, 156, 126, 22, 2, 'part tintp'),
+      bar(284, 167, 70, 5, 'bar'),
+      bar(284, 193, 58, 5, 'bar'),
+      bar(284, 217, 80, 5, 'bar'),
+      line(348, 92, 348, 144, 'thin dashed'),
+      text(40, 46, '[data-empty] · [data-trigger]', 'dim start', 6.5),
+      dimH(40, 420, 270, 248, '380'),
+    ],
+    bals: [
+      [1, 400, 62],
+      [2, 328, 74],
+      [3, 414, 144],
+      [4, 414, 190],
+      [5, 408, 212],
+      [6, 402, 167],
+    ],
+  })
+}
+export function tokenFieldCover() {
+  return cover('Token Field', [
+    rect(50, 28, 180, 44, 3, 'part'),
+    bar(60, 50, 24, 4, 'bar'),
+    rect(90, 42, 44, 16, 3, 'part tintp'),
+    bar(98, 50, 28, 4, 'bar'),
+    bar(140, 50, 26, 4, 'bar'),
+    rect(172, 42, 38, 16, 3, 'part tintp'),
+    bar(179, 50, 24, 4, 'bar'),
+    line(215, 41, 215, 59, 'thin'),
+  ])
+}
+
+// ════ Rolling Number ═════════════════════════════════════════════════════════════════════════
+// Root one line: a currency sign, then digit boxes of the run; the last box is rolling, its old
+// glyph leaving upwards and the new one entering from below
+export function rollingNumberDrawing() {
+  const x0 = 100,
+    w = 46,
+    gap = 6,
+    top = 120,
+    h = 76,
+    x = (k) => x0 + k * (w + gap),
+    mid = top + h / 2,
+    glyph = (cx, cy, t, cls = 'glyph') =>
+      `<text class="${cls}" x="${f(cx)}" y="${f(cy + 11)}" style="font-size:32px">${t}</text>`
+  return frame({
+    name: 'Rolling Number',
+    total: 7,
+    scale: 1,
+    parts: [
+      ['Root', 'span · data-changing'],
+      ['Value', 'the text · hidden'],
+      ['Display', 'aria-hidden · ltr'],
+      ['Number', 'bdi · digit run'],
+      ['Digit', 'clips its glyphs'],
+      ['Glyph', 'data-ending-style'],
+      ['Status', 'only with announce'],
+    ],
+    body: [
+      rect(x0 - 12, 56, x(5) - x0 + 18, 28, 4, 'thin dashed'),
+      text(x0, 74, '$1,285', 'dim start'),
+      rect(x0 - 12, top - 14, x(5) - x0 + 18, h + 28, 6, 'part'),
+      rect(x(1) - 3, top - 6, x(5) - x(1), h + 12, 4, 'thin dashed'),
+      glyph(x(0) + w / 2, mid, '$'),
+      ...[1, 2, 3].map((k) => rect(x(k), top, w, h, 4, 'ink')),
+      ...['1', '2', '8'].map((t, k) => glyph(x(k + 1) + w / 2, mid, t)),
+      rect(x(4), top, w, h, 4, 'part tintp'),
+      glyph(x(4) + w / 2, top + 20, '4'),
+      glyph(x(4) + w / 2, top + h - 20, '5'),
+      rect(x0 - 12, 232, x(5) - x0 + 18, 28, 4, 'thin dashed'),
+      text(x0, 250, 'role="status"', 'dim start'),
+    ],
+    bals: [
+      [1, x(5) + 6, top - 8, 46],
+      [2, x(5) + 6, 70],
+      [3, x(5) + 6, top + 8, 106],
+      [4, x(5) - 3, top + h + 6, 196],
+      [5, x(4) + w, mid - 10, 136],
+      [6, x(4) + w / 2 + 9, top + h - 20, 166],
+      [7, x(5) + 6, 246],
+    ],
+  })
+}
+export function rollingNumberCover() {
+  const box = (k) => 68 + k * 38
+  return cover('Rolling Number', [
+    ...[0, 1, 2].map((k) => rect(box(k), 22, 32, 56, 4, 'part')),
+    rect(box(3), 22, 32, 56, 4, 'part tintp'),
+    ...['1', '2', '8'].map(
+      (t, k) =>
+        `<text class="glyph" x="${box(k) + 16}" y="59" style="font-size:26px">${t}</text>`,
+    ),
+    `<text class="glyph" x="${box(3) + 16}" y="42" style="font-size:22px">4</text>`,
+    `<text class="glyph" x="${box(3) + 16}" y="74" style="font-size:22px">5</text>`,
+  ])
+}
+
+// ════ Message Thread ═════════════════════════════════════════════════════════════════════════
+// The Viewport of a conversation: a day heading, a message with its author, time and body, the
+// UnreadMarker, a reply with its Branches, and JumpToEnd and the Status after it
+export function messageThreadDrawing() {
+  const x0 = 70,
+    w = 270,
+    x1 = x0 + w
+  return frame({
+    name: 'Message Thread',
+    total: 8,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-following'],
+      ['Viewport', 'role log · scroller'],
+      ['DateSeparator', 'h3'],
+      ['Message', 'article · tab stop'],
+      ['UnreadMarker', 'opens here'],
+      ['Branches', 'role group'],
+      ['JumpToEnd', 'button · data-count'],
+      ['Status', 'polite, hidden'],
+    ],
+    body: [
+      rect(x0 - 10, 30, w + 20, 262, 8, 'thin dashed'),
+      rect(x0, 46, w, 206, 8, 'part'),
+      bar(x0 + 105, 60, 60, 4),
+      rect(x0 + 8, 72, 190, 48, 5, 'part'),
+      bar(x0 + 18, 84, 40, 4, 'bar dk'),
+      bar(x0 + 66, 84, 26, 3),
+      bar(x0 + 18, 104, 150, 5),
+      rect(x0 + 8, 134, w - 16, 1, 0, 'thin'),
+      bar(x0 + 105, 143, 60, 3),
+      rect(x0 + 8, 154, 220, 76, 5, 'part'),
+      bar(x0 + 18, 166, 40, 4, 'bar dk'),
+      bar(x0 + 18, 186, 180, 5),
+      rect(x0 + 18, 200, 80, 20, 4, 'thin'),
+      text(x0 + 40, 213, '‹ 2 / 3 ›', 'dim start', 7),
+      rect(x0 + 80, 236, 110, 26, 13, 'part tintp'),
+      bar(x0 + 105, 249, 60, 5, 'bar dk'),
+      rect(x0, 268, w, 18, 4, 'thin dashed'),
+      text(x0 - 10, 22, 'data-unread', 'dim start', 6.5),
+      text(x0, 304, 'aria-live="off" · tabindex 0', 'dim start', 6.5),
+    ],
+    bals: [
+      [1, x1 + 10, 34, 40],
+      [2, x1, 50, 68],
+      [3, x0 + 170, 60, 96],
+      [4, x0 + 198, 90, 124],
+      [5, x1 - 8, 134, 152],
+      [6, x0 + 98, 210, 180],
+      [7, x0 + 190, 249, 208],
+      [8, x1, 277, 236],
+    ],
+  })
+}
+export function messageThreadCover() {
+  const x0 = 70,
+    w = 140
+  return cover('Message Thread', [
+    rect(x0, 8, w, 84, 6, 'part'),
+    bar(x0 + 50, 18, 40, 3),
+    rect(x0 + 8, 26, 90, 18, 4, 'part'),
+    bar(x0 + 16, 35, 66, 4),
+    rect(x0 + 8, 50, w - 16, 1, 0, 'thin'),
+    rect(x0 + 42, 58, 90, 18, 4, 'part tintp'),
+    bar(x0 + 50, 67, 60, 4, 'bar dk'),
+    bar(x0 + 10, 84, 30, 3),
+  ])
+}
+
 // ════ Payment Card ═══════════════════════════════════════════════════════════════════════════
 // Root holding the Number with its Brand under it, then the Expiry and the Cvc side by side
 export function paymentCardDrawing() {

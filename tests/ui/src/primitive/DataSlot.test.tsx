@@ -66,6 +66,14 @@ const SHARED: Record<string, Record<string, string>> = {
   menu: {
     Separator: 'separator',
   },
+  'message-thread': {
+    Author: 'message-thread-message-author',
+    Time: 'message-thread-message-time',
+    Body: 'message-thread-message-body',
+    BranchPrevious: 'message-thread-branches-previous',
+    BranchNext: 'message-thread-branches-next',
+    BranchCount: 'message-thread-branches-count',
+  },
   'phone-input': {
     Input: 'phone-input-control',
     Search: 'phone-input-input',
@@ -346,6 +354,19 @@ const UNSHOWN: Record<string, string[]> = {
     'Row',
     'Separator',
   ],
+  'token-field': [
+    'Arrow',
+    'Empty',
+    'Group',
+    'GroupLabel',
+    'Item',
+    'List',
+    'Popup',
+    'Portal',
+    'Positioner',
+    'Row',
+    'Separator',
+  ],
   'phone-input': [
     'Empty',
     'Group',
@@ -414,6 +435,7 @@ const UNSHOWN: Record<string, string[]> = {
 /** Props a tree needs beyond its defaults (a value to draw). */
 const PROPS: Record<string, Record<string, unknown>> = {
   'qr-code': { value: 'https://base-ui.com' },
+  'rolling-number': { value: 1234 },
   'meter-group': { value: [30, 20] },
   // The tree without its Portal, which `UNSHOWN` lists; the builder's default is the Portal path.
   toast: { inPlace: true },
@@ -425,6 +447,7 @@ const PROPS: Record<string, Record<string, unknown>> = {
   },
   // JumpToEnd is rendered only while released.
   log: { defaultFollowing: false },
+  'message-thread': { defaultFollowing: false },
 }
 
 const FRAMEWORKS: Record<string, string> = {

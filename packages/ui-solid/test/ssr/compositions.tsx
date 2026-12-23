@@ -53,6 +53,7 @@ import { Marquee } from '../../src/marquee'
 import { MaskedInput } from '../../src/masked-input'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { Menu } from '../../src/menu'
 import { Menubar } from '../../src/menubar'
 import { Meter } from '../../src/meter'
@@ -93,6 +94,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { RollingNumber } from '../../src/rolling-number'
 import { Stories } from '../../src/stories'
 import { ZoomableView } from '../../src/zoomable-view'
 import { TableOfContents } from '../../src/table-of-contents'
@@ -111,6 +113,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { PaymentCard } from '../../src/payment-card'
@@ -1736,6 +1739,36 @@ export const compositions: Record<string, Composition> = {
       </Log.Root>
     ),
   },
+  MessageThread: {
+    covers: ['message-thread'],
+    render: () => (
+      <MessageThread.Root locale="en-US" timeZone="UTC">
+        <MessageThread.Viewport aria-label="Conversation" renderBeforeHydration>
+          <MessageThread.Content>
+            <MessageThread.DateSeparator date={Date.UTC(2026, 0, 5, 9, 30)} />
+            <MessageThread.Message messageId="a" own>
+              <MessageThread.Author>Ada</MessageThread.Author>
+              <MessageThread.Time date={Date.UTC(2026, 0, 5, 9, 30)} />
+              <MessageThread.Body>Is the report ready?</MessageThread.Body>
+            </MessageThread.Message>
+            <MessageThread.UnreadMarker />
+            <MessageThread.Message messageId="b" pending>
+              <MessageThread.Author>Grace</MessageThread.Author>
+              <MessageThread.Time date={Date.UTC(2026, 0, 5, 9, 30)} />
+              <MessageThread.Body>Sending</MessageThread.Body>
+              <MessageThread.Branches defaultBranch={1} branchCount={3}>
+                <MessageThread.BranchPrevious>{'<'}</MessageThread.BranchPrevious>
+                <MessageThread.BranchCount />
+                <MessageThread.BranchNext>{'>'}</MessageThread.BranchNext>
+              </MessageThread.Branches>
+            </MessageThread.Message>
+          </MessageThread.Content>
+        </MessageThread.Viewport>
+        <MessageThread.JumpToEnd />
+        <MessageThread.Status />
+      </MessageThread.Root>
+    ),
+  },
   ListDetail: {
     covers: ['list-detail'],
     render: () => (
@@ -1942,6 +1975,31 @@ export const compositions: Record<string, Composition> = {
           </MentionInput.Positioner>
         </MentionInput.Portal>
       </MentionInput.Root>
+    ),
+  },
+  TokenField: {
+    covers: ['token-field'],
+    render: () => (
+      <TokenField.Root
+        items={tags}
+        name="message"
+        defaultValue={[
+          { type: 'text', text: 'Ask ' },
+          { type: 'token', text: '@fix' },
+        ]}
+      >
+        <TokenField.Input aria-label="Message" />
+        <TokenField.Portal>
+          <TokenField.Positioner>
+            <TokenField.Popup>
+              <TokenField.Empty>No tags found.</TokenField.Empty>
+              <TokenField.List>
+                {(tag: string) => <TokenField.Item value={tag}>{tag}</TokenField.Item>}
+              </TokenField.List>
+            </TokenField.Popup>
+          </TokenField.Positioner>
+        </TokenField.Portal>
+      </TokenField.Root>
     ),
   },
   TransferList: {
@@ -2162,6 +2220,19 @@ export const compositions: Record<string, Composition> = {
         <LoadingOverlay.Content>Saved addresses</LoadingOverlay.Content>
         <LoadingOverlay.Overlay>Saving</LoadingOverlay.Overlay>
       </LoadingOverlay.Root>
+    ),
+  },
+  RollingNumber: {
+    covers: ['rolling-number'],
+    render: () => (
+      <p>
+        <RollingNumber
+          value={1234.5}
+          locale="en-US"
+          format={{ style: 'currency', currency: 'USD' }}
+          announce
+        />
+      </p>
     ),
   },
   ZoomableView: {

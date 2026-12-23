@@ -47,6 +47,7 @@ import { maskedInputTree } from '../../../../packages/ui-dom/src/masked-input'
 import { paymentCardTree } from '../../../../packages/ui-dom/src/payment-card'
 import { mediaPlayerTree } from '../../../../packages/ui-dom/src/media-player-primitive'
 import { mentionInputTree } from '../../../../packages/ui-dom/src/mention-input'
+import { tokenFieldTree } from '../../../../packages/ui-dom/src/token-field'
 import { contextMenuTree, menuTree } from '../../../../packages/ui-dom/src/menu'
 import { menubarTree } from '../../../../packages/ui-dom/src/menubar'
 import { meterGroupTree } from '../../../../packages/ui-dom/src/meter-group'
@@ -116,6 +117,7 @@ import { swipeActionsTree } from '../../../../packages/ui-dom/src/swipe-actions'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
 import { sectionNavTree } from '../../../../packages/ui-dom/src/section-nav'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
+import { rollingNumberTree } from '../../../../packages/ui-dom/src/rolling-number'
 import { zoomableViewTree } from '../../../../packages/ui-dom/src/zoomable-view'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { tableOfContentsTree } from '../../../../packages/ui-dom/src/table-of-contents'
@@ -127,6 +129,7 @@ import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { cameraCaptureTree } from '../../../../packages/ui-dom/src/camera-capture'
 import { listDetailTree } from '../../../../packages/ui-dom/src/list-detail'
 import { logTree } from '../../../../packages/ui-dom/src/log'
+import { messageThreadTree } from '../../../../packages/ui-dom/src/message-thread'
 import { animatedImageTree } from '../../../../packages/ui-dom/src/animated-image'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
@@ -142,6 +145,7 @@ import { directionProviderTree } from '../../../../packages/ui-core/src/directio
 /** The ids whose server HTML tree is their primitive's `<camel id>Tree` (BN-626). */
 export const trees: Record<string, PartTree> = {
   'loading-overlay': loadingOverlayTree,
+  'rolling-number': rollingNumberTree,
   stories: storiesTree,
   'zoomable-view': zoomableViewTree,
   accordion: accordionTree,
@@ -188,6 +192,7 @@ export const trees: Record<string, PartTree> = {
   'payment-card': paymentCardTree,
   'media-player': mediaPlayerTree,
   'mention-input': mentionInputTree,
+  'token-field': tokenFieldTree,
   menu: menuTree,
   menubar: menubarTree,
   meter: meterTree,
@@ -260,6 +265,7 @@ export const trees: Record<string, PartTree> = {
   'camera-capture': cameraCaptureTree,
   'list-detail': listDetailTree,
   log: logTree,
+  'message-thread': messageThreadTree,
   'truncated-text': truncatedTextTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,

@@ -273,6 +273,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'segment-group': /^(SegmentGroup|segment-group\.)/,
   'media-player': /^(MediaPlayer|media-player\.)/,
   'mention-input': /^(MentionInput|mention-input\.)/,
+  'token-field': /^(TokenField|token-field[.-])/,
   'transfer-list': /^(TransferList|transfer-list\.|list-reorder\.)/,
   'masked-input': /^(MaskedInput|masked-input\.)/,
   'payment-card': /^(PaymentCard|payment-card\.)/,
@@ -310,6 +311,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'drill-down-menu': /^(DrillDownMenu|drill-down-menu\.)/,
   'section-nav': /^(SectionNav|section-nav\.)/,
   log: /^(Log|log\.)/,
+  'message-thread': /^(MessageThread|message-thread\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
   'list-detail': /^(ListDetail|list-detail\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
@@ -320,6 +322,7 @@ const TEST_FILES: Record<string, RegExp> = {
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
+  'rolling-number': /^(RollingNumber|rolling-number\.)/,
   'camera-capture': /^(CameraCapture|camera-capture\.)/,
   stories: /^(Stories|stories\.)/,
   'zoomable-view': /^(ZoomableView|zoomable-view[.-])/,
@@ -521,6 +524,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'rolling-number': ANGULAR_PRIMITIVE_ROOT,
     'camera-capture': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -562,6 +566,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     log: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'message-thread': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -662,6 +670,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'mention-input': {
       file: 'packages/ui-angular/src/mention-input/parts/index.ts',
       insertAfter: /export class MentionInputRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+    },
+    'token-field': {
+      file: 'packages/ui-angular/src/token-field/parts/index.ts',
+      insertAfter: /export class TokenFieldRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+      tests: ['packages/ui-angular/test/token-field-idioms.test.ts'],
     },
     'transfer-list': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
@@ -1159,6 +1172,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/mention-input/root/MentionInputRoot.tsx',
       'MentionInputRoot',
     ),
+    'token-field': react(
+      'packages/ui-react/src/token-field/root/TokenFieldRoot.tsx',
+      'TokenFieldRoot',
+    ),
     'transfer-list': react(
       'packages/ui-react/src/transfer-list/root/TransferListRoot.tsx',
       'TransferListRoot',
@@ -1210,6 +1227,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'rolling-number': react('packages/ui-react/src/rolling-number/RollingNumber.tsx', 'Places'),
     'camera-capture': react(
       'packages/ui-react/src/camera-capture/root/CameraCaptureRoot.tsx',
       'CameraCaptureRoot',
@@ -1338,10 +1356,12 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     header: VUE_PRIMITIVE_ROOT,
     'drill-down-menu': VUE_PRIMITIVE_ROOT,
     log: VUE_PRIMITIVE_ROOT,
+    'message-thread': VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
     'swipe-actions': VUE_PRIMITIVE_ROOT,
     'list-detail': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    'rolling-number': VUE_PRIMITIVE_ROOT,
     'camera-capture': VUE_PRIMITIVE_ROOT,
     stories: VUE_PRIMITIVE_ROOT,
     'zoomable-view': VUE_PRIMITIVE_ROOT,
@@ -1380,6 +1400,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-vue/test/media-player-idioms.test.ts'],
     },
     'mention-input': VUE_PRIMITIVE_ROOT,
+    'token-field': {
+      ...VUE_PRIMITIVE_ROOT,
+      tests: ['packages/ui-vue/test/token-field-idioms.test.ts'],
+    },
     'transfer-list': {
       ...VUE_PRIMITIVE_ROOT,
       tests: ['packages/ui-vue/test/transfer-list-idioms.test.ts'],
@@ -1759,6 +1783,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'rolling-number': {
+      file: 'packages/ui-svelte/src/rolling-number/parts/RollingNumberRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'camera-capture': {
       file: 'packages/ui-svelte/src/camera-capture/parts/CameraCaptureRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1801,6 +1829,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     log: {
       file: 'packages/ui-svelte/src/log/parts/LogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'message-thread': {
+      file: 'packages/ui-svelte/src/message-thread/parts/MessageThreadRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'swipe-actions': {
@@ -1907,6 +1939,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/mention-input/parts/MentionInputRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
       tests: ['packages/ui-svelte/test/mention-input-idioms.svelte.test.ts'],
+    },
+    'token-field': {
+      file: 'packages/ui-svelte/src/token-field/parts/TokenFieldRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+      tests: ['packages/ui-svelte/test/token-field-idioms.svelte.test.ts'],
     },
     'transfer-list': {
       file: 'packages/ui-svelte/src/transfer-list/parts/TransferListRoot.svelte',

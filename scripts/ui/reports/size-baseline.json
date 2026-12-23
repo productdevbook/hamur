@@ -233,8 +233,8 @@
       "gzip": 15190
     },
     "log": {
-      "min": 63861,
-      "gzip": 20956
+      "min": 65361,
+      "gzip": 21447
     },
     "marquee": {
       "min": 72821,
@@ -263,6 +263,10 @@
     "merge-props": {
       "min": 1607,
       "gzip": 712
+    },
+    "message-thread": {
+      "min": 92990,
+      "gzip": 29273
     },
     "meter": {
       "min": 38543,
@@ -375,6 +379,10 @@
     "rating-display": {
       "min": 36484,
       "gzip": 12565
+    },
+    "rolling-number": {
+      "min": 50098,
+      "gzip": 16661
     },
     "scheduler": {
       "min": 136159,
@@ -496,6 +504,10 @@
       "min": 74532,
       "gzip": 23167
     },
+    "token-field": {
+      "min": 365809,
+      "gzip": 102606
+    },
     "toolbar": {
       "min": 70811,
       "gzip": 21791
@@ -541,8 +553,8 @@
       "gzip": 2091
     },
     "virtualizer": {
-      "min": 87514,
-      "gzip": 26102
+      "min": 87758,
+      "gzip": 26162
     },
     "visually-hidden": {
       "min": 30690,
@@ -831,8 +843,8 @@
       "gzip": 15628
     },
     "log": {
-      "min": 158018,
-      "gzip": 46907
+      "min": 159541,
+      "gzip": 47408
     },
     "marquee": {
       "min": 74047,
@@ -857,6 +869,10 @@
     "menubar": {
       "min": 353244,
       "gzip": 97712
+    },
+    "message-thread": {
+      "min": 186745,
+      "gzip": 54664
     },
     "meter": {
       "min": 38074,
@@ -969,6 +985,10 @@
     "rating-display": {
       "min": 36026,
       "gzip": 12536
+    },
+    "rolling-number": {
+      "min": 50332,
+      "gzip": 16918
     },
     "scheduler": {
       "min": 137269,
@@ -1090,6 +1110,10 @@
       "min": 75871,
       "gzip": 23605
     },
+    "token-field": {
+      "min": 393405,
+      "gzip": 110522
+    },
     "toolbar": {
       "min": 71160,
       "gzip": 22100
@@ -1135,8 +1159,8 @@
       "gzip": 2108
     },
     "virtualizer": {
-      "min": 89707,
-      "gzip": 27062
+      "min": 89951,
+      "gzip": 27116
     },
     "visually-hidden": {
       "min": 30690,
@@ -1425,8 +1449,8 @@
       "gzip": 16029
     },
     "log": {
-      "min": 69252,
-      "gzip": 21693
+      "min": 70753,
+      "gzip": 22157
     },
     "marquee": {
       "min": 78117,
@@ -1451,6 +1475,10 @@
     "menubar": {
       "min": 85230,
       "gzip": 25064
+    },
+    "message-thread": {
+      "min": 105260,
+      "gzip": 30471
     },
     "meter": {
       "min": 44042,
@@ -1563,6 +1591,10 @@
     "rating-display": {
       "min": 40258,
       "gzip": 13320
+    },
+    "rolling-number": {
+      "min": 55663,
+      "gzip": 17878
     },
     "scheduler": {
       "min": 152450,
@@ -1684,6 +1716,10 @@
       "min": 68998,
       "gzip": 21352
     },
+    "token-field": {
+      "min": 378871,
+      "gzip": 104601
+    },
     "toolbar": {
       "min": 76202,
       "gzip": 22646
@@ -1729,8 +1765,8 @@
       "gzip": 3491
     },
     "virtualizer": {
-      "min": 98452,
-      "gzip": 28461
+      "min": 98696,
+      "gzip": 28518
     },
     "visually-hidden": {
       "min": 33781,
@@ -2019,8 +2055,8 @@
       "gzip": 17924
     },
     "log": {
-      "min": 78053,
-      "gzip": 24152
+      "min": 79561,
+      "gzip": 24622
     },
     "marquee": {
       "min": 86120,
@@ -2045,6 +2081,10 @@
     "menubar": {
       "min": 91405,
       "gzip": 27045
+    },
+    "message-thread": {
+      "min": 115411,
+      "gzip": 33032
     },
     "meter": {
       "min": 49314,
@@ -2157,6 +2197,10 @@
     "rating-display": {
       "min": 44756,
       "gzip": 14726
+    },
+    "rolling-number": {
+      "min": 64169,
+      "gzip": 19734
     },
     "scheduler": {
       "min": 174965,
@@ -2278,6 +2322,10 @@
       "min": 83699,
       "gzip": 25696
     },
+    "token-field": {
+      "min": 439625,
+      "gzip": 116744
+    },
     "toolbar": {
       "min": 82753,
       "gzip": 24072
@@ -2327,8 +2375,8 @@
       "gzip": 4887
     },
     "virtualizer": {
-      "min": 109760,
-      "gzip": 32412
+      "min": 112160,
+      "gzip": 32743
     },
     "visually-hidden": {
       "min": 38152,
@@ -2617,8 +2665,8 @@
       "gzip": 15755
     },
     "log": {
-      "min": 65298,
-      "gzip": 21300
+      "min": 66914,
+      "gzip": 21809
     },
     "marquee": {
       "min": 75638,
@@ -2643,6 +2691,10 @@
     "menubar": {
       "min": 338358,
       "gzip": 93095
+    },
+    "message-thread": {
+      "min": 94834,
+      "gzip": 29716
     },
     "meter": {
       "min": 40377,
@@ -2755,6 +2807,10 @@
     "rating-display": {
       "min": 37926,
       "gzip": 12902
+    },
+    "rolling-number": {
+      "min": 52427,
+      "gzip": 17336
     },
     "scheduler": {
       "min": 139915,
@@ -2876,6 +2932,10 @@
       "min": 76752,
       "gzip": 23734
     },
+    "token-field": {
+      "min": 375863,
+      "gzip": 105469
+    },
     "toolbar": {
       "min": 73543,
       "gzip": 22460
@@ -2925,8 +2985,8 @@
       "gzip": 3470
     },
     "virtualizer": {
-      "min": 91750,
-      "gzip": 27355
+      "min": 92109,
+      "gzip": 27465
     },
     "visually-hidden": {
       "min": 32336,
@@ -3215,8 +3275,8 @@
       "gzip": 17046
     },
     "log": {
-      "min": 69327,
-      "gzip": 22056
+      "min": 70690,
+      "gzip": 22455
     },
     "marquee": {
       "min": 78076,
@@ -3241,6 +3301,10 @@
     "menubar": {
       "min": 87704,
       "gzip": 25936
+    },
+    "message-thread": {
+      "min": 99116,
+      "gzip": 30588
     },
     "meter": {
       "min": 45401,
@@ -3353,6 +3417,10 @@
     "rating-display": {
       "min": 43598,
       "gzip": 14269
+    },
+    "rolling-number": {
+      "min": 59309,
+      "gzip": 19121
     },
     "scheduler": {
       "min": 170214,
@@ -3474,6 +3542,10 @@
       "min": 73606,
       "gzip": 22762
     },
+    "token-field": {
+      "min": 382067,
+      "gzip": 106762
+    },
     "toolbar": {
       "min": 76162,
       "gzip": 23187
@@ -3507,8 +3579,8 @@
       "gzip": 57452
     },
     "virtualizer": {
-      "min": 98727,
-      "gzip": 29324
+      "min": 98971,
+      "gzip": 29395
     },
     "visually-hidden": {
       "min": 38505,

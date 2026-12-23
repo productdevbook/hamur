@@ -88,6 +88,26 @@ const ROVING_STOP =
   'the items register with the roving focus when they bind: the index each one gets and the tab stop are written then, as the five do in their effects after hydrating'
 
 export const expectedLogs: Record<string, ExpectedLog[]> = {
+  'message-thread': [
+    {
+      match: /^hamur-message-thread-viewport: the upgrade wrote style again$/,
+      states: (state) => state.props.following !== false && state.props.defaultFollowing !== false,
+      reason:
+        "a following thread sets `overflow-anchor: none` on its Viewport's inline style when it binds, beside the author's styles, as the five do in their effects after hydrating",
+    },
+    {
+      match: /^button: the upgrade wrote data-starting-style again$/,
+      states: (state) => state.props.following === false || state.props.defaultFollowing === false,
+      reason:
+        'JumpToEnd, present while the end is released, starts its transition when it binds, which the five do in their effects after hydrating',
+    },
+    {
+      match: /^hamur-message-thread-message: the upgrade wrote (aria-labelledby|tabindex) again$/,
+      states: () => true,
+      reason:
+        'a Message is named by its Author and Time once they bind and take their ids, and the newest one takes the tab stop then, as the five do in their effects after hydrating',
+    },
+  ],
   log: [
     {
       match: /^hamur-log-viewport: the upgrade wrote style again$/,
@@ -592,6 +612,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "The Tabs reader: Angular's Indicator writes its `--active-tab-*` variables on the server (effects run there); the others write them in the client",
     },
   ],
+  'rolling-number': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom drops the vendor `-webkit-user-select` there, where the other frameworks keep the string the primitive gives",
+    },
+  ],
   'number-field': [
     {
       framework: 'angular',
@@ -642,6 +670,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Overlay",
     },
   ],
+  'message-thread': (['id', 'aria-labelledby'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "`renderAttributes` evaluates one part: the ids of an Author and a Time and their Message's references to them are written by the elements when they upgrade (the README's server references)",
+  })),
   accordion: [
     {
       framework: 'web',
@@ -1735,32 +1769,37 @@ expectedLogs['file-upload'] = [
       'the Dropzone takes its generated id and reads the Triggers inside it when they bind (a Dropzone with a Trigger is no button), which the five do in their effects after hydrating',
   },
 ]
-knownDivergences['mention-input'] = [
-  ...(knownDivergences['mention-input'] ?? []),
-  { framework: 'web', attribute: 'id', reason: WEB_POPUP_REFS },
-  {
-    framework: 'web',
-    attribute: 'dir',
-    reason:
-      'the Positioner writes its `dir` from the closest DirectionProvider when it binds; the server template evaluates one part, with no provider',
-  },
-  NO_HIDDEN_INPUT,
-]
-expectedLogs['mention-input'] = [
-  ...WEB_LIST_LOGS,
-  {
-    match: /^hamur-mention-input-(?:positioner|popup|arrow): the upgrade wrote data-align again$/,
-    states: () => true,
-    reason:
-      "the popup starts at the trigger character's edge (`align` `start`), which the runtime writes when the Positioner binds, as the five's positioning does after hydrating",
-  },
-  {
-    match: /^textarea: the upgrade wrote (?:id|autocomplete) again$/,
-    states: () => true,
-    reason:
-      "the field takes its generated id (the Field's control id) and the author's `autocomplete`, else the slot's, when it binds; the server template has neither",
-  },
-]
+for (const id of ['mention-input', 'token-field']) {
+  knownDivergences[id] = [
+    ...(knownDivergences[id] ?? []),
+    { framework: 'web', attribute: 'id', reason: WEB_POPUP_REFS },
+    {
+      framework: 'web',
+      attribute: 'dir',
+      reason:
+        'the Positioner writes its `dir` from the closest DirectionProvider when it binds; the server template evaluates one part, with no provider',
+    },
+    id === 'token-field' ? { ...NO_HIDDEN_INPUT, element: 'textarea' } : NO_HIDDEN_INPUT,
+  ]
+  expectedLogs[id] = [
+    ...WEB_LIST_LOGS,
+    {
+      match: new RegExp(
+        `^hamur-${id}-(?:positioner|popup|arrow): the upgrade wrote data-align again$`,
+      ),
+      states: () => true,
+      reason:
+        "the popup starts at the trigger character's edge (`align` `start`), which the runtime writes when the Positioner binds, as the five's positioning does after hydrating",
+    },
+    {
+      match:
+        /^(?:textarea: the upgrade wrote (?:id|autocomplete)|hamur-token-field-input: the upgrade wrote id) again$/,
+      states: () => true,
+      reason:
+        "the field takes its generated id (the Field's control id) and the author's `autocomplete`, else the slot's, when it binds; the server template has neither",
+    },
+  ]
+}
 
 // The date fields of BN-706: the Root's id, which its segments' and value text's ids and the
 // group's name derive from, is generated when it binds, and there is no hidden input.
@@ -1853,7 +1892,7 @@ for (const id of [
     },
   ]
 }
-for (const id of ['time-picker', 'time-range-picker'])
+for (const id of ['time-picker', 'time-range-picker', 'token-field'])
   expectedLogs[id].push({
     match: /^hamur-[a-z-]+-positioner: the upgrade wrote hidden again$/,
     states: inPlace,
@@ -2525,6 +2564,16 @@ export const residues: Record<string, Residue> = {
       'keepHighlight',
     ],
   },
+  'token-field': {
+    single: [
+      'highlightItemOnHover',
+      'loopFocus',
+      'grid',
+      'virtualized',
+      'autoHighlight',
+      'keepHighlight',
+    ],
+  },
   // A Menu of a plain, a link, a checkbox and two radio items, a separator, a group with a label
   // and a submenu; `itemDisabled` disables the second item, `keepMounted` is the portal's, and
   // `filter` wraps it in a FilterProvider with an input and the empty state. The portal is
@@ -2904,6 +2953,16 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // A day's heading, two messages of the reader's own, the unread marker and two replies, the first with three branches (`messageThreadTree`).
+  'message-thread': {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'renderBeforeHydration',
+        reason: 'the web elements have no prehydration script: they scroll once they upgrade',
+      },
+    ],
+  },
   // Number with its Brand, Expiry and Cvc; `field` renders each in a Field with a label and a
   // description, else they take `aria-label`.
   'payment-card': {
@@ -2944,6 +3003,11 @@ export const residues: Record<string, Residue> = {
   'list-detail': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
+  // The parts the Root renders (`rollingNumberTree`): a currency, so a text stands before the run.
+  'rolling-number': {
+    fixed: { locale: 'en-US', format: { style: 'currency', currency: 'USD' } },
+    modes: [{ prop: 'value', values: [1234.5, -5] }],
+  },
   // Idle, as the server renders it: the StartTrigger and the empty status (`cameraCaptureTree`).
   'camera-capture': {},
   // A named Root of three items with its bar, controls, Viewport and zones (`storiesTree`).
