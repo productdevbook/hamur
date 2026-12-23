@@ -130,8 +130,7 @@ const PAGES: Record<string, string> = {
   "app/pages/index.ts": `export default () => "<p>fine page</p>";`,
   "app/pages/throws.ts": `export default (): string => {\n  throw Reflect.get(globalThis, "hamurThrown");\n};`,
   "app/pages/gone.ts": `import { createError } from "hamur/app";\n\nexport default (): string => {\n  throw createError({ status: 404 });\n};`,
-  "app/pages/forbidden.ts": `export default () => "<p>never</p>";`,
-  "app/pages/forbidden.load.ts": `import { createError } from "hamur/app";\n\nexport const load = (): never => {\n  throw createError({ status: 403 });\n};`,
+  "app/pages/forbidden.ts": `import { createError, read } from "hamur/app";\n\nconst refuse = async (): Promise<never> => {\n  throw createError({ status: 403 });\n};\nexport const reads = { refused: read(refuse) };\nexport default () => "<p>never</p>";`,
   "probe.ts": ERROR_PROBE,
 }
 

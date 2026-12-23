@@ -7,7 +7,10 @@ const CARD = "prefetch-lazy-card-marker"
 const TARGET = "prefetch-target-marker"
 
 const cardModule = `export const card = "${CARD}";\n`
-const targetLoad = `export const load = async () => ({ ${TARGET.replace(/-/g, "_")}: true });\n`
+const targetReads = `import { read } from "hamur/app";
+import { loadBlogSlug } from "#server";
+export const reads = { post: read(loadBlogSlug, { slug: "target" }) };
+`
 
 const pages: Record<string, Record<string, string>> = {
   html: {
@@ -22,7 +25,7 @@ export default function PrefetchRouter(): string {
   return "<main><h1>Prefetch router</h1><p>Router ready</p></main>";
 }
 `,
-    "app/pages/prefetch-target.ts": `export default function PrefetchTarget(): string {
+    "app/pages/prefetch-target.ts": `${targetReads}export default function PrefetchTarget(): string {
   return "<main><h1>Prefetch target</h1><p>${TARGET}</p></main>";
 }
 `,
@@ -40,7 +43,7 @@ export default function PrefetchRouter() {
   return (<main><h1>Prefetch router</h1><p>Router ready</p></main>);
 }
 `,
-    "app/pages/prefetch-target.tsx": `export default function PrefetchTarget() {
+    "app/pages/prefetch-target.tsx": `${targetReads}export default function PrefetchTarget() {
   return (<main><h1>Prefetch target</h1><p>${TARGET}</p></main>);
 }
 `,
@@ -54,7 +57,6 @@ browserDescribe("chunk graph prefetch and prefetch with data: false", () => {
       beforeAll(async () => {
         server = await previewChanged(library, "c569", async (root) => {
           await Bun.write(join(root, "app/utils/prefetch-card.ts"), cardModule)
-          await Bun.write(join(root, "app/pages/prefetch-target.load.ts"), targetLoad)
           for (const [path, text] of Object.entries(files)) await Bun.write(join(root, path), text)
         })
       }, SERVER_TIMEOUT)
@@ -132,10 +134,12 @@ browserDescribe("chunk graph prefetch and prefetch with data: false", () => {
   }
 })
 
-const aheadPage = (name: string) => `import { useData } from "@hamur/adapter-react";
+const aheadPage = (name: string, n: number) => `import { read, useData } from "@hamur/adapter-react";
 export const meta = { layout: "ahead" };
+const count = async () => ${n};
+export const reads = { n: read(count) };
 export default function Ahead() {
-  return <h1>{"ahead ${name} " + useData<{ n: number }>().n}</h1>;
+  return <h1>{"ahead ${name} " + useData(reads).n}</h1>;
 }
 `
 
@@ -151,19 +155,19 @@ browserDescribe("links ahead of the click", () => {
       )
       await Bun.write(
         join(root, "app/layouts/ahead.tsx"),
-        `import { Link, useData } from "@hamur/adapter-react";
+        `import { Link, read, useData } from "@hamur/adapter-react";
+const count = async () => 3;
+export const reads = { items: read(count) };
 export default function AheadLayout({ children }) {
-  return <><p id="items">{useData<{ items: number }>().items}</p><nav><Link to="/ahead-one">to one</Link> <Link to="/ahead-two">to two</Link></nav>{children}</>;
+  return <><p id="items">{useData(reads).items}</p><nav><Link to="/ahead-one">to one</Link> <Link to="/ahead-two">to two</Link></nav>{children}</>;
 }
 `,
       )
-      await Bun.write(join(root, "app/layouts/ahead.load.ts"), `export const load = () => ({ items: 3 });\n`)
       for (const [name, n] of [
         ["one", 1],
         ["two", 2],
       ] as const) {
-        await Bun.write(join(root, `app/pages/ahead-${name}.tsx`), aheadPage(name))
-        await Bun.write(join(root, `app/pages/ahead-${name}.load.ts`), `export const load = () => ({ n: ${n} });\n`)
+        await Bun.write(join(root, `app/pages/ahead-${name}.tsx`), aheadPage(name, n))
       }
       await Bun.write(
         join(root, "app/pages/paged.tsx"),

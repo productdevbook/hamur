@@ -14,7 +14,7 @@ import { buildPage, SCRIPT_FILE, SCRIPT_LOADERS, type Page } from "../../scan/pa
 import { collect, lineAt, order, sourceFile, type Change, type FixPlan } from "./engine.ts"
 import { kindOf, planLoad, type DoorHandler, type LoadKind, type LoadPlan, SIDE } from "./load-body.ts"
 import { hidesContext, importsIn, LeftError, parseLoadFile, withContextPattern, type LoadFile } from "./load-file.ts"
-import { hidesImports, isDoor, specifiersOf, type AppFiles } from "./load-kinds.ts"
+import { globbedBy, GLOBS, hidesImports, isDoor, specifiersOf, type AppFiles } from "./load-kinds.ts"
 import { editPage, hidesHook, hookCallsOf, libraryOf, styleOf, type PageEdit } from "./load-page.ts"
 import { resolverOf } from "./load-resolve.ts"
 
@@ -32,6 +32,8 @@ export interface AppPlaces {
   scripts?: boolean
   hydrate?: "full" | "islands"
   rules?: RouteRuleTable
+  /** The app may be served below a path: `redirect()` puts it before its target, and a rule does not. */
+  based?: boolean
   caseSensitive?: boolean
   /** The source folder of each layer. */
   layers?: string[]
@@ -217,9 +219,10 @@ export async function planReads(
     try {
       const file = parseLoadFile(level.path, source)
       kind = kindOf(app, file)
-      const row = { path: level.path, line: 1, kind }
       const parsed = withContextPattern(file)
       text = parsed.source
+      kind = kindOf(app, parsed)
+      const row = { path: level.path, line: 1, kind }
       for (const [from, text] of outside)
         if (importsLoad(app, from, text, level.path)) throw new LeftError(`${from} imports it`)
       for (const [from, text] of [...now, ...outside, ...layered]) {
@@ -272,7 +275,14 @@ export async function planReads(
 function kindIn(path: string, text: string): LoadKind {
   try {
     return kindOf(
-      { text: () => undefined, resolve: () => undefined, missing: () => false, places: () => [], door: "" },
+      {
+        text: () => undefined,
+        resolve: () => undefined,
+        missing: () => false,
+        places: () => [],
+        matching: () => [],
+        door: "",
+      },
       parseLoadFile(path, text),
     )
   } catch {
@@ -393,6 +403,19 @@ function levelsOf(dir: string, places: AppPlaces, texts: ReadonlyMap<string, str
   })
 }
 
+/** The app's files the file imports, by name or by a pattern. */
+function takenBy(app: AppFiles, path: string): Array<string | undefined> {
+  const source = app.text(path)!
+  return [
+    ...specifiersOf(path, source).map((specifier) => app.resolve(path, specifier)),
+    ...(globbedBy(app, path, source) ?? []),
+  ]
+}
+
+/** An import no file was found for, as a reason ends: a path may be that of a file a build writes. */
+const lostText = (specifier: string, other = "which this fix cannot find"): string =>
+  `${specifier}, ${/^\.{1,2}\//.test(specifier) ? "which is not there; if a build or a script writes it, run that first" : other}`
+
 /** What the rest of the app does with the data of the load files. */
 interface World {
   /** A load file whose data other code takes, with the reason. */
@@ -494,8 +517,7 @@ function worldOf(
     const seen = new Set<string>()
     const queue = [path]
     for (let from = queue.pop(); from !== undefined; from = queue.pop())
-      for (const specifier of specifiersOf(from, app.text(from)!)) {
-        const target = app.resolve(from, specifier)
+      for (const target of takenBy(app, from)) {
         if (target === undefined || seen.has(target) || target === app.door || pages.has(target)) continue
         seen.add(target)
         queue.push(target)
@@ -566,8 +588,8 @@ function scanHook(app: AppFiles, path: string): { reads: boolean; hidden?: strin
     const lost = specifiersOf(path, source).find((specifier) => app.missing(path, specifier))
     const hidden =
       lost !== undefined
-        ? `${path} imports ${lost}, which this fix cannot find`
-        : hidesImports(path, source)
+        ? `${path} imports ${lostText(lost)}`
+        : hidesImports(app, path, source)
           ? `${path} imports a file by a name this fix cannot read`
           : hidesHook(path, source) ||
               (!SHOWS.test(path) && !SCRIPT_FILE.test(path) && /\b(?:useData|injectData)\b/.test(source))
@@ -739,13 +761,30 @@ interface Converted {
   review: string[]
 }
 
+/** Why a load file beside a Markdown page stays, for each part of it that has a place elsewhere. */
+function markdownReason(page: string, { statements }: LoadFile): string {
+  const has = (name: string) => statements.some((entry) => entry.exported && entry.name === name)
+  const entries = has("entries")
+  return [
+    ...(has("load") || !entries
+      ? ["a Markdown page has no reads; call useAsyncData in a component the page shows"]
+      : []),
+    ...(entries
+      ? [
+          page.endsWith(".mdx")
+            ? "its entries go in the page: export const entries"
+            : "a .md page cannot list its paths: rename it to .mdx and export entries there",
+        ]
+      : []),
+  ].join("; ")
+}
+
 function convert({ dir, places, app, now, handlers, world, level }: Convert, file: LoadFile): Converted {
   const { path } = level
   if (!level.file) throw new LeftError("no page or layout stands beside it")
   if (level.kind === "layout" && below(places.layoutsDir, path) === undefined)
     throw new LeftError("it is in neither the pages nor the layouts folder")
-  if (/\.mdx?$/.test(level.file))
-    throw new LeftError("a Markdown page has no reads; call useAsyncData in a component the page shows")
+  if (/\.mdx?$/.test(level.file)) throw new LeftError(markdownReason(level.file, file))
   if (typeof handlers === "string" && file.imports.some(({ specifier }) => isDoor(app, path, specifier)))
     throw new LeftError(`${app.door} cannot be read: ${handlers}`)
   const pinned = world.pinned.get(path)
@@ -759,7 +798,7 @@ function convert({ dir, places, app, now, handlers, world, level }: Convert, fil
       : {}
   checkReaders(places, world, level)
   const lost = specifiersOf(path, file.source).find((specifier) => app.missing(path, specifier))
-  if (lost !== undefined) throw new LeftError(`it imports ${lost}, which this fix cannot find`)
+  if (lost !== undefined) throw new LeftError(`it imports ${lostText(lost)}`)
 
   const target = `${at(places.serverDir, level.kind === "page" ? "pages" : "layouts")}/${level.key}${posix.extname(path).replace("m", "")}`
   const pascal = level.kind === "layout" ? `Layout${pascalOf(level.key)}` : pascalOf(level.key)
@@ -850,6 +889,15 @@ function isWritten(path: string, page: string, edit: PageEdit, like: string): bo
   }
 }
 
+/** Whether a route rule may stand on the path: it has no segment that mixes text and a param. */
+function takesRule(path: string): boolean {
+  try {
+    return parsePagePath(path).every(({ kind }) => kind !== "mixed")
+  } catch {
+    return false
+  }
+}
+
 function limitsOf(
   now: ReadonlyMap<string, string>,
   places: AppPlaces,
@@ -871,6 +919,9 @@ function limitsOf(
       /\bpath\s*:/.test(/export\s+const\s+meta[\s\S]*?\n\}/.exec(text)?.[0] ?? "")
     middleware ||= own.middleware === true
   }
+  const mixed = [level.route?.path, meta.path, ...(meta.alias ?? [])].some(
+    (own) => own !== undefined && !takesRule(own),
+  )
   const typed =
     waits.has("search") || [...now.keys()].some((file) => /^search\.[mc]?[jt]s$/.test(below(places.srcDir, file) ?? ""))
   const noParams = path
@@ -889,7 +940,11 @@ function limitsOf(
     children ||
     hookCallsOf(level.file!, now.get(level.file!)!).length
       ? "the page does more than redirect"
-      : undefined
+      : places.based || places.unread
+        ? "a rule does not put the path the app is served below before its target"
+        : mixed
+          ? "a segment of its path mixes text and a param, which no rule takes"
+          : undefined
   return {
     ...(noParams ? { noParams } : {}),
     ...(typed
@@ -952,7 +1007,34 @@ function checkReaders(places: AppPlaces, world: World, level: Level): void {
 
 /** The app's code that moves to the server with the load has to be free of views and of a branch on the side it runs. */
 function checkReached(app: AppFiles, world: World, file: LoadFile, plan: LoadPlan): void {
-  const masked = mask(plan.server!.text, { jsx: false })
+  const server = plan.server!.text
+  const masked = mask(server, { jsx: false })
+  const check = (target: string) => {
+    for (const path of [target, ...world.reach(target)]) {
+      if (VIEW.test(path) || (!SCRIPT_FILE.test(path) && !path.endsWith(".json")))
+        throw new LeftError(`it reaches ${path}, which is no code for a handler`)
+      const lost = specifiersOf(path, app.text(path)!).find((specifier) => app.missing(path, specifier))
+      if (lost !== undefined)
+        throw new LeftError(`it reaches ${path}, which imports ${lostText(lost, "a file this fix cannot find")}`)
+      if (hidesImports(app, path, app.text(path)!))
+        throw new LeftError(`it reaches ${path}, which imports a file by a name this fix cannot read`)
+      const code = mask(app.text(path)!, { jsx: false })
+      if (SIDE.test(code))
+        throw new LeftError(`it reaches ${path}, which does one thing on the server and another in the browser`)
+    }
+  }
+  const globs = [...masked.matchAll(GLOBS)].map(({ index }) =>
+    server.slice(index, closing(masked, masked.indexOf("(", index))),
+  )
+  if (globs.length) {
+    const before = globbedBy(app, file.path, file.source)
+    if (!before) throw new LeftError("it finds files with import.meta.glob in a form this fix cannot read")
+    if (globs.some((call) => /(["'`])!?\.{1,2}\//.test(call)))
+      throw new LeftError(
+        "it finds files with import.meta.glob from its own folder; write the pattern with a key of the imports of package.json",
+      )
+    before.forEach(check)
+  }
   for (const { specifier, bindings, typeOnly } of file.imports) {
     const target = app.resolve(file.path, specifier)
     if (typeOnly || target === undefined || target === app.door) continue
@@ -963,18 +1045,7 @@ function checkReached(app: AppFiles, world: World, file: LoadFile, plan: LoadPla
       )
     )
       continue
-    for (const path of [target, ...world.reach(target)]) {
-      if (VIEW.test(path) || (!SCRIPT_FILE.test(path) && !path.endsWith(".json")))
-        throw new LeftError(`it reaches ${path}, which is no code for a handler`)
-      const lost = specifiersOf(path, app.text(path)!).find((specifier) => app.missing(path, specifier))
-      if (lost !== undefined)
-        throw new LeftError(`it reaches ${path}, which imports ${lost}, a file this fix cannot find`)
-      if (hidesImports(path, app.text(path)!))
-        throw new LeftError(`it reaches ${path}, which imports a file by a name this fix cannot read`)
-      const code = mask(app.text(path)!, { jsx: false })
-      if (SIDE.test(code))
-        throw new LeftError(`it reaches ${path}, which does one thing on the server and another in the browser`)
-    }
+    check(target)
   }
 }
 

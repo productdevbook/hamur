@@ -18,11 +18,14 @@ import {
   fnRedirect,
   install,
   jsonResponse,
+  loadPage,
   makeNavigator,
   page,
+  readPage,
   root,
   routesAnswer,
   settle,
+  shownData,
   stubFetch,
   uninstall,
 } from "./test-helpers.ts"
@@ -44,21 +47,24 @@ const goLogin = serverFunctionStub<string, string>("feedfacefeedface", {
   url: "/_hamur/fn/feedfacefeedface",
 })
 
+interface SetupOptions {
+  load?: Record<string, (ctx: Record<string, unknown> & { parent(): Promise<unknown>; signal: AbortSignal }) => unknown>
+  read?: Record<string, (init: { signal: AbortSignal }) => unknown>
+  shouldRefresh?: () => boolean
+  payload?: NavigatorOptions["payload"]
+  route?: NavigatorOptions["route"]
+  data?: NavigatorOptions["data"]
+  answer?: (url: URL) => Response | undefined
+  middleware?: MiddlewareRecord[]
+}
+
 /** `/dash` has a server loader, `/dash/a` a shared one; `/s` and `/s/a` are shared. */
-function sharedSetup(
-  options: {
-    load?: Record<
-      string,
-      (ctx: Record<string, unknown> & { parent(): Promise<unknown>; signal: AbortSignal }) => unknown
-    >
-    shouldRefresh?: () => boolean
-    payload?: NavigatorOptions["payload"]
-    route?: NavigatorOptions["route"]
-    data?: NavigatorOptions["data"]
-    answer?: (url: URL) => Response | undefined
-    middleware?: MiddlewareRecord[]
-  } = {},
-) {
+const loadSetup = (options: Omit<SetupOptions, "read"> = {}) => pagesSetup(options, "load")
+
+/** The same pages, each with one read. */
+const readSetup = (options: Omit<SetupOptions, "load"> = {}) => pagesSetup(options, "reads")
+
+function pagesSetup(options: SetupOptions, by: "load" | "reads") {
   const runs: Record<string, number> = {}
   const log: string[] = []
   const sent: string[] = []
@@ -74,49 +80,25 @@ function sharedSetup(
     default: name,
     ...(options.shouldRefresh ? { shouldRefresh: options.shouldRefresh } : {}),
   })
+  const made = (name: string, path: string, children: LazyRoute[] = []): LazyRoute =>
+    by === "load"
+      ? { ...loadPage(name, path), sharedLoader: shared(name), component: module(name), children }
+      : {
+          ...readPage(name, path, async (_input, init) => {
+            runs[name] = (runs[name] ?? 0) + 1
+            const own = options.read?.[name]
+            return own ? own(init) : { from: name }
+          }),
+          component: module(name),
+          children,
+        }
   const routes: LazyRoute[] = [
-    {
-      name: "dash",
-      path: "/dash",
-      hasLoader: true,
-      component: module("dash"),
-      children: [
-        {
-          name: "dash-a",
-          path: "/dash/a",
-          hasLoader: true,
-          sharedLoader: shared("dash-a"),
-          component: module("dash-a"),
-          children: [],
-        },
-      ],
-    },
-    {
-      name: "s",
-      path: "/s",
-      hasLoader: true,
-      sharedLoader: shared("s"),
-      component: module("s"),
-      children: [
-        {
-          name: "s-a",
-          path: "/s/a",
-          hasLoader: true,
-          sharedLoader: shared("s-a"),
-          component: module("s-a"),
-          children: [],
-        },
-      ],
-    },
-    {
-      name: "loop",
-      path: "/loop",
-      hasLoader: true,
-      sharedLoader: shared("loop"),
-      component: module("loop"),
-      children: [],
-    },
-    { name: "u", path: "/u/:id", hasLoader: true, sharedLoader: shared("u"), component: module("u"), children: [] },
+    ...(by === "load"
+      ? [{ ...loadPage("dash", "/dash"), component: module("dash"), children: [made("dash-a", "/dash/a")] }]
+      : []),
+    made("s", "/s", [made("s-a", "/s/a")]),
+    made("loop", "/loop"),
+    made("u", "/u/:id"),
     page("login", "/login"),
     page("index", "/"),
   ]
@@ -134,7 +116,7 @@ function sharedSetup(
         void updates.push({
           route: ctx.route.name,
           path: `${ctx.url.pathname}${ctx.url.search}`,
-          data: ctx.payload.data as Record<string, unknown>,
+          data: shownData(ctx.payload),
           ...(ctx.payload.error ? { error: ctx.payload.error } : {}),
         }),
     },
@@ -148,7 +130,8 @@ function sharedSetup(
       if (url.pathname.endsWith("/_payload.json"))
         return jsonResponse({
           route: "s-a",
-          data: { s: { file: "s" }, "s-a": { file: "s-a" } },
+          data: {},
+          reads: { s: { page: { file: "s" } }, "s-a": { page: { file: "s-a" } } },
           state: {},
           buildId: "b1",
         })
@@ -162,7 +145,7 @@ function sharedSetup(
 }
 
 test("a chain of shared routes loads with no data request: each load runs once and commits", async () => {
-  const { runs, sent, updates, navigator } = sharedSetup({
+  const { runs, sent, updates, navigator } = loadSetup({
     load: { "s-a": async ({ parent }) => ({ parent: await parent() }) },
   })
   await navigator.navigate("/s/a")
@@ -176,7 +159,7 @@ test("a chain of shared routes loads with no data request: each load runs once a
 })
 
 test("refresh(key) re-runs the load with that dependency and only that one, with no request", async () => {
-  const { runs, sent, updates, navigator } = sharedSetup({
+  const { runs, sent, updates, navigator } = loadSetup({
     load: {
       s: ({ depends }) => ((depends as (key: string) => void)("all"), { from: "s" }),
       "s-a": ({ depends }) => ((depends as (key: string) => void)("k:a"), { n: 1 }),
@@ -193,7 +176,7 @@ test("refresh(key) re-runs the load with that dependency and only that one, with
 })
 
 test("a kept shared parent gives parent() the data on screen and does not run again", async () => {
-  const { runs, sent, updates, navigator } = sharedSetup({
+  const { runs, sent, updates, navigator } = loadSetup({
     load: { "s-a": async ({ parent }) => ({ parent: await parent() }) },
   })
   await navigator.navigate("/s")
@@ -205,7 +188,7 @@ test("a kept shared parent gives parent() the data on screen and does not run ag
 
 test("a stub's redirect inside a shared load lands on /login with one history entry, even when the load swallows it", async () => {
   const calls = stubFetch(() => fnRedirect("/login"))
-  const { sent, updates, navigator } = sharedSetup({
+  const { sent, updates, navigator } = loadSetup({
     load: {
       "s-a": async () => {
         try {
@@ -228,7 +211,7 @@ test("a stub's redirect inside a shared load lands on /login with one history en
 test("a function that always redirects is stopped after the 20 redirects one navigation follows", async () => {
   let call = 0
   const calls = stubFetch(() => fnRedirect(++call % 2 ? "/loop?n=2" : "/loop"))
-  const { updates, navigator } = sharedSetup({ load: { loop: async () => goLogin("x") } })
+  const { updates, navigator } = readSetup({ read: { loop: ({ signal }) => goLogin("x", { signal }) } })
   await navigator.navigate("/loop").catch(() => {})
   await settle()
   expect(calls).toHaveLength(21)
@@ -236,19 +219,19 @@ test("a function that always redirects is stopped after the 20 redirects one nav
   expect(updates[0]!.error).toEqual(expect.objectContaining({ status: 500 }))
 })
 
-test("refresh() on a shared page whose shouldRefresh answers false makes no call", async () => {
-  const { runs, sent, navigator } = sharedSetup({ shouldRefresh: () => false })
+test("refresh() on a page with reads whose shouldRefresh answers false makes no call", async () => {
+  const { runs, sent, navigator } = readSetup({ shouldRefresh: () => false })
   await navigator.navigate("/s/a")
   await navigator.refresh()
   expect(runs).toEqual({ s: 1, "s-a": 1 })
   expect(sent).toEqual([])
 })
 
-test("a superseded shared run never commits and its signal is aborted", async () => {
+test("a superseded read never commits and its signal is aborted", async () => {
   let release: () => void = () => {}
   let signal: AbortSignal | undefined
-  const { updates, navigator } = sharedSetup({
-    load: {
+  const { updates, navigator } = readSetup({
+    read: {
       "s-a": async (ctx) => {
         signal = ctx.signal
         await new Promise<void>((resolve) => (release = resolve))
@@ -266,9 +249,9 @@ test("a superseded shared run never commits and its signal is aborted", async ()
   expect(updates.map((update) => update.route)).toEqual(["login"])
 })
 
-test("a throw from a shared load is a route error: the error page with its status, the URL stays", async () => {
-  const { updates, navigator } = sharedSetup({
-    load: {
+test("a throw from a read is a route error: the error page with its status, the URL stays", async () => {
+  const { updates, navigator } = readSetup({
+    read: {
       "s-a": () => {
         throw createError({ status: 403, message: "Nope" })
       },
@@ -281,11 +264,11 @@ test("a throw from a shared load is a route error: the error page with its statu
   expect(location.href).toBe("http://localhost/s/a")
 })
 
-test("on static output a shared route reads its _payload.json and never runs load", async () => {
+test("on static output a page takes its reads from its _payload.json and never calls a handler", async () => {
   setPrerenderedData(true)
   setBuildId("b1")
   try {
-    const { runs, sent, updates, navigator } = sharedSetup()
+    const { runs, sent, updates, navigator } = readSetup()
     await navigator.navigate("/s/a")
     expect(runs).toEqual({})
     expect(sent).toEqual(["/s/a/_payload.json?_b=b1"])
@@ -296,8 +279,8 @@ test("on static output a shared route reads its _payload.json and never runs loa
   }
 })
 
-test("a prefetch runs load once; the navigation uses that result once, a later one runs load again", async () => {
-  const { runs, sent, navigator } = sharedSetup({ data: { staleReload: "blocking" } })
+test("a prefetch sends each read once; the navigation uses that result once, a later one sends them again", async () => {
+  const { runs, sent, navigator } = readSetup({ data: { staleReload: "blocking" } })
   await navigator.prefetch("/s/a")
   await settle()
   expect(runs).toEqual({ s: 1, "s-a": 1 })
@@ -311,8 +294,8 @@ test("a prefetch runs load once; the navigation uses that result once, a later o
 
 const userContext = createRouteContext<{ name: string } | null>("nav-user", null)
 
-/** A global middleware that sets the user for each navigation and refresh, and loads of `s` and `s-a` that read it; `answer` decides what the middleware returns on its run `n`. */
-function contextSetup(options: { answer?: (n: number) => unknown; serverRendered?: boolean } = {}) {
+/** A global middleware that sets the user for each navigation and refresh, and loads of `s` and `s-a` that read it, or with `reads` those of `readSetup`; `answer` decides what the middleware returns on its run `n`. */
+function contextSetup(options: { answer?: (n: number) => unknown; serverRendered?: boolean; reads?: boolean } = {}) {
   let count = 0
   const auth: Middleware = (_to, _from, ctx) => {
     ctx.context.set(userContext, { name: `ada ${++count}` })
@@ -323,11 +306,11 @@ function contextSetup(options: { answer?: (n: number) => unknown; serverRendered
     user: (ctx.context as LoaderContext["context"]).get(userContext)?.name,
   })
   if (!options.serverRendered)
-    return { ...sharedSetup({ middleware, load: { s: read, "s-a": read } }), middlewareRuns: () => count }
+    return { ...loadSetup({ middleware, load: { s: read, "s-a": read } }), middlewareRuns: () => count }
   history.replaceState(null, "", "/s/a")
-  const setup = sharedSetup({
+  const setup = (options.reads ? readSetup : loadSetup)({
     middleware,
-    load: { s: read, "s-a": read },
+    ...(options.reads ? {} : { load: { s: read, "s-a": read } }),
     route: {
       name: "s-a",
       path: "/s/a",
@@ -341,7 +324,9 @@ function contextSetup(options: { answer?: (n: number) => unknown; serverRendered
     },
     payload: {
       route: "s-a",
-      data: { s: { user: "server" }, "s-a": { user: "server" } },
+      ...(options.reads
+        ? { data: {}, reads: { s: { page: { user: "server" } }, "s-a": { page: { user: "server" } } } }
+        : { data: { s: { user: "server" }, "s-a": { user: "server" } } }),
       state: {},
       config: {},
       serverRendered: true,
@@ -376,13 +361,17 @@ test("the refresh after a POST action on a server-rendered page runs the middlew
 })
 
 test("a refresh whose middleware returns false keeps the page; one that redirects replaces the entry once", async () => {
-  const kept = contextSetup({ serverRendered: true, answer: () => false })
+  const kept = contextSetup({ serverRendered: true, reads: true, answer: () => false })
   await kept.navigator.refresh()
   expect(kept.runs).toEqual({})
   expect(kept.updates).toEqual([])
   expect(location.href).toBe("http://localhost/s/a")
   navigator?.destroy()
-  const moved = contextSetup({ serverRendered: true, answer: (n) => (n === 1 ? redirect("/login") : undefined) })
+  const moved = contextSetup({
+    serverRendered: true,
+    reads: true,
+    answer: (n) => (n === 1 ? redirect("/login") : undefined),
+  })
   const length = history.length
   await moved.navigator.refresh()
   await settle()
@@ -394,7 +383,11 @@ test("a refresh whose middleware returns false keeps the page; one that redirect
 })
 
 test("a refresh whose middleware redirects to the same page ends at the redirect-loop error, not in a loop", async () => {
-  const { updates, navigator, middlewareRuns } = contextSetup({ serverRendered: true, answer: () => redirect("/s/a") })
+  const { updates, navigator, middlewareRuns } = contextSetup({
+    serverRendered: true,
+    reads: true,
+    answer: () => redirect("/s/a"),
+  })
   await navigator.refresh()
   await settle()
   expect(middlewareRuns()).toBeLessThan(5)
@@ -404,8 +397,8 @@ test("a refresh whose middleware redirects to the same page ends at the redirect
   })
 })
 
-test("a refresh of a page with no route middleware runs only its loads", async () => {
-  const { runs, updates, navigator } = sharedSetup({ load: { s: () => ({ n: 1 }) } })
+test("a refresh of a page with no route middleware sends only its reads", async () => {
+  const { runs, updates, navigator } = readSetup({ read: { s: () => ({ n: 1 }) } })
   await navigator.navigate("/s")
   await navigator.refresh()
   expect(runs).toEqual({ s: 2 })
@@ -425,8 +418,8 @@ test("a prefetched load that read the route context is not reused: the navigatio
   expect(updates.at(-1)!.data).toEqual({ s: { user: "ada 1" }, "s-a": { user: "ada 1" } })
 })
 
-test("prefetch(to, { data: false }) loads chunks only: no load runs and a navigation runs it", async () => {
-  const { runs, navigator } = sharedSetup()
+test("prefetch(to, { data: false }) loads chunks only: no read is sent and a navigation sends it", async () => {
+  const { runs, navigator } = readSetup()
   expect(await navigator.prefetch("/s/a", { data: false })).toEqual({ type: "chunks" })
   await settle()
   expect(runs).toEqual({})
@@ -434,12 +427,9 @@ test("prefetch(to, { data: false }) loads chunks only: no load runs and a naviga
   expect(runs).toEqual({ s: 1, "s-a": 1 })
 })
 
-test("prefetch returns loaded with the route data, and the following navigate runs no second load", async () => {
-  const { runs, updates, navigator } = sharedSetup()
-  expect(await navigator.prefetch("/s/a")).toEqual({
-    type: "loaded",
-    data: { s: { from: "s" }, "s-a": { from: "s-a" } },
-  })
+test("prefetch of a page with reads returns loaded without their values, and the following navigate sends no second one", async () => {
+  const { runs, updates, navigator } = readSetup()
+  expect(await navigator.prefetch("/s/a")).toEqual({ type: "loaded", data: {} })
   expect(await navigator.prefetch("/s/a")).toEqual(expect.objectContaining({ type: "loaded" }))
   expect(runs).toEqual({ s: 1, "s-a": 1 })
   await navigator.navigate("/s/a")
@@ -451,7 +441,7 @@ test("a held result is used once and expires after 30 seconds", async () => {
   const clock = spyOn(performance, "now")
   try {
     clock.mockReturnValue(1000)
-    const { runs, navigator } = sharedSetup({ data: { staleReload: "blocking" } })
+    const { runs, navigator } = loadSetup({ data: { staleReload: "blocking" } })
     await navigator.prefetch("/s/a")
     await navigator.navigate("/login")
     clock.mockReturnValue(1000 + 30_000)
@@ -471,9 +461,9 @@ test("a held result is used once and expires after 30 seconds", async () => {
   }
 })
 
-test("prefetch returns redirect and error results of a load, never rejects, and holds neither", async () => {
-  const { runs, navigator } = sharedSetup({
-    load: {
+test("prefetch returns redirect and error results of a read, never rejects, and holds neither", async () => {
+  const { runs, navigator } = readSetup({
+    read: {
       "s-a": () => {
         throw redirect("/login")
       },
@@ -494,7 +484,7 @@ test("prefetch returns redirect and error results of a load, never rejects, and 
 })
 
 test("loaded.data holds the loads that ran: a layout or parent the screen keeps is not in it", async () => {
-  const { runs, navigator } = sharedSetup()
+  const { runs, navigator } = loadSetup()
   await navigator.navigate("/s")
   expect(await navigator.prefetch("/s/a")).toEqual({ type: "loaded", data: { "s-a": { from: "s-a" } } })
   expect(runs).toEqual({ s: 1, "s-a": 1 })
@@ -502,7 +492,7 @@ test("loaded.data holds the loads that ran: a layout or parent the screen keeps 
 
 test("a prefetch cancelled by a superseded navigation to the same page resolves skipped", async () => {
   let release: () => void = () => {}
-  const { navigator } = sharedSetup({
+  const { navigator } = loadSetup({
     load: {
       "s-a": () => new Promise((resolve) => (release = () => resolve({ late: true }))),
     },
@@ -519,7 +509,7 @@ test("a prefetch cancelled by a superseded navigation to the same page resolves 
 
 test("a prefetch of a URL a navigation is loading joins that load and runs none", async () => {
   let release: () => void = () => {}
-  const { runs, navigator } = sharedSetup({
+  const { runs, navigator } = loadSetup({
     load: {
       "s-a": () => new Promise((resolve) => (release = () => resolve({ ok: true }))),
     },
@@ -535,14 +525,14 @@ test("a prefetch of a URL a navigation is loading joins that load and runs none"
 })
 
 test("a route location that names no page or lacks a param resolves skipped", async () => {
-  const { runs, navigator } = sharedSetup()
+  const { runs, navigator } = readSetup()
   expect(await navigator.prefetch({ name: "nope" } as never)).toEqual({ type: "skipped" })
   expect(await navigator.prefetch({ name: "u", params: {} } as never)).toEqual({ type: "skipped" })
   expect(runs).toEqual({})
 })
 
-test("prefetch returns chunks for a page without a load and skipped for a target that is no page", async () => {
-  const { sent, navigator } = sharedSetup()
+test("prefetch returns chunks for a page without reads and skipped for a target that is no page", async () => {
+  const { sent, navigator } = readSetup()
   expect(await navigator.prefetch("/login")).toEqual({ type: "chunks" })
   expect(await navigator.prefetch("https://other.example/s/a")).toEqual({ type: "skipped" })
   expect(await navigator.prefetch("/nowhere/at/all")).toEqual({ type: "skipped" })
@@ -550,7 +540,7 @@ test("prefetch returns chunks for a page without a load and skipped for a target
 })
 
 test("the router's prefetch passes its options and resolves skipped on the server", async () => {
-  const { runs, navigator } = sharedSetup()
+  const { runs, navigator } = readSetup()
   const router = createRouterApi({
     navigator,
     baseURL: "/",
@@ -574,7 +564,7 @@ function withNavigateTarget<T>(run: () => Promise<T>): Promise<T> {
 describe("a redirect from a server function handler carries document and replace", () => {
   const call = async (flags: { document?: true; replace?: true }) => {
     stubFetch(() => fnRedirect("/login", flags))
-    const { navigator } = sharedSetup()
+    const { navigator } = readSetup()
     await withNavigateTarget(async () => {
       const error = await goLogin("x").catch((reason) => reason)
       expect([error.to, error.document, error.replace]).toEqual(["/login", flags.document, flags.replace])
@@ -609,14 +599,14 @@ describe("a redirect from a server function handler carries document and replace
   })
 })
 
-test("the redirect of a superseded run's call is dropped and never reaches the shared run that replaced it", async () => {
+test("the redirect of a superseded run's call is dropped and never reaches the read that replaced it", async () => {
   let answer: () => void = () => {}
   let releaseLoop: () => void = () => {}
   const answered = new Promise<void>((resolve) => (answer = resolve))
   const calls = stubFetch(() => answered.then(() => fnRedirect("/login")))
-  const { updates, navigator } = sharedSetup({
-    load: {
-      "s-a": () => goLogin("x"),
+  const { updates, navigator } = readSetup({
+    read: {
+      "s-a": ({ signal }) => goLogin("x", { signal }),
       loop: () => new Promise((resolve) => (releaseLoop = () => resolve({ loop: true }))),
     },
   })
@@ -637,11 +627,11 @@ test("the redirect of a superseded run's call is dropped and never reaches the s
   expect(updates.map((update) => update.route)).toEqual(["loop"])
 })
 
-test("a call the page makes while a shared load runs navigates to its own redirect", async () => {
+test("a call the page makes while a read runs navigates to its own redirect", async () => {
   let release: () => void = () => {}
   const calls = stubFetch(() => fnRedirect("/login"))
-  const { updates, navigator } = sharedSetup({
-    load: { "s-a": () => new Promise((resolve) => (release = () => resolve({ late: true }))) },
+  const { updates, navigator } = readSetup({
+    read: { "s-a": () => new Promise((resolve) => (release = () => resolve({ late: true }))) },
   })
   await withNavigateTarget(async () => {
     const pending = navigator.navigate("/s/a").catch(() => {})
@@ -660,7 +650,7 @@ test("a call the page makes while a shared load runs navigates to its own redire
 
 test("a redirect from a data call of the committed page replaces that page, a click's call pushes", async () => {
   const calls = stubFetch(() => fnRedirect("/login"))
-  const { navigator } = sharedSetup()
+  const { navigator } = readSetup()
   const store = createAsyncData()
   await withNavigateTarget(async () => {
     await navigator.navigate("/s")
@@ -683,7 +673,7 @@ test("a redirect from a data call of the committed page replaces that page, a cl
 
 test("a call made after an await with the load's signal is held for the run", async () => {
   const calls = stubFetch(() => fnRedirect("/login"))
-  const { updates, navigator } = sharedSetup({
+  const { updates, navigator } = loadSetup({
     load: {
       "s-a": async ({ signal }) => {
         await Promise.resolve()
@@ -699,9 +689,9 @@ test("a call made after an await with the load's signal is held for the run", as
   expect(updates.map((update) => update.route)).toEqual(["login"])
 })
 
-test("a shared load's redirect to another origin without external is a 500 and is not followed", async () => {
-  const { updates, navigator } = sharedSetup({
-    load: {
+test("a read's redirect to another origin without external is a 500 and is not followed", async () => {
+  const { updates, navigator } = readSetup({
+    read: {
       "s-a": () => {
         throw redirect("https://evil.example/x")
       },
@@ -716,7 +706,7 @@ test("a shared load's redirect to another origin without external is a 500 and i
 
 test("a prefetched shared run is dropped once the parent on screen changed since the prefetch", async () => {
   let version = 0
-  const { runs, updates, navigator } = sharedSetup({
+  const { runs, updates, navigator } = loadSetup({
     load: { s: () => ({ v: ++version }), "s-a": async ({ parent }) => ({ parent: await parent() }) },
   })
   await navigator.navigate("/s")

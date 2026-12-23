@@ -9,6 +9,7 @@ import {
   idle,
   install,
   installHead,
+  loadPage,
   makeNavigator,
   page,
   quiet,
@@ -409,7 +410,7 @@ test("prefetch adds rel=prefetch as=style for each target stylesheet the documen
 
 describe("prefetched preload hints", () => {
   const hero: LazyRoute = {
-    ...page("hero", "/hero", true),
+    ...loadPage("hero", "/hero"),
     sharedLoader: async () => ({
       load: () => "hero",
       head: (): HeadInput => ({

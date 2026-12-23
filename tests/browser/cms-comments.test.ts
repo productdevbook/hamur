@@ -6,28 +6,25 @@ import { browserDescribe, SERVER_TIMEOUT, type Page } from "./runner.ts"
 const FILES = {
   "server/index.ts": 'export { login } from "./login.ts"\nexport { pageComments } from "./comments.ts"\n',
   "server/comments.ts": `import { useComments } from "@hamur/cms/server"
-import { defineHandler } from "hamur/server"
+import { defineHandler, std } from "hamur/server"
 
 export const pageComments = defineHandler({
-  route: "/api/page-comments",
   method: "GET",
+  input: std.object({ slug: std.array(std.string()) }),
   cache: { maxAge: 3600 },
-  handler: (_, { event }) => useComments(event, { collection: "posts", id: event.url.searchParams.get("id") ?? "" }),
+  handler: ({ slug }, { event }) => useComments(event, { collection: "posts", id: slug.join("/") }),
 })
 `,
-  "app/pages/[...slug].load.ts": `import type { Load } from "hamur/app"
-
-export const load = (async ({ route, fetch }) => ({
-  comments: await fetch("/api/page-comments", { query: { id: route.path.slice(1) } }),
-})) satisfies Load
-`,
-  "app/pages/[...slug].ts": `import { useData } from "@hamur/adapter-html"
-import { CmsComments, type CmsCommentsProps } from "@hamur/cms/html"
+  "app/pages/[...slug].ts": `import { param, read, useData } from "@hamur/adapter-html"
+import { CmsComments } from "@hamur/cms/html"
 import { ContentRenderer, useContentPage } from "@hamur/content/html"
+import { pageComments } from "#server"
+
+export const reads = { comments: read(pageComments, { slug: param("...slug") }) }
 
 export default function Post(): string {
   const post = useContentPage("posts")
-  const { comments } = useData<CmsCommentsProps>()
+  const { comments } = useData(reads)
   return "<main>" + (post ? ContentRenderer({ value: post }) : "Nothing here") + CmsComments({ comments }) + "</main>"
 }
 `,

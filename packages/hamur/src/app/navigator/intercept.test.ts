@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
 import { createError } from "../error.ts"
-import type { LoaderContext } from "../loader.ts"
 import { createRouterApi } from "../router-api.ts"
 import { routeStateOf } from "../../adapter/route-state.ts"
 import type { ResolvedRoute } from "../../adapter/types.ts"
@@ -15,7 +14,9 @@ import {
   makeNavigator,
   page,
   pop,
+  readPage,
   root,
+  shownData,
   uninstall,
   until,
   windowListeners,
@@ -49,12 +50,9 @@ describe("intercepting routes and route masks", () => {
     matched: [],
   })
   const photo = page("photo-id", "/photo/:id")
-  /** A client record, as `#hamur/routes` writes one for the browser: `hasLoader` and the shared `x.load.ts`, no server `loader`. */
   const modal: LazyRoute = {
-    ...page("feed@modal-photo-id", "/photo/:id"),
+    ...readPage("feed@modal-photo-id", "/photo/:id", ({ id }) => ({ photo: id })),
     intercept: "..",
-    hasLoader: true,
-    sharedLoader: async () => ({ load: (context: LoaderContext) => ({ photo: context.params.id }) }),
   }
   const feed: LazyRoute = {
     ...page("feed", "/feed"),
@@ -84,7 +82,7 @@ describe("intercepting routes and route masks", () => {
           void updates.push({
             route: ctx.route.name,
             outlet: ctx.tree.components.find((entry) => entry.id === "feed")?.outlets?.modal as Outlet | undefined,
-            data: { ...(ctx.payload.data as Record<string, unknown>) },
+            data: shownData(ctx.payload),
             mask: routeStateOf(ctx).mask,
           }),
       },
@@ -285,10 +283,12 @@ describe("intercepting routes and route masks", () => {
     }
   })
 
-  test("a failing load of the intercepting route shows its boundary in the slot and keeps the page", async () => {
+  test("a failing read of the intercepting route shows its boundary in the slot and keeps the page", async () => {
     const broken: LazyRoute = {
-      ...modal,
-      sharedLoader: async () => ({ load: () => Promise.reject(createError({ status: 503, message: "no photo" })) }),
+      ...readPage("feed@modal-photo-id", "/photo/:id", () =>
+        Promise.reject(createError({ status: 503, message: "no photo" })),
+      ),
+      intercept: "..",
     }
     const opened = (covering: Partial<LazyRoute>) => {
       const slot = { routes: [], intercepts: [{ ...broken, ...covering }] }

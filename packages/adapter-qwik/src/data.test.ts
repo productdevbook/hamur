@@ -34,7 +34,7 @@ const container = (html: string) => /<hamur-app\b[^>]*>/.exec(html)?.[0] ?? ""
 /** The JSON of the core's payload script. */
 const payloadOf = (html: string) => /<script\b[^>]*id="__hamur_payload"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ""
 
-test("useData reads the loader's data, useAsyncData and useFetch the value the server awaited", async () => {
+test("useData gives a page its read, useAsyncData and useFetch the value the server awaited", async () => {
   const { response, html } = await page("/")
   expect(response.status).toBe(200)
   expect(textOf(html, "data")).toBe("Data: Hello from the loader")

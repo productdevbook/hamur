@@ -290,7 +290,7 @@ describe("slots", () => {
     expect(components[0]!.outlets!.team).toBe(shown)
   })
 
-  test("a slot's load gets the slot's own params and search, not the main route's", async () => {
+  test("a slot's reads get the slot's own params and search, not the main route's", async () => {
     const tab: StandardSchemaV1 = {
       "~standard": {
         version: 1,
@@ -300,7 +300,7 @@ describe("slots", () => {
     }
     const members = {
       ...page("dash@team-teamId", "/dash/:teamId"),
-      hasLoader: true,
+      reads: { members: { h: "members", i: { team: { "~p": "teamId" }, tab: { "~s": "tab" } } } },
       component: async () => ({ default: "members", search: tab }),
     }
     const owner: LazyRoute = {
@@ -309,32 +309,32 @@ describe("slots", () => {
     }
     const match = createRouteTable([owner]).match("/dash/7")!
     expect(match.params).toEqual({ id: "7" })
-    const [load] = slotLoads(match)
-    expect(load!.match.chain.map((entry) => entry.name)).toEqual(["dash@team-teamId"])
-    expect(await slotInput(new URL("http://x/dash/7?tab=a"), load!.match)).toEqual({
+    const [slot] = slotLoads(match, undefined, true)
+    expect(slot!.match.chain.map((entry) => entry.name)).toEqual(["dash@team-teamId"])
+    expect(await slotInput(new URL("http://x/dash/7?tab=a"), slot!.match)).toEqual({
       params: { teamId: "7" },
       search: { tab: "slot:a" },
     })
   })
 
-  test("slotLoads lists only slots with a page and a load, of owners before a caught failure's index", () => {
-    const loaded = (name: string, path: string, children: LazyRoute[] = []): LazyRoute => ({
-      ...page(name, path, children),
-      hasLoader: true,
+  test("slotLoads lists only slots with a page and reads, of owners before a caught failure's index", () => {
+    const reading = (name: string, path: string): LazyRoute => ({
+      ...page(name, path),
+      reads: { post: { h: "post" } },
     })
     const inner: LazyRoute = {
       ...page("dash-x", "/dash/x"),
-      slots: { side: { routes: [loaded("dash-x@side", "/dash/x")] } },
+      slots: { side: { routes: [reading("dash-x@side", "/dash/x")] } },
     }
     const owner: LazyRoute = {
       ...page("dash", "/dash", [inner]),
       slots: {
-        team: { routes: [loaded("dash@team-x", "/dash/x")] },
+        team: { routes: [reading("dash@team-x", "/dash/x")] },
         empty: { routes: [page("dash@empty-x", "/dash/x")] },
       },
     }
     const match = createRouteTable([owner]).match("/dash/x")!
-    const names = (below?: number) => slotLoads(match, below).map((slot) => `${slot.owner}:${slot.name}`)
+    const names = (below?: number) => slotLoads(match, below, true).map((slot) => `${slot.owner}:${slot.name}`)
     expect(names()).toEqual(["0:team", "1:side"])
     expect(names(1)).toEqual(["0:team"])
     expect(names(0)).toEqual([])
@@ -371,8 +371,7 @@ describe("intercepting routes", () => {
   const modal: LazyRoute = {
     ...page("feed@modal-photo-id", "/photo/:id"),
     intercept: "..",
-    hasLoader: true,
-    sharedLoader: async () => ({ load: () => ({}) }),
+    reads: { photo: { h: "photo", i: { id: { "~p": "id" } } } },
   }
   const feed: LazyRoute = { ...page("feed", "/feed"), slots: { modal: { routes: [], intercepts: [modal] } } }
   const photo = page("photo-id", "/photo/:id")
@@ -446,7 +445,7 @@ describe("meta.parents and meta.appRoot", () => {
     expect(resolved.matched.map((entry) => entry.name)).toEqual(["admin-print"])
   })
 
-  test("a record placed under the parent its meta.parents names has the chain, loads and middleware of that parent only", async () => {
+  test("a record placed under the parent its meta.parents names has the chain, reads and middleware of that parent only", async () => {
     const loaded: string[] = []
     const tracked = (name: string, path: string, children: LazyRoute[] = [], parents?: string): LazyRoute => ({
       ...route(name, path, children),
@@ -455,7 +454,7 @@ describe("meta.parents and meta.appRoot", () => {
         loaded.push(name),
         { default: name, meta: { middleware: () => {}, ...(parents === undefined ? {} : { parents }) } }
       ),
-      loader: async () => ({ load: () => name }),
+      reads: { [name]: { h: name } },
     })
     const table = createRouteTable([
       tracked("dash", "/dash", [
@@ -465,6 +464,7 @@ describe("meta.parents and meta.appRoot", () => {
     ])
     const { chain } = table.match("/dash/a/print")!
     expect(chain.map((entry) => entry.name)).toEqual(["dash", "dash-a-print"])
+    expect(chain.flatMap((entry) => Object.keys(entry.reads ?? {}))).toEqual(["dash", "dash-a-print"])
     expect((await loadModules(chain)).map((module) => typeof module.meta?.middleware)).toEqual(["function", "function"])
     expect(loaded.sort()).toEqual(["dash", "dash-a-print"])
     expect(table.match("/dash/a/b")!.chain.map((entry) => entry.name)).toEqual(["dash", "dash-a", "dash-a-b"])
@@ -848,8 +848,7 @@ test("route.matched is { name, path, meta } per page, outermost first, the same 
           name: "child",
           path: "/p/:id",
           file: server ? "/home/me/shop/app/pages/p/[id].ts" : "app/pages/p/[id].ts",
-          hasLoader: true,
-          sharedLoader: async () => ({ load: () => ({}) }),
+          reads: { post: { h: "post", i: { id: { "~p": "id" } } } },
           component: async () => childModule,
           children: [],
         },
@@ -868,7 +867,7 @@ test("route.matched is { name, path, meta } per page, outermost first, the same 
     { name: "child", path: "/p/:id", meta: {} },
   ])
   for (const entry of server) expect(Object.keys(entry)).toEqual(["name", "path", "meta"])
-  expect(JSON.stringify(server)).not.toMatch(/home|app\/pages|loader|file|children/)
+  expect(JSON.stringify(server)).not.toMatch(/home|app\/pages|reads|file|children/)
   expect(await resolve(chain(false))).toEqual(server)
   const again = await resolve(serverRoutes)
   expect(again[0]).toBe(server[0]!)
