@@ -214,6 +214,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'prompt-input',
   'image-compare',
   'bottom-navigation',
+  'announcement-banner',
   'animated-image',
   'section-nav',
   'log',

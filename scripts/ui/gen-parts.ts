@@ -489,6 +489,8 @@ const COMPONENTS = [
   'sticky',
   'header',
   'header-row',
+  'announcement-banner',
+  'announcement-banner-item',
   'drill-down-menu',
   'drill-down-menu-level',
   'log',
@@ -676,6 +678,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'sticky',
   'header',
   'header-row',
+  'announcement-banner',
+  'announcement-banner-item',
   'drill-down-menu',
   'drill-down-menu-level',
   'log',
@@ -780,6 +784,10 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
   'spotlight-command': { root: 'hamur-spotlight-command', parts: 'hamur-spotlight' },
   'transfer-list-list': { root: 'hamur-transfer-list-list', parts: 'hamur-transfer-list' },
   'tree-select-group': { root: 'hamur-tree-select-group', parts: 'hamur-tree-select-group' },
+  'announcement-banner-item': {
+    root: 'hamur-announcement-banner-item',
+    parts: 'hamur-announcement-banner',
+  },
   'table-of-contents-item': {
     root: 'hamur-table-of-contents-item',
     parts: 'hamur-table-of-contents',
@@ -1231,6 +1239,20 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       action: 'MenuAction',
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  'announcement-banner': {
+    content: {
+      root: {
+        from: '../AnnouncementBannerRootContent.svelte',
+        name: 'AnnouncementBannerRootContent',
+      },
+    },
+  },
+  'announcement-banner-item': {
+    component: 'AnnouncementBanner',
+    root: 'Item',
+    names: { root: 'Item' },
+    before: { from: '../announcementBannerParts.svelte', name: 'useAnnouncementBannerItem' },
   },
   log: {
     typedRef: ['jumpToEnd'],
@@ -5171,6 +5193,29 @@ const ANGULAR_NAMES: Record<
       class: 'SidebarSubmenu',
       selector: 'hamurSidebarSubmenu',
       exportAs: 'hamurSidebarSubmenu',
+    },
+  },
+  'announcement-banner': {
+    root: {
+      class: 'AnnouncementBannerRoot',
+      selector: 'hamurAnnouncementBannerRoot',
+      exportAs: 'hamurAnnouncementBannerRoot',
+      types: { storageKey: 'string | null' },
+      hooks: { from: '../announcementBannerParts', name: 'injectAnnouncementBannerRoot' },
+      afterContent: { from: '../announcementBannerParts', name: 'appendAnnouncementBannerScript' },
+    },
+  },
+  'announcement-banner-item': {
+    root: {
+      class: 'AnnouncementBannerItem',
+      selector: 'hamurAnnouncementBannerItem',
+      exportAs: 'hamurAnnouncementBannerItem',
+      hooks: { from: '../announcementBannerParts', name: 'injectAnnouncementBannerItem' },
+    },
+    close: {
+      class: 'AnnouncementBannerClose',
+      selector: 'hamurAnnouncementBannerClose',
+      exportAs: 'hamurAnnouncementBannerClose',
     },
   },
   'table-of-contents': {
@@ -10493,6 +10538,13 @@ const SHARED_MODULES: Record<
     types: 'sidebar',
     dir: 'sidebar/menu-item',
     webModule: 'src/sidebar/index.ts',
+  },
+  'announcement-banner-item': {
+    module: 'announcement-banner',
+    tags: 'announcementBannerItemTags',
+    types: 'announcement-banner',
+    dir: 'announcement-banner/item',
+    webModule: 'src/announcement-banner/index.ts',
   },
   'table-of-contents-item': {
     module: 'table-of-contents',

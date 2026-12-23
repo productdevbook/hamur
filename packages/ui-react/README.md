@@ -711,6 +711,26 @@ helper `tests/ui-upstream/react/test/filterDropdown.tsx` imports the removed `us
 `MenuFilterPopupInteraction`, the one Menu's popup runs. The parts stay: 25 of the 28 tests render them
 (`docs/design/log/as-built/618.md`).
 
+## Announcement Banner
+
+`import { AnnouncementBanner } from '@hamur/ui-react/announcement-banner'`: `Root`, `Region`, `Item`, `Close` and `Status`.
+
+```tsx
+<AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+  <AnnouncementBanner.Status />
+  <AnnouncementBanner.Region>
+    <AnnouncementBanner.Item value="outage">
+      Uploads are failing. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+    <AnnouncementBanner.Item value="release">
+      Version 4 is out. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+  </AnnouncementBanner.Region>
+</AnnouncementBanner.Root>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. Each part takes `render` and `className`.
+
 ## Sticky
 
 `import { Sticky } from '@hamur/ui-react/sticky'`: one part, a `<div>`; `render` gives another element.

@@ -468,6 +468,9 @@ const components = [
   'PhoneInput',
   'PhoneInputForm',
   'PhoneInputCountries',
+  'AnnouncementBanner',
+  'AnnouncementBannerOutage',
+  'AnnouncementBannerArrival',
   'BottomNavigation',
   'Sticky',
   'StickyStacked',
@@ -2161,7 +2164,12 @@ const TIMER_CLOCK_START = Date.UTC(2026, 0, 1, 10)
 const clockedComponents = new Set(['Timer', 'TimerStopwatch', 'TimerTarget', 'TimerExtend'])
 /** Examples that measure frames or timing and fail when other pages share the CPU. */
 // The three keep their choice in localStorage, which the pages of a context share and hear.
-const serialComponents = new Set<string>(['ColorMode', 'ColorModeSegment', 'ColorModeToggle'])
+const serialComponents = new Set<string>([
+  'ColorMode',
+  'ColorModeSegment',
+  'ColorModeToggle',
+  'AnnouncementBanner',
+])
 interface TimerNode {
   textContent: string | null
   getAttribute(name: string): string | null
@@ -17247,6 +17255,48 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.insertText('+39 06 1234567')
     await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
     return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
+  },
+  async AnnouncementBanner(page) {
+    const items = page.locator('.host .announcement-banner-item:visible:not([inert])')
+    const reset = page.locator('.host .announcement-banner-button')
+    await reset.click()
+    await items.filter({ hasText: 'Orders pause' }).waitFor({ timeout: 3000 })
+    await items.locator('.announcement-banner-close').press('Enter')
+    await items.filter({ hasText: 'autumn menu' }).waitFor({ timeout: 3000 })
+    await page.locator('.host .announcement-banner-item:focus').waitFor({ timeout: 3000 })
+    await page.reload()
+    await items.filter({ hasText: 'autumn menu' }).waitFor({ timeout: 10000 })
+    // The stored state is painted before hydration: the button works only after it.
+    await page.waitForLoadState('networkidle')
+    if ((await items.count()) !== 1) throw new Error('the dismissed message came back on reload')
+    await reset.click()
+    await items.filter({ hasText: 'Orders pause' }).waitFor({ timeout: 3000 })
+    return 'the higher priority shows first; Enter on Close moves focus to the next message; a reload keeps the dismissal and reset brings it back'
+  },
+  async AnnouncementBannerOutage(page) {
+    const items = page.locator('.host .announcement-banner-item:visible')
+    await items.filter({ hasText: 'Card payments' }).waitFor({ timeout: 3000 })
+    if ((await page.locator('.host .announcement-banner-close:visible').count()) !== 0)
+      throw new Error('the outage has a Close')
+    await page.locator('.host .announcement-banner-button').click()
+    await items.filter({ hasText: 'bread workshop' }).waitFor({ timeout: 3000 })
+    return 'the outage has no Close; resolving it shows the queued message'
+  },
+  async AnnouncementBannerArrival(page) {
+    // The message on its way out is inert.
+    const items = page.locator('.host .announcement-banner-item:visible:not([inert])')
+    const status = page.locator('.host [role="status"]')
+    const publish = page.locator('.host .announcement-banner-button').first()
+    await items.filter({ hasText: 'on Saturdays' }).waitFor({ timeout: 3000 })
+    await publish.click()
+    await items.filter({ hasText: 'running late' }).waitFor({ timeout: 3000 })
+    await status.filter({ hasText: 'running late' }).waitFor({ state: 'attached', timeout: 3000 })
+    await items.locator('.announcement-banner-close').press('Enter')
+    await items.filter({ hasText: 'on Saturdays' }).waitFor({ timeout: 3000 })
+    await items.locator('.announcement-banner-close').press('Enter')
+    await page.locator('.host .announcement-banner-region').waitFor({ state: 'hidden', timeout: 3000 })
+    await publish.and(page.locator(':focus')).waitFor({ timeout: 3000 })
+    return 'a later message is said by the Status; after the last dismissal focus is on finalFocus'
   },
   async SectionNav(page) {
     const host = page.locator('.host')

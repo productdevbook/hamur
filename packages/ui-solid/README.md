@@ -404,6 +404,26 @@ The defaults read from core's spec are literals since core's `spec` is gone. The
 
 Every popup part renders on `src/internals/primitive-popup.tsx`, so `internals/popups/popups.ts`, `internals/popups/positioning.ts` and `internals/popups/popupStore.ts` are deleted. What parts still read from them moved: `PopupBubblingContext`, `createPopupBubbling` and `usePortalBubbling` to `internals/popups/bubbling.ts`, `useOpenChangeComplete` to `internals/popups/valuePopup.ts` (its one user, `useMountTransition`), and the positioner prop types (`AnchorPositioningProps`, `AnchorProp`) to `internals/popups/positionerProps.ts`. `ValuePopupStore` and `useAnchoredScrollLock`, which no part used, went with them. The rest of `internals/popups` (the portal, the focus guards, the floating tree, the effects and the part helpers) is the primitive renderer's own and stays (`docs/design/log/as-built/641.md`).
 
+## Announcement Banner
+
+`import { AnnouncementBanner } from '@hamur/ui-solid/announcement-banner'`: `Root`, `Region`, `Item`, `Close` and `Status`.
+
+```tsx
+<AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+  <AnnouncementBanner.Status />
+  <AnnouncementBanner.Region>
+    <AnnouncementBanner.Item value="outage">
+      Uploads are failing. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+    <AnnouncementBanner.Item value="release">
+      Version 4 is out. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+  </AnnouncementBanner.Region>
+</AnnouncementBanner.Root>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted.
+
 ## Sticky
 
 `import { Sticky } from '@hamur/ui-solid/sticky'`: one part, a `<div>`; `render` gives another element.

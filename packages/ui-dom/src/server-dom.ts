@@ -1243,3 +1243,4 @@ export function renderFragment(html: string): string {
  */
 export { getSidebarPrehydrationScript } from './sidebar-prehydration'
 export { getColorModePrehydrationScript } from './color-mode-prehydration'
+export { getAnnouncementBannerPrehydrationScript } from './announcement-banner-prehydration'

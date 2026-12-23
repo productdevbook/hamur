@@ -119,6 +119,7 @@ import { zoomableViewTree } from '../../../../packages/ui-dom/src/zoomable-view'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { tableOfContentsTree } from '../../../../packages/ui-dom/src/table-of-contents'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
+import { announcementBannerTree } from '../../../../packages/ui-dom/src/announcement-banner'
 import { truncatedTextTree } from '../../../../packages/ui-dom/src/truncated-text'
 import { drillDownMenuTree } from '../../../../packages/ui-dom/src/drill-down-menu'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
@@ -246,6 +247,7 @@ export const trees: Record<string, PartTree> = {
   sticky: stickyTree,
   'table-of-contents': tableOfContentsTree,
   header: headerTree,
+  'announcement-banner': announcementBannerTree,
   'drill-down-menu': drillDownMenuTree,
   'link-card': linkCardTree,
   'animated-image': animatedImageTree,

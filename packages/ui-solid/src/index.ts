@@ -2,6 +2,7 @@
 // (`@hamur/ui-solid/<id>`).
 export { AgentAvatar } from './agent-avatar'
 export { AngleSlider } from './angle-slider'
+export { AnnouncementBanner } from './announcement-banner'
 export { Breadcrumb } from './breadcrumb'
 export { Calendar } from './calendar'
 export { Carousel } from './carousel'

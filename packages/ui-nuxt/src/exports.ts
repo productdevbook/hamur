@@ -36,6 +36,13 @@ export const components: Record<string, string[]> = {
     'AnimatedImageRoot',
     'AnimatedImageStill',
   ],
+  'announcement-banner': [
+    'AnnouncementBannerClose',
+    'AnnouncementBannerItem',
+    'AnnouncementBannerRegion',
+    'AnnouncementBannerRoot',
+    'AnnouncementBannerStatus',
+  ],
   autocomplete: [
     'AutocompleteArrow',
     'AutocompleteBackdrop',

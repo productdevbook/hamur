@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -990,6 +990,24 @@ ids join `neutral-web`'s list in `scripts/ui/test-all.ts` with its wave; until t
 layer's own tests (`test/neutral/`). `test/ssr-html.test.ts` is the web column of the server HTML
 parity (`bun scripts/ui/ssr-html/ssr-html.ts <id>`), and `bun scripts/ui/canary.ts web primitive` and `web
 layer --neutral` prove a run reaches the renderer and the adapter.
+
+## Announcement Banner
+
+`import '@hamur/ui-web/announcement-banner'`: `<hamur-announcement-banner>` with `-region`, `-item`, `-close` and `-status` elements.
+
+```html
+<hamur-announcement-banner>
+  <hamur-announcement-banner-status></hamur-announcement-banner-status>
+  <hamur-announcement-banner-region>
+    <hamur-announcement-banner-item value="release">
+      Version 4 is out.
+      <hamur-announcement-banner-close><button>x</button></hamur-announcement-banner-close>
+    </hamur-announcement-banner-item>
+  </hamur-announcement-banner-region>
+</hamur-announcement-banner>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. Set `items` as a property of the Root; until then the server's `hidden` stays as it is. `dismissedchange` is its event. A server writes the string of `getAnnouncementBannerPrehydrationScript({ items })` from `@hamur/ui-web/server` in a `<script>` as the Root's last child.
 
 ## Sticky
 

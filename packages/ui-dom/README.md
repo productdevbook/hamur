@@ -1075,6 +1075,36 @@ without one. While a static Row holds the focus or an open popup, `--header-stat
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 
+## Announcement Banner
+
+`announcement-banner` exports `announcementBannerPrimitive` (Root, Region, Status) and
+`announcementBannerItemPrimitive` (an Item's own instance, given its Root's as `root`: the Item and its
+Close), their tags, `announcementBannerDocs` and `announcementBannerTree`. Every Item is rendered and
+`hidden` unless it is the current message or on its way out, so the server HTML holds them all. On each
+root commit and after each change of its own the Root moves focus, then says an arrival in the Status, then
+starts the enter and exit styles.
+
+When the message that holds focus goes, by its Close, an action, another tab or the app, focus moves before
+it is hidden: to the next Item itself, so a second Enter dismisses nothing, then to `finalFocus`, the
+element focus came from, or the next one Tab reaches after the Root (`getTabbableAfter` of
+`popups/tabbable`). A more important message waits while focus is in the current one.
+
+`stored-value` keeps a value in `localStorage` or a cookie and in step with the other tabs, for Color Mode
+and Announcement Banner. The dismissed ids are read in the client stage, without a change event, and
+written only by a dismissal or a reset here, which starts from what storage holds then, not from what this
+tab last heard; what another tab sent is not written again. A changed `storageKey` or `storage` reads the
+other place, with the reason `storage`, and keeps and listens there. While `dismissed` is controlled nothing
+is read, written or listened to.
+
+`getAnnouncementBannerPrehydrationScript(options)`, also exported from `server-dom`, is the text of the
+classic `<script>` that the Root renders as its last child, with the CSP nonce: it writes `hidden` on the
+Items and the Region from `localStorage` before the first paint. The strip and its script must reach the
+browser in one chunk of the response, and an Item streamed in after the script keeps its server state until
+hydration. Storage can change between the script and hydration, and a renderer may take the attributes it
+finds as they are, so the Root writes `hidden` itself once its Items are bound. The tests are `test/primitive/announcement-banner.test.ts`,
+`test/announcement-banner-prehydration.test.ts`, `test/stored-value.test.ts` and, in Chromium
+(`VITEST_ENV=chromium`), `test/announcement-banner-browser.test.ts`.
+
 ## Section Nav
 
 `section-nav` exports `sectionNavPrimitive` (Root, List, Indicator) and `sectionNavItemPrimitive` (an Item's
@@ -1109,7 +1139,8 @@ of Tabs and Segment Group. `test/primitive/section-nav.test.ts` covers the roles
 ## Log
 
 `log` exports `logPrimitive` (Root, Viewport, Content, Item, JumpToEnd, Status), `logTags`, `logDocs`,
-`logTree`, `logJumpLabel` (JumpToEnd's text when the app gives none) and `getLogItemText`. A renderer
+`logTree`, `logJumpLabel` (JumpToEnd's text when the app gives none) and `getLogItemText` (`readText` of `read-text`,
+which Announcement Banner says its messages with). A renderer
 passes each Item a `key` and renders `getLogPrehydrationScript()` (`log-prehydration`) right after the
 Viewport in server HTML with `renderBeforeHydration`; it does nothing unless the log is following. The Viewport is the `log` and the scroller,
 `aria-live="off"` unless `announce="native"`. Items are compared a microtask after they bind or

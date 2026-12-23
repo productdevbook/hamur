@@ -420,6 +420,24 @@ const header = [
   '<Header /> > server rendering and hydration > ',
 ]
 
+/** AnnouncementBanner: the Region is its own element, a part has no `className` function of its state, a controlled key's attribute is its value from then on, an attribute cannot say `storageKey={null}`, and there is no `renderToString`; the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const announcementBanner = [
+  '<AnnouncementBanner /> > markup > renders a section for the Region and a native button for the Close',
+  '<AnnouncementBanner /> > markup > hands className the state of each part',
+  '<AnnouncementBanner /> > dismissing > leaves a controlled list to the app, and reads and stores nothing',
+  '<AnnouncementBanner /> > storage > keeps nothing with a storageKey of null',
+  '<AnnouncementBanner /> > server rendering > renders every message',
+  '<AnnouncementBanner /> > server rendering > renders the script as the last child',
+  '<AnnouncementBanner /> > server rendering > renders no script with ',
+  '<AnnouncementBanner /> > server rendering > gives the script the nonce',
+  '<AnnouncementBanner /> > server rendering > lets no id end the script',
+  '<AnnouncementBanner /> > server rendering > the script and the client show the same',
+  '<AnnouncementBanner /> > server rendering > hydrates after the script',
+  '<AnnouncementBanner /> > server rendering > hydrates after a reset',
+  '<AnnouncementBanner /> > server rendering > dismisses after hydration',
+  '<AnnouncementBanner /> > server rendering > renders and hydrates what the server read',
+]
+
 /** Loading Overlay: no `className` of its state. */
 const loadingOverlay = ['<LoadingOverlay /> > on a clock > markup > hands each part its state']
 
@@ -446,6 +464,7 @@ const zoomableView = [
 ]
 
 export const layoutDivergences: string[] = [
+  ...announcementBanner,
   ...animatedImage,
   ...header,
   ...loadingOverlay,

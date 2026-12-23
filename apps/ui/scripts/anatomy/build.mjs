@@ -14,6 +14,7 @@ const LIB = join(dirname(fileURLToPath(import.meta.url)), '../../app/lib')
 const anatomy = {
   accordion: [K.accordionCover, K.accordionDrawing],
   'alert-dialog': [K.alertDialogCover, K.alertDialogDrawing],
+  'announcement-banner': [K.announcementBannerCover, K.announcementBannerDrawing],
   'animated-image': [K.animatedImageCover, K.animatedImageDrawing],
   'angle-slider': [K.angleSliderCover, K.angleSliderDrawing],
   autocomplete: [K.autocompleteCover, K.autocompleteDrawing],

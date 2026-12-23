@@ -76,6 +76,7 @@ import { ZoomableView } from '@base-ui/react/zoomable-view'
 import { Sticky } from '@base-ui/react/sticky'
 import { TableOfContents } from '@base-ui/react/table-of-contents'
 import { Header } from '@base-ui/react/header'
+import { AnnouncementBanner } from '@base-ui/react/announcement-banner'
 import { DrillDownMenu } from '@base-ui/react/drill-down-menu'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { ListDetail } from '@base-ui/react/list-detail'
@@ -473,6 +474,7 @@ const components: Record<string, unknown> = {
   Sticky,
   TableOfContents,
   Header,
+  AnnouncementBanner,
   DrillDownMenu,
   SectionNav,
   Log,

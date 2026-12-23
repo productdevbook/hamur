@@ -2857,6 +2857,8 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // The Status and the Region with an outage and a release, each with its Close (`announcementBannerTree`).
+  'announcement-banner': {},
   // A PlayControl, an Image with an `alt`, and the Still, which the server never renders (`animatedImageTree`).
   'animated-image': {
     fixed: { src: '/cat.gif' },
@@ -3222,3 +3224,23 @@ export function enumerateStates(space: StateSpace): State[] {
   }
   return states.map((state) => (state.name ? state : { ...state, name: 'default' }))
 }
+
+knownDivergences['announcement-banner'] = [
+  {
+    framework: 'vue',
+    attribute: 'data-allow-mismatch',
+    states: (state) => state.props.storage !== 'cookie',
+    reason:
+      "Vue's own hydration hint, which no other renderer has an attribute for: the prehydration script writes `hidden` on the Region and the Items, which Vue would report as an attribute mismatch",
+  },
+  {
+    framework: 'web',
+    extra: 'button',
+    attribute: 'hidden',
+    alone: true,
+    states: (state) =>
+      Boolean((state.props.items as { dismissible?: boolean }[] | undefined)?.[0]?.dismissible === false),
+    reason:
+      "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Close for a message that is not dismissible",
+  },
+]

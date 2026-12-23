@@ -1,0 +1,132 @@
+/*
+ * AnnouncementBanner: no look of its own. `display` is set only while a part is not `hidden`, and
+ * the messages share one grid cell, so the one leaving and the one entering do not stack.
+ */
+.announcement-banner-page,
+.announcement-banner-frame {
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  font-size: 14px;
+}
+.announcement-banner-frame {
+  height: 260px;
+  overflow: auto;
+}
+.announcement-banner-frame:focus-visible,
+.announcement-banner-page a:focus-visible,
+.announcement-banner-frame a:focus-visible,
+.announcement-banner-button:focus-visible,
+.announcement-banner-item:focus-visible,
+.announcement-banner-close:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+hamur-announcement-banner,
+hamur-announcement-banner-status {
+  display: block;
+}
+hamur-announcement-banner-region:not([hidden]) {
+  display: grid;
+}
+.announcement-banner-region:not([hidden]) {
+  display: grid;
+}
+.announcement-banner-item:not([hidden]) {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 4px 16px;
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.announcement-banner-text {
+  flex: 1;
+  margin: 0;
+  padding: 4px 0;
+}
+.announcement-banner-item a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.announcement-banner-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.announcement-banner-svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.announcement-banner-item[data-starting-style],
+.announcement-banner-item[data-ending-style] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .announcement-banner-item {
+    transition: opacity 0.2s;
+  }
+}
+.announcement-banner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border-block-end: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+.announcement-banner-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+}
+.announcement-banner-note {
+  margin: 0;
+  color: var(--demo-muted);
+}
+.announcement-banner-button {
+  padding: 6px 12px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+hamur-sticky.announcement-banner-layer,
+hamur-sticky.announcement-banner-pinned {
+  display: block;
+}
+/* The banner is above the header, so a header that hides on scroll cannot paint over it. */
+.announcement-banner-layer {
+  position: sticky;
+  top: var(--sticky-offset, 0px);
+  z-index: 2;
+}
+.announcement-banner-pinned {
+  position: sticky;
+  top: var(--sticky-offset, 0px);
+  z-index: 1;
+}
+/* A short view gives the space back. */
+@media (max-height: 480px) {
+  .announcement-banner-layer {
+    position: static;
+  }
+}

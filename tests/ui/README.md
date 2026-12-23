@@ -112,6 +112,10 @@ that calls its `useColorMode`.
 with a jump link and a search, one to three Rows of any policy, the fixtures' own CSS that pins and moves
 them, and a page or a scroller under it) and its cases in `src/header/Header.test.tsx`; what a scroll
 decides runs in the browsers only.
+`announcement-banner` has its fixture in `src/announcement-banner/fixtures.tsx` (a Root with an outage above a
+release, each an Item with a Close, buttons before and after it, a Root pinned by Sticky above a header, and
+helpers that read what is shown and stored, dismiss from another tab and run the server's script) and its cases
+in `src/announcement-banner/AnnouncementBanner.test.tsx`; the transitions and Sticky run in the browsers only.
 `log` has its fixtures in `src/log/fixtures.tsx` (a named Log of fixed-height lines with its JumpToEnd
 and Status, one with a Collapsible near the end, and one windowed by a Virtualizer) and its cases in
 `src/log/Log.test.tsx`; jsdom releases it through `following`, and everything that reads a scroll

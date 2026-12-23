@@ -2568,6 +2568,37 @@ const unsorted: ComponentInfo[] = [
     keys: [['Ctrl+B ⌘B', 'Collapses or expands the sidebar']],
   },
   {
+    id: 'announcement-banner',
+    label: 'Announcement Banner',
+    group: 'Feedback',
+    blurb:
+      'The strip above the header that shows one dismissible message at a time, by priority.',
+    more: 'A dismissal is kept and applied before the first paint, only a message that arrives later is announced, and focus has somewhere to go.',
+    parts: ['Root', 'Status', 'Region', 'Item', 'Close'],
+    keys: [
+      ['Tab', 'Moves through the links and the Close of the message shown'],
+      ['Enter Space', 'Dismisses the message; focus moves to the next one'],
+    ],
+  },
+  {
+    id: 'announcement-banner-outage',
+    label: 'Announcement Banner Outage',
+    group: 'Feedback',
+    blurb: 'A message that cannot be dismissed, pinned above a pinned header.',
+    more: 'dismissible: false keeps it shown and leaves out its Close; Sticky stacks the header under the banner.',
+    parts: ['Root', 'Status', 'Region', 'Item', 'Close'],
+    keys: [['Tab', 'Moves through the controls; none is left under a layer']],
+  },
+  {
+    id: 'announcement-banner-arrival',
+    label: 'Announcement Banner Arrival',
+    group: 'Feedback',
+    blurb: 'A more important message that arrives after the page, with dismissals held by the app.',
+    more: 'The Status says the new message once, and finalFocus takes focus after the last dismissal.',
+    parts: ['Root', 'Status', 'Region', 'Item', 'Close'],
+    keys: [['Enter Space', 'Dismisses the message shown']],
+  },
+  {
     id: 'table-of-contents',
     label: 'Table Of Contents',
     group: 'Layout',
@@ -7039,6 +7070,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'announcement-banner',
   'swipe-actions',
   'animated-image',
   'list-detail',
@@ -7048,7 +7080,6 @@ export const newComponents = new Set([
   'table-of-contents',
   'truncated-text',
   'section-nav',
-  'log',
 ])
 
 /** `0` -> `01` */

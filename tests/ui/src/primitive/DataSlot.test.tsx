@@ -169,6 +169,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Segment: 'time-field-segment',
     Trigger: 'popover-trigger',
   },
+  'announcement-banner': {
+    Close: 'announcement-banner-item-close',
+  },
   'table-of-contents': {
     Link: 'table-of-contents-item-link',
   },

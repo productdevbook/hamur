@@ -211,6 +211,7 @@ const NEW_COMPONENTS = [
   'image-compare',
   'phone-input',
   'bottom-navigation',
+  'announcement-banner',
   'drill-down-menu',
   'section-nav',
   'sticky',

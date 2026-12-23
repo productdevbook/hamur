@@ -9593,6 +9593,63 @@ export function headerCover() {
   ])
 }
 
+// ════ Announcement Banner ════════════════════════════════════════════════════════════════════
+// Root around a Region strip above a header: the Item shown, its text and Close, the queued ones
+// hidden behind it, and the visually hidden Status outside the Region
+export function announcementBannerDrawing() {
+  const x0 = 84,
+    w = 336,
+    top = 112,
+    h = 40,
+    x1 = x0 + w,
+    cx = x1 - 22,
+    cy = top + h / 2
+  return frame({
+    name: 'Announcement Banner',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'div · the queue'],
+      ['Status', 'role=status'],
+      ['Region', 'section · landmark'],
+      ['Item', 'group · one shown'],
+      ['Close', 'button'],
+    ],
+    body: [
+      rect(x0 - 6, top - 30, w + 12, h + 42, 6, 'thin dashed'),
+      rect(x0, top - 24, 96, 14, 3, 'thin dashed'),
+      rect(x0, top, w, h, 3, 'part'),
+      rect(x0 + 8, top - 4, w - 16, 4, 0, 'thin dashed'),
+      bar(x0 + 16, cy, 190, 5),
+      rect(cx - 11, cy - 11, 22, 22, 4, 'part fw'),
+      path(`M${f(cx - 4)} ${f(cy - 4)}L${f(cx + 4)} ${f(cy + 4)}M${f(cx + 4)} ${f(cy - 4)}L${f(cx - 4)} ${f(cy + 4)}`, 'tick ink'),
+      rect(x0, top + h + 30, w, 56, 3, 'thin'),
+      bar(x0 + 16, top + h + 58, 80, 6),
+      text(x0, top - 56, 'items · priority · dismissed', 'dim start'),
+      text(x0, top - 42, '[data-starting-style] · [data-ending-style]', 'dim start'),
+    ],
+    bals: [
+      [1, x1 + 6, top - 30, 96],
+      [2, x0 + 96, top - 17, 116],
+      [3, x1, top + 4, 136],
+      [4, x1, top + h - 4, 176],
+      [5, cx + 11, cy, 156],
+    ],
+  })
+}
+export function announcementBannerCover() {
+  const x0 = 45,
+    w = 190,
+    top = 30
+  return cover('Announcement Banner', [
+    rect(x0, top, w, 22, 3, 'part tintp'),
+    bar(x0 + 12, top + 11, 110, 4),
+    path(`M${f(x0 + w - 18)} ${f(top + 7)}l8 8M${f(x0 + w - 10)} ${f(top + 7)}l-8 8`, 'tick ink'),
+    rect(x0, top + 26, w, 24, 3, 'part'),
+    bar(x0 + 12, top + 38, 36, 5, 'bar dk'),
+  ])
+}
+
 // ════ Drill-down Menu ════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which clips the Levels side by side: the one behind to the left, the
 // active one in the frame with its Back, Title and List of Items, each a Link or a Trigger
