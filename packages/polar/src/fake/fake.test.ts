@@ -563,7 +563,7 @@ describe("the API", () => {
     await app.act("pay", "u1", "handbook")
     const before = await readFile(app.file, "utf8")
     const calls: Array<[method: string, path: string, body?: unknown]> = [
-      ["GET", "/v1/refunds/"],
+      ["GET", "/v1/discounts/"],
       ["GET", "/v1/orders"],
       ["GET", "/v1/orders/?currency=usd"],
       ["POST", "/v1/checkouts/", { external_products: ["handbook"], seats: 3 }],
@@ -571,6 +571,22 @@ describe("the API", () => {
     ]
     for (const [method, path, body] of calls) expect(await app.answer(method, path, body)).toBeUndefined()
     expect(await readFile(app.file, "utf8")).toBe(before)
+  })
+
+  test("a refund is listed with its share of the tax, the newest first and by its order", async () => {
+    await app.act("pay", "u1", "handbook", { tax: 200 })
+    await app.act("refund", "u1", "handbook", { amount: 400 })
+    await app.act("refund", "u1", "handbook")
+    await app.act("pay", "u2", "handbook")
+    await app.act("refund", "u2", "handbook")
+    const all = await list("/v1/refunds/", "Refund")
+    expect(all.map(({ amount, tax_amount }) => [amount, tax_amount])).toEqual([
+      [1000, 0],
+      [600, 120],
+      [400, 80],
+    ])
+    const own = await list(`/v1/refunds/?order_id=${all[1]!.order_id}`, "Refund")
+    expect(own.map(({ id }) => id)).toEqual([all[1]!.id, all[2]!.id])
   })
 
   test("fail makes every call fail and leaves access as it was", async () => {

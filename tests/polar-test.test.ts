@@ -85,6 +85,7 @@ export const buy = defineHandler({
 const SERVER = `import { createError, defineMiddleware, defineServer } from "hamur/server"
 
 export { billing, buy, buyPro, buyYearly, goYearly, manage, prices, pro } from "./billing.ts"
+export { runSync, toldEvents } from "./told.ts"
 
 export default defineServer({
   middleware: [
@@ -96,6 +97,34 @@ export default defineServer({
       }),
     },
   ],
+})
+`
+
+const TOLD = `import { defineHandler, runTask } from "hamur/server"
+
+export const told = []
+
+export const runSync = defineHandler({
+  route: "/sync",
+  method: "POST",
+  raw: true,
+  handler: async () => {
+    await runTask("polar:sync")
+    return { done: true }
+  },
+})
+
+export const toldEvents = defineHandler({ route: "/told", method: "GET", raw: true, handler: () => told })
+`
+
+const listenerOf = (event: string) => `import { defineListener } from "hamur/server"
+import { told } from "../told.ts"
+
+export default defineListener({
+  on: "${event}",
+  run(payload) {
+    told.push({ event: "${event}", ...payload })
+  },
 })
 `
 
@@ -135,6 +164,48 @@ test("a customer who paid gets in, until the payment fails or the subscription e
   expect(await status()).toBe(200)
   await fakePolar.renew("u1")
   expect(await status()).toBe(403)
+})
+
+test("listeners hear of the payment and of the access", async () => {
+  await fakePolar.pay("u9", "handbook", { tax: 200 })
+  const heard = async () => {
+    const all = (await (await ask("/told")).json()) as Array<Record<string, unknown>>
+    return all.filter(({ customer }) => customer === "u9")
+  }
+  for (let left = 100; left > 0 && (await heard()).length < 2; left--) await Bun.sleep(50)
+  expect(await heard()).toEqual([
+    {
+      event: "polar.order.paid",
+      customer: "u9",
+      order: expect.any(String),
+      product: "handbook",
+      currency: "usd",
+      amount: 1200,
+      tax: 200,
+      reason: "purchase",
+      subscription: null,
+      paidAt: expect.any(String),
+    },
+    { event: "polar.access.granted", customer: "u9", benefit: "handbook" },
+  ])
+})
+
+test("polar:sync finds a payment no webhook told of", async () => {
+  await fakePolar.holdWebhooks()
+  await fakePolar.pay("u10", "pro-monthly")
+  await fakePolar.releaseWebhooks({ drop: true })
+  expect((await askAs("u10", "/pro")).status).toBe(403)
+  expect((await ask("/sync", { method: "POST" })).status).toBe(200)
+  expect((await askAs("u10", "/pro")).status).toBe(200)
+  const all = (await (await ask("/told")).json()) as Array<Record<string, unknown>>
+  for (let left = 100; left > 0 && all.filter(({ customer }) => customer === "u10").length < 2; left--) {
+    await Bun.sleep(50)
+    all.splice(0, all.length, ...((await (await ask("/told")).json()) as typeof all))
+  }
+  expect(all.filter(({ customer }) => customer === "u10").map(({ event }) => event)).toEqual([
+    "polar.order.paid",
+    "polar.access.granted",
+  ])
 })
 
 test("held, repeated and reversed webhooks end in the same access", async () => {
@@ -347,6 +418,9 @@ function appRoot(): Promise<string> {
       "server/customer.ts": CUSTOMER,
       "server/billing.ts": BILLING,
       "server/index.ts": SERVER,
+      "server/told.ts": TOLD,
+      "server/listeners/paid.ts": listenerOf("polar.order.paid"),
+      "server/listeners/granted.ts": listenerOf("polar.access.granted"),
       "app/pages/index.ts": `export default () => "<main>home</main>"\n`,
       "app/pages/pricing.ts": PRICING,
       "app/pages/account.ts": ACCOUNT,

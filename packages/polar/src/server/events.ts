@@ -1,0 +1,150 @@
+import type { Database } from "@hamur/db"
+import type { Logger } from "hamur/server"
+import type { PolarAccessGranted, PolarEvents } from "../events.ts"
+import type { PolarServer } from "../types.ts"
+import { benefitsOf, type Names } from "./billing.ts"
+import { readCopy, storeState } from "./copy.ts"
+import { insertEvent, listValues, type NewEvent } from "./event-rows.ts"
+import type { DatedState } from "./state.ts"
+
+export interface EventsOptions {
+  server: PolarServer
+  names: Names
+  database(): Database
+  /** For how many milliseconds a benefit has to be gone before it is told. */
+  settle: number
+  emit(name: keyof PolarEvents, payload: unknown): Promise<void>
+  /** Runs `work` once the answer of the request is sent, or at once where there is no request. */
+  later(work: () => Promise<void>): Promise<void> | void
+  log(): Logger
+  now(): number
+  /** For how many milliseconds the listeners of an event are waited for. */
+  patience?: number
+}
+
+export interface Events {
+  /** Stores a state with the events of what it changes; `false` when the copy is as late or later. */
+  store(id: string, state: DatedState): Promise<boolean>
+  /** Writes the events that have no row yet, and tells them later. */
+  write(events: NewEvent[]): Promise<void>
+  /** Tells the events that are due, the oldest first. */
+  tellDue(signal: AbortSignal): Promise<void>
+}
+
+/** How long a process has for the listeners of an event before another one may tell it. */
+const CLAIM = 5 * 60_000
+const LONGEST_LIST = 100
+
+export function createEvents({
+  server,
+  names,
+  database,
+  settle,
+  emit,
+  later,
+  log,
+  now,
+  patience = CLAIM,
+}: EventsOptions): Events {
+  const tells = { benefits: benefitsOf(names), settle, now }
+
+  /** Whether the listeners are done in time; what one does after that is its own. */
+  async function isHeard(work: Promise<void>): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<boolean>((resolve) => {
+      timer = setTimeout(resolve, patience, false)
+    })
+    try {
+      return await Promise.race([work.then(() => true), late])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /** Whether the copy still says what an event of access does; `undefined` while a benefit is gone too short to know. */
+  async function isStill(name: string, payload: unknown): Promise<boolean | undefined> {
+    if (name !== "polar.access.granted" && name !== "polar.access.revoked") return true
+    const { customer, benefit: about } = payload as PolarAccessGranted
+    const { state } = await readCopy(database(), server, customer)
+    if (state?.leaving?.some(({ benefit, back }) => benefit === about && !back)) return undefined
+    const held = state?.benefits.some(({ benefit }) => benefit === about) ?? false
+    return held === (name === "polar.access.granted")
+  }
+
+  /**
+   * Tells an event unless another process has it. The one update compares `due_at`, so of those that claim it at once a single one
+   * tells it. `false` when its listeners were not done in time.
+   */
+  async function tell(id: string): Promise<boolean> {
+    const db = database()
+    const at = new Date(now())
+    const row = await db.first<{
+      name: keyof PolarEvents
+      payload: unknown
+      due_at: Date | string
+    }>`select name, payload, due_at from polar_events where server = ${server} and id = ${id} and emitted_at is null and due_at <= ${at}`
+    if (!row) return true
+    const { changes } =
+      await db.run`update polar_events set due_at = ${new Date(at.getTime() + CLAIM)} where server = ${server} and id = ${id} and emitted_at is null and due_at = ${row.due_at}`
+    if (changes === 0) return true
+    const payload: unknown = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload
+    // One that was told late would be the last word on access that has changed since.
+    const still = await isStill(row.name, payload)
+    if (still === undefined) return true
+    if (still) {
+      try {
+        if (!(await isHeard(emit(row.name, payload)))) {
+          log().error(
+            `polar: a listener of ${row.name} was not done after ${CLAIM / 60_000} minutes; polar:sync tells ${id} again`,
+          )
+          return false
+        }
+      } catch (error) {
+        log().error(error, `polar: a listener of ${row.name} failed; polar:sync tells ${id} again`)
+        return true
+      }
+    }
+    await db.run`update polar_events set emitted_at = ${new Date(now())}, payload = null where server = ${server} and id = ${id}`
+    return true
+  }
+
+  const tellLater = async (ids: string[]): Promise<void> => {
+    if (!ids.length) return
+    await later(async () => {
+      for (const id of ids) await tell(id)
+    })
+  }
+
+  return {
+    async store(id, state) {
+      const { stored, events } = await storeState(database(), server, id, state, tells)
+      await tellLater(events)
+      return stored
+    },
+
+    async write(events) {
+      if (!events.length) return
+      const db = database()
+      const due = new Date(now())
+      await db.batch(events.map((event) => db.run`${insertEvent(server, event, due)}`))
+      await tellLater(events.map(({ id }) => id))
+    },
+
+    async tellDue(signal) {
+      const due = new Date(now())
+      // The other events of a listener that hangs would each be waited for as long.
+      const hung = new Set<string>()
+      for (;;) {
+        const rows = await database().sql<{
+          id: string
+          name: string
+        }>`select id, name from polar_events where server = ${server} and emitted_at is null and due_at <= ${due} and name not in (${listValues(["", ...hung])}) order by due_at limit ${LONGEST_LIST}`
+        for (const { id, name } of rows) {
+          if (signal.aborted) return
+          if (!hung.has(name) && !(await tell(id))) hung.add(name)
+        }
+        if (rows.length < LONGEST_LIST) return
+      }
+    },
+  }
+}
