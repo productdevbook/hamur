@@ -394,6 +394,29 @@ describe.skipIf(isJSDOM)('Splitter layout', () => {
       expect(values(onValueChange)[1]).toEqual({ a: 40, b: 60 })
     })
 
+    it('keeps the layout of the app when the Root is resized after two drags the app ignored', async () => {
+      const onValueChange = vi.fn()
+      const { setProps } = await render(
+        <Held size={1000} takes={false} onValueChange={onValueChange} />,
+      )
+      await wait(50)
+      const gesture = await press(separator())
+      await gesture.move(100)
+      await gesture.move(200)
+      await gesture.release()
+      expect(values(onValueChange)).toEqual([
+        { a: 40, b: 60 },
+        { a: 50, b: 50 },
+      ])
+      expect(widthOf('a')).toBe(300)
+
+      await setProps({ takes: true, size: 2000 })
+      await waitFor(() => expect(widthOf('a')).toBeGreaterThan(300))
+      await wait(100)
+      expect(widthOf('a')).toBe(600)
+      expect(reasons(onValueChange)).toEqual(['drag', 'drag'])
+    })
+
     it('asks once for each size of the Root while the app ignores the change', async () => {
       const onValueChange = vi.fn()
       const { setProps } = await render(

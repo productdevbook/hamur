@@ -1023,6 +1023,36 @@ describe('<Stepper />', () => {
       expect(screen.getByRole('button', { name: 'Address, completed' })).toBe(step('address'))
     })
 
+    it('completes every step passed by two moves in one handler', async () => {
+      const actionsRef: { current: any } = { current: null }
+      await render(<Checkout rootProps={{ actionsRef }} />)
+
+      await act(async () => {
+        actionsRef.current.next()
+        actionsRef.current.next()
+      })
+      expect(current()).toEqual(['payment'])
+      expect(completed()).toEqual(['address', 'shipping'])
+    })
+
+    it('completes the step of the first of two moves when the second is canceled', async () => {
+      const actionsRef: { current: any } = { current: null }
+      const onValueChange = vi.fn((value: string, eventDetails: any) => {
+        if (value === 'payment') {
+          eventDetails.cancel()
+        }
+      })
+      await render(<Checkout rootProps={{ actionsRef, onValueChange }} />)
+
+      await act(async () => {
+        actionsRef.current.next()
+        actionsRef.current.next()
+      })
+      expect(onValueChange).toHaveBeenCalledTimes(2)
+      expect(current()).toEqual(['shipping'])
+      expect(completed()).toEqual(['address'])
+    })
+
     it('keeps later steps completed when going back', async () => {
       const { user } = await render(<Checkout />)
 
@@ -1654,6 +1684,69 @@ describe('<Stepper />', () => {
       await settle()
       expect(current()).toEqual(['shipping'])
       expect(button('Before')).toHaveFocus()
+    })
+
+    it('leaves focus on another control of the Root the user moved it to', async () => {
+      const { user, setProps } = await render(<Checkout rootProps={{ value: 'shipping' }} />)
+      const heard = heardStatus()
+
+      await user.click(next())
+      await focus(previous())
+      await setProps({ rootProps: { value: 'payment' } })
+      await settle()
+      expect(current()).toEqual(['payment'])
+      expect(previous()).toHaveFocus()
+      expect(heard).toEqual(['Step 3 of 4: Payment'])
+    })
+
+    it.each([
+      { name: 'the pressed Next is removed', value: 'shipping', to: 'payment', controls: false },
+      { name: 'the pressed Next is disabled', value: 'payment', to: 'review', controls: true },
+    ])('moves focus to the Panel when $name', async ({ value, to, controls }) => {
+      const { user, setProps } = await render(<Checkout rootProps={{ value }} />)
+
+      await user.click(next())
+      await settle()
+      expect(next()).toHaveFocus()
+      await setProps({ rootProps: { value: to }, options: { controls } })
+      await waitFor(() => {
+        expect(panel(to)).toHaveFocus()
+      })
+    })
+
+    it('moves focus to the new Panel from a control of the Panel that is left', async () => {
+      const options = {
+        content: { address: <input aria-label="Note" data-testid="control-note" /> },
+      }
+      const { user, setProps } = await render(
+        <Checkout rootProps={{ value: 'address' }} options={options} />,
+      )
+
+      await user.click(next())
+      await focus(control('note'))
+      await setProps({ rootProps: { value: 'shipping' }, options })
+      await waitFor(() => {
+        expect(panel('shipping')).toHaveFocus()
+      })
+    })
+
+    it('completes the step and sets the direction when the value arrives', async () => {
+      const onValueChange = vi.fn()
+      const { user, setProps } = await render(
+        <Checkout rootProps={{ value: 'address', onValueChange }} />,
+      )
+
+      await user.click(next())
+      await settle()
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(completed()).toEqual([])
+      expect(panel('address')).toHaveAttribute('data-activation-direction', 'none')
+
+      await setProps({ rootProps: { value: 'shipping', onValueChange } })
+      await waitFor(() => {
+        expect(completed()).toEqual(['address'])
+      })
+      expect(panel('shipping')).toHaveAttribute('data-activation-direction', 'forward')
     })
   })
 

@@ -190,6 +190,25 @@ describe('Tour targets', () => {
       expect(popup()).not.toHaveAttribute('data-resolving')
     })
 
+    it('shows the step it waits for when the app gives it a target that is there', async () => {
+      const { setProps } = await render(
+        <TourDemo
+          steps={steps({ two: { target: '#missing' } })}
+          rootProps={{ defaultOpen: true }}
+        />,
+      )
+      await tick(0)
+      await fireEvent.click(next())
+      await tick(500)
+      expect(popup()).toHaveAttribute('aria-busy', 'true')
+
+      await setProps({ steps: steps({ two: { target: '#target-two' } }) })
+      await tick(0)
+      expect(title()).toHaveTextContent('Search')
+      expect(progress()).toHaveTextContent('2 of 3')
+      expect(popup()).not.toHaveAttribute('aria-busy')
+    })
+
     it('never shows the busy state for a target found at once', async () => {
       await render(<TourDemo rootProps={{ defaultOpen: true }} />)
       await tick(0)

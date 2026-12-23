@@ -1264,6 +1264,31 @@ describe.skipIf(!ported)('<MaskedInput />', () => {
       expect(input().value).toBe('(555')
     })
 
+    it.each([
+      { name: 'undoes', inputType: 'historyUndo', init: {} },
+      { name: 'edits', inputType: 'insertText', init: { data: '5' } },
+    ])(
+      'undoes the last edit after the app ignored two $name at once',
+      async ({ inputType, init }) => {
+        const onValueChange = vi.fn()
+        const { setProps } = await render(<PhoneControlled onValueChange={onValueChange} />)
+        await focus(input())
+        await typeKeys(input(), '123')
+
+        await setProps({ frozen: true, onValueChange })
+        await act(async () => {
+          dispatchBeforeInput(input(), inputType, init)
+          dispatchBeforeInput(input(), inputType, init)
+        })
+        expect(onValueChange).toHaveBeenCalledTimes(5)
+        expect(input().value).toBe('(123')
+
+        await setProps({ frozen: false })
+        await keyDown(input(), undoKeys(false))
+        expect(input().value).toBe('(12')
+      },
+    )
+
     it('reports undo with reason input-change; a cancel keeps the value and the history position', async () => {
       let refuse = false
       const onValueChange = vi.fn((_value: string, eventDetails: any) => {
