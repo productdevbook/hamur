@@ -15,7 +15,7 @@ import { eventHandler } from "../server/handler.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "../server/storage/index.ts"
-import { getRequestHeader, getRequestURL, setResponseStatus } from "../server/utils.ts"
+import { getRequestHeader, getRequestURL, sendRedirect, setHeader, setResponseStatus } from "../server/utils.ts"
 import { setCookie } from "../server/cookie.ts"
 import { useSession } from "../server/session.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
@@ -1225,6 +1225,58 @@ test("a returned Response goes out unchanged but for x-hamur-fn: response, and t
     event: createEvent(new Request("http://localhost/")),
   })
   expect(typed).toBeInstanceOf(Response)
+})
+
+test("a returned Response keeps the headers its handler wrote on the event; its own win, cookies and Vary add up", async () => {
+  const wrote = (event: HamurEvent) => {
+    setCookie(event, "session", "s1")
+    setHeader(event, "x-trace", "event")
+    setHeader(event, "x-both", "event")
+    setHeader(event, "vary", "Cookie")
+  }
+  const { post } = app({
+    redirected: defineHandler({
+      handler: (_: unknown, { event }) => {
+        wrote(event)
+        return sendRedirect(event, "/welcome")
+      },
+    }),
+    fixed: defineHandler({
+      handler: (_: unknown, { event }) => {
+        wrote(event)
+        return Response.redirect("http://localhost/welcome", 303)
+      },
+    }),
+    own: defineHandler({
+      handler: (_: unknown, { event }) => {
+        wrote(event)
+        return new Response("made", {
+          status: 201,
+          headers: { "x-both": "response", vary: "Accept", "set-cookie": "own=1; Path=/" },
+        })
+      },
+    }),
+  })
+  const shown = (answer: Response) => [
+    answer.status,
+    answer.headers.get("location"),
+    answer.headers.getSetCookie().map((cookie) => cookie.split(";")[0]),
+    answer.headers.get("x-trace"),
+    answer.headers.get("x-both"),
+    answer.headers.get("x-hamur-fn"),
+  ]
+  expect(shown(await post("redirected", null))).toEqual([302, "/welcome", ["session=s1"], "event", "event", "response"])
+  expect(shown(await post("fixed", null))).toEqual([
+    303,
+    "http://localhost/welcome",
+    ["session=s1"],
+    "event",
+    "event",
+    "response",
+  ])
+  const own = await post("own", null)
+  expect(shown(own)).toEqual([201, null, ["session=s1", "own=1"], "event", "response", "response"])
+  expect(own.headers.get("vary")).toBe("Cookie, Accept")
 })
 
 test("over real fetch, a returned 302 Response reaches the stub as the 302 itself, not the page it points to", async () => {
