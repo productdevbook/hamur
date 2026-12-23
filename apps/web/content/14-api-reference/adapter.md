@@ -338,7 +338,7 @@ How an adapter's `MarkdownRenderer` finds the components a document names. `#ham
 
 `documentComponents(app, value, files, given)` gives the components to render `value` with: each own key of `given` that is not `undefined`, then each file the document names that is loaded. `loading` is set while one still loads, the same promise for the same document until it settles; render the document once it did, and keep the previous one on screen until then. `given: false` gives none. On the server `renderInPasses` renders again after `loading`, and the document gets the stylesheet and the preload of each file taken, so pass the render's `app`.
 
-`loadDocument(value)` loads the files of a document ahead of its render, as a loader that fetches one does; it resolves at once while no module with a renderer ran.
+`loadDocument(value)` loads the files of a document ahead of its render, as code that fetches one does; it resolves at once while no module with a renderer ran.
 
 @include samples/api/adapter-documents.ts
 
@@ -403,7 +403,7 @@ Of `payload`, what the document carries of the render and the browser hands back
 | `serverRendered` | `true` when the server rendered the page, `false` for an SPA shell                                                                                                                                                                                                                                                 |
 | `prerendered`    | `true` when the build rendered it                                                                                                                                                                                                                                                                                  |
 | `path`           | the app path and query the browser asked for, with a `?` at the end when it had no query (`/list?page=2`, `/list?`); the path alone in a prerendered answer or one a route rule caches; absent from `404.html`, `200.html` and an SPA shell. After a reload the app compares it with the location before it starts |
-| `slotErrors`     | by `<owner>@<slot>`, the `{ id, error }` of each slot whose `load` failed: the id of the entry its outlet shows in the failing route's place and the error that entry gets                                                                                                                                         |
+| `slotErrors`     | by `<owner>@<slot>`, the `{ id, error }` of each slot whose reads failed: the id of the entry its outlet shows in the failing route's place and the error that entry gets                                                                                                                                          |
 | `reads`          | by the id of a `RenderEntry`, what the [`reads`](/api-reference/app#reads) of that page or layout gave; absent on a page without reads and after a client navigation                                                                                                                                               |
 
 ### `APP_ROOT_ID`
@@ -529,7 +529,7 @@ function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
 
 ### `installTiming`
 
-Import from `hamur/adapter/dev`. The `hamur dev` client entry calls `installTiming()` before `start()` while `devServer.timing` is on (the default). From then on the core wraps each app plugin setup, app hook call, route middleware, loader run, navigation, hydration and adapter `update` in `performance.measure`, on the `Hamur` track of Chrome's Performance panel (`detail.devtools` of `dataType: "track-entry"`), named `hamur:plugin:<name>`, `hamur:hook:<name>`, `hamur:middleware:<name>`, `hamur:loader:<route>` and `hamur:navigation`. A loader's `ctx.fetch` sends a `traceparent` to this origin, and its measure carries the trace id in `detail.hamur.trace`, so the devtools Timeline can nest the server spans of that request under it. The page hook's `marks()` and `on("mark", fn)` read the measures. No production client holds it.
+Import from `hamur/adapter/dev`. The `hamur dev` client entry calls `installTiming()` before `start()` while `devServer.timing` is on (the default). From then on the core wraps each app plugin setup, app hook call, route middleware, read, navigation, hydration and adapter `update` in `performance.measure`, on the `Hamur` track of Chrome's Performance panel (`detail.devtools` of `dataType: "track-entry"`), named `hamur:plugin:<name>`, `hamur:hook:<name>`, `hamur:middleware:<name>`, `hamur:read:<name>` and `hamur:navigation`. The call of a read sends a `traceparent` to this origin, and its measure carries the trace id in `detail.hamur.trace`, so the devtools Timeline can nest the server spans of that request under it. The page hook's `marks()` and `on("mark", fn)` read the measures. No production client holds it.
 
 ```ts
 function installTiming(): void
@@ -672,7 +672,7 @@ function markWaiting(store: object): void
 
 ### `settledOf`, `Settled`
 
-For an `Await` component and `useDeferred`. A deferred value (a promise at the top level of what `load` returns) carries its outcome once it has settled, in the `status`, `value` and `reason` fields that React's `use()` reads. On the server they are set before a buffered render, and in the browser they are set when the payload or a resolve script settles the value. `settledOf` returns that outcome, or `undefined` while the value is pending, so a component can render a settled value in its first pass and the hydration render matches the server's.
+For an `Await` component and `useDeferred`. A deferred value (the promise of a lazy read) carries its outcome once it has settled, in the `status`, `value` and `reason` fields that React's `use()` reads. On the server they are set before a buffered render, and in the browser they are set when the payload or a resolve script settles the value. `settledOf` returns that outcome, or `undefined` while the value is pending, so a component can render a settled value in its first pass and the hydration render matches the server's.
 
 ```ts
 type Settled<T = unknown> = { status: "fulfilled"; value: T } | { status: "rejected"; reason: unknown }
@@ -963,7 +963,7 @@ A matched route: `name`, `path`, `fullPath`, `params`, `query`, `search` (the qu
 
 ### `RouteMatch`
 
-One entry of `route.matched`: the page's route `name`, its `path` pattern (`"/blog/:slug"`) and its own `meta` export, not merged with its parents' (`{}` when it exports none). The server and the browser build the same entries, and an entry stays the same object between navigations. The page file and loader file that `pages:extend` sees never reach it.
+One entry of `route.matched`: the page's route `name`, its `path` pattern (`"/blog/:slug"`) and its own `meta` export, not merged with its parents' (`{}` when it exports none). The server and the browser build the same entries, and an entry stays the same object between navigations. The page file that `pages:extend` sees never reaches it.
 
 ```ts
 interface RouteMatch {
@@ -1369,7 +1369,7 @@ interface LevelSource {
 
 ### `matchesOf`, `routeDataOf`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
 
-What `useMatches()` and `useRouteData()` of every adapter are built on. `matchesOf(route, data, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data` (`data[name]` when the payload holds it, with the values of `reads[name]` over it); `routeDataOf(route, data, name)` is `data[name]` when `name` is in `route.matched`, else `undefined`, so a route outside the chain gives nothing whatever `data` holds. `data` is the `data` of the render's payload and `reads` its `reads`. `RouteDataName` is the route names of `HamurLoaders` once `hamur typegen` wrote them, else `string`; `RouteDataOf<N>` is `LoaderData<N> | undefined` for a name of `HamurLoaders`, else `unknown`.
+What `useMatches()` of every adapter is built on. `matchesOf(route, data, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data`, the values of `reads[name]`, where `reads` is that of the render's payload. `routeDataOf`, `RouteDataName` and `RouteDataOf`, and `RouteLoaderData` and `UseDataArgs` below, serve the load files of older apps.
 
 ```ts
 function matchesOf(
@@ -1444,7 +1444,7 @@ type RouteError = [keyof HamurErrors] extends [never]
 
 ### `routeStateOf`
 
-What `status`, `error`, `renderMode`, `state`, `key`, `navigationType` and `mask` of `useRoute()` are built from. `routeStateOf({ route, app, payload, tree })` gives them for one render; `state`, `key`, `navigationType` and `mask` are those of `route`, which the navigator sets from the history entry on screen, else `{}`, `""`, `"initial"` and `undefined`. Of the others: `status` is the status of `tree.error` when an error page is shown, else the number in `payload.status`, else 200; `error` is the value `useError()` gives: while an error page is shown (`tree.error`), the app's error store when it holds one, else `tree.error.toJSON()`; on any other page, never the store's, which the navigator empties only after that page has rendered, but the `error` prop of the tree's entry with `caught`, which the layout and the pages above it read as well, unless `payload.boundary.render` is `true`: the server's render caught that error after those levels had rendered without it; `renderMode` is `"prerendered"` when `payload.prerendered` is `true`, else the mode of the page load, which it remembers per `app`: `"spa"` when the first payload it saw had `serverRendered: false`, `"ssr"` otherwise. The server sets `payload.status` when it is not 200 and `payload.prerendered` for a page the prerender requested; a client navigation takes the status a handler set during its `load` (the last one other than 200), and a static build writes it into `_payload.json`. Every adapter calls it once per render and per navigation.
+What `status`, `error`, `renderMode`, `state`, `key`, `navigationType` and `mask` of `useRoute()` are built from. `routeStateOf({ route, app, payload, tree })` gives them for one render; `state`, `key`, `navigationType` and `mask` are those of `route`, which the navigator sets from the history entry on screen, else `{}`, `""`, `"initial"` and `undefined`. Of the others: `status` is the status of `tree.error` when an error page is shown, else the number in `payload.status`, else 200; `error` is the value `useError()` gives: while an error page is shown (`tree.error`), the app's error store when it holds one, else `tree.error.toJSON()`; on any other page, never the store's, which the navigator empties only after that page has rendered, but the `error` prop of the tree's entry with `caught`, which the layout and the pages above it read as well, unless `payload.boundary.render` is `true`: the server's render caught that error after those levels had rendered without it; `renderMode` is `"prerendered"` when `payload.prerendered` is `true`, else the mode of the page load, which it remembers per `app`: `"spa"` when the first payload it saw had `serverRendered: false`, `"ssr"` otherwise. The server sets `payload.status` when it is not 200 and `payload.prerendered` for a page the prerender requested; a client navigation takes the status a handler set during its reads (the last one other than 200), and a static build writes it into `_payload.json`. Every adapter calls it once per render and per navigation.
 
 ```ts
 function routeStateOf(source: {
@@ -1543,7 +1543,7 @@ type PrefetchOn =
 function prefetchAttribute(props: { prefetch?: boolean; prefetchOn?: PrefetchOn }): string
 ```
 
-`PrefetchOptions` is `{ data?: boolean }` and `PrefetchResult` what `prefetch(to, options)` of the navigator and of `RouterApi` resolves to. `prefetch(to, { data? })` resolves, never rejects, to `{ type: "loaded", data }` (a `load` ran; `data` is the data of the `load` files that ran for this prefetch, so a layout or parent route the screen keeps is not in it), `{ type: "redirect", location }` or `{ type: "error", error }` (a `load` redirected or threw), `{ type: "chunks" }` (the chunks are loaded and no `load` ran: `data: false`, no `load` on the route, or a static build whose payload file says to reload) or `{ type: "skipped" }` (a target on another origin, no page, a malformed path, a route name or params that match no page, or a prefetch cancelled by a navigation to the same page); a chunk that fails to load gives `error` when no `load` ran. A prefetch of a URL a navigation is already loading joins that load and runs none. The `load` result is held 30 seconds and the next `navigate()` to the same URL uses it once and runs no second `load`; a `redirect` or `error` result is not held. `data: false` loads the chunks only and calls no `load` and no handler.
+`PrefetchOptions` is `{ data?: boolean }` and `PrefetchResult` what `prefetch(to, options)` of the navigator and of `RouterApi` resolves to. `prefetch(to, { data? })` resolves, never rejects, to `{ type: "loaded", data }` (a read ran), `{ type: "redirect", location }` or `{ type: "error", error }` (a read redirected or failed), `{ type: "chunks" }` (the chunks are loaded and no read ran: `data: false`, no read on the route, reads that wait for the click, or a static build whose payload file says to reload) or `{ type: "skipped" }` (a target on another origin, no page, a malformed path, a route name or params that match no page, or a prefetch cancelled by a navigation to the same page); a chunk that fails to load gives `error` when no read ran. A prefetch of a URL a navigation is already loading joins that load and runs none. The values are held 30 seconds, or the page's `staleTime` when that is longer, and the next `navigate()` to the same URL uses them once and sends no second request; a `redirect` or `error` result is not held. `data: false` loads the chunks only and calls no handler.
 
 ```ts
 type PrefetchResult =
@@ -1912,7 +1912,7 @@ function subscribeOnline(listener: (online: boolean) => void): () => void
 
 ### `searchTarget`, `uncoveredQuery`, `equalSearch`, `SearchUpdate`, `SetSearch`
 
-What an adapter's `Link query` and `useSearch` are built from. `searchTarget(to, route, update)` returns `to` with the query `update(route.search)` makes plus `uncoveredQuery(route)` (the raw query keys of `route` that no search schema outputs, such as a layout's `searchKeys`), flat-encoded and untrimmed (arrays as repeated keys, `undefined` and `null` left out): for a string target the path and hash are kept and its old query is replaced, for a `{ name, … }` or `{ path, … }` location `query` is set. A `{ query }` location gives the path of `route` with that query, with or without `update`. The adapter's `Link` calls it with the route's `search` and marks the anchor `data-hamur-trim`; the navigator leaves out the keys at their default when that anchor is clicked. `equalSearch(a, b)` is the deep equality `useSearch(select)` uses to keep the previous selection. `SearchUpdate` is `{ query: (prev) => next, hash? }`, the extra target `RouterApi.navigate`, `push` and `replace` take; `SetSearch` is the type of the `set` that `useSearch` returns.
+What an adapter's `Link query` and `useSearch` are built from. `searchTarget(to, route, update)` returns `to` with the query `update(route.search)` makes plus `uncoveredQuery(route)` (the raw query keys of `route` that no search schema outputs, such as one a layout reads), flat-encoded and untrimmed (arrays as repeated keys, `undefined` and `null` left out): for a string target the path and hash are kept and its old query is replaced, for a `{ name, … }` or `{ path, … }` location `query` is set. A `{ query }` location gives the path of `route` with that query, with or without `update`. The adapter's `Link` calls it with the route's `search` and marks the anchor `data-hamur-trim`; the navigator leaves out the keys at their default when that anchor is clicked. `equalSearch(a, b)` is the deep equality `useSearch(select)` uses to keep the previous selection. `SearchUpdate` is `{ query: (prev) => next, hash? }`, the extra target `RouterApi.navigate`, `push` and `replace` take; `SetSearch` is the type of the `set` that `useSearch` returns.
 
 ```ts
 function searchTarget(
@@ -2051,7 +2051,6 @@ type RouteValue = {
 
 type RenderMode = "ssr" | "spa" | "prerendered"
 type RouteState = Pick<RouteValue, "status" | "error" | "renderMode" | "state" | "key" | "navigationType" | "mask">
-type RouteLoaderData<T> = T extends keyof HamurLoaders ? LoaderData<T> : T
 type UseDataArgs<T> = [] | [never]
 
 interface NavigateOptions {
@@ -2125,7 +2124,7 @@ interface ErrorBoundaryFallbackProps {
 }
 ```
 
-`RouterApi` has the signatures of the navigator: `navigate(to, options?)`, its alias `push`, and `replace(to, options?)` return `Promise<NavigationFailure | undefined>`, `refresh()`, with keys, a function and its input or a list of functions as well, and `isReady()` return `Promise<void>`, `prefetch(to, options?)` returns `Promise<PrefetchResult>`, and `back()`, `forward()` and `go(delta)` return `void`; `resolve(to)` returns a `ResolvedLocation` (below); `beforeEach`, `afterEach` and `onError` return their remover; `getRoutes()` returns `RouteListEntry[]` and `hasRoute(name)` a boolean; `revalidation` and `currentRoute` are read when you access them. `RouteValue` is the fields of `ResolvedRoute`; once `hamur typegen` wrote `HamurRoutes` and `HamurSearch`, `name` is the union of the route names and `params` and `search` are the route's types for a narrowed `name` (`if (route.name === "blog-slug") route.params.slug`), `string` and the record of `ResolvedRoute` before. `RouteLoaderData<T>` is the loader data when `T` is a key of `HamurLoaders`, else `T`; `UseDataArgs<T>` is `[]`, except that after typegen a string that is no loader name makes `useData<"nope">()` a type error. The wrappers a library needs, such as `Accessor<…>` or `Ref<…>`, stay in the adapter.
+`RouterApi` has the signatures of the navigator: `navigate(to, options?)`, its alias `push`, and `replace(to, options?)` return `Promise<NavigationFailure | undefined>`, `refresh()`, with keys, a function and its input or a list of functions as well, and `isReady()` return `Promise<void>`, `prefetch(to, options?)` returns `Promise<PrefetchResult>`, and `back()`, `forward()` and `go(delta)` return `void`; `resolve(to)` returns a `ResolvedLocation` (below); `beforeEach`, `afterEach` and `onError` return their remover; `getRoutes()` returns `RouteListEntry[]` and `hasRoute(name)` a boolean; `revalidation` and `currentRoute` are read when you access them. `RouteValue` is the fields of `ResolvedRoute`; once `hamur typegen` wrote `HamurRoutes` and `HamurSearch`, `name` is the union of the route names and `params` and `search` are the route's types for a narrowed `name` (`if (route.name === "blog-slug") route.params.slug`), `string` and the record of `ResolvedRoute` before. The wrappers a library needs, such as `Accessor<…>` or `Ref<…>`, stay in the adapter.
 
 ### `Navigation`, `NavigationType`, `BeforeNavigateHook`, `NavigateHook`, `AfterNavigateHook`
 
