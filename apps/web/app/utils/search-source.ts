@@ -46,7 +46,7 @@ async function sections(query: string): Promise<Row[]> {
     : [query]
   const hits = (await Promise.all(queries.map((term) => docs().search(term, { limit: LIMIT })))).flat()
   const rows = hits.map((hit) => ({
-    href: hrefOf(hit.id),
+    href: hit.titles.length ? hrefOf(hit.id) : hit.id.split("#")[0]!,
     title: hit.title,
     group: hit.titles.length ? `in ${hit.titles[0]}` : "",
   }))

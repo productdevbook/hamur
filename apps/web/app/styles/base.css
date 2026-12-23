@@ -642,7 +642,7 @@ dialog::backdrop {
   display: none;
 }
 
-.pal [data-close] {
+.pal [data-search-close] {
   border: 0;
   background: var(--soft-bg);
   border-radius: 5px;
@@ -910,6 +910,7 @@ dialog::backdrop {
   .filt,
   .kinds,
   .tf,
+  .ebig label,
   [data-docs-filter] {
     display: none !important;
   }
