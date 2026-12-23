@@ -251,6 +251,61 @@ describe('inlineCompletionPrimitive', () => {
       expect(warnings).toEqual([])
     })
 
+    it('does not read a password, and stops when the field becomes one', async () => {
+      const { calls, suggestionAction } = requests()
+      const { element, ghost, input, type } = render({ suggestionAction }, { tag: 'input' })
+      type('hel')
+      await wait(300)
+      input.setAttribute('type', 'password')
+      await wait(0)
+      expect(calls[0]!.signal.aborted).toBe(true)
+      type('lo')
+      await wait(1000)
+      expect(calls).toHaveLength(1)
+      input.setAttribute('type', 'text')
+      type('!')
+      await wait(300)
+      calls[1]!.resolve(' world')
+      await wait(0)
+      expect(ghost.textContent).toBe(' world')
+      input.setAttribute('type', 'password')
+      await wait(0)
+      expect(element.hasAttribute('data-suggestion')).toBe(false)
+      expect(press(input, 'Tab').defaultPrevented).toBe(false)
+    })
+
+    it('goes on with a new `suggestionAction`, and is aborted when it is removed', async () => {
+      const { calls, suggestionAction } = requests()
+      const { ghost, root, type } = render({ suggestionAction })
+      type('a')
+      await wait(300)
+      root.update({ suggestionAction: () => ' other' } as never)
+      await wait(0)
+      expect(calls[0]!.signal.aborted).toBe(false)
+      root.update({} as never)
+      await wait(0)
+      expect(calls[0]!.signal.aborted).toBe(true)
+      calls[0]!.resolve(' world')
+      await wait(0)
+      expect(ghost.textContent).toBe('')
+    })
+
+    it('clears the suggestion it was to replace when it fails', async () => {
+      const { calls, suggestionAction } = requests()
+      const actionsRef: { current: any } = { current: null }
+      const { ghost, input, type } = render({ actionsRef, suggestionAction })
+      type('hello')
+      await wait(300)
+      calls[0]!.resolve(' world')
+      await wait(0)
+      actionsRef.current.request()
+      expect(ghost.textContent).toBe(' world')
+      calls[1]!.reject(new Error('HTTP 500'))
+      await wait(0)
+      expect(ghost.textContent).toBe('')
+      expect(press(input, 'Tab').defaultPrevented).toBe(false)
+    })
+
     it('runs at once with `actionsRef.request()`, without typing', async () => {
       const actionsRef: { current: any } = { current: null }
       const { ghost } = render({ actionsRef, suggestionAction: () => ' world' }, { value: 'hello' })
@@ -356,6 +411,93 @@ describe('inlineCompletionPrimitive', () => {
       expect(ghost.textContent).toBe(' wo')
       press(input, 'Tab')
       expect(input.value).toBe('hello wo')
+    })
+
+    it('is cut again when `maxlength` changes', async () => {
+      const onAccept = vi.fn()
+      const { ghost, input } = await shown({ onAccept })
+      input.maxLength = 8
+      await wait(0)
+      expect(ghost.textContent).toBe(' wo')
+      input.maxLength = 7
+      press(input, 'Tab')
+      expect(onAccept.mock.calls.map(([text]) => text)).toEqual([' w'])
+      expect(input.value).toBe('hello w')
+    })
+
+    it('is nothing when only spaces are left of it', async () => {
+      const onAccept = vi.fn()
+      const spaces = render({ onAccept, suggestionAction: () => '  ' })
+      spaces.type('hello')
+      await wait(300)
+      expect(spaces.element.hasAttribute('data-suggestion')).toBe(false)
+      expect(press(spaces.input, 'Tab').defaultPrevented).toBe(false)
+      const word = render({ suggestionAction: () => ' world ' })
+      word.type('hello')
+      await wait(300)
+      press(word.input, 'ArrowRight', { ctrlKey: true })
+      expect(word.input.value).toBe('hello world')
+      expect(word.element.hasAttribute('data-suggestion')).toBe(false)
+      const typed = render({ suggestionAction: () => 'lo ' })
+      typed.type('hel')
+      await wait(300)
+      typed.type('lo')
+      expect(typed.element.hasAttribute('data-suggestion')).toBe(false)
+    })
+
+    it('stays when the same field is bound again, and goes with another field', async () => {
+      const onSuggestionChange = vi.fn()
+      const { ghost, input, rebind } = await shown({ onSuggestionChange })
+      rebind()
+      expect(ghost.textContent).toBe(' world')
+      const next = document.createElement('textarea')
+      next.value = 'other'
+      rebind(next)
+      next.focus()
+      next.setSelectionRange(5, 5)
+      await wait(0)
+      expect(input.isConnected).toBe(false)
+      expect(ghost.textContent).toBe('')
+      expect(onSuggestionChange.mock.lastCall![0]).toBe('')
+      expect(press(next, 'Tab').defaultPrevented).toBe(false)
+    })
+
+    it('waits for the caret to come to the end of the text when it was given before', async () => {
+      const { ghost, input } = renderInlineCompletion(
+        s,
+        { defaultSuggestion: ' world' },
+        { value: 'hello' },
+      )
+      const move = async (caret: number) => {
+        input.setSelectionRange(caret, caret)
+        document.dispatchEvent(new Event('selectionchange'))
+        await wait(0)
+      }
+      input.setSelectionRange(5, 5)
+      input.focus()
+      await move(2)
+      expect(ghost.textContent).toBe('')
+      input.blur()
+      input.focus()
+      await move(5)
+      expect(ghost.textContent).toBe(' world')
+      await move(2)
+      await move(5)
+      expect(ghost.textContent).toBe('')
+    })
+
+    it('goes when the value is written from script while the field has no focus', async () => {
+      const { ghost, input } = renderInlineCompletion(
+        s,
+        { defaultSuggestion: ' world' },
+        { value: 'hello' },
+      )
+      await wait(0)
+      input.value = 'other'
+      input.focus()
+      input.setSelectionRange(5, 5)
+      await wait(0)
+      expect(ghost.textContent).toBe('')
     })
 
     it("shows the app's own as it streams, and reports what is left", async () => {
@@ -506,13 +648,13 @@ describe('inlineCompletionPrimitive', () => {
       expect(input.value).toBe('hello')
     })
 
-    it('change nothing when `onAccept` or `onDismiss` cancels', async () => {
+    it('change nothing when `onAccept` or `onDismiss` cancels, and Tab moves focus', async () => {
       const cancel = (details: { cancel(): void }) => details.cancel()
       const { ghost, input } = await shown({
         onAccept: (_: string, details: { cancel(): void }) => cancel(details),
         onDismiss: cancel,
       })
-      expect(press(input, 'Tab').defaultPrevented).toBe(true)
+      expect(press(input, 'Tab').defaultPrevented).toBe(false)
       press(input, 'Escape')
       expect(input.value).toBe('hello')
       expect(ghost.textContent).toBe(' world')

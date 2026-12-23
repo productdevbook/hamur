@@ -24,7 +24,7 @@ function complete(value: string) {
       hamurInlineCompletionRoot
       class="inline-completion inline-completion-box"
       [suggestion]="suggestion()"
-      (suggestionChange)="take($event.value)"
+      (suggestionChange)="take($event.suggestion)"
     >
       <textarea
         hamurInlineCompletionInput

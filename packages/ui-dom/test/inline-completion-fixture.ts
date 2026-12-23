@@ -76,6 +76,7 @@ export function renderInlineCompletion(
   if (maxLength >= 0) input.maxLength = maxLength
 
   let promptRoot: AnyInstance | undefined
+  let bindInput = (_: HTMLElement) => () => {}
   let owner: HTMLElement = element
   if (prompt || form) {
     const box = document.createElement('form')
@@ -100,9 +101,11 @@ export function renderInlineCompletion(
       root,
       multiline: tag === 'textarea',
     })
-    cleanups.push(part(control, 'root', input))
+    bindInput = (field) => part(control, 'root', field)
   }
+  let unbindInput = bindInput(input)
   cleanups.push(
+    () => unbindInput(),
     part(root, 'ghost', ghost),
     part(root, 'accept', accept),
     part(root, 'status', status),
@@ -124,6 +127,11 @@ export function renderInlineCompletion(
     status,
     edit,
     type: (text: string) => edit(input.value + text, 'insertText'),
+    rebind(next: HTMLElement = input) {
+      unbindInput()
+      if (next !== input) input.replaceWith(next)
+      unbindInput = bindInput(next)
+    },
     unmount() {
       for (const cleanup of cleanups.splice(0)) cleanup()
       root.destroy()

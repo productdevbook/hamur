@@ -988,12 +988,12 @@ at the end, the draft kept) and its announcements, and the warning for a second 
 
 `inline-completion.ts` holds the decisions of Inline Completion, a component upstream does not have:
 `INLINE_COMPLETION_DEFAULTS`, when a suggestion can be shown (`canShowInlineCompletion`: a caret at the
-end of a focused, editable field with room under `maxlength`, no composition and no open popup) and
-asked for (`canRequestInlineCompletion`, the minimum length too), which edits are typing
+end of a focused, editable field with room under `maxlength`, no password, no composition and no open
+popup) and asked for (`canRequestInlineCompletion`, the minimum length too), which edits are typing
 (`isInlineCompletionTyping`: not a deletion, an undo or a value written from script), what an edit
 leaves of a suggestion (`getInlineCompletionRest`: the rest while its next characters are typed, a
 letter kept with its marks, or `null`), the text that fits (`fitInlineCompletion`: the first line in a
-single-line field, cut at `maxlength` between characters), the next word
+single-line field, cut at `maxlength` between characters, and nothing for spaces alone), the next word
 (`getInlineCompletionWord`, by `Intl.Segmenter` where there is one), the keys
 (`getInlineCompletionKeyAction`: Tab and the arrow toward the end of the line accept, with Ctrl, Cmd on
 Apple systems, one word; Escape dismisses; nothing while an input method composes) and the texts

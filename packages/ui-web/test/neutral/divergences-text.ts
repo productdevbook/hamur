@@ -42,6 +42,7 @@ const noRender = [
 /** The adapter has no `renderToString` (`serverRendering`): the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
   'PromptInput > server render > ',
+  '<InlineCompletion /> > server > ',
   '<CurrencyInput /> > server and hydration > hydrates Accounting with no mismatch',
   '<CurrencyInput /> > server and hydration > hydrates Outside with no mismatch',
   '<CurrencyInput /> > server and hydration > hydrates Price with no mismatch',
@@ -341,6 +342,7 @@ const absentPartKeepsElement = [
 const noControlledMode = [
   '<CurrencyInput /> > controlled and events > keeps the text and the caret when the controlled setter is never called',
   '<CurrencyInput /> > forms and reset > requests null for Controlled, which has no defaultValue, and shows what its state says',
+  '<InlineCompletion /> > the suggestion > waits for the app when `suggestion` is controlled',
   '<MaskedInput /> > controlled and events > keeps the text and the caret when the controlled setter is never called',
   '<MaskedInput /> > form reset > calls PhoneControlled’s onValueChange with defaultValue and shows what its state says',
   '<PasswordInput.Root /> > prop: visible > does not change a controlled Root until visible does',

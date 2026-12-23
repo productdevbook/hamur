@@ -222,6 +222,18 @@ describe('<InlineCompletion />', () => {
       expect(ghost().textContent).toBe('')
     })
 
+    it('goes on with a new `suggestionAction`, and is aborted when it is removed', async () => {
+      const { calls, suggestionAction } = requests()
+      const { setProps } = await render(<Completion rootProps={{ suggestionAction }} />)
+      await suggest()
+      await setProps({ rootProps: { suggestionAction: () => ' other' } })
+      expect(calls[0]!.signal.aborted).toBe(false)
+      await setProps({ rootProps: { suggestionAction: undefined } })
+      expect(calls[0]!.signal.aborted).toBe(true)
+      await act(async () => calls[0]!.resolve(SUGGESTION))
+      expect(ghost().textContent).toBe('')
+    })
+
     it('is aborted when the field loses focus', async () => {
       const { calls, suggestionAction } = requests()
       await render(<Completion rootProps={{ suggestionAction }} />)
@@ -310,6 +322,60 @@ describe('<InlineCompletion />', () => {
         input().setSelectionRange(5, 5)
       })
       await moveCaret(5)
+      expect(ghost().textContent).toBe(SUGGESTION)
+    })
+
+    it('keeps `defaultSuggestion` for a caret that gets to the end later', async () => {
+      await render(
+        <Completion
+          rootProps={{ defaultSuggestion: SUGGESTION }}
+          inputProps={{ defaultValue: 'hello' }}
+        />,
+      )
+      await act(async () => {
+        input().focus()
+        input().setSelectionRange(2, 2)
+      })
+      await moveCaret(2)
+      expect(ghost().textContent).toBe('')
+      await moveCaret(5)
+      expect(ghost().textContent).toBe(SUGGESTION)
+    })
+
+    it('goes when another field takes the place of the first', async () => {
+      const onSuggestionChange = vi.fn()
+      const rootProps = { suggestionAction: world, onSuggestionChange }
+      const { setProps } = await render(
+        <Completion fieldKey="a" rootProps={rootProps} inputProps={{ defaultValue: '' }} />,
+      )
+      await suggest()
+      expect(ghost().textContent).toBe(SUGGESTION)
+      const first = input()
+      await setProps({ fieldKey: 'b', inputProps: { defaultValue: 'other' } })
+      expect(input()).not.toBe(first)
+      await act(async () => {
+        input().focus()
+        input().setSelectionRange(5, 5)
+      })
+      await moveCaret(5)
+      expect(input().value).toBe('other')
+      expect(ghost().textContent).toBe('')
+      expect(values(onSuggestionChange).at(-1)).toBe('')
+    })
+
+    it("shows the app's own `suggestion` that comes with a new `value`", async () => {
+      const { setProps } = await render(
+        <Completion rootProps={{ suggestion: '' }} inputProps={{ value: 'a' }} />,
+      )
+      await act(async () => {
+        input().focus()
+        input().setSelectionRange(1, 1)
+      })
+      await tick(0)
+      await setProps({ rootProps: { suggestion: SUGGESTION }, inputProps: { value: 'hello' } })
+      await act(async () => input().setSelectionRange(5, 5))
+      await moveCaret(5)
+      expect(input().value).toBe('hello')
       expect(ghost().textContent).toBe(SUGGESTION)
     })
 
@@ -426,10 +492,10 @@ describe('<InlineCompletion />', () => {
       expect(suggestionAction).toHaveBeenCalledTimes(2)
     })
 
-    it('changes nothing when `onAccept` or `onDismiss` cancels', async () => {
+    it('changes nothing when `onAccept` or `onDismiss` cancels, and Tab moves focus', async () => {
       const cancel = (...args: any[]) => args.at(-1).cancel()
       await shown({ onAccept: cancel, onDismiss: cancel })
-      await key('Tab')
+      expect(await key('Tab')).toBe(true)
       await key('Escape')
       expect(input().value).toBe('hello')
       expect(ghost().textContent).toBe(SUGGESTION)

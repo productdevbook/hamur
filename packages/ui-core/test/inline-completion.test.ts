@@ -20,6 +20,7 @@ const facts = (given: Partial<InlineCompletionFieldFacts> = {}): InlineCompletio
   composing: false,
   focused: true,
   popupOpen: false,
+  password: false,
   selectionStart: 5,
   selectionEnd: 5,
   length: 5,
@@ -42,6 +43,10 @@ const press = (key: string, given: Partial<InlineCompletionKeyInput> = {}) =>
     ...given,
   })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('INLINE_COMPLETION_DEFAULTS', () => {
   it('asks after 300 ms of no typing from the first character, and announces after a second', () => {
     expect(INLINE_COMPLETION_DEFAULTS).toEqual({ delay: 300, minLength: 1, announceDelay: 1000 })
@@ -59,6 +64,7 @@ describe('canShowInlineCompletion', () => {
     { name: 'a composition', given: { composing: true } },
     { name: 'no focus', given: { focused: false } },
     { name: 'an open popup', given: { popupOpen: true } },
+    { name: 'a password', given: { password: true } },
     { name: 'a caret before the end', given: { selectionStart: 4, selectionEnd: 4 } },
     { name: 'a selection up to the end', given: { selectionStart: 2 } },
     { name: 'a full field', given: { maxLength: 5 } },
@@ -118,6 +124,22 @@ describe('fitInlineCompletion', () => {
     expect(fitInlineCompletion('ae\u0301', { ...field, maxLength: 7 })).toBe('a')
   })
 
+  it.each([6, 7, 8, 9])('never cuts inside a joined emoji, with a maximum of %i', (maxLength) => {
+    const suggestion = '\u{1F469}\u200d\u{1F4BB}'
+    expect(fitInlineCompletion(suggestion, { ...field, maxLength })).toBe('')
+    expect(fitInlineCompletion(suggestion, { ...field, maxLength: 10 })).toBe(suggestion)
+    vi.stubGlobal('Intl', {})
+    expect(fitInlineCompletion(suggestion, { ...field, maxLength })).toBe('')
+  })
+
+  it.each([
+    { name: 'spaces', suggestion: '  ', maxLength: -1 },
+    { name: 'a line break', suggestion: '\n', maxLength: -1 },
+    { name: 'the space that fits', suggestion: ' world', maxLength: 6 },
+  ])('reads $name alone as no suggestion', ({ suggestion, maxLength }) => {
+    expect(fitInlineCompletion(suggestion, { ...field, maxLength })).toBe('')
+  })
+
   it.each([undefined, null, 4, {}])('reads %s as no suggestion', (value) => {
     expect(fitInlineCompletion(value, field)).toBe('')
   })
@@ -155,10 +177,6 @@ describe('getInlineCompletionRest', () => {
 })
 
 describe('getInlineCompletionWord', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
   it.each([
     { suggestion: 'lo world', expected: 'lo' },
     { suggestion: ' world again', expected: ' world' },

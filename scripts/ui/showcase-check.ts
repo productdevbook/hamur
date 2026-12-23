@@ -530,6 +530,9 @@ const components = [
   'CalendarHeatmapControlled',
   'PromptInput',
   'PromptInputAttachments',
+  'InlineCompletion',
+  'InlineCompletionStreaming',
+  'InlineCompletionPromptInput',
   'Splitter',
   'Sidebar',
   'SidebarRight',
@@ -13636,6 +13639,59 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host').getByRole('button', { name: 'Clear' }).click()
     await textIs(summary, 'No days selected', 'Clear')
     return 'the page holds the range: two clicks choose Feb 2 to Feb 6 and the sum follows, Enter then Escape cancels with a status, Clear empties it'
+  },
+  async InlineCompletion(page) {
+    const host = page.locator('.host')
+    const field = host.getByRole('textbox', { name: 'Reply' })
+    const ghost = host.locator('.inline-completion-ghost')
+    await field.click()
+    await page.keyboard.type('Thanks')
+    await textIs(ghost, 'for the update, I will take a look today.', 'typing Thanks')
+    await inputValueIs(field, 'Thanks', 'the suggestion')
+    await page.keyboard.press('Control+ArrowRight')
+    await inputValueIs(field, 'Thanks for', 'Ctrl+Right')
+    await textIs(ghost, 'the update, I will take a look today.', 'Ctrl+Right')
+    await page.keyboard.press('Escape')
+    await textIs(ghost, '', 'Escape')
+    await inputValueIs(field, 'Thanks for', 'Escape')
+    await page.keyboard.type(' your')
+    await textIs(ghost, 'patience while we look into it.', 'typing your')
+    await page.keyboard.press('Tab')
+    await inputValueIs(field, 'Thanks for your patience while we look into it.', 'Tab')
+    if (!(await isFocused(field))) throw new Error('the field lost focus on Tab')
+    await page.keyboard.press('Tab')
+    if (await isFocused(field)) throw new Error('Tab without a suggestion stayed in the field')
+    return '"Thanks" shows the rest of the phrase after the caret; Ctrl+Right takes one word, Escape hides it, typing brings the next, Tab takes it all and keeps focus, and the next Tab leaves the field'
+  },
+  async InlineCompletionStreaming(page) {
+    const host = page.locator('.host')
+    const field = host.getByRole('textbox', { name: 'Note' })
+    const ghost = host.locator('.inline-completion-ghost')
+    await field.click()
+    await page.keyboard.type('Could')
+    await textIs(ghost, 'you send me the steps to reproduce it?', 'the stream')
+    await page.keyboard.press('Tab')
+    await inputValueIs(field, 'Could you send me the steps to reproduce it?', 'Tab')
+    await textIs(ghost, '', 'Tab')
+    return 'the suggestion the page holds grows word by word to the end of the phrase, and Tab takes it'
+  },
+  async InlineCompletionPromptInput(page) {
+    const host = page.locator('.host')
+    const field = host.getByRole('textbox', { name: 'Message' })
+    const ghost = host.locator('.inline-completion-ghost')
+    const sent = host.locator('p.muted').last()
+    await field.click()
+    await page.keyboard.type('Could')
+    await textIs(ghost, 'you send me the steps to reproduce it?', 'typing Could')
+    await page.keyboard.press('Enter')
+    await textIs(sent, 'Sent: Could', 'Enter')
+    await textIs(ghost, '', 'Enter')
+    await page.keyboard.type('Could')
+    await textIs(ghost, 'you send me the steps to reproduce it?', 'typing Could again')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await textIs(sent, 'Sent: Could you send me the steps to reproduce it?', 'Tab, then Enter')
+    return 'Enter sends what is typed without the suggestion and hides it; Tab takes the suggestion and Enter then sends the whole phrase'
   },
   async PromptInput(page) {
     const host = page.locator('.host')

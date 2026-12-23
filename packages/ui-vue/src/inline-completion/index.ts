@@ -22,7 +22,7 @@ import type { InlineCompletionActions } from '@hamur/ui-dom/inline-completion'
 import { COMPLETION_ROOT, useCompletionKeyHint } from '../completion-root'
 import { createParts, injectInstance, usePart } from '../primitive'
 import type { RootCapability } from '../primitive'
-import { withoutAttrs } from '../primitive-form'
+import { namedButtonLife, withoutAttrs } from '../primitive-form'
 import { textareaAutosize } from '../textarea-autosize/capability'
 
 export type {
@@ -117,8 +117,11 @@ const rootParts = createParts(
   inlineCompletionPrimitive,
   inlineCompletionTags,
   inlineCompletionRoot,
-  // The component writes the Ghost's content.
-  { ghost: () => ({ children: () => undefined as never }) },
+  {
+    // The component writes the Ghost's content.
+    ghost: () => ({ children: () => undefined as never }),
+    accept: namedButtonLife(),
+  },
 )
 const inputParts = createParts(
   inlineCompletionInputPrimitive,

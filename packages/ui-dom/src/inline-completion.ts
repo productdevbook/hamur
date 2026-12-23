@@ -169,6 +169,9 @@ export class InlineCompletionController {
   private given = ''
   private text = ''
   private value = ''
+  private seen = false
+  private taken = false
+  private left: { element: TextControlElement; value: string } | null = null
   private run: AbortController | null = null
   private dismissed = false
   private composing = false
@@ -222,7 +225,8 @@ export class InlineCompletionController {
         this.take(suggestion)
       }),
       instance.watch((tracker) => {
-        void (instance.view(tracker).options as RootOptions).disabled
+        const { disabled, suggestionAction } = instance.view(tracker).options as RootOptions
+        if (disabled || !suggestionAction) this.stopRequest()
         this.refresh()
       }),
       addEventListener(ownerWindow(element), 'resize', place),
@@ -240,17 +244,36 @@ export class InlineCompletionController {
     this.input = element
     this.sizing = sizing
     this.value = element.value
+    const { left } = this
+    this.left = null
+    if (left && (left.element !== element || left.value !== element.value)) {
+      this.given = ''
+      // Later, as a renderer may forbid a state change while it binds.
+      queueMicrotask(() => {
+        if (this.input && this.given === '') this.report('', REASONS.none)
+      })
+    }
     const doc = ownerDocument(element)
     const win = ownerWindow(element)
     const place = () => this.place()
     const change = (event: Event) => {
       if (activeElement(doc) === element) this.scheduleVerify(event)
     }
+    let stopSubmit = () => {}
+    // Again with each focus: a renderer can bind the field before it is in its form.
+    const watchForm = () => {
+      this.formReset.sync(element)
+      stopSubmit()
+      stopSubmit = addEventListener(element.getRootNode(), 'submit', (event) => {
+        if (getTarget(event) === element.form) this.end(REASONS.formSubmit, event)
+      })
+    }
     const stops = [
       addEventListener(element, 'input', (event) => this.handleInput(event)),
-      addEventListener(element, 'focus', () => {
-        this.value = element.value
-        this.refresh()
+      addEventListener(element, 'focus', (event) => {
+        watchForm()
+        // Later, as a press moves the caret after the focus.
+        this.scheduleVerify(event)
       }),
       addEventListener(element, 'blur', (event) => this.handleBlur(event as FocusEvent)),
       addEventListener(element, 'compositionstart', (event) => this.handleCompositionStart(event)),
@@ -259,11 +282,9 @@ export class InlineCompletionController {
       // A field in a shadow root does not reach the document with this event.
       addEventListener(element, 'selectionchange', change),
       addEventListener(doc, 'selectionchange', change),
-      addEventListener(element.getRootNode(), 'submit', (event) => {
-        if (getTarget(event) === element.form) this.end(REASONS.formSubmit, event)
-      }),
+      () => stopSubmit(),
     ]
-    this.formReset.sync(element)
+    watchForm()
     const fonts = doc.fonts as FontFaceSet | undefined
     if (fonts) stops.push(addEventListener(fonts, 'loadingdone', place))
     const Observer = win.ResizeObserver
@@ -274,14 +295,24 @@ export class InlineCompletionController {
     }
     const Mutations = win.MutationObserver
     if (Mutations) {
-      const observer = new Mutations(() => this.refresh())
+      const observer = new Mutations(() => {
+        this.refresh()
+        this.place()
+      })
       observer.observe(element, {
         attributes: true,
-        attributeFilter: ['aria-expanded', 'disabled', 'readonly'],
+        attributeFilter: [
+          'aria-expanded',
+          'class',
+          'disabled',
+          'maxlength',
+          'readonly',
+          'style',
+          'type',
+        ],
       })
       stops.push(() => observer.disconnect())
     }
-    this.text = this.fit(this.given)
     this.refresh()
     return () => {
       for (const stop of stops) stop()
@@ -290,7 +321,8 @@ export class InlineCompletionController {
       this.verification.clear()
       this.composing = false
       this.stopRequest()
-      // A renderer may bind the same field again at once, so the given suggestion is kept.
+      // A renderer may bind the same field again at once, so the given suggestion is kept for it.
+      this.left = { element, value: this.value }
       this.show('')
       this.input = null
       this.sizing = null
@@ -340,6 +372,7 @@ export class InlineCompletionController {
       composing: this.composing,
       focused: active === element || Boolean(active && contains(this.acceptElement, active)),
       popupOpen: element.getAttribute('aria-expanded') === 'true',
+      password: element.type === 'password',
       selectionStart: element.selectionStart ?? -1,
       selectionEnd: element.selectionEnd ?? -1,
       length: element.value.length,
@@ -373,9 +406,8 @@ export class InlineCompletionController {
     }
     const typing = isInlineCompletionTyping(event as InputEvent)
     if (typing) this.dismissed = false
-    const rest =
-      this.text === '' ? null : getInlineCompletionRest(previous, element.value, this.text)
-    if (rest && this.canShow()) {
+    const rest = this.fit(getInlineCompletionRest(previous, element.value, this.text))
+    if (rest !== '' && this.canShow()) {
       this.report(rest, REASONS.inputChange, event)
       this.show(rest, true)
       return
@@ -409,7 +441,11 @@ export class InlineCompletionController {
     const next = event.relatedTarget as Element | null
     if (next && (next === this.input || contains(this.acceptElement, next))) return
     this.composing = false
-    this.end(REASONS.focusOut, event)
+    this.stopRequest()
+    if (!this.seen) return
+    this.show('')
+    // Later, as Chromium sends the blur while a renderer takes the focused field out of the page.
+    queueMicrotask(() => this.clear(REASONS.focusOut, event))
   }
 
   // Later, as a caret can move and a value be written from script before the `input` event.
@@ -420,13 +456,16 @@ export class InlineCompletionController {
 
   private verify(event?: Event) {
     const element = this.input
+    const { taken } = this
+    this.taken = false
     if (!element || this.accepting || this.composing) return
-    const moved = element.value !== this.value
+    const moved = !taken && element.value !== this.value
     this.value = element.value
     const { focused, selectionStart, selectionEnd, length } = this.facts(element)
-    if (!focused) return
-    if (moved || selectionStart !== length || selectionEnd !== length) {
+    if (moved) {
       this.end(REASONS.none, event)
+    } else if (focused && (selectionStart !== length || selectionEnd !== length)) {
+      this.leave(REASONS.none, event)
     } else {
       this.refresh()
     }
@@ -439,6 +478,10 @@ export class InlineCompletionController {
   private take(suggestion: string) {
     if (suggestion === this.given) return
     this.given = suggestion
+    this.left = null
+    // A value given together with the suggestion can reach the field after it.
+    this.taken = true
+    this.scheduleVerify()
     if (this.input) this.value = this.input.value
     this.show(this.fit(suggestion))
   }
@@ -460,17 +503,25 @@ export class InlineCompletionController {
     this.clear(reason, event)
   }
 
+  // A suggestion that was not shown yet waits for the caret to come to the end of the text.
+  private leave(reason: string, event?: Event) {
+    if (this.seen) this.end(reason, event)
+    else this.stopRequest()
+  }
+
   private refresh() {
     const ready = this.canShow()
     if (!ready) this.stopRequest()
-    if (this.text !== '' && (this.shown !== '') !== (ready && !this.dismissed)) {
-      this.show(this.text)
+    const text = this.fit(this.given)
+    if (text !== this.text || this.shown !== (ready && !this.dismissed ? text : '')) {
+      this.show(text)
     }
   }
 
   private show(text: string, quiet = false) {
     this.text = text
     const shown = text !== '' && !this.dismissed && this.canShow() ? text : ''
+    this.seen = shown !== '' || (this.seen && text !== '')
     this.announcement.clear()
     if (shown !== this.shown) {
       this.context.set('shown', shown)
@@ -525,6 +576,7 @@ export class InlineCompletionController {
     const fail = (error: unknown) => {
       if (this.run !== run) return
       this.settle()
+      this.clear(REASONS.none)
       if (process.env.NODE_ENV !== 'production') {
         warn(
           'InlineCompletion: `suggestionAction` failed, so no suggestion is shown. ' +
@@ -562,20 +614,21 @@ export class InlineCompletionController {
     else this.given = this.context.state.suggestion
   }
 
+  // Whether text was inserted: a key that accepts nothing is left to the browser.
   accept(
     unit: InlineCompletionUnit,
     reason: InlineCompletionAcceptReason,
     event?: Event,
     trigger?: Element,
-  ) {
+  ): boolean {
     this.verify(event)
     const element = this.input
     const { shown } = this
-    if (!element || shown === '') return
+    if (!element || shown === '') return false
     const text = unit === 'word' ? getInlineCompletionWord(shown) : shown
     const details = createInlineCompletionAcceptDetails(reason, unit, event, trigger)
     this.options.onAccept?.(text, details)
-    if (details.isCanceled) return
+    if (details.isCanceled) return false
     this.stopRequest()
     const before = element.value
     this.accepting = true
@@ -585,13 +638,14 @@ export class InlineCompletionController {
       this.accepting = false
     }
     this.value = element.value
-    const rest = element.value === before + text ? shown.slice(text.length) : ''
+    const rest = element.value === before + text ? this.fit(shown.slice(text.length)) : ''
     if (rest === '') this.dismissed = true
     this.report(rest, reason, event)
     this.show(rest, true)
     if (reason === REASONS.acceptPress) {
       this.liveStatus.announce(getInlineCompletionLabels(this.options.labels).accepted)
     }
+    return true
   }
 
   dismiss(reason: InlineCompletionDismissReason, event?: Event) {
@@ -621,13 +675,13 @@ export class InlineCompletionController {
       apple: platform.os.apple,
     })
     if (action === null) return
-    event.preventDefault()
     if (action === 'dismiss') {
+      event.preventDefault()
       // A popup around the field closes on an Escape that reaches the document, prevented or not.
       event.stopPropagation()
       this.dismiss(REASONS.escapeKey, native)
-    } else {
-      this.accept(action === 'accept' ? 'all' : 'word', REASONS.keyboard, native)
+    } else if (this.accept(action === 'accept' ? 'all' : 'word', REASONS.keyboard, native)) {
+      event.preventDefault()
     }
   }
 
@@ -643,8 +697,11 @@ export class InlineCompletionController {
         ghost.textContent = ''
       } else {
         const doc = ownerDocument(ghost)
-        // Lets the first word go to the next line whole when it does not fit after the caret.
-        ghost.replaceChildren(doc.createElement('wbr'), doc.createTextNode(shown))
+        // Lets the first word go to the next line whole when it does not fit after the caret. WebKit
+        // breaks no line that is still empty, so the box comes before the break.
+        const box = doc.createElement('span')
+        box.style.display = 'inline-block'
+        ghost.replaceChildren(box, doc.createElement('wbr'), doc.createTextNode(shown))
       }
     }
     this.place()
@@ -815,7 +872,7 @@ const base = textareaAutosizePrimitive.definition
 const inlineCompletionInputOptions = /* @__PURE__ */ defineOptions({
   ...base.options,
   root: /* @__PURE__ */ opt.value<AnyInstance | undefined>({ internal: true }),
-  // The element is not known before it is bound, so the renderer says it.
+  // The element is not known before it is bound, so a renderer that knows it says it.
   multiline: /* @__PURE__ */ opt.boolean({ internal: true, default: true }),
 })
 
@@ -842,20 +899,24 @@ const inlineCompletionInputDefinition = /* @__PURE__ */ definePrimitive({
   uses: base.uses as never,
   state: (options) => ({
     ...(base.state!(options as never) as { initialRows: number }),
+    single: false,
     root: {
       ...linked<typeof inlineCompletionPrimitive>(),
       initial: (options as { root?: AnyInstance }).root,
     } as unknown as ReturnType<typeof linked<typeof inlineCompletionPrimitive>>,
   }),
-  api: base.api as never,
+  api: ((context: RootContext) => ({
+    ...(base.api!(context as never) as object),
+    setSingle: () => context.set('single', true),
+  })) as never,
   slots: (slot) => {
     const own = (base.slots!(slot as never) as { root: BaseSlot }).root
     return {
       root: slot({
         attrs: {
           ...(own.attrs as Record<string, never>),
-          rows: (state: unknown, options: { multiline: boolean }) =>
-            options.multiline ? own.attrs.rows!(state, options) : undefined,
+          rows: (state: { single: boolean }, options: { multiline: boolean }) =>
+            options.multiline && !state.single ? own.attrs.rows!(state, options) : undefined,
           writingsuggestions: 'false',
           'data-suggestion': (state: InputView) => on(isInlineCompletionShown(state.root)),
         },
@@ -866,10 +927,16 @@ const inlineCompletionInputDefinition = /* @__PURE__ */ definePrimitive({
         bind: (el, part) => {
           const sized = el.tagName === 'TEXTAREA'
           const release = sized ? own.bind(el, part) : undefined
-          const { controller: sizing, instance } = part.api as {
+          const {
+            controller: sizing,
+            instance,
+            setSingle,
+          } = part.api as {
             controller: TextareaAutosizeController
             instance: AnyInstance
+            setSingle(): void
           }
+          if (!sized) setSingle()
           const completion = completionOf((part.state as InputView).root)
           const detach = completion?.attachInput(el as TextControlElement, sized ? sizing : null)
           const stop = instance.watch((tracker) => {

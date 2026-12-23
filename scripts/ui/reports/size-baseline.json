@@ -192,6 +192,10 @@
       "min": 73449,
       "gzip": 22800
     },
+    "inline-completion": {
+      "min": 91399,
+      "gzip": 28645
+    },
     "input": {
       "min": 52718,
       "gzip": 17058
@@ -333,8 +337,8 @@
       "gzip": 15616
     },
     "prompt-input": {
-      "min": 87859,
-      "gzip": 27733
+      "min": 89982,
+      "gzip": 28127
     },
     "qr-code": {
       "min": 74045,
@@ -738,6 +742,10 @@
       "min": 74346,
       "gzip": 23273
     },
+    "inline-completion": {
+      "min": 94151,
+      "gzip": 29529
+    },
     "input": {
       "min": 53992,
       "gzip": 17485
@@ -875,8 +883,8 @@
       "gzip": 15612
     },
     "prompt-input": {
-      "min": 90498,
-      "gzip": 28617
+      "min": 92600,
+      "gzip": 29013
     },
     "qr-code": {
       "min": 76208,
@@ -1280,6 +1288,10 @@
       "min": 79561,
       "gzip": 23758
     },
+    "inline-completion": {
+      "min": 98639,
+      "gzip": 30158
+    },
     "input": {
       "min": 55625,
       "gzip": 17720
@@ -1417,8 +1429,8 @@
       "gzip": 16901
     },
     "prompt-input": {
-      "min": 94324,
-      "gzip": 29253
+      "min": 97242,
+      "gzip": 29697
     },
     "qr-code": {
       "min": 79066,
@@ -1822,6 +1834,10 @@
       "min": 88647,
       "gzip": 25904
     },
+    "inline-completion": {
+      "min": 110348,
+      "gzip": 33154
+    },
     "input": {
       "min": 65577,
       "gzip": 20570
@@ -1959,8 +1975,8 @@
       "gzip": 19051
     },
     "prompt-input": {
-      "min": 106019,
-      "gzip": 32227
+      "min": 108426,
+      "gzip": 32646
     },
     "qr-code": {
       "min": 85733,
@@ -2368,6 +2384,10 @@
       "min": 75079,
       "gzip": 23186
     },
+    "inline-completion": {
+      "min": 88866,
+      "gzip": 28073
+    },
     "input": {
       "min": 50995,
       "gzip": 16712
@@ -2505,8 +2525,8 @@
       "gzip": 16180
     },
     "prompt-input": {
-      "min": 85289,
-      "gzip": 27139
+      "min": 87486,
+      "gzip": 27591
     },
     "qr-code": {
       "min": 76921,
@@ -2914,6 +2934,10 @@
       "min": 80120,
       "gzip": 24578
     },
+    "inline-completion": {
+      "min": 105498,
+      "gzip": 32186
+    },
     "input": {
       "min": 63230,
       "gzip": 19646
@@ -3051,8 +3075,8 @@
       "gzip": 17547
     },
     "prompt-input": {
-      "min": 101708,
-      "gzip": 31287
+      "min": 104070,
+      "gzip": 31544
     },
     "qr-code": {
       "min": 80927,

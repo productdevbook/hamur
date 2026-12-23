@@ -58,8 +58,10 @@ export function getTextControlBox(
   const borders = borderLeft + px(style.borderRightWidth)
   const paddings = px(style.paddingLeft) + px(style.paddingRight)
   const content = px(style.width) - (style.boxSizing === 'border-box' ? borders + paddings : 0)
-  // The sizes in whole pixels can be off by one from the computed ones.
-  const taken = element.offsetWidth - element.clientWidth - borders
+  // The sizes in whole pixels can be off by one from the computed ones, and Firefox leaves the padding
+  // of an input, which has no scrollbar, out of its client width.
+  const taken =
+    element.tagName === 'INPUT' ? 0 : element.offsetWidth - element.clientWidth - borders
   const holds = content - (element.clientWidth - paddings) > 1
   const scrollbar = taken > 1 && holds ? Math.round(taken) : 0
   const scrollbarStart = taken > 1 ? Math.max(0, Math.round(element.clientLeft - borderLeft)) : 0

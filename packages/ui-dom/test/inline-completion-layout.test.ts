@@ -204,6 +204,25 @@ describe.skipIf(isJSDOM)('Inline Completion layout', () => {
     expect(glyph(ghost, 0).height).toBeGreaterThan(height + 5)
   })
 
+  it('follows a class that changes the font of a field that keeps its size', async () => {
+    const sheet = document.createElement('style')
+    sheet.textContent = '.large { font-size: 30px !important }'
+    document.head.append(sheet)
+    cleanups.push(() => sheet.remove())
+    const { element, ghost, input } = await render('hel', 'p', {
+      css: 'height:50px;',
+      tag: 'input',
+    })
+    const caret = () =>
+      Number.parseFloat(element.style.getPropertyValue('--inline-completion-caret-x'))
+    const before = { caret: caret(), glyph: glyph(ghost, 0).width, width: input.offsetWidth }
+    input.classList.add('large')
+    await frames()
+    expect(input.offsetWidth).toBe(before.width)
+    expect(glyph(ghost, 0).width).toBeGreaterThan(before.glyph * 1.5)
+    expect(caret()).toBeGreaterThan(before.caret * 1.5)
+  })
+
   it('takes back only what was accepted', async () => {
     const { actionsRef, input } = await render('Dear', ' all')
     press(input, 'Escape')

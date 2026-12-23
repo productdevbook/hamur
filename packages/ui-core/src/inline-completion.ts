@@ -100,6 +100,7 @@ export interface InlineCompletionFieldFacts {
   composing: boolean
   focused: boolean
   popupOpen: boolean
+  password: boolean
   selectionStart: number
   selectionEnd: number
   length: number
@@ -113,6 +114,7 @@ export function canShowInlineCompletion(facts: InlineCompletionFieldFacts) {
     !facts.composing &&
     facts.focused &&
     !facts.popupOpen &&
+    !facts.password &&
     facts.selectionStart === facts.length &&
     facts.selectionEnd === facts.length &&
     (facts.maxLength < 0 || facts.length < facts.maxLength)
@@ -135,6 +137,21 @@ export function isInlineCompletionTyping(event: {
 // What only continues the character before it: a mark, a joiner, a skin tone, half a pair.
 const CONTINUES = /^[\p{M}\p{Emoji_Modifier}\u200d\udc00-\udfff]/u
 
+let graphemes: Intl.Segmenter | undefined
+
+function getCharacterStart(text: string, index: number) {
+  if (index >= text.length) return text.length
+  if (typeof Intl.Segmenter === 'function') {
+    graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    return graphemes.segment(text).containing(index)!.index
+  }
+  let start = index
+  while (start > 0 && (CONTINUES.test(text.slice(start)) || text[start - 1] === '\u200d')) {
+    start -= 1
+  }
+  return start
+}
+
 export function fitInlineCompletion(
   suggestion: unknown,
   field: { length: number; maxLength: number; multiline: boolean },
@@ -142,19 +159,18 @@ export function fitInlineCompletion(
   if (typeof suggestion !== 'string') return ''
   let text = suggestion.replace(/\r\n?/g, '\n')
   if (!field.multiline) text = text.split('\n', 1)[0]!
-  if (field.maxLength < 0) return text
-  let end = Math.max(0, field.maxLength - field.length)
-  if (end >= text.length) return text
-  while (end > 0 && CONTINUES.test(text.slice(end))) end -= 1
-  return text.slice(0, end)
+  if (field.maxLength >= 0) {
+    text = text.slice(0, getCharacterStart(text, Math.max(0, field.maxLength - field.length)))
+  }
+  return text.trim() === '' ? '' : text
 }
 
 export function getInlineCompletionRest(previous: string, value: string, suggestion: string) {
   if (value.length <= previous.length || !value.startsWith(previous)) return null
   const typed = value.slice(previous.length)
   if (!suggestion.startsWith(typed)) return null
-  const rest = suggestion.slice(typed.length)
-  return CONTINUES.test(rest) ? null : rest
+  if (getCharacterStart(suggestion, typed.length) !== typed.length) return null
+  return suggestion.slice(typed.length)
 }
 
 let segmenter: Intl.Segmenter | undefined

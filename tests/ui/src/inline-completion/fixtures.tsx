@@ -11,6 +11,7 @@ export interface CompletionProps {
   inputProps?: Record<string, any>
   ghostProps?: Record<string, any>
   acceptProps?: Record<string, any>
+  fieldKey?: string
 }
 
 export function Completion(props: CompletionProps) {
@@ -18,7 +19,12 @@ export function Completion(props: CompletionProps) {
   return (
     <div>
       <InlineCompletion.Root data-testid="root" {...rootProps}>
-        <InlineCompletion.Input aria-label="Reply" data-testid="input" {...inputProps} />
+        <InlineCompletion.Input
+          key={props.fieldKey}
+          aria-label="Reply"
+          data-testid="input"
+          {...inputProps}
+        />
         <InlineCompletion.Ghost data-testid="ghost" {...ghostProps} />
         <InlineCompletion.Accept data-testid="accept" {...acceptProps} />
       </InlineCompletion.Root>

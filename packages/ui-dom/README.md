@@ -896,10 +896,12 @@ and status slots), `inlineCompletionInputPrimitive` (Textarea Autosize's definit
 option), their tags, `inlineCompletionKeyHint`, `isInlineCompletionShown`, `inlineCompletionDocs` and
 `inlineCompletionTree`. `InlineCompletionController` asks for a suggestion after a pause in typing,
 aborts on an edit, a caret move, a blur or a composition, keeps the rest while the suggestion itself
-is typed, and announces one that stands for `announceDelay`. The field's value changes only on an
+is typed, and announces one that stands for `announceDelay`. One that was not shown yet waits for the
+caret to come to the end, and one given for a field goes when another field takes its place. A Tab
+whose `onAccept` is canceled is left to the browser. The field's value changes only on an
 accept, through `insertText`, so undo takes it back. The Ghost is an overlay on the field's content
-box: `text-indent` starts its first line at the caret that `measureTextControlRange` finds, a `<wbr>`
-lets a word that does not fit there wrap whole, and it is clipped at the field. The controller writes
+box: `text-indent` starts its first line at the caret that `measureTextControlRange` finds, an empty box
+and a `<wbr>` let a word that does not fit there wrap whole, and it is clipped at the field. The controller writes
 its text, its text style and its place, and `--inline-completion-caret-x`, `-y` and `-height` on the
 Root while a suggestion is shown. The field makes room for the suggestion through the
 `TextareaAutosizeController`'s `setSuffix(text)`. A `promptInputInputPrimitive` with the Root's instance

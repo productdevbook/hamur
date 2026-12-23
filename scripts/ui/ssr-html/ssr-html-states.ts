@@ -1396,6 +1396,40 @@ expectedLogs['prompt-input'] = [
       'the key description starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
+knownDivergences['inline-completion'] = [
+  {
+    framework: 'web',
+    attribute: 'id',
+    reason:
+      "the textarea's and the key description's ids are generated: the Input writes them when it upgrades; the server template has none",
+  },
+  {
+    framework: 'web',
+    attribute: 'aria-describedby',
+    reason:
+      'the Input points the textarea at its key description by that generated id when it upgrades',
+  },
+  {
+    framework: 'angular',
+    attribute: 'style',
+    reason:
+      "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom drops the vendor `-webkit-user-select` there; Angular's platform-server keeps it on the Ghost",
+  },
+]
+expectedLogs['inline-completion'] = [
+  {
+    match: /^textarea: the upgrade wrote (style|disabled|aria-describedby) again$/,
+    states: () => true,
+    reason:
+      "the Input binds the textarea as a form control: it is sized to its rows, takes its disabled state, and is pointed at the key description's generated id, which the five do in their effects after hydrating",
+  },
+  {
+    match: /^hamur-inline-completion-key-hint: the upgrade wrote data-starting-style again$/,
+    states: () => true,
+    reason:
+      'the key description starts its enter transition when it binds, as the five do in their effects after hydrating',
+  },
+]
 expectedLogs['textarea-autosize'] = [
   {
     match: /^textarea: the upgrade wrote style again$/,

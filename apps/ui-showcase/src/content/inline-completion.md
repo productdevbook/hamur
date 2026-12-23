@@ -4,13 +4,15 @@
 
 A suggestion shown as ghost text after the caret of a text field: the app continues what is typed, and the person takes all of it, takes one word, or types on. The value of the field does not change until the suggestion is accepted, and an accept can be undone. The Root holds the state, the Input is a Textarea Autosize, the Ghost draws the suggestion, and the Accept takes it on a touch screen, whose keyboard has no Tab.
 
-`suggestionAction` gets `{ value }` and a `signal`, and returns the text to offer or a promise of it. It runs once typing has paused for `delay` (300 ms), from `minLength` characters on (1), and the signal is aborted when the text or the caret changes. A result for text that is no longer there is dropped, and a failure shows nothing. Pass `suggestion` with `onSuggestionChange` instead to stream it or to ask on your own schedule. `onAccept` and `onDismiss` can be canceled, `actionsRef` gives `accept(unit)`, `dismiss()` and `request()`, and `labels` sets every text.
+`suggestionAction` gets `{ value }` and a `signal`, and returns the text to offer or a promise of it. It runs once typing has paused for `delay` (300 ms), from `minLength` characters on (1), and the signal is aborted when the text or the caret changes. A result for text that is no longer there is dropped, and a failure shows nothing. Changing `suggestionAction` does not abort a request, removing it does. Pass `suggestion` with `onSuggestionChange` instead to stream it or to ask on your own schedule. `onAccept` and `onDismiss` can be canceled, `actionsRef` gives `accept(unit)`, `dismiss()` and `request()`, and `labels` sets every text.
 
-A suggestion is shown only while the focused field has a collapsed caret at the end of its text. It is hidden while an input method composes (except on Android, whose keyboards compose every word), while the field is read-only or has an open popup, and while `disabled` is set. Typing the next characters of the suggestion keeps the rest without another request. After an accept or a dismissal nothing is asked for until more is typed, and a suggestion never goes past `maxlength`.
+A suggestion is shown only while the focused field has a collapsed caret at the end of its text. It is hidden while an input method composes (except on Android, whose keyboards compose every word), while the field is read-only, is a password or has an open popup, and while `disabled` is set. No text of a password reaches `suggestionAction`. A `defaultSuggestion` waits for the caret to come to the end of the text. Typing the next characters of the suggestion keeps the rest without another request. After an accept or a dismissal nothing is asked for until more is typed, a suggestion never goes past `maxlength`, and one of spaces alone is not shown.
 
 For one line, render the Input as an `<input>`: it is not sized, and the suggestion is cut at the first line break and clipped at the box. Inside the Root, a `PromptInput.Input` takes the place of `InlineCompletion.Input`.
 
 The component calls no model: the app does. You may not need it at all. A closed list of choices is an [Autocomplete](autocomplete) or a native `<datalist>`, and if the browser's own writing suggestions are enough, a plain `<textarea>` already has them where the browser offers them; the Input turns them off with `writingsuggestions="false"` so the two do not fight over the field.
+
+
 
 ## Pattern
 
@@ -22,7 +24,7 @@ Only while a suggestion is shown, no input method composes and no other handler 
 
 | Keys | Does | Part | Test |
 | ---- | ---- | ---- | ---- |
-| `Tab` | Accepts the whole suggestion; the next `Tab` moves focus | Input | `../../ui/src/inline-completion/InlineCompletion.test.tsx` "accepts with Tab once and keeps focus, and the next Tab leaves" |
+| `Tab` | Accepts the whole suggestion; the next `Tab` moves focus, as does one whose `onAccept` is canceled | Input | `../../ui/src/inline-completion/InlineCompletion.test.tsx` "accepts with Tab once and keeps focus, and the next Tab leaves" |
 | `ArrowRight` | Accepts the whole suggestion; `ArrowLeft` in a right-to-left field | Input | `../../ui/src/inline-completion/InlineCompletion.test.tsx` "accepts with $forward in $dir" |
 | `Control+ArrowRight`, `⌘ArrowRight` | Accepts the next word, mirrored right to left | Input | `../../ui/src/inline-completion/InlineCompletion.test.tsx` "accepts word by word until nothing is left, without another request" |
 | `Escape` | Dismisses the suggestion and goes no further, so a Dialog around the field stays open | Input | `../../ui/src/inline-completion/InlineCompletion.test.tsx` "closes only the suggestion with Escape in a Dialog, then the Dialog" |
