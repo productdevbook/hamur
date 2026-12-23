@@ -69,7 +69,7 @@ export function Shell({
         : []
   const nav = <SideGroups groups={groups} />
   return (
-    <div className="ds" onClick={onClick}>
+    <div className="ds" data-hamur-prefetch="hover tap" onClick={onClick}>
       <a href="#main" className="ds-skip">
         {t.skip}
       </a>

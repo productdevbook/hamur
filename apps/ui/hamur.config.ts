@@ -2,7 +2,7 @@ import css from '@hamur/css'
 import fonts from '@hamur/fonts'
 import { fromVite } from '@hamur/vite-compat'
 import { defineConfig } from 'hamur'
-import { docsCodePaths, docsExamples, docsHistory, docsHosts } from './app/lib/docs-vite.ts'
+import { docsCodePaths, docsExamples, docsHistory, docsHosts, docsPages } from './app/lib/docs-vite.ts'
 import { THEME_SCRIPT } from './app/lib/theme.ts'
 import { uiPreview } from './app/lib/ui-gate.ts'
 import { uiPostcss, uiSection } from './app/lib/ui-vite.ts'
@@ -54,10 +54,12 @@ export default defineConfig(() => ({
     fromVite(uiSection(uiPreview())),
     fromVite(docsHistory()),
     fromVite(docsHosts()),
+    fromVite(docsPages()),
     fromVite(docsExamples()),
     siteImages(),
   ],
   site: { url: 'https://hamur.dev', name: 'hamur' },
+  build: { minChunkSize: 65_536 },
   experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },
   cloudflare: { observability: true },
   routeRules: {
@@ -91,6 +93,8 @@ export default defineConfig(() => ({
     crawl: false,
   },
   app: {
+    // A page has hundreds of links and `import()`s an example in each of six libraries: what the reader comes to loads ahead, and nothing else (`AHEAD`, and `Shell`'s own links).
+    link: { prefetch: false },
     head: {
       templateParams: { separator: '·' },
       htmlAttrs: { lang: 'en' },

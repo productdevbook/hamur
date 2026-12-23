@@ -5,7 +5,7 @@ import { Toggle } from '@hamur/ui-react/toggle'
 import { Link, useRoute } from '@hamur/adapter-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DISCORD_URL, GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { frameworks } from '../../../ui-showcase/src/site'
+import { frameworks } from '../../../ui-showcase/src/shared'
 import type { Chrome } from '../home/chrome'
 import { inLang, langOf, LANGS } from '../home/lang'
 import type { DocPage } from '../lib/pages'
@@ -15,6 +15,7 @@ import { useTheme } from '../lib/theme'
 import { SERVER_URL } from '../lib/urls'
 import { webFramework, type DocsFramework } from '../lib/web'
 import { Icon } from './icons'
+import { AHEAD } from './links'
 import { Logo } from './Logo'
 import { Search } from './Search'
 import { useSectionLinks } from './Sections'
@@ -74,6 +75,7 @@ export function Header(props: HeaderProps) {
           <Link
             key={link.id}
             to={link.href}
+            prefetchOn={AHEAD}
             data-area={link.id}
             data-section={link.section}
             aria-current={link.id === area ? 'page' : undefined}
@@ -211,7 +213,11 @@ function PhoneMenu({ t, area, path, side, links }: HeaderProps & { links: MainLi
               <ul>
                 {links.map((link) => (
                   <li key={link.id}>
-                    <Link to={link.href} aria-current={link.id === area ? 'page' : undefined}>
+                    <Link
+                      to={link.href}
+                      prefetchOn={AHEAD}
+                      aria-current={link.id === area ? 'page' : undefined}
+                    >
                       {link.label}
                     </Link>
                   </li>
