@@ -313,7 +313,7 @@ export function enableTracing(): void {
 
 const streamed = /* @__PURE__ */ new WeakSet<Response>()
 
-/** Marks an answer whose body Hamur built from a `ReadableStream` (streaming SSR, a returned stream) for `bodyTiming`. */
+/** Marks an answer whose body Hamur built from a `ReadableStream` (streaming SSR, a returned stream), the only bodies `bodyTiming` and the after tasks wait for. */
 export function markStreamBody<R extends Response>(response: R): R {
   streamed.add(response)
   return response
