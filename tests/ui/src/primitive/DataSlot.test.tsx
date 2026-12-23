@@ -197,6 +197,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Link: 'drill-down-menu-level-link',
     Trigger: 'drill-down-menu-level-trigger',
   },
+  'search-highlight': {
+    Search: 'search-field',
+  },
   'section-nav': {
     Link: 'section-nav-item-link',
   },
