@@ -840,7 +840,7 @@ for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card', 'truncated
     ).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(id === 'truncated-text' ? ['hidden'] : ['data-base-ui-portal', 'hidden']).map((attribute) => ({
+    ...['data-base-ui-portal', 'hidden'].map((attribute) => ({
       framework: 'web' as const,
       extra: 'div',
       attribute,
