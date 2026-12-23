@@ -1,5 +1,6 @@
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import { readFile, rm } from "node:fs/promises"
+import { barrelNames } from "./barrel-names.ts"
 import { restoreCssDirFiles } from "./css-dir.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isAbsolute, join, resolve, sep } from "node:path"
@@ -408,6 +409,10 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ? plugin
       : chainPlugin(checks, plugin, { target: "client", dev: options.dev, rootDir: options.rootDir })
   config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
+  if (!options.dev) {
+    const { imports, read } = barrelNames()
+    config.plugins = [imports, ...config.plugins.map(read)]
+  }
   if (config.modulePreload !== false) throw new DiagnosticError("HAMUR_E1442", diagnostic("HAMUR_E1442", {}))
   const output = await runBuild(
     once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
