@@ -67,6 +67,7 @@ export const components = [
   'rating',
   'rating-display',
   'scroll-area',
+  'section-nav',
   'search-field',
   'separator',
   'signature-pad',

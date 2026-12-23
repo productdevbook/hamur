@@ -372,6 +372,10 @@
       "min": 69184,
       "gzip": 21649
     },
+    "section-nav": {
+      "min": 57455,
+      "gzip": 19191
+    },
     "segment-group": {
       "min": 128165,
       "gzip": 38681
@@ -913,6 +917,10 @@
     "search-field": {
       "min": 73059,
       "gzip": 22958
+    },
+    "section-nav": {
+      "min": 58674,
+      "gzip": 19659
     },
     "segment-group": {
       "min": 129824,
@@ -1456,6 +1464,10 @@
       "min": 75644,
       "gzip": 23043
     },
+    "section-nav": {
+      "min": 61923,
+      "gzip": 19739
+    },
     "segment-group": {
       "min": 133076,
       "gzip": 39327
@@ -1997,6 +2009,10 @@
     "search-field": {
       "min": 86532,
       "gzip": 25877
+    },
+    "section-nav": {
+      "min": 67574,
+      "gzip": 21414
     },
     "segment-group": {
       "min": 175601,
@@ -2544,6 +2560,10 @@
       "min": 68043,
       "gzip": 21545
     },
+    "section-nav": {
+      "min": 59356,
+      "gzip": 19655
+    },
     "segment-group": {
       "min": 127098,
       "gzip": 38627
@@ -2748,7 +2768,7 @@
     },
     "bottom-navigation": {
       "min": 55996,
-      "gzip": 17898
+      "gzip": 18087
     },
     "breadcrumb": {
       "min": 42628,
@@ -3089,6 +3109,10 @@
     "search-field": {
       "min": 81580,
       "gzip": 24855
+    },
+    "section-nav": {
+      "min": 60537,
+      "gzip": 19352
     },
     "segment-group": {
       "min": 135435,

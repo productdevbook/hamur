@@ -3235,6 +3235,35 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-angular/section-nav' // imports: [SectionNav]
+```
+
+```html
+<nav hamurSectionNavRoot aria-label="Repository">
+  <ul hamurSectionNavList>
+    <li hamurSectionNavItem><a hamurSectionNavLink href="/code" [active]="true">Code</a></li>
+    <li hamurSectionNavItem><a hamurSectionNavLink href="/issues">Issues</a></li>
+    <li hamurSectionNavIndicator [renderBeforeHydration]="true"></li>
+  </ul>
+</nav>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
 ## Loading Overlay
 
 `LoadingOverlay` from `@hamur/ui-angular/loading-overlay` is the array of `LoadingOverlayRoot`
