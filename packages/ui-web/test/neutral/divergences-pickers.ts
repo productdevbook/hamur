@@ -75,6 +75,8 @@ const schedulerNoActionsRef = [
 
 /** The fixture writes the Grid's and the Agenda's content in a children function (`noChildrenFunction`), which the adapter drops: the web Grid and Agenda render their own content, which has none of the fixture's test ids, classes (the browser layout of `CSS`), event content or MoreButtons. */
 const schedulerNoChildrenFunction = [
+  '<Scheduler /> > a grabbed event the app removes > ends the grab, says so and changes nothing on a click on a Slot',
+  '<Scheduler /> > a grabbed event the app removes > goes on with the grab when another event is removed',
   '<Scheduler /> > click-to-place > cancels on a click outside the Grid',
   '<Scheduler /> > click-to-place > cancels on a second click on the handle',
   '<Scheduler /> > click-to-place > drops a grabbed event on a clicked Slot, with pointer',

@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer, firePointer, isJSDOM } from '#test-utils'
@@ -24,6 +25,30 @@ import {
  */
 
 const INIT = { pointerType: 'mouse', pointerId: 1, isPrimary: true, button: 0 }
+
+/** Panel `a` is at least 200px wide; the app takes a change only while `takes`. */
+function Held(props: {
+  size: number
+  takes: boolean
+  onValueChange: (value: any, details: any) => void
+}) {
+  const [value, setValue] = React.useState<any>({ a: 30, b: 70 })
+  return (
+    <TestSplitter
+      size={props.size}
+      panels={[{ value: 'a', props: { minSize: '200px' } }, 'b']}
+      rootProps={{
+        value,
+        onValueChange: (next: any, details: any) => {
+          props.onValueChange(next, details)
+          if (props.takes) {
+            setValue(next)
+          }
+        },
+      }}
+    />
+  )
+}
 
 async function press(target: HTMLElement) {
   const box = target.getBoundingClientRect()
@@ -349,6 +374,36 @@ describe.skipIf(isJSDOM)('Splitter layout', () => {
       expect(reasons(onValueChange)).toEqual(['container-resize', 'container-resize'])
       expect(widthOf('a')).toBe(300)
       expect(onValueCommitted).not.toHaveBeenCalled()
+    })
+
+    it('keeps a minSize="200px" panel at 200px when the Root shrinks after a change the app ignored', async () => {
+      const onValueChange = vi.fn()
+      const { user, setProps } = await render(
+        <Held size={1000} takes={false} onValueChange={onValueChange} />,
+      )
+      await wait(50)
+      await focus(separator())
+      await user.keyboard('{ArrowRight}')
+      expect(reasons(onValueChange)).toEqual(['keyboard'])
+      expect(widthOf('a')).toBe(300)
+
+      await setProps({ takes: true, size: 500 })
+      await waitFor(() => expect(separator()).toHaveAttribute('aria-valuenow', '40'))
+      expect(widthOf('a')).toBe(200)
+      expect(reasons(onValueChange)).toEqual(['keyboard', 'container-resize'])
+      expect(values(onValueChange)[1]).toEqual({ a: 40, b: 60 })
+    })
+
+    it('asks once for each size of the Root while the app ignores the change', async () => {
+      const onValueChange = vi.fn()
+      const { setProps } = await render(
+        <Held size={1000} takes={false} onValueChange={onValueChange} />,
+      )
+      await wait(50)
+      await setProps({ size: 500 })
+      await waitFor(() => expect(onValueChange).toHaveBeenCalledTimes(1))
+      await wait(100)
+      expect(reasons(onValueChange)).toEqual(['container-resize'])
     })
 
     it('keeps a preserve-pixel-size panel’s px size when the Root grows', async () => {

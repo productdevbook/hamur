@@ -59,6 +59,15 @@ const submitOnly = (event: Event) => event.preventDefault()
 const entries = () =>
   Array.from(new FormData(screen.getByTestId('form') as HTMLFormElement).entries())
 
+function Replaced(props: { field: string; onValueChange: (value: string[]) => void }) {
+  return (
+    <TagsInput.Root onValueChange={props.onValueChange}>
+      <TagsInput.List aria-label="Topics" />
+      <TagsInput.Input key={props.field} data-testid="input" aria-label="Topics" />
+    </TagsInput.Root>
+  )
+}
+
 /** The topics field in a form with a submit button. */
 function InForm(props: { rootProps?: Record<string, any>; onSubmit?: (event: Event) => void }) {
   return (
@@ -609,6 +618,19 @@ describe('<TagsInput />', () => {
       await fireEvent.compositionEnd(input(), { data: 'にほん,' })
       expect(values(onValueChange)).toEqual([['にほん']])
       expect(input().value).toBe('')
+    })
+
+    it('adds the text typed in an Input that replaced the composing one', async () => {
+      const onValueChange = vi.fn()
+      const { setProps } = await render(<Replaced field="one" onValueChange={onValueChange} />)
+      const replaced = input()
+      await focus(replaced)
+      await fireEvent.compositionStart(replaced, { data: '' })
+      await setProps({ field: 'two' })
+      expect(input()).not.toBe(replaced)
+
+      await inputText(input(), 'react,')
+      expect(values(onValueChange)).toEqual([['react']])
     })
 
     it.each([

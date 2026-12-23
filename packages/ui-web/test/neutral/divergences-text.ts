@@ -359,6 +359,8 @@ const absentPartKeepsElement = [
 
 /** A controlled key has no controlled mode (`noControlledMode`): the `value` or `visible` the test writes is the default, so an edit, a toggle or a form reset is not held back for the app to write it, and the controlled-without-handler warning has no case. */
 const noControlledMode = [
+  '<CurrencyInput /> > undo and redo > undoes and redoes the same edit again after the app ignored it',
+  '<MaskedInput /> > undo and redo > undoes and redoes the same edit again after the app ignored it',
   '<CurrencyInput /> > controlled and events > keeps the text and the caret when the controlled setter is never called',
   '<CurrencyInput /> > forms and reset > requests null for Controlled, which has no defaultValue, and shows what its state says',
   '<InlineCompletion /> > the suggestion > waits for the app when `suggestion` is controlled',

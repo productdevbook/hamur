@@ -392,6 +392,8 @@ const noControlledMode = [
   'Sidebar > stored collapsedTo and controlled values > stores nothing while open is controlled',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while width is controlled',
   '<Pagination /> > PageSize > keeps a controlled pageSize until the prop changes',
+  '<Stepper /> > a value the app sets late or not at all > leaves focus and the status region alone while the step has not changed',
+  '<Stepper /> > a value the app sets late or not at all > moves focus and announces once when the value arrives',
   '<Stepper /> > value > follows a controlled value and asks onValueChange for every change',
   '<ListDetail /> > value > follows a controlled value and nothing else',
 ]

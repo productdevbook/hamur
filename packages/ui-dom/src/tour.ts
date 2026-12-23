@@ -657,6 +657,9 @@ export class TourController {
     const index = getTourStepIndex(steps, requestedStepId)
     if (index === -1) {
       this.cancelPending()
+      if (view.resolving) {
+        params.setView({ resolving: false })
+      }
       if (steps.length === 0) {
         params.setOpen(false, createChangeEventDetails(REASONS.none))
       }
@@ -734,8 +737,9 @@ export class TourController {
       pending.observer.observe(root, { childList: true, subtree: true })
     }
     pending.timeout.start(timeout, () => {
-      if (this.pending === pending && !attempt(true)) {
-        this.missing(index)
+      const current = getTourStepIndex(this.getParams().steps, step.id)
+      if (this.pending === pending && current !== -1 && !attempt(true)) {
+        this.missing(current)
       }
     })
     if (params.view.shownStepId != null && !params.view.resolving) {

@@ -1246,6 +1246,7 @@ export function createMenuRuntime(
 
   function bindInput(element: HTMLInputElement) {
     inputRef.current = element
+    inputController.attach(element)
     kernel.set('inputFocused', activeElement(element.ownerDocument) === element)
     syncFilterValue()
     // React's `onChange` also follows a `change` event that carries a new value.

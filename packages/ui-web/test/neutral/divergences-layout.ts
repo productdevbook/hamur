@@ -271,6 +271,7 @@ const noChildrenFunction = [
   'Tour targets > centered step > centers a step whose target has display none, without a hole',
   'Tour targets > centered step > centers a step with a null target: data-centered, a fixed Positioner, no Arrow, no Spotlight',
   'Tour targets > late and missing targets > applies missingTarget center from the Root at the timeout',
+  'Tour targets > late and missing targets > applies missingTarget to the step it waits for after an earlier step is removed',
   'Tour targets > late and missing targets > applies missingTarget center from the step over the Root at the timeout',
   'Tour targets > late and missing targets > applies missingTarget skip from the Root at the timeout',
   'Tour targets > late and missing targets > applies missingTarget skip from the step over the Root at the timeout',
@@ -279,6 +280,7 @@ const noChildrenFunction = [
   'Tour targets > late and missing targets > closes with target-missing at the timeout with missingTarget close from the step',
   'Tour targets > late and missing targets > closes with target-missing when skipping forward passes the last step',
   'Tour targets > late and missing targets > does not wait with targetTimeout={0}',
+  'Tour targets > late and missing targets > goes on from the shown step when the step it waits for is removed',
   'Tour targets > late and missing targets > keeps the shown step and ends the busy state when skipping backward passes the first step',
   'Tour targets > late and missing targets > keeps the shown step with aria-busy and data-resolving while the next target is late, then switches',
   'Tour targets > late and missing targets > never shows the busy state for a target found at once',
@@ -378,6 +380,7 @@ const noControlledMode = [
 
 /** A controlled key's attribute is its value from then on (`noControlledMode`): a `value` or `playing` the app does not write back still changes. Failing in Chromium only (the jsdom run skips these or cannot lay them out). */
 const noControlledModeBrowser = [
+  'Splitter layout > container resize > keeps a minSize="200px" panel at 200px when the Root shrinks after a change the app ignored',
   'Carousel scrolling > user scroll > scrolls back when a controlled value does not follow',
 ]
 
