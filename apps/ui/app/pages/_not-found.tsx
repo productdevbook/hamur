@@ -1,6 +1,6 @@
 /**
- * Any address the site does not have, in the docs shell, answered with status 404. A docs or
- * Compare page that calls `notFound()` shows it too.
+ * Any address the site does not have, answered with status 404. A docs or Compare page that calls
+ * `notFound()` shows it too.
  *
  * Did you mean: up to three pages of `lib/pages.ts` closest to the query by edit distance on its
  * letters; the query starts as the address's last segment and follows the search field. The
@@ -11,20 +11,14 @@ import { Input } from '@hamur/ui-react/input'
 import { useHead, useRoute, useRouter } from '@hamur/adapter-react'
 import { useEffect, useState } from 'react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { frameworks } from '../../../ui-showcase/src/site'
+import { Cap } from '../components/Cap'
+import { Icon } from '../components/icons'
 import { useFrameworkParam } from '../components/links'
 import { Wall } from '../components/parts'
-import { Article, Shell, type RailLink, type TocItem } from '../components/Shell'
+import { Shell } from '../components/Shell'
 import { pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
-import '../lib/info-pages.css'
-
-const TOC: TocItem[] = [
-  { id: 'maybe', label: 'Did you mean' },
-  { id: 'elsewhere', label: 'Or start from' },
-]
-
-const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
+import '../lib/not-found.css'
 
 /** Letters only, lower case: `/docs/Alert_Dialg` and `alert-dialog` compare as words. */
 const letters = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '')
@@ -90,123 +84,91 @@ export default function NotFound() {
   const [query, setQuery] = useState(() => lastSegment(pathname))
   // Another missing address, reached in the app, starts its own query.
   useEffect(() => setQuery(lastSegment(pathname)), [pathname])
-  // The site's origin is the reader's: the prerendered page knows none.
-  const [origin, setOrigin] = useState('')
-  useEffect(() => setOrigin(window.location.origin), [])
 
   const matches = nearestPages(query)
   const q = query.trim()
-  const links: RailLink[] = [
-    {
-      href: `${GITHUB_URL}/issues/new?title=${encodeURIComponent(`Broken link: ${path}`)}`,
-      label: 'Report a broken link',
-    },
+  const starts: [href: string, label: string, text: string][] = [
+    [`/?framework=${fw.id}`, 'Home', 'What this is and how it works.'],
+    [`/components?framework=${fw.id}`, 'Components', `All ${pages.length}, with a filter.`],
+    ['/compare', 'Compare', 'One component, side by side.'],
+    [
+      `${GITHUB_URL}/issues/new?title=${encodeURIComponent(`Broken link: ${path}`)}`,
+      'Report a broken link',
+      'So the next reader finds the page.',
+    ],
   ]
 
   return (
     <Shell area="site" framework={[fw, setFramework]}>
       <Wall
-        title={<>This page isn’t here.</>}
+        title="No key here"
         lead={
           <>
-            Nothing lives at this address. It may have moved while the docs were rebuilt, or the
-            link has a typo.
+            Nothing lives at <code data-ip-path={path}>{path}</code>. It may have moved, or the link
+            has a typo.
           </>
         }
-      />
-      <Article toc={TOC} links={links}>
-        <div className="u-card u-mt ip-asked">
-          <div className="u-row ip-asked-head">
-            <span aria-hidden="true" />
-            You asked for
+      >
+        <div className="nf-ask">
+          <form
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const params = new URLSearchParams({ framework: fw.id })
+              if (q) params.set('q', q)
+              void navigate(`/components?${params}`)
+            }}
+          >
+            <label className="nf-field">
+              <Icon name="search" />
+              <span className="sr">Search components</span>
+              <Input
+                type="search"
+                autoComplete="off"
+                spellCheck={false}
+                value={query}
+                onValueChange={(v) => setQuery(String(v))}
+                data-ip-search=""
+              />
+            </label>
+            <Button type="submit" className="u-btn" data-variant="primary">
+              Search
+            </Button>
+          </form>
+          <p role="status" className="nf-near">
+            {matches.length ? 'Did you mean' : 'No component is close to that. Try the full list.'}
+          </p>
+          <div className="nf-caps" data-ip-matches={matches.length}>
+            {matches.length ? (
+              matches.map((p) => (
+                <Cap key={p.id} href={hrefOf(fw.id, p.id)} data-component={p.id}>
+                  {p.label}
+                </Cap>
+              ))
+            ) : (
+              <Cap href={`/components?framework=${fw.id}`}>All components</Cap>
+            )}
           </div>
-          <p className="ip-asked-path" data-ip-path={path}>
-            {origin}
-            <del>{path}</del>
-          </p>
         </div>
-
-        <form
-          role="search"
-          className="u-row ip-search"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const params = new URLSearchParams({ framework: fw.id })
-            if (q) params.set('q', q)
-            void navigate(`/components?${params}`)
-          }}
-        >
-          <label className="u-row u-field">
-            {SEARCH_ICON}
-            <span className="sr">Search the docs</span>
-            <Input
-              type="search"
-              placeholder="Search components"
-              value={query}
-              onValueChange={(v) => setQuery(String(v))}
-              data-ip-search=""
-            />
-          </label>
-          <Button type="submit" className="u-btn" data-size="lg">
-            Search
-          </Button>
-        </form>
-
-        <h2 id="maybe" className="u-h2">
-          Did you mean
-        </h2>
-        <p className="u-p">The closest pages to the address you typed.</p>
-        {matches.length > 0 ? (
-          <ul className="u-list u-box ip-matches" data-ip-matches={matches.length}>
-            {matches.map((p) => (
-              <li key={p.id}>
-                <a href={hrefOf(fw.id, p.id)} className="u-row ip-match" data-component={p.id}>
-                  <span className="ip-match-name">{p.label}</span>
-                  <span className="ip-match-path">/docs/{p.id}</span>
-                  <span aria-hidden="true">→</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="u-p" data-ip-matches="0">
-            No page is close to “{q}”. Try the full list below.
-          </p>
-        )}
-
-        <h2 id="elsewhere" className="u-h2">
-          Or start from
-        </h2>
-        <ul className="u-list ip-starts">
-          <li>
-            <a href={`/?framework=${fw.id}`} className="ip-start">
-              <b>Home</b>
-              <span>What this is and how it works.</span>
-            </a>
-          </li>
-          <li>
-            <a href={`/components?framework=${fw.id}`} className="ip-start">
-              <b>Components</b>
-              <span>
-                All {pages.length}, in {WORDS[frameworks.length] ?? frameworks.length} frameworks.
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="/compare" className="ip-start">
-              <b>Compare</b>
-              <span>One component, side by side.</span>
-            </a>
-          </li>
+        <div className="nf-404" aria-hidden="true">
+          <Cap>4</Cap>
+          <i />
+          <Cap>4</Cap>
+        </div>
+      </Wall>
+      <section className="u-split" aria-labelledby="elsewhere">
+        <h2 id="elsewhere">Or start from</h2>
+        <ul className="nf-starts">
+          {starts.map(([href, label, text]) => (
+            <li key={label}>
+              <a href={href} rel={href.startsWith('http') ? 'noreferrer' : undefined}>
+                {label}
+              </a>
+              <span>{text}</span>
+            </li>
+          ))}
         </ul>
-      </Article>
+      </section>
     </Shell>
   )
 }
-
-const SEARCH_ICON = (
-  <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-    <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-    <path d="M11 11l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-  </svg>
-)
