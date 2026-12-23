@@ -1,9 +1,21 @@
+<script module lang="ts">
+  import { loadUseaction } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { useaction: read(loadUseaction) }
+</script>
+
 <script lang="ts">
   import { Form, useAction, useData } from "@hamur/adapter-svelte"
   import { addTodo, getTime } from "#server"
   import FnPending from "../components/FnPending.svelte"
 
-  const data = useData<{ todos: string[] }>()
+  const loaded = useData(reads)
+  const data = {
+    get value() {
+      return loaded.value.useaction
+    },
+  }
   const add = useAction(addTodo)
   const time = useAction(getTime)
   const stamp = (value: unknown) => (value instanceof Date ? `Date ${value.toISOString()}` : "none")

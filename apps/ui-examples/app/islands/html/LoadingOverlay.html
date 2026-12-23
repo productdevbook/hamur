@@ -1,0 +1,45 @@
+<div class="loading-overlay-demo">
+  <hamur-loading-overlay class="loading-overlay" id="address">
+    <hamur-loading-overlay-content class="loading-overlay-content">
+      <form class="loading-overlay-form" aria-label="Delivery address">
+        <label class="loading-overlay-field">
+          Name
+          <input class="input" name="name" value="Ada Lovelace" />
+        </label>
+        <label class="loading-overlay-field">
+          City
+          <input class="input" name="city" value="London" />
+        </label>
+        <button type="submit" class="button">Save</button>
+      </form>
+    </hamur-loading-overlay-content>
+    <hamur-loading-overlay-overlay class="loading-overlay-veil">
+      <span class="loading-overlay-spinner" aria-hidden="true"></span>
+      Saving
+    </hamur-loading-overlay-overlay>
+  </hamur-loading-overlay>
+  <p class="loading-overlay-note" id="address-note"></p>
+</div>
+
+<style>
+  hamur-loading-overlay,
+  hamur-loading-overlay-content {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/loading-overlay'
+
+  const region = document.querySelector('#address')
+  const note = document.querySelector('#address-note')
+  region.querySelector('form').addEventListener('submit', (event) => {
+    event.preventDefault()
+    note.textContent = ''
+    region.loading = true
+    setTimeout(() => (region.loading = false), 2000)
+  })
+  region.addEventListener('blockedchange', (event) => {
+    if (!event.detail.value) note.textContent = 'Address saved.'
+  })
+</script>

@@ -1,5 +1,8 @@
-import { useData } from "@hamur/adapter-html"
+import { useData, read } from "@hamur/adapter-html"
+import { loadAbout } from "#server"
+
+export const reads = { about: read(loadAbout) }
 
 export default function About(): string {
-  return `<h1>About ${useData<{ locale: string }>().locale}</h1>`
+  return `<h1>About ${useData(reads).about.locale}</h1>`
 }

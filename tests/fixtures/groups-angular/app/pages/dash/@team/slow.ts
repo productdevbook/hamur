@@ -1,7 +1,10 @@
 import { Component } from "@angular/core"
-import { injectData } from "@hamur/adapter-angular"
+import { injectData, read } from "@hamur/adapter-angular"
+import { loadDashTeamSlow } from "#server"
 
-@Component({ template: `<p>Team Slow {{ data()?.note }}</p>` })
+export const reads = { dashTeamSlow: read(loadDashTeamSlow) }
+
+@Component({ template: `<p>Team Slow {{ data().dashTeamSlow.note }}</p>` })
 export default class TeamSlow {
-  readonly data = injectData<{ note: string }>()
+  readonly data = injectData(reads)
 }

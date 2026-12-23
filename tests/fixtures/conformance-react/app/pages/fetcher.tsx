@@ -1,8 +1,12 @@
-import { Form, useData, useForm } from "@hamur/adapter-react"
-import { likeFetcher } from "#server"
+import { Form, useData, useForm, read } from "@hamur/adapter-react"
+import { likeFetcher, loadFetcher } from "#server"
+
+export const reads = { fetcher: read(loadFetcher) }
 
 export default function FetcherPage() {
-  const { likes } = useData<{ likes: number }>()
+  const {
+    fetcher: { likes },
+  } = useData(reads)
   const runs = useForm(likeFetcher)
   const running = ["like", "first", "second"].filter((instance) => runs.for(instance).pending).length
   return (

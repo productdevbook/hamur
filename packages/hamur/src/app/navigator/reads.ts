@@ -162,6 +162,8 @@ export interface PageReadsRequest {
   url: URL
   shown: URL
   signal: AbortSignal
+  /** Ends the reads that follow the commit. */
+  renews?: AbortSignal | undefined
   /** The answer of the page's payload file. */
   file?: DataResult | undefined
   /** The page has a payload file, also when `file` was not asked for. */
@@ -628,6 +630,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       url,
       shown,
       signal,
+      renews,
       file,
       covered = false,
       reuse,
@@ -645,6 +648,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         url,
         shown,
         signal,
+        renews,
         file,
         covered,
         fresh,

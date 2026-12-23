@@ -18,7 +18,7 @@ browserDescribe("useAction and useFormStatus", () => {
   eachPreview((library, target) => {
     if (library !== "html") {
       browserTest(
-        "K57 · a button bound to useAction shows pending while the function waits, then the new list, with one function call and one read of the page loader",
+        "K57 · a button bound to useAction shows pending while the function waits, then the new list, with one function call and one call of the page's read",
         target,
         async (page) => {
           await page.goto("/useaction")

@@ -382,6 +382,7 @@ const UNSHOWN: Record<string, string[]> = {
   spotlight: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
+  'loading-overlay': ['Overlay'],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */
@@ -390,6 +391,8 @@ const PROPS: Record<string, Record<string, unknown>> = {
   'meter-group': { value: [30, 20] },
   // The tree without its Portal, which `UNSHOWN` lists; the builder's default is the Portal path.
   toast: { inPlace: true },
+  // JumpToEnd is rendered only while released.
+  log: { defaultFollowing: false },
 }
 
 const FRAMEWORKS: Record<string, string> = {

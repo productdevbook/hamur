@@ -445,6 +445,7 @@ export const components: Record<string, string[]> = {
     'LightboxZoomIn',
     'LightboxZoomOut',
   ],
+  'link-card': ['LinkCardLink', 'LinkCardRoot'],
   listbox: [
     'ListboxEmpty',
     'ListboxGroup',
@@ -456,6 +457,8 @@ export const components: Record<string, string[]> = {
     'ListboxSeparator',
   ],
   'live-announcer': ['LiveAnnouncer'],
+  'loading-overlay': ['LoadingOverlayContent', 'LoadingOverlayOverlay', 'LoadingOverlayRoot'],
+  log: ['LogContent', 'LogItem', 'LogJumpToEnd', 'LogRoot', 'LogStatus', 'LogViewport'],
   marquee: ['MarqueeContent', 'MarqueePlayControl', 'MarqueeRoot', 'MarqueeViewport'],
   'masked-input': ['MaskedInputGuide', 'MaskedInputInput', 'MaskedInputRoot'],
   'media-player': [

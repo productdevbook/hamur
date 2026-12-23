@@ -1,8 +1,11 @@
 import { component$ } from "@qwik.dev/core"
-import { Link, useData } from "@hamur/adapter-qwik"
+import { Link, useData, read } from "@hamur/adapter-qwik"
+import { k78Whoami } from "#server"
+
+export const reads = { user: read(k78Whoami) }
 
 export default component$(() => {
-  const data = useData()
+  const data = useData(reads)
   return (
     <main>
       <h1>K78 load page</h1>

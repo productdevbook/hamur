@@ -10,7 +10,20 @@
       "name": "blog-slug",
       "path": "/blog/:slug",
       "file": "app/pages/blog/[slug].svelte",
-      "loader": "app/pages/blog/[slug].load.ts"
+      "reads": [
+        {
+          "level": "blog-slug",
+          "name": "post",
+          "file": "app/pages/blog/[slug].svelte",
+          "handler": "pages/blog/[slug].ts#loadBlogSlug",
+          "input": {
+            "slug": {
+              "~p": "slug"
+            }
+          },
+          "start": "click"
+        }
+      ]
     },
     {
       "name": "docs-path",
@@ -21,7 +34,20 @@
       "name": "posts-id",
       "path": "/posts/:id",
       "file": "app/pages/posts/[id].svelte",
-      "loader": "app/pages/posts/[id].load.ts"
+      "reads": [
+        {
+          "level": "posts-id",
+          "name": "post",
+          "file": "app/pages/posts/[id].svelte",
+          "handler": "posts.ts#getPost",
+          "input": {
+            "id": {
+              "~p": "id"
+            }
+          },
+          "start": "click"
+        }
+      ]
     },
     {
       "name": "search",

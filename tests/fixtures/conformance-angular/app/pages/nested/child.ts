@@ -1,5 +1,8 @@
 import { Component, computed } from "@angular/core"
-import { injectRoute } from "@hamur/adapter-angular"
+import { injectRoute, read } from "@hamur/adapter-angular"
+import { loadNestedChild } from "#server"
+
+export const reads = { nestedChild: read(loadNestedChild) }
 
 @Component({
   template: `<div>

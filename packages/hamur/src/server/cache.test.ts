@@ -939,6 +939,21 @@ describe("cache tags", () => {
     useStorage("cache").getItem(`tags:${await sha256(tag)}${stale ? ":stale" : ""}`)
   const text = async (handler: ReturnType<typeof cachedHandler>, e: HamurEvent) => (await runHandler(handler, e)).text()
 
+  test("a cache hit hashes each tag once for both counters", async () => {
+    const tags = ["posts", "post:42"]
+    let runs = 0
+    const read = defineCachedFunction(async () => ++runs, { base: freshBase(), maxAge: 60, tags })
+    expect(await read()).toBe(1)
+    const digest = spyOn(crypto.subtle, "digest")
+    try {
+      expect(await read()).toBe(1)
+      const inputs = digest.mock.calls.map(([, bytes]) => new TextDecoder().decode(bytes))
+      for (const tag of tags) expect(inputs.filter((input) => input === tag)).toHaveLength(1)
+    } finally {
+      digest.mockRestore()
+    }
+  })
+
   test("revalidateTag makes both functions tagged posts run again; an untagged one stays cached", async () => {
     const base = freshBase()
     const runs = { one: 0, two: 0, untagged: 0 }

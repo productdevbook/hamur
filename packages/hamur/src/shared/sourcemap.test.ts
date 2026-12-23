@@ -125,3 +125,20 @@ test("ignoreListOf lists node_modules and Hamur runtime sources in both path for
   expect(ignoreListOf(sources)).toEqual([1, 2, 3, 4, 6])
   expect(withIgnoreList({ sources: ["a.ts", "node_modules/b.js"] }).x_google_ignoreList).toEqual([1])
 })
+
+test("mergeMappings breaks column ties in piece order even when the pieces start out of order", () => {
+  expect(
+    mergeMappings([
+      { line: 1, sourceLine: 2, map: { mappings: "AAAAA" } },
+      { line: 0, map: { mappings: "AAAA;AAAA,CAAC" } },
+    ]),
+  ).toBe("AAAA;AAEA,AAFA,CAAC")
+})
+
+test("mergeMappings counts unmapped columns, sorts backwards deltas and drops trailing empty lines", () => {
+  expect(mergeMappings([{ line: 2, map: { mappings: "E,GCAA,DAAC;;;A" } }])).toBe(";;IAAC,CAAD")
+  expect(mergeMappings([{ line: 5, map: { mappings: "A;E" } }])).toBe("")
+  expect(() => mergeMappings([{ line: 0, map: { mappings: "AAAA;A?A,AAAA" } }])).toThrow(
+    'Invalid source map mapping "A?A"',
+  )
+})

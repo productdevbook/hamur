@@ -1,9 +1,12 @@
-import { component$, useSignal } from "@qwik.dev/core"
-import { Form, useData } from "@hamur/adapter-qwik"
-import { addTodo, getTime } from "#server"
+import { component$, useSignal, useComputed$ } from "@qwik.dev/core"
+import { Form, useData, read } from "@hamur/adapter-qwik"
+import { addTodo, getTime, loadUseaction } from "#server"
+
+export const reads = { useaction: read(loadUseaction) }
 
 export default component$(() => {
-  const data = useData<{ todos: string[] }>()
+  const loaded = useData(reads)
+  const data = useComputed$(() => loaded.value.useaction)
   const time = useSignal<string>()
   return (
     <main>

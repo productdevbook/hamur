@@ -1036,6 +1036,22 @@ hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
 
+### Log
+
+Not in upstream. `Log` is the array of Root, Viewport, Content, Item, JumpToEnd and Status, generated
+over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`; the hooks are
+`src/log/logParts.ts`). Put the attributes on the elements of the anatomy: `<div hamurLogRoot>`,
+`<div hamurLogViewport aria-label>`, `<div hamurLogContent>`, `<div hamurLogItem>`,
+`<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
+also reachable through `#log="hamurLogRoot"`.
+
+### Link Card
+
+Not in upstream. `LinkCardRoot` and `LinkCardLink` are generated over dom's `linkCardPrimitive` (`bun
+scripts/ui/gen-parts.ts link-card --framework angular`). Put the attributes on the elements of the
+anatomy: `<div hamurLinkCardRoot>` (or an `li`, `article` or `tr`) and `<a hamurLinkCardLink href>`. The
+parts have no inputs of their own and no outputs.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the
@@ -3247,3 +3263,29 @@ the List, give the List a `position`, and place the Indicator with `--active-lin
 For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
 the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
 Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
+## Loading Overlay
+
+`LoadingOverlay` from `@hamur/ui-angular/loading-overlay` is the array of `LoadingOverlayRoot`
+(`hamurLoadingOverlayRoot`), `LoadingOverlayContent` and `LoadingOverlayOverlay`, with the output
+`blockedChange` for `onBlockedChange`.
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  position: relative;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
+}
+```

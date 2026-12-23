@@ -90,8 +90,11 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { SectionNav } from '../../src/section-nav'
+import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { Log } from '../../src/log'
+import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2368,6 +2371,43 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurHeaderRow><a href="/home">Shop</a></div>
       <div hamurHeaderRow scrollPolicy="hide">Departments</div>
     </header>
+    <p>after</p>`,
+  ),
+  log: root(
+    [Log],
+    `
+    <div hamurLogRoot>
+      <div hamurLogViewport aria-label="Build output" [renderBeforeHydration]="true">
+        <div hamurLogContent>
+          <div hamurLogItem>Installing</div>
+          <div hamurLogItem>Compiling</div>
+          <div hamurLogItem [pending]="true">Testing</div>
+        </div>
+      </div>
+      <button hamurLogJumpToEnd></button>
+      <div hamurLogStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'link-card': root(
+    [LinkCardRoot, LinkCardLink],
+    `
+    <ul>
+      <li hamurLinkCardRoot>
+        <h3><a hamurLinkCardLink href="/post">Title</a></h3>
+        <p>Text</p>
+        <button type="button">Save</button>
+      </li>
+    </ul>
+    <p>after</p>`,
+  ),
+  'loading-overlay': root(
+    [LoadingOverlay],
+    `
+    <div hamurLoadingOverlayRoot [loading]="true" [delay]="0">
+      <div hamurLoadingOverlayContent>Saved addresses</div>
+      <div hamurLoadingOverlayOverlay>Saving</div>
+    </div>
     <p>after</p>`,
   ),
   'sortable-list': root(

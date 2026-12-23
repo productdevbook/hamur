@@ -216,20 +216,26 @@ test("importing a .server.ts file from client code fails the build naming both f
 }, 60_000)
 
 test("the routes modules of a production build and the client bundle carry page files relative to rootDir, never an absolute path", async () => {
-  const { app, hamur } = await build({ "app/pages/about.load.ts": `export const load = () => 1;` })
+  const { app, hamur } = await build({})
   const routes = await hamur.vfs.source("#hamur/routes", "client")
   expect(routes).toContain('file: "app/pages/about.ts"')
   expect(routes.match(/^\s*file: .*$/gm)!.some((line) => line.includes(app.root))).toBe(false)
   const server = await hamur.vfs.source("#hamur/routes", "server")
   expect(server).toContain('file: "app/pages/about.ts"')
-  expect(server).toContain('loaderFile: "app/pages/about.load.ts"')
-  expect(server.match(/^\s*(?:file|loaderFile): .*$/gm)!.some((line) => line.includes(app.root))).toBe(false)
+  expect(server.match(/^\s*file: .*$/gm)!.some((line) => line.includes(app.root))).toBe(false)
   const dir = join(app.root, ".output/public/_hamur")
   const text = (
     await Promise.all((await readdir(dir)).filter((f) => f.endsWith(".js")).map((f) => Bun.file(join(dir, f)).text()))
   ).join("\n")
   expect(text).toContain("app/pages/about.ts")
   expect(text).not.toContain(app.root)
+}, 60_000)
+
+test("the server's routes module of a production build carries load files relative to rootDir", async () => {
+  const { app, hamur } = await build({ "app/pages/about.load.ts": `export const load = () => 1;` })
+  const server = await hamur.vfs.source("#hamur/routes", "server")
+  expect(server).toContain('loaderFile: "app/pages/about.load.ts"')
+  expect(server.match(/^\s*loaderFile: .*$/gm)!.some((line) => line.includes(app.root))).toBe(false)
 }, 60_000)
 
 test("the client bundle carries the load of a load file but not its entries, nor what only entries imports", async () => {

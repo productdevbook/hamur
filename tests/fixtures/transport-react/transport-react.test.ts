@@ -24,15 +24,15 @@ afterAll(async () => {
   await fixture?.close()
 })
 
-test('the page renders a loader\'s Money and writes it into the payload as ["$P", "Money", data]; a plugin\'s Tag in state too', async () => {
+test('the page renders a read\'s Money and writes it into the payload as ["$P", "Money", data]; a plugin\'s Tag in state too', async () => {
   const html = await fixture.html("/price")
   expect(html).toContain("Money 12.50 EUR")
   expect(html).toContain("Tag fresh")
   const text = payloadOf(html)
   expect(text).toContain('["$P","Money",{"c":1250,"a":"EUR"}]')
   expect(text).toContain('"tag":["$P","Tag","fresh"]')
-  const payload = parse(text) as { data: { price: { price: unknown } }; state: { tag: unknown } }
-  expect(payload.data.price.price).toBeInstanceOf(Money)
+  const payload = parse(text) as { reads: { price: { price: { price: unknown } } }; state: { tag: unknown } }
+  expect(payload.reads.price.price.price).toBeInstanceOf(Money)
   expect(payload.state.tag).toBe("fresh")
 })
 
@@ -92,7 +92,9 @@ test('the static preset\'s payload file keeps the Money as ["$P", "Money", data]
   try {
     const text = await Bun.file(join(served.root, ".output/public/price/_payload.json")).text()
     expect(text).toContain('["$P","Money",{"c":1250,"a":"EUR"}]')
-    expect((parse(text) as { data: { price: { price: unknown } } }).data.price.price).toBeInstanceOf(Money)
+    expect((parse(text) as { reads: { price: { price: { price: unknown } } } }).reads.price.price.price).toBeInstanceOf(
+      Money,
+    )
   } finally {
     await served.close()
   }

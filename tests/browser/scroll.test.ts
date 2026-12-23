@@ -34,7 +34,7 @@ browserDescribe("scrollBehavior container", () => {
         bottom.style.height = "2000px";
         document.body.append(bottom);
         pane.scrollTop = 400;
-        scrollTo(0, 300);
+        scrollTo(0, 200);
       })()`)
 
     browserTest(
@@ -51,8 +51,8 @@ browserDescribe("scrollBehavior container", () => {
         )
         await page.waitFor(
           () => page.scrollY(),
-          (y) => y === 300,
-          "scrollY 300",
+          (y) => y === 200,
+          "scrollY 200",
         )
         await page.click("About")
         await page.waitForPage("About", "/about")
@@ -61,7 +61,7 @@ browserDescribe("scrollBehavior container", () => {
           (top) => top === 0,
           "pane scrollTop 0",
         )
-        expect(await page.scrollY()).toBe(300)
+        expect(await page.scrollY()).toBe(200)
         expect(page.documents).toHaveLength(1)
         expect(page.problems()).toEqual([])
       },

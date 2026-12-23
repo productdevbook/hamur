@@ -1,7 +1,14 @@
+<script module lang="ts">
+  import { read } from "@hamur/adapter-svelte"
+  import { k77Read } from "#server"
+
+  export const reads = { value: read(k77Read, { from: "k77" }) }
+</script>
+
 <script lang="ts">
   import { Link, Outlet, useData } from "@hamur/adapter-svelte"
 
-  const data = useData()
+  const data = useData(reads)
 </script>
 
 <main>

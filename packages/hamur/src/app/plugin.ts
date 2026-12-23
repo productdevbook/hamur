@@ -171,16 +171,20 @@ export function dependsOnOf(plugin: unknown): string[] {
   return Array.isArray(list) ? (list as string[]) : []
 }
 
+export async function withoutPlugins(app: AppContext, created = true): Promise<void> {
+  if (!ran.has(app)) ran.set(app, [])
+  if (created) await app.hooks.callHook("app:created", app)
+}
+
 /**
  * Runs the plugins of one side in plugin order; the first failure is thrown at once and no plugin starts after it. `created`:
  * `app:created` is called once they ran.
  */
-export async function runAppPlugins(records: AppPluginRecord[], app: AppContext, created = true): Promise<void> {
-  if (!records.length) {
-    if (!ran.has(app)) ran.set(app, [])
-    if (created) await app.hooks.callHook("app:created", app)
-    return
-  }
+export function runAppPlugins(records: AppPluginRecord[], app: AppContext, created = true): Promise<void> {
+  return records.length ? runConfiguredPlugins(records, app, created) : withoutPlugins(app, created)
+}
+
+async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext, created: boolean): Promise<void> {
   const here = records.filter((record) => record.load)
   const elsewhere = new Set(records.filter((record) => !record.load).map((record) => record.name))
   const modules = await Promise.all(here.map((record) => record.load!()))

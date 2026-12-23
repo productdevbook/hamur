@@ -49,7 +49,7 @@ function expectClean(html: string) {
   expect(JSON.stringify(payload(html))).not.toMatch(/stack|__hamur_prerender_404__/)
 }
 
-test("404.html is a neutral 404 even when a catch-all route and its loader would match", async () => {
+test("404.html is a neutral 404 even when a catch-all route and its read would match", async () => {
   const html = await read("404.html")
   expectClean(html)
   expect(payload(html).error).toEqual({ status: 404, message: "Not Found", url: "/" })

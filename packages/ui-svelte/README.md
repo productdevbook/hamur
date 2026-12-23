@@ -949,6 +949,14 @@ generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item,
 bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-navigation-item
 --framework svelte`, with no hooks and no hand-written content.
 
+`log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
+--framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
+`LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
+
+`link-card` is not in upstream. Its parts are generated over dom's `linkCardPrimitive` (Root, Link): `bun
+scripts/ui/gen-parts.ts link-card --framework svelte`. The Root adds delegated `onclick` and `onauxclick`
+(`src/link-card/linkCardParts.svelte.ts`), so a press is read after the handlers inside the card.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance
@@ -1343,3 +1351,29 @@ the List, give the List a `position`, and place the Indicator with `--active-lin
 For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
 the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
 Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
+## Loading Overlay
+
+`import { LoadingOverlay } from '@hamur/ui-svelte/loading-overlay'`: `LoadingOverlay.Root`,
+`.Content` and `.Overlay`, each a `<div>`, generated over dom's `loadingOverlayPrimitive`
+(`bun scripts/ui/gen-parts.ts loading-overlay --framework svelte`).
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  position: relative;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
+}
+```

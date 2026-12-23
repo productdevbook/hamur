@@ -104,12 +104,13 @@ test("the document in a prop holds what the body may hold, refused with the plac
 })
 
 test("the work of a source grows with its length", async () => {
-  const time = async (source: string) => {
+  const cpuTime = async (source: string, reads: number) => {
     let best = Infinity
     for (let run = 0; run < 3; run++) {
-      const started = performance.now()
-      await read(source).catch(() => {})
-      best = Math.min(best, performance.now() - started)
+      const started = process.cpuUsage()
+      for (let count = 0; count < reads; count++) await read(source).catch(() => {})
+      const { user, system } = process.cpuUsage(started)
+      best = Math.min(best, (user + system) / reads)
     }
     return best
   }
@@ -120,8 +121,9 @@ test("the work of a source grows with its length", async () => {
     (size: number) => `\`\`\`a ${"[".repeat(8 * size)}\n`,
     (size: number) => `${"- ".repeat(8 * size)}a\n${"\n".repeat(8 * size)}`,
   ]) {
-    const [small, large] = [await time(source(4_000)), await time(source(32_000))]
-    // real clock: how the time grows is the behaviour under test; eight times the source takes 64 times as long when it is not linear
+    // Eight reads of the small source are as much text as one of the large, so neither is too short to measure.
+    const [small, large] = [await cpuTime(source(4_000), 8), await cpuTime(source(32_000), 1)]
+    // real clock: how the CPU time grows is the behaviour under test; eight times the source takes 64 times as long when it is not linear
     expect(large / small).toBeLessThan(32)
   }
 }, 60_000)

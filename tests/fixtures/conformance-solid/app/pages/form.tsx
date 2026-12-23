@@ -1,5 +1,7 @@
-import { Form, useAction, useData, useForm, useNavigation, useRouter } from "@hamur/adapter-solid"
-import { saveForm } from "#server"
+import { Form, useAction, useData, useForm, useNavigation, useRouter, read } from "@hamur/adapter-solid"
+import { saveForm, loadForm } from "#server"
+
+export const reads = { form: read(loadForm) }
 
 interface Result {
   errors?: { title?: string }
@@ -7,7 +9,8 @@ interface Result {
 }
 
 export default function FormPage() {
-  const data = useData<{ loads: number }>()
+  const loaded = useData(reads)
+  const data = () => loaded().form
   const save = useAction(saveForm)
   const saving = useForm(saveForm)
   const navigation = useNavigation()

@@ -1,10 +1,11 @@
-import { Link, Outlet, useData } from "@hamur/adapter-react"
+import { Link, Outlet, useMatches } from "@hamur/adapter-react"
 
 export default function Parent() {
+  const data = useMatches().find((match) => match.name === "nested")?.data ?? null
   return (
     <section>
       <p>Parent</p>
-      <p>{`Parent data: ${JSON.stringify(useData())}`}</p>
+      <p>{`Parent data: ${JSON.stringify(data)}`}</p>
       <p>
         <Link to="/nested/child">Child</Link>
       </p>

@@ -1,9 +1,16 @@
-import { useData } from "@hamur/adapter-react"
+import { read, useData } from "@hamur/adapter-react"
 import { useState } from "react"
-import { forecast } from "#server"
+import { forecast, pinned, plainRead, postRead } from "#server"
+
+async function readHome() {
+  await Promise.all([postRead(1), postRead(2)])
+  return { weather: await forecast("paris"), double: await pinned(21), plain: await plainRead("a") }
+}
+
+export const reads = { home: read(readHome) }
 
 export default function Home() {
-  const { weather, double } = useData<{ weather: { city: string; degrees: number }; double: number }>()
+  const { weather, double } = useData(reads).home
   const [result, setResult] = useState("idle")
   const call = async (city: string) => {
     try {

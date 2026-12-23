@@ -4,6 +4,7 @@ import { join } from "node:path"
 import {
   browserDescribe,
   browserTest,
+  doorId,
   eachPreview,
   islandChunkURL,
   previewChanged,
@@ -57,7 +58,7 @@ browserDescribe("K67 – K70 · streaming, deferred data, lazy hydration and isl
     )
 
     browserTest(
-      `K68 · ${library} · /k68-nav → /deferred · K68 waiting shows, then K68 slow: 2, with no request but the page's own scripts and styles`,
+      `K68 · ${library} · /k68-nav → /deferred · K68 waiting shows, then K68 slow: 2, with one request for each of the page's two reads and no other but its scripts and styles`,
       target,
       async (page) => {
         await page.goto("/k68-nav")
@@ -85,9 +86,13 @@ browserDescribe("K67 – K70 · streaming, deferred data, lazy hydration and isl
         ).toEqual(["waiting", "slow"])
         expect(page.documents, `${library} /k68-nav → /deferred: document requests`).toHaveLength(1)
         expect(
-          page.requests.slice(before).filter((url) => !assets(url)),
+          page.requests
+            .slice(before)
+            .filter((url) => !assets(url))
+            .map((url) => new URL(url).pathname)
+            .sort(),
           `${library} /k68-nav → /deferred: requests after the click that are not a script or a style`,
-        ).toEqual([])
+        ).toEqual(["loadDeferred", "loadDeferredSlow"].map((name) => `/_hamur/fn/${doorId(name)}`).sort())
         expect(page.problems(), `${library} /k68-nav → /deferred: console problems`).toEqual([])
       },
     )

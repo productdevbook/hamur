@@ -40,7 +40,7 @@ const BARREL_SHARE = 0.4
 const SHARES: Array<[string, number]> = [
   ["page", 4],
   ["parent", 0.5],
-  ["load", 1.5],
+  ["read", 1.5],
   ["handler", 2.5],
   ["serverSide", 2],
   ["barrel", 1.5],
@@ -198,19 +198,18 @@ export function planLargeApp(size: number, seed: number, framework: Framework): 
     pagePattern.set(page, { pattern, path: request })
   }
 
-  const loadCount = Math.min(counts.load!, pageCount)
-  const loadOrder = [...pages.filter((p) => p.mode !== "static"), ...pages.filter((p) => p.mode === "static")]
-  const loads: Node[] = []
-  const staticWithLoad = shuffle(pages.filter((p) => p.mode === "static"))
-  const withLoad = new Set<Node>()
-  for (const page of shuffle(loadOrder.filter((p) => p.mode !== "static")))
-    if (withLoad.size < loadCount) withLoad.add(page)
-  for (const page of staticWithLoad) if (withLoad.size < loadCount) withLoad.add(page)
-  for (const page of pages) {
-    if (!withLoad.has(page)) continue
-    const load = make(page.path.replace(/\.(tsx|vue)$/, ".load.ts"), "load", "load", 7, page.group)
-    loads.push(load)
-    page.load = pick(["call", "call", "compute"])
+  const readCount = Math.min(counts.read!, pageCount)
+  const readOrder = [...pages.filter((p) => p.mode !== "static"), ...pages.filter((p) => p.mode === "static")]
+  const reads = new Map<Node, Node>()
+  const staticWithRead = shuffle(pages.filter((p) => p.mode === "static"))
+  const withRead = new Set<Node>()
+  for (const page of shuffle(readOrder.filter((p) => p.mode !== "static")))
+    if (withRead.size < readCount) withRead.add(page)
+  for (const page of staticWithRead) if (withRead.size < readCount) withRead.add(page)
+  for (const [i, page] of pages.entries()) {
+    if (!withRead.has(page)) continue
+    reads.set(page, make(`app/reads/get${i}.ts`, "read", `get${i}`, 7, page.group))
+    page.read = pick(["call", "call", "compute"])
   }
 
   const handlerCount = counts.handler!
@@ -410,11 +409,12 @@ export function planLargeApp(size: number, seed: number, framework: Framework): 
   for (const node of prims) fill(node, int(1, 4), mix([70, utils], [30, () => zipf(sharedNodes)]))
   for (const node of utilHi) fill(node, int(0, 3), mix([60, () => zipf(utilLo)], [40, () => zipf(sharedNodes)]))
   for (const node of utilLo) fill(node, int(0, 3), () => zipf(sharedNodes))
-  for (const node of loads) fill(node, int(0, 3), mix([70, utils], [30, () => zipf(sharedNodes)]))
+  for (const node of reads.values()) fill(node, int(0, 3), mix([70, utils], [30, () => zipf(sharedNodes)]))
   for (const node of serverUtils) fill(node, int(0, 3), mix([50, () => zipf(datas)], [50, () => zipf(sharedNodes)]))
   for (const node of handlers)
     fill(node, int(1, 4), mix([50, () => zipf(serverUtils)], [30, () => zipf(datas)], [20, () => zipf(sharedNodes)]))
 
+  for (const [page, read] of reads) page.edges.push({ to: read.path, syms: [read.name], dynamic: false })
   for (const barrel of barrels)
     for (const node of [...prims, ...features])
       if (node.group === barrel.group) barrel.edges.push({ to: node.path, syms: [node.name], dynamic: false })
@@ -436,7 +436,7 @@ export function planLargeApp(size: number, seed: number, framework: Framework): 
     for (let i = 0; i < queue.length; i++) {
       const node = queue[i]!
       for (const parent of importersOf.get(node.path) ?? []) {
-        if (parent.kind === "parent" || parent.kind === "layout" || seen.has(parent)) continue
+        if (parent.kind === "parent" || parent.kind === "layout" || parent.kind === "read" || seen.has(parent)) continue
         if (parent.edges.find((candidate) => candidate.to === node.path)!.dynamic) continue
         if (parent.kind === "page") return parent
         seen.add(parent)
@@ -480,10 +480,10 @@ export function planLargeApp(size: number, seed: number, framework: Framework): 
   layouts[0]!.edit = true
 
   const dataPages = [
-    ...pages.filter((p) => p.load && p.mode === "static"),
-    ...pages.filter((p) => p.load && p.mode !== "static"),
+    ...pages.filter((p) => p.read && p.mode === "static"),
+    ...pages.filter((p) => p.read && p.mode !== "static"),
   ].slice(0, 10)
-  for (const page of dataPages) page.load = "data"
+  for (const page of dataPages) page.read = "data"
   const withParents = pages.filter(
     (p) => p.mode === "static" && parents.some((q) => q.group === p.group && q.path.includes("/g")),
   )

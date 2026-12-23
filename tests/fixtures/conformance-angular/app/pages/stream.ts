@@ -1,7 +1,12 @@
 import { Component } from "@angular/core"
-import { injectData, injectDeferred } from "@hamur/adapter-angular"
+import { injectData, injectDeferred, read, searchParam } from "@hamur/adapter-angular"
 import type { PageMeta } from "hamur/app"
 import K67Child from "../components/K67Child.ts"
+import { loadStreamChild } from "#server"
+
+export const reads = {
+  child: read(loadStreamChild, { hold: searchParam("hold"), release: searchParam("release") }, { lazy: true }),
+}
 
 export const meta = { rules: { stream: true } } satisfies PageMeta
 
@@ -17,6 +22,6 @@ export const meta = { rules: { stream: true } } satisfies PageMeta
   </main>`,
 })
 export default class Stream {
-  readonly data = injectData<{ child: Promise<string> }>()
+  readonly data = injectData(reads)
   readonly child = injectDeferred(this.data().child)
 }

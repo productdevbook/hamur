@@ -1,0 +1,109 @@
+.link-card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  width: min(560px, 100vw - 48px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.link-card[data-linked],
+.link-card-row[data-linked] {
+  cursor: pointer;
+}
+.link-card[data-linked]:hover {
+  border-color: var(--demo-border-strong);
+}
+.link-card:has([data-slot='link-card-link']:focus-visible),
+.link-card-row:has([data-slot='link-card-link']:focus-visible) {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.link-card-media {
+  height: 64px;
+  background: var(--demo-hover);
+}
+.link-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.link-card-link {
+  color: inherit;
+}
+.link-card-link:focus-visible {
+  outline: 0;
+}
+.link-card-text {
+  margin: 0;
+  color: var(--demo-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.link-card-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  width: max-content;
+  height: 28px;
+  cursor: default;
+}
+.link-card-chart > span {
+  width: 8px;
+  background: var(--demo-thumb);
+}
+.link-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+.link-card-author {
+  color: inherit;
+  font-size: 13px;
+}
+.link-card-actions button[aria-pressed='true'],
+.link-card-row button[aria-pressed='true'] {
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.link-card-table {
+  width: min(520px, 100vw - 48px);
+  border-collapse: collapse;
+  color: var(--demo-text);
+  font-size: 13px;
+}
+.link-card-table caption {
+  padding-bottom: 8px;
+  font-weight: 600;
+  text-align: start;
+}
+.link-card-table th,
+.link-card-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--demo-border);
+  font-weight: 400;
+  text-align: start;
+}
+.link-card-table thead th {
+  color: var(--demo-muted);
+}
+.link-card-table .link-card-number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.link-card-row[data-linked]:hover {
+  background: var(--demo-hover);
+}

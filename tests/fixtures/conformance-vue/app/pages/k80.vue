@@ -1,16 +1,17 @@
 <script lang="ts">
-import k80ctx from "../middleware/k80ctx.ts"
+import { read } from "@hamur/adapter-vue"
+import { loadK80 } from "#server"
 
-export const meta = { middleware: [k80ctx] }
+export const reads = { k80: read(loadK80) }
 </script>
 
 <script setup lang="ts">
 import { computed } from "vue"
 import { Link, useData } from "@hamur/adapter-vue"
 
-const data = useData()
+const data = useData(reads)
 const line = computed(() => {
-  const value = data.value as { user: string; greeting: string; side: string }
+  const value = data.value.k80
   return `K80 user: ${value.user} · ${value.greeting} · set on ${value.side}`
 })
 </script>

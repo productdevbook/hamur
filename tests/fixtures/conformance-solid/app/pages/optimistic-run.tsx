@@ -1,10 +1,13 @@
 import { For } from "solid-js"
-import { Form, useData, useForm, useOptimistic } from "@hamur/adapter-solid"
+import { Form, useData, useForm, useOptimistic, read } from "@hamur/adapter-solid"
 import type { PendingRun } from "hamur/app"
-import { addRow } from "#server"
+import { addRow, loadOptimisticRun } from "#server"
+
+export const reads = { optimisticRun: read(loadOptimisticRun) }
 
 export default function OptimisticRunPage() {
-  const data = useData<{ rows: string[] }>()
+  const loaded = useData(reads)
+  const data = () => loaded().optimisticRun
   const form = useForm(addRow)
   const shown = useOptimistic<string[], PendingRun>(
     () => data().rows,

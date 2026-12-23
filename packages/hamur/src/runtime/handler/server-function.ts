@@ -39,6 +39,7 @@ import {
   eventHandler,
   holdBody,
   markBufferedBody,
+  markReadyBody,
   markSerializedJson,
   toResponse,
   type EventHandler,
@@ -138,9 +139,7 @@ export function functionFailure(
         await report(hookError, event, "hook", { handled: false })
       }
     }
-    const error = shown
-      ? createError({ status: shown.status, statusText: shown.statusText, message: shown.message, data: shown.data })
-      : shownError(context, raw)
+    const error = shown ? withoutCause(shown) : shownError(context, raw)
     await report(raw, event, "function", { handled, masked: { status: error.status, message: error.message } })
     shownErrors.add(error)
     return error
@@ -407,7 +406,8 @@ export function functionReply(
   const headers = new Headers(init)
   headers.set("content-type", JSON_TYPE)
   headers.set("x-hamur-fn", kind)
-  return new Response(stringify(body, "function", undefined, undefined, taintCheck(event, dev)), { status, headers })
+  const text = stringify(body, "function", undefined, undefined, taintCheck(event, dev))
+  return holdBody(markReadyBody(new Response(text, { status, headers })), text)
 }
 
 /** `<baseURL>_hamur/fn/<id>`; every answer carries `x-hamur-fn`, and an unknown id asked by a client of another build the 409. */
@@ -743,10 +743,12 @@ async function cachedFunction(
   )
 }
 
+const withoutCause = ({ status, statusText, message, data, fatal }: HamurError): HamurError =>
+  createError({ status, statusText, message, data, fatal })
+
 /** What the caller of a server function sees for an error: the masked error without its cause. */
 export function shownError({ normalizeError }: ServerFunctionContext, raw: unknown): HamurError {
-  const error = normalizeError(raw)
-  return createError({ status: error.status, statusText: error.statusText, message: error.message, data: error.data })
+  return withoutCause(normalizeError(raw))
 }
 
 /** An answer that carries primed reads is that caller's alone, whatever cache headers the handler set. */

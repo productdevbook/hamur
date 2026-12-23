@@ -346,7 +346,7 @@ interface Cached {
   maxAge: number | undefined
   idleTimeout: number | undefined
   header: string | undefined
-  cookie: string
+  cookie: CookieOptions
   storage: string | undefined
   session: Promise<Session<any, any>>
 }
@@ -542,7 +542,7 @@ export function useOwnedSession<
       cached.maxAge !== maxAge ||
       cached.idleTimeout !== idleTimeout ||
       cached.header !== header ||
-      cached.cookie !== cookieKey(cookie) ||
+      cookieKey(cached.cookie) !== cookieKey(cookie) ||
       cached.storage !== storage
     ) {
       throw new DiagnosticError(HAMUR_E2285, { cookie: name })
@@ -554,7 +554,7 @@ export function useOwnedSession<
     storage === undefined
       ? load<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, owns)
       : loadStored<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, storage, owns)
-  byName.set(name, { passwords: listKey, maxAge, idleTimeout, header, cookie: cookieKey(cookie), storage, session })
+  byName.set(name, { passwords: listKey, maxAge, idleTimeout, header, cookie, storage, session })
   if (storage !== undefined && !renewed.has(event)) {
     let writes = pendingWrites.get(event)
     if (!writes) {

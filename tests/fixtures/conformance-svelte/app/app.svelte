@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { Link, LoadingIndicator, Outlet, useData, useHead, useNavigation, useRoute } from "@hamur/adapter-svelte"
+  import { Link, LoadingIndicator, Outlet, useHead, useNavigation, useRoute } from "@hamur/adapter-svelte"
 
   useHead({ title: "Root", meta: [{ name: "x", content: "root" }] })
-  const data = useData()
   const route = useRoute()
   const navigation = useNavigation()
   let count = $state(0)
@@ -10,7 +9,6 @@
 
 <div class="root">
   <p>App root</p>
-  <p>Root data: {JSON.stringify(data.value)}</p>
   <p>Root route: {route.name}</p>
   <button type="button" onclick={() => count++}>Root count: {count}</button>
   <nav>

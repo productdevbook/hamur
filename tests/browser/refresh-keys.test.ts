@@ -18,7 +18,7 @@ const loads = async (page: Page) => ({
   b: await counter(page, "K59 b runs"),
 })
 
-const loaderCalls = (page: Page, since = 0) =>
+const readCalls = (page: Page, since = 0) =>
   page.requests
     .slice(since)
     .map((url) => new URL(url).pathname)
@@ -26,7 +26,7 @@ const loaderCalls = (page: Page, since = 0) =>
     .sort()
 const ids = (...names: string[]) => names.map((name) => `/_hamur/fn/${doorId(name)}`).sort()
 
-browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
+browserDescribe("K59 · the reads of a layout, a page and its child, and refresh", () => {
   eachPreview((_library, target) => {
     browserTest(
       "K59 · /k59/child, /k59 · a layout's useData().user shows in the server HTML and after a client navigation",
@@ -47,7 +47,7 @@ browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
     )
 
     browserTest(
-      "K59 · /k59 → /k59/child → /k59 · the layout loader and the parent loader are kept across a navigation from /k59 to /k59/child and back",
+      "K59 · /k59 → /k59/child → /k59 · the layout's read and the parent's read are kept across a navigation from /k59 to /k59/child and back",
       target,
       async (page) => {
         await page.goto("/k59")
@@ -58,7 +58,7 @@ browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
         await page.waitFor(
           () => loads(page),
           (value) => !Number.isNaN(value.b),
-          "the child's loader data",
+          "the child's data",
         )
         const child = await loads(page)
         expect(child, "/k59 → /k59/child: client data").toMatchObject({
@@ -67,8 +67,8 @@ browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
           a: first.a,
         })
         expect(
-          loaderCalls(page, requests),
-          "/k59 → /k59/child: only the child's loader is called, /k59 and the layout are kept",
+          readCalls(page, requests),
+          "/k59 → /k59/child: only the child's handler is called, /k59 and the layout are kept",
         ).toEqual(ids("loadK59Child"))
         await page.click("K59 parent")
         await page.waitForNoText("K59 child page")
@@ -83,7 +83,7 @@ browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
     )
 
     browserTest(
-      'K59 · /k59/child · refresh("k59:a") re-runs the loader that declared k59:a and no other',
+      "K59 · /k59/child · refresh(loadK59) runs the read of that handler again and no other",
       target,
       async (page) => {
         await page.goto("/k59/child")
@@ -94,12 +94,12 @@ browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
         await page.waitFor(
           () => loads(page),
           (value) => value.a > before.a,
-          "the k59:a loader to run again",
+          "the parent's read to run again",
         )
         await Bun.sleep(300)
         const after = await loads(page)
         expect(after, "/k59/child after Refresh a: client data").toEqual({ ...before, a: before.a + 1 })
-        expect(loaderCalls(page, requests), "/k59/child after Refresh a: only the loader of /k59 is called").toEqual(
+        expect(readCalls(page, requests), "/k59/child after Refresh a: only the handler of /k59 is called").toEqual(
           ids("loadK59"),
         )
         expect(page.documents).toHaveLength(1)
@@ -108,7 +108,7 @@ browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
     )
 
     browserTest(
-      "K59 · /k59/child · refresh() re-runs every loader and the layout loader answers a new server timestamp",
+      "K59 · /k59/child · refresh() runs every read again and the layout's handler answers a new server timestamp",
       target,
       async (page) => {
         await page.goto("/k59/child")
@@ -120,7 +120,7 @@ browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
         await page.waitFor(
           () => loads(page),
           (value) => value.at > before.at,
-          "the layout loader's timestamp to change",
+          "the timestamp of the layout's handler to change",
         )
         const after = await loads(page)
         expect(after, "/k59/child after Refresh all: client data").toMatchObject({
@@ -128,7 +128,7 @@ browserDescribe("K59 · loader keys, layout loaders and refresh", () => {
           a: before.a + 1,
           b: before.b + 1,
         })
-        expect(loaderCalls(page, requests), "/k59/child after Refresh all: every loader is called once").toEqual(
+        expect(readCalls(page, requests), "/k59/child after Refresh all: every handler is called once").toEqual(
           ids("loadK59Layout", "loadK59", "loadK59Child"),
         )
         expect(after.at).toBeGreaterThan(before.at)

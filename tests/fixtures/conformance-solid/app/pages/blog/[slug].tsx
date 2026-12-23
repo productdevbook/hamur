@@ -1,7 +1,11 @@
-import { Link, useData, useFetch } from "@hamur/adapter-solid"
+import { Link, param, read, useData, useFetch } from "@hamur/adapter-solid"
+import { loadBlogSlug } from "#server"
+
+export const reads = { blogSlug: read(loadBlogSlug, { slug: param("slug") }) }
 
 export default function Post() {
-  const data = useData<{ post: string }>()
+  const loaded = useData(reads)
+  const data = () => loaded().blogSlug
   const echo = useFetch<{ echo: string }>(() => `/api/echo/${data().post}`)
   return (
     <main>

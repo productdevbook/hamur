@@ -65,8 +65,7 @@ test("app/routes.ts gets the scanned routes and its table is the routes, files r
     "app/pages/about.ts": page("about"),
     "app/screens/home.ts": page("home"),
     "app/screens/users.ts": page("users"),
-    "app/screens/user.ts": page("user"),
-    "app/screens/user.load.ts": "export const load = () => ({});\n",
+    "app/screens/user.ts": `import { param, read } from "hamur/app";\nconst loadUser = ({ id }) => id;\nexport const reads = { user: read(loadUser, { id: param("id") }) };\n${page("user")}`,
     "app/screens/users-index.ts": page("users index"),
     "app/routes.ts": `import { index, prefix, route } from ${KIT};
 export default (scanned) => [
@@ -90,13 +89,20 @@ export default (scanned) => [
       ],
     },
   ])
-  expect(hamur.routes[2]!.children[1]).toMatchObject({
-    loader: join(app.root, "app/screens/user.load.ts"),
-    hasLoader: true,
-  })
+  expect(hamur.routes[2]!.children[1]!.reads).toEqual({ user: { i: { id: { "~p": "id" } }, code: true } })
   const types = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
   expect(types).toContain(`    "users-id": { id: string };`)
   expect(types).not.toContain(`"about"`)
+})
+
+test("a record of app/routes.ts takes the load file beside its page", async () => {
+  app = await createApp({
+    "app/screens/user.ts": page("user"),
+    "app/screens/user.load.ts": "export const load = () => ({});\n",
+    "app/routes.ts": `import { route } from ${KIT};\nexport default () => [route("/users/:id", "screens/user.ts")];\n`,
+  })
+  const hamur = await createContext({ rootDir: app.root })
+  expect(hamur.routes).toMatchObject([{ loader: join(app.root, "app/screens/user.load.ts"), hasLoader: true }])
 })
 
 test("a record of app/routes.ts is checked as a scanned one, the message naming app/routes.ts", async () => {

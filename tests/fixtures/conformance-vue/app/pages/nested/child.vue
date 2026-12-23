@@ -1,3 +1,10 @@
+<script lang="ts">
+import { loadNestedChild } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { nestedChild: read(loadNestedChild) }
+</script>
+
 <script setup lang="ts">
 import { useRoute } from "@hamur/adapter-vue"
 

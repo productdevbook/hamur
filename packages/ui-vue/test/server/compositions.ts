@@ -98,6 +98,7 @@ import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { LoadingOverlay } from '../../src/loading-overlay'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -112,6 +113,8 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { SectionNav } from '../../src/section-nav'
+import { Log } from '../../src/log'
+import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -1084,6 +1087,31 @@ export const compositions: Composition[] = [
       ]),
     ],
   },
+  {
+    name: 'Log',
+    render: () =>
+      h(Log.Root, null, () => [
+        h(Log.Viewport, { 'aria-label': 'Build output', renderBeforeHydration: true }, () =>
+          h(Log.Content, null, () => [
+            h(Log.Item, null, () => 'Installing'),
+            h(Log.Item, null, () => 'Compiling'),
+            h(Log.Item, { pending: true }, () => 'Testing'),
+          ]),
+        ),
+        h(Log.JumpToEnd),
+        h(Log.Status),
+      ]),
+  },
+  {
+    name: 'LinkCard',
+    render: () => [
+      h(LinkCard.Root, null, () => [
+        h('h3', [h(LinkCard.Link, { href: '#post' }, () => 'Title')]),
+        h('p', 'Text'),
+        h('button', { type: 'button' }, 'Save'),
+      ]),
+    ],
+  },
   { name: 'Lightbox', render: lightbox(false) },
   { name: 'Lightbox (open)', render: lightbox(true) },
   {
@@ -1553,6 +1581,14 @@ export const compositions: Composition[] = [
         h(Header.Row, { scrollPolicy: 'static' }, () => 'Free shipping'),
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
+      ]),
+  },
+  {
+    name: 'LoadingOverlay',
+    render: () =>
+      h(LoadingOverlay.Root, { loading: true }, () => [
+        h(LoadingOverlay.Content, null, () => 'Saved addresses'),
+        h(LoadingOverlay.Overlay, null, () => 'Saving'),
       ]),
   },
   {

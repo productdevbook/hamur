@@ -472,7 +472,8 @@ const islandsByFile = new WeakMap<IslandEntry[], Map<string, IslandEntry>>()
 
 /** The island whose file is `file`, by its real path. */
 export function islandOfFile(hamur: HamurContext, file: string): IslandEntry | undefined {
-  const islands = hamur.islands ?? []
+  const islands = hamur.islands
+  if (!islands?.length) return undefined
   let byFile = islandsByFile.get(islands)
   if (!byFile) islandsByFile.set(islands, (byFile = new Map(islands.map((entry) => [realPath(entry.file), entry]))))
   return byFile.get(realPath(file))

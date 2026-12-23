@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
 import { createAppHandler } from "../../runtime/handler.ts"
 import { loadPrerenderServer } from "../../shared/prerender.ts"
@@ -55,6 +55,41 @@ describe("seal and unseal", () => {
     expect(opened?.roles).toBeInstanceOf(Map)
     expect(opened?.roles.get("admin")).toEqual(new Set(["a", "b"]))
     expect(opened?.big).toBe(2n ** 70n)
+  })
+
+  test("a seal opened again derives no key, and one that did not open or has another secret derives its own", async () => {
+    const sealed = await seal("v", { password })
+    const [version, salt, iv, box] = sealed.split(".") as [string, string, string, string]
+    const broken = [version, salt, iv, (box[0] === "A" ? "B" : "A") + box.slice(1)].join(".")
+    const derive = spyOn(crypto.subtle, "deriveKey")
+    try {
+      const opened = async (text: string, key: string | string[]) => {
+        const before = derive.mock.calls.length
+        return [await unseal<string>(text, { password: key }), derive.mock.calls.length - before]
+      }
+      expect(await opened(broken, password)).toEqual([undefined, 1])
+      expect(await opened(broken, password)).toEqual([undefined, 1])
+      expect(await opened(sealed, password)).toEqual(["v", 1])
+      expect(await opened(sealed, password)).toEqual(["v", 0])
+      expect(await opened(broken, password)).toEqual([undefined, 0])
+      expect(await opened(sealed, other)).toEqual([undefined, 1])
+      expect(await opened(sealed, [other, password])).toEqual(["v", 1])
+    } finally {
+      derive.mockRestore()
+    }
+  })
+
+  test("a part whose last character has unused bits set does not open, though it decodes to the same bytes", async () => {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    const next = (text: string) => text.slice(0, -1) + alphabet[alphabet.indexOf(text.at(-1)!) + 1]
+    for (const value of ["", "a", "ab", "abc"]) {
+      const parts = (await seal(value, { password })).split(".")
+      expect(await unseal<string>(parts.join("."), { password })).toBe(value)
+      for (const at of [1, 2, 3]) {
+        const changed = parts.map((part, index) => (index === at ? next(part) : part)).join(".")
+        expect(await unseal(changed, { password })).toBeUndefined()
+      }
+    }
   })
 
   test("a shared reference inside the value stays shared", async () => {

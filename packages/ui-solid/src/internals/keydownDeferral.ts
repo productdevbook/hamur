@@ -1,6 +1,10 @@
 import type { Props } from '@hamur/ui-core'
 import type { Unbind } from '@hamur/ui-dom/primitive/index'
-import { eventsAfterPartsOf, takesKeysAfterRows } from '@hamur/ui-dom/keys-after-rows'
+import {
+  eventsAfterPartsOf,
+  replacesEvents,
+  takesKeysAfterRows,
+} from '@hamur/ui-dom/keys-after-rows'
 
 type Prevented = Event & { baseUIHandlerPrevented?: boolean }
 
@@ -19,6 +23,7 @@ const HANDLER_OF: Record<string, string> = {
   pointerdown: 'onPointerDown',
   mousedown: 'onMouseDown',
   click: 'onClick',
+  auxclick: 'onAuxClick',
 }
 
 /**
@@ -28,7 +33,8 @@ const HANDLER_OF: Record<string, string> = {
  * of every ancestor (a toolbar around the trigger, a list around its items), so waiting is
  * needed only when the content has one. A slot that declares `eventsAfterParts` (a Listbox's
  * root, a Scheduler's Grid and Agenda) holds those events the same way, so a handler of a part inside that prevents
- * one stops the slot's.
+ * one stops the slot's; when it `replaces` them it runs in the part's own delegated handler, before
+ * the ancestors'.
  */
 export function keydownDeferral(
   primitive: { name: string; capabilities: object },
@@ -44,10 +50,19 @@ export function keydownDeferral(
     (takesKeysAfterRows(primitive, record.name) && 'keydown' in record.on)
   const held = eventsAfterPartsOf(primitive, record.name)
   const types = held.length ? held : keys ? ['keydown'] : []
+  const replaces = replacesEvents(primitive)
+  let bound: Unbind | undefined
+  const run = (event: Event) => {
+    if (mine.delete(event)) {
+      deferred.delete(event)
+      bound?.dispatch(event)
+    }
+  }
   const reached: Props = {}
   for (const type of types) {
     reached[HANDLER_OF[type]] = (event: Prevented) => {
-      if (deferred.has(event)) event.baseUIHandlerPrevented = true
+      if (replaces) run(event)
+      else if (deferred.has(event)) event.baseUIHandlerPrevented = true
     }
   }
   return {
@@ -68,19 +83,14 @@ export function keydownDeferral(
     /** Runs the held events on the window, and lifts the mark where the event reaches the part. */
     attach(target: Element, unbound: Unbind) {
       const view = target.ownerDocument.defaultView ?? target.ownerDocument
-      const dispatch = (event: Event) => {
-        if (mine.delete(event)) {
-          deferred.delete(event)
-          unbound.dispatch(event)
-        }
-      }
+      bound = unbound
       for (const type of types) {
-        view.addEventListener(type, dispatch)
+        view.addEventListener(type, run)
         target.addEventListener(type, release)
       }
       return () => {
         for (const type of types) {
-          view.removeEventListener(type, dispatch)
+          view.removeEventListener(type, run)
           target.removeEventListener(type, release)
         }
       }

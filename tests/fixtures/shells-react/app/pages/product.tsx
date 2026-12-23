@@ -1,9 +1,18 @@
-import { Await, ServerIsland, useData } from "@hamur/adapter-react"
+import { Await, ServerIsland, useData, read } from "@hamur/adapter-react"
+import { loadProduct, loadProductGreeting } from "#server"
+
+export const reads = {
+  product: read(loadProduct),
+  greeting: read(loadProductGreeting, undefined, { lazy: true }),
+}
 
 export const meta = { rules: { prerender: "shell" } }
 
 export default function Product() {
-  const { title, greeting } = useData<{ title: string; greeting: Promise<string> }>()
+  const {
+    product: { title },
+    greeting,
+  } = useData(reads)
   return (
     <main>
       <h1>{title}</h1>

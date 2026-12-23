@@ -1,7 +1,14 @@
+<script lang="ts">
+import { read } from "@hamur/adapter-vue"
+import { k77Read } from "#server"
+
+export const reads = { value: read(k77Read, { from: "k77" }) }
+</script>
+
 <script setup lang="ts">
 import { Link, Outlet, useData } from "@hamur/adapter-vue"
 
-const data = useData()
+const data = useData(reads)
 </script>
 
 <template>

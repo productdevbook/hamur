@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { createAppHandler } from "../runtime/handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 import { configureAppKey } from "./crypto/app-key.ts"
 import { fromBase64Url } from "./crypto/base64url.ts"
 import { parseCookies } from "../shared/cookie.ts"
@@ -947,8 +948,8 @@ describe("the write on every answer path", () => {
     path: "/p",
     children: [],
     component: async () => ({ default: "p" }),
-    loader: async () => ({ load: async ({ event: e }: { event: Parameters<typeof useSession>[0] }) => login(e) }),
-  } as unknown as LazyRoute
+    ...readsOf({ user: (_input, { event: e }) => login(e) }),
+  }
   const fn = defineHandler({ method: "GET", handler: async (_input: unknown, { event: e }) => login(e) })
   const regenerate = { name: "re", path: "/api/re", handler: async () => ({ default: eventHandler(login) }) }
   const me = {

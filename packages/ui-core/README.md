@@ -1080,6 +1080,46 @@ changes while the reader has scrolled that Link away) and the development warnin
 or a Link with no name, an `<a>` without `href`). The keys are `link-row.ts`. `test/section-nav.test.ts`
 covers them.
 
+## Log
+
+`log.ts` holds the decisions of Log, a component upstream does not have: `LOG_DEFAULTS`, the texts
+(`DEFAULT_LOG_LABELS`, `getLogJumpLabel`, `getLogAddedLabel`; `added` is a text with `{count}` or a
+function that chooses one), what a changed list says (`diffLogItems`: the items after the last known
+one arrived, those before it are history or an insertion, items taken out after one that stays are
+`dropped`, unless new ones stand in their place between the same neighbors (`replaced`), the oldest are
+`trimmed`, also behind a first item that stays while others are added, and a list with no known item left is a `reset`), the messages of a
+batch (`getLogAnnouncements`: each text up to the limit, else the count, which is also said when a
+text cannot be read), `LOG_IGNORE_ATTRIBUTE` (`data-log-ignore`) and the development warnings.
+`test/log.test.ts` covers them.
+
+`follow.ts` is the follow state machine, apart from Log so other components keep a scroller at its
+end or at an element with it. `reduceFollow` steps from one reading (`position`, `target`, `max`) to the
+next: the reader's scroll releases it once they are past `threshold` since they were last at the
+target, however slowly and less what they scrolled back toward it, and a size change never does, nor the position the browser clamps when the
+content shrinks. With `reattach` an arrival at the target follows again; a target the app released
+while there stays released. `getFollowElementTarget` is the position that shows an element, the
+current one while it is fully in view. `test/follow.test.ts` covers it.
+
+## Link Card
+
+`link-card.ts` holds the decisions of Link Card, a surface that follows its link:
+`getLinkCardPress(facts)` gives `click` (a primary click, whatever its modifiers), `open` (an
+`auxclick` of the middle button) or `ignore` (prevented, not on the surface, on a control, with
+text selected, or no `href`), `getLinkCardOpenFeatures(rel)` the features of the new tab
+(`noopener`, and `noreferrer` when the link asks for it), and the warning about a second Link.
+`isModifiedClick(event)` (`events.ts`), a modifier key or a button other than the primary one, is
+shared with Pagination and Skip Nav Link. `test/link-card.test.ts` covers them.
+
+## Loading Overlay
+
+`loading-overlay.ts` holds the decisions of Loading Overlay, a component upstream does not have:
+`LOADING_OVERLAY_DEFAULTS`, the timing (`reduceLoadingOverlayTiming`: `waiting` from `loading` until
+`delay`, `shown`, and `holding` from the end of the load until `minDuration`; loading again while held
+keeps the overlay and its clock, and while the overlay exits shows it at once; one the server rendered
+is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingOverlayBlocked`, the
+announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
+Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

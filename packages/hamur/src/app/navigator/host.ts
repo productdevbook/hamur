@@ -102,7 +102,6 @@ import type {
   slotInput,
   slotKey,
   slotLoads,
-  slotTree,
   TableMatch,
   toResolvedRoute,
 } from "../routes.ts"
@@ -197,7 +196,6 @@ export interface BaseFunctions {
   slotInput: typeof slotInput
   slotKey: typeof slotKey
   slotFailure: typeof slotFailure
-  slotTree: typeof slotTree
   ownsDocument: typeof ownsDocument
   fetchServerPage: typeof fetchServerPage
   setServerPageHTML: typeof setServerPageHTML

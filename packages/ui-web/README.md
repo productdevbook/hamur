@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -768,6 +768,12 @@ what the input would.
   `<hamur-image-compare-handle>`, which holds the `<input type="range">` (the author's, else one it
   adds) and moves its own `aria-label` and `aria-labelledby` onto it. The direction is read from
   `dir` or a `direction` around the Root; a `value` attribute is the starting value.
+- **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
+  `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
+  empty `<hamur-log-status>`. The elements have no prehydration script.
+- **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
+  listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
+  a custom element, so it cannot be a table row.
 - **Bottom Navigation.** `<hamur-bottom-navigation>` (`role="navigation"`) with
   `<hamur-bottom-navigation-list>` and one `<hamur-bottom-navigation-item>` per destination, holding
   `<hamur-bottom-navigation-link>`, which wraps your `<a>`, and its `-icon`, `-label` and `-badge`.
@@ -1090,3 +1096,40 @@ stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `ov
 List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
 the List, give the List a `position`, and place the Indicator with `--active-link-left` and
 `--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+## Loading Overlay
+
+`import '@hamur/ui-web/loading-overlay'` defines `<hamur-loading-overlay>`,
+`<hamur-loading-overlay-content>` and `<hamur-loading-overlay-overlay>`. `loading`, `delay` and
+`min-duration` are attributes, `labels` and `finalFocus` properties, and `blockedchange` reports the
+change.
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The children of an Overlay that is not shown leave the document. With `keep-mounted` they stay in it,
+so a script can find a Cancel button or a progress bar there before the first load.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  display: block;
+  position: relative;
+}
+[data-slot='loading-overlay-content'] {
+  display: block;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
+}
+[data-slot='loading-overlay-overlay'][hidden] {
+  display: none;
+}
+```

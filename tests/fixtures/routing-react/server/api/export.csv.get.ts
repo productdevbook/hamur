@@ -5,6 +5,6 @@ export const getApiExportCsv = defineHandler({
   method: "GET",
   raw: true,
   handler() {
-    return new Response("id,name\n1,Ada\n", { headers: { "content-type": "text/csv; charset=utf-8" } })
+    return new Response("export-only-id,name\n1,Ada\n", { headers: { "content-type": "text/csv; charset=utf-8" } })
   },
 })

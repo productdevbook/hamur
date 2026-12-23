@@ -1,7 +1,10 @@
-import { Component } from "@angular/core"
-import { Outlet, injectData } from "@hamur/adapter-angular"
+import { Component, computed } from "@angular/core"
+import { Outlet, injectData, read } from "@hamur/adapter-angular"
 import type { PageMeta } from "hamur/app"
 import k78auth from "../middleware/k78auth.ts"
+import { loadK62App } from "#server"
+
+export const reads = { k62App: read(loadK62App) }
 
 export const meta = { middleware: k78auth } satisfies PageMeta
 
@@ -14,7 +17,8 @@ export const meta = { middleware: k78auth } satisfies PageMeta
   </section>`,
 })
 export default class AppGroup {
-  readonly data = injectData()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().k62App)
 
   json(value: unknown): string {
     return JSON.stringify(value)
