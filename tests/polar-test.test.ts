@@ -34,9 +34,9 @@ const CUSTOMER = `export default async (event) => {
 }
 `
 
-const SERVER = `import { getBilling, polarRequest } from "@hamur/polar/server"
+const BILLING = `import { getBilling, polarRequest } from "@hamur/polar/server"
 import { requireAccess } from "@hamur/polar/middleware"
-import { createError, defineHandler, defineServer } from "hamur/server"
+import { defineHandler } from "hamur/server"
 
 export const pro = defineHandler({
   route: "/pro",
@@ -66,15 +66,20 @@ export const buy = defineHandler({
       },
     }),
 })
+`
+
+const SERVER = `import { createError, defineMiddleware, defineServer } from "hamur/server"
+
+export { billing, buy, pro } from "./billing.ts"
 
 export default defineServer({
   middleware: [
     {
       route: "/**",
-      handler: ({ event, next }) => {
+      handler: defineMiddleware(({ event, next }) => {
         if (!event.request.headers.get("x-user")) throw createError({ status: 401 })
         return next()
-      },
+      }),
     },
   ],
 })
@@ -182,6 +187,7 @@ function appRoot(): Promise<string> {
     const files: Record<string, string> = {
       "hamur.config.ts": CONFIG,
       "server/customer.ts": CUSTOMER,
+      "server/billing.ts": BILLING,
       "server/index.ts": SERVER,
       "app/pages/index.ts": `export default () => "<main>home</main>"\n`,
       "test/built.test.ts": BUILT,
