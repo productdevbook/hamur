@@ -111,6 +111,7 @@ import { calendarHeatmapTree } from '../../../../packages/ui-dom/src/calendar-he
 import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
+import { inlineCompletionTree } from '../../../../packages/ui-dom/src/inline-completion'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
@@ -230,6 +231,7 @@ export const trees: Record<string, PartTree> = {
   'prompt-input': promptInputTree,
   'image-compare': imageCompareTree,
   'bottom-navigation': bottomNavigationTree,
+  'inline-completion': inlineCompletionTree,
   sticky: stickyTree,
   header: headerTree,
   'link-card': linkCardTree,

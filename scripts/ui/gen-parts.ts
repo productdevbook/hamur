@@ -486,6 +486,8 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'inline-completion',
+  'inline-completion-input',
 ] as const
 
 /**
@@ -661,6 +663,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'inline-completion',
+  'inline-completion-input',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -1161,6 +1165,36 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       action: 'MenuAction',
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  'inline-completion': {
+    typedRef: ['accept'],
+    skip: ['keyHint', 'status', 'ghost'],
+    hooks: {
+      accept: { from: '../inlineCompletionParts.svelte', name: 'useInlineCompletionAccept' },
+    },
+    content: {
+      root: {
+        from: '../InlineCompletionRootContent.svelte',
+        name: 'InlineCompletionRootContent',
+      },
+    },
+    exports: ["export { default as Ghost } from '../InlineCompletionGhost.svelte'"],
+  },
+  'inline-completion-input': {
+    component: 'InlineCompletion',
+    root: 'Input',
+    sync: true,
+    typedRef: true,
+    before: {
+      from: '../inlineCompletionParts.svelte',
+      name: 'useInlineCompletionInputOptions',
+      authored: true,
+      rest: true,
+    },
+    hooks: {
+      root: { from: '../inlineCompletionParts.svelte', name: 'useInlineCompletionInput' },
+    },
+    after: { from: '../InlineCompletionKeyHint.svelte', name: 'InlineCompletionKeyHint' },
   },
   log: {
     typedRef: ['jumpToEnd'],
@@ -4499,6 +4533,52 @@ const ANGULAR_NAMES: Record<
   },
   'header-row': {
     root: { class: 'HeaderRow', selector: 'hamurHeaderRow', exportAs: 'hamurHeaderRow' },
+  },
+  'inline-completion': {
+    root: {
+      hooks: { from: '../inlineCompletionParts', name: 'injectInlineCompletionRoot' },
+      providers: [{ from: '../inlineCompletionParts', name: 'provideCompletionRoot' }],
+      skipOptions: ['onAccept', 'onDismiss'],
+      inputs: {
+        onAccept: {
+          type: "NonNullable<Options['onAccept']> | undefined",
+          initial: 'undefined',
+          doc: 'Called before accepted text is inserted. Call `eventDetails.cancel()` to insert nothing.',
+        },
+        onDismiss: {
+          type: "NonNullable<Options['onDismiss']> | undefined",
+          initial: 'undefined',
+          doc: 'Called when the suggestion is dismissed with Escape or `dismiss()`.',
+        },
+      },
+    },
+    accept: { hooks: { from: '../inlineCompletionParts', name: 'injectInlineCompletionAccept' } },
+    keyHint: { skip: true },
+    status: { skip: true },
+  },
+  'inline-completion-input': {
+    root: {
+      class: 'InlineCompletionInput',
+      selector: 'textarea[hamurInlineCompletionInput], input[hamurInlineCompletionInput]',
+      exportAs: 'hamurInlineCompletionInput',
+      autoFocus: true,
+      hooks: { from: '../inlineCompletionParts', name: 'injectInlineCompletionInput' },
+      skipOptions: ['actionsRef'],
+      types: { onHeightChange: 'number' },
+      host: { '[attr.rows]': 'ownRows()' },
+      injected: {
+        ownRows: {
+          from: '../inlineCompletionParts',
+          name: 'injectInlineCompletionRows',
+          owner: true,
+        },
+        updateHeight: {
+          from: '../../textarea-autosize/textareaAutosizeParts',
+          name: 'injectUpdateHeight',
+          owner: true,
+        },
+      },
+    },
   },
   'live-announcer': {
     root: {
@@ -10186,6 +10266,12 @@ const SHARED_MODULES: Record<
     types: 'sidebar',
     dir: 'sidebar/menu-item',
     webModule: 'src/sidebar/index.ts',
+  },
+  'inline-completion-input': {
+    module: 'inline-completion',
+    types: 'inline-completion',
+    dir: 'inline-completion/input',
+    webModule: 'src/inline-completion/index.ts',
   },
   'bottom-navigation-item': {
     module: 'bottom-navigation',

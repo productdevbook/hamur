@@ -64131,6 +64131,392 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/inline-completion/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-inline-completion",
+          "attributes": [
+            {
+              "name": "suggestion",
+              "fieldName": "suggestion",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The default of `suggestion`."
+            },
+            {
+              "name": "delay",
+              "fieldName": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "300",
+              "description": "How long typing pauses before a suggestion is asked for, in milliseconds."
+            },
+            {
+              "name": "min-length",
+              "fieldName": "minLength",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The length of the text from which a suggestion is asked for."
+            },
+            {
+              "name": "announce-delay",
+              "fieldName": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long a suggestion stands before screen readers hear it, in milliseconds."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether suggestions are off. The field keeps working."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "suggestion",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `suggestionchange` event. The text offered after the caret, to stream it or to ask for it on your own schedule. It is shown\nonly while the caret is at the end of the focused field and no input method composes."
+            },
+            {
+              "kind": "field",
+              "name": "suggestionAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A function that returns the text to offer after `request.value`, or a promise of it. It runs once\ntyping has paused for `delay`, with a `signal` that is aborted when the text or the caret changes.\nA failure shows nothing."
+            },
+            {
+              "kind": "field",
+              "name": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "300",
+              "description": "How long typing pauses before a suggestion is asked for, in milliseconds.",
+              "attribute": "delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minLength",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The length of the text from which a suggestion is asked for.",
+              "attribute": "min-length",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long a suggestion stands before screen readers hear it, in milliseconds.",
+              "attribute": "announce-delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether suggestions are off. The field keeps working.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onAccept",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired before accepted text is inserted, with `details.unit` `all` or `word`. Call\n`details.cancel()` to insert nothing."
+            },
+            {
+              "kind": "field",
+              "name": "onDismiss",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when the suggestion is dismissed with Escape or `actionsRef.current.dismiss()`."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default: the name of the Accept (`accept`), the description of the field\n(`keyHint`) and the announcements (`suggestion`, `accepted`). An empty one is left out."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `accept(unit)`, `dismiss()` and `request()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "suggestionchange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `suggestion` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Ghost",
+          "tagName": "hamur-inline-completion-ghost",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Accept",
+          "tagName": "hamur-inline-completion-accept",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "KeyHint",
+          "tagName": "hamur-inline-completion-key-hint",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-inline-completion-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-inline-completion",
+          "declaration": {
+            "name": "Root",
+            "module": "src/inline-completion/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-inline-completion-ghost",
+          "declaration": {
+            "name": "Ghost",
+            "module": "src/inline-completion/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-inline-completion-accept",
+          "declaration": {
+            "name": "Accept",
+            "module": "src/inline-completion/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-inline-completion-key-hint",
+          "declaration": {
+            "name": "KeyHint",
+            "module": "src/inline-completion/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-inline-completion-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/inline-completion/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/inline-completion/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-inline-completion-input",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "min-rows",
+              "fieldName": "minRows",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest height, in rows."
+            },
+            {
+              "name": "max-rows",
+              "fieldName": "maxRows",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The largest height, in rows. Past it the textarea scrolls."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the textarea element."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The value of the textarea. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minRows",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest height, in rows.",
+              "attribute": "min-rows",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxRows",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The largest height, in rows. Past it the textarea scrolls.",
+              "attribute": "max-rows",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onHeightChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired with the border-box height in CSS pixels after mount and after each change."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `updateHeight()` sizes the textarea again."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-inline-completion-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/inline-completion/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

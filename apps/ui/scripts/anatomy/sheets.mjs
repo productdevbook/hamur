@@ -9599,3 +9599,55 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Inline Completion ══════════════════════════════════════════════════════════════════════
+// Root around the Input, whose typed line ends at the caret; the Ghost continues it in the muted
+// color and the Accept sits under the field
+export function inlineCompletionDrawing() {
+  const x0 = 90,
+    w = 320,
+    x1 = x0 + w,
+    top = 90,
+    y = top + 30,
+    cx = x0 + 150
+  return frame({
+    name: 'Inline Completion',
+    total: 4,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-suggestion'],
+      ['Input', 'textarea'],
+      ['Ghost', 'div · aria-hidden'],
+      ['Accept', 'button · touch'],
+    ],
+    body: [
+      rect(x0 - 12, top - 12, w + 24, 148, 8, 'thin dashed'),
+      rect(x0, top, w, 84, 6, 'part'),
+      bar(x0 + 14, y, 130, 6, 'bar dk'),
+      path(`M${f(cx)} ${f(y - 10)}V${f(y + 10)}`, 'caret'),
+      rect(cx + 4, y - 11, 148, 22, 3, 'thin dashed'),
+      bar(cx + 8, y, 136, 5),
+      bar(x0 + 14, y + 24, 90, 5),
+      rect(x1 - 74, top + 96, 74, 26, 6, 'part tintp'),
+      bar(x1 - 57, top + 109, 40, 4),
+      text(x0 - 12, top - 40, '--inline-completion-caret-x', 'dim start'),
+      text(x0 - 12, top - 26, '[data-suggestion] · [data-pending]', 'dim start'),
+      dimH(x0, x1, 268, top + 140, '320'),
+    ],
+    bals: [
+      [1, x1 + 12, top - 6, 56],
+      [2, x1, top + 66, 110],
+      [3, cx + 152, y, 140],
+      [4, x1, top + 109, 190],
+    ],
+  })
+}
+export function inlineCompletionCover() {
+  return cover('Inline Completion', [
+    rect(50, 24, 180, 52, 6, 'part'),
+    bar(62, 42, 66, 5, 'bar dk'),
+    path('M133 34V50', 'caret'),
+    bar(138, 42, 76, 4),
+    bar(62, 60, 52, 4),
+  ])
+}

@@ -889,6 +889,32 @@ in the status region. A File Upload inside the Root is found through `file-uploa
 `file-upload` registers its roots in, so its files are sent and cleared with the text.
 `test/primitive/prompt-input.test.ts` covers it.
 
+## Inline Completion
+
+`inline-completion` exports `inlineCompletionPrimitive` (Root, Ghost, Accept, and the key description
+and status slots), `inlineCompletionInputPrimitive` (Textarea Autosize's definition with a `root`
+option), their tags, `inlineCompletionKeyHint`, `isInlineCompletionShown`, `inlineCompletionDocs` and
+`inlineCompletionTree`. `InlineCompletionController` asks for a suggestion after a pause in typing,
+aborts on an edit, a caret move, a blur or a composition, keeps the rest while the suggestion itself
+is typed, and announces one that stands for `announceDelay`. The field's value changes only on an
+accept, through `insertText`, so undo takes it back. The Ghost is an overlay on the field's content
+box: `text-indent` starts its first line at the caret that `measureTextControlRange` finds, a `<wbr>`
+lets a word that does not fit there wrap whole, and it is clipped at the field. The controller writes
+its text, its text style and its place, and `--inline-completion-caret-x`, `-y` and `-height` on the
+Root while a suggestion is shown. The field makes room for the suggestion through the
+`TextareaAutosizeController`'s `setSuffix(text)`. A `promptInputInputPrimitive` with the Root's instance
+as its `completion` is the field too, and hands it each key before its own. A renderer puts
+`keyHint` after the field, with its id in the field's `aria-describedby`, and `status` last in the Root.
+`test/primitive/inline-completion.test.ts` covers it, and `test/inline-completion-layout.test.ts` the
+Ghost's place in a browser.
+
+## Insert text
+
+`insertText(element, text, start, end, inputType)` (`insert-text`) replaces a range of a text field as
+typing does: it focuses the field and goes through `execCommand`, so the browser's undo takes it back,
+or through `setRangeText` and an `input` event of `inputType` where that does nothing. Prompt Input,
+Mention Input and Inline Completion insert with it. `test/insert-text.test.ts` covers it.
+
 ## Image Compare
 
 `image-compare` exports `imageComparePrimitive` (Root, Before, After, Divider, Handle and the
@@ -1460,7 +1486,7 @@ on one `AbortController`, a `FormReset` and a `ResizeObserver`, and returns thei
 `handleInput`, `handleSelectionChange`, `handleCompositionStart`, `handleCompositionEnd`,
 `handleBlur` and `handleOpenChange` serve the field and the Combobox; `getKeyAction(event)` tells
 the field's `keydown` whether the list navigation runs; `insertItem` and `insertTrigger` write the
-text through `execCommand('insertText')` or `setRangeText`; `syncList(open, values)` ends a spaced
+text through `insertText`; `syncList(open, values)` ends a spaced
 query, highlights the first enabled item and schedules the status message; `isItemDisabled`,
 `updateAnchor`, `sync`, `check` (the dev checks, once) and `dispose()`. `setStatusElement` and
 `getStatusProps` are the `LiveStatus` region. Beside it: `measureTextControlRange` (a mirror `div`
@@ -1781,7 +1807,8 @@ width probe) and writes the native bounds (`field-sizing: content`, `lh` bounds)
 hidden `textarea` copy, one per document or shadow root, appended only while measuring. The
 observer reports each non-zero border-box height to `onHeightChange` and asks for a measurement in
 the next frame when the inline size changed (and for the native bounds on any resize).
-`actions.updateHeight()` measures now in the measured path. `dispose()` unbinds everything; a later
+`actions.updateHeight()` measures now in the measured path. `setSuffix(text)` sizes the field for
+text drawn after its value, by measuring while there is one. `dispose()` unbinds everything; a later
 `setElement` binds again.
 
 `textareaAutosizePrimitive` and `textareaAutosizeTags` (BN-507) are TextareaAutosize as Input's

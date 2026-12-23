@@ -1009,6 +1009,12 @@ ActiveDay without content show their default text.
 
 ### Prompt Input
 
+Not in upstream. `InlineCompletion` is the array of Root, Input, Ghost and Accept
+(`src/inline-completion/`): `textarea[hamurInlineCompletionInput]` or
+`input[hamurInlineCompletionInput]`, and `onAccept` and `onDismiss` are function inputs, as
+`details.cancel()` must run before anything happens. A `textarea[hamurPromptInputInput]` inside
+`hamurInlineCompletionRoot` takes its suggestions.
+
 Not in upstream. `PromptInput` is the array of Root, Input and Submit, generated over dom's
 `promptInputPrimitive` and `promptInputInputPrimitive` (`bun scripts/ui/gen-parts.ts prompt-input
 --framework angular`, and `prompt-input-input`; the hooks are `src/prompt-input/promptInputParts.ts`).

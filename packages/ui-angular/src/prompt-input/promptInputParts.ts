@@ -6,6 +6,8 @@ import {
 } from '@hamur/ui-dom/prompt-input'
 import { joinIds } from '@hamur/ui-dom/primitive/attributes'
 import { createBaseUiId } from '../internals/ids'
+import { COMPLETION_ROOT } from '../internals/completionRoot'
+import { injectCompletionKeyHint } from '../inline-completion/inlineCompletionParts'
 import { injectModel } from '../internals/instanceModel'
 import { useObservedAttribute } from '../internals/labelableHooks'
 import { dropAuthoredAttributes } from '../internals/ownAttributes'
@@ -66,6 +68,12 @@ export function injectPromptInputInput(owner: Owner): PartHooks {
   const hint = injectSlotElement(prompt, 'keyHint', 'span')
   hint.element.id = hintId
   const text = injectModel(prompt, promptInputKeyHint)
+  const completion = inject(COMPLETION_ROOT, { optional: true })
+  const completionHint = completion
+    ? injectCompletionKeyHint(completion, host, () =>
+        hint.element.parentNode ? hint.element : host,
+      )
+    : undefined
   effect(() => {
     const next = text().value
     const present = hint.present()
@@ -77,12 +85,19 @@ export function injectPromptInputInput(owner: Owner): PartHooks {
   })
   return {
     ...base,
-    options: () => ({ ...base.options?.(), root: instanceOf(prompt) }),
-    attrs: (own) => ({
-      ...base.attrs?.(own),
-      'aria-describedby': text().value
-        ? joinIds(hintId, own['aria-describedby'] as string | undefined)
-        : (own['aria-describedby'] as string | undefined),
+    options: () => ({
+      ...base.options?.(),
+      root: instanceOf(prompt),
+      completion: completion ? instanceOf(completion) : undefined,
     }),
+    attrs: (own) => {
+      let described = own['aria-describedby'] as string | undefined
+      const completionId = completionHint?.()
+      if (completionId) described = joinIds(completionId, described)
+      return {
+        ...base.attrs?.(own),
+        'aria-describedby': text().value ? joinIds(hintId, described) : described,
+      }
+    },
   }
 }

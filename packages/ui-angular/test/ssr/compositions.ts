@@ -87,6 +87,7 @@ import { JsonTreeView } from '../../src/json-tree-view'
 import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { LoadingOverlay } from '../../src/loading-overlay'
@@ -2255,6 +2256,22 @@ export const compositions: Record<string, Type<unknown>> = {
       <textarea hamurPromptInputInput aria-label="Message" defaultValue="Draft"></textarea>
       <button hamurPromptInputSubmit>Stop</button>
     </form>
+    <p>after</p>`,
+  ),
+  'inline-completion': root(
+    [InlineCompletion, PromptInput],
+    `
+    <div hamurInlineCompletionRoot>
+      <textarea hamurInlineCompletionInput aria-label="Reply" defaultValue="Hello"></textarea>
+      <div hamurInlineCompletionGhost></div>
+      <button hamurInlineCompletionAccept>Accept</button>
+    </div>
+    <div hamurInlineCompletionRoot defaultSuggestion=" world">
+      <form hamurPromptInputRoot>
+        <textarea hamurPromptInputInput aria-label="Message"></textarea>
+      </form>
+      <div hamurInlineCompletionGhost></div>
+    </div>
     <p>after</p>`,
   ),
   'phone-input': root(

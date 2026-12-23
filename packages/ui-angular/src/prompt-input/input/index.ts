@@ -39,6 +39,8 @@ export type PromptInputInputState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.enterkeyhint]': "part.attr('enterkeyhint')",
     '[attr.data-busy]': "part.attr('data-busy')",
     '[attr.data-empty]': "part.attr('data-empty')",
+    '[attr.writingsuggestions]': "part.attr('writingsuggestions')",
+    '[attr.data-suggestion]': "part.attr('data-suggestion')",
     '[attr.id]': 'part.id()',
     '[attr.rows]': 'ownRows()',
     '[attr.autofocus]': "autoFocus() ? '' : null",

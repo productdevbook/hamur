@@ -49,6 +49,7 @@ import {
 import type { ComboboxKind, ComboboxView } from './combobox-primitive'
 import type { ListboxRootApi } from './listbox-engine'
 import { FormReset } from './form-reset'
+import { insertText } from './insert-text'
 import { LiveStatus } from './live-status'
 import type { ComboboxRuntime } from './popups/comboboxRuntime'
 import { findNonDisabledListIndex } from './popups/listIndex'
@@ -541,30 +542,7 @@ export class MentionInputController {
   ) {
     this.inserting = inserting
     try {
-      if (activeElement(ownerDocument(element)) !== element) {
-        element.focus()
-      }
-      element.setSelectionRange(start, end)
-      const doc = ownerDocument(element) as Document & { execCommand?: Document['execCommand'] }
-      let inserted = false
-      if (typeof doc.execCommand === 'function') {
-        try {
-          inserted = doc.execCommand('insertText', false, text)
-        } catch {
-          inserted = false
-        }
-      }
-      if (!inserted) {
-        element.setRangeText(text, start, end, 'end')
-        const EventConstructor = ownerWindow(element).InputEvent ?? InputEvent
-        element.dispatchEvent(
-          new EventConstructor('input', {
-            bubbles: true,
-            inputType: 'insertReplacementText',
-            data: text,
-          }),
-        )
-      }
+      insertText(element, text, start, end, 'insertReplacementText')
     } finally {
       this.inserting = null
     }

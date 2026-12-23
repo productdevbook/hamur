@@ -1,4 +1,4 @@
-import { createComponent, merge } from 'solid-js'
+import { createComponent, merge, useContext } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { TextareaAutosizeActions } from '@hamur/ui-core'
 import {
@@ -12,6 +12,7 @@ import type {
   FieldControlChangeEventReason,
   FieldControlState,
 } from '../field/FieldControl'
+import { CompletionRootContext, useCompletionKeyHint } from '../internals/completion-root'
 import type { PartProps } from '../internals/Element'
 import { useBaseUiId } from '../internals/ids'
 import { createParts, usePart, useRootInstance, useSelect } from '../internals/primitive'
@@ -29,17 +30,21 @@ export function PromptInputInput(props: PromptInputInputProps): JSX.Element {
   const root = useRootInstance(promptInputPrimitive, 'PromptInput')
   const hint = useSelect(root, promptInputKeyHint)
   const hintId = useBaseUiId()
+  const completion = useContext(CompletionRootContext)
+  const completionHint = completion ? useCompletionKeyHint(completion) : undefined
   return [
     createComponent(
       InputRoot,
       merge(props, {
         root,
+        completion: completion ?? undefined,
         get authorStyle() {
           return typeof props.style === 'object' ? props.style : undefined
         },
         get 'aria-describedby'() {
           const own = (props as Record<string, unknown>)['aria-describedby'] as string | undefined
-          return hint() ? [hintId(), own].filter(Boolean).join(' ') : own
+          const ids = [hint() ? hintId() : undefined, completionHint?.id(), own]
+          return ids.filter(Boolean).join(' ') || undefined
         },
       }) as never,
     ),
@@ -54,6 +59,7 @@ export function PromptInputInput(props: PromptInputInputProps): JSX.Element {
       },
       'span',
     ),
+    completionHint?.render(),
   ] as unknown as JSX.Element
 }
 

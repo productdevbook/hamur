@@ -101,7 +101,7 @@ const BY_COMPONENT_FILE = resolve(ROOT, 'scripts/ui/reports/tests-by-component.j
 const COMPONENTS_FILE = resolve(ROOT, 'scripts/ui/reports/docs/index.json')
 
 const NEXT_COMPONENTS =
-  'internals/composite,switch,field,form,fieldset,merge-props,dialog,menu,filter-dropdown,alert-dialog,popover,tooltip,context-menu,menubar,separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,preview-card,drawer,toast,navigation-menu,select,combobox,autocomplete,angle-slider,breadcrumb,calendar,carousel,cascader,clipboard,color-picker,color-swatch,color-swatch-picker,composite,currency-input,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,floating-panel,focus-trap,grid-list,emoji-picker,image-cropper,listbox,marquee,masked-input,media-player,mention-input,meter-group,pagination,password-input,progress-group,qr-code,agent-avatar,range-calendar,rating,rating-display,scheduler,search-field,segment-group,signature-pad,splitter,stepper,tag-group,tags-input,time-field,timer,tour,transfer-list,tree,tree-select,virtualizer,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,calendar-views,date-picker-views,primitive'
+  'internals/composite,switch,field,form,fieldset,merge-props,dialog,menu,filter-dropdown,alert-dialog,popover,tooltip,context-menu,menubar,separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,preview-card,drawer,toast,navigation-menu,select,combobox,autocomplete,angle-slider,breadcrumb,calendar,carousel,cascader,clipboard,color-picker,color-swatch,color-swatch-picker,composite,currency-input,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,floating-panel,focus-trap,grid-list,emoji-picker,image-cropper,listbox,marquee,masked-input,media-player,mention-input,meter-group,pagination,password-input,progress-group,qr-code,agent-avatar,range-calendar,rating,rating-display,scheduler,search-field,segment-group,signature-pad,splitter,stepper,tag-group,tags-input,time-field,timer,tour,transfer-list,tree,tree-select,virtualizer,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,inline-completion,calendar-views,date-picker-views,primitive'
 const NEUTRAL_COMPONENTS =
   'switch,field,fieldset,form,dialog,alert-dialog,menu,popover,tooltip,context-menu,menubar'
 
@@ -140,7 +140,7 @@ const SUITES: {
     name: 'neutral-vue',
     projects: ['neutral-vue'],
     env: {
-      NEUTRAL_COMPONENTS: `${NEUTRAL_COMPONENTS},separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,preview-card,drawer,toast,navigation-menu,select,combobox,autocomplete,tour,search-field,cascader,image-cropper,signature-pad,composite,focus-trap,meter-group,progress-group,angle-slider,clipboard,virtualizer,qr-code,agent-avatar,timer,floating-panel,marquee,segment-group,media-player,scheduler,mention-input,transfer-list,masked-input,currency-input,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,calendar-views,date-picker-views,breadcrumb,calendar,carousel,color-picker,color-swatch,color-swatch-picker,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,grid-list,emoji-picker,listbox,pagination,password-input,range-calendar,rating,rating-display,splitter,stepper,tag-group,tags-input,time-field,tree,tree-select,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,primitive`,
+      NEUTRAL_COMPONENTS: `${NEUTRAL_COMPONENTS},separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,preview-card,drawer,toast,navigation-menu,select,combobox,autocomplete,tour,search-field,cascader,image-cropper,signature-pad,composite,focus-trap,meter-group,progress-group,angle-slider,clipboard,virtualizer,qr-code,agent-avatar,timer,floating-panel,marquee,segment-group,media-player,scheduler,mention-input,transfer-list,masked-input,currency-input,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,inline-completion,calendar-views,date-picker-views,breadcrumb,calendar,carousel,color-picker,color-swatch,color-swatch-picker,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,grid-list,emoji-picker,listbox,pagination,password-input,range-calendar,rating,rating-display,splitter,stepper,tag-group,tags-input,time-field,tree,tree-select,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,primitive`,
     },
     shards: 4,
   },
@@ -148,7 +148,7 @@ const SUITES: {
     name: 'neutral-svelte',
     projects: ['neutral-svelte'],
     env: {
-      NEUTRAL_COMPONENTS: `${NEUTRAL_COMPONENTS},separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,preview-card,drawer,toast,navigation-menu,select,combobox,autocomplete,search-field,cascader,image-cropper,signature-pad,composite,focus-trap,meter-group,progress-group,angle-slider,clipboard,virtualizer,qr-code,agent-avatar,timer,floating-panel,marquee,segment-group,media-player,scheduler,mention-input,transfer-list,masked-input,currency-input,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,calendar-views,date-picker-views,breadcrumb,calendar,carousel,color-picker,color-swatch,color-swatch-picker,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,grid-list,emoji-picker,listbox,pagination,password-input,range-calendar,rating,rating-display,splitter,stepper,tag-group,tags-input,time-field,tour,tree,tree-select,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,primitive`,
+      NEUTRAL_COMPONENTS: `${NEUTRAL_COMPONENTS},separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,preview-card,drawer,toast,navigation-menu,select,combobox,autocomplete,search-field,cascader,image-cropper,signature-pad,composite,focus-trap,meter-group,progress-group,angle-slider,clipboard,virtualizer,qr-code,agent-avatar,timer,floating-panel,marquee,segment-group,media-player,scheduler,mention-input,transfer-list,masked-input,currency-input,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,inline-completion,calendar-views,date-picker-views,breadcrumb,calendar,carousel,color-picker,color-swatch,color-swatch-picker,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,grid-list,emoji-picker,listbox,pagination,password-input,range-calendar,rating,rating-display,splitter,stepper,tag-group,tags-input,time-field,tour,tree,tree-select,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,primitive`,
     },
     // No open failures since #8 to #11, so it gates like the others.
     shards: 2,
@@ -157,7 +157,7 @@ const SUITES: {
     name: 'neutral-angular',
     projects: ['neutral-angular'],
     env: {
-      NEUTRAL_COMPONENTS: `${NEUTRAL_COMPONENTS},separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,preview-card,drawer,toast,navigation-menu,select,combobox,autocomplete,splitter,breadcrumb,password-input,tour,search-field,cascader,image-cropper,signature-pad,composite,focus-trap,meter-group,progress-group,angle-slider,clipboard,virtualizer,qr-code,agent-avatar,timer,floating-panel,marquee,segment-group,media-player,scheduler,mention-input,transfer-list,masked-input,currency-input,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,calendar-views,date-picker-views,calendar,carousel,color-picker,color-swatch,color-swatch-picker,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,grid-list,emoji-picker,listbox,pagination,range-calendar,rating,rating-display,stepper,tag-group,tags-input,time-field,tree,tree-select,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,primitive`,
+      NEUTRAL_COMPONENTS: `${NEUTRAL_COMPONENTS},separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,preview-card,drawer,toast,navigation-menu,select,combobox,autocomplete,splitter,breadcrumb,password-input,tour,search-field,cascader,image-cropper,signature-pad,composite,focus-trap,meter-group,progress-group,angle-slider,clipboard,virtualizer,qr-code,agent-avatar,timer,floating-panel,marquee,segment-group,media-player,scheduler,mention-input,transfer-list,masked-input,currency-input,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,inline-completion,calendar-views,date-picker-views,calendar,carousel,color-picker,color-swatch,color-swatch-picker,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,grid-list,emoji-picker,listbox,pagination,range-calendar,rating,rating-display,stepper,tag-group,tags-input,time-field,tree,tree-select,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,primitive`,
     },
   },
   // The layer's own tests (`packages/ui-solid/test/neutral/`) and the upstream files of the Solid
@@ -167,7 +167,7 @@ const SUITES: {
     projects: ['neutral-solid'],
     env: {
       NEUTRAL_COMPONENTS:
-        'switch,field,fieldset,form,dialog,alert-dialog,filter-dropdown,popover,tooltip,separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,menu,context-menu,menubar,select,preview-card,drawer,toast,navigation-menu,combobox,autocomplete,splitter,breadcrumb,password-input,tour,search-field,cascader,image-cropper,signature-pad,composite,focus-trap,meter-group,progress-group,angle-slider,clipboard,virtualizer,qr-code,agent-avatar,timer,floating-panel,marquee,segment-group,media-player,scheduler,mention-input,transfer-list,masked-input,currency-input,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,calendar-views,date-picker-views,calendar,carousel,color-picker,color-swatch,color-swatch-picker,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,grid-list,emoji-picker,listbox,pagination,range-calendar,rating,rating-display,stepper,tag-group,tags-input,time-field,tree,tree-select,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,primitive',
+        'switch,field,fieldset,form,dialog,alert-dialog,filter-dropdown,popover,tooltip,separator,button,input,toggle,avatar,progress,meter,collapsible,direction-provider,csp-provider,use-render,unstable-use-media-query,checkbox,checkbox-group,radio,radio-group,toggle-group,number-field,slider,otp-field,toolbar,tabs,accordion,scroll-area,menu,context-menu,menubar,select,preview-card,drawer,toast,navigation-menu,combobox,autocomplete,splitter,breadcrumb,password-input,tour,search-field,cascader,image-cropper,signature-pad,composite,focus-trap,meter-group,progress-group,angle-slider,clipboard,virtualizer,qr-code,agent-avatar,timer,floating-panel,marquee,segment-group,media-player,scheduler,mention-input,transfer-list,masked-input,currency-input,month-calendar,month-range-calendar,year-calendar,year-range-calendar,month-field,year-field,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,sidebar,lightbox,calendar-heatmap,prompt-input,image-compare,phone-input,bottom-navigation,sticky,color-mode,header,loading-overlay,link-card,inline-completion,calendar-views,date-picker-views,calendar,carousel,color-picker,color-swatch,color-swatch-picker,data-table,treegrid,date-field,date-picker,date-range-picker,date-time-field,editable,file-upload,grid-list,emoji-picker,listbox,pagination,range-calendar,rating,rating-display,stepper,tag-group,tags-input,time-field,tree,tree-select,textarea-autosize,week-calendar,week-picker,sortable-list,json-tree-view,infinite-scroll,overflow-list,visually-hidden,skip-nav-link,live-announcer,log,hotkeys,presence,popconfirm,spotlight,primitive',
     },
   },
   // The layer's own tests (`packages/ui-web/test/neutral/`) and the upstream files of the web
@@ -186,7 +186,7 @@ const SUITES: {
         'hotkeys,visually-hidden,skip-nav-link,sticky,header,loading-overlay,presence,live-announcer,clipboard,focus-trap,composite,qr-code,agent-avatar',
         'progress-group,meter-group,breadcrumb,pagination,segment-group,stepper,timer,overflow-list',
         'splitter,floating-panel,carousel,marquee,tour,media-player,sidebar,lightbox,calendar-heatmap',
-        'password-input,search-field,masked-input,currency-input,phone-input,textarea-autosize,editable,prompt-input',
+        'password-input,search-field,masked-input,currency-input,phone-input,textarea-autosize,editable,prompt-input,inline-completion',
         'rating,rating-display,angle-slider,image-compare,bottom-navigation,link-card,color-mode,loading-overlay,color-swatch,color-swatch-picker,color-picker',
         'tag-group,tags-input,mention-input,signature-pad,file-upload,image-cropper',
         'date-field,date-time-field,time-field,month-field,year-field',
@@ -224,9 +224,24 @@ const BUILDS: Record<string, Build> = {
   solid: { cwd: 'packages/ui-solid', command: ['bun', 'run', 'build'] },
   web: { cwd: 'packages/ui-web', command: ['bun', 'run', 'build'] },
   // The size budget (BN-182): about a minute of one core, so only with `--size`.
-  size: { cwd: '.', command: ['bun', '--preload', './scripts/ui/lib/typescript6.bun.ts', 'scripts/ui/perf/index.ts', 'size'], optIn: 'size' },
+  size: {
+    cwd: '.',
+    command: [
+      'bun',
+      '--preload',
+      './scripts/ui/lib/typescript6.bun.ts',
+      'scripts/ui/perf/index.ts',
+      'size',
+    ],
+    optIn: 'size',
+  },
   // The generated docs data matches the sources (07 · Data): about 3s, so on every run.
-  docs: { cwd: '.', command: ['bun', 'scripts/ui/docs/gen.ts', '--check'], check: true, quick: true },
+  docs: {
+    cwd: '.',
+    command: ['bun', 'scripts/ui/docs/gen.ts', '--check'],
+    check: true,
+    quick: true,
+  },
   // Adapter logic does not grow over scripts/ui/reports/logic-budget-baseline.json (BN-288): under a second.
   'logic-budget': {
     cwd: '.',
@@ -482,7 +497,12 @@ function selectionOf(ref: string | undefined, named: string[] | undefined): Sele
       if (BUILDS[pkg]) selection.builds.add(pkg)
       reason = `${suitesOf(pkg).join(', ') || 'no suite'} in full${BUILDS[pkg] ? `, ${pkg}/build` : ''}`
     } else if (
-      ['bun.lock', 'package.json', 'scripts/ui/vitest.config.mts', 'scripts/ui/vitest.shared.mts'].includes(file)
+      [
+        'bun.lock',
+        'package.json',
+        'scripts/ui/vitest.config.mts',
+        'scripts/ui/vitest.shared.mts',
+      ].includes(file)
     ) {
       selection.all = true
       reason = 'every test'
@@ -1410,11 +1430,17 @@ function build(name: string): Promise<Outcome> {
 // The showcase's tsconfig extends the file `hamur typegen` writes, and Vitest reads it for every file of the app a test imports.
 const SHOWCASE = resolve(ROOT, 'apps/ui-showcase')
 if (jobsList.length && !existsSync(resolve(SHOWCASE, '.hamur/tsconfig.json'))) {
-  const typegen = spawnSync('bun', [resolve(ROOT, 'packages/hamur/bin/hamur.ts'), 'typegen', SHOWCASE], {
-    encoding: 'utf8',
-  })
+  const typegen = spawnSync(
+    'bun',
+    [resolve(ROOT, 'packages/hamur/bin/hamur.ts'), 'typegen', SHOWCASE],
+    {
+      encoding: 'utf8',
+    },
+  )
   if (typegen.status !== 0) {
-    process.stderr.write(`hamur typegen failed in ${relative(ROOT, SHOWCASE)}\n${typegen.stdout}${typegen.stderr}`)
+    process.stderr.write(
+      `hamur typegen failed in ${relative(ROOT, SHOWCASE)}\n${typegen.stdout}${typegen.stderr}`,
+    )
     process.exit(1)
   }
 }

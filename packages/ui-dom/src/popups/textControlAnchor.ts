@@ -1,4 +1,5 @@
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { TEXT_STYLE_PROPERTIES, copyStyle } from '../text-style'
 
 /** A text control whose characters an anchor can be measured at. */
 export type TextControlElement = HTMLTextAreaElement | HTMLInputElement
@@ -10,7 +11,7 @@ export interface TextControlAnchor {
 }
 
 const MIRROR_PROPERTIES = [
-  'direction',
+  ...TEXT_STYLE_PROPERTIES,
   'boxSizing',
   'width',
   'height',
@@ -25,21 +26,8 @@ const MIRROR_PROPERTIES = [
   'paddingRight',
   'paddingBottom',
   'paddingLeft',
-  'fontStyle',
-  'fontVariant',
-  'fontWeight',
-  'fontStretch',
-  'fontSize',
-  'fontSizeAdjust',
-  'lineHeight',
-  'fontFamily',
   'textAlign',
-  'textTransform',
-  'textIndent',
   'textDecoration',
-  'letterSpacing',
-  'wordSpacing',
-  'tabSize',
   'MozTabSize',
 ] as const
 
@@ -59,6 +47,31 @@ function getMirror(element: TextControlElement) {
   }
 }
 
+const px = (value: string) => Number.parseFloat(value) || 0
+
+// The computed `width` of a content box still holds its scrollbar, on the left in some right-to-left fields.
+export function getTextControlBox(
+  element: TextControlElement,
+  style = ownerWindow(element).getComputedStyle(element),
+) {
+  const borderLeft = px(style.borderLeftWidth)
+  const borders = borderLeft + px(style.borderRightWidth)
+  const paddings = px(style.paddingLeft) + px(style.paddingRight)
+  const content = px(style.width) - (style.boxSizing === 'border-box' ? borders + paddings : 0)
+  // The sizes in whole pixels can be off by one from the computed ones.
+  const taken = element.offsetWidth - element.clientWidth - borders
+  const holds = content - (element.clientWidth - paddings) > 1
+  const scrollbar = taken > 1 && holds ? Math.round(taken) : 0
+  const scrollbarStart = taken > 1 ? Math.max(0, Math.round(element.clientLeft - borderLeft)) : 0
+  return {
+    scrollbar,
+    scrollbarStart,
+    left: borderLeft + scrollbarStart + px(style.paddingLeft),
+    top: px(style.borderTopWidth) + px(style.paddingTop),
+    width: content - scrollbar,
+  }
+}
+
 /**
  * The rectangle of the text from `start` to `end` in a `textarea` or `input`, relative to the
  * element's border box with its scroll at the origin, measured in a hidden mirror styled as the
@@ -67,22 +80,21 @@ function getMirror(element: TextControlElement) {
 export function measureTextControlRange(element: TextControlElement, start: number, end: number) {
   const style = ownerWindow(element).getComputedStyle(element)
   const { mirror, container } = getMirror(element)
-  const mirrorStyle = mirror.style as unknown as Record<string, string>
-  const computed = style as unknown as Record<string, string>
-  for (const property of MIRROR_PROPERTIES) {
-    if (computed[property] !== undefined) {
-      mirrorStyle[property] = computed[property]
-    }
-  }
+  copyStyle(style, mirror, MIRROR_PROPERTIES)
+  const mirrorStyle = mirror.style
   const multiline = element.tagName === 'TEXTAREA'
+  const { scrollbar, scrollbarStart } = getTextControlBox(element, style)
+  if (scrollbar > 0) mirrorStyle.width = `${px(style.width) - scrollbar}px`
   mirrorStyle.position = 'absolute'
   mirrorStyle.top = '0'
   mirrorStyle.left = '0'
   mirrorStyle.visibility = 'hidden'
   mirrorStyle.pointerEvents = 'none'
   mirrorStyle.overflow = 'hidden'
-  mirrorStyle.whiteSpace = multiline ? 'pre-wrap' : 'pre'
-  mirrorStyle.overflowWrap = multiline ? 'break-word' : 'normal'
+  if (!multiline || !style.whiteSpace) mirrorStyle.whiteSpace = multiline ? 'pre-wrap' : 'pre'
+  if (!multiline || !style.overflowWrap) {
+    mirrorStyle.overflowWrap = multiline ? 'break-word' : 'normal'
+  }
   const doc = ownerDocument(element)
   mirror.textContent = element.value.slice(0, start)
   const span = doc.createElement('span')
@@ -94,7 +106,7 @@ export function measureTextControlRange(element: TextControlElement, start: numb
   mirror.remove()
   mirror.textContent = ''
   return {
-    left: spanRect.left - mirrorRect.left,
+    left: spanRect.left - mirrorRect.left + scrollbarStart,
     top: spanRect.top - mirrorRect.top,
     width: spanRect.width,
     height: spanRect.height,

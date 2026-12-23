@@ -354,7 +354,10 @@ DownloadTrigger on `useButton`; the index re-exports `encodeQrCode`, `qrCodeToSV
 (BN-531), never modal and never dismissed by a press outside; the toggles pass the text of their
 children for the first render. Its tests are the neutral suite in
 `tests/ui/src/floating-panel/`.
-Nothing else here differs from upstream's exports.
+`inline-completion` (not upstream; spec: the suites of `packages/ui-dom/test`) is `createParts` over
+dom's `inlineCompletionPrimitive` and `inlineCompletionInputPrimitive` with `formControl`
+(`src/inline-completion/`); the Root renders the status region last and gives its instance to a
+`PromptInput.Input` inside it (`src/internals/completion-root.tsx`). Nothing else here differs from upstream's exports.
 `src/color-swatch-picker/`. `carousel` is not upstream either (`docs/design/log/carousel.md`):
 `Carousel` (`Root`, `Viewport`, `Slide`, `Previous`, `Next`, `AutoplayControl`, `TabList`, `Tab`,
 `Value`) is the generic renderer's parts of dom's `carouselPrimitive` (BN-534); its tests are the neutral

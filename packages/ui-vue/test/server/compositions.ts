@@ -110,6 +110,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
@@ -987,6 +988,20 @@ export const compositions: Composition[] = [
       h(PromptInput.Root, { submitMode: 'mod-enter', status: 'streaming' }, () => [
         h(PromptInput.Input, { 'aria-label': 'Message', defaultValue: 'Draft' }),
         h(PromptInput.Submit, null, () => 'Stop'),
+      ]),
+    ],
+  },
+  {
+    name: 'InlineCompletion',
+    render: () => [
+      h(InlineCompletion.Root, null, () => [
+        h(InlineCompletion.Input, { 'aria-label': 'Reply', defaultValue: 'Hello' }),
+        h(InlineCompletion.Ghost),
+        h(InlineCompletion.Accept, null, () => 'Accept'),
+      ]),
+      h(InlineCompletion.Root, { defaultSuggestion: ' world' }, () => [
+        h(PromptInput.Root, null, () => h(PromptInput.Input, { 'aria-label': 'Message' })),
+        h(InlineCompletion.Ghost),
       ]),
     ],
   },

@@ -55,6 +55,7 @@ export const complete = 'complete' as const
 export const skipPress = 'skip-press' as const
 export const targetMissing = 'target-missing' as const
 export const submitPress = 'submit-press' as const
+export const acceptPress = 'accept-press' as const
 export const cancelPress = 'cancel-press' as const
 export const confirmPress = 'confirm-press' as const
 export const pinch = 'pinch' as const

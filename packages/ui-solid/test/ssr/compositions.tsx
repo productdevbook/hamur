@@ -106,6 +106,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
@@ -1491,6 +1492,24 @@ export const compositions: Record<string, Composition> = {
           <PromptInput.Input aria-label="Message" defaultValue="Draft" />
           <PromptInput.Submit>Stop</PromptInput.Submit>
         </PromptInput.Root>
+      </>
+    ),
+  },
+  InlineCompletion: {
+    covers: ['inline-completion'],
+    render: () => (
+      <>
+        <InlineCompletion.Root>
+          <InlineCompletion.Input aria-label="Reply" defaultValue="Hello" />
+          <InlineCompletion.Ghost />
+          <InlineCompletion.Accept>Accept</InlineCompletion.Accept>
+        </InlineCompletion.Root>
+        <InlineCompletion.Root defaultSuggestion=" world">
+          <PromptInput.Root>
+            <PromptInput.Input aria-label="Message" />
+          </PromptInput.Root>
+          <InlineCompletion.Ghost />
+        </InlineCompletion.Root>
       </>
     ),
   },

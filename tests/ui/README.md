@@ -60,6 +60,10 @@ two shared groups through `src/neutral/calendarUnitSuite.tsx`. `time-picker` and
 `src/lightbox/Lightbox.test.tsx`. `calendar-heatmap` has its fixture in
 `src/calendar-heatmap/fixtures.tsx` (March 2026 from the Grid's layout, a Legend of five levels and
 the ActiveDay) and its cases in `src/calendar-heatmap/CalendarHeatmap.test.tsx`.
+`inline-completion` has its fixture in `src/inline-completion/fixtures.tsx` (a Root with an Input, a Ghost and an
+Accept, a `suggestionAction` the test settles, and helpers that edit the value, press a key, move the caret and
+compose) and its cases in `src/inline-completion/InlineCompletion.test.tsx`; the undo and layout cases run in the
+browsers only.
 `prompt-input` has its fixture in `src/prompt-input/fixtures.tsx` (a Root with an Input and a Submit,
 and helpers to type, press a key and place the caret) and its cases in
 `src/prompt-input/PromptInput.test.tsx`.

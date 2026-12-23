@@ -412,6 +412,12 @@ export const components: Record<string, string[]> = {
     'InfiniteScrollSentinel',
     'InfiniteScrollTrigger',
   ],
+  'inline-completion': [
+    'InlineCompletionAccept',
+    'InlineCompletionGhost',
+    'InlineCompletionInput',
+    'InlineCompletionRoot',
+  ],
   input: ['Input'],
   'json-tree-view': [
     'JsonTreeViewCount',

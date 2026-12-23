@@ -1,0 +1,57 @@
+<hamur-inline-completion id="inline-completion-note-root">
+  <div class="inline-completion inline-completion-box">
+    <hamur-inline-completion-input min-rows="3">
+      <textarea
+        class="inline-completion-field"
+        aria-label="Note"
+        placeholder="Write a note"
+      ></textarea>
+    </hamur-inline-completion-input>
+    <hamur-inline-completion-ghost>
+      <div class="inline-completion-ghost"></div>
+    </hamur-inline-completion-ghost>
+    <hamur-inline-completion-accept>
+      <button class="inline-completion-accept">Accept</button>
+    </hamur-inline-completion-accept>
+  </div>
+</hamur-inline-completion>
+
+<script type="module">
+  import '@hamur/ui-web/inline-completion'
+
+  const PHRASES = [
+    'Thanks for the update, I will take a look today.',
+    'Thanks for your patience while we look into it.',
+    'Could you send me the steps to reproduce it?',
+    'Could we move the call to Thursday afternoon?',
+    'I have attached the notes from our meeting.',
+  ]
+
+  function complete(value) {
+    const start = value.split(/(?<=[.?!\n])\s*/).at(-1) ?? ''
+    if (!start) return ''
+    const match = PHRASES.find((phrase) => phrase.toLowerCase().startsWith(start.toLowerCase()))
+    return match ? match.slice(start.length) : ''
+  }
+
+  const root = document.querySelector('#inline-completion-note-root')
+  let timer
+
+  // Setting the property makes the suggestion the app's own.
+  root.suggestion = ''
+  root.addEventListener('suggestionchange', (event) => {
+    clearTimeout(timer)
+    root.suggestion = event.detail.value
+  })
+  root.addEventListener('input', (event) => {
+    clearTimeout(timer)
+    const words = complete(event.target.value).match(/\s*\S+/g) ?? []
+    let count = 0
+    const step = () => {
+      count += 1
+      root.suggestion = words.slice(0, count).join('')
+      if (count < words.length) timer = setTimeout(step, 120)
+    }
+    if (words.length > 0) timer = setTimeout(step, 400)
+  })
+</script>

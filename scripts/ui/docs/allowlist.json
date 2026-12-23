@@ -1453,5 +1453,17 @@
     "svelte:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` names `disabled` and takes any other attribute through its index signature, so `nativeButton` is accepted but not declared.",
     "solid:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` declares the part props only and hands every prop to the Combobox Trigger, which takes `nativeButton`.",
     "angular:Collection:extra": "Angular templates cannot take a function child, so the filtered regions come from `<ng-template hamurPhoneInputCollection let-region>`, as in the Combobox."
+  },
+  "inline-completion": {
+    "angular:Root:onAccept:missing": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
+    "angular:Root:onDismiss:missing": "`onDismiss` is a function input in Angular, not an `dismiss` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
+    "angular:Root:onAccept:extra": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
+    "angular:Root:onDismiss:extra": "`onDismiss` is a function input in Angular, not an `dismiss` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
+    "svelte:Input:autofocus:extra": "The HTML attribute of the field, which the adapter declares and the React docs leave to the native element's props.",
+    "angular:Input:actionsRef:missing": "The Angular Input is exported as `hamurInlineCompletionInput` and has Textarea Autosize's `updateHeight()` as its own method, so a template reference calls it without an `actionsRef` input.",
+    "angular:Input:autoFocus:extra": "The HTML attribute of the field, which the adapter declares and the React docs leave to the native element's props.",
+    "solid:Input:autoFocus:extra": "The HTML attribute of the field, which the adapter declares and the React docs leave to the native element's props.",
+    "web:KeyHint:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   }
 }

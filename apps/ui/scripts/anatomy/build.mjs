@@ -58,6 +58,7 @@ const anatomy = {
   'image-compare': [K.imageCompareCover, K.imageCompareDrawing],
   'image-cropper': [K.imageCropperCover, K.imageCropperDrawing],
   'infinite-scroll': [K.infiniteScrollCover, K.infiniteScrollDrawing],
+  'inline-completion': [K.inlineCompletionCover, K.inlineCompletionDrawing],
   input: [K.inputCover, K.inputDrawing],
   'json-tree-view': [K.jsonTreeViewCover, K.jsonTreeViewDrawing],
   'link-card': [K.linkCardCover, K.linkCardDrawing],

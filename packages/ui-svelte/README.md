@@ -931,6 +931,11 @@ same on the server and on the client.
 (`PromptInputRootContent.svelte`) and the Input the key description after the textarea
 (`PromptInputKeyHint.svelte`).
 
+`inline-completion` is not in upstream. Root and Accept are generated over dom's
+`inlineCompletionPrimitive` and the Input over `inlineCompletionInputPrimitive`, with the hooks in
+`src/inline-completion/inlineCompletionParts.svelte.ts`. The Ghost is written by hand, as the
+component writes its content. A `PromptInput.Input` inside the Root takes its suggestions.
+
 `image-compare` is not in upstream. Its parts are generated over dom's `imageComparePrimitive`
 (`bun scripts/ui/gen-parts.ts image-compare --framework svelte`), with the hooks in
 `src/image-compare/imageCompareParts.svelte.ts`: the Root passes the text direction, and the Handle
