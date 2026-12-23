@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import { readFile, writeFile } from "node:fs/promises"
 import type { HamurRedirect } from "hamur/app"
 import { isActionFailure, type ActionFailure, type HamurEvent } from "hamur/server"
 import { diagnostic } from "hamur/server/internal"
 import { fakeApp, ORIGIN, type FakeApp } from "../../test/fake-app.ts"
+import { storeState } from "./copy.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
 
@@ -34,6 +36,9 @@ const change = async (product: string, event: HamurEvent = app.visit("u1")) =>
   shown(await app.portal.changePlan(event, product as never))
 const plans = async (): Promise<Array<string | null>> =>
   (await app.copy())?.subscriptions.map(({ product }) => product) ?? []
+
+const stored = async (): Promise<any> => JSON.parse(await readFile(app.file, "utf8"))
+const sold = async (): Promise<any[]> => (await stored()).subscriptions
 
 describe("openPortal", () => {
   /** The token of the portal that opens for `user`. */
@@ -91,15 +96,56 @@ describe("changePlan", () => {
     expect([await plans(), await app.benefits()]).toEqual([["team-monthly"], ["pro", "team"]])
   })
 
-  test("sends nothing for the plan the customer has, and no change for one that the copy has missed", async () => {
+  test("has the customer read again within a minute, since what it reads can be old", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    await app.act("holdWebhooks")
+    const due = async () => {
+      const row = await app.db.first<{ check_at: string }>`select check_at from polar_customers where id = ${"u1"}`
+      return Date.parse(row!.check_at) - app.state.now
+    }
+    expect(await due()).toBeGreaterThan(3_600_000)
+    await change("pro-monthly")
+    expect(await due()).toBeGreaterThan(3_600_000)
+    await change("pro-yearly")
+    expect(await due()).toBe(60_000)
+  })
+
+  test("changes nothing for the plan the customer has", async () => {
     await app.act("pay", "u1", "pro-monthly")
     expect(await change("pro-monthly")).toEqual(ACCOUNT)
-    expect(app.calls).toEqual([])
-    await app.act("holdWebhooks")
-    await app.act("pay", "u2", "pro-monthly")
-    expect(await change("pro-monthly", app.visit("u2"))).toEqual(ACCOUNT)
     expect(app.calls).toEqual([SUBSCRIPTIONS, STATE])
-    expect(await app.benefits("u2")).toEqual(["pro"])
+  })
+
+  test("undoes a change that the copy does not know yet", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    const old = (await app.copy())!
+    await change("pro-yearly")
+    const asOf = new Date(app.state.now + 60_000)
+    await storeState(app.db, "fake", "u1", { state: old, polarId: undefined, asOf })
+    expect(await plans()).toEqual(["pro-monthly"])
+    expect(await change("pro-monthly")).toEqual(ACCOUNT)
+    expect(await sold()).toMatchObject([{ product: "pro-monthly" }])
+  })
+
+  test("takes back a change that waits for the next period, and does not ask for it twice", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    const data = await stored()
+    data.subscriptions[0].pending = "pro-yearly"
+    await writeFile(app.file, JSON.stringify(data))
+    const patches = () => app.calls.filter((call) => call.startsWith("PATCH")).length
+    expect(await change("pro-yearly")).toEqual(ACCOUNT)
+    expect(patches()).toBe(0)
+    expect(await change("pro-monthly")).toEqual(ACCOUNT)
+    expect(patches()).toBe(1)
+    const [subscription] = await sold()
+    expect([subscription.product, subscription.pending]).toEqual(["pro-monthly", undefined])
+  })
+
+  test("is cancelled for a plan that ends with its period, until the portal resumes it", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    await app.act("cancel", "u1")
+    expect(await change("pro-yearly")).toEqual({ status: 409, reason: "cancelled" })
+    expect(await plans()).toEqual(["pro-monthly"])
   })
 
   test("is none without a subscription, unpaid after a failed payment and several with more than one", async () => {

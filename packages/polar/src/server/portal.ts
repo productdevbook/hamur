@@ -2,8 +2,9 @@ import { redirect, type HamurRedirect } from "hamur/app"
 import { fail, type ActionFailure, type HamurEvent } from "hamur/server"
 import { clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
-import { refused, unavailable } from "./request.ts"
-import { isRunning, noteFailure, sendTo, type Shop } from "./shop.ts"
+import { checkBy } from "./copy.ts"
+import { isAbout, refused, unavailable } from "./request.ts"
+import { isRunning, noteFailure, sendTo, type OpenSubscription, type Shop } from "./shop.ts"
 import { isObject } from "./state.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 
@@ -14,19 +15,24 @@ export interface PortalFailure {
 
 /** Why the plan stays as it is. */
 export interface PlanFailure {
-  reason: "none" | "unpaid" | "several" | "busy" | "payment"
+  reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
 }
 
+const MINUTE = 60_000
 const SESSIONS = "/v1/customer-sessions/"
-
-/** Whether a 422 is about the customer and not about another field. */
-const isAboutCustomer = (detail: unknown): boolean =>
-  Array.isArray(detail) &&
-  detail.some((item) => isObject(item) && Array.isArray(item.loc) && item.loc.includes("external_customer_id"))
 
 /** `openPortal` and `changePlan`. */
 export function createPortal(shop: Shop) {
-  const { redirect: targets, call } = shop
+  const { server, redirect: targets, database, call, now } = shop
+
+  /** What Polar is to change for the subscription to be, or become, one for `name`; `undefined` when it is. */
+  async function changeTo(name: string, { product, pending }: OpenSubscription): Promise<object | undefined> {
+    if (pending !== null) {
+      if ((await shop.externalIdOf(pending)) === name) return undefined
+      if (product === name) return { pending_update: null }
+    }
+    return product === name ? undefined : { external_product_id: name }
+  }
 
   return {
     async openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>> {
@@ -34,7 +40,7 @@ export function createPortal(shop: Shop) {
       const body = { external_customer_id: id, return_url: shop.addressOf(event, targets.account) }
       const answer = await call("POST", SESSIONS, { body })
       if (!answer.ok) {
-        if (answer.status === 422 && isAboutCustomer(answer.detail)) return fail(409, { reason: "none" })
+        if (isAbout(answer, "external_customer_id")) return fail(409, { reason: "none" })
         throw refused("POST", SESSIONS, answer)
       }
       const url = isObject(answer.data) ? answer.data.customer_portal_url : undefined
@@ -51,21 +57,20 @@ export function createPortal(shop: Shop) {
           shown: JSON.stringify(name),
         })
       const { id } = await shop.buyer(event)
-      const done = () => redirect(targets.account, 303)
-      const held = (await shop.stateOf(id))?.subscriptions ?? []
-      if (held.length === 1 && held[0]!.product === name) return done()
-
+      // The state at Polar, and so the copy, stays old for seconds after a change; the list does not.
       const open = await shop.subscriptionsOf(id)
       const running = open.filter(isRunning)
       if (running.length > 1) return fail(409, { reason: "several" })
       const subscription = running[0]
       if (!subscription) return fail(409, { reason: open.length ? "unpaid" : "none" })
-      if (subscription.product !== name) {
+      const body = await changeTo(name, subscription)
+      if (body) {
         const path = `/v1/subscriptions/${encodeURIComponent(subscription.id)}`
-        const answer = await call("PATCH", path, { body: { external_product_id: name } })
+        const answer = await call("PATCH", path, { body })
         if (!answer.ok) {
           if (answer.status === 402) return fail(402, { reason: "payment" })
           if (answer.status === 409) return fail(409, { reason: "busy" })
+          if (answer.type === "AlreadyCanceledSubscription") return fail(409, { reason: "cancelled" })
           throw refused("PATCH", path, answer)
         }
       }
@@ -74,8 +79,10 @@ export function createPortal(shop: Shop) {
       } catch (error) {
         noteFailure(event, error)
       }
+      // What was read may be the state before the change, and the webhook that corrects it may be lost.
+      if (body) await checkBy(database(), server, id, new Date(now() + MINUTE))
       clearMemo(event)
-      return done()
+      return redirect(targets.account, 303)
     },
   }
 }
