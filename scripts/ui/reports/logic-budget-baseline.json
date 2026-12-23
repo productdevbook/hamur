@@ -6663,7 +6663,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 4500,
+        "lines": 4509,
         "addEventListener": 15,
         "setTimeout": 1,
         "requestAnimationFrame": 0,
