@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
 
-const { angularProgram, compileStep, linkStep } = await import("./compile.ts")
+const { angularProgram, compileStep, linkStep, sourcesOf } = await import("./compile.ts")
 
 const FIXTURE = resolve(import.meta.dir, "../../../tests/fixtures/angular-compile")
 
@@ -283,6 +283,27 @@ const ISLAND = `import { Component } from "@angular/core"
 @Component({ template: "<p></p>" })
 export default class Island {}
 `
+
+test("generated modules share parsed files with their pass and the server takes only the emit", async () => {
+  const root = realpathSync(await app({ "app/pages/index.ts": ISLAND, ".hamur/svg/icon.ts": ISLAND }))
+  const client = { ...context(root), target: "client" as const }
+  const server = context(root)
+  const files = await angularProgram(client)
+  const parsed = sourcesOf(client)
+  const lib = [...parsed.keys()].find((name) => name.endsWith("lib.es5.d.ts"))!
+  const original = parsed.get(lib)?.file
+  expect(original).toBeDefined()
+  const icon = join(root, ".hamur/svg/icon.ts")
+  const step = compileStep(client)
+  const result = await step.transform(ISLAND, { ...load(icon), target: "client" })
+  expect(result).toBeDefined()
+  expect(parsed.has(icon)).toBe(true)
+  expect(parsed.get(lib)?.file).toBe(original)
+  expect(await angularProgram(server)).toBe(files)
+  expect(sourcesOf(server).size).toBe(0)
+  expect(await compileStep(server).transform(ISLAND, load(icon))).toEqual(result)
+  expect(sourcesOf(server).size).toBe(0)
+}, 60_000)
 
 const rejection = (step: ReturnType<typeof compileStep>, file: string) =>
   Promise.resolve(step.transform("", load(file))).then(
