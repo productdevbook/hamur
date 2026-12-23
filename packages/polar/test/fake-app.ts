@@ -39,6 +39,12 @@ interface FakeAppState {
   down: boolean
   /** How many of the next states Polar gives before it has granted anything. */
   ungranted: number
+  /** The email that the app has of a visitor, in the place of one at example.com. */
+  email: string | undefined
+  /** Runs once, before Polar is asked to make a customer. */
+  beforeCustomer: (() => Promise<unknown>) | undefined
+  /** How many of the next questions about a checkout find its payment under way. */
+  confirmed: number
   /** Runs once, after Polar made a checkout and before the app has its answer. */
   afterCheckout: (() => Promise<unknown>) | undefined
   /** The status that a `PATCH` fails with. */
@@ -67,6 +73,9 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     now: Date.parse("2027-01-10T10:00:00Z"),
     down: false,
     ungranted: 0,
+    email: undefined,
+    beforeCustomer: undefined,
+    confirmed: 0,
     afterCheckout: undefined,
     failPatch: undefined,
     sleep: undefined,
@@ -95,15 +104,22 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
   const calls: string[] = []
   const call = async (method: PolarMethod, path: string, options?: PolarRequestOptions) => {
     calls.push(`${method} ${path}`)
+    const before = state.beforeCustomer
+    if (method === "POST" && path === "/v1/customers/" && before) {
+      state.beforeCustomer = undefined
+      await before()
+    }
     const failing = method === "PATCH" ? state.failPatch : undefined
     if (failing) await fake.control({ method: "fail", args: [failing] })
     const answer = await callPolar(polar, method, path, options)
     if (failing) await fake.control({ method: "fail", args: [null] })
     const after = state.afterCheckout
-    if (method === "POST" && after) {
+    if (method === "POST" && path === "/v1/checkouts/" && after) {
       state.afterCheckout = undefined
       await after()
     }
+    if (method === "GET" && path.startsWith("/v1/checkouts/") && answer.ok && state.confirmed-- > 0)
+      return { ...answer, data: { ...(answer.data as object), status: "confirmed" } }
     return answer
   }
   const read = async (id: string) => {
@@ -125,13 +141,14 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     ...shared,
     customerFile: async (event) => {
       const id = event.request.headers.get("x-user")
-      return id === null ? null : { id, email: `${id}@example.com`, name: "Ada Lovelace" }
+      return id === null ? null : { id, email: state.email ?? `${id}@example.com`, name: "Ada Lovelace" }
     },
     sessionUser: undefined,
   })
   const shop = createShop({
     ...shared,
     baseURL,
+    externalIdOf: products.externalIdOf,
     redirect: { pricing: "/pricing", account: "/account" },
     customer: access.customer,
     origin: () => ORIGIN,

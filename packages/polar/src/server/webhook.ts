@@ -3,7 +3,7 @@ import { readBodyBytes, type HamurEvent } from "hamur/server"
 import { diagnostic, DiagnosticError } from "hamur/server/internal"
 import { POLAR_VERSION } from "../polar-fields.ts"
 import type { PolarServer } from "../types.ts"
-import { markPaid } from "./checkouts.ts"
+import { checkoutById, markPaid, markRefunded } from "./checkouts.ts"
 import { customersOf, storeState } from "./copy.ts"
 import type { Products } from "./products.ts"
 import { signingKeys, webhookProblem } from "./signature.ts"
@@ -58,7 +58,7 @@ export function createWebhook({
     say()
   }
 
-  /** The external IDs of the customer of `data`: its own, or those of the rows with Polar's ID, since Polar takes the external one away when it deletes a customer. */
+  /** The external IDs of the customer of `data`: its own, which a deleted customer still has in a webhook, or for one without it those of the rows with Polar's ID. */
   async function idsOf(data: unknown): Promise<string[]> {
     const id = isObject(data) ? data.external_id : undefined
     if (typeof id === "string" && id !== "") return [id]
@@ -73,7 +73,8 @@ export function createWebhook({
   function stated({ type, data }: Record<string, unknown>, asOf: Date): DatedState {
     const state = type === "customer.deleted" ? emptyState() : stateOf(data)
     if (!state || Number.isNaN(asOf.getTime())) throw unreadable(type)
-    return { state, polarId: polarIdOf(data), asOf }
+    const deleted = type === "customer.deleted" || (isObject(data) && data.deleted_at != null)
+    return { state, polarId: polarIdOf(data), asOf, deleted }
   }
 
   /** Whether the payload is of the version the module reads; one that is not has to be read from Polar. */
@@ -114,8 +115,17 @@ export function createWebhook({
       }
       case "order.paid":
       case "order.refunded": {
-        const { checkout_id: checkout, created_at: at }: Record<string, unknown> = isObject(data) ? data : {}
+        const order: Record<string, unknown> = isObject(data) ? data : {}
+        const { checkout_id: checkout, created_at: at, status, customer } = order
         if (typeof checkout !== "string") return "nothing to do"
+        if (type === "order.refunded" && status === "refunded") {
+          await markRefunded(database(), server, checkout)
+          return "stored"
+        }
+        const row = await checkoutById(database(), server, checkout)
+        if (!row) return "nothing to do"
+        if (isObject(customer) && customer.external_id !== row.customer)
+          return "not stored, the order is another customer's than the checkout"
         const paidAt = Date.parse(String(at))
         await markPaid(database(), server, checkout, new Date(Number.isNaN(paidAt) ? now() : paidAt))
         return "stored"

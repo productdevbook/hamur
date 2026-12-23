@@ -136,14 +136,24 @@ describe("a customer's state", () => {
     expect(await benefits()).toEqual([])
   })
 
-  // Polar takes the external ID away before it sends either of the two.
+  test("is not emptied by the last word about a deleted customer whose external ID it has now", async () => {
+    const DELETED = { deleted_at: "2027-01-10T10:00:01.123456Z" }
+    const former = { ...customerState("u1", DELETED), id: "5c0e6f7a-0000-4000-8000-00000000000f" }
+    await send(paid(2, "pro"))
+    expect(await send(stateChanged(at(3), former))).toBe(202)
+    expect(await send({ ...stateChanged(at(4), former), type: "customer.deleted" })).toBe(202)
+    expect(await benefits()).toEqual(["pro"])
+    expect(await send(stateChanged(at(5), customerState("u1", DELETED)))).toBe(202)
+    expect(await benefits()).toEqual([])
+  })
+
   const DELETED = { deleted_at: "2027-01-10T10:00:05.123456Z" }
   const deleted = (second: number, version?: string) => ({
     ...stateChanged(at(second), customerState(null, DELETED), version),
     type: "customer.deleted",
   })
 
-  test("is empty once Polar deletes the customer, whose webhooks have no external ID", async () => {
+  test("is empty once Polar deletes the customer, also by a webhook without an external ID", async () => {
     const changed = stateChanged(at(5), customerState(null, DELETED))
     for (const gone of [deleted(5), changed]) {
       await db.run`delete from polar_customers`
@@ -282,15 +292,15 @@ describe("a product", () => {
 })
 
 describe("an order", () => {
-  test("marks its checkout as paid, once and at the time it was made", async () => {
+  test("marks its checkout as paid at the time it was made, until all of it is given back", async () => {
     const key = { server: "sandbox", customer: "u1", product: "handbook" } as const
     const until = at(0)
     await claimCheckout(db, key, undefined, { to: "/account", back: "/pricing", until })
     await recordCheckout(db, key, until, { id: "checkout-1", url: "https://polar.test/c", expiresAt: at(60) })
-    const order = (type: string, second: number, checkout: string | null, version?: string) => ({
+    const order = (type: string, second: number, checkout: string | null, version?: string, status = "paid") => ({
       ...stateChanged(
         at(second),
-        { id: "order-1", created_at: at(second).toISOString(), checkout_id: checkout },
+        { id: "order-1", created_at: at(second).toISOString(), checkout_id: checkout, status },
         version,
       ),
       type,
@@ -298,9 +308,17 @@ describe("an order", () => {
     expect(await send(order("order.paid", 1, null))).toBe(202)
     expect(await send(order("order.paid", 1, "another"))).toBe(202)
     expect((await readCheckout(db, key))?.paidAt).toBeUndefined()
+    for (const id of ["u2", null]) {
+      const sold = order("order.paid", 1, "checkout-1")
+      expect(await send({ ...sold, data: { ...(sold.data as object), customer: customerState(id) } })).toBe(202)
+      expect((await readCheckout(db, key))?.paidAt, String(id)).toBeUndefined()
+    }
     expect(await send(order("order.paid", 2, "checkout-1", "2026-10"))).toBe(202)
-    expect(await send(order("order.refunded", 3, "checkout-1"))).toBe(202)
+    expect(await send(order("order.refunded", 3, "checkout-1", undefined, "partially_refunded"))).toBe(202)
     expect((await readCheckout(db, key))?.paidAt).toEqual(at(2))
+    expect(await send(order("order.refunded", 4, "checkout-1", undefined, "refunded"))).toBe(202)
+    expect(await send(order("order.paid", 2, "checkout-1"))).toBe(202)
+    expect(await readCheckout(db, key)).toMatchObject({ paidAt: undefined, url: undefined, expiresAt: new Date(0) })
     expect(asked).toEqual([])
     expect(logged.join("\n")).not.toContain("checkout-1")
   })

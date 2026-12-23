@@ -41,6 +41,7 @@ const shop = createShop({
   redirect,
   baseURL,
   call,
+  externalIdOf: products.externalIdOf,
   customer: access.customer,
   origin,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

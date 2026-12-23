@@ -14,7 +14,7 @@ import {
   type CheckoutKey,
 } from "./checkouts.ts"
 import type { Customer } from "./customer.ts"
-import { refused, unavailable } from "./request.ts"
+import { isAbout, isMissing, refused, unavailable } from "./request.ts"
 import { holds, isRunning, noteFailure, sendTo, type Shop } from "./shop.ts"
 import { isObject } from "./state.ts"
 import { HAMUR_E7213 } from "../diagnostics/HAMUR_E7213.ts"
@@ -35,7 +35,10 @@ export interface CheckoutOptions {
 
 /** Why there is no checkout. `product` is what they are subscribed to; `null` for a product the config does not list. */
 export type CheckoutFailure =
-  { reason: "subscribed" | "unpaid"; product: ProductName | null } | { reason: "owned" | "busy" }
+  | { reason: "subscribed" | "unpaid"; product: ProductName | null }
+  | { reason: "owned" | "busy" }
+  /** Polar cannot make the customer: there is no email, Polar does not take it, or another customer has it. */
+  | { reason: "email"; problem: "missing" | "refused" | "taken" }
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -48,6 +51,7 @@ const LONGEST_NAME = 256
 /** The waits before each question on the way back: at 0, 1, 2 and 4 seconds. */
 const PAUSES = [0, 1_000, 1_000, 2_000]
 const PATH = "/v1/checkouts/"
+const CUSTOMERS = "/v1/customers/"
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 
 const text = (value: unknown): value is string => typeof value === "string" && value !== ""
@@ -59,6 +63,12 @@ function pathOf(subject: string, value: unknown, otherwise: string): string {
     subject: `startCheckout: ${subject}`,
     shown: typeof value === "string" ? JSON.stringify(value) : typeof value,
   })
+}
+
+interface CheckoutState {
+  status: string
+  /** Polar's own ID of the customer. */
+  customer: unknown
 }
 
 interface Sale {
@@ -75,16 +85,25 @@ interface Sale {
 export function createCheckout(shop: Shop) {
   const { server, redirect: targets, database, call, sleep, now } = shop
 
-  async function statusOf(id: string): Promise<string> {
+  async function read(id: string): Promise<CheckoutState> {
     const path = `${PATH}${encodeURIComponent(id)}`
     const answer = await call("GET", path)
     if (!answer.ok) {
-      if (answer.status === 404) return "failed"
+      if (isMissing(answer)) return { status: "failed", customer: undefined }
       throw refused("GET", path, answer)
     }
-    const status = isObject(answer.data) ? answer.data.status : undefined
+    const { status, customer_id: customer }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
     if (typeof status !== "string") throw unavailable(`answered GET ${PATH}<id> without a status`, {})
-    return status
+    return { status, customer }
+  }
+
+  /** Whether the paid checkout `id` is the customer's own. Polar can sell to another one, who has the same email address. */
+  async function isOwn(event: HamurEvent, id: string, { customer }: CheckoutState, buyer: string): Promise<boolean> {
+    if (customer === (await shop.polarIdAt(buyer))) return true
+    event.log
+      .child({ name: "polar" })
+      .error(`the checkout ${id} was paid, and Polar gave it to another customer than the one it was made for`)
+    return false
   }
 
   /** Why `product` is not sold to the customer; `paidAt` when their last checkout for it is paid, which the copy may not know yet. */
@@ -112,7 +131,31 @@ export function createCheckout(shop: Shop) {
     return undefined
   }
 
-  async function create({ event, buyer, name, back, options }: Sale) {
+  const isKnown = async (id: string) => (await shop.polarIdAt(id)) !== undefined
+
+  /**
+   * Makes the buyer a customer of Polar under the app's ID, or says why that cannot be. Polar sells a checkout for an ID it does not
+   * know to whoever has the email address, and its answer is asked for each time: a customer in the copy may be deleted there.
+   */
+  async function introduce({ id, email, name }: Customer): Promise<CheckoutFailure | undefined> {
+    if (await isKnown(id)) return undefined
+    if (!text(email)) return { reason: "email", problem: "missing" }
+    const body = { external_id: id, email, ...(text(name) ? { name: name.slice(0, LONGEST_NAME) } : {}) }
+    const answer = await call("POST", CUSTOMERS, { body })
+    // Another call for the same buyer may have been first.
+    if (answer.ok || (answer.status === 422 && (await isKnown(id)))) return undefined
+    if (!isAbout(answer, "email")) throw refused("POST", CUSTOMERS, answer)
+    // Polar has one error for a value it cannot read and another for one that does not go with its data.
+    return { reason: "email", problem: answer.type === "PolarRequestValidationError" ? "taken" : "refused" }
+  }
+
+  async function create({
+    event,
+    buyer,
+    name,
+    back,
+    options,
+  }: Sale): Promise<{ id: string; url: string; expiresAt: Date } | CheckoutFailure> {
     const ip = getRequestIP(event)
     const body = {
       external_products: [name],
@@ -128,7 +171,10 @@ export function createCheckout(shop: Shop) {
       ...(options.metadata === undefined ? {} : { metadata: options.metadata }),
     }
     const answer = await call("POST", PATH, { body })
-    if (!answer.ok) throw refused("POST", PATH, answer)
+    if (!answer.ok) {
+      if (isAbout(answer, "customer_email")) return { reason: "email", problem: "refused" }
+      throw refused("POST", PATH, answer)
+    }
     const { id, url, expires_at: expires }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
     if (!text(id) || !text(url) || !/^https?:\/\//.test(url))
       throw unavailable(`answered POST ${PATH} without a checkout`, {})
@@ -142,6 +188,7 @@ export function createCheckout(shop: Shop) {
     const { to, back } = sale
     let waited = 0
     let cleared: string | undefined
+    let introduced = false
     for (let round = 0; round < MOST_ROUNDS; round++) {
       const row = await readCheckout(database(), key)
       if (row && row.url === undefined && row.expiresAt.getTime() > now()) {
@@ -152,22 +199,32 @@ export function createCheckout(shop: Shop) {
       }
       if (row?.url !== undefined && !row.paidAt) {
         if (waited > 0) return row.url
-        const status = await statusOf(row.checkoutId!)
-        if (status === "succeeded") {
+        const found = await read(row.checkoutId!)
+        if (found.status !== "succeeded") {
+          if (found.status !== "expired" && found.status !== "failed") return row.url
+        } else if (await isOwn(sale.event, row.checkoutId!, found, sale.buyer.id)) {
           await markPaid(database(), server, row.checkoutId!, new Date(now()))
           continue
         }
-        if (status !== "expired" && status !== "failed") return row.url
       }
       if (row?.paidAt && !sale.options.additional && cleared !== row.checkoutId) {
         const failure = await refusal(sale, row.paidAt)
         if (failure) return failure
         cleared = row.checkoutId
       }
+      if (!introduced) {
+        const failure = await introduce(sale.buyer)
+        if (failure) return failure
+        introduced = true
+      }
       const until = new Date(now() + CLAIM)
       if (!(await claimCheckout(database(), key, row, { to, back, until }))) continue
       try {
         const made = await create(sale)
+        if ("reason" in made) {
+          await releaseCheckout(database(), key, until)
+          return made
+        }
         if (await recordCheckout(database(), key, until, made)) return made.url
       } catch (error) {
         // Where this fails too, the claim lapses.
@@ -187,14 +244,15 @@ export function createCheckout(shop: Shop) {
     }
   }
 
-  /** Whether the checkout is paid. One the buyer has just confirmed is asked about again, since the payment takes a moment. */
-  async function isPaid(id: string): Promise<boolean> {
+  /** The checkout as it is now. One the buyer has just confirmed is asked about again, since the payment takes a moment. */
+  async function readSettled(id: string): Promise<CheckoutState> {
+    let found: CheckoutState = { status: "confirmed", customer: undefined }
     for (const pause of PAUSES) {
       if (pause) await sleep(pause)
-      const status = await statusOf(id)
-      if (status !== "confirmed") return status === "succeeded"
+      found = await read(id)
+      if (found.status !== "confirmed") break
     }
-    return false
+    return found
   }
 
   return {
@@ -224,7 +282,11 @@ export function createCheckout(shop: Shop) {
       const row = await checkoutById(database(), server, id)
       if (!row || row.customer !== visitor.id) return targets.account
       try {
-        if (!(await isPaid(id))) return row.back
+        const found = await readSettled(id)
+        // The payment is still on its way, and a webhook says when it has arrived.
+        if (found.status === "confirmed") return row.to
+        if (found.status !== "succeeded") return row.back
+        if (!(await isOwn(event, id, found, visitor.id))) return row.to
       } catch (error) {
         noteFailure(event, error)
         return targets.account

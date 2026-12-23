@@ -291,6 +291,23 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 201, body: bodies.session(change.data, row) }
     },
 
+    "POST /v1/customers/"({ change, body }) {
+      const kind = ["individual"]
+      known(body, POLAR_FIELDS.schemas.CustomerIndividualCreate)
+      const mail = email(body, "email", kind)
+      if (mail === null) throw wrong([...kind, "email"], "Field required", body, "missing")
+      const externalId = text(body, "external_id", kind)
+      const name = text(body, "name", kind)
+      const held = change.data.customers.filter(({ deletedAt }) => deletedAt === null)
+      if (held.some((other) => other.email.toLowerCase() === mail.toLowerCase()))
+        throw refused("email", "A customer with this email address already exists.", mail)
+      if (externalId !== null && byExternalId(change, externalId))
+        throw refused("external_id", "A customer with this external ID already exists.", externalId)
+      const customer = actions.addCustomer(change, { externalId, email: mail, name })
+      actions.sendState(change, customer)
+      return { status: 201, body: bodies.customer(customer) }
+    },
+
     "GET /v1/customers/"({ change: { data }, query }) {
       const billed = new Set(data.subscriptions.filter(isBillable).map(({ customer }) => customer))
       const rows = data.customers.filter(({ deletedAt }) => deletedAt === null).map(bodies.customer)
@@ -334,6 +351,10 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 200, body: bodies.customer(customer) }
     },
 
+    "GET /v1/customers/external/{external_id}"({ change, key }) {
+      return { status: 200, body: bodies.customer(customerWith(change, key)) }
+    },
+
     "GET /v1/customers/external/{external_id}/state"({ change, key }) {
       return { status: 200, body: bodies.state(change.data, customerWith(change, key)) }
     },
@@ -362,7 +383,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     "PATCH /v1/subscriptions/{id}"({ change, key, body }) {
       const row = change.data.subscriptions.find(({ id }) => id === key)
       if (!row) throw notFound()
-      known(body, ["external_product_id", "product_id", "cancel_at_period_end", "revoke"])
+      known(body, ["external_product_id", "product_id", "cancel_at_period_end", "revoke", "pending_update"])
       if (Object.keys(body).length !== 1) throw new Unanswered()
       const cancelled = () =>
         new Refusal(
@@ -385,6 +406,8 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
             "This subscription is not scheduled to be canceled, so it cannot be uncanceled.",
           )
         actions.resume(change, row)
+      } else if (body.pending_update === null) {
+        delete row.pending
       } else {
         const field = body.product_id === undefined ? "external_product_id" : "product_id"
         const name = text(body, field)

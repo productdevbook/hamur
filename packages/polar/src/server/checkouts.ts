@@ -9,8 +9,9 @@ export interface CheckoutKey {
 }
 
 export interface StoredCheckout {
-  /** With `url`, or neither: a row without them is claimed by a call that is making a checkout. */
+  /** Without a `url` it is that of a checkout whose payment was given back. */
   checkoutId: string | undefined
+  /** A row without one is claimed by a call that is making a checkout, or free. */
   url: string | undefined
   /** When the checkout expires, or the claim of a row without one lapses. */
   expiresAt: Date
@@ -103,9 +104,14 @@ export async function checkoutById(
   return row && { customer: row.customer_id, product: row.product, to: row.to_path, back: row.back_path }
 }
 
-/** The first time stays, whoever says it: the way back, a webhook or the next checkout. */
+/** The first time stays, whoever says it: the way back, a webhook or the next checkout. One that was given back stays unpaid. */
 export async function markPaid(db: Database, server: PolarServer, checkoutId: string, at: Date): Promise<void> {
-  await db.run`update polar_checkouts set paid_at = ${at} where server = ${server} and checkout_id = ${checkoutId} and paid_at is null`
+  await db.run`update polar_checkouts set paid_at = ${at} where server = ${server} and checkout_id = ${checkoutId} and paid_at is null and url is not null`
+}
+
+/** Frees the row of a checkout whose whole payment was given back. Its ID stays, for the way back and for a webhook that comes late. */
+export async function markRefunded(db: Database, server: PolarServer, checkoutId: string): Promise<void> {
+  await db.run`update polar_checkouts set url = null, paid_at = null, expires_at = ${FREE} where server = ${server} and checkout_id = ${checkoutId}`
 }
 
 /** The products whose checkout the customer paid after `since`. */

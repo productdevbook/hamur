@@ -4,6 +4,7 @@ import {
   checkoutById,
   claimCheckout,
   markPaid,
+  markRefunded,
   paidSince,
   readCheckout,
   recordCheckout,
@@ -76,5 +77,18 @@ onEachDatabase("hamur_polar_checkouts", (db) => {
     expect(await paidSince(db(), "sandbox", "u1", at(4))).toEqual(["handbook"])
     expect(await paidSince(db(), "sandbox", "u1", at(6))).toEqual([])
     expect(await paidSince(db(), "sandbox", "u2", at(4))).toEqual([])
+  })
+
+  test("a checkout that was given back is free, and is not paid again by who says so late", async () => {
+    await claim(at(1), undefined)
+    await record(at(1), "one")
+    await markPaid(db(), "sandbox", "one", at(5))
+    await markRefunded(db(), "production", "one")
+    expect((await read())?.paidAt).toEqual(at(5))
+    await markRefunded(db(), "sandbox", "one")
+    await markPaid(db(), "sandbox", "one", at(6))
+    expect(await read()).toMatchObject({ checkoutId: "one", url: undefined, paidAt: undefined, expiresAt: new Date(0) })
+    expect(await checkoutById(db(), "sandbox", "one")).toMatchObject({ customer: "u1", product: "handbook" })
+    expect(await claim(at(7), await read())).toBe(true)
   })
 })

@@ -60,6 +60,8 @@ export interface FakeSubscription {
   endsAt: string | null
   endedAt: string | null
   pastDueAt: string | null
+  /** The product of the next period. The fake changes a plan at once, so only a test writes one. */
+  pending?: string
   metadata: Record<string, unknown>
 }
 

@@ -3,7 +3,7 @@ import { DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import type { PolarInterval, PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
-import { refused, unavailable, type PolarCall } from "./request.ts"
+import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
 import { INTERVALS, isObject } from "./state.ts"
 import { HAMUR_E7217 } from "../diagnostics/HAMUR_E7217.ts"
 
@@ -127,7 +127,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
     const path = `/v1/products/${encodeURIComponent(polarId)}`
     const answer = await call("GET", path)
     if (!answer.ok) {
-      if (answer.status === 404) return undefined
+      if (isMissing(answer)) return undefined
       throw refused("GET", path, answer)
     }
     const row = rowOf(answer.data)

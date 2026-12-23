@@ -63,7 +63,10 @@ export class PolarRefusedError extends Error {
 
 /** Polar's answer, or a refusal that only the caller knows the meaning of, such as a customer that does not exist. */
 export type PolarAnswer = {
-  /** By Polar's clock, a time no later than it began to answer: what changed after that may not be in the answer. */
+  /**
+   * By Polar's clock, a time no later than it began to answer: what changed after that may not be in the answer. The state of a
+   * customer can lack what changed some seconds before too, since Polar answers it out of a cache.
+   */
   at: Date | undefined
 } & ({ ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown })
 
@@ -75,6 +78,15 @@ export type PolarCall = (method: PolarMethod, path: string, options?: PolarReque
 /** The error of a refusal that the caller has no answer of its own to. */
 export const refused = (method: PolarMethod, path: string, { status, type, detail }: PolarRefusal): PolarRefusedError =>
   new PolarRefusedError(`${method} ${shownPath(path)}`, status, type, detail)
+
+/** Whether what the path names does not exist; a 404 without this type is of a path Polar does not have. */
+export const isMissing = ({ status, type }: PolarRefusal): boolean => status === 404 && type === "ResourceNotFound"
+
+/** Whether a 422 is about `field` of the body. */
+export const isAbout = ({ status, detail }: PolarRefusal, field: string): boolean =>
+  status === 422 &&
+  Array.isArray(detail) &&
+  detail.some((item: unknown) => isObject(item) && Array.isArray(item.loc) && item.loc.includes(field))
 
 const HOSTS = { production: "https://api.polar.sh", sandbox: "https://sandbox-api.polar.sh" }
 const TIMEOUT = 10_000
@@ -294,7 +306,8 @@ function answerOf(response: Response, text: string, { server, request, body, wai
     const scope = scopesOf(response)
     if (scope) throw new DiagnosticError(HAMUR_E7215, { request, scope })
   }
-  if (status === 404 && !(type === "ResourceNotFound" && response.headers.get("polar-version") === POLAR_VERSION))
+  // Polar names the version it answered in all but the answers to one it does not have.
+  if (status === 404 && response.headers.get("polar-version") !== POLAR_VERSION)
     throw new DiagnosticError(HAMUR_E7216, { version: POLAR_VERSION })
   if (status === 422) {
     const product = refusedProduct(detail, body)

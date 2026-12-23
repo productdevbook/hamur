@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { readFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import { isActionFailure, type HamurEvent } from "hamur/server"
 import { diagnostic } from "hamur/server/internal"
 import { fakeApp, ORIGIN, PRODUCTS, type FakeApp } from "../../test/fake-app.ts"
@@ -63,6 +63,12 @@ async function pay(url: unknown): Promise<string> {
 const back = (url: string, user: string | undefined = "u1") => app.checkout.comeBack(app.visit(user, url))
 const returnTo = (id: string) => `${ORIGIN}/shop/_hamur/polar/return?checkout_id=${id}`
 const made = () => app.calls.filter((call) => call === CHECKOUTS).length
+/** How often the app asked for a state in `work`. */
+async function statesIn(work: () => Promise<unknown>): Promise<number> {
+  const before = app.calls.length
+  await work()
+  return app.calls.slice(before).filter((call) => call === "GET state").length
+}
 const activating = async (user = "u1"): Promise<string[]> => (await app.access.getBilling(app.visit(user))).activating
 const checkouts = async (): Promise<FakeCheckout[]> => JSON.parse(await readFile(app.file, "utf8")).checkouts
 
@@ -191,6 +197,61 @@ describe("someone who owns it", () => {
   })
 })
 
+describe("the customer at Polar", () => {
+  const CUSTOMERS = "POST /v1/customers/"
+  const customers = async (): Promise<Array<{ externalId: string | null; email: string; name: string | null }>> =>
+    JSON.parse(await readFile(app.file, "utf8")).customers
+
+  test("is made before the first checkout, which is then theirs, and once", async () => {
+    await start("handbook")
+    await start("tip")
+    expect(await customers()).toMatchObject([{ externalId: "u1", email: "u1@example.com", name: "Ada Lovelace" }])
+    expect((await checkouts()).map(({ customer }) => customer)).toEqual([expect.any(String), expect.any(String)])
+    expect(app.calls.filter((call) => call === CUSTOMERS)).toHaveLength(1)
+  })
+
+  test("is never someone else who has the email address", async () => {
+    await app.act("pay", "other@example.com", "handbook")
+    app.state.email = "Other@example.com"
+    const taken = { status: 409, reason: "email", problem: "taken" }
+    expect(await start("pro-monthly")).toEqual(taken)
+    expect(made()).toBe(0)
+    app.state.email = undefined
+    expect(await start("pro-monthly")).toStartWith(ORIGIN)
+  })
+
+  test("is needed: without an email, and with one that Polar refuses, nothing is sold", async () => {
+    app.state.email = ""
+    expect(await start("handbook")).toEqual({ status: 409, reason: "email", problem: "missing" })
+    app.state.email = "u1@localhost"
+    expect(await start("handbook")).toEqual({ status: 409, reason: "email", problem: "refused" })
+    expect(made()).toBe(0)
+  })
+
+  test("that another call has just made is taken as it is", async () => {
+    app.state.beforeCustomer = () => app.act("pay", "u1", "tip")
+    expect(await start("handbook")).toStartWith(ORIGIN)
+    expect(await customers()).toHaveLength(1)
+  })
+
+  test("that was deleted there is made again, whatever the copy says", async () => {
+    await app.act("pay", "u1", "tip")
+    await app.act("holdWebhooks")
+    await app.call("DELETE", "/v1/customers/external/u1", { query: { anonymize: true } })
+    expect(await start("handbook")).toStartWith(ORIGIN)
+    expect((await customers()).map(({ externalId }) => externalId)).toEqual([null, "u1"])
+  })
+
+  test("whose new address Polar refuses at the checkout can try again at once", async () => {
+    await app.act("pay", "u1", "tip")
+    app.state.email = "u1@localhost"
+    expect(await start("handbook")).toEqual({ status: 409, reason: "email", problem: "refused" })
+    app.state.email = undefined
+    expect(await start("handbook")).toStartWith(ORIGIN)
+    expect(app.state.slept).toEqual([])
+  })
+})
+
 describe("one checkout for a customer and a product", () => {
   test.each([{}, { additional: true }])("two calls at once make one, with %p", async (options) => {
     const calls = [start("pro-monthly", options), start("pro-monthly", options)]
@@ -240,9 +301,11 @@ describe("one checkout for a customer and a product", () => {
 
   test("is sold again once it was paid and taken back", async () => {
     const first = await start("handbook")
-    await back(await pay(first))
+    const location = await pay(first)
+    await back(location)
     await app.act("refund", "u1", "handbook", { revoke: true })
-    app.state.now += HOUR
+    expect(await back(location)).toBe("/account")
+    expect(await activating()).toEqual([])
     const second = await start("handbook")
     expect(second).toStartWith(ORIGIN)
     expect(second).not.toBe(first)
@@ -305,18 +368,30 @@ describe("the way back", () => {
 
   test("goes back to the prices for a checkout that is not paid, and changes nothing", async () => {
     const url = await start("handbook")
-    expect(await back(returnTo(keyOf(url)))).toBe("/pricing")
-    expect(app.calls.filter((call) => call === "GET state")).toEqual([])
-    expect([await app.benefits(), await activating()]).toEqual([undefined, []])
+    const before = await app.copy()
+    expect(await statesIn(async () => expect(await back(returnTo(keyOf(url)))).toBe("/pricing"))).toBe(0)
+    expect(await app.copy()).toEqual(before)
+    expect(await activating()).toEqual([])
   })
 
   test("reads the state at 0, 1, 2 and 4 seconds until the benefits are there", async () => {
     await app.act("holdWebhooks")
     const location = await pay(await start("handbook"))
     app.state.ungranted = 3
-    expect(await back(location)).toBe("/account")
+    expect(await statesIn(async () => expect(await back(location)).toBe("/account"))).toBe(4)
     expect(app.state.slept).toEqual([1000, 1000, 2000])
-    expect(app.calls.filter((call) => call === "GET state")).toHaveLength(4)
+    expect(await app.benefits()).toEqual(["handbook"])
+  })
+
+  test("goes on while the payment is under way, and calls it neither paid nor unpaid", async () => {
+    await app.act("holdWebhooks")
+    const location = await pay(await start("handbook"))
+    app.state.confirmed = 4
+    expect(await statesIn(async () => expect(await back(location)).toBe("/account"))).toBe(0)
+    expect(app.state.slept).toEqual([1000, 1000, 2000])
+    expect(await activating()).toEqual([])
+    app.state.confirmed = 1
+    expect(await back(location)).toBe("/account")
     expect(await app.benefits()).toEqual(["handbook"])
   })
 
@@ -334,6 +409,21 @@ describe("the way back", () => {
     app.state.now += 5000
     await app.access.refreshBilling(app.visit("u1"))
     expect(await activating()).toEqual([])
+  })
+
+  test("does not take a checkout that Polar gave to another customer for one that is paid, and logs it", async () => {
+    await app.act("holdWebhooks")
+    await app.act("pay", "u2", "tip")
+    const url = await start("handbook")
+    const location = await pay(url)
+    const data = JSON.parse(await readFile(app.file, "utf8"))
+    data.checkouts[0].customer = data.customers.find(({ externalId }: { externalId: string }) => externalId === "u2").id
+    await writeFile(app.file, JSON.stringify(data))
+    const states = await statesIn(async () => expect(await back(location)).toBe("/account"))
+    expect([states, await activating()]).toEqual([0, []])
+    expect(logged.join("\n")).toContain(`the checkout ${keyOf(url)} was paid, and Polar gave it to another customer`)
+    expect(logged.join("\n")).not.toContain("/fake/")
+    logged = []
   })
 
   test("goes on when Polar is down, and the webhook says it is paid", async () => {
