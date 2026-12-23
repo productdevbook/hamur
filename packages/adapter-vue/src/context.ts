@@ -155,6 +155,16 @@ const Entry = defineComponent({
     const outlet = shallowRef(slots.default)
     onBeforeUpdate(() => void (outlet.value = slots.default))
     provide(OutletKey, outlet)
+    // Vue patches the mounted type in place. A later refresh imports a different object for
+    // the same SFC, which would remount it and lose state on the first data update.
+    if (import.meta.hot) {
+      let mounted = props.component
+      return () => {
+        const next = props.component
+        if (!next?.__hmrId || next.__hmrId !== mounted?.__hmrId) mounted = next
+        return h(mounted as never, props.entryProps, slots as never)
+      }
+    }
     return () => h(props.component as never, props.entryProps, slots as never)
   },
 })

@@ -26,7 +26,7 @@ const stampOf = (info: BigIntStats) => `${info.ino}:${info.mtimeNs}:${info.size}
  * stays unread until any watched file changes again, so the last save of a burst never reaches the page. `wake` writes a
  * module the bundle holds: that change makes Bun read the batch it kept.
  */
-export function createClientLoads(wake: () => Promise<string>): ClientLoads {
+export function createClientLoads(wake: () => Promise<string>, isPage?: (path: string) => boolean): ClientLoads {
   const loaded = new Map<string, string>()
   const pending = new Map<string, number>()
   let lastLoad = -Infinity
@@ -97,6 +97,11 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
             const file = realPath(path)
             loaded.set(file, stampOf(info))
             if (tick?.file === file) tick.notify()
+          } else if (loaded.has(path) && isPage?.(path)) {
+            // Bun reloads the deleted page before the generated routes stop importing it. Leave the
+            // open page to the route reload. A real import in a new document must still fail.
+            const message = JSON.stringify("Cannot find page " + path)
+            return { loader: "js", contents: `import.meta.__hamurRemovedPage = true; throw new Error(${message});` }
           }
           return undefined
         })
