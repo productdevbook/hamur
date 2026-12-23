@@ -1,7 +1,7 @@
 import { SITE_URL as MIGRATE_URL } from "@hamur/migrate-site/data/frameworks"
 import { MARK, SOCIAL } from "./brand.ts"
 import { escapeHtml } from "./html.ts"
-import { docsConfig, link, sectionLinks } from "./nav.ts"
+import { docsConfig, link } from "./nav.ts"
 
 export const GITHUB_URL = "https://github.com/productdevbook/hamur"
 export const DISCORD_URL = SOCIAL.discord.url
@@ -40,10 +40,10 @@ const ICONS = {
 }
 
 /** The bar over every page: the two products, the sections of the docs, search, links and the theme. */
-export const header = (path: string): string => `<header class="mast"><div class="top wrap">
+export const header = (sections: string): string => `<header class="mast"><div class="top wrap">
   ${link("/", `${MARK}hamur`, { class: "logo", "aria-label": "Hamur server, home" })}
   <nav class="switch" aria-label="Product"><a href="${UI_URL}">Components</a>${link("/", "Server", { "aria-current": "true" })}</nav>
-  <nav class="links" aria-label="Docs">${sectionLinks(path)}<a href="${MIGRATE_URL}">Migrate</a></nav>
+  <nav class="links" aria-label="Docs">${sections}<a href="${MIGRATE_URL}">Migrate</a></nav>
   <span class="grow"></span>
   <button type="button" class="find" data-search-open aria-haspopup="dialog" aria-label="Search the docs" aria-keyshortcuts="Meta+K Control+K">${ICONS.search}<span>Search the docs</span><kbd>⌘K</kbd></button>
   <a class="ico" href="${DISCORD_URL}" aria-label="Discord" rel="noreferrer">${ICONS.discord}</a>
@@ -56,8 +56,8 @@ const CLOSE = `<button type="button" data-close>Close</button>`
 
 /** The menu of a narrow screen, and the two sheets that `menus.ts` fills with the page's own menu and contents. */
 export const menus = (
-  path: string,
-): string => `<dialog class="sheetmenu" data-sheet="menu" aria-label="Menu">${CLOSE}${link("/getting-started", "Get started")}${sectionLinks(path)}<a href="${MIGRATE_URL}">Move an app</a>${link("/changelog", "Changelog")}${link("/roadmap", "Roadmap")}<a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a><a href="${UI_URL}">Components, on hamur.dev</a></dialog>
+  sections: string,
+): string => `<dialog class="sheetmenu" data-sheet="menu" aria-label="Menu">${CLOSE}${link("/getting-started", "Get started")}${sections}<a href="${MIGRATE_URL}">Move an app</a>${link("/changelog", "Changelog")}${link("/roadmap", "Roadmap")}<a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a><a href="${UI_URL}">Components, on hamur.dev</a></dialog>
 <dialog class="sheetmenu left" data-sheet="side" aria-label="Docs menu">${CLOSE}<div></div></dialog>
 <dialog class="sheetmenu" data-sheet="toc" aria-label="On this page">${CLOSE}<div></div></dialog>`
 
