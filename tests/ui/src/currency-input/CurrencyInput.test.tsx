@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { scratchElements } from '../neutral/formattedInput'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
@@ -45,6 +46,7 @@ import {
   digitsBefore,
   dispatchBeforeInput,
   edit,
+  editPastUndoLimit,
   entries,
   focus,
   form,
@@ -183,33 +185,14 @@ async function backspaceAfterGroup(suffix: string) {
 
 describe.skipIf(!ported)('<CurrencyInput />', () => {
   const { render, renderToString } = createRenderer()
-  const cleanups: Array<() => void> = []
+  const { outsideForm, plainInput, cleanup } = scratchElements()
 
   afterEach(() => {
     platformState.android = false
     platformState.apple = false
     platformState.ios = false
-    while (cleanups.length > 0) {
-      cleanups.pop()!()
-    }
+    cleanup()
   })
-
-  const outsideForm = (id: string) => {
-    const element = document.createElement('form')
-    element.id = id
-    document.body.appendChild(element)
-    cleanups.push(() => element.remove())
-    return element
-  }
-
-  const plainInput = () => {
-    const element = document.createElement('input')
-    element.type = 'text'
-    element.setAttribute('aria-label', 'Scratch')
-    document.body.appendChild(element)
-    cleanups.push(() => element.remove())
-    return element
-  }
 
   describe('markup', () => {
     it('renders the Input as a text input with no role, aria-roledescription, aria-valuenow, name, required, min, max, step or placeholder', async () => {
@@ -1231,14 +1214,7 @@ describe.skipIf(!ported)('<CurrencyInput />', () => {
     it('keeps 100 entries over 101 edits, and prevents an undo with nothing left to undo without a change', async () => {
       const onValueChange = vi.fn()
       await render(<Amount rootProps={{ onValueChange }} />)
-      await focus(input())
-      for (let index = 0; index < 101; index += 1) {
-        if (index % 2 === 0) {
-          await typeKeys(input(), '5')
-        } else {
-          await pressDelete(input(), 'Backspace')
-        }
-      }
+      await editPastUndoLimit()
       expect(onValueChange).toHaveBeenCalledTimes(101)
       expect(hidden().value).toBe('5')
 

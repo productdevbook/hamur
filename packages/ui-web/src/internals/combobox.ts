@@ -3,13 +3,8 @@
  * `autocompleteKind`. The root is form-associated and is its Field's control through its link; the
  * hidden input is a detached one, and a multiple value's entries go to the form besides it.
  */
-import {
-  createCollatorItemFilter,
-  createItemCollection,
-  createSingleSelectionCollatorFilter,
-  hasComboboxValue,
-} from '@hamur/ui-core'
-import { getFilter } from '@hamur/ui-dom'
+import { createItemCollection, hasComboboxValue } from '@hamur/ui-core'
+import { liveComboboxFilter } from '@hamur/ui-dom/combobox-filter'
 import type { Filter, GetFilterParameters } from '@hamur/ui-dom'
 import { error } from '@hamur/ui-utils/error'
 import { ComboboxFieldLink } from '@hamur/ui-dom/combobox-primitive'
@@ -166,20 +161,7 @@ export function useComboboxFilter(
   options: UseComboboxFilterOptions | (() => UseComboboxFilterOptions) = {},
 ): Filter {
   const read = () => (typeof options === 'function' ? options() : options) ?? {}
-  const collator = () => {
-    const { multiple: _multiple, value: _value, ...collatorOptions } = read()
-    return getFilter(collatorOptions)
-  }
-  return {
-    contains(item: any, query: string, itemToString?: (item: any) => string) {
-      const { multiple = false, value } = read()
-      const coreFilter = collator()
-      if (multiple) return createCollatorItemFilter(coreFilter, itemToString)(item, query)
-      return createSingleSelectionCollatorFilter(coreFilter, itemToString, value)(item, query)
-    },
-    startsWith: (...args: Parameters<Filter['startsWith']>) => collator().startsWith(...args),
-    endsWith: (...args: Parameters<Filter['endsWith']>) => collator().endsWith(...args),
-  } as Filter
+  return liveComboboxFilter(read)
 }
 
 /** A collection for the root's `items` property: values and labels derived by `getValue` and `getLabel`. */

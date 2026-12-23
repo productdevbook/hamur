@@ -1,4 +1,4 @@
-import { createCollatorItemFilter, createSingleSelectionCollatorFilter } from '@hamur/ui-core'
+import { comboboxItemFilter } from '@hamur/ui-core/combobox-filter'
 import { getFilter } from '@hamur/ui-dom'
 import type { Filter, GetFilterParameters } from '@hamur/ui-dom'
 
@@ -16,15 +16,7 @@ export interface ComboboxFilterOptions extends GetFilterParameters {
 export function getComboboxFilter(options: ComboboxFilterOptions = {}): Filter {
   const { multiple = false, value, ...collatorOptions } = options
   const coreFilter = getFilter(collatorOptions)
-  const contains: Filter['contains'] = (
-    item: any,
-    query: string,
-    itemToString?: (item: any) => string,
-  ) => {
-    if (multiple) {
-      return createCollatorItemFilter(coreFilter, itemToString)(item, query)
-    }
-    return createSingleSelectionCollatorFilter(coreFilter, itemToString, value)(item, query)
-  }
+  const contains: Filter['contains'] = (item, query, itemToString) =>
+    comboboxItemFilter(coreFilter, multiple, value, itemToString)(item, query)
   return { ...coreFilter, contains }
 }
