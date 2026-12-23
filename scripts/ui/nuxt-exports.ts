@@ -16,7 +16,7 @@
  * `--check` exits 1 when a file differs from what the entry points give; the package's build runs it.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { format } from 'oxfmt'
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -51,8 +51,9 @@ const pattern = JSON.parse(readFileSync(resolve(VUE, 'package.json'), 'utf8')).e
 if (typeof pattern !== 'string' || !pattern.includes('*'))
   throw new Error(`@hamur/ui-vue: exports['./*'] is ${JSON.stringify(pattern)}, not a pattern`)
 const [head, tail] = pattern.split('*')
+const entryFile = (name: string) => resolve(VUE, `${head}${name}${tail}`)
 const entries = readdirSync(resolve(VUE, head))
-  .filter((name) => existsSync(resolve(VUE, `${head}${name}${tail}`)))
+  .filter((name) => existsSync(entryFile(name)))
   .sort()
 
 interface Found {
@@ -72,7 +73,7 @@ const add = (into: Map<string, Found[]>, name: string, found: Found) => {
 }
 
 for (const entry of entries) {
-  const mod = (await import(resolve(VUE, `${head}${entry}${tail}`))) as Record<string, unknown>
+  const mod = (await import(entryFile(entry))) as Record<string, unknown>
   for (const [name, value] of Object.entries(mod)) {
     if (/^[A-Z]/.test(name) && isComponent(value))
       add(components, name, { entry, value, from: name })
@@ -132,10 +133,23 @@ if (problems.length > 0) {
   process.exit(1)
 }
 
+// Do not introduce a new module evaluation. An entry can enable global actions even when
+// the component uses the very same part through a side-effect-free internal module.
+const ts = new Bun.Transpiler({ loader: 'ts', trimUnusedImports: true })
+function runtimeImports(file: string) {
+  const { imports } = ts.scan(readFileSync(file, 'utf8'))
+  return new Set(
+    imports
+      .filter(({ kind, path }) => kind === 'import-statement' && path.startsWith('.'))
+      .map(({ path }) => Bun.resolveSync(path, dirname(file))),
+  )
+}
+
 const files = new Map<string, string>()
 const sorted = [...byEntry].sort(([a], [b]) => (a < b ? -1 : 1))
 for (const [entry, found] of sorted) {
   const source = `@hamur/ui-vue/${entry}`
+  const loaded = runtimeImports(entryFile(entry))
   const direct = [...found.composables]
   const groups = new Map([[entry, direct]])
   const imports = new Set<string>()
@@ -143,7 +157,7 @@ for (const [entry, found] of sorted) {
   for (const [name, { from, value }] of found.components) {
     const target = flat.get(value)
     if (typeof from === 'string') direct.push(from)
-    else if (target) {
+    else if (target && loaded.has(entryFile(target.entry))) {
       const names = groups.get(target.entry) ?? []
       names.push(`${target.name} as ${name}`)
       groups.set(target.entry, names)

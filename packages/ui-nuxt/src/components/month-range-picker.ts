@@ -2,19 +2,17 @@
 import { MonthRangePicker } from '@hamur/ui-vue/month-range-picker'
 
 export { MonthRangePickerRoot } from '@hamur/ui-vue/month-range-picker'
-export {
-  DatePickerCalendar as MonthRangePickerCalendar,
-  DatePickerPopup as MonthRangePickerPopup,
-  DatePickerPositioner as MonthRangePickerPositioner,
-  DatePickerPreset as MonthRangePickerPreset,
-  DatePickerTrigger as MonthRangePickerTrigger,
-} from '@hamur/ui-vue/date-picker'
-export {
-  DateRangePickerClear as MonthRangePickerClear,
-  DateRangePickerControl as MonthRangePickerControl,
-  DateRangePickerInput as MonthRangePickerInput,
-  DateRangePickerSeparator as MonthRangePickerSeparator,
-} from '@hamur/ui-vue/date-range-picker'
 export { DateFieldSegment as MonthRangePickerSegment } from '@hamur/ui-vue/date-field'
+export const MonthRangePickerCalendar: typeof MonthRangePicker.Calendar = MonthRangePicker.Calendar
+export const MonthRangePickerClear: typeof MonthRangePicker.Clear = MonthRangePicker.Clear
 export const MonthRangePickerClose: typeof MonthRangePicker.Close = MonthRangePicker.Close
+export const MonthRangePickerControl: typeof MonthRangePicker.Control = MonthRangePicker.Control
+export const MonthRangePickerInput: typeof MonthRangePicker.Input = MonthRangePicker.Input
+export const MonthRangePickerPopup: typeof MonthRangePicker.Popup = MonthRangePicker.Popup
 export const MonthRangePickerPortal: typeof MonthRangePicker.Portal = MonthRangePicker.Portal
+export const MonthRangePickerPositioner: typeof MonthRangePicker.Positioner =
+  MonthRangePicker.Positioner
+export const MonthRangePickerPreset: typeof MonthRangePicker.Preset = MonthRangePicker.Preset
+export const MonthRangePickerSeparator: typeof MonthRangePicker.Separator =
+  MonthRangePicker.Separator
+export const MonthRangePickerTrigger: typeof MonthRangePicker.Trigger = MonthRangePicker.Trigger

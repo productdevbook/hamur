@@ -2,19 +2,16 @@
 import { YearRangePicker } from '@hamur/ui-vue/year-range-picker'
 
 export { YearRangePickerRoot } from '@hamur/ui-vue/year-range-picker'
-export {
-  DatePickerCalendar as YearRangePickerCalendar,
-  DatePickerPopup as YearRangePickerPopup,
-  DatePickerPositioner as YearRangePickerPositioner,
-  DatePickerPreset as YearRangePickerPreset,
-  DatePickerTrigger as YearRangePickerTrigger,
-} from '@hamur/ui-vue/date-picker'
-export {
-  DateRangePickerClear as YearRangePickerClear,
-  DateRangePickerControl as YearRangePickerControl,
-  DateRangePickerInput as YearRangePickerInput,
-  DateRangePickerSeparator as YearRangePickerSeparator,
-} from '@hamur/ui-vue/date-range-picker'
 export { DateFieldSegment as YearRangePickerSegment } from '@hamur/ui-vue/date-field'
+export const YearRangePickerCalendar: typeof YearRangePicker.Calendar = YearRangePicker.Calendar
+export const YearRangePickerClear: typeof YearRangePicker.Clear = YearRangePicker.Clear
 export const YearRangePickerClose: typeof YearRangePicker.Close = YearRangePicker.Close
+export const YearRangePickerControl: typeof YearRangePicker.Control = YearRangePicker.Control
+export const YearRangePickerInput: typeof YearRangePicker.Input = YearRangePicker.Input
+export const YearRangePickerPopup: typeof YearRangePicker.Popup = YearRangePicker.Popup
 export const YearRangePickerPortal: typeof YearRangePicker.Portal = YearRangePicker.Portal
+export const YearRangePickerPositioner: typeof YearRangePicker.Positioner =
+  YearRangePicker.Positioner
+export const YearRangePickerPreset: typeof YearRangePicker.Preset = YearRangePicker.Preset
+export const YearRangePickerSeparator: typeof YearRangePicker.Separator = YearRangePicker.Separator
+export const YearRangePickerTrigger: typeof YearRangePicker.Trigger = YearRangePicker.Trigger

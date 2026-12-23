@@ -3,17 +3,15 @@ import { MonthPicker } from '@hamur/ui-vue/month-picker'
 
 export { MonthPickerRoot } from '@hamur/ui-vue/month-picker'
 export {
-  DatePickerCalendar as MonthPickerCalendar,
-  DatePickerControl as MonthPickerControl,
-  DatePickerPopup as MonthPickerPopup,
-  DatePickerPositioner as MonthPickerPositioner,
-  DatePickerPreset as MonthPickerPreset,
-  DatePickerTrigger as MonthPickerTrigger,
-} from '@hamur/ui-vue/date-picker'
-export {
   DateFieldClear as MonthPickerClear,
   DateFieldInput as MonthPickerInput,
   DateFieldSegment as MonthPickerSegment,
 } from '@hamur/ui-vue/date-field'
+export const MonthPickerCalendar: typeof MonthPicker.Calendar = MonthPicker.Calendar
 export const MonthPickerClose: typeof MonthPicker.Close = MonthPicker.Close
+export const MonthPickerControl: typeof MonthPicker.Control = MonthPicker.Control
+export const MonthPickerPopup: typeof MonthPicker.Popup = MonthPicker.Popup
 export const MonthPickerPortal: typeof MonthPicker.Portal = MonthPicker.Portal
+export const MonthPickerPositioner: typeof MonthPicker.Positioner = MonthPicker.Positioner
+export const MonthPickerPreset: typeof MonthPicker.Preset = MonthPicker.Preset
+export const MonthPickerTrigger: typeof MonthPicker.Trigger = MonthPicker.Trigger

@@ -8,13 +8,12 @@ export {
   DateRangePickerRoot,
   DateRangePickerSeparator,
 } from '@hamur/ui-vue/date-range-picker'
-export {
-  DatePickerCalendar as DateRangePickerCalendar,
-  DatePickerPopup as DateRangePickerPopup,
-  DatePickerPositioner as DateRangePickerPositioner,
-  DatePickerPreset as DateRangePickerPreset,
-  DatePickerTrigger as DateRangePickerTrigger,
-} from '@hamur/ui-vue/date-picker'
 export { DateFieldSegment as DateRangePickerSegment } from '@hamur/ui-vue/date-field'
+export const DateRangePickerCalendar: typeof DateRangePicker.Calendar = DateRangePicker.Calendar
 export const DateRangePickerClose: typeof DateRangePicker.Close = DateRangePicker.Close
+export const DateRangePickerPopup: typeof DateRangePicker.Popup = DateRangePicker.Popup
 export const DateRangePickerPortal: typeof DateRangePicker.Portal = DateRangePicker.Portal
+export const DateRangePickerPositioner: typeof DateRangePicker.Positioner =
+  DateRangePicker.Positioner
+export const DateRangePickerPreset: typeof DateRangePicker.Preset = DateRangePicker.Preset
+export const DateRangePickerTrigger: typeof DateRangePicker.Trigger = DateRangePicker.Trigger

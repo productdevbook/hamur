@@ -3,17 +3,15 @@ import { YearPicker } from '@hamur/ui-vue/year-picker'
 
 export { YearPickerRoot } from '@hamur/ui-vue/year-picker'
 export {
-  DatePickerCalendar as YearPickerCalendar,
-  DatePickerControl as YearPickerControl,
-  DatePickerPopup as YearPickerPopup,
-  DatePickerPositioner as YearPickerPositioner,
-  DatePickerPreset as YearPickerPreset,
-  DatePickerTrigger as YearPickerTrigger,
-} from '@hamur/ui-vue/date-picker'
-export {
   DateFieldClear as YearPickerClear,
   DateFieldInput as YearPickerInput,
   DateFieldSegment as YearPickerSegment,
 } from '@hamur/ui-vue/date-field'
+export const YearPickerCalendar: typeof YearPicker.Calendar = YearPicker.Calendar
 export const YearPickerClose: typeof YearPicker.Close = YearPicker.Close
+export const YearPickerControl: typeof YearPicker.Control = YearPicker.Control
+export const YearPickerPopup: typeof YearPicker.Popup = YearPicker.Popup
 export const YearPickerPortal: typeof YearPicker.Portal = YearPicker.Portal
+export const YearPickerPositioner: typeof YearPicker.Positioner = YearPicker.Positioner
+export const YearPickerPreset: typeof YearPicker.Preset = YearPicker.Preset
+export const YearPickerTrigger: typeof YearPicker.Trigger = YearPicker.Trigger
