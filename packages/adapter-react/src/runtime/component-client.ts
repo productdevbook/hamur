@@ -4,7 +4,7 @@ import {
   serverComponentAttributes,
   serverComponentProps,
   takeServerHTML,
-  wholeApp,
+  headOf,
 } from "hamur/adapter"
 import type { ServerComponentView } from "hamur/adapter"
 import type { HeadEntry } from "hamur/app"
@@ -13,7 +13,7 @@ import { AppContextContext } from "../contexts.ts"
 /** The client side of a server-only component: the server HTML, never hydrated; a new props text fetches it anew. */
 export function serverComponent(name: string): (props: Record<string, unknown>) => ReactNode {
   function ServerComponent(props: Record<string, unknown>): ReactNode {
-    const app = wholeApp(useContext(AppContextContext))!
+    const app = useContext(AppContextContext)!
     const uid = useId()
     const text = serverComponentProps(name, props, props.children !== undefined)
     const [shown, setShown] = useState<{ text?: string; view: ServerComponentView; error?: unknown }>(() => {
@@ -29,7 +29,7 @@ export function serverComponent(name: string): (props: Record<string, unknown>) 
         .then((view) => {
           if (controller.signal.aborted) return
           head.current?.dispose()
-          head.current = view.head ? app.head.push(view.head) : undefined
+          head.current = view.head ? headOf(app).push(view.head) : undefined
           setShown({ text, view })
         })
         .catch((error: unknown) => {
