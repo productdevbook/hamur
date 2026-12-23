@@ -1032,14 +1032,17 @@ element focus came from, or the next one Tab reaches after the Root (`getTabbabl
 
 `stored-value` keeps a value in `localStorage` or a cookie and in step with the other tabs, for Color Mode
 and Announcement Banner. The dismissed ids are read in the client stage, without a change event, and
-written only by a dismissal or a reset here; what another tab sent is not written again. While `dismissed`
-is controlled nothing is read, written or listened to.
+written only by a dismissal or a reset here, which starts from what storage holds then, not from what this
+tab last heard; what another tab sent is not written again. A changed `storageKey` or `storage` reads the
+other place, with the reason `storage`, and keeps and listens there. While `dismissed` is controlled nothing
+is read, written or listened to.
 
 `getAnnouncementBannerPrehydrationScript(options)`, also exported from `server-dom`, is the text of the
 classic `<script>` that the Root renders as its last child, with the CSP nonce: it writes `hidden` on the
 Items and the Region from `localStorage` before the first paint. The strip and its script must reach the
 browser in one chunk of the response, and an Item streamed in after the script keeps its server state until
-hydration. The tests are `test/primitive/announcement-banner.test.ts`,
+hydration. Storage can change between the script and hydration, and a renderer may take the attributes it
+finds as they are, so the Root writes `hidden` itself once its Items are bound. The tests are `test/primitive/announcement-banner.test.ts`,
 `test/announcement-banner-prehydration.test.ts`, `test/stored-value.test.ts` and, in Chromium
 (`VITEST_ENV=chromium`), `test/announcement-banner-browser.test.ts`.
 
@@ -1077,7 +1080,8 @@ of Tabs and Segment Group. `test/primitive/section-nav.test.ts` covers the roles
 ## Log
 
 `log` exports `logPrimitive` (Root, Viewport, Content, Item, JumpToEnd, Status), `logTags`, `logDocs`,
-`logTree`, `logJumpLabel` (JumpToEnd's text when the app gives none) and `getLogItemText`. A renderer
+`logTree`, `logJumpLabel` (JumpToEnd's text when the app gives none) and `getLogItemText` (`readText` of `read-text`,
+which Announcement Banner says its messages with). A renderer
 passes each Item a `key` and renders `getLogPrehydrationScript()` (`log-prehydration`) right after the
 Viewport in server HTML with `renderBeforeHydration`; it does nothing unless the log is following. The Viewport is the `log` and the scroller,
 `aria-live="off"` unless `announce="native"`. Items are compared a microtask after they bind or

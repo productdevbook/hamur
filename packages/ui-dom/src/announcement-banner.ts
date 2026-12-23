@@ -18,7 +18,6 @@ import type {
   AnnouncementBannerItem,
   AnnouncementBannerLabels,
   AnnouncementBannerSnapshot,
-  AnnouncementBannerStorage,
 } from '@hamur/ui-core'
 import {
   defineOptions,
@@ -45,8 +44,9 @@ import { createAnimationsFinished } from './popups/animations'
 import { resolveFocusOption } from './popups/focusScope'
 import { getTabbableAfter, isFocusable } from './popups/tabbable'
 import { Frame, Timeout, flushStyles } from './popups/timeout'
+import { readText } from './read-text'
 import { createStoredValue } from './stored-value'
-import type { StoredValue } from './stored-value'
+import type { StoredValue, StoredValueOptions } from './stored-value'
 
 /** What `actionsRef` holds while the Root is mounted. */
 export interface AnnouncementBannerActions {
@@ -99,11 +99,8 @@ export type AnnouncementBannerOptions = ResolvedOptions<typeof announcementBanne
 
 export interface AnnouncementBannerView {
   readonly dismissed: readonly string[]
-  /** Where the client reads and keeps them: the options the Root was made with. */
-  readonly persist: {
-    readonly storageKey: string | null
-    readonly storage: AnnouncementBannerStorage
-  }
+  /** Where the client reads them first: the options the Root was made with. */
+  readonly persist: StoredValueOptions
   /** The values that have an Item in the page, `null` before the first settling. */
   readonly rendered: ReadonlySet<string> | null
   /** The message that holds focus. */
@@ -122,6 +119,9 @@ const currentOf = (state: AnnouncementBannerView, options: AnnouncementBannerOpt
     rendered: state.rendered,
     held: state.held,
   })
+
+const isRegionHidden = (state: AnnouncementBannerView, options: AnnouncementBannerOptions) =>
+  !!options.items && currentOf(state, options) === null && !state.shown?.length
 
 const itemOf = (
   value: string,
@@ -143,6 +143,7 @@ export interface AnnouncementBannerApi {
   /** After a commit of the renderer. */
   commit(): void
   attachRoot(element: Element): () => void
+  attachRegion(element: HTMLElement): () => void
   attachStatus(element: HTMLElement): () => void
   /** An Item's element under its value; returns its removal. */
   registerItem(value: string, element: HTMLElement): () => void
@@ -156,18 +157,22 @@ export interface AnnouncementBannerApi {
   ): void
 }
 
-const storedOf = (win: Window, { persist }: AnnouncementBannerView) =>
+/** While `dismissed` is controlled nothing is kept. */
+const persistOf = (options: AnnouncementBannerOptions): StoredValueOptions => ({
+  storageKey: options.dismissed === undefined ? options.storageKey : null,
+  storage: options.storage,
+})
+
+const storedOf = (win: Window, persist: StoredValueOptions) =>
   createStoredValue<readonly string[]>(win, persist, parseAnnouncementBannerStorage)
 
-/** The text of a message as it is read, without the elements of `skipped`. */
-function getText(node: Node, skipped: ReadonlySet<Element>): string {
-  if (node.nodeType === 3) return node.nodeValue ?? ''
-  const element = node as Element
-  if (node.nodeType !== 1 || skipped.has(element)) return ''
-  if (element.getAttribute('aria-hidden') === 'true') return ''
-  const text = Array.from(node.childNodes, (child) => getText(child, skipped)).join('')
-  const { display } = ownerWindow(element).getComputedStyle(element)
-  return /^(?:inline|contents)/.test(display) ? text : ` ${text} `
+/** The text of a message, which may still be hidden itself while it enters. */
+function getText(item: HTMLElement, closes: ReadonlySet<Element>) {
+  const isVisible = ownerWindow(item).getComputedStyle(item).visibility === 'visible'
+  return readText(
+    item.childNodes,
+    (element, { visibility }) => closes.has(element) || (isVisible && visibility !== 'visible'),
+  )
 }
 
 function createAnnouncementBannerApi(context: {
@@ -193,8 +198,12 @@ function createAnnouncementBannerApi(context: {
   const left = new Timeout()
   const checks = new Timeout()
   let root: Element | null = null
+  let region: HTMLElement | null = null
   let hasStatus = false
+  let { persist } = state
   let stored: StoredValue<readonly string[]> | null = null
+  let disconnect = () => {}
+  let isKept = true
   let before: AnnouncementBannerSnapshot | null = null
   let origin: HTMLElement | null = null
   let isPlanned = false
@@ -217,6 +226,35 @@ function createAnnouncementBannerApi(context: {
     }
   }
 
+  /** The ids as storage has them: another tab's may be there before its event is. */
+  const getLatest = () => (isKept && stored?.read()) || state.dismissed
+
+  const receive = (ids: readonly string[] | null, event?: Event) => {
+    const { defaultDismissed } = options as { defaultDismissed?: readonly string[] }
+    isKept = true
+    instance.batch(() => change(ids ?? defaultDismissed ?? [], REASONS.storage, event))
+  }
+
+  const connect = () => {
+    disconnect()
+    const next = storedOf(ownerWindow(root), persist)
+    stored = next
+    // An event that was delayed holds an older list than storage does.
+    disconnect = next.watch((ids, event) =>
+      receive(event.type === 'storage' ? next.read() : ids, event),
+    )
+  }
+
+  const followStorage = () => {
+    const next = persistOf(options)
+    if (next.storageKey === persist.storageKey && next.storage === persist.storage) return
+    persist = next
+    connect()
+    receive(stored!.read())
+  }
+
+  const showRegion = () => region?.toggleAttribute('hidden', isRegionHidden(state, options))
+
   const getFinalFocus = () => {
     const given = resolveFocusOption(options.finalFocus as never, '')
     if (typeof given === 'object' && isFocusable(given)) return given
@@ -225,9 +263,9 @@ function createAnnouncementBannerApi(context: {
 
   /** Before the message that holds focus is hidden; tells whether the next one has it now. */
   const moveFocus = (current: string | null) => {
-    set('held', null)
     const next = current === null ? undefined : elements.get(current)
     if (!next) {
+      set('held', null)
       getFinalFocus()?.focus()
       return false
     }
@@ -282,8 +320,7 @@ function createAnnouncementBannerApi(context: {
     }
     const given = options.items.find((item) => item.value === value)?.announcement
     const element = elements.get(value)
-    const text = given ?? (element ? getText(element, closes) : '')
-    status.announce(text.replace(/\s+/g, ' ').trim())
+    status.announce(given ?? (element ? getText(element, closes) : ''))
   }
 
   const check = () => {
@@ -297,7 +334,9 @@ function createAnnouncementBannerApi(context: {
 
   /** Brings focus, the enter and exit styles and the Status in line with what is current now. */
   const settle = () => {
-    if (!root || !options.items) return
+    if (!root) return
+    followStorage()
+    if (!options.items) return
     // A renderer can bind the Items after the Root: until one is there, nothing is known.
     if (state.shown === null && elements.size === 0 && options.items.length > 0) {
       check()
@@ -310,6 +349,11 @@ function createAnnouncementBannerApi(context: {
       [...rendered].some((each) => !elements.has(each))
     ) {
       set('rendered', new Set(elements.keys()))
+      // The prehydration script may have shown another message than the renderer hydrates.
+      for (const [value, element] of elements) {
+        element.toggleAttribute('hidden', itemOf(value, state, options).hidden)
+      }
+      showRegion()
       check()
     }
     const after = snapshot()
@@ -356,28 +400,32 @@ function createAnnouncementBannerApi(context: {
   }
 
   const change = (
-    next: readonly string[],
+    ids: readonly string[],
     reason: AnnouncementBannerDismissedChangeReason,
     event?: Event,
     trigger?: Element,
   ) => {
+    const next = keepAnnouncementBannerDismissed(state.dismissed, ids)
     if (next === state.dismissed) return
-    const isKept = context.change('dismissed', next, { reason, event, trigger })
-    if (isKept && reason !== REASONS.storage)
-      stored?.write(serializeAnnouncementBannerStorage(next))
+    const isChanged = context.change('dismissed', next, { reason, event, trigger })
+    if (isChanged && stored && reason !== REASONS.storage) {
+      const raw = serializeAnnouncementBannerStorage(next)
+      stored.write(raw)
+      isKept = serializeAnnouncementBannerStorage(stored.read() ?? []) === raw
+    }
     settle()
   }
 
   const dismiss: AnnouncementBannerApi['dismiss'] = (value, reason, event, trigger) => {
     if (!isAnnouncementBannerDismissible(options.items ?? [], value)) return
-    change(addAnnouncementBannerDismissed(state.dismissed, value), reason, event, trigger)
+    change(addAnnouncementBannerDismissed(getLatest(), value), reason, event, trigger)
   }
 
   const actions: AnnouncementBannerActions = {
     dismiss: (value) => instance.batch(() => dismiss(value, REASONS.imperativeAction)),
     reset: (value) =>
       instance.batch(() =>
-        change(resetAnnouncementBannerDismissed(state.dismissed, value), REASONS.imperativeAction),
+        change(resetAnnouncementBannerDismissed(getLatest(), value), REASONS.imperativeAction),
       ),
   }
 
@@ -395,27 +443,26 @@ function createAnnouncementBannerApi(context: {
         for (const [value, item] of elements) if (contains(item, target)) return value
         return null
       }
-      stored = storedOf(ownerWindow(element), state)
+      connect()
+      let watched: readonly unknown[] | undefined
       // Followed: a web element gets `actionsRef` as a property after it is upgraded.
-      let watched = { items: options.items, dismissed: state.dismissed }
       let actionsRef = options.actionsRef
       if (actionsRef) actionsRef.current = actions
       const stops = [
-        stored.watch((ids, event) => {
-          const { defaultDismissed } = options as { defaultDismissed?: readonly string[] }
-          const next = ids ?? defaultDismissed ?? []
-          instance.batch(() =>
-            change(keepAnnouncementBannerDismissed(state.dismissed, next), REASONS.storage, event),
-          )
-        }),
+        () => disconnect(),
         // A web element commits nothing when a property such as `items` changes.
         instance.watch((tracker) => {
           const view = instance.view(tracker)
-          const { items } = view.options as unknown as AnnouncementBannerOptions
-          const { dismissed } = view.state as AnnouncementBannerView
-          if (items === watched.items && dismissed === watched.dismissed) return
-          watched = { items, dismissed }
-          plan()
+          const { items, storageKey, storage } =
+            view.options as unknown as AnnouncementBannerOptions
+          const next = [
+            items,
+            storageKey,
+            storage,
+            (view.state as AnnouncementBannerView).dismissed,
+          ]
+          if (watched?.some((each, index) => each !== next[index])) plan()
+          watched = next
         }),
         instance.watch((tracker) => {
           const next = (instance.view(tracker).options as unknown as AnnouncementBannerOptions)
@@ -460,6 +507,14 @@ function createAnnouncementBannerApi(context: {
         origin = null
       }
     },
+    attachRegion(element) {
+      region = element
+      // A renderer can bind the Region after the Items.
+      if (state.rendered) showRegion()
+      return () => {
+        region = null
+      }
+    },
     attachStatus(element) {
       status.setStatusElement(element)
       hasStatus = true
@@ -502,24 +557,18 @@ const rootState = (state: AnnouncementBannerView, options: AnnouncementBannerOpt
 export const announcementBannerPrimitive = /* @__PURE__ */ definePrimitive({
   name: 'announcement-banner',
   options: announcementBannerOptions,
-  state: (options) => {
-    const { dismissed, storageKey, storage } = options as AnnouncementBannerOptions
-    return {
-      persist: {
-        storageKey: dismissed === undefined ? storageKey : null,
-        storage,
-      } as AnnouncementBannerView['persist'],
-      rendered: null as ReadonlySet<string> | null,
-      held: null as string | null,
-      shown: null as readonly string[] | null,
-    }
-  },
+  state: (options) => ({
+    persist: persistOf(options as AnnouncementBannerOptions),
+    rendered: null as ReadonlySet<string> | null,
+    held: null as string | null,
+    shown: null as readonly string[] | null,
+  }),
   // The stored ids, before the first paint after hydration: a server knows only its props.
   client: (state, host) => {
     const view = state as AnnouncementBannerView
     const doc = host.document ?? (typeof document === 'undefined' ? undefined : document)
     const win = doc?.defaultView
-    const ids = win && storedOf(win, view).read()
+    const ids = win && storedOf(win, view.persist).read()
     if (!ids || keepAnnouncementBannerDismissed(view.dismissed, ids) === view.dismissed) return {}
     return { dismissed: ids, shown: null } as never
   },
@@ -542,9 +591,9 @@ export const announcementBannerPrimitive = /* @__PURE__ */ definePrimitive({
     region: slot({
       attrs: {
         'aria-label': (_, options) => getAnnouncementBannerLabels(options.labels).region,
-        hidden: (state, options) =>
-          on(options.items && currentOf(state, options) === null && !state.shown?.length),
+        hidden: (state, options) => on(isRegionHidden(state, options)),
       },
+      bind: (el, part) => part.api.attachRegion(el as HTMLElement),
       state: rootState,
     }),
     status: slot({

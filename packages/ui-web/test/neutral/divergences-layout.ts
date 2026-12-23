@@ -433,6 +433,7 @@ const announcementBanner = [
   '<AnnouncementBanner /> > server rendering > lets no id end the script',
   '<AnnouncementBanner /> > server rendering > the script and the client show the same',
   '<AnnouncementBanner /> > server rendering > hydrates after the script',
+  '<AnnouncementBanner /> > server rendering > hydrates after a reset',
   '<AnnouncementBanner /> > server rendering > dismisses after hydration',
   '<AnnouncementBanner /> > server rendering > renders and hydrates what the server read',
 ]

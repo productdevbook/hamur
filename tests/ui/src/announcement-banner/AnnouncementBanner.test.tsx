@@ -12,6 +12,7 @@ import {
   DEFAULT_KEY,
   ITEMS,
   KEY,
+  OTHER_KEY,
   OUTAGE,
   Pinned,
   RELEASE,
@@ -28,6 +29,7 @@ import {
   runScript,
   said,
   shown,
+  storeInOtherTab,
   stored,
   storedCookie,
 } from './fixtures'
@@ -342,13 +344,35 @@ describe('<AnnouncementBanner />', () => {
       const onDismissedChange = vi.fn()
       const { unmount } = await render(<Banner rootProps={{ onDismissedChange }} />)
       await expectShown('outage')
-      await fromOtherTab('["outage"]', 'some-other-key')
+      await fromOtherTab('["outage"]', OTHER_KEY)
       await quiet()
       expect(shown()).toEqual(['outage'])
       unmount()
       await quiet()
       await fromOtherTab('["outage"]')
       expect(onDismissedChange).not.toHaveBeenCalled()
+    })
+
+    it('reads and keeps under another storageKey once it changes', async () => {
+      window.localStorage.setItem(KEY, '["outage"]')
+      window.localStorage.setItem(OTHER_KEY, '["release"]')
+      const { user, setProps } = await render(<Banner />)
+      await expectShown('release')
+      await setProps({ rootProps: { storageKey: OTHER_KEY } })
+      await expectShown('outage')
+      await user.click(close('outage'))
+      await expectShown()
+      expect(stored(OTHER_KEY)).toBe('["release","outage"]')
+      expect(stored()).toBe('["outage"]')
+    })
+
+    it('adds to what another tab stored before its event arrives', async () => {
+      const { user } = await render(<Banner />)
+      await expectShown('outage')
+      storeInOtherTab('["release"]')
+      await user.click(close('outage'))
+      await expectShown()
+      expect(stored()).toBe('["release","outage"]')
     })
 
     it('syncs a cookie with another document through a channel, without an echo', async () => {
@@ -441,6 +465,18 @@ describe('<AnnouncementBanner />', () => {
       await setProps({ items: [RELEASE] })
       await expectFocus(() => item('release'))
       expect(shown()).toEqual(['release'])
+    })
+
+    it('goes back to where it came from after the app removed the focused one', async () => {
+      const { user, setProps } = await render(<Banner />)
+      await expectShown('outage')
+      await focus(byId('before'))
+      await focus(item('outage'))
+      await setProps({ items: [RELEASE] })
+      await expectFocus(() => item('release'))
+      await focus(close('release'))
+      await user.keyboard('{Enter}')
+      await expectFocus(() => byId('before'))
     })
 
     it('moves when another tab dismisses the focused message', async () => {
@@ -736,6 +772,24 @@ describe('<AnnouncementBanner />', () => {
         expect(error).not.toHaveBeenCalled()
         expect(onDismissedChange).not.toHaveBeenCalled()
         expect(said()).toBe('')
+      },
+    )
+
+    it.each([
+      { name: 'another message', ids: '["outage"]', painted: ['release'] },
+      { name: 'no message', ids: '["outage","release"]', painted: [] as string[] },
+    ])(
+      'hydrates after a reset in another tab, when the script had shown $name',
+      async ({ ids, painted }) => {
+        window.localStorage.setItem(KEY, ids)
+        const { container, hydrate } = await renderToString(<Banner />)
+        runScript(scriptOf(container)!)
+        expect(shown(container)).toEqual(painted)
+        storeInOtherTab('[]')
+        await hydrate()
+        await settle()
+        expect(shown(container)).toEqual(['outage'])
+        expect(byId('region')).not.toHaveAttribute('hidden')
       },
     )
 

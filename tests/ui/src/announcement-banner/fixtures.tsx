@@ -8,6 +8,7 @@ export { AnnouncementBanner }
 
 export const KEY = 'announcement-banner-neutral'
 export const DEFAULT_KEY = 'announcement-banner'
+export const OTHER_KEY = 'announcement-banner-other'
 
 export interface Message {
   value: string
@@ -139,8 +140,15 @@ export const storedCookie = (key = KEY) => {
   return found === undefined ? null : decodeURIComponent(found.slice(key.length + 1))
 }
 
+/** What another tab writes, without `setItem`, which a test may watch. */
+export function storeInOtherTab(newValue: string | null, key = KEY) {
+  if (newValue === null) delete window.localStorage[key]
+  else window.localStorage[key] = newValue
+}
+
 export async function fromOtherTab(newValue: string | null, key = KEY) {
   await act(async () => {
+    storeInOtherTab(newValue, key)
     window.dispatchEvent(
       new StorageEvent('storage', { key, newValue, storageArea: window.localStorage }),
     )
@@ -148,7 +156,7 @@ export async function fromOtherTab(newValue: string | null, key = KEY) {
 }
 
 export function clearStorage() {
-  for (const key of [KEY, DEFAULT_KEY]) {
+  for (const key of [KEY, DEFAULT_KEY, OTHER_KEY]) {
     window.localStorage.removeItem(key)
     document.cookie = `${key}=; max-age=0; path=/`
   }

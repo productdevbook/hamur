@@ -6,6 +6,7 @@ export const components = [
   'accordion',
   'alert-dialog',
   'angle-slider',
+  'announcement-banner',
   'avatar',
   'bottom-navigation',
   'breadcrumb',

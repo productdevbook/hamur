@@ -987,7 +987,7 @@ layer --neutral` prove a run reaches the renderer and the adapter.
 </hamur-announcement-banner>
 ```
 
-`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. Set `items` as a property of the Root; `dismissedchange` is its event. A server writes the string of `getAnnouncementBannerPrehydrationScript({ items })` from `@hamur/ui-web/server` in a `<script>` as the Root's last child.
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. Set `items` as a property of the Root; until then the server's `hidden` stays as it is. `dismissedchange` is its event. A server writes the string of `getAnnouncementBannerPrehydrationScript({ items })` from `@hamur/ui-web/server` in a `<script>` as the Root's last child.
 
 ## Sticky
 

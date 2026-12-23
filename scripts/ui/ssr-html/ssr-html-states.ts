@@ -3131,11 +3131,3 @@ knownDivergences['announcement-banner'] = [
       "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Close for a message that is not dismissible",
   },
 ]
-expectedLogs['announcement-banner'] = [
-  {
-    match: /^hamur-announcement-banner-(?:item|region): the upgrade wrote hidden again$/,
-    states: () => true,
-    reason:
-      "a Region or an Item takes the server's `hidden` off when it binds and writes it again in the same render, as a hidden one carries `hidden`; it ends with the server's attribute",
-  },
-]

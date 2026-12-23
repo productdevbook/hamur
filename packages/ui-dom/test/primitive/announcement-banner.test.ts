@@ -23,10 +23,15 @@ let s: Awaited<ReturnType<typeof load>>
 const unmounts: (() => void)[] = []
 const wait = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 const stored = () => localStorage.getItem(KEY)
-const fromOtherTab = (value: string | null) =>
+const storageEvent = (newValue: string | null) =>
   window.dispatchEvent(
-    new StorageEvent('storage', { key: KEY, newValue: value, storageArea: localStorage }),
+    new StorageEvent('storage', { key: KEY, newValue, storageArea: localStorage }),
   )
+const fromOtherTab = (value: string | null) => {
+  if (value === null) delete localStorage[KEY]
+  else localStorage[KEY] = value
+  storageEvent(value)
+}
 const active = () => document.activeElement as HTMLElement
 
 function render(
@@ -234,9 +239,9 @@ describe('dismissing', () => {
     expect(shown()).toEqual(['outage'])
     update({ dismissed: ['outage'] })
     expect(shown()).toEqual(['release'])
+    expect(stored()).toBe('["release"]')
     fromOtherTab('["outage","release"]')
     expect(onDismissedChange).toHaveBeenCalledTimes(1)
-    expect(stored()).toBe('["release"]')
   })
 
   it('has imperative actions while mounted', () => {
@@ -297,6 +302,50 @@ describe('storage', () => {
     fromOtherTab(null)
     expect(shown()).toEqual(['outage'])
     expect(write).not.toHaveBeenCalled()
+  })
+
+  it('reads, keeps and listens under another storageKey once it changes', () => {
+    const other = 'announcement-banner-other'
+    localStorage.setItem(KEY, '["outage"]')
+    localStorage.setItem(other, '["release"]')
+    const onDismissedChange = vi.fn()
+    const { parts, shown, update } = render({ onDismissedChange })
+    expect(shown()).toEqual(['release'])
+    update({ onDismissedChange, storageKey: other })
+    expect(shown()).toEqual(['outage'])
+    expect(onDismissedChange).toHaveBeenCalledTimes(1)
+    expect(onDismissedChange.mock.calls[0]![1].reason).toBe('storage')
+    parts.outage!.close.click()
+    expect(localStorage.getItem(other)).toBe('["release","outage"]')
+    expect(stored()).toBe('["outage"]')
+    fromOtherTab('[]')
+    expect(shown()).toEqual([])
+    update({ onDismissedChange, storageKey: null })
+    expect(shown()).toEqual(['outage'])
+    parts.outage!.close.click()
+    expect(localStorage.getItem(other)).toBe('["release","outage"]')
+  })
+
+  it('adds to what another tab stored before its event, which then changes nothing', () => {
+    const { parts, shown } = render()
+    localStorage.setItem(KEY, '["release"]')
+    expect(shown()).toEqual(['outage'])
+    parts.outage!.close.click()
+    expect(stored()).toBe('["release","outage"]')
+    expect(shown()).toEqual([])
+    storageEvent('["release"]')
+    expect(shown()).toEqual([])
+  })
+
+  it('goes on from its own ids when storage takes none', () => {
+    localStorage.setItem(KEY, '[]')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    const { parts, shown } = render()
+    parts.outage!.close.click()
+    parts.release!.close.click()
+    expect(shown()).toEqual([])
   })
 
   it('keeps the ids in a cookie', () => {
@@ -373,6 +422,20 @@ describe('focus', () => {
     expect(active()).toBe(parts.release!.element)
   })
 
+  it('goes back to where it came from after the app removed the message that held it', async () => {
+    const before = addButton('before', 'prepend')
+    const { parts, update } = render()
+    before.focus()
+    parts.outage!.close.focus()
+    parts.outage!.remove()
+    update({ items: [{ value: 'release' }] })
+    await wait()
+    expect(active()).toBe(parts.release!.element)
+    parts.release!.close.focus()
+    parts.release!.close.click()
+    expect(active()).toBe(before)
+  })
+
   it('moves when the Items are bound again in the commit that removes the one that holds it', async () => {
     const { parts, addItem, update } = render()
     parts.outage!.close.focus()
@@ -425,6 +488,18 @@ describe('the Status', () => {
     arrive(view)
     expect(await text(view.status)).toBe(TEXTS.late)
     expect(view.shown()).toEqual(['late'])
+  })
+
+  it('leaves out what is not rendered', async () => {
+    const view = render()
+    view.addItem('late')
+    view.parts.late!.element.insertAdjacentHTML(
+      'beforeend',
+      '<b hidden>no</b><b style="display:none">no</b><b style="visibility:hidden">no</b><style>no{}</style>',
+    )
+    expect(view.parts.late!.element.hidden).toBe(true)
+    view.update({ items: [...ITEMS, { value: 'late', priority: 9 }] })
+    expect(await text(view.status)).toBe(TEXTS.late)
   })
 
   it('says `announcement` in its place', async () => {

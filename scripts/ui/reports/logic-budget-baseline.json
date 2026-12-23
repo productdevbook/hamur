@@ -193,7 +193,7 @@
   },
   "announcement-banner": {
     "core": 179,
-    "dom": 771,
+    "dom": 813,
     "packages": {
       "react-next": {
         "lines": 239,
@@ -231,7 +231,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 32,
+        "lines": 47,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -865,7 +865,7 @@
   },
   "color-mode": {
     "core": 134,
-    "dom": 190,
+    "dom": 138,
     "packages": {
       "react-next": {
         "lines": 44,

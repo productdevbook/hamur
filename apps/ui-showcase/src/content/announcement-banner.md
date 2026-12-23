@@ -6,7 +6,7 @@ One message that everyone sees and nobody dismisses needs no component: write it
 
 `Root` holds the queue as data, `items`, and you write an `Item` for each entry with the same `value`. A server cannot learn from the children which one wins, so the data is on the Root. The entry with the highest `priority` that is not dismissed is shown, ties in the order of the list, one at a time: nothing rotates and there is no timer. `dismissible` set to `false` keeps a message the reader must not lose: its `Close` renders nothing and a stored dismissal does not hide it. Start and end times are yours: filter `items`, and leave out the Items you filtered. An entry with no Item is skipped with a warning in development.
 
-The dismissed values are kept under `storageKey`, `"announcement-banner"` by default, one key for all messages, the newest 50 of them; `null` keeps nothing. A new message takes a new `value`; new text under the same one stays dismissed. With `storage` "local" the Root renders an inline script after its parts in server HTML, with the nonce of the CSP provider, which hides the dismissed messages before the first paint. Safari removes what a script stored after seven days of use without a visit to the site, so a message can come back there. With `storage` "cookie" there is no script: the server reads the request and passes the result.
+The dismissed values are kept under `storageKey`, `"announcement-banner"` by default, one key for all messages, the newest 50 of them; `null` keeps nothing. Another `storageKey` later, for another account, reads the dismissals kept there. A new message takes a new `value`; new text under the same one stays dismissed. With `storage` "local" the Root renders an inline script after its parts in server HTML, with the nonce of the CSP provider, which hides the dismissed messages before the first paint. Safari removes what a script stored after seven days of use without a visit to the site, so a message can come back there. With `storage` "cookie" there is no script: the server reads the request and passes the result.
 
 ```ts
 import { readAnnouncementBannerStorage } from '@hamur/ui-core'
@@ -14,13 +14,15 @@ import { readAnnouncementBannerStorage } from '@hamur/ui-core'
 const defaultDismissed = readAnnouncementBannerStorage(request.headers.get('cookie')) ?? []
 ```
 
-When you pass `dismissed`, your app holds the list: nothing is read or written. `onDismissedChange` reports every change with its reason, `close-press`, `storage` for another tab, or `imperative-action`, and `details.cancel()` keeps the message. `actionsRef` holds `dismiss(value)` and `reset(value)`, for a link that says not to show it again or a settings page.
+When you pass `dismissed`, your app holds the list: nothing is read or written. `onDismissedChange` reports every change with its reason, `close-press`, `storage` for another tab or another `storageKey`, or `imperative-action`, and `details.cancel()` keeps the message. `actionsRef` holds `dismiss(value)` and `reset(value)`, for a link that says not to show it again or a settings page.
 
 Render the messages on the server. One fetched in the browser appears after the page and moves it down, and counts as arriving on every load until it is dismissed.
 
 The banner does not pin itself and has no height variable. Without pinning it is an ordinary block at the top of the page. To keep it on screen, wrap the Root in [Sticky](sticky) above the header: Sticky measures it, stacks the header under it and pads the scroll container, and when nothing is shown the offsets go back to zero. A pinned banner over a pinned header can leave a short screen with no room, so unpin it at small heights.
 
 A web page writes `<hamur-announcement-banner>` with its parts and gets the inline script's text from `getAnnouncementBannerPrehydrationScript` in `@hamur/ui-web/server`, to write in a `script` element as the banner's last child.
+
+
 
 ## Pattern
 
@@ -40,7 +42,7 @@ AnnouncementBanner has no keys of its own. Tab moves through the links and the C
 | Status | a visually hidden `role="status"`, polite and atomic                      | a message that arrives after the page loaded is said once               |
 
 - Put the Root after the skip link and before the header, where it is seen. Keep the Status in the Root and outside the Region, so it is never hidden with it.
-- Nothing is announced at load: the messages there are read with the page. Later, a message that becomes the shown one and was not in `items` at load is said, its `announcement` or the text of its Item without the Close. A dismissal, a reset and another tab say nothing. There is no assertive setting: an app that must interrupt calls the live announcer itself.
+- Nothing is announced at load: the messages there are read with the page. Later, a message that becomes the shown one and was not in `items` at load is said, its `announcement` or the visible text of its Item without the Close. A dismissal, a reset and another tab say nothing. There is no assertive setting: an app that must interrupt calls the live announcer itself.
 - A more important message that arrives while focus is in the shown one waits until focus leaves it.
 - Do not give a message `role="alert"`: a server rendered one may be spoken on every load.
 - Without a Status, development warns when a message arrives and nothing is said.

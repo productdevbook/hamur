@@ -17,8 +17,8 @@
       "gzip": 25987
     },
     "announcement-banner": {
-      "min": 58140,
-      "gzip": 19146
+      "min": 59313,
+      "gzip": 19521
     },
     "autocomplete": {
       "min": 311952,
@@ -571,8 +571,8 @@
       "gzip": 26866
     },
     "announcement-banner": {
-      "min": 58268,
-      "gzip": 19350
+      "min": 59443,
+      "gzip": 19722
     },
     "autocomplete": {
       "min": 330121,
@@ -1121,8 +1121,8 @@
       "gzip": 27381
     },
     "announcement-banner": {
-      "min": 63113,
-      "gzip": 19902
+      "min": 64289,
+      "gzip": 20263
     },
     "autocomplete": {
       "min": 326364,
@@ -1671,8 +1671,8 @@
       "gzip": 30554
     },
     "announcement-banner": {
-      "min": 68884,
-      "gzip": 21528
+      "min": 70063,
+      "gzip": 21899
     },
     "autocomplete": {
       "min": 370575,
@@ -2225,8 +2225,8 @@
       "gzip": 25598
     },
     "announcement-banner": {
-      "min": 59459,
-      "gzip": 19437
+      "min": 60748,
+      "gzip": 19866
     },
     "autocomplete": {
       "min": 316968,
@@ -2779,8 +2779,8 @@
       "gzip": 28334
     },
     "announcement-banner": {
-      "min": 63351,
-      "gzip": 20188
+      "min": 64707,
+      "gzip": 20653
     },
     "autocomplete": {
       "min": 317244,
