@@ -1,73 +1,95 @@
+import { $fetch } from "hamur/app"
 import { useSearchCollection } from "@hamur/content/html"
 import { publishedId } from "../../lib/heading-id.ts"
-import { SECTIONS } from "../../lib/nav-groups.ts"
+import { best, near } from "./match.ts"
+import { PAGES } from "./pages.ts"
+import type { Row } from "./pages.ts"
 
-export interface Row {
-  href: string
-  title: string
-  group: string
+export interface Found {
+  groups: { title: string; count: number; rows: Row[] }[]
+  /** Pages with a name like what was typed, when nothing has it. */
+  close: Row[]
+  /** The text of the docs was searched too. */
+  done: boolean
 }
 
-const LIMIT = 40
+const PAGE_LIMIT = 12
+const NAME_LIMIT = 8
+const TEXT_LIMIT = 20
 
-const PAGES: Row[] = [
-  { href: "/docs", title: "All docs", group: "Docs" },
-  ...SECTIONS.flatMap((section) =>
-    section.groups.flatMap((group) =>
-      Object.entries(group.pages).map(([href, title]) => ({
-        href,
-        title,
-        group: section.title === group.title ? section.title : `${section.title}, ${group.title}`,
-      })),
-    ),
-  ),
-]
+export const everyPage = (missing: string[]): Row[] => PAGES.filter(({ href }) => !missing.includes(href))
+
+const docs = () => useSearchCollection("docs")
+
+/** The public names of the API, by page. */
+let names: Promise<Row[]> | undefined
+
+const loadNames = (): Promise<Row[]> =>
+  (names ??= $fetch<Record<string, [name: string, id: string][]>>("/api-names.json")
+    .then((pages) =>
+      Object.entries(pages).flatMap(([page, list]) =>
+        list.map(([title, id]) => ({ href: `/api-reference/${page}#${id}`, title, group: page })),
+      ),
+    )
+    .catch(() => {
+      names = undefined
+      return []
+    }))
+
+/** Starts loading the names and the search index. */
+export function warm(): void {
+  void loadNames()
+  void docs()
+    .init()
+    .catch(() => {})
+}
+
+const CODE = /^(?:hamur_?)?([ew]?)(\d{4})$/i
 
 const hrefOf = (id: string): string => {
   const [path, fragment] = id.split("#")
   return fragment === undefined ? path! : `${path}#${publishedId(fragment)}`
 }
 
-const docs = () => useSearchCollection("docs")
-
-/** Starts loading the search index. */
-export function warm(): Promise<void> {
-  return docs()
-    .init()
-    .catch(() => {})
-}
-
-const CODE = /^(?:hamur_?)?([ew]?)(\d{4})$/
-
+/** The sections of the docs that hold the words; the page of an error code comes first. */
 async function sections(query: string): Promise<Row[]> {
   const code = CODE.exec(query)
   const queries = code
     ? (code[1] ? [code[1]] : ["e", "w"]).map((kind) => `HAMUR_${kind.toUpperCase()}${code[2]}`)
     : [query]
-  const hits = (await Promise.all(queries.map((term) => docs().search(term, { limit: LIMIT })))).flat()
+  const hits = (await Promise.all(queries.map((term) => docs().search(term, { limit: TEXT_LIMIT })))).flat()
   const rows = hits.map((hit) => ({
     href: hit.titles.length ? hrefOf(hit.id) : hit.id.split("#")[0]!,
     title: hit.title,
-    group: hit.titles.length ? `in ${hit.titles[0]}` : "",
+    group: hit.titles[0] ?? "",
   }))
   const own = (row: Row) => queries.some((term) => row.href.split("#")[0]!.endsWith(`/${term}`))
   return code ? [...rows.filter(own), ...rows.filter((row) => !own(row))] : rows
 }
 
-const rank = ({ title }: Row, word: string): number => {
-  const at = title.toLowerCase().indexOf(word)
-  return at < 0 ? 2 : at ? 1 : 0
-}
-
-/** The pages of the menu for an empty query; else those whose name or group has its words, then the best sections of the docs. `missing` are the pages this build does not have. */
-export async function find(query: string, missing: string[]): Promise<Row[]> {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const pages = PAGES.filter(
-    (row) =>
-      !missing.includes(row.href) && words.every((word) => `${row.title} ${row.group}`.toLowerCase().includes(word)),
-  )
-  if (!words.length) return pages
-  const named = pages.sort((a, b) => rank(a, words[0]!) - rank(b, words[0]!))
-  const taken = new Set(named.map((row) => row.href))
-  return [...named, ...(await sections(words.join(" "))).filter((row) => !taken.has(row.href))].slice(0, LIMIT)
+/** The pages and names that are called `query`, then the sections of the docs with its words: first what is known at once, then all of it. */
+export async function* find(query: string, missing: string[]): AsyncGenerator<Found> {
+  const pages = everyPage(missing)
+  const text = ({ title, group }: Row): [string, string] => [title, group]
+  const called = best(pages, query, text)
+  const group = (title: string, rows: Row[], limit: number) =>
+    rows.length ? [{ title, count: rows.length, rows: rows.slice(0, limit) }] : []
+  const first = group("Pages", called, PAGE_LIMIT)
+  yield { groups: first, close: near(pages, query, ({ title }) => title), done: false }
+  const [api, words] = await Promise.all([loadNames(), sections(query).catch(() => [])])
+  const named = best(api, query, ({ title }) => [title, ""])
+  const taken = new Set([...called, ...named].map((row) => row.href))
+  yield {
+    groups: [
+      ...first,
+      ...group("Names", named, NAME_LIMIT),
+      ...group(
+        "In the text",
+        words.filter((row) => !taken.has(row.href)),
+        TEXT_LIMIT,
+      ),
+    ],
+    close: near(pages, query, ({ title }) => title),
+    done: true,
+  }
 }
