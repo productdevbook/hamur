@@ -13666,6 +13666,12 @@ declare module "hamur/kit" {
       readonly cause: "A stylesheet of the client build imports `tailwindcss` or uses `@tailwind`, `@apply` or `@theme`, and no module or plugin compiled it. A browser skips such a rule, so the page has none of its styles."
       readonly fix: "Install `@hamur/tailwind` with its peers and write `use: [tailwind()]`. The module compiles `.css` files: with it in `use`, move a rule of a style block into one."
     }
+    readonly HAMUR_W1509: {
+      readonly title: "A file of public/ hides a page"
+      readonly message: "{file} answers {path} before the page {page}: delete the file, or the page"
+      readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
+      readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -26692,6 +26698,12 @@ declare module "hamur/adapter" {
       readonly message: '{file} keeps @{directive} in the built CSS{more}, which only Tailwind CSS compiles: add tailwind() of "@hamur/tailwind" to use in hamur.config.ts'
       readonly cause: "A stylesheet of the client build imports `tailwindcss` or uses `@tailwind`, `@apply` or `@theme`, and no module or plugin compiled it. A browser skips such a rule, so the page has none of its styles."
       readonly fix: "Install `@hamur/tailwind` with its peers and write `use: [tailwind()]`. The module compiles `.css` files: with it in `use`, move a rule of a style block into one."
+    }
+    readonly HAMUR_W1509: {
+      readonly title: "A file of public/ hides a page"
+      readonly message: "{file} answers {path} before the page {page}: delete the file, or the page"
+      readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
+      readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
     }
   } & {
     readonly HAMUR_W3001: {

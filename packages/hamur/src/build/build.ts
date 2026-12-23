@@ -14,7 +14,8 @@ import { getPreset, hasEdgeRule, outputLimitOf, presetSource, runtimeName, type 
 import { checkPreset } from "../presets/check.ts"
 import { presetContext } from "./preset-context.ts"
 import { appRuleNameProblems, isrCookieProblems, isrTenantProblems, shellRuleProblems } from "../config/validate.ts"
-import { isPublicPath } from "../shared/static.ts"
+import { slashPath } from "../shared/slash-path.ts"
+import { isPublicPath, routeOfFile } from "../shared/static.ts"
 import { unknownDocuments } from "../scan/documents.ts"
 import { unknownLayouts } from "../scan/layouts.ts"
 import { hiddenOutlets } from "../scan/outlets.ts"
@@ -24,6 +25,7 @@ import type { RouteRecord } from "../scan/types.ts"
 import { hasNoPages, pagesLabel, publicDirs } from "./layers.ts"
 import { buildCacheDir, openBuildCache } from "./build-cache.ts"
 import { contentMemo } from "./memo.ts"
+import { scanPublicFiles } from "./client-paths.ts"
 import { buildClient, clientOutDir } from "./client.ts"
 import { inlineDocuments } from "./client-bundle.ts"
 import { closeUnreachedHandlers, metaWithoutRoute, unexportedRoutes, unreachedWarning } from "./functions.ts"
@@ -96,6 +98,20 @@ async function publishable(publicDir: string, source: string): Promise<boolean> 
   if (path === ".well-known" && (await stat(source)).isDirectory()) return true
   buildLogger("hamur").warn(diagnostic("HAMUR_W1185", diagnostic("HAMUR_W1185", { path })))
   return false
+}
+
+/** One warning for each HTML file of `public/` that stands for the path of a page, which it answers instead of the page. */
+async function hiddenPages(hamur: HamurContext): Promise<string[]> {
+  const { rootDir, publicDir } = hamur.options
+  const shown = (file: string) => slashPath(relative(rootDir, file))
+  const pages = new Map(leaves(hamur.routes).map((route) => [route.path, route.file]))
+  return (await scanPublicFiles(publicDirs(hamur.options))).flatMap((file) => {
+    const path = file.endsWith(".html") ? routeOfFile(file) : undefined
+    const page = path && pages.get(path)
+    return path && page
+      ? [diagnostic("HAMUR_W1509", { file: `${shown(publicDir)}${file}`, path, page: shown(page) })]
+      : []
+  })
 }
 
 async function copyPublic(hamur: HamurContext): Promise<void> {
@@ -366,6 +382,7 @@ async function runSteps(
       ...isrTenantProblems(hamur.routeRules, preset.name, servesTenants(hamur)),
     ]
     if (ruleProblems.length) throw new Error(ruleProblems.join("\n"))
+    for (const warning of await hiddenPages(hamur)) log.warn(diagnostic("HAMUR_W1509", warning))
     const graphqlWarning = await graphqlOffWarning(hamur)
     if (graphqlWarning) log.warn(diagnostic("HAMUR_W1192", graphqlWarning))
     for (const warning of await scriptsWarnings(hamur)) log.warn(diagnostic("HAMUR_W1193", warning))

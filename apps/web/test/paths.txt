@@ -832,6 +832,7 @@
 /errors/HAMUR_E1506
 /errors/HAMUR_E1507
 /errors/HAMUR_W1508
+/errors/HAMUR_W1509
 /errors/HAMUR_E2001
 /errors/HAMUR_E2002
 /errors/HAMUR_E2003

@@ -457,3 +457,16 @@ test("an import of tailwindcss that is not installed fails with the module to in
     '"@hamur/tailwind" compiles Tailwind CSS: install it with its peers and add tailwind() to use',
   )
 })
+
+test("an HTML file of public/ that stands for a page's path is a warning; any other is none", async () => {
+  const lines = await warningsOf("HAMUR_W1509", {
+    "app/pages/index.ts": `export default () => "home";`,
+    "app/pages/blog/[slug].ts": `export default () => "post";`,
+    "public/index.html": "<title>old</title>",
+    "public/docs/index.html": "docs",
+    "public/robots.txt": "User-agent: *",
+  })
+  expect(lines).toEqual([
+    `[hamur] ${diagnostic("HAMUR_W1509", "public/index.html answers / before the page app/pages/index.ts: delete the file, or the page")}`,
+  ])
+})
