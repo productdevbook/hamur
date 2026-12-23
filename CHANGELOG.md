@@ -153,6 +153,7 @@ Three headings changed, and their old links open the page at its top:
 
 - The large-app dev row counts a slow page load as slow, not wrong - in [#805](https://github.com/productdevbook/hamur/pull/805) ([c4b6629](https://github.com/productdevbook/hamur/commit/c4b6629a0bf2eaeaf037deca2eab30f527e9fb49))
 - **hamur**:
+  - Bring the open page up to date after a middleware edit and a deleted page - in [#950](https://github.com/productdevbook/hamur/pull/950) ([5675b74](https://github.com/productdevbook/hamur/commit/5675b74410c61a77a81a8db1ec3e7cec98257e87))
   - Keep refresh revisions in emitted modules and respect pending navigation - in [#948](https://github.com/productdevbook/hamur/pull/948) ([550570c](https://github.com/productdevbook/hamur/commit/550570cd4917859bb6fc200d690112ddc89d1d2f))
   - Build the server again when a file's imports change - in [#934](https://github.com/productdevbook/hamur/pull/934) ([b298f74](https://github.com/productdevbook/hamur/commit/b298f745bd45a844ce7966ad66ac503c71bfab00))
   - Keep every refresh of page reads, and run the reads of a layout it picks - in [#898](https://github.com/productdevbook/hamur/pull/898) ([b5bb0c0](https://github.com/productdevbook/hamur/commit/b5bb0c07809400aabe72bd769032fc4d4735424a))
