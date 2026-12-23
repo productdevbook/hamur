@@ -3,10 +3,11 @@ import { dirname, join } from "node:path"
 import { realPath } from "./paths.ts"
 
 const NAMESPACE = "hamur-names"
-const BARRELS: Record<string, string> = {
+const CORE: Record<string, string> = {
   "hamur/app": join(import.meta.dir, "../app/index.ts"),
   "hamur/adapter": join(import.meta.dir, "../adapter/index.ts"),
 }
+const BARREL = /^(?:hamur\/(?:app|adapter)|@hamur\/adapter-[\w-]+)$/
 
 interface Source {
   file: string
@@ -43,8 +44,15 @@ function barrelOf(file: string): Barrel {
   for (const [, , allTypes, names, specifier] of readFileSync(file, "utf8").matchAll(NAMED))
     for (const { from, to, type } of listed(names!))
       if (allTypes || type) barrel.types.add(to)
-      else barrel.values.set(to, sourceOf({ file: join(dirname(file), specifier!), name: from }))
+      else barrel.values.set(to, takenFrom(file, specifier!, from) ?? { file, name: to })
   return barrel
+}
+
+/** What `name` of `specifier` is in a module that takes it from there; `undefined` for a package that is no barrel here. */
+function takenFrom(file: string, specifier: string, name: string): Source | undefined {
+  if (specifier.startsWith(".")) return sourceOf({ file: join(dirname(file), specifier), name })
+  const core = CORE[specifier]
+  return core === undefined ? undefined : barrelOf(core).values.get(name)
 }
 
 /** The module that declares the name, past each module that only passes it on. */
@@ -73,16 +81,24 @@ export function namesTaken(code: string, specifier: string, barrel: Barrel): str
       names.add(name)
     }
   }
-  return named === [...code.matchAll(quoted)].length ? [...names].sort() : undefined
+  return named > 0 && named === [...code.matchAll(quoted)].length ? [...names].sort() : undefined
 }
 
 /**
- * `imports` answers an import of `hamur/app` or `hamur/adapter` with a module of the names its importer takes, so a chunk gets the
- * modules of those names and none of what another file of the build takes from the same barrel. `read` wraps each plugin that
- * loads files: the importer's text is the one the bundler parses, with the imports a transform wrote.
+ * `imports` answers an import of `hamur/app`, `hamur/adapter` or an adapter with a module of the names its importer takes, so a
+ * chunk gets the modules of those names and none of what another file of the build takes from the same barrel. `read` wraps each
+ * plugin that loads files: the importer's text is the one the bundler parses, with the imports a transform wrote.
  */
 export function barrelNames(): { imports: Bun.BunPlugin; read(plugin: Bun.BunPlugin): Bun.BunPlugin } {
   const loaded = new Map<string, string>()
+  const files = new Map<string, string>()
+  /** The barrel `specifier` is to `importer`; `undefined` for a second copy of the package, which keeps its whole module. */
+  const barrelFile = (specifier: string, importer: string): string | undefined => {
+    const file = realPath(Bun.resolveSync(specifier, dirname(importer)))
+    const known = files.get(specifier) ?? (CORE[specifier] ? realPath(CORE[specifier]) : file)
+    files.set(specifier, known)
+    return known === file ? file : undefined
+  }
   const textOf = (importer: string): string | undefined => {
     const known = loaded.get(importer)
     if (known !== undefined) return known
@@ -92,18 +108,16 @@ export function barrelNames(): { imports: Bun.BunPlugin; read(plugin: Bun.BunPlu
     imports: {
       name: "hamur:barrel-names",
       setup(build) {
-        build.onResolve({ filter: /^hamur\/(?:app|adapter)$/ }, ({ path, importer, kind }) => {
-          if (kind !== "import-statement" || !importer) return undefined
+        build.onResolve({ filter: BARREL }, ({ path, importer, kind }) => {
+          if (kind !== "import-statement" || !importer || !existsSync(importer)) return undefined
           const text = textOf(importer)
-          const file = BARRELS[path]!
-          if (text === undefined || !existsSync(importer)) return undefined
-          if (realPath(Bun.resolveSync(path, dirname(importer))) !== realPath(file)) return undefined
-          const names = namesTaken(text, path, barrelOf(file))
+          const file = text === undefined ? undefined : barrelFile(path, importer)
+          const names = file === undefined ? undefined : namesTaken(text!, path, barrelOf(file))
           return names && { path: `${path}?${names.join(",")}`, namespace: NAMESPACE }
         })
         build.onLoad({ filter: /.*/, namespace: NAMESPACE }, ({ path }) => {
           const [specifier, names] = path.split("?")
-          const { values } = barrelOf(BARRELS[specifier!]!)
+          const { values } = barrelOf(files.get(specifier!)!)
           const lines = names!
             .split(",")
             .filter(Boolean)
