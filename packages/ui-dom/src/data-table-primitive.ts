@@ -21,6 +21,7 @@ import type {
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
 import { ownerWindow } from '@hamur/ui-utils/owner'
+import { tableRevisions } from './table-revisions'
 import {
   DataTableController,
   DataTableNameCheck,
@@ -363,8 +364,6 @@ type CellProps = {
   id?: string | undefined
 }
 
-const RELEASES_PER_TASK = 20
-
 /** Keeps a part's element by its owner's key and bumps; returns the release. */
 function keep(state: DataTableView, map: Map<string, HTMLElement>, key: string, el: HTMLElement) {
   map.set(key, el)
@@ -395,29 +394,7 @@ function createApi(context: Context<any, any>): DataTableApi {
   const virtualizer = (box.registry ??= createVirtualizerRegistry())
   box.view = () => ({ state: state(), options: options() })
   box.live = true
-  let seen = -1
-  let raised = 0
-  let queued = false
-  const raise = () => {
-    queued = false
-    seen = box.controller?.changes ?? -1
-    context.set('revision', state().revision + 1)
-  }
-  // Every raise evaluates every part: past the first bump of a task (a table's first render binds
-  // a part per cell, over as many microtasks as the renderer flushes in), the rest wait for one
-  // raise, at the Root's next `sync()` (in the renderer's commit) or a microtask later. A release
-  // raises at once up to twenty a task: a removed row's cells give the tab stop away before the
-  // renderer's next flush.
-  const flush = () => {
-    if (queued && !context.instance.destroyed) raise()
-  }
-  box.bump = (release) => {
-    if (raised++ === 0) setTimeout(() => (raised = 0))
-    if (raised === 1 || (release && raised <= RELEASES_PER_TASK)) return raise()
-    if (queued) return
-    queued = true
-    queueMicrotask(flush)
-  }
+  const { raise, flush, notify } = tableRevisions(context, box)
   const change = context.change as (key: string, value: unknown, init: object) => boolean
   box.commit = (next, reason, event) => {
     const details = createDataTableChangeDetails(reason, event)
@@ -432,7 +409,7 @@ function createApi(context: Context<any, any>): DataTableApi {
   const controller = controllerOf(state(), options())
   // The registry and the measures notify a microtask later: a part bound since already rendered
   // them. The controller coalesces its own notifications, so they raise at once.
-  context.own(controller.subscribe(() => controller.changes !== seen && raise()))
+  context.own(controller.subscribe(() => notify(controller.changes)))
   const syncHost = () => {
     context.set('hostActive', virtualizer.isActive())
     raise()
