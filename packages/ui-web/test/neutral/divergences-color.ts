@@ -41,10 +41,13 @@ const noStateCallback = [
 const noControlledMode = [
   '<Rating /> > the value > keeps a controlled value until the prop changes',
   '<AngleSlider /> > events > keeps a controlled value until the parent passes the new one',
+  '<AngleSlider /> > events > asks again for a value the parent refused',
+  '<AngleSlider /> > pointer > asks again on a second press for a value the parent refused',
   // The development warning checks a controlled value; the web `value` is the default.
   '<ColorPicker /> > the value > shows an unparsable controlled value as null and warns in development',
   '<ColorPicker.Trigger /> and the popup > opening and closing > can be controlled with open and onOpenChange',
   '<ImageCompare /> > value > follows a controlled value and keeps it when the parent does not take a change',
+  '<ImageCompare /> > value > asks again for a value the parent refused',
 ]
 
 /** A control has no hidden input (`noHiddenInput` in `divergences.ts`): there is no `inputRef` to focus. */

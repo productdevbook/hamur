@@ -241,6 +241,29 @@ describe('imageComparePrimitive', () => {
     expect(root.style.getPropertyValue('--image-compare-position')).toBe('30%')
   })
 
+  it('asks again for a value the owner refused, on each press and each hover', () => {
+    const { before, root, changes } = render({ value: 30, moveOnHover: true })
+    for (let press = 0; press < 2; press += 1) {
+      pointer(before, 'pointerdown', { x: 40 })
+      pointer(document.body, 'pointermove', { x: 40 })
+      pointer(document.body, 'pointerup', { x: 40, buttons: 0 })
+    }
+    expect(changes).toEqual([
+      [20, 'track-press'],
+      [20, 'track-press'],
+    ])
+    changes.length = 0
+    for (let hover = 0; hover < 2; hover += 1) {
+      pointer(before, 'pointermove', { x: 80, buttons: 0 })
+      pointer(before, 'pointermove', { x: 80, buttons: 0 })
+      root.dispatchEvent(new MouseEvent('pointerleave'))
+    }
+    expect(changes).toEqual([
+      [40, 'pointer'],
+      [40, 'pointer'],
+    ])
+  })
+
   it('ignores presses, keys and hover when disabled', () => {
     const { before, after, input, root, changes } = render({ disabled: true, moveOnHover: true })
     expect(input.hasAttribute('disabled')).toBe(true)

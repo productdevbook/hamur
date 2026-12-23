@@ -197,13 +197,20 @@ const labelsOf = /* @__PURE__ */ (() => {
   }
 })()
 const statusOf = (state: View, index: number) => state.statuses[index] ?? 'loading'
-const isImage = (item: LightboxItem | undefined) => item != null && (item.type ?? 'image') === 'image'
+const isImage = (item: LightboxItem | undefined) =>
+  item != null && (item.type ?? 'image') === 'image'
 const currentIsLoadedImage = (state: View, options: Options) => {
   const index = current(state, options)
   return isImage(options.items[index]) && statusOf(state, index) === 'loaded'
 }
 
-type ControlName = 'previous' | 'next' | 'zoomIn' | 'zoomOut' | 'autoplayControl' | 'fullscreenButton'
+type ControlName =
+  | 'previous'
+  | 'next'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'autoplayControl'
+  | 'fullscreenButton'
 type ButtonProps = { disabled?: boolean; nativeButton?: boolean; focusableWhenDisabled?: boolean }
 
 const controlDisabled: Record<ControlName, (state: View, options: Options) => boolean> = {
@@ -269,7 +276,12 @@ const indexProp = () => /* @__PURE__ */ opt.number({ required: true })
 type IndexProps = { index: number }
 
 const slideStyle = (state: View, options: Options, index: number) => {
-  const offset = getLightboxSlideOffset(index, current(state, options), count(options), options.loop)
+  const offset = getLightboxSlideOffset(
+    index,
+    current(state, options),
+    count(options),
+    options.loop,
+  )
   const isCurrent = offset === 0
   const swipe = 'var(--lightbox-swipe-offset, 0px)'
   const vertical = options.orientation === 'vertical'
@@ -312,7 +324,8 @@ const lightboxSlots = (slot: any) => {
         'data-current': (state: View, options: Options, props: IndexProps) =>
           on(state.open && current(state, options) === (props.index ?? 0)),
       },
-      press: (part: any, event: Event) => lightboxOf(part.api).triggerPress(event, part.el, part.props),
+      press: (part: any, event: Event) =>
+        lightboxOf(part.api).triggerPress(event, part.el, part.props),
       bind: (el: Element, part: any) => lightboxOf(part.api).bindLightboxTrigger(el, part),
     }),
     portal: base.portal,
@@ -322,7 +335,11 @@ const lightboxSlots = (slot: any) => {
       attrs: {
         ...popupOwnAttrs,
         'aria-modal': 'true',
-        'aria-labelledby': /* @__PURE__ */ ref('title', undefined, (state: View) => state.titled > 0),
+        'aria-labelledby': /* @__PURE__ */ ref(
+          'title',
+          undefined,
+          (state: View) => state.titled > 0,
+        ),
         'aria-label': (state: View, options: Options) =>
           state.titled > 0 ? undefined : labelsOf(options).dialog,
         'data-zoomed': (state: View, options: Options) => on(zoomed(state, options)),
@@ -409,8 +426,7 @@ const lightboxSlots = (slot: any) => {
         'data-current': (state: View, options: Options, props: IndexProps) =>
           on(current(state, options) === props.index),
         'data-direction': (state: View) => state.direction ?? undefined,
-        'data-status': (state: View, _: Options, props: IndexProps) =>
-          statusOf(state, props.index),
+        'data-status': (state: View, _: Options, props: IndexProps) => statusOf(state, props.index),
       },
       bind: (el: Element, part: any) =>
         lightboxOf(part.api).bindSlide(el as HTMLElement, () => (part.props as IndexProps).index),
@@ -444,13 +460,15 @@ const lightboxSlots = (slot: any) => {
         fetchpriority: (state: View, options: Options, props: IndexProps) =>
           current(state, options) === props.index ? 'high' : 'low',
         draggable: 'false',
-        'data-status': (state: View, _: Options, props: IndexProps) =>
-          statusOf(state, props.index),
+        'data-status': (state: View, _: Options, props: IndexProps) => statusOf(state, props.index),
         'data-zoomed': (state: View, options: Options, props: IndexProps) =>
           on(current(state, options) === props.index && zoomed(state, options)),
       },
       bind: (el: Element, part: any) =>
-        lightboxOf(part.api).bindImage(el as HTMLImageElement, () => (part.props as IndexProps).index),
+        lightboxOf(part.api).bindImage(
+          el as HTMLImageElement,
+          () => (part.props as IndexProps).index,
+        ),
       state: (state: View, options: Options, props: IndexProps) => ({
         index: props.index,
         status: statusOf(state, props.index),
@@ -510,7 +528,10 @@ const lightboxSlots = (slot: any) => {
       press: (part: any, event: Event) =>
         lightboxOf(part.api).goTo((part.props as IndexProps).index, REASONS.itemPress, event),
       bind: (el: Element, part: any) =>
-        lightboxOf(part.api).bindThumbnail(el as HTMLElement, () => (part.props as IndexProps).index),
+        lightboxOf(part.api).bindThumbnail(
+          el as HTMLElement,
+          () => (part.props as IndexProps).index,
+        ),
       state: (state: View, options: Options, props: IndexProps) => ({
         index: props.index,
         current: current(state, options) === props.index,
@@ -712,7 +733,13 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     const image = currentImage()
     const size = sizeOf(index(), image)
     if (!image || !size) return { x: 0, y: 0 }
-    return clampPan(next, { width: image.offsetWidth, height: image.offsetHeight }, size, zoom(), true)
+    return clampPan(
+      next,
+      { width: image.offsetWidth, height: image.offsetHeight },
+      size,
+      zoom(),
+      true,
+    )
   }
 
   function applyTransform() {
@@ -836,7 +863,8 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       startOnReducedMotion()
     } else {
       pan = { x: 0, y: 0 }
-      if (zoom() !== 1) context.change('zoom' as never, 1 as never, { reason: REASONS.none } as never)
+      if (zoom() !== 1)
+        context.change('zoom' as never, 1 as never, { reason: REASONS.none } as never)
       stopPlaying(REASONS.none)
       pauseMedia(null)
       liveStatus.clear()
@@ -897,12 +925,20 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     cancelTimer?.()
     cancelTimer = undefined
     if (!state().playing || !isOpen() || hidden || items().length < 2) return
-    cancelTimer = context.timeout(() => {
-      cancelTimer = undefined
-      const target = getLightboxControlState('next', state().value, items().length, options().loop)
-      if (target.disabled) changePlaying(false, REASONS.autoplay)
-      else changeValue(target.value, REASONS.autoplay)
-    }, Math.max(0, options().autoplayInterval))
+    cancelTimer = context.timeout(
+      () => {
+        cancelTimer = undefined
+        const target = getLightboxControlState(
+          'next',
+          state().value,
+          items().length,
+          options().loop,
+        )
+        if (target.disabled) changePlaying(false, REASONS.autoplay)
+        else if (!changeValue(target.value, REASONS.autoplay)) armTimer()
+      },
+      Math.max(0, options().autoplayInterval),
+    )
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1057,7 +1093,11 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       const geometry = measure()
       if (!geometry) return
       const ratio = distance() / (gesture.pinch.distance || 1)
-      const target = clampLightboxZoom(gesture.pinch.zoom * ratio, options().minZoom, options().maxZoom)
+      const target = clampLightboxZoom(
+        gesture.pinch.zoom * ratio,
+        options().minZoom,
+        options().maxZoom,
+      )
       const before = zoom()
       pan = zoomedPan(geometry, before, target, gesture.start, midpoint())
       gesture.start = midpoint()
@@ -1190,7 +1230,12 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     if (!geometry) return
     const fitted = getFittedBox(geometry.box, geometry.size)
     const own = geometry.image.naturalWidth || geometry.size.width
-    changeZoom(getLightboxDoubleTapZoom(own, fitted.width, options().maxZoom), REASONS.pointer, event, point)
+    changeZoom(
+      getLightboxDoubleTapZoom(own, fitted.width, options().maxZoom),
+      REASONS.pointer,
+      event,
+      point,
+    )
   }
 
   function tap(event: PointerEvent, point: PanZoomPoint) {
@@ -1747,13 +1792,23 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     },
   )
 
-  context.own(() => {
+  const stop = () => {
     stopWatch()
     stopActive()
     stopStore()
     cancelTimer?.()
     cancelWheel?.()
-  })
+  }
+  // Destroyed and kept again in the same task (StrictMode), it stays; the destroy cleared its timers.
+  const own = () =>
+    context.own(() =>
+      queueMicrotask(() => {
+        if (context.instance.destroyed) return stop()
+        own()
+        armTimer()
+      }),
+    )
+  own()
 
   return Object.assign(Object.create(runtime) as DialogRuntime, {
     actions,

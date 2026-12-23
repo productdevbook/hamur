@@ -223,7 +223,7 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
         triggerElementRef: { current: element },
         mouseOnly: true,
         tree: tree(),
-        shouldOpen: () => true,
+        shouldOpen: () => !props().disabled,
       }
       add(
         () => [hoverEnabled(), store.select('isTriggerActive', id())],
@@ -330,7 +330,7 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
           intent.onTriggerMouseMove(at(event, element), {
             restMs: { current: props.delay ?? 300 },
             mouseOnly: true,
-            shouldOpen: () => true,
+            shouldOpen: () => triggerHovers.get(element)?.shouldOpen() ?? false,
           })
         }
         break

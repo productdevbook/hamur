@@ -1584,7 +1584,8 @@ export function createMenuRuntime(
       triggerElementRef: { current: element },
       mouseOnly: true,
       tree: treeRoot(),
-      shouldOpen: () => (props().shouldOpen ? props().shouldOpen() : true),
+      shouldOpen: () =>
+        !props().disabled && !store.select('disabled') && (props().shouldOpen?.() ?? true),
     }
     add(
       () => [hover().enabled, store.select('isTriggerActive', id())],

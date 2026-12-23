@@ -154,8 +154,10 @@ export function createAnimationsFinished(options: AnimationsFinishedOptions) {
   const { getElement, waitForStartingStyleRemoved = false, batch, flush } = options
   const frame = new Frame()
   let attributeObserver: MutationObserver | undefined
+  let request = 0
 
   const cancel = () => {
+    request += 1
     frame.cancel()
     attributeObserver?.disconnect()
     attributeObserver = undefined
@@ -163,6 +165,10 @@ export function createAnimationsFinished(options: AnimationsFinishedOptions) {
 
   const run = (fnToExecute: () => void, signal: AbortSignal | null = null) => {
     cancel()
+    const own = request
+    const whenCurrent = (step: () => void) => () => {
+      if (own === request && !signal?.aborted) step()
+    }
 
     const element = getElement()
     if (element == null) {
@@ -191,18 +197,10 @@ export function createAnimationsFinished(options: AnimationsFinishedOptions) {
         Promise.all(
           animations.filter(isFinite).map((animation) => animation.finished.then(noop)),
         ).then(
-          () => {
-            if (!signal?.aborted) {
-              done()
-            }
-          },
-          () => {
-            // An animation can be canceled because a property it depends on changed while it
-            // played. Wait for the element's current animations, which include a replacement.
-            if (!signal?.aborted) {
-              exec()
-            }
-          },
+          whenCurrent(done),
+          // An animation can be canceled because a property it depends on changed while it
+          // played. Wait for the element's current animations, which include a replacement.
+          whenCurrent(exec),
         )
       }
       // The element may have been replaced since `run` (a part made again): wait on the current one.
