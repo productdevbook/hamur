@@ -1,6 +1,5 @@
 import { watchSlowRead } from "../../app/dev-warn.ts"
 import { createError } from "../../app/error.ts"
-import type { LoaderOutcome } from "../../app/loader.ts"
 import type { ReadContext, Reads } from "../../app/read.ts"
 import { isRedirect, isRewrite, type HamurRedirect, type HamurRewrite } from "../../app/redirect.ts"
 import type { LazyRoute, LayoutMap } from "../../app/routes.ts"
@@ -13,7 +12,24 @@ import { HAMUR_E3084 } from "../../shared/diagnostics/client/HAMUR_E3084.ts"
 import { missingParam, readInput, type ReadPlace, type ReadRecord } from "../../shared/page-reads.ts"
 import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
-import { guardLazyRead, guardStatic, type LoadersContext } from "./loaders.ts"
+import type { Logger } from "../../log/logger.ts"
+import type { RequestStore } from "../../server/context.ts"
+import type { AsyncContext } from "../../server/telemetry/trace.ts"
+import { guardLazyRead, guardStatic } from "./static-window.ts"
+import type { tracedRead } from "./tracing.ts"
+
+/** What running a page's reads takes of the handler; it keeps the static reads already warned of. */
+export interface ReadsContext {
+  dev: boolean
+  readonly requestContext: AsyncContext<RequestStore> | undefined
+  log: { hamur: Pick<Logger, "warn"> }
+  warnedStatic: Set<string>
+  /** Dev only: told of each read that ended. */
+  devReads: ((run: ReadRun) => void) | undefined
+  /** What a function of `app/` a page reads gets beside its input. */
+  readContext: (event: HamurEvent) => ReadContext
+  tracedRead: typeof tracedRead
+}
 
 /** A page or a layout whose reads the server runs. */
 export interface ReadOwner {
@@ -146,7 +162,7 @@ function watchRead(report: (run: ReadRun) => void, level: string, name: string, 
  * What a read writes on the event goes through `guardReadHeaders`. `lost` is a URL no page matches.
  */
 export async function readsOf(
-  context: LoadersContext,
+  context: ReadsContext,
   event: HamurEvent,
   owners: ReadOwner[],
   place: ReadPlace & { path: string; lost?: boolean },
@@ -233,19 +249,4 @@ export async function readsOf(
       return { name, type: "reads", data }
     }),
   )
-}
-
-/** Outcomes of one chain level by level, the load of a level before its reads; the data of a load whose level a read ends is dropped. */
-export function byLevel(
-  names: string[],
-  loads: LoaderOutcome[],
-  reads: ReadOutcome[],
-): Array<LoaderOutcome | ReadOutcome> {
-  if (!reads.length) return loads
-  return names.flatMap((name) => {
-    const load = loads.find((outcome) => outcome.name === name)
-    const read = reads.find((outcome) => outcome.name === name)
-    if (!read || !load) return read ? [read] : load ? [load] : []
-    return load.type === "data" && read.type !== "reads" ? [read] : [load, read]
-  })
 }

@@ -9,7 +9,7 @@ const settled = (value: unknown): boolean =>
   settledOf(value as PromiseLike<unknown>) !== undefined
 
 export interface AwaitProps {
-  /** The promise, usually a deferred value of the route's loader; the content shows once it settled. */
+  /** The promise, usually the value of a lazy read; the content shows once it settled. */
   value?: unknown
   /** Shown while `value` is pending. */
   fallback?: JSXOutput

@@ -1,12 +1,10 @@
 import type { Payload, RenderTree, ResolvedRoute } from "../../adapter/types.ts"
 import type { PayloadList } from "./payload-list.ts"
 import type { HamurError } from "../error.ts"
-import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { EntryType } from "./history.ts"
 import type { Attempt, HookChain, NavigationState, NavigatorOptions, PaintedPage } from "./types.ts"
 import type { LazyRoute, SlotWait } from "../routes.ts"
 import type { Swap } from "../transition.ts"
-import type { UrlReads } from "../url-reads.ts"
 
 /** What `createNavigator` and its parts read and write while the navigator lives: one object, handed to each part. */
 export interface NavigatorState {
@@ -52,9 +50,8 @@ export interface NavigatorState {
   /** The chain the guards ask, switched when a page commits, before the route hooks wait for the scroll frame. */
   guardChain: HookChain | undefined
   shownPayload: Payload
-  /** How many times the client data cache was dropped. */
+  /** How many times the values of the reads were dropped. */
   drops: number
-  markCount: number
   /** The resumed page's hook chain until its modules loaded. */
   resumedChain: HookChain | undefined
   resumePending: boolean
@@ -68,34 +65,19 @@ export interface NavigatorState {
   // From the history commit to the end of the navigation the entry is not the page on screen, so scrolling is not saved under it.
   unpainted: boolean
   shownDuringUpdate: HamurError | undefined
-  /** The navigation (its id) or revalidation whose `restore` made the store hydrate; only it ends that hydration. */
-  hydratingFor: number | object | undefined
-  /** The intercepting route on screen in slot `slot` of the page `owner` of the page kept, with its data; any other commit clears it. */
-  interception:
-    | { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown>; reads?: Record<string, unknown> }
-    | undefined
+  /** The navigation (its id) whose `restore` made the store hydrate; only it ends that hydration. */
+  hydratingFor: number | undefined
+  /** The intercepting route on screen in slot `slot` of the page `owner` of the page kept, with its reads; any other commit clears it. */
+  interception: { owner: string; slot: string; tree: RenderTree; reads?: Record<string, unknown> } | undefined
   /** The slots of the page the entry painted, so the first navigation keeps a slot as later ones do. */
   seedingSlots: Promise<void> | undefined
   /** The pending component of each slot on screen whose data is on its way. */
   slotWaits: Map<string, SlotWait>
-  /** Ends the slot loads the page on screen still waits for, once another page takes its place. */
+  /** Ends the reads of the slots the page on screen still waits for, once another page takes its place. */
   slotLoading: AbortController | undefined
   listed: PayloadList | undefined
-  /** The dependencies of each route on screen, and the routes `refresh(key)` marked (with the mark's number) since their data loaded. */
-  shownDeps: Record<string, string[]>
-  shownEntries: Map<string, LoaderCacheEntry>
-  /** The chain on screen and, for each of its routes with data, what that data was loaded for. */
+  /** The chain on screen. */
   shownChain: LazyRoute[]
-  shownLoads: Record<string, string>
-  /** What the run that loaded each route on screen read from the URL, when it was recorded. */
-  shownReads: Record<string, UrlReads>
-  /** The routes on screen whose data is the build's, from a payload file or the prerendered document, so no other page keeps it. */
-  fileRoutes: Set<string>
-  /**
-   * The routes on screen whose data a `refresh()` made stale, with the number reserved when it was asked; a
-   * navigation never keeps them, and a commit that started after that number clears them.
-   */
-  dirty: Map<string, number>
 }
 
 export function createNavigatorState(
@@ -139,7 +121,6 @@ export function createNavigatorState(
     unloading: false,
     hookChain: undefined,
     guardChain: undefined,
-    markCount: 0,
     resumedChain: undefined,
     destroyed: false,
     navigated: false,
@@ -153,13 +134,7 @@ export function createNavigatorState(
     slotWaits: new Map(),
     slotLoading: undefined,
     listed: undefined,
-    shownDeps: {},
-    shownEntries: new Map(),
     shownChain: [],
-    shownLoads: {},
-    shownReads: {},
-    fileRoutes: new Set(),
-    dirty: new Map(),
   }
 }
 

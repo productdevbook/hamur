@@ -36,7 +36,7 @@ export interface AppHooks {
   "page:loading:start": () => void | Promise<unknown>
   /** Client only: when those loads settled, also on an error or a cancel. */
   "page:loading:end": () => void | Promise<unknown>
-  /** Before `refreshData(keys)` or `router.refresh()` runs the loads again; `keys` as given, `undefined` for `router.refresh()`. */
+  /** Before `refreshData(keys)` or `router.refresh()` runs the reads again; `keys` as given, `undefined` for `router.refresh()`. */
   "app:data:refresh": (keys?: string[]) => void | Promise<unknown>
   /** After `clearError(options)` cleared the error store and before its redirect. */
   "app:error:cleared": (options: { redirect?: string }) => void | Promise<unknown>

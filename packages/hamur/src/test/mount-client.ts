@@ -5,8 +5,6 @@ import { createError, type CreateErrorOptions } from "../app/error.ts"
 import { memoryHistory } from "../app/history.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import type { Navigator } from "../app/navigator/index.ts"
-import * as loadersFeature from "../app/navigator/loaders.ts"
-import * as loadsFeature from "../app/navigator/loads.ts"
 import * as readsFeature from "../app/navigator/reads.ts"
 import * as readsChunkFeature from "../app/navigator/reads-chunk.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
@@ -163,8 +161,6 @@ export function start(options: ClientOptions): Promise<void> {
           paths: emptyClientPaths(),
           features: {
             ...options.features,
-            loaders: loadersFeature,
-            loads: loadsFeature,
             readsChunk: readsChunkFeature,
             reads: readsFeature,
           },

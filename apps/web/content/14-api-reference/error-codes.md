@@ -321,13 +321,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1022](/errors/HAMUR_E1022) | meta.path is set on a page with child routes |  |
 | [HAMUR_E1023](/errors/HAMUR_E1023) | meta.path lacks the param of a matcher |  |
 | [HAMUR_E1024](/errors/HAMUR_E1024) | meta.alias has other params than its page |  |
-| [HAMUR_E1025](/errors/HAMUR_E1025) | searchKeys is not an array of string literals |  |
+| [HAMUR_E1025](/errors/HAMUR_E1025) | searchKeys is not an array of string literals | retired |
 | [HAMUR_E1026](/errors/HAMUR_E1026) | dynamicParams is not a literal boolean |  |
-| [HAMUR_E1027](/errors/HAMUR_E1027) | blocking is not the literal false |  |
+| [HAMUR_E1027](/errors/HAMUR_E1027) | blocking is not the literal false | retired |
 | [HAMUR_E1028](/errors/HAMUR_E1028) | A page file exports a name that never runs in it |  |
-| [HAMUR_E1029](/errors/HAMUR_E1029) | A load file has a .tsx or .jsx extension |  |
+| [HAMUR_E1029](/errors/HAMUR_E1029) | A load file has a .tsx or .jsx extension | retired |
 | [HAMUR_E1030](/errors/HAMUR_E1030) | A file name looks like a misspelled special file |  |
-| [HAMUR_E1031](/errors/HAMUR_E1031) | A file exports a load that nothing reads |  |
+| [HAMUR_E1031](/errors/HAMUR_E1031) | A file exports a load that nothing reads | retired |
 | [HAMUR_E1032](/errors/HAMUR_E1032) | A file under app/pages exports a list of paths the build does not read there |  |
 | [HAMUR_E1033](/errors/HAMUR_E1033) | A boundary file has no page |  |
 | [HAMUR_E1034](/errors/HAMUR_E1034) | One page or folder has two boundary files of one kind |  |
@@ -365,14 +365,14 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1066](/errors/HAMUR_E1066) | A route rule path mixes text and a param in a segment |  |
 | [HAMUR_E1067](/errors/HAMUR_E1067) | A page has a .server file |  |
 | [HAMUR_E1068](/errors/HAMUR_E1068) | A page has a .client file |  |
-| [HAMUR_E1069](/errors/HAMUR_E1069) | A page module file has an old name |  |
-| [HAMUR_E1070](/errors/HAMUR_E1070) | A page has two load files |  |
-| [HAMUR_E1071](/errors/HAMUR_E1071) | A load file has no page |  |
-| [HAMUR_E1072](/errors/HAMUR_E1072) | A load file exports generateStaticParams |  |
+| [HAMUR_E1069](/errors/HAMUR_E1069) | A page has a .shared file |  |
+| [HAMUR_E1070](/errors/HAMUR_E1070) | A page has two load files | retired |
+| [HAMUR_E1071](/errors/HAMUR_E1071) | A load file has no page | retired |
+| [HAMUR_E1072](/errors/HAMUR_E1072) | A load file exports generateStaticParams | retired |
 | [HAMUR_E1073](/errors/HAMUR_E1073) | dynamicParams is set without entries |  |
-| [HAMUR_E1074](/errors/HAMUR_E1074) | A non-blocking load file exports headers |  |
-| [HAMUR_E1075](/errors/HAMUR_E1075) | A load file exports no load, head or entries |  |
-| [HAMUR_E1076](/errors/HAMUR_E1076) | A load file exports a form action |  |
+| [HAMUR_E1074](/errors/HAMUR_E1074) | A non-blocking load file exports headers | retired |
+| [HAMUR_E1075](/errors/HAMUR_E1075) | A load file exports no load, head or entries | retired |
+| [HAMUR_E1076](/errors/HAMUR_E1076) | A load file exports a form action | retired |
 | [HAMUR_E1077](/errors/HAMUR_E1077) | A tool's exposedTo entry is not an origin |  |
 | [HAMUR_E1078](/errors/HAMUR_E1078) | A tool's annotations hold an unknown key |  |
 | [HAMUR_E1079](/errors/HAMUR_E1079) | A tool file does not parse |  |
@@ -383,9 +383,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1084](/errors/HAMUR_E1084) | A tool name is invalid |  |
 | [HAMUR_E1085](/errors/HAMUR_E1085) | Two tools have one name |  |
 | [HAMUR_E1086](/errors/HAMUR_E1086) | Two layouts have one name |  |
-| [HAMUR_E1087](/errors/HAMUR_E1087) | A layout load file has no layout |  |
-| [HAMUR_E1088](/errors/HAMUR_E1088) | A layout has two load files |  |
-| [HAMUR_E1089](/errors/HAMUR_E1089) | A layout load file exports no load or head |  |
+| [HAMUR_E1087](/errors/HAMUR_E1087) | A layout load file has no layout | retired |
+| [HAMUR_E1088](/errors/HAMUR_E1088) | A layout has two load files | retired |
+| [HAMUR_E1089](/errors/HAMUR_E1089) | A layout load file exports no load or head | retired |
 | [HAMUR_E1090](/errors/HAMUR_E1090) | A task file does not default-export defineTask |  |
 | [HAMUR_E1091](/errors/HAMUR_E1091) | defineTask has no object literal |  |
 | [HAMUR_E1092](/errors/HAMUR_E1092) | The options of defineTask are spread |  |
@@ -538,7 +538,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W1239](/errors/HAMUR_W1239) | A read, middleware, plugin or async data call is still running |  |
 | [HAMUR_W1240](/errors/HAMUR_W1240) | A navigation to an instant page blocks |  |
 | [HAMUR_W1241](/errors/HAMUR_W1241) | A page has a hydration mismatch |  |
-| [HAMUR_W1242](/errors/HAMUR_W1242) | A load file has an export Hamur does not read |  |
+| [HAMUR_W1242](/errors/HAMUR_W1242) | A load file has an export Hamur does not read | retired |
 | [HAMUR_W1243](/errors/HAMUR_W1243) | The mode makes every page noindex |  |
 | [HAMUR_E1244](/errors/HAMUR_E1244) | An env reference names an entry it may not read |  |
 | [HAMUR_E1245](/errors/HAMUR_E1245) | An app/app.config file is in the app |  |
@@ -698,7 +698,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1399](/errors/HAMUR_E1399) | A prerender entry holds a key next to params |  |
 | [HAMUR_E1400](/errors/HAMUR_E1400) | A prerender entry has a cacheKey that is not a string |  |
 | [HAMUR_E1401](/errors/HAMUR_E1401) | A prerender entry lacks a param of the page |  |
-| [HAMUR_E1402](/errors/HAMUR_E1402) | A prerender entry names a param the page does not have |  |
+| [HAMUR_E1402](/errors/HAMUR_E1402) | A prerender entry names a param the page does not have | retired |
 | [HAMUR_E1403](/errors/HAMUR_E1403) | A prerender entry holds a param of the wrong type |  |
 | [HAMUR_E1404](/errors/HAMUR_E1404) | A prerender entry holds a param its matcher refuses |  |
 | [HAMUR_E1405](/errors/HAMUR_E1405) | A prerender entry holds a key that is neither a param nor a search key |  |
@@ -803,6 +803,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1504](/errors/HAMUR_E1504) | A read calls a handler on a site without a server |  |
 | [HAMUR_E1505](/errors/HAMUR_E1505) | readsWait of a route middleware is not a literal |  |
 | [HAMUR_E1506](/errors/HAMUR_E1506) | The build cannot use the entries of a page |  |
+| [HAMUR_E1507](/errors/HAMUR_E1507) | A page or a layout has a load file |  |
 
 ## Server (2001 – 2999)
 
@@ -817,7 +818,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2007](/errors/HAMUR_W2007) | HAMUR_LOG_LEVEL or HAMUR_LOG_FORMAT has an invalid value |  |
 | [HAMUR_W2008](/errors/HAMUR_W2008) | The server makes an app key for this process |  |
 | [HAMUR_W2009](/errors/HAMUR_W2009) | A set-cookie arrives after the response was sent |  |
-| [HAMUR_W2010](/errors/HAMUR_W2010) | Several loaders prime one key |  |
+| [HAMUR_W2010](/errors/HAMUR_W2010) | Several loaders prime one key | retired |
 | [HAMUR_W2011](/errors/HAMUR_W2011) | The payload holds a private runtime config value |  |
 | [HAMUR_W2012](/errors/HAMUR_W2012) | A signed cookie is read after the response started streaming |  |
 | [HAMUR_W2013](/errors/HAMUR_W2013) | A status or header is set after the response headers are final |  |
@@ -827,7 +828,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2017](/errors/HAMUR_W2017) | A partial name is used twice on one page |  |
 | [HAMUR_W2018](/errors/HAMUR_W2018) | useAsyncData redirects after the response started streaming |  |
 | [HAMUR_W2019](/errors/HAMUR_W2019) | Island pages do not hydrate under hamur dev | retired |
-| [HAMUR_W2020](/errors/HAMUR_W2020) | A load with blocking = false redirects or sets the status |  |
+| [HAMUR_W2020](/errors/HAMUR_W2020) | A load with blocking = false redirects or sets the status | retired |
 | [HAMUR_W2021](/errors/HAMUR_W2021) | A static page reads the request |  |
 | [HAMUR_W2022](/errors/HAMUR_W2022) | A page has an inline script that the hash policy does not allow |  |
 | [HAMUR_W2023](/errors/HAMUR_W2023) | defineServer fetch never calls a stage the app configures |  |
@@ -914,7 +915,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2104](/errors/HAMUR_E2104) | A batch handler returned the wrong number of results |  |
 | [HAMUR_E2105](/errors/HAMUR_E2105) | A server handler file does not export a defineHandler value |  |
 | [HAMUR_E2106](/errors/HAMUR_E2106) | The adapter cannot render an island |  |
-| [HAMUR_E2107](/errors/HAMUR_E2107) | A headers function sets a cookie |  |
+| [HAMUR_E2107](/errors/HAMUR_E2107) | A headers function sets a cookie | retired |
 | [HAMUR_E2108](/errors/HAMUR_E2108) | A static page reads the request and the prerender fails |  |
 | [HAMUR_E2109](/errors/HAMUR_E2109) | A rewrite points outside the app's base URL |  |
 | [HAMUR_E2110](/errors/HAMUR_E2110) | A stage of the pipeline ran twice for one request |  |
@@ -1341,7 +1342,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3036](/errors/HAMUR_E3036) | An island with children has on="only" |  |
 | [HAMUR_E3037](/errors/HAMUR_E3037) | Two islands of a page share a persist id |  |
 | [HAMUR_E3038](/errors/HAMUR_E3038) | An island's library is not in experimental.islandLibraries |  |
-| [HAMUR_E3039](/errors/HAMUR_E3039) | A page's serialization export is not a mode |  |
+| [HAMUR_E3039](/errors/HAMUR_E3039) | A page's serialization export is not a mode | retired |
 | [HAMUR_E3040](/errors/HAMUR_E3040) | A navigation names a route that does not exist |  |
 | [HAMUR_E3041](/errors/HAMUR_E3041) | A route middleware is not a function |  |
 | [HAMUR_E3042](/errors/HAMUR_E3042) | The history state cannot be kept |  |
@@ -1852,7 +1853,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W5834](/errors/HAMUR_W5834) | no_prefix prerenders only the default locale |  |
 | [HAMUR_E5835](/errors/HAMUR_E5835) | A locale file key contains a dot |  |
 | [HAMUR_E5836](/errors/HAMUR_E5836) | useI18n runs without @hamur/i18n |  |
-| [HAMUR_E5837](/errors/HAMUR_E5837) | useTranslation runs before the i18n app plugin |  |
+| [HAMUR_E5837](/errors/HAMUR_E5837) | useTranslation runs before the i18n app plugin | retired |
 | [HAMUR_E5838](/errors/HAMUR_E5838) | The file of i18n.catalog has no defineCatalog default export |  |
 | [HAMUR_E5839](/errors/HAMUR_E5839) | defineCatalog has no load function |  |
 | [HAMUR_E5840](/errors/HAMUR_E5840) | defineCatalog ttl is not a positive number |  |

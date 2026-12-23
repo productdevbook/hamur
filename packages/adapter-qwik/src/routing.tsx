@@ -39,7 +39,6 @@ import {
   relativeTarget,
   resolveLinkTarget,
   resolveRelative,
-  routeDataOf,
   searchTarget,
   warnRemovedLinkProps,
   requireApp,
@@ -56,8 +55,6 @@ import type {
   PrefetchOn,
   RenderContext,
   ResolvedRoute,
-  RouteDataName,
-  RouteDataOf,
   RouteFor,
   RouteName,
   RouteValue,
@@ -477,18 +474,11 @@ export function useLayoutSegment(slot?: string): Readonly<Signal<string | null>>
   return useComputed$(() => segmentsAt(app, level, slot)[0] ?? null)
 }
 
-/** `route.matched`, outermost first, each with its params and the data of its loader. */
+/** `route.matched`, outermost first, each with its params and the values of its reads. */
 export function useMatches(): Readonly<Signal<MatchedRoute[]>> {
   const app = appOf("useMatches")
   const level = useContext(HAMUR_LEVEL, NO_PATH)
-  return useComputed$(() => matchesOf(levelRoute(app, level), app.data, app.reads))
-}
-
-/** The loader data of route `name` while it is matched, else `undefined`. */
-export function useRouteData<N extends RouteDataName>(name: N): Readonly<Signal<RouteDataOf<N>>> {
-  const app = appOf("useRouteData")
-  const level = useContext(HAMUR_LEVEL, NO_PATH)
-  return useComputed$(() => routeDataOf(levelRoute(app, level), app.data, name) as RouteDataOf<N>)
+  return useComputed$(() => matchesOf(levelRoute(app, level), app.reads))
 }
 
 type Search = RouteValue["search"]

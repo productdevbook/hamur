@@ -166,7 +166,7 @@ export type {
   LoadingIndicatorStore,
 } from "../app/loading-indicator.ts"
 export { isPending, mergeCallOptions, resolveCallOptions } from "./fetch-defaults.ts"
-export { matchesOf, routeDataOf } from "./matches.ts"
+export { matchesOf } from "./matches.ts"
 export { dataOfLevel } from "./reads.ts"
 export type { LevelSource } from "./reads.ts"
 export { layoutOf, layoutSegments } from "./segments.ts"
@@ -276,10 +276,7 @@ export type {
   MatchedRoute,
   NavigationState,
   RenderMode,
-  RouteDataName,
-  RouteDataOf,
   RouteError,
-  RouteLoaderData,
   RouteFor,
   RouteName,
   RouteState,
@@ -287,5 +284,4 @@ export type {
   RouterApi,
   SearchUpdate,
   SetSearch,
-  UseDataArgs,
 } from "./api.ts"

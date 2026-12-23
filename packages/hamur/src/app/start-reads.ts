@@ -5,9 +5,7 @@ import { earlyTargets, layoutBefore, type EarlyPage } from "./early-reads.ts"
 import { deferredEntries } from "../shared/deferred.ts"
 import { createPageReads, leavesPage, readRounds, type EarlyRuns, type ReadsRequest } from "./reads.ts"
 import { readPlace } from "./read-place.ts"
-import { loadModules, slotInput, type LayoutSetting, type SlotLoad, type TableMatch } from "./routes.ts"
-
-const NONE: DataResult = { type: "data", data: {} }
+import { loadModules, slotInput, type LayoutSetting, type SlotPage, type TableMatch } from "./routes.ts"
 
 type Place = Pick<ResolvedRoute, "params" | "search">
 
@@ -76,32 +74,29 @@ export interface StartReads
   /** The page of `url`, whose `chain` ends above a failed route. */
   match: TableMatch
   lost: boolean
-  slots: SlotLoad[]
-  /** What the load files give; `undefined` for a page without any. */
-  loading: Promise<DataResult> | undefined
-  /** The page's payload file, asked for when no load file reads it. */
+  slots: SlotPage[]
+  /** The page's payload file, asked for on a static build. */
   payloadFile(): Promise<DataResult>
-  loadSlots(): Promise<Array<{ slot: SlotLoad; result: DataResult }>>
-  slotInput(slot: SlotLoad): Promise<Place>
+  slotInput(slot: SlotPage): Promise<Place>
   early: EarlyStart | undefined
   /** Code that may change who asks came after `early`: its reads are sent again. */
   changed: boolean
 }
 
-/** Runs the load files and the reads of the first page and its slots; `drops` is `cacheDrops()` of when they were asked for, unset when a drop came since. */
+/** Runs the reads of the first page and its slots; `drops` is `cacheDrops()` of when they were asked for, unset when a drop came since. */
 export async function startReads(page: StartReads): Promise<{
   result: DataResult
-  slots: Array<{ slot: SlotLoad; result: DataResult }>
+  slots: Array<{ slot: SlotPage; result: DataResult }>
   loadedAt: number
   drops: number | undefined
 }> {
-  const { chain, layout, layouts, url, shown, signal, routes, baseURL, match, lost, loading, early, changed } = page
+  const { chain, layout, layouts, url, shown, signal, routes, baseURL, match, lost, early, changed } = page
   const { runtimeConfig } = page
   if (changed) early?.reading.disown(early.runs, true)
   const sent = changed ? undefined : early
   const reading = early?.reading ?? createPageReads({ routes, baseURL, origin: url.href, runtimeConfig })
   const file = isPrerenderedData()
-    ? await ownReads(await (loading ?? page.payloadFile()), {
+    ? await ownReads(await page.payloadFile(), {
         url,
         query: "",
         match,
@@ -121,35 +116,27 @@ export async function startReads(page: StartReads): Promise<{
       file,
       early: sent?.runs,
     })
-  const slotLoading = page.loadSlots()
-  slotLoading.catch(() => {})
   const loadedAt = sent?.loadedAt ?? Date.now()
   const slotParts = Promise.all(
-    page.slots.map(async (slot) => {
-      const reads = open({ chain: slot.match.chain }, slot.match, await page.slotInput(slot))
-      const loaded = (await slotLoading).find(
-        (entry) => entry.slot.owner === slot.owner && entry.slot.name === slot.name,
-      )
-      return { slot, reads, loaded: loaded?.result ?? NONE }
-    }),
+    page.slots.map(async (slot) => ({
+      slot,
+      reads: open({ chain: slot.match.chain }, slot.match, await page.slotInput(slot)),
+    })),
   )
   slotParts.catch(() => {})
   const reads = open({ chain, layout }, match, page)
-  const loaded = file?.type === "data" ? file : ((await loading) ?? NONE)
+  const answer = file?.type === "data" ? file : undefined
   const parts = await slotParts
   const rounds = readRounds(() => reads?.outdated() || parts.some((part) => part.reads?.outdated()))
   let result: DataResult
-  let slots: Array<{ slot: SlotLoad; result: DataResult }> = []
+  let slots: Array<{ slot: SlotPage; result: DataResult }> = []
   let drops: number
   do {
     drops = cacheDrops()
-    result = reads ? await reads.join(loaded) : loaded
+    result = reads ? await reads.join(answer) : (answer ?? { type: "data" })
     if (leavesPage(result)) break
     slots = await Promise.all(
-      parts.map(async (part) => ({
-        slot: part.slot,
-        result: part.reads ? await part.reads.join(part.loaded) : part.loaded,
-      })),
+      parts.map(async (part) => ({ slot: part.slot, result: (await part.reads?.join()) ?? { type: "data" } })),
     )
     if (result.type === "data" && slots.some((slot) => leavesPage(slot.result))) break
   } while (rounds.again())
@@ -193,9 +180,9 @@ export async function readUnread({
   baseURL,
   runtimeConfig,
   ...page
-}: UnreadReads): Promise<{ result: DataResult; slots: Array<{ slot: SlotLoad; result: DataResult }> }> {
+}: UnreadReads): Promise<{ result: DataResult; slots: Array<{ slot: SlotPage; result: DataResult }> }> {
   const reading = createPageReads({ routes, baseURL, origin: url.href, runtimeConfig })
-  const file: DataResult = { type: "data", data: {}, reads }
+  const file: DataResult = { type: "data", reads }
   const built = new URL(url)
   built.search = ""
   const open = (part: Pick<ReadsRequest, "chain" | "layout">, at: TableMatch, place: Place) =>
@@ -218,9 +205,11 @@ export async function readUnread({
   ])
   const rounds = readRounds(() => [main, ...beside].some((part) => part?.outdated()))
   let result: DataResult
-  let slots: Array<{ slot: SlotLoad; result: DataResult }>
+  let slots: Array<{ slot: SlotPage; result: DataResult }>
   do {
-    const [own, ...others] = await Promise.all([main, ...beside].map(async (part) => (await part?.join(NONE)) ?? NONE))
+    const [own, ...others] = await Promise.all(
+      [main, ...beside].map(async (part): Promise<DataResult> => (await part?.join()) ?? { type: "data" }),
+    )
     result = own!
     slots = lacking.map((slot, at) => ({ slot, result: others[at]! }))
   } while (rounds.again(result))

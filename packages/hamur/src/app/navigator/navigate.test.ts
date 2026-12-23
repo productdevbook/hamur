@@ -3,12 +3,10 @@ import { appRoots } from "../../shared/app-id.ts"
 import { createAppUpdate } from "../app-update.ts"
 import { redirect } from "../redirect.ts"
 import { createError, setErrorStore, showError } from "../error.ts"
-import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
-import type { AppContext } from "../app.ts"
+import { navigatorReady, type Navigator } from "./index.ts"
 import { setPrerenderedData } from "../data.ts"
 import { read } from "../read.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
-import type { LoaderContext, LoaderModule } from "../loader.ts"
 import { matchAppRule } from "../../shared/route-rules.ts"
 import { disableScrollHandling } from "../navigation.ts"
 import type { Middleware } from "../middleware.ts"
@@ -745,60 +743,6 @@ describe("redirects that load the document or replace the entry", () => {
 })
 
 describe("more navigate() options", () => {
-  function loadsSetup() {
-    const runs = { layout: 0, a: 0, b: 0 }
-    const routes: LazyRoute[] = [
-      {
-        name: "a",
-        path: "/a",
-        hasLoader: true,
-        component: async () => ({ default: "a" }),
-        sharedLoader: async () => ({ load: ({ depends }: LoaderContext) => (depends("posts"), { a: ++runs.a }) }),
-        children: [],
-      },
-      {
-        name: "b",
-        path: "/b",
-        hasLoader: true,
-        component: async () => ({ default: "b" }),
-        sharedLoader: async () => ({ load: ({ depends }: LoaderContext) => (depends("users"), { b: ++runs.b }) }),
-        children: [],
-      },
-    ]
-    history.replaceState(null, "", "/a")
-    const nav = makeNavigator({
-      root,
-      routes,
-      layouts: { default: async () => ({ default: "D" }) },
-      layoutLoaders: ["default"],
-      layoutSharedLoaders: {
-        default: async () => ({ load: ({ depends }: LoaderContext) => (depends("users"), { run: ++runs.layout }) }),
-      },
-      baseURL: "/",
-      route: {
-        name: "a",
-        path: "/a",
-        fullPath: "/a",
-        params: {},
-        query: {},
-        search: {},
-        hash: "",
-        meta: {},
-        matched: [],
-      },
-      payload: {
-        route: "a",
-        data: { "layout:default": { run: 0 }, a: { a: 0 } },
-        state: {},
-        config: {},
-        serverRendered: true,
-      },
-      adapter: { update: () => {} },
-    })
-    navigator = nav
-    return { nav, runs }
-  }
-
   /** `/a` is on screen; it, `/b` and their layout read one handler each, and two async-data entries are mounted. */
   function readsSetup() {
     const runs = { layout: 0, a: 0, b: 0 }
@@ -857,22 +801,6 @@ describe("more navigate() options", () => {
     expect(refreshed).toHaveLength(2)
   })
 
-  test("refresh: [key] re-runs only the kept loaders that depend on that key", async () => {
-    const { nav, runs } = loadsSetup()
-    await nav.refresh()
-    await settle()
-    expect(runs.layout).toBe(1)
-    await nav.navigate("/b", { refresh: ["nothing"] })
-    await settle()
-    expect([runs.layout, runs.b]).toEqual([1, 1])
-    await nav.navigate("/a", { refresh: ["posts"] })
-    await settle()
-    expect(runs.layout).toBe(1)
-    await nav.navigate("/b", { refresh: ["users"] })
-    await settle()
-    expect(runs.layout).toBe(2)
-  })
-
   test("disableScrollHandling() in onAfterNavigate leaves the scroll, in onNavigate the navigation never scrolls, and outside a navigation it does nothing", async () => {
     const { navigator } = setup(async () => routesAnswer({}))
     const behaviors: Array<ScrollBehavior | undefined> = []
@@ -908,134 +836,6 @@ describe("more navigate() options", () => {
     expect(updates.map((update) => update.route)).toEqual(["plain"])
     expect(document.activeElement).toBe(field as never)
     expect(focused).toEqual([])
-  })
-})
-
-test("a layout load that lists the params of the page keeps its data between two pages whose readParams differ", async () => {
-  const listed: string[][] = []
-  const updates: unknown[] = []
-  history.replaceState(null, "", "/a")
-  navigator = makeNavigator({
-    root,
-    routes: [
-      { ...page("a", "/a"), readParams: { locale: "en" } },
-      { ...page("b", "/b"), readParams: { locale: "fr" } },
-    ],
-    layouts: { default: async () => ({ default: "D" }) },
-    layoutLoaders: ["default"],
-    layoutSharedLoaders: {
-      default: async () => ({
-        load: ({ params }: LoaderContext) => (listed.push(Object.keys(params)), { keys: Object.keys(params) }),
-      }),
-    },
-    baseURL: "/",
-    route: {
-      name: "a",
-      path: "/a",
-      fullPath: "/a",
-      params: {},
-      query: {},
-      search: {},
-      hash: "",
-      meta: {},
-      matched: [],
-    },
-    payload: {
-      route: "a",
-      data: { "layout:default": { keys: [] } },
-      state: {},
-      config: {},
-      serverRendered: true,
-    },
-    adapter: { update: ({ payload }) => void updates.push(payload.data) },
-  })
-  await navigator.navigate("/b")
-  await settle()
-  expect([listed, updates.at(-1)]).toEqual([[], { "layout:default": { keys: [] } }])
-  await navigator.navigate("/b", { refreshAll: true })
-  await settle()
-  expect(listed).toEqual([[]])
-})
-
-describe("blocking = false loads on client navigations", () => {
-  const dash = (mod: LoaderModule, children: LazyRoute[] = []): LazyRoute => ({
-    ...page("dash", "/dash"),
-    hasLoader: true,
-    sharedLoader: async () => mod,
-    children,
-  })
-  const setup = (routes: LazyRoute[], options: Partial<NavigatorOptions> = {}) => {
-    const updates: Array<{ route: string; data: Record<string, unknown> }> = []
-    navigator = makeNavigator({
-      root,
-      routes: [page("index", "/"), ...routes],
-      baseURL: "/",
-      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
-      adapter: {
-        update: (ctx) =>
-          void updates.push({ route: ctx.route.name, data: ctx.payload.data as Record<string, unknown> }),
-      },
-      ...options,
-    })
-    return { navigator, updates }
-  }
-  const within = <T>(work: Promise<T>) => Promise.race([work.then(() => "done"), Bun.sleep(3_000).then(() => "waited")])
-
-  test("a navigation commits before the load settles, and a navigation between its children does not wait for the kept promise", async () => {
-    const gate = new Promise<never>(() => {})
-    const { navigator, updates } = setup([
-      dash({ load: () => gate, blocking: false }, [page("dash-a", "/dash/a"), page("dash-b", "/dash/b")]),
-    ])
-    expect(await within(navigator.navigate("/dash/a"))).toBe("done")
-    expect(updates.at(-1)!.data.dash).toBeInstanceOf(Promise)
-    expect(await within(navigator.navigate("/dash/b"))).toBe("done")
-    expect(updates.at(-1)!.route).toBe("dash-b")
-  })
-
-  test("a dependency recorded after the load's first await makes refresh(key) run it again", async () => {
-    let runs = 0
-    const load = async ({ depends }: LoaderContext) => {
-      await Bun.sleep(5)
-      depends("late")
-      return { v: ++runs }
-    }
-    const { navigator } = setup([dash({ load, blocking: false })])
-    await navigator.navigate("/dash")
-    await until(() => runs === 1)
-    await navigator.refresh("late")
-    await until(() => runs === 2)
-    expect(runs).toBe(2)
-  })
-
-  test("a rejected value is dropped from the loader cache, so the next navigation within staleTime runs the load again; a fulfilled one is reused", async () => {
-    let runs = 0
-    let finished = 0
-    const load = async () => {
-      runs++
-      await Bun.sleep(5)
-      finished++
-      if (runs === 1) throw new Error("down")
-      return { v: runs }
-    }
-    const { navigator } = setup([dash({ load, blocking: false })], { data: { staleTime: 60_000 } })
-    for (let i = 0; i < 3; i++) {
-      await navigator.navigate("/dash")
-      await until(() => finished === runs)
-      await navigator.navigate("/")
-    }
-    expect(runs).toBe(2)
-  })
-
-  test("a load file with head and blocking = false but no load still gives its head", async () => {
-    const pushed: unknown[] = []
-    const app = testApp()
-    app.head = {
-      ...app.head,
-      push: (input: unknown) => (pushed.push(input), { patch() {}, dispose() {} }),
-    } as AppContext["head"]
-    const { navigator } = setup([dash({ head: () => ({ title: "Dash" }), blocking: false })], { app })
-    await navigator.navigate("/dash")
-    expect(pushed).toContainEqual(expect.objectContaining({ title: "Dash" }))
   })
 })
 

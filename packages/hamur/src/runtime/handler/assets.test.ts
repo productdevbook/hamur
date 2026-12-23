@@ -37,21 +37,18 @@ const manifest: Manifest = {
   plugins: files("plugin"),
   routes: { docs: files("docs"), "docs-page": files("page"), side: files("side") },
   layouts: { guide: files("layout") },
-  loaders: { "docs-page": files("loader"), "layout:guide": files("layout-loader") },
   chunks: {
     urls: [
       "/_hamur/app.js",
       "/_hamur/docs.js",
-      "/_hamur/layout-loader.js",
       "/_hamur/layout.js",
-      "/_hamur/loader.js",
       "/_hamur/page.js",
       "/_hamur/plugin.js",
       "/_hamur/shared.js",
       "/_hamur/side.js",
     ],
-    keys: ["", "docs0001", "lload001", "layout01", "loader01", "page0001", "plugin01", "shared01", "side0001"],
-    imports: [[7], [7], [], [7], [], [7], [], [], []],
+    keys: ["", "docs0001", "layout01", "page0001", "plugin01", "shared01", "side0001"],
+    imports: [[5], [5], [5], [5], [], [], []],
   },
   importMap: {
     "#shop-chunk/entry": "/_hamur/entry.js",
@@ -75,16 +72,14 @@ const manifest: Manifest = {
   },
 }
 
-test("a route chain with a layout, a loader and a slot: each root file with a key, and none the import map names", () => {
+test("a route chain with a layout and a slot: each root file with a key, and none the import map names", () => {
   const chain = [route("docs"), route("docs-page")]
   const { roots } = routeRoots(manifest, chain, "guide", false, ["side"])
   expect(chunkTable(manifest, roots, [], "shop")).toEqual({
     "#shop-chunk/plugin01": "/_hamur/plugin.js",
     "#shop-chunk/layout01": "/_hamur/layout.js",
-    "#shop-chunk/lload001": "/_hamur/layout-loader.js",
     "#shop-chunk/docs0001": "/_hamur/docs.js",
     "#shop-chunk/page0001": "/_hamur/page.js",
-    "#shop-chunk/loader01": "/_hamur/loader.js",
     "#shop-chunk/side0001": "/_hamur/side.js",
   })
   const assets = routeAssets(manifest, chain, "guide", false, ["side"])

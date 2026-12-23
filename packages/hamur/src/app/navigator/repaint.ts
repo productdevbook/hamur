@@ -1,6 +1,6 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
-import type { Head, HeadInput } from "../head.ts"
+import type { Head } from "../head.ts"
 import type { BaseFunctions, NavigatorHost } from "./host.ts"
 import type { Attempt, Navigator, NavigatorOptions } from "./types.ts"
 import type { Covering, LayoutMap, LazyRoute, LoadedSlot, PageModule, ResolvedLayout, TableMatch } from "../routes.ts"
@@ -9,13 +9,10 @@ import type { NavigatorState } from "./state.ts"
 /** What repainting the page on screen and rebuilding a resumed one read of `createNavigator`'s closure: the navigator state, which they read and write. */
 export interface RepaintContext extends Pick<
   BaseFunctions,
-  | "runtimeConfigOf"
   | "logRenderFailure"
   | "logShownError"
-  | "chainHeads"
   | "setRouteHeads"
   | "toPageError"
-  | "createRouteContextValues"
   | "appRootOf"
   | "loadAppRoot"
   | "startBoundaries"
@@ -40,10 +37,8 @@ export interface RepaintContext extends Pick<
 
   readonly state: NavigatorState
 
-  noop(): void
   pageURL(): URL
   matchPath(pathname: string): TableMatch | undefined
-  loaderChain(chain: LazyRoute[], meta: ResolvedRoute["meta"] | undefined): LazyRoute[]
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   readonly syncHead: NavigatorHost["syncHead"]
   readonly outlets: NavigatorHost["outlets"]
@@ -65,10 +60,8 @@ export function createRepaint(parent: RepaintContext) {
     contextHref,
     loadErrorPage,
     startURL,
-    noop,
     pageURL,
     matchPath,
-    loaderChain,
     loadModules,
     syncHead,
     outlets,
@@ -77,13 +70,10 @@ export function createRepaint(parent: RepaintContext) {
     showErrorPage,
     loadDocument,
     navigationError,
-    runtimeConfigOf,
     logRenderFailure,
     logShownError,
-    chainHeads,
     setRouteHeads,
     toPageError,
-    createRouteContextValues,
     appRootOf,
     loadAppRoot,
     startBoundaries,
@@ -128,17 +118,13 @@ export function createRepaint(parent: RepaintContext) {
     const built = await resolveSearch(toResolvedRoute(startURL, match, modules), modules)
     const meta = shown.meta.layout === undefined ? built.meta : { ...built.meta, layout: shown.meta.layout }
     const route: ResolvedRoute = { ...shown, params: built.params, search: built.search, meta, matched: built.matched }
-    const heads = [
-      ...metaHeads(route),
-      ...(await screenHeads(match, route, startURL, (state.shownPayload.data ?? {}) as Record<string, unknown>)),
-    ]
     state.resumePending = false
     if (state.currentRoute !== shown || state.errorPageRendered) return undefined
     state.currentRoute = route
     chain.modules = modules
     chain.route = route
     if (state.paintedPage) state.paintedPage = { ...state.paintedPage, meta: route.meta }
-    setRouteHeads(app.head as Partial<Head> | undefined, heads)
+    setRouteHeads(app.head as Partial<Head> | undefined, metaHeads(route))
     return { shown, route }
   }
 
@@ -156,7 +142,6 @@ export function createRepaint(parent: RepaintContext) {
     const meta = changed ?? route.meta
     let modules: PageModule[]
     let extras: [ResolvedLayout | undefined, unknown, (Covering | undefined)[], unknown[], LoadedSlot[]]
-    let loadHeads: HeadInput[] = []
     try {
       modules = await loadModules(match.chain)
       extras = await Promise.all([
@@ -166,12 +151,6 @@ export function createRepaint(parent: RepaintContext) {
         loadTemplates(match.chain),
         loadSlots(match, true, startBoundaries),
       ])
-      loadHeads = await screenHeads(
-        match,
-        changed ? { ...route, meta } : route,
-        url,
-        (next.data ?? {}) as Record<string, unknown>,
-      )
     } catch (error) {
       if (!stale()) pageFailed(error)
       return false
@@ -179,12 +158,7 @@ export function createRepaint(parent: RepaintContext) {
     if (stale()) return false
     state.shownPayload = next
     committed?.()
-    const headChanged = syncHead(
-      url,
-      [...metaHeads(route), ...loadHeads],
-      next.boundary !== undefined,
-      match.chain.at(-1)?.files,
-    )
+    const headChanged = syncHead(url, metaHeads(route), next.boundary !== undefined, match.chain.at(-1)?.files)
     state.shownDuringUpdate = undefined
     try {
       const tree = outlets(
@@ -224,28 +198,6 @@ export function createRepaint(parent: RepaintContext) {
     return !stale()
   }
 
-  /** The load heads of the page on screen for `route`, from `data`. */
-  async function screenHeads(
-    match: NonNullable<ReturnType<typeof matchPath>>,
-    route: ResolvedRoute,
-    url: URL,
-    data: Record<string, unknown>,
-  ): Promise<HeadInput[]> {
-    const loaders = loaderChain(match.chain, route.meta)
-    if (!loaders.some((record) => record.hasLoader && record.sharedLoader)) return []
-    return chainHeads(loaders, data, {
-      params: route.params,
-      query: route.query,
-      search: route.search,
-      url,
-      route,
-      setHeaders: noop,
-      runtimeConfig: runtimeConfigOf(app) as never,
-      signal: new AbortController().signal,
-      context: createRouteContextValues(),
-    })
-  }
-
   /** A refresh that failed shows the error page at the current URL with no history entry. */
   function pageFailed(raw: unknown): void {
     const error = toPageError(raw)
@@ -254,5 +206,5 @@ export function createRepaint(parent: RepaintContext) {
     showErrorPage(error, pageURL())
   }
 
-  return { repaint, screenHeads, pageFailed, resumeShown }
+  return { repaint, pageFailed, resumeShown }
 }

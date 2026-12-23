@@ -156,6 +156,7 @@ test("the param sets of a page an access rule may cover have no address, and the
     path: "/:id",
     file: "app/pages/[id].ts",
     list: [{ id: "a" }],
+    readNames: [],
     fixed: true,
   }
   const url = "http://localhost/_hamur/params/dev/item.json"

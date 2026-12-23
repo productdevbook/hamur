@@ -1,11 +1,11 @@
 /** `devServer.slowWarning`: the kinds of call that warn when they run long. */
-export type SlowKind = "loader" | "read" | "middleware" | "plugin" | "async data"
+export type SlowKind = "read" | "middleware" | "plugin" | "async data"
 
 /** A client navigation that reached its page, for the page's `meta.instant` check. */
 export interface NavigationWait {
   path: string
   ms: number
-  /** The page file of the last route with a read the page waits for, else the `load` file of the page, else its page file. */
+  /** The page file of the last route with a read the page waits for, else the page's own. */
   file: string | undefined
 }
 

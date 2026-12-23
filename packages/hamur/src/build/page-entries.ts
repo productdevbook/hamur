@@ -16,11 +16,9 @@ export type EntriesSource =
   { list: unknown[]; handler?: undefined } | { list?: undefined; handler: { file: string; exported: string } }
 
 const sources = new WeakMap<RouteRecord, EntriesSource>()
-/** The records whose `fixedParams` comes from the page's `meta`, not from its load file. */
-const fixedByPage = new WeakSet<RouteRecord>()
 const lists = new WeakMap<HamurContext, ReadonlyMap<string, unknown[] | undefined>>()
 
-/** The `entries` a page file exports; `undefined` for a page whose load file lists its paths, and for one without a list. */
+/** The `entries` a page file exports; `undefined` for one without a list. */
 export const entriesOf = (route: RouteRecord): EntriesSource | undefined => sources.get(route)
 
 /** The file of each page the build reads `entries` in, with the list it holds. */
@@ -30,8 +28,8 @@ export const pageLists = (hamur: HamurContext): ReadonlyMap<string, unknown[] | 
 /** Takes what `resolveEntries` wrote off `records`, so a scan that runs again starts from what the files say. */
 export function clearEntries(records: RouteRecord[]): void {
   for (const route of records) {
-    if (sources.delete(route)) delete route.entries
-    if (!fixedByPage.delete(route)) continue
+    if (!sources.delete(route)) continue
+    delete route.entries
     delete route.fixedParams
     delete route.refusalNeeds
   }
@@ -60,9 +58,6 @@ export async function resolveEntries(hamur: HamurContext, scan: EntriesScan): Pr
   for (const route of scan.records) {
     const entries = scan.entries(route.file)
     if (entries) {
-      const load = route.entries ? route.loader : undefined
-      if (load !== undefined)
-        throw entriesError(entries.at, `is also an export of ${scan.shown(load)}`, "Keep one of the two")
       if (!scan.pages.has(route) || route.pathless)
         throw entriesError(
           entries.at,
@@ -79,15 +74,9 @@ export async function resolveEntries(hamur: HamurContext, scan: EntriesScan): Pr
       route.entries = true
     }
     if (readLiterals(route).dynamicParams !== false) continue
-    if (!route.entries)
-      throw new ScanError(
-        "HAMUR_E1073",
-        diagnostic("HAMUR_E1073", { shown: scan.shown(route.file), sets: "sets meta.dynamicParams: false" }),
-      )
-    if (route.fixedParams) continue
-    fixedByPage.add(route)
+    if (!entries) throw new ScanError("HAMUR_E1073", diagnostic("HAMUR_E1073", { shown: scan.shown(route.file) }))
     route.fixedParams = true
-    route.refusalNeeds = await refusalNeedsOf(route.file, route.loader)
+    route.refusalNeeds = await refusalNeedsOf(route.file)
   }
   // Set only once every page was read, so after a scan that failed in dev the handlers of the last one stay closed.
   nameEntriesHandlers(hamur, handlers)
@@ -109,24 +98,10 @@ export async function resolveEntries(hamur: HamurContext, scan: EntriesScan): Pr
 function checkQueryNames(route: RouteRecord, scan: EntriesScan): void {
   const params = paramsOf(route.path).map(({ name }) => name)
   if (!params.length && !scan.queryNames(route).length)
-    throw new ScanError(
-      "HAMUR_E1048",
-      diagnostic("HAMUR_E1048", {
-        file: scan.shown(route.file),
-        path: route.path,
-        lacks: "none of its reads takes a searchParam",
-      }),
-    )
+    throw new ScanError("HAMUR_E1048", diagnostic("HAMUR_E1048", { file: scan.shown(route.file), path: route.path }))
   const clash = searchNames(route.reads).find((name) => params.includes(name))
   if (clash === undefined) return
-  const name = JSON.stringify(clash)
-  throw new ScanError(
-    "HAMUR_E1361",
-    diagnostic("HAMUR_E1361", {
-      file: scan.shown(route.file),
-      clash: `reads take param(${name}) and searchParam(${name})`,
-    }),
-  )
+  throw new ScanError("HAMUR_E1361", diagnostic("HAMUR_E1361", { file: scan.shown(route.file), name: clash }))
 }
 
 async function handlerFor(

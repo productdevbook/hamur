@@ -2,7 +2,7 @@ import type { Head, HeadEntry, HeadInput } from "./head.ts"
 
 const routeHeads = new WeakMap<object, HeadEntry[]>()
 
-/** Replaces the load-head entries of the screen in `head` with `inputs`; with none it only removes them. True when any entry was removed or pushed, so the caller applies the head. */
+/** Replaces the route's head entries of the screen in `head` with `inputs`; with none it only removes them. True when any entry was removed or pushed, so the caller applies the head. */
 export function setRouteHeads(head: Partial<Head> | undefined, inputs: HeadInput[]): boolean {
   if (!head) return false
   const previous = routeHeads.get(head) ?? []

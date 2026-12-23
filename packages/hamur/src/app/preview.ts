@@ -40,7 +40,7 @@ export function isPreviewMode(app: Pick<AppContext, "state"> | undefined): boole
   return typeof stored === "object" && stored !== null && stored.enabled === true
 }
 
-/** True in the browser while the first payload said `draft`; `ctx.draft` of a `load` there. */
+/** True in the browser while the first payload said `draft`. */
 export function previewDraft(app: AppContext): boolean {
   return app.state?.get?.<StoredPreview>(PREVIEW_STATE)?.draft === true
 }

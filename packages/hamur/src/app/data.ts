@@ -2,31 +2,19 @@ import { queryFolder } from "../shared/payload-key.ts"
 import { parse } from "../shared/serialize.ts"
 import { CHUNK_RETRY_DELAY } from "./chunk.ts"
 import type { RedirectFlags } from "./redirect.ts"
-import type { LazyRoute } from "./routes.ts"
-import type { UrlReads } from "./url-reads.ts"
 
 /** The values of reads, by level and name. */
 export type ReadValues = Record<string, Record<string, unknown>>
 
 export type AsyncEntries = Record<string, { data?: unknown; error?: unknown }>
 
-/** The route whose `load` here ended the page, unset when it is not known, with what the routes before it in the chain loaded. */
-interface EndedBy {
-  route?: string
-  data?: Record<string, unknown>
-}
-
 export type DataResult =
   | {
       type: "data"
-      data: Record<string, unknown>
       /** The values of the `reads` of the page, its layout and its slots. */
       reads?: ReadValues
       /** A payload part of the file could not be read, so `reads` lacks its reads. */
       unread?: true
-      deps?: Record<string, string[]>
-      /** What each route's `load` run read from the URL. */
-      urlReads?: Record<string, UrlReads>
       async?: AsyncEntries
       state?: Record<string, unknown>
       status?: number
@@ -35,25 +23,15 @@ export type DataResult =
       /** The components its documents took from files. */
       documentComponents?: string[]
     }
-  | ({ type: "redirect"; to: string } & RedirectFlags & EndedBy)
-  /** A `load` returned `rewrite()`; `to` is the app path with its query. */
-  | ({ type: "rewrite"; to: string } & EndedBy)
+  | ({ type: "redirect"; to: string } & RedirectFlags)
+  /** A read returned `rewrite()`; `to` is the app path with its query. */
+  | { type: "rewrite"; to: string }
   /** `unread`: the payload parts that could not be read, on a static build. */
   | { type: "reload"; unread?: UnreadPart[] }
-  /** `route`: the route whose load or read failed, with `data` and `reads`, what the routes before it in the chain loaded. */
-  | {
-      type: "error"
-      error: unknown
-      route?: string
-      data?: Record<string, unknown>
-      reads?: ReadValues
-    }
+  /** `route`: the route whose read failed, with `reads`, the values of the levels before it. */
+  | { type: "error"; error: unknown; route?: string; reads?: ReadValues }
 
 export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
-
-export function hasLoaders(chain: Pick<LazyRoute, "hasLoader">[]): boolean {
-  return chain.some((route) => route.hasLoader)
-}
 
 let prerenderedData = false
 let cacheDropper: (() => void) | undefined
@@ -64,7 +42,7 @@ export function cacheDrops(): number {
   return drops
 }
 
-/** Set by the navigator while it runs: drops its client loader-data cache. */
+/** Set by the navigator while it runs: drops the values of its reads. */
 export function setCacheDropper(next: (() => void) | undefined): void {
   cacheDropper = next
 }
@@ -73,7 +51,7 @@ export function getCacheDropper(): (() => void) | undefined {
   return cacheDropper
 }
 
-/** A non-GET `$fetch` in the browser drops every client loader-data cache entry, when it is sent and when it ends. */
+/** A non-GET `$fetch` in the browser drops the values of the reads, when it is sent and when it ends. */
 export function dropCachedData(): void {
   drops++
   cacheDropper?.()
@@ -81,7 +59,7 @@ export function dropCachedData(): void {
 
 const cookieListeners = new Set<() => void>()
 
-/** A cookie changed in the browser: drops the loader-data cache and every `useSnapshot` value. */
+/** A cookie changed in the browser: drops the values of the reads and every `useSnapshot` value. */
 export function cookiesChanged(): void {
   dropCachedData()
   for (const listener of [...cookieListeners]) listener()
@@ -224,64 +202,12 @@ export async function fillParts(
   return unread
 }
 
-function routeError(value: unknown): unknown {
-  if (typeof value !== "object" || value === null) return undefined
-  const keys = Object.keys(value)
-  const error = (value as { error?: unknown }).error
-  return keys.length === 1 && error instanceof Error ? error : undefined
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
-
-/** The `deps` of an answer, when it has a record of string lists. */
-export function depsOf(value: unknown): { deps?: Record<string, string[]> } {
-  if (!isRecord(value)) return {}
-  const deps: Record<string, string[]> = {}
-  for (const [name, list] of Object.entries(value))
-    if (Array.isArray(list)) deps[name] = list.filter((item): item is string => typeof item === "string")
-  return { deps }
-}
-
-const readNames = (value: unknown): string[] | true | undefined =>
-  value === true
-    ? true
-    : Array.isArray(value) && value.every((item) => typeof item === "string")
-      ? (value as string[])
-      : undefined
-
-/** The well-formed records of a payload's `urlReads`. */
-export function urlReadsOf(value: unknown): Record<string, UrlReads> {
-  const reads: Record<string, UrlReads> = {}
-  if (!value || typeof value !== "object" || Array.isArray(value)) return reads
-  for (const [name, entry] of Object.entries(value)) {
-    if (!entry || typeof entry !== "object") continue
-    const params = readNames((entry as UrlReads).params)
-    const search = readNames((entry as UrlReads).search)
-    if (params !== undefined && search !== undefined) reads[name] = { params, search }
-  }
-  return reads
-}
-
-function urlReadsField(value: unknown): { urlReads?: Record<string, UrlReads> } {
-  const urlReads = urlReadsOf(value)
-  return Object.keys(urlReads).length ? { urlReads } : {}
-}
 
 function namesField(field: "islandKeys" | "documentComponents", value: unknown): Record<string, string[]> {
   if (!Array.isArray(value)) return {}
   const names = value.filter((name): name is string => typeof name === "string")
   return names.length ? { [field]: names } : {}
-}
-
-/** The error result a routes body stands for when one of its entries is a route error. */
-function routesError(routes: Record<string, unknown>): DataResult | undefined {
-  const data: Record<string, unknown> = {}
-  for (const [route, value] of Object.entries(routes)) {
-    const error = routeError(value)
-    if (error) return { type: "error", error, route, data }
-    data[route] = value
-  }
-  return undefined
 }
 
 const BROWSER_CHALLENGE = /(?:^|,)\s*(?:basic|digest|negotiate|ntlm)(?=[\s,]|$)/i
@@ -307,8 +233,6 @@ export async function fetchData(
     return { type: "reload" }
   const text = await response.text()
   let body: {
-    deps?: unknown
-    urlReads?: unknown
     reads?: unknown
     status?: unknown
     data?: Record<string, unknown>
@@ -335,25 +259,20 @@ export async function fetchData(
     unread = missing.length > 0
     if (unread && prerenderedData) return { type: "reload", unread: missing }
   }
-  const { $async, $deferred, ...routes } = body.data
-  return (
-    routesError(routes) ?? {
-      type: "data",
-      data: routes,
-      ...depsOf(body.deps),
-      ...urlReadsField(body.urlReads),
-      ...(reads ? { reads } : {}),
-      ...(unread ? { unread } : {}),
-      async: isRecord($async) ? ($async as AsyncEntries) : {},
-      state: isRecord(body.state) ? body.state : {},
-      ...(typeof body.status === "number" ? { status: body.status } : {}),
-      ...namesField("islandKeys", body.islandKeys),
-      ...namesField("documentComponents", body.documentComponents),
-    }
-  )
+  const { $async } = body.data
+  return {
+    type: "data",
+    ...(reads ? { reads } : {}),
+    ...(unread ? { unread } : {}),
+    async: isRecord($async) ? ($async as AsyncEntries) : {},
+    state: isRecord(body.state) ? body.state : {},
+    ...(typeof body.status === "number" ? { status: body.status } : {}),
+    ...namesField("islandKeys", body.islandKeys),
+    ...namesField("documentComponents", body.documentComponents),
+  }
 }
 
-/** The payload file of a prerendered page where a server can answer instead: `reload` for a missing, old or unreadable one, so `load` and the reads run. Never rejects. */
+/** The payload file of a prerendered page where a server can answer instead: `reload` for a missing, old or unreadable one, so the reads run. Never rejects. */
 export async function fetchPayload(
   url: string,
   signal?: AbortSignal,

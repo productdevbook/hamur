@@ -115,7 +115,7 @@ GET /shop/lost {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: 574 bytes, sha256 c024caec99b64c67
-    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /shop/broken {accept: text/html}
     500 Internal Server Error
@@ -124,7 +124,7 @@ GET /shop/broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     body: 596 bytes, sha256 8c9556276ebd1a75
-    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+    calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /shop/hello.txt
     200
@@ -199,8 +199,8 @@ GET /shop/r/7 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1311 bytes, sha256 d37965fd332ae870
-    calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    body: 1281 bytes, sha256 a5585f3f211d1995
+    calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /shop/up
     200

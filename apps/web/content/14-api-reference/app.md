@@ -535,10 +535,6 @@ A component on the page that calls `useAsyncData(getPost, { id })` with the hand
 
 `useData(reads)` gives the values by name. It takes the declaration of the component's own page or layout, or of one above it: from the component's level outwards, the first whose reads have the same names, handlers, inputs and `lazy`. So a component below a layout imports the layout's `reads`. No such level fails with [HAMUR_E3082](/errors/HAMUR_E3082); a pending, error or not-found component gets the data of the levels above it, and for its page's own [HAMUR_E3083](/errors/HAMUR_E3083).
 
-### `Loader`, `LoaderContext`, `SharedLoaderContext`, `Load`, `LoadContext`, `LoadHead`, `HamurLoaders`, `LoaderData`, `noteDependency`
-
-The types of the `x.load.ts` files of older apps. Write `reads` instead: [`hamur upgrade --fix`](/cli#from-loadts-to-reads) moves such a file into its page.
-
 ## Middleware
 
 ### `defineRouteMiddleware`, `RouteMiddlewareOptions`
@@ -677,7 +673,7 @@ interface DevtoolsCurrentRoute {
   name: string
   path: string
   params: Record<string, string | string[]>
-  matches: Array<{ name: string; path: string; data: unknown }>
+  matches: Array<{ name: string; path: string }>
 }
 interface DevtoolsRead {
   level: string
@@ -689,7 +685,6 @@ interface DevtoolsRead {
   data?: unknown
 }
 interface DevtoolsPayload {
-  data: Record<string, unknown>
   reads: DevtoolsRead[]
   state: Record<string, unknown>
   asyncData: Array<{ key: string; status: string; error?: unknown }>

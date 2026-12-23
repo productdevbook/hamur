@@ -21,12 +21,12 @@ List what you find under the five kinds, each with its `file:line` and what repl
 
 ### Types
 
-A hand-written type that repeats what a handler or `load` takes or returns is deleted, also inside `useData<{ … }>()`. Its users write:
+A hand-written type that repeats what a handler takes or returns is deleted, also inside `useData<{ … }>()`. Its users write:
 
 | The type of                          | Write                                                                                                                                |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| the data of a page                   | nothing: `useData<Route.Name>()`, with `Route` from `./+types/<page>`                                                                |
-| a part of it, for a component's prop | `LoaderData<"index">["books"][number]`, with `LoaderData` from `hamur/app`                                                           |
+| the data of a page                   | nothing: `useData(reads)`, with the `reads` the page exports                                                                         |
+| a part of it, for a component's prop | `DataOf<typeof reads>["books"][number]`, with `DataOf` from `hamur/app`                                                              |
 | what a handler returns               | `Awaited<ReturnType<typeof getBook>>`, with `import type { getBook } from "#server"`                                                 |
 | what a handler takes                 | `Parameters<typeof getBook>[0]`                                                                                                      |
 | a row of `@hamur/db`                 | `Row<"books">`, with `import type { Row } from "@hamur/db"`                                                                          |
@@ -34,13 +34,12 @@ A hand-written type that repeats what a handler or `load` takes or returns is de
 | an API that is not part of the app   | its OpenAPI document in `typescript.openapi`, then `bunx hamur typegen`; without one, the type stays, in the file that calls the API |
 
 - **Handlers come from `#server`; everything else of the server only with `import type`.** A value import would send server code and its secrets to the browser. The build refuses it; never get past that by moving the value to `shared/` or `app/`.
-- `load` is written `satisfies Route.Load` (`satisfies Load` if it reads no `params`), never `: Route.Load`, which loses its type.
-- In Angular the data of a page is `injectData<Route.Name>()`, as in the other libraries.
+- In Angular the data of a page is `injectData(reads)`, as in the other libraries.
 - A handler that returns `any` or an unchecked `as Book` has no type to infer. Fix that first.
 
 ### Calls
 
-`fetch("/api/…")`, an `api.get()` helper or a client store that only calls the app's own endpoints becomes a call of the handler: `useAsyncData(getBook, { id })`, `load`, `useAction` or `Form` (`docs/data.md`, `docs/forms-and-login.md`).
+`fetch("/api/…")`, an `api.get()` helper or a client store that only calls the app's own endpoints becomes a call of the handler: `read(getBook, { id: param("id") })` in the page's `reads`, `useAsyncData(getBook, { id })`, `useAction` or `Form` (`docs/data.md`, `docs/forms-and-login.md`).
 
 - A `raw: true` handler cannot be called this way. Rewrite it with `input` and a returned value first (`docs/handlers.md`).
 - `$fetch("/api/…")` without a type argument is typed already and stays.

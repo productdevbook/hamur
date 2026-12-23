@@ -424,39 +424,6 @@ describe("pending components", () => {
       }
     })
 
-    test("a navigation to a meta.instant page whose load a prefetch ran reports no wait", async () => {
-      const waits: NavigationWait[] = []
-      setDevWarnings({ slow: (_kind, _name, _where, work) => work(), blocked: (wait) => void waits.push(wait) })
-      try {
-        navigator = makeNavigator({
-          root,
-          routes: [
-            page("index", "/"),
-            {
-              ...page("pre", "/pre"),
-              component: async () => ({ default: "pre", meta: { instant: true } }),
-              hasLoader: true,
-              sharedLoader: async () => ({ load: after(300, {}) }),
-            },
-          ],
-          baseURL: "/",
-          payload: {},
-          adapter: { update: () => {} },
-        })
-        await navigator.navigate("/")
-        jest.useFakeTimers()
-        const prefetched = navigator.prefetch("/pre")
-        await advance(400)
-        await prefetched
-        const done = navigator.navigate("/pre")
-        await advance(400)
-        await done
-        expect(waits).toEqual([])
-      } finally {
-        setDevWarnings(undefined)
-      }
-    })
-
     test("a meta.instant page whose reads a hover sent reports no wait, ended or not at the click; another names the last page file with a read it waits for", async () => {
       const waits: NavigationWait[] = []
       setDevWarnings({ slow: (_kind, _name, _where, work) => work(), blocked: (wait) => void waits.push(wait) })

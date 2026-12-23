@@ -5,7 +5,7 @@ import { decided } from "./deciding.ts"
 import { devReadTime, setDevReads, timeDevRead } from "./dev-reads.ts"
 import { watchSlowRead } from "./dev-warn.ts"
 import { createError } from "./error.ts"
-import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
+import { createReadCache, type ReadCacheEntry } from "./read-cache.ts"
 import { pastCache } from "./function-page.ts"
 import type { ReadContext, Reads } from "./read.ts"
 import {
@@ -68,7 +68,7 @@ interface Held {
   file?: true
   /** Older than the page accepts: it is read again once it shows. */
   old?: true
-  entry?: LoaderCacheEntry
+  entry?: ReadCacheEntry
   /** What a lazy read shows of it; `data` is there once it ended with a value. */
   later?: Later
 }
@@ -241,8 +241,8 @@ export interface RefreshRequest {
 
 /** The reads of one page, or of one slot page, on their way. */
 export interface PageReads {
-  /** What the page shows of `load`, the answer of its load files, and the reads: level by level, the load of a level before its reads. */
-  join(load: DataResult): Promise<DataResult>
+  /** What the page shows of the reads and `page`: the answer of its payload file, or the status it keeps. */
+  join(page?: DataResult): Promise<DataResult>
   readonly wanted: readonly Wanted[]
   /** A refresh or a renewal: its values replace those on screen one by one, and what it fails to get stays as the screen has it. */
   readonly over: boolean
@@ -434,7 +434,7 @@ export function createPageReads({
   dropped?: boolean
   now?: () => number
 }) {
-  const cache = createLoaderCache({ longest: true })
+  const cache = createReadCache()
   const running = new Map<string, Run>()
   let screen = new Map<string, Map<string, Shown>>()
   let dropped = 0
@@ -451,7 +451,7 @@ export function createPageReads({
   const isBefore = (run: Run) =>
     run.drops !== epoch() || isPassed(run) || run.sent < (refused.get(run.key) ?? Number.NEGATIVE_INFINITY)
   /** The entries that hold a value of the build. */
-  const files = new WeakSet<LoaderCacheEntry>()
+  const files = new WeakSet<ReadCacheEntry>()
 
   if (import.meta.dev !== false) {
     const stateOf = (held: Held, staleTime: number) => {
@@ -719,7 +719,7 @@ export function createPageReads({
     }
   }
 
-  const heldOf = (entry: LoaderCacheEntry): Held => ({
+  const heldOf = (entry: ReadCacheEntry): Held => ({
     key: entry.key,
     data: entry.data,
     ...(entry.status === undefined ? {} : { status: entry.status }),
@@ -849,7 +849,7 @@ export function createPageReads({
       }
     }
 
-    async function outcome(): Promise<{ result: DataResult; level: string; reads: Values }> {
+    async function outcome(): Promise<{ result: DataResult; reads: Values }> {
       await settle()
       failed = []
       await Promise.all(
@@ -901,13 +901,13 @@ export function createPageReads({
         }
         if (failure) {
           const { [level]: _, ...above } = reads
-          return { result: ending(failure.error, level, run, above, shown), level, reads: above }
+          return { result: ending(failure.error, level, run, above, shown), reads: above }
         }
         ;(reads[level] ??= {})[name] = shownValue(each)
         if (!lazy) status = each.held!.status ?? status
       }
-      const result: DataResult = { type: "data", data: {}, reads, ...(status === undefined ? {} : { status }) }
-      return { result, level: "", reads }
+      const result: DataResult = { type: "data", reads, ...(status === undefined ? {} : { status }) }
+      return { result, reads }
     }
 
     return {
@@ -923,29 +923,18 @@ export function createPageReads({
         return next
       },
       outdated: () => lost().length > 0,
-      async join(load) {
-        if (load.type === "reload") return load
-        const at = (name: string | undefined) => chain.findIndex((record) => record.name === name)
-        const ended = load.type === "data" ? chain.length : at(load.route)
-        const leaves = leavesPage(load)
-        if (leaves && !wanted.some((each) => at(each.level) < ended)) return load
-        const { result, level, reads } = await outcome()
+      async join(page = { type: "data" }) {
+        if (leavesPage(page)) return page
+        const { result, reads } = await outcome()
+        if (page.type === "error") {
+          const pages = new Set(chain.map(({ name }) => name))
+          joined = Object.fromEntries(Object.entries(reads).filter(([level]) => !pages.has(level)))
+          return { ...page, reads: joined }
+        }
         joined = reads
-        if (result.type === "data" && load.type === "data") {
-          if (isPrerenderedData()) joined = { ...(load.reads as Values | undefined), ...reads }
-          return {
-            ...load,
-            reads: joined,
-            ...(result.status === undefined ? {} : { status: result.status }),
-          }
-        }
-        if (load.type !== "data" && (result.type === "data" || ended <= at(level))) {
-          if (leaves) return load
-          const below = new Set(chain.slice(Math.max(0, at(load.route))).map(({ name }) => name))
-          joined = Object.fromEntries(Object.entries(reads).filter(([id]) => !below.has(id)))
-          return { ...load, reads: joined }
-        }
-        return result.type === "error" && load.data ? { ...result, data: load.data } : result
+        if (result.type !== "data") return result
+        if (isPrerenderedData()) joined = { ...page.reads, ...reads }
+        return { ...page, reads: joined, ...(result.status === undefined ? {} : { status: result.status }) }
       },
       renew(next, renewed) {
         if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) {
@@ -1132,7 +1121,7 @@ export function createPageReads({
   /** The cache takes the value of `held`, unless it is of before the last drop. */
   function store(held: Held): void {
     if (held.entry || held.drops !== epoch() || isPending(held) || held.later?.ended === "failed") return
-    const entry = cache.set(held.key, held.data, [held.key], held.sent, held.status)
+    const entry = cache.set(held.key, held.data, held.sent, held.status)
     if (!entry) return
     held.entry = entry
     if (held.file) files.add(entry)
@@ -1356,10 +1345,10 @@ export function createPageReads({
     return { over: false, given: () => wanted }
   }
 
-  /** The status the reads on screen of the levels `of` give the page once `group` shows; `loaded` is that of its load files. */
-  function statusWith(group: PageReads | undefined, of: (level: string) => boolean, loaded: unknown): unknown {
+  /** The status the reads on screen of the levels `of` give the page once `group` shows; `before` is what they had without one. */
+  function statusWith(group: PageReads | undefined, of: (level: string) => boolean, before: unknown): unknown {
     const next = new Map(group?.given().map((each) => [`${each.level}\n${each.name}`, each.held!]))
-    let status: unknown = loaded
+    let status: unknown = before
     for (const [level, values] of screen)
       if (of(level))
         for (const [name, { held, lazy }] of values)

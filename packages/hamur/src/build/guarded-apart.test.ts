@@ -180,12 +180,6 @@ export const getRows = defineHandler({ method: "GET", handler: () => ({ rows: gl
 export const listCustomers = defineHandler({ method: "GET", handler: () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer })) });
 `,
 }
-const loadPages = {
-  "app/pages/index.ts": pages["app/pages/index.ts"],
-  "app/pages/admin/[customer].ts": `export default () => "<h1>customer</h1>";`,
-  "app/pages/admin/[customer].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.rows });
-export const entries = () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer }));`,
-}
 const config = (preset: string, routeRules: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => (${JSON.stringify({ framework: "fake", preset, routeRules, ...extra })}));`
 
@@ -238,18 +232,6 @@ describe("what a build writes of a page under an access rule", () => {
       for (const page of ["admin/a", "admin/b"]) {
         const { reads, parts } = await out.payload(page)
         expect([page, parts, reads]).toEqual([page, undefined, { "admin-customer": { customer: { rows } } }])
-        expect(await out.html(page)).toContain(rows)
-        expect(await out.html(page)).not.toContain("_hamur/payload/")
-      }
-    }, 60_000)
-
-    test(`two pages under ${key} write no part of the data their load files give`, async () => {
-      seed(["a", "b"])
-      const out = await outputOf((await built(loadPages, config("bun", rules))).root)
-      expect(out.parts).toEqual([])
-      for (const page of ["admin/a", "admin/b"]) {
-        const { data, parts } = await out.payload(page)
-        expect([page, parts, Object.values(data)]).toEqual([page, undefined, [{ rows }]])
         expect(await out.html(page)).toContain(rows)
         expect(await out.html(page)).not.toContain("_hamur/payload/")
       }

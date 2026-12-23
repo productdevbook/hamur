@@ -41,7 +41,7 @@ import {
   emptySlots,
   loadSlots,
   slotInput,
-  slotLoads,
+  slotsWithReads,
   slotEntryNames,
   withOutlets,
   matchIntercept,
@@ -226,7 +226,7 @@ describe("slots", () => {
         chain: slot.match?.chain.map((entry) => entry.name),
       })),
     ).toEqual([{ owner: 0, name: "team", chain: ["dash@team"] }])
-    expect(slotLoads(match)).toEqual([])
+    expect(slotsWithReads(match)).toEqual([])
     expect(slotEntryNames(match)).toEqual(["dash@team"])
     expect(emptySlots(match)).toEqual([])
     const { components } = await tree([dash(team)], "/dash")
@@ -257,7 +257,7 @@ describe("slots", () => {
     const match = createRouteTable([dash(withDefault)]).match("/dash/settings")!
     expect(match.chain.map((entry) => entry.name)).toEqual(["dash", "dash-settings"])
     expect(match.slots).toEqual([{ owner: 0, name: "team" }])
-    expect(slotLoads(match)).toEqual([])
+    expect(slotsWithReads(match)).toEqual([])
     expect(slotEntryNames(match)).toEqual(["dash@team:default"])
     expect(emptySlots(match)).toEqual([])
     const { components } = await tree([dash(withDefault)], "/dash/settings")
@@ -309,7 +309,7 @@ describe("slots", () => {
     }
     const match = createRouteTable([owner]).match("/dash/7")!
     expect(match.params).toEqual({ id: "7" })
-    const [slot] = slotLoads(match, undefined, true)
+    const [slot] = slotsWithReads(match)
     expect(slot!.match.chain.map((entry) => entry.name)).toEqual(["dash@team-teamId"])
     expect(await slotInput(new URL("http://x/dash/7?tab=a"), slot!.match)).toEqual({
       params: { teamId: "7" },
@@ -317,7 +317,7 @@ describe("slots", () => {
     })
   })
 
-  test("slotLoads lists only slots with a page and reads, of owners before a caught failure's index", () => {
+  test("slotsWithReads lists only slots with a page and reads, of owners before a caught failure's index", () => {
     const reading = (name: string, path: string): LazyRoute => ({
       ...page(name, path),
       reads: { post: { h: "post" } },
@@ -334,20 +334,11 @@ describe("slots", () => {
       },
     }
     const match = createRouteTable([owner]).match("/dash/x")!
-    const names = (below?: number) => slotLoads(match, below, true).map((slot) => `${slot.owner}:${slot.name}`)
+    const names = (below?: number) => slotsWithReads(match, below).map((slot) => `${slot.owner}:${slot.name}`)
     expect(names()).toEqual(["0:team", "1:side"])
     expect(names(1)).toEqual(["0:team"])
     expect(names(0)).toEqual([])
     expect(names(-1)).toEqual([])
-  })
-
-  test("a slot page's server record has a loader and no hasLoader, and slotLoads still lists it", () => {
-    const served: LazyRoute = { ...page("dash@team-x", "/dash/x"), loader: async () => ({ load: () => ({}) }) }
-    const owner: LazyRoute = {
-      ...page("dash", "/dash", [page("dash-x", "/dash/x")]),
-      slots: { team: { routes: [served] } },
-    }
-    expect(slotLoads(createRouteTable([owner]).match("/dash/x")!).map((slot) => slot.name)).toEqual(["team"])
   })
 
   test("a slot default without a default export fails, naming the slot and its page", async () => {
@@ -1678,7 +1669,7 @@ describe("the readParams of a record", () => {
     expect(matchIntercept([feed], "/photo/1")!.match).not.toHaveProperty("readParams")
   })
 
-  test("are in neither route.params, the props of meta.props: true nor what a load of a slot gets", async () => {
+  test("are in neither route.params, the props of meta.props: true nor what a read of a slot gets", async () => {
     const shop = {
       ...route("shop", "/fr/shop/:id"),
       component: async () => ({ default: "P", meta: { props: true } as never }),

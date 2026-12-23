@@ -8,12 +8,19 @@ import { parsePagePath } from "../../router/pattern.ts"
 import { pageEntriesOf } from "../../scan/page-entries.ts"
 import { metaLiteralsOf, shellLiteralsOf, type MetaLiterals } from "../../scan/page-meta.ts"
 import { accessRuleOf, createRouteRules, type RouteRuleTable } from "../../shared/route-rules.ts"
-import { isLoadFile } from "../../scan/page-modules.ts"
 import { pageReadsOf, readFactsOf, type ReadFacts } from "../../scan/page-reads.ts"
 import { buildPage, SCRIPT_FILE, SCRIPT_LOADERS, type Page } from "../../scan/pages.ts"
 import { collect, lineAt, order, sourceFile, type Change, type FixPlan } from "./engine.ts"
 import { kindOf, planLoad, type DoorHandler, type LoadKind, type LoadPlan, SIDE } from "./load-body.ts"
-import { hidesContext, importsIn, LeftError, parseLoadFile, withContextPattern, type LoadFile } from "./load-file.ts"
+import {
+  hidesContext,
+  importsIn,
+  isLoadFile,
+  LeftError,
+  parseLoadFile,
+  withContextPattern,
+  type LoadFile,
+} from "./load-file.ts"
 import { globbedBy, GLOBS, hidesImports, isDoor, specifiersOf, type AppFiles } from "./load-kinds.ts"
 import { editPage, hidesHook, hookCallsOf, libraryOf, styleOf, type PageEdit } from "./load-page.ts"
 import { resolverOf } from "./load-resolve.ts"
@@ -387,7 +394,7 @@ function levelsOf(dir: string, places: AppPlaces, texts: ReadonlyMap<string, str
       let route: Page | undefined
       if (file)
         try {
-          route = buildPage(below(pagesDir, file)!, posix.extname(file), join(dir, pagesDir), undefined)
+          route = buildPage(below(pagesDir, file)!, posix.extname(file), join(dir, pagesDir))
         } catch {
           route = undefined
         }
@@ -672,7 +679,7 @@ function ranAlone(
 
 function routeOf(dir: string, path: string): Page | undefined {
   try {
-    return buildPage(below(dir, path)!, posix.extname(path), dir, undefined)
+    return buildPage(below(dir, path)!, posix.extname(path), dir)
   } catch {
     return undefined
   }

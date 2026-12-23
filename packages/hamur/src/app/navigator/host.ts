@@ -19,7 +19,6 @@ import type {
   reloadedRecently,
   reserveChunkReload,
 } from "../chunk.ts"
-import type { chainHeads } from "./loads.ts"
 import type { setRouteHeads } from "../route-heads.ts"
 import type { hasRedirectRule, isEmptyPayload, nativeReason, ruleRewrite } from "../client-paths.ts"
 import type { noteBlocked } from "../dev-warn.ts"
@@ -29,25 +28,14 @@ import type { AppContext } from "../app.ts"
 import type { asyncDataKeys, functionsOf } from "../async-data.ts"
 import type { logClient } from "../client-log.ts"
 import type { logRenderFailure, logShownError } from "../client-error.ts"
-import type {
-  DataResult,
-  fetchData,
-  Fetcher,
-  fetchPayload,
-  hasLoaders,
-  isPrerenderedData,
-  PartReader,
-  payloadURL,
-} from "../data.ts"
+import type { fetchData, Fetcher, fetchPayload, isPrerenderedData, PartReader, payloadURL } from "../data.ts"
 import type { deciding } from "../deciding.ts"
 import type { createError, ErrorStore, toPageError } from "../error.ts"
 import type { ClientFeatures } from "../features.ts"
 import type { pastCache } from "../function-page.ts"
 import type { HeadInput } from "../head.ts"
 import type { PageHookInfo } from "../hooks.ts"
-import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { createHref, RouteLocation, withBase } from "../location.ts"
-import type { localRoutes } from "../routes.ts"
 import type { MiddlewareRecord, runMiddleware } from "../middleware.ts"
 import type { Navigation, setNavigationTiming } from "../navigation.ts"
 import type { EntryState } from "./history.ts"
@@ -72,7 +60,7 @@ import type {
   rewriteLoopError,
 } from "../redirect.ts"
 import type { reloadApp, saveReloadState } from "../reload.ts"
-import type { createRouteContextValues, RouteContextUnavailableError, RouteContextValues } from "../route-context.ts"
+import type { createRouteContextValues } from "../route-context.ts"
 import type { NavigationFailure, NavigationGuard } from "../router-api.ts"
 import type {
   appRootOf,
@@ -101,12 +89,11 @@ import type {
   slotFailure,
   slotInput,
   slotKey,
-  slotLoads,
+  slotsWithReads,
   TableMatch,
   toResolvedRoute,
 } from "../routes.ts"
-import type { UrlReads } from "../url-reads.ts"
-import type { loadedFor, ownParams } from "./payload.ts"
+import type { ownParams } from "./payload.ts"
 import type { EMPTY_PAYLOAD } from "./payload-list.ts"
 import type { NavigatorReads } from "./reads.ts"
 import type { NavigatorState } from "./state.ts"
@@ -172,13 +159,10 @@ export interface BaseFunctions {
   callChunkError: typeof callChunkError
   isChunkError: typeof isChunkError
   loadChunk: typeof loadChunk
-  localRoutes: typeof localRoutes
-  chainHeads: typeof chainHeads
   setRouteHeads: typeof setRouteHeads
   hasRedirectRule: typeof hasRedirectRule
   ruleRewrite: typeof ruleRewrite
   nativeReason: typeof nativeReason
-  hasLoaders: typeof hasLoaders
   noteBlocked: typeof noteBlocked
   hashId: typeof hashId
   createError: typeof createError
@@ -189,10 +173,9 @@ export interface BaseFunctions {
   rewriteLoopError: typeof rewriteLoopError
   rewriteAppPath: typeof rewriteAppPath
   saveReloadState: typeof saveReloadState
-  RouteContextUnavailableError: typeof RouteContextUnavailableError
   boundaryCatch: typeof boundaryCatch
   refuseUnlisted: typeof refuseUnlisted
-  slotLoads: typeof slotLoads
+  slotsWithReads: typeof slotsWithReads
   slotInput: typeof slotInput
   slotKey: typeof slotKey
   slotFailure: typeof slotFailure
@@ -216,7 +199,6 @@ export interface BaseFunctions {
   fetchPayload: typeof fetchPayload
   isEmptyPayload: typeof isEmptyPayload
   EMPTY_PAYLOAD: typeof EMPTY_PAYLOAD
-  loadedFor: typeof loadedFor
 }
 
 export interface NavigatorHost extends BaseFunctions {
@@ -244,18 +226,14 @@ export interface NavigatorHost extends BaseFunctions {
   readonly dataOptions: DataCacheOptions
   readonly cleanups: Array<() => void>
   readonly shallowEntries: Map<string, string>
-  /** The routes `refresh(key)` marked, with the mark's number. */
-  readonly marks: Map<string, number>
   /** Called on every change of the navigation state. */
   readonly waiters: Set<() => void>
-  readonly dataCache: { clear(): void }
 
   readonly state: NavigatorState
 
   now(): number
   isLocation(value: unknown): value is RouteLocation
-  askPage(page: PageModule | undefined, args: ShouldRefreshArgs): boolean | undefined
-  stringMatcher(key: string): (dependency: string) => boolean
+  askPage(page: PageModule, args: ShouldRefreshArgs): boolean | undefined
   sameState(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean
   withoutFormState(payload: Payload): Payload
 
@@ -267,17 +245,11 @@ export interface NavigatorHost extends BaseFunctions {
   pageURL(): URL
   pageOf(href: string): string
   matchPath(pathname: string): TableMatch | undefined
-  loaderChain(chain: LazyRoute[], meta: ResolvedRoute["meta"] | undefined): LazyRoute[]
-  pageModules(chain: LazyRoute[]): Promise<Map<LazyRoute, PageModule>>
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   resumeShown(record?: Attempt): Promise<void>
   pageFailed(raw: unknown): void
-  clearDirty(names: Iterable<string>, marked: number): void
-  needsNoFile(match: TableMatch, loaders: LazyRoute[]): boolean | Promise<boolean> | undefined
-  dropPage(): void
-  pageDropped(): boolean
+  needsNoFile(match: TableMatch): boolean | Promise<boolean> | undefined
   waitsForCode(): boolean
-  markChanged(test: (dependency: string) => boolean): boolean
   dropAll(): void
   pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void
   pageShown(page?: string): void
@@ -289,37 +261,8 @@ export interface NavigatorHost extends BaseFunctions {
   pageReads(): NavigatorReads | undefined
   /** `pageReads()`, with its code loaded first. */
   loadReads(): NavigatorReads | undefined | Promise<NavigatorReads | undefined>
-  localData(
-    loaders: LazyRoute[],
-    url: URL,
-    route: ResolvedRoute,
-    kept: ReadonlySet<string>,
-    held: (name: string) => unknown,
-    signal: AbortSignal,
-    context: RouteContextValues,
-    shown?: URL,
-  ): Promise<DataResult>
   appError(error: unknown, source: AppErrorSource): void
-  commitRoutes(
-    chain: LazyRoute[],
-    params: ResolvedRoute["params"],
-    search: string,
-    ran: (name: string) => boolean,
-    deps: Record<string, string[]>,
-    marked: number,
-    cache: {
-      data: Record<string, unknown>
-      cached?: ReadonlyMap<string, LoaderCacheEntry>
-      urlReads?: Record<string, UrlReads>
-      file?: boolean
-      sent?: number
-      sentMark?: number
-      gcTime: number
-      status?: number
-    },
-  ): void
   cacheTimes(meta: ResolvedRoute["meta"] | undefined): { staleTime: number; gcTime: number; background: boolean }
-  endHydration(id: number | object): void
   refreshHooks(keys: readonly string[]): Promise<void>
   nextId(): number
   appPathname(url: URL): string
@@ -327,9 +270,8 @@ export interface NavigatorHost extends BaseFunctions {
   setState(next: Omit<NavigationState, "pending"> & { pending?: boolean }): void
   listen<K extends keyof DocumentEventMap>(type: K, handler: (event: DocumentEventMap[K]) => void): void
   featuresFor(to: ResolvedRoute, call: unknown): Promise<unknown> | undefined
-  screenHeads(match: TableMatch, route: ResolvedRoute, url: URL, data: Record<string, unknown>): Promise<HeadInput[]>
   withEntry(route: ResolvedRoute): ResolvedRoute
-  syncHead(url: URL, loadHeads: HeadInput[], error?: boolean, files?: HeadInput): boolean
+  syncHead(url: URL, heads: HeadInput[], error?: boolean, files?: HeadInput): boolean
   outlets(tree: RenderTree, match: TableMatch, slots: LoadedSlot[], route: ResolvedRoute, payload: Payload): RenderTree
   viewTransitionFor(
     to: ResolvedRoute,

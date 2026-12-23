@@ -229,65 +229,6 @@ declare module "hamur/server" {
   }
 }
 
-// @hamur/i18n/load
-declare module "@hamur/i18n/load" {
-  interface HamurI18nLocales {}
-  interface HamurI18nMessages {}
-  interface HamurI18nTags {}
-  type HamurLocale = keyof HamurI18nLocales extends never ? string : keyof HamurI18nLocales & string
-  type I18nArgsObject<K> = keyof HamurI18nMessages extends never
-    ? Record<string, unknown>
-    : K extends keyof HamurI18nMessages
-      ? HamurI18nMessages[K]
-      : never
-  type I18nArgsTuple<K> = keyof HamurI18nMessages extends never
-    ? [args?: Record<string, unknown>]
-    : K extends keyof HamurI18nMessages
-      ? keyof HamurI18nMessages[K] extends never
-        ? []
-        : [args: HamurI18nMessages[K]]
-      : never
-  type I18nKey = keyof HamurI18nMessages extends never ? string : keyof HamurI18nMessages & string
-  interface LocaleInfo {
-    code: HamurLocale
-    language: string
-    dir: "ltr" | "rtl"
-    name: string
-  }
-  type RichHandlers<K, N> = keyof HamurI18nMessages extends never
-    ? Record<string, (chunks: N) => N>
-    : K extends keyof HamurI18nTags
-      ? {
-          [T in HamurI18nTags[K] & string]?: (chunks: N) => N
-        }
-      : Record<string, never>
-  type RichJoin<N> = (
-    parts: readonly (
-      | string
-      | {
-          node: N
-        }
-    )[],
-  ) => N
-  interface ServerTranslation {
-    locale: LocaleInfo
-    t: Translator["t"] & {
-      dynamic: Translator["dynamic"]
-    }
-    n: Translator["n"]
-    d: Translator["d"]
-  }
-  interface Translator {
-    readonly locale: LocaleInfo
-    t<K extends I18nKey>(key: K, ...args: I18nArgsTuple<K>): string
-    rich<N, K extends I18nKey>(key: K, args: I18nArgsObject<K>, handlers: RichHandlers<K, N>, join: RichJoin<N>): N
-    dynamic(key: string, args?: Record<string, unknown>): string
-    n(value: number | bigint, options?: Intl.NumberFormatOptions): string
-    d(value: Date | number, options?: Intl.DateTimeFormatOptions): string
-  }
-  export function useTranslation(ctx: LoadContext): Promise<ServerTranslation>
-}
-
 // @hamur/i18n/react
 declare module "@hamur/i18n/react" {
   export type CurrentLocale = LocaleInfo & {

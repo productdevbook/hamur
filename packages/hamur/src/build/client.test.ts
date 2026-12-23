@@ -231,27 +231,6 @@ test("the routes modules of a production build and the client bundle carry page 
   expect(text).not.toContain(app.root)
 }, 60_000)
 
-test("the server's routes module of a production build carries load files relative to rootDir", async () => {
-  const { app, hamur } = await build({ "app/pages/about.load.ts": `export const load = () => 1;` })
-  const server = await hamur.vfs.source("#hamur/routes", "server")
-  expect(server).toContain('loaderFile: "app/pages/about.load.ts"')
-  expect(server.match(/^\s*loaderFile: .*$/gm)!.some((line) => line.includes(app.root))).toBe(false)
-}, 60_000)
-
-test("the client bundle carries the load of a load file but not its entries, nor what only entries imports", async () => {
-  const { app } = await build({
-    "app/utils/only-entries.ts": `export const helper = "HELPER_MARKER";`,
-    "app/pages/blog/[slug].load.ts": `import { helper } from "../../utils/only-entries";\nexport const entries = () => [{ slug: "ENTRIES_MARKER" + helper }];\nexport const load = () => "LOAD_MARKER";\n`,
-  })
-  const dir = join(app.root, ".output/public/_hamur")
-  const text = (
-    await Promise.all((await readdir(dir)).filter((f) => f.endsWith(".js")).map((f) => Bun.file(join(dir, f)).text()))
-  ).join("\n")
-  expect(text).toContain("LOAD_MARKER")
-  expect(text).not.toContain("ENTRIES_MARKER")
-  expect(text).not.toContain("HELPER_MARKER")
-}, 60_000)
-
 test("client files are named <16 hex>, no output name has brackets and the manifest URLs exist", async () => {
   const { app, manifest } = await build({
     "app/pages/blog/[slug].ts": `import "./post.css"; export default () => "post";`,

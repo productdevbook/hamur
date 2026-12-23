@@ -21,12 +21,10 @@ query PostWithFragments($id: ID!) {
 fragment B on Post { title }
 fragment A on Post { id }
 `
-const LOADER = `import { $graphql } from "hamur/app";
+const PAGE = `import { $graphql, read } from "hamur/app";
 import { Posts } from "#hamur/graphql-operations";
-
-export const load = async () => ({ result: await $graphql(Posts) });
-`
-const PAGE = `import { Posts } from "#hamur/graphql-operations";
+const loadPosts = () => $graphql(Posts);
+export const reads = { result: read(loadPosts) };
 export default function Page() {
   return \`<main>\${Posts.documentId}</main>\`;
 }
@@ -74,7 +72,7 @@ let any: { root: string; served: ServedOutput }
 let trusted: { root: string; served: ServedOutput }
 
 beforeAll(async () => {
-  const files = { "app/pages/index.load.ts": LOADER, "app/pages/index.js": PAGE }
+  const files = { "app/pages/index.js": PAGE }
   const anyRoot = await prepare(CONFIG("true"), files)
   await build(await createContext({ rootDir: anyRoot }))
   const trustedRoot = await prepare(CONFIG(`{ documents: "trusted" }`), files)
@@ -249,8 +247,8 @@ test("a built app answers a documentId, refuses an unknown one, and $graphql run
   const home = await (await fetch(any.served.origin)).text()
   const payload = JSON.parse(
     home.match(/<script type="application\/json" id="__hamur_payload">([\s\S]*?)<\/script>/)![1]!,
-  ) as { data: unknown }
-  expect(payload.data).toMatchObject({ index: { result: { data: { posts: [{ id: "1", title: "Hello" }] } } } })
+  ) as { reads: unknown }
+  expect(payload.reads).toMatchObject({ index: { result: { data: { posts: [{ id: "1", title: "Hello" }] } } } })
   expect(home).toContain(`<main>${POSTS_ID}</main>`)
 
   const client = await outputText(any.root, ".output/public")

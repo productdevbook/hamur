@@ -122,26 +122,6 @@ test.each([0, 16384])("the manifest lists the chunk of each client plugin (minCh
 })
 
 test.each([0, 16384])(
-  "the manifest lists the chunk of each shared loader the browser awaits (minChunkSize %d)",
-  async (minChunkSize) => {
-    const { build: run } = await build(
-      {
-        "app/pages/post.ts": `export default () => "post";`,
-        "app/pages/post.load.ts": `export const load = () => ({ title: "post" }); export const head = () => ({ title: "post" });`,
-        "app/layouts/wide.ts": `export default ({ children }: { children: string }) => children;`,
-        "app/layouts/wide.load.ts": `export const load = () => ({ wide: true });`,
-      },
-      minChunkSize,
-    )
-    const { manifest } = await run()
-    expect(manifest.loaders!.post!.js.length).toBeGreaterThan(0)
-    expect(manifest.loaders!["layout:wide"]!.js.length).toBeGreaterThan(0)
-    expect(Object.keys(manifest.loaders!).sort()).toEqual(["layout:wide", "post"])
-    expect(manifest.loaders!.post!.js).not.toEqual(manifest.routes.post!.js)
-  },
-)
-
-test.each([0, 16384])(
   "CSS that the client entry reaches through static imports fails the build (minChunkSize %d)",
   async (minChunkSize) => {
     const { build: run } = await build(

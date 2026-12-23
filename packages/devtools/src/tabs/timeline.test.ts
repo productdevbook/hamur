@@ -55,14 +55,14 @@ test("nestSpans survives a parent cycle", () => {
   ).toEqual(["a", "b"])
 })
 
-test("clientEvents reads navigation, hydration, middleware and loader marks and the fetches and chunks of Resource Timing, on the epoch axis", () => {
+test("clientEvents reads navigation, hydration, middleware and read marks and the fetches and chunks of Resource Timing, on the epoch axis", () => {
   const events = clientEvents(
     [
       mark("hamur:navigation", 100, 40, { name: "/", phase: "hydrate" }),
       mark("hamur:navigation", 500, 30, { name: "/timeline", phase: "push" }),
       mark("hamur:navigation", 510, 5, { name: "/timeline", phase: "update" }),
       mark("hamur:middleware:auth", 501, 2, { name: "auth" }),
-      mark("hamur:loader:timeline", 503, 20, { name: "timeline", trace: TRACE, span: "cccccccccccccccc" }),
+      mark("hamur:read:timeline", 503, 20, { name: "timeline", trace: TRACE, span: "cccccccccccccccc" }),
       mark("hamur:plugin:a", 1, 1),
       mark("hamur:hook:page:start", 2, 1),
     ],
@@ -80,17 +80,17 @@ test("clientEvents reads navigation, hydration, middleware and loader marks and 
     ["chunk", "/_bun/chunk-1.js", 1120, 1125],
     ["navigation", "/timeline", 1500, 1530],
     ["middleware", "auth", 1501, 1503],
-    ["loader", "timeline", 1503, 1523],
+    ["read", "timeline", 1503, 1523],
     ["update", "/timeline", 1510, 1515],
     ["fetch", "/api/data?x=1", 1600, 1609],
   ])
-  expect(events.find((event) => event.kind === "loader")).toMatchObject({ trace: TRACE, span: "cccccccccccccccc" })
+  expect(events.find((event) => event.kind === "read")).toMatchObject({ trace: TRACE, span: "cccccccccccccccc" })
 })
 
-test("timelineRows nests the server spans of a loader's trace under its row and leaves other events alone", () => {
+test("timelineRows nests the server spans of a read's trace under its row and leaves other events alone", () => {
   const events = clientEvents(
     [
-      mark("hamur:loader:timeline", 10, 30, { name: "timeline", trace: TRACE, span: "cccccccccccccccc" }),
+      mark("hamur:read:timeline", 10, 30, { name: "timeline", trace: TRACE, span: "cccccccccccccccc" }),
       mark("hamur:middleware:auth", 5, 1),
     ],
     [],
@@ -102,11 +102,11 @@ test("timelineRows nests the server spans of a loader's trace under its row and 
   const rows = timelineRows(events, spans)
   expect(rows.map((row) => [row.kind, row.label, row.depth])).toEqual([
     ["middleware", "auth", 0],
-    ["loader", "timeline", 0],
+    ["read", "timeline", 0],
     ["server", "GET /api/timeline", 1],
     ["server", "handler", 2],
   ])
-  expect(timelineRows(events, new Map()).map((row) => row.kind)).toEqual(["middleware", "loader"])
+  expect(timelineRows(events, new Map()).map((row) => row.kind)).toEqual(["middleware", "read"])
 })
 
 test("hookRows adds the app hooks' marks to the runner's build and server hooks and sorts by total time", () => {
