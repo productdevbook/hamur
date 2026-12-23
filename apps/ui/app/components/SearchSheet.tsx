@@ -58,8 +58,6 @@ const sitePage = (id: string, label: string, group = 'Site'): Item => ({
     label,
     group,
     blurb: '',
-    more: '',
-    parts: [],
     keys: [],
     file: null,
   },
