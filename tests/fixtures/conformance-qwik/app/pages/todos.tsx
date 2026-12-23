@@ -1,9 +1,12 @@
-import { component$ } from "@qwik.dev/core"
-import { Form, useData } from "@hamur/adapter-qwik"
-import { createTodo, removeTodo } from "#server"
+import { component$, useComputed$ } from "@qwik.dev/core"
+import { Form, useData, read } from "@hamur/adapter-qwik"
+import { createTodo, removeTodo, loadTodos } from "#server"
+
+export const reads = { todos: read(loadTodos) }
 
 export default component$(() => {
-  const data = useData<{ todos: string[] }>()
+  const loaded = useData(reads)
+  const data = useComputed$(() => loaded.value.todos)
   return (
     <main>
       <h1>Todos</h1>

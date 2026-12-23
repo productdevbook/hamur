@@ -161,7 +161,9 @@ describe('sticky layers', () => {
       const { layer } = add(box)
       await settle()
       box.height = 100
-      Object.defineProperty(page.scroller, 'offsetWidth', { value: 300 })
+      Object.defineProperty(page.scroller, 'offsetWidth', {
+        value: page.scroller.offsetWidth + 300,
+      })
       await resize()
       expect(layer.facts!.overflowing).toBe(false)
     })

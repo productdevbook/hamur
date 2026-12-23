@@ -90,8 +90,12 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { DrillDownMenu } from '../../src/drill-down-menu'
+import { SectionNav } from '../../src/section-nav'
+import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { Log } from '../../src/log'
+import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2052,6 +2056,16 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'segment-group (before hydration)': root(
+    [SegmentGroup],
+    `
+    <div hamurSegmentGroupRoot aria-label="View" defaultValue="week" name="view">
+      <span hamurSegmentGroupIndicator [renderBeforeHydration]="true"></span>
+      <span hamurSegmentGroupItem value="day">Day</span>
+      <span hamurSegmentGroupItem value="week">Week</span>
+    </div>
+    <p>after</p>`,
+  ),
   'transfer-list': root(
     [TransferList],
     `
@@ -2308,6 +2322,18 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'section-nav': root(
+    [SectionNav],
+    `
+    <nav hamurSectionNavRoot aria-label="Repository">
+      <ul hamurSectionNavList>
+        <li hamurSectionNavItem><a hamurSectionNavLink href="/code" [active]="true">Code</a></li>
+        <li hamurSectionNavItem><a hamurSectionNavLink href="/issues">Issues 12</a></li>
+        <li hamurSectionNavIndicator [renderBeforeHydration]="true"></li>
+      </ul>
+    </nav>
+    <p>after</p>`,
+  ),
   'bottom-navigation': root(
     [BottomNavigation],
     `
@@ -2368,6 +2394,43 @@ export const compositions: Record<string, Type<unknown>> = {
         </div>
       </div>
     </nav>
+    <p>after</p>`,
+  ),
+  log: root(
+    [Log],
+    `
+    <div hamurLogRoot>
+      <div hamurLogViewport aria-label="Build output" [renderBeforeHydration]="true">
+        <div hamurLogContent>
+          <div hamurLogItem>Installing</div>
+          <div hamurLogItem>Compiling</div>
+          <div hamurLogItem [pending]="true">Testing</div>
+        </div>
+      </div>
+      <button hamurLogJumpToEnd></button>
+      <div hamurLogStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'link-card': root(
+    [LinkCardRoot, LinkCardLink],
+    `
+    <ul>
+      <li hamurLinkCardRoot>
+        <h3><a hamurLinkCardLink href="/post">Title</a></h3>
+        <p>Text</p>
+        <button type="button">Save</button>
+      </li>
+    </ul>
+    <p>after</p>`,
+  ),
+  'loading-overlay': root(
+    [LoadingOverlay],
+    `
+    <div hamurLoadingOverlayRoot [loading]="true" [delay]="0">
+      <div hamurLoadingOverlayContent>Saved addresses</div>
+      <div hamurLoadingOverlayOverlay>Saving</div>
+    </div>
     <p>after</p>`,
   ),
   'sortable-list': root(
@@ -2699,6 +2762,18 @@ export const compositions: Record<string, Type<unknown>> = {
       Airplane mode
     </label>
     <span hamurSwitchRoot name="wifi" uncheckedValue="off"><span hamurSwitchThumb></span></span>
+    <p>after</p>`,
+  ),
+  'tabs (before hydration)': root(
+    [Tabs],
+    `
+    <div hamurTabsRoot defaultValue="a">
+      <div hamurTabsList>
+        <button hamurTabsTab value="a">A</button>
+        <button hamurTabsTab value="b">B</button>
+        <span hamurTabsIndicator [renderBeforeHydration]="true"></span>
+      </div>
+    </div>
     <p>after</p>`,
   ),
   tabs: root(

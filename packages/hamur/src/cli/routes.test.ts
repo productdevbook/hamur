@@ -102,12 +102,14 @@ test("--debug-prerender stops at the failing page and prints its request path an
   const failing = await app(
     {
       "app/pages/index.ts": `export default () => "home";`,
-      "app/pages/x.ts": `export default () => "x";`,
-      "app/pages/x.load.ts": [
-        "export const load = () => {",
+      "app/pages/x.ts": `import { read } from "hamur/app";\nimport { getX } from "#server";\nexport const reads = { x: read(getX) };\nexport default () => "x";`,
+      "server/index.ts": `export { getX } from "./x.ts";\n`,
+      "server/x.ts": [
+        'import { defineHandler } from "hamur/server";',
+        'export const getX = defineHandler({ method: "GET", handler: () => {',
         "  const x = 1;",
         '  throw new Error("boom " + x);',
-        "};",
+        "} });",
       ].join("\n"),
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
@@ -116,5 +118,5 @@ test("--debug-prerender stops at the failing page and prints its request path an
   expect(r.code).toBe(1)
   expect(r.stderr).toContain("Prerender stopped at /x (--debug-prerender)")
   expect(r.stderr).toContain("boom 1")
-  expect(r.stderr).toContain("app/pages/x.load.ts:3")
+  expect(r.stderr).toContain("server/x.ts:4")
 }, 120_000)

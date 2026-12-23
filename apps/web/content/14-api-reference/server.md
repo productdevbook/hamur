@@ -261,7 +261,7 @@ The request, as every handler and `load` sees it.
 | `runtime`            | `{ name: string; env?: Record<string, unknown>; ctx?: { waitUntil(promise: Promise<unknown>): void; passThroughOnException?(): void }; caches?: { open(name: string): Promise<unknown> } }` | the preset's name and its platform bindings; on cloudflare also the call's `ExecutionContext` and `globalThis.caches`, and in `hamur dev` the same three from `wrangler` when `cloudflare.devBindings` is on |
 | `log`                | `Logger`                                                                                                                                                                                    | the server logger bound with the request id, made on first read                                                                                                                                              |
 
-`url`, `params`, `context`, `response` with its `headers`, `waitUntil` and `log` are made at their first read, so a handler that reads none of them pays for none, and each is the same at every read. Read them, assign them (all but `log`) and destructure them as any property: `const { url, waitUntil } = event` works. Do not spread, enumerate or wrap an event: `{ ...event }`, `Object.keys(event)` and `JSON.stringify(event)` have only `request`, `method` and `runtime`, and a `Proxy` or an `Object.create` of an event cannot read the rest. Pass the event itself, or an object of the fields you need. `event.response` is not spread either: `{ ...event.response }` has no `headers`.
+`url`, `params`, `context`, `response` with its `headers`, `waitUntil` and `log` are made at their first read, so a handler that reads none of them pays for none, and each is the same at every read. Read them, assign them (all but `log`) and destructure them as any property: `const { url, waitUntil } = event` works. On Node, the first read of `event.request` can create the Web `Request` for a GET or HEAD. On every preset, `request` is an accessor on the prototype. You can read, destructure or replace it. Only `method` and `runtime` appear in `{ ...event }`, `Object.keys(event)` and `JSON.stringify(event)`. A `Proxy` or an `Object.create` of an event cannot read the other fields. Pass the event itself, or an object of the fields you need. `event.response` is not spread either: `{ ...event.response }` has no `headers`.
 
 Put what a request shares on `event.context`, not on the event itself: a `load` with [`blocking = false`](/islands-and-streaming) runs on an event of its own with the same `context`, and does not see a property added to the event.
 
@@ -401,7 +401,7 @@ type ErrorPhase =
   | "request"
   | "middleware"
   | "route"
-  | "loader"
+  | "read"
   | "function"
   | "render"
   | "error-page"
@@ -414,6 +414,8 @@ type ErrorPhase =
   | "hook"
   | "user"
 ```
+
+`read` is an error that ends the page while its data is awaited: of a read of the page, its layout or a slot, and of a load file. What a handler throws has `function`, also when a read called it.
 
 The hook also receives the errors that no answer carries: a rejected `event.waitUntil` promise (`background`), a throw in an `after` task or an `onDispose` callback (`after`), a throw in a `beforeResponse`, `afterResponse` or `page:error` hook (`hook`), a callback of an event stream (`stream`), a WebSocket hook error on a route without an `error` hook (`websocket`), a failed background refresh of a cache entry (`cache`), and a GraphQL resolver error the endpoint masked (`graphql`). Each of them has `handled: false` except the GraphQL one. An incomplete body, an aborted request and an error thrown inside an `error` hook never reach it. Each error that reaches the hook is logged once by the server logger first, at `error` (`debug` for a `HamurError` below 500).
 
@@ -647,7 +649,7 @@ The resource has `service.name` (`serviceName`, else `OTEL_SERVICE_NAME`, else t
 
 ### `setServerTiming`
 
-With `server.serverTiming` on (the default in `hamur dev`, off in a build; `HAMUR_SERVER_TIMING=1` or `0` overrides it at run time), every answer except a `101` carries a `Server-Timing` header that the browser's devtools show: `mw` (server middleware), `handler` (the server route), `loader` (the page's loaders, `desc` the route names), `render` (to the rendered shell), `cache;desc="hit"` or `"stale"` when a route-rule cache or a handler's `cache` answered, and `total`, in ms with one decimal. A `Server-Timing` the route set comes first. The header tells anyone how long each phase took, which is why a build keeps it off.
+With `server.serverTiming` on (the default in `hamur dev`, off in a build; `HAMUR_SERVER_TIMING=1` or `0` overrides it at run time), every answer except a `101` carries a `Server-Timing` header that the browser's devtools show: `mw` (server middleware), `handler` (the server route), `read` (from the start of the page's first [read](/api-reference/app#reads) to the end of the last one it waits for, those of its layout and slots included, `desc` their names: `read;dur=5.0;desc="nav,post"`; a page that waits for no read has none), `loader` (the page's load files, `desc` the route names), `render` (to the rendered shell), `cache;desc="hit"` or `"stale"` when a route-rule cache or a handler's `cache` answered, and `total`, in ms with one decimal. A `Server-Timing` the route set comes first. The header tells anyone how long each phase took, which is why a build keeps it off.
 
 `setServerTiming` adds an entry of your own. `name` must be 1 to 32 characters of `A-Z a-z 0-9 _ -` (else an error), `description` is quoted with `"` and `\` escaped, and a call is dropped once the answer holds 20 entries (Hamur's own entries are never dropped). With the feature off the call does nothing.
 

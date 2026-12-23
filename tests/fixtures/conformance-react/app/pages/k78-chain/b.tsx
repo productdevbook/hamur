@@ -1,7 +1,10 @@
-import { useData } from "@hamur/adapter-react"
+import { useData, read } from "@hamur/adapter-react"
+import { k78Row } from "#server"
+
+export const reads = { k78Row: read(k78Row, { chain: "b" }) }
 
 export default function K78ChainB() {
-  const data = useData()
+  const { k78Row: data } = useData(reads)
   return (
     <main>
       <h1>K78 chain b</h1>

@@ -8,6 +8,7 @@ export const meta = { layout: false }
   template: `<main>
     <h1>Links</h1>
     <a hamurLink="/posts/late">Post</a>
+    <a hamurLink="/archive/2026?page=2">Archive</a>
   </main>`,
 })
 export default class Links {}

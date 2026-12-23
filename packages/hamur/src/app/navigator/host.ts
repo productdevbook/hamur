@@ -102,7 +102,6 @@ import type {
   slotInput,
   slotKey,
   slotLoads,
-  slotTree,
   TableMatch,
   toResolvedRoute,
 } from "../routes.ts"
@@ -197,7 +196,6 @@ export interface BaseFunctions {
   slotInput: typeof slotInput
   slotKey: typeof slotKey
   slotFailure: typeof slotFailure
-  slotTree: typeof slotTree
   ownsDocument: typeof ownsDocument
   fetchServerPage: typeof fetchServerPage
   setServerPageHTML: typeof setServerPageHTML
@@ -283,7 +281,8 @@ export interface NavigatorHost extends BaseFunctions {
   dropAll(): void
   pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void
   pageShown(page?: string): void
-  repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean>
+  /** `meta` is the meta the page on screen has once `committed` ran, when that changes it. */
+  repaint(stale: () => boolean, next: Payload, committed?: () => void, meta?: ResolvedRoute["meta"]): Promise<boolean>
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   go(to: string, options: GoOptions, popstate: boolean): Promise<unknown>
   /** What runs the `reads` of a page; `undefined` in an app without any. */

@@ -44,4 +44,14 @@ const tapAt: BrowserCommand<[x: number, y: number, width: number]> = async (
   await session.detach()
 }
 
-export const browserCommands = { parkPointer, pressAt, tapAt }
+/** A real wheel step over an element of the test page. */
+const wheelOver: BrowserCommand<[selector: string, deltaY: number]> = async (
+  { page, iframe },
+  selector,
+  deltaY,
+) => {
+  await iframe.locator(selector).hover()
+  await page.mouse.wheel(0, deltaY)
+}
+
+export const browserCommands = { parkPointer, pressAt, tapAt, wheelOver }

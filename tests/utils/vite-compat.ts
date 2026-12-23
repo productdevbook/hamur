@@ -25,7 +25,7 @@ export async function linkFixtureDeps(root: string, name: string): Promise<void>
 }
 
 export async function outputText(dir: string): Promise<string> {
-  const files = (await readdir(dir, { recursive: true })).filter((file) => /\.(m?js|css)$/.test(file))
+  const files = (await readdir(dir, { recursive: true })).filter((file) => /\.(m?js|css)$/.test(file)).sort()
   return (await Promise.all(files.map((file) => readFile(join(dir, file), "utf8")))).join("\n")
 }
 

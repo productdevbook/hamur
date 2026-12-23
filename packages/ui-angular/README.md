@@ -1049,6 +1049,22 @@ of `<li hamurDrillDownMenuItem>`, each with an `<a hamurDrillDownMenuLink [activ
 `<button hamurDrillDownMenuTrigger value>`. The Root emits `pathChange` (`{ path, details }`) and
 `pathChangeComplete` (the path).
 
+### Log
+
+Not in upstream. `Log` is the array of Root, Viewport, Content, Item, JumpToEnd and Status, generated
+over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`; the hooks are
+`src/log/logParts.ts`). Put the attributes on the elements of the anatomy: `<div hamurLogRoot>`,
+`<div hamurLogViewport aria-label>`, `<div hamurLogContent>`, `<div hamurLogItem>`,
+`<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
+also reachable through `#log="hamurLogRoot"`.
+
+### Link Card
+
+Not in upstream. `LinkCardRoot` and `LinkCardLink` are generated over dom's `linkCardPrimitive` (`bun
+scripts/ui/gen-parts.ts link-card --framework angular`). Put the attributes on the elements of the
+anatomy: `<div hamurLinkCardRoot>` (or an `li`, `article` or `tr`) and `<a hamurLinkCardLink href>`. The
+parts have no inputs of their own and no outputs.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the
@@ -3229,5 +3245,60 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-angular/section-nav' // imports: [SectionNav]
+```
+
+```html
+<nav hamurSectionNavRoot aria-label="Repository">
+  <ul hamurSectionNavList>
+    <li hamurSectionNavItem><a hamurSectionNavLink href="/code" [active]="true">Code</a></li>
+    <li hamurSectionNavItem><a hamurSectionNavLink href="/issues">Issues</a></li>
+    <li hamurSectionNavIndicator [renderBeforeHydration]="true"></li>
+  </ul>
+</nav>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
+## Loading Overlay
+
+`LoadingOverlay` from `@hamur/ui-angular/loading-overlay` is the array of `LoadingOverlayRoot`
+(`hamurLoadingOverlayRoot`), `LoadingOverlayContent` and `LoadingOverlayOverlay`, with the output
+`blockedChange` for `onBlockedChange`.
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  position: relative;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
 }
 ```

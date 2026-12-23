@@ -491,8 +491,8 @@ export async function recordPathInvalidation(path: string, remote: boolean): Pro
 
 async function tagVersions(tags: string[]): Promise<TagVersions[]> {
   if (!tags.length) return []
-  const keys = await Promise.all(tags.flatMap((tag) => [counterKey(tag, false), counterKey(tag, true)]))
-  const items = await tagIndex().getItems(keys)
+  const keys = await Promise.all(tags.map((tag) => counterKey(tag, false)))
+  const items = await tagIndex().getItems(keys.flatMap((key) => [key, `${key}:stale`]))
   // a stored version is at least 1, so a counter the driver lost never matches one
   const count = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : ABSENT)
   return tags.map((_, i): TagVersions => [count(items[2 * i]?.value), count(items[2 * i + 1]?.value)])

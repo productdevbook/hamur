@@ -71,8 +71,10 @@ test("the payload carries the public runtime config, its env references read, an
   })
 })
 
-test("loaders see the private runtime config its env reference read", async () => {
-  expect(payload(await fixture.html("/config")).data).toEqual({ config: { secretLength: "ENV_SECRET_VALUE".length } })
+test("the handler of a read sees the private runtime config its env reference read", async () => {
+  expect(payload(await fixture.html("/config")).reads).toEqual({
+    config: { config: { secretLength: "ENV_SECRET_VALUE".length } },
+  })
 })
 
 test("useRuntimeConfig(event) in a server route returns the private and public config its env references read", async () => {

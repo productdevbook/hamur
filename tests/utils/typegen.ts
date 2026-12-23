@@ -110,58 +110,103 @@ export function typegenFixture(
   return { root: () => root, run, tsc }
 }
 
+/** Gives `blog/[slug]` of the copy a load file, whose types nothing else in the fixture has; the restore after the test takes it away. */
+export async function addLoadFile({ root, run }: Pick<TypegenFixture, "root" | "run">): Promise<void> {
+  await Bun.write(
+    join(root(), "app/pages/blog/[slug].load.ts"),
+    [
+      `import type { LoadHead } from "hamur/app";`,
+      `import type { Route } from "./+types/[slug]";`,
+      `export const load = (({ params }) => ({ slug: params.slug, words: 3 })) satisfies Route.Load;`,
+      `export const head = (({ data, params }) => {`,
+      `  const slug: string = params.slug;`,
+      `  // @ts-expect-error the load does not return \`nope\``,
+      `  data.nope;`,
+      `  return { title: \`\${data.slug} \${data.words} \${slug}\` };`,
+      `}) satisfies LoadHead<typeof load>;`,
+      "",
+    ].join("\n"),
+  )
+  const { code, stdout } = await run([process.execPath, join(REPO, "packages/hamur/bin/hamur.ts"), "typegen", root()])
+  if (code !== 0) throw new Error(stdout)
+}
+
 /**
- * `app/pages/blog/route-types.ts` beside `blog/[slug]` reads its route types file: `ctx.params` and `Route.LoadData`
- * are typed, `docs/[...path]`'s param is a `string[]`, and `useData<Route.Name>()` gives the data (`read` turns the adapter's
- * return into the value). A wrong param and a wrong data field fail `tsc`.
+ * `app/pages/blog/route-types.ts` beside `blog/[slug]` reads its route types file: `Route.Params` is typed, `docs/[...path]`'s
+ * param is a `string[]`, and `useData(reads)` gives the data of its handler (`read` turns the adapter's return into the value).
+ * A wrong param and a wrong data field fail `tsc`. A second test has `ctx.params`, `Route.LoadData` and `useData<Route.Name>()` of a load file.
  */
 export function routeTypesTest(fixture: TypegenFixture, library: string, read: (expression: string) => string): void {
-  test(`the route types file types ${library}'s load and useData; a wrong param or field fails tsc`, async () => {
-    const header = [
-      `import { useData } from "@hamur/adapter-${library}";`,
-      `import type { Route } from "./+types/[slug]";`,
-      `import type { Route as Docs } from "../docs/+types/[...path]";`,
-      `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
-      `const same = <_T extends true>() => {};`,
-    ]
+  const header = [
+    `import { useData } from "@hamur/adapter-${library}";`,
+    `import type { Route } from "./+types/[slug]";`,
+    `import type { Route as Docs } from "../docs/+types/[...path]";`,
+    `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
+    `const same = <_T extends true>() => {};`,
+  ]
+  const check = async (right: string[], wrong: string[]): Promise<string[]> => {
     const file = join(fixture.root(), "app/pages/blog/route-types.ts")
-    await Bun.write(
-      file,
+    await Bun.write(file, [...header, ...right, ""].join("\n"))
+    const ok = await fixture.tsc()
+    expect(ok.stdout).toBe("")
+    expect(ok.code).toBe(0)
+    await Bun.write(file, [...header, ...wrong, ""].join("\n"))
+    const failed = await fixture.tsc()
+    expect(failed.code).not.toBe(0)
+    await rm(file)
+    return failed.stdout
+      .split("\n")
+      .filter((line) => line.startsWith("app/pages/blog/route-types.ts("))
+      .map((line) => line.replace(/^app\/pages\/blog\/route-types\.ts\((\d+),\d+\): error (TS\d+).*$/, "$1 $2"))
+  }
+
+  test(`the route types file types ${library}'s params, and useData its reads; a wrong param or field fails tsc`, async () => {
+    const reads = [
+      `import { param, read } from "@hamur/adapter-${library}";`,
+      `import { loadBlogSlug } from "#server";`,
+      `const reads = { post: read(loadBlogSlug, { slug: param("slug") }) };`,
+    ]
+    const errors = await check(
       [
-        ...header,
-        `export const load = ((ctx: Route.LoadContext) => ctx.params.slug.toUpperCase()) satisfies Route.Load;`,
-        `same<Equal<Route.LoadData, { slug: string; words: number }>>();`,
         `same<Equal<Route.Params, { slug: string }>>();`,
         `same<Equal<Docs.Params["path"], string[]>>();`,
+        ...reads,
+        `export function checkReads() {`,
+        `  const { post } = ${read("useData(reads)")};`,
+        `  same<Equal<typeof post, { slug: string; words: number }>>();`,
+        `  // @ts-expect-error`,
+        `  return ${read("useData(reads)")}.post.nope;`,
+        `}`,
+      ],
+      [
+        `export const slug = ({} as Route.Params).nope;`,
+        `export const path: number = ({} as Docs.Params).path;`,
+        ...reads,
+        `export const count: string = ${read("useData(reads)")}.post.words;`,
+      ],
+    )
+    expect(errors).toEqual(["6 TS2339", "7 TS2322", "11 TS2322"])
+  }, 120_000)
+
+  test(`the route types file types ${library}'s load and useData of a load file; a wrong param or field fails tsc`, async () => {
+    await addLoadFile(fixture)
+    const errors = await check(
+      [
+        `export const load = ((ctx: Route.LoadContext) => ctx.params.slug.toUpperCase()) satisfies Route.Load;`,
+        `same<Equal<Route.LoadData, { slug: string; words: number }>>();`,
         `export function check() {`,
         `  const data = ${read("useData<Route.Name>()")};`,
         `  same<Equal<typeof data, { slug: string; words: number }>>();`,
         `  // @ts-expect-error`,
         `  return ${read("useData<Route.Name>()")}.nope;`,
         `}`,
-        "",
-      ].join("\n"),
-    )
-    const ok = await fixture.tsc()
-    expect(ok.stdout).toBe("")
-    expect(ok.code).toBe(0)
-    await Bun.write(
-      file,
+      ],
       [
-        ...header,
         `export const load = ((ctx: Route.LoadContext) => ctx.params.nope) satisfies Route.Load;`,
         `export const words: string = ${read("useData<Route.Name>()")}.words;`,
-        `export const path: number = ({} as Docs.Params).path;`,
-        "",
-      ].join("\n"),
+      ],
     )
-    const wrong = await fixture.tsc()
-    expect(wrong.code).not.toBe(0)
-    const errors = wrong.stdout.split("\n").filter((line) => line.startsWith("app/pages/blog/route-types.ts("))
-    expect(
-      errors.map((line) => line.replace(/^app\/pages\/blog\/route-types\.ts\((\d+),\d+\): error (TS\d+).*$/, "$1 $2")),
-    ).toEqual(["6 TS2339", "7 TS2322", "8 TS2322"])
-    await rm(file)
+    expect(errors).toEqual(["6 TS2339", "7 TS2322"])
   }, 120_000)
 }
 
@@ -271,7 +316,7 @@ const COMPONENTS: Record<
 }
 
 const ROUTER_LINES = [
-  `import { navigateTo, redirect, type AppPath, type LinkTarget, type Load } from "hamur/app";`,
+  `import { navigateTo, redirect, type AppPath, type LinkTarget } from "hamur/app";`,
   `import { useRouter } from "@hamur/adapter-LIBRARY";`,
   `declare const next: string;`,
   `declare const slug: string;`,
@@ -301,13 +346,13 @@ const ROUTER_LINES = [
   `}`,
   `export const menu = [{ name: "index" }, "/blog/a#top", "https://example.com", "about", "?page=2", next] satisfies readonly LinkTarget[];`,
   `export const paths = ["/blog/a#top", "/search?x=1"] satisfies readonly AppPath[];`,
-  `export const load = (() => {`,
+  `export const steer = () => {`,
   `  if (next === "a") throw redirect("/blog/a", 301);`,
   `  if (next === "b") throw redirect("https://x.test", { external: true });`,
   `  if (next === "c") throw redirect(next);`,
   `  if (next === "d") throw redirect("mailto:a@x.test", { external: true }); // BAD`,
   `  throw redirect("/nope"); // BAD`,
-  `}) satisfies Load;`,
+  `};`,
   `export const external302 = () => redirect("https://x.test"); // BAD`,
   `export const wrongPaths = ["/blgo"] satisfies readonly AppPath[]; // BAD`,
   "",

@@ -228,16 +228,20 @@ browserDescribe("hydration", () => {
       },
     )
 
-    browserTest("K19 · useData in the parent page stays null after hydration", target, async (page) => {
-      for (const path of ["/nested/child", "/nested"]) {
-        await page.goto(path)
-        const lines = (await page.text()).split("\n")
-        expect(lines).toContain("Parent")
-        expect(lines).toContain("Parent data: null")
-        if (path === "/nested/child") expect(lines).toContain("Child")
-      }
-      expect(page.problems()).toEqual([])
-    })
+    browserTest(
+      "K19 · the parent page, which has no reads, has no data in useMatches() after hydration",
+      target,
+      async (page) => {
+        for (const path of ["/nested/child", "/nested"]) {
+          await page.goto(path)
+          const lines = (await page.text()).split("\n")
+          expect(lines).toContain("Parent")
+          expect(lines).toContain("Parent data: null")
+          if (path === "/nested/child") expect(lines).toContain("Child")
+        }
+        expect(page.problems()).toEqual([])
+      },
+    )
 
     if (pageFile(library, "app-info")) {
       browserTest(

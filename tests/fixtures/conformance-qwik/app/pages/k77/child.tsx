@@ -1,8 +1,11 @@
 import { component$ } from "@qwik.dev/core"
-import { useData } from "@hamur/adapter-qwik"
+import { read, useData } from "@hamur/adapter-qwik"
+import { k77Chained } from "#server"
+
+export const reads = { chained: read(k77Chained) }
 
 export default component$(() => {
-  const data = useData()
+  const data = useData(reads)
   return (
     <main>
       <h1>K77 child</h1>

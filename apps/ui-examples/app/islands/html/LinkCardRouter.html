@@ -1,0 +1,32 @@
+<div class="stack">
+  <p class="muted">Route <span id="route">/posts</span></p>
+  <hamur-link-card class="link-card">
+    <h3 class="link-card-title">
+      <hamur-link-card-link>
+        <a class="link-card-link" href="/posts/tides">Reading a tide table</a>
+      </hamur-link-card-link>
+    </h3>
+    <p class="link-card-text">Heights are measured from chart datum.</p>
+  </hamur-link-card>
+  <hamur-link-card class="link-card">
+    <h3 class="link-card-title">
+      <hamur-link-card-link>
+        <a class="link-card-link" href="/posts/knots">Three knots worth knowing</a>
+      </hamur-link-card-link>
+    </h3>
+    <p class="link-card-text">A bowline, a clove hitch and a figure of eight.</p>
+  </hamur-link-card>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/link-card'
+
+  for (const link of document.querySelectorAll('.link-card-link')) {
+    link.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0) return
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      document.querySelector('#route').textContent = link.getAttribute('href')
+    })
+  }
+</script>

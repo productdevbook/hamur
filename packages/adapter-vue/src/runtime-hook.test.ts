@@ -51,7 +51,7 @@ test("a component's hooks stop with it, page:data comes before page:finish, onAp
     let ready = 0
     const Page = defineComponent({
       setup() {
-        useRuntimeHook("page:data", (ctx) => void order.push("data " + JSON.stringify(ctx.data)))
+        useRuntimeHook("page:data", (ctx) => void order.push("data " + JSON.stringify(ctx.data.index?.post)))
         useRuntimeHook("page:finish", () => void order.push("finish"))
         onAppReady(() => void ready++)
         onAppReady(() => {
@@ -70,13 +70,13 @@ test("a component's hooks stop with it, page:data comes before page:finish, onAp
     await Bun.sleep(10)
     expect(ready).toBe(1)
     expect(errors.mock.calls.map(([error]) => (error as Error).message)).toEqual(["boom"])
-    await app.hooks.callHook("page:data", { route, data: { index: { n: 1 } } })
+    await app.hooks.callHook("page:data", { route, data: { index: { post: { id: 1 } } } })
     await app.hooks.callHook("page:finish", route)
-    expect(order).toEqual(['data {"index":{"n":1}}', "finish"])
+    expect(order).toEqual(['data {"id":1}', "finish"])
     vue.unmount()
-    await app.hooks.callHook("page:data", { route, data: { index: { n: 2 } } })
+    await app.hooks.callHook("page:data", { route, data: { index: { post: { id: 2 } } } })
     await app.hooks.callHook("page:finish", route)
-    expect(order).toEqual(['data {"index":{"n":1}}', "finish"])
+    expect(order).toEqual(['data {"id":1}', "finish"])
   } finally {
     errors.mockRestore()
   }

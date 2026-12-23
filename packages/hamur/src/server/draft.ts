@@ -2,7 +2,7 @@ import { ask } from "./answer-mask.ts"
 import { requestStore } from "./context.ts"
 import { getSignedCookie } from "./cookie.ts"
 import { peekAppKey } from "./crypto/app-key.ts"
-import { eventInternals, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, type HamurEvent } from "./event.ts"
 import { callerOf } from "./telemetry/request-id.ts"
 
 /** The cookie that makes a request a draft request; its value, signed with the app key, names the build and, in an app with tenants, the tenant that turned it on. */
@@ -27,14 +27,14 @@ export type DraftBuild = Pick<DraftState, "buildId" | "dev" | "path">
 
 /** True while `event` (or the current request) is a draft request, or was called in process from one; every cache skips it. */
 export function isDraftRequest(event?: HamurEvent): boolean {
-  for (let at = event ?? requestStore()?.event; at; at = callerOf(at.request))
+  for (let at = event ?? requestStore()?.event; at; at = callerOf(inputOf(at)))
     if (eventInternals(at).draft?.enabled) return true
   return false
 }
 
 /** True while `event` (or the current request), or a request that called it in process, is a draft request or called `bypassCache`: every cache skips it. */
 export function skipsCaches(event?: HamurEvent): boolean {
-  for (let at = event ?? requestStore()?.event; at; at = callerOf(at.request)) {
+  for (let at = event ?? requestStore()?.event; at; at = callerOf(inputOf(at))) {
     const { answer, draft } = eventInternals(at)
     if (answer.bypassed || draft?.enabled) return true
   }

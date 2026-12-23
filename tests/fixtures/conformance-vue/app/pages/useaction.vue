@@ -1,9 +1,18 @@
+<script lang="ts">
+import { loadUseaction } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { useaction: read(loadUseaction) }
+</script>
+
 <script setup lang="ts">
 import { Form, useAction, useData } from "@hamur/adapter-vue"
 import { addTodo, getTime } from "#server"
 import FnPending from "../components/FnPending.vue"
+import { computed } from "vue"
 
-const data = useData<{ todos: string[] }>()
+const loaded = useData(reads)
+const data = computed(() => loaded.value.useaction)
 const add = useAction(addTodo)
 const time = useAction(getTime)
 const stamp = (value: unknown) => (value instanceof Date ? `Date ${value.toISOString()}` : "none")

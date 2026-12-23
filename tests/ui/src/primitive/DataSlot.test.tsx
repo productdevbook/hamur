@@ -183,6 +183,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Link: 'drill-down-menu-level-link',
     Trigger: 'drill-down-menu-level-trigger',
   },
+  'section-nav': {
+    Link: 'section-nav-item-link',
+  },
   sidebar: {
     MenuButton: 'sidebar-menu-item-button',
     MenuLabel: 'sidebar-menu-item-label',
@@ -387,6 +390,7 @@ const UNSHOWN: Record<string, string[]> = {
   spotlight: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
+  'loading-overlay': ['Overlay'],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */
@@ -395,6 +399,8 @@ const PROPS: Record<string, Record<string, unknown>> = {
   'meter-group': { value: [30, 20] },
   // The tree without its Portal, which `UNSHOWN` lists; the builder's default is the Portal path.
   toast: { inPlace: true },
+  // JumpToEnd is rendered only while released.
+  log: { defaultFollowing: false },
 }
 
 const FRAMEWORKS: Record<string, string> = {

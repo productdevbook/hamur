@@ -111,10 +111,13 @@ test("shellDocument writes the loader inside the root or after it, and replaces 
   expect(again).toContain('"serverRendered":false')
 })
 
+/** A page with one read, `page`, whose value names it. */
+const readingPage = (name: string) =>
+  `import { read } from "hamur/app";\nconst loadPage = () => ({ at: "${name}" });\nexport const reads = { page: read(loadPage) };\nexport default () => "<h1>${name}</h1>";`
+
 const pages = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-  "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
-  "app/pages/about.load.ts": `export const load = () => ({ at: "about" });`,
+  "app/pages/about.ts": readingPage("about"),
   "app/pages/broken.ts": `export default () => { throw new Error("broken"); };`,
 }
 
@@ -132,7 +135,7 @@ test("on a server preset only rules, prerender.routes and hook additions are pre
   expect(await out("public/about/index.html").text()).toContain("<h1>about</h1>")
   expect(parse(await out("public/about/_payload.json").text())).toMatchObject({
     route: "about",
-    data: { about: { at: "about" } },
+    reads: { about: { page: { at: "about" } } },
   })
   expect(await out("public/index.html").exists()).toBe(true)
   expect(await out("public/feed.xml").text()).toBe("<feed/>")
@@ -180,12 +183,8 @@ test("a server preset writes no payload file for an isr page or a page the brows
   const { root } = await app(
     {
       ...pages,
-      ...Object.fromEntries(
-        ["fresh", "spa"].flatMap((name) => [
-          [`app/pages/${name}.ts`, `export default () => "<h1>${name}</h1>";`],
-          [`app/pages/${name}.load.ts`, `export const load = () => ({ at: "${name}" });`],
-        ]),
-      ),
+      "app/pages/fresh.ts": readingPage("fresh"),
+      "app/pages/spa.ts": readingPage("spa"),
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/fresh": { prerender: true, isr: 60 }, "/spa": { prerender: true, ssr: false } } }));`,
   )
@@ -207,10 +206,7 @@ test("a /** rule with prerender: true does not ask for the files the build write
   expect(await Bun.file(join(root, ".output/public/_version.json")).json()).toHaveProperty("buildId")
 })
 
-const listPage = (name: string) => ({
-  [`app/pages/${name}.ts`]: `export default () => "<h1>${name}</h1>";`,
-  [`app/pages/${name}.load.ts`]: `export const load = () => ({ at: "${name}" });`,
-})
+const listPage = (name: string) => ({ [`app/pages/${name}.ts`]: readingPage(name) })
 
 test("_payloads.json lists the pages from the crawl, entries, prerender.routes and prerender:routes that no prerender rule covers", async () => {
   const { root } = await app(
@@ -220,8 +216,7 @@ test("_payloads.json lists the pages from the crawl, entries, prerender.routes a
         (all, name) => ({ ...all, ...listPage(name) }),
         {},
       ),
-      "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
-      "app/pages/blog/[slug].load.ts": `export const entries = () => [{ slug: "çalı" }];\nexport const load = () => ({ ok: true });`,
+      "app/pages/blog/[slug].ts": `${readingPage("post")}\nexport const entries = [{ slug: "çalı" }];`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: true },
       routeRules: { "/ruled": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } },
@@ -278,13 +273,35 @@ test("an empty prerender writes paths: []; hamur dev and ssr: false write no pay
   )
 })
 
-test("a page whose payload file holds nothing and that renders no loader is listed in empty, never in paths", async () => {
-  const plain = (name: string) => ({ [`app/pages/${name}.ts`]: `export default () => "<h1>${name}</h1>";` })
+const plainPages = (...names: string[]) =>
+  Object.fromEntries(names.map((name) => [`app/pages/${name}.ts`, `export default () => "<h1>${name}</h1>";`]))
+
+test("a page whose payload file holds nothing is listed in empty, never in paths; the reads of a page or of a slot page it shows keep it in paths", async () => {
   const { root } = await app(
     {
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-      ...["about", "docs/intro", "fresh", "guarded", "slotted"].reduce((all, name) => ({ ...all, ...plain(name) }), {}),
-      ...listPage("loaded"),
+      ...plainPages("about", "docs/intro", "fresh", "guarded", "slotted", "panel", "panel/a", "panel/@side/index"),
+      ...listPage("reading"),
+      "app/pages/slotted/@side/index.ts": readingPage("side"),
+      "app/pages/panel/@side/a.ts": readingPage("side"),
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun",
+      prerender: { routes: ["/", "/about", "/docs/intro", "/reading", "/slotted", "/panel", "/panel/a", "/fresh", "/guarded"] },
+      routeRules: { "/docs/**": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } } } }));`,
+  )
+  await quietBuild(root)
+  const list = await outFile(root, "public/_payloads.json").json()
+  expect(list.empty).toEqual(["/", "/about", "/docs/intro", "/panel"])
+  expect(list.paths).toEqual(["/panel/a", "/reading", "/slotted"])
+  expect(await outFile(root, "public/about/_payload.json").exists()).toBe(true)
+  expect(await outFile(root, "public/docs/intro/_payload.json").exists()).toBe(true)
+})
+
+test("a page with a load file, one with a head alone too, or with a slot page that has one is never listed in empty", async () => {
+  const { root } = await app(
+    {
+      ...plainPages("about", "loaded", "slotted"),
+      "app/pages/loaded.load.ts": `export const load = () => ({ at: "loaded" });`,
       "app/pages/headonly.ts": `export default () => "<h1>head only</h1>";`,
       "app/pages/headonly.load.ts": `export const head = () => ({ title: "Head only" });`,
       "app/pages/slotted/a.ts": `export default () => "<p>main a</p>";`,
@@ -293,24 +310,24 @@ test("a page whose payload file holds nothing and that renders no loader is list
       "app/pages/slotted/@side/a.load.ts": `export const load = () => ({ side: "a" });`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun",
-      prerender: { routes: ["/", "/about", "/docs/intro", "/loaded", "/headonly", "/slotted", "/fresh", "/guarded"] },
-      routeRules: { "/docs/**": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } } } }));`,
+      prerender: { routes: ["/about", "/loaded", "/headonly", "/slotted"] } }));`,
   )
   await quietBuild(root)
   const list = await outFile(root, "public/_payloads.json").json()
-  expect(list.empty).toEqual(["/", "/about", "/docs/intro"])
+  expect(list.empty).toEqual(["/about"])
   expect(list.paths).toEqual(["/headonly", "/loaded", "/slotted"])
-  expect(await outFile(root, "public/about/_payload.json").exists()).toBe(true)
-  expect(await outFile(root, "public/docs/intro/_payload.json").exists()).toBe(true)
 })
 
-test("a layout loader, a useAsyncData entry or a useState value keeps every page out of empty", async () => {
+test("the reads or the loader of a layout, a useAsyncData entry or a useState value keep every page out of empty", async () => {
   const pages = {
     "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
     "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
   }
   const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/", "/about"] } }));`
   const extras: Array<Record<string, string>> = [
+    {
+      "app/layouts/default.ts": `import { read } from "hamur/app";\nconst loadNav = () => ({});\nexport const reads = { nav: read(loadNav) };\nexport default ({ children }) => children;`,
+    },
     {
       "app/layouts/default.ts": `export default ({ children }) => children;`,
       "app/layouts/default.load.ts": `export const load = () => ({});`,
@@ -326,15 +343,21 @@ test("a layout loader, a useAsyncData entry or a useState value keeps every page
   }
 })
 
-test("route data of 1024 bytes or more that two payload files hold is one part named by its hash; smaller or single data stays", async () => {
+test("the value of a read of 1024 bytes or more that two payload files hold is one part named by its hash; a smaller or single one stays", async () => {
   const { root } = await app(
     {
-      "app/layouts/default.ts": `export default ({ children }) => children;`,
-      "app/layouts/default.load.ts": `export const load = () => ({ tree: "t".repeat(20000) });`,
-      "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
-      "app/pages/blog/[slug].load.ts": `export const load = () => ({ n: "x".repeat(1015) });`,
-      "app/pages/solo.ts": `export default () => "<h1>solo</h1>";`,
-      "app/pages/solo.load.ts": `export const load = () => ({ n: "y".repeat(4000) });`,
+      "app/layouts/default.ts": `import { read } from "hamur/app";
+const nav = () => ({ tree: "t".repeat(20000) });
+export const reads = { nav: read(nav) };
+export default ({ children }) => children;`,
+      "app/pages/blog/[slug].ts": `import { read } from "hamur/app";
+const small = () => ({ n: "x".repeat(1015) });
+export const reads = { small: read(small) };
+export default (params) => "<h1>" + params.slug + "</h1>";`,
+      "app/pages/solo.ts": `import { read } from "hamur/app";
+const single = () => ({ n: "y".repeat(4000) });
+export const reads = { single: read(single) };
+export default () => "<h1>solo</h1>";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/blog/a", "/blog/b", "/solo"] } }));`,
   )
@@ -346,23 +369,16 @@ test("route data of 1024 bytes or more that two payload files hold is one part n
   expect(names[0]).toBe(`${new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)}.json`)
   expect(parse(text)).toEqual({ tree: "t".repeat(20000) })
   const hash = names[0]!.slice(0, -".json".length)
-  const routeData = async (page: string) => {
-    const file = parse(await outFile(root, `public/${page}/_payload.json`).text()) as {
-      data: Record<string, unknown>
-      parts?: Record<string, string>
-    }
-    return {
-      parts: file.parts,
-      data: Object.values(Object.fromEntries(Object.entries(file.data).filter(([route]) => !route.startsWith("$")))),
-    }
+  const small = { n: "x".repeat(1015) }
+  expect(stringify(small)).toHaveLength(1023)
+  for (const [page, reads] of [
+    ["blog/a", { "blog-slug": { small } }],
+    ["blog/b", { "blog-slug": { small } }],
+    ["solo", { solo: { single: { n: "y".repeat(4000) } } }],
+  ] as const) {
+    const file = await fileData(root, `${page}/_payload.json`)
+    expect([page, file.parts, file.reads]).toEqual([page, { "layout:default": { nav: hash } }, reads])
   }
-  for (const page of ["blog/a", "blog/b", "solo"])
-    expect([page, (await routeData(page)).parts]).toEqual([page, { "layout:default": hash }])
-  for (const page of ["blog/a", "blog/b"]) {
-    const { data } = await routeData(page)
-    expect([page, data.map((value) => stringify(value).length)]).toEqual([page, [1023]])
-  }
-  expect((await routeData("solo")).data).toEqual([{ n: "y".repeat(4000) }])
 })
 
 test("only the static preset's client entry reads prerendered data files", async () => {
@@ -382,8 +398,7 @@ test("percent-encoded paths are written under their decoded names, from links an
   const { root } = await app(
     {
       "app/pages/index.ts": `export default () => '<a href="/blog/%C3%A7al%C4%B1">a</a><a href="/blog/a%20b">b</a><a href="/blog/x%2Fy">c</a>';`,
-      "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
-      "app/pages/blog/[slug].load.ts": `export const load = () => ({ ok: true });`,
+      "app/pages/blog/[slug].ts": `import { param, read } from "hamur/app";\nconst loadPost = ({ slug }) => ({ slug });\nexport const reads = { post: read(loadPost, { slug: param("slug") }) };\nexport default (params) => "<h1>" + params.slug + "</h1>";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { crawl: true, routes: ["/blog/çalı"] } }));`,
   )
@@ -492,8 +507,7 @@ test("hamur.json lists the params-free pages and GET routes whose rule caches un
       "app/pages/shop.ts": `export default () => "<h1>shop</h1>";`,
       "app/pages/shop/[[view]].ts": `export default () => "<h1>view</h1>";`,
       "app/pages/closed.ts": `export default () => "<h1>closed</h1>";`,
-      "app/pages/closed/[[view]].ts": `export default () => "<h1>view</h1>";`,
-      "app/pages/closed/[[view]].load.ts": `export const entries = () => [{ view: "a" }];\nexport const dynamicParams = false;`,
+      "app/pages/closed/[[view]].ts": `export const entries = [{ view: "a" }];\nexport const meta = { dynamicParams: false };\nexport default () => "<h1>view</h1>";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/shop": { swr: 60 }, "/closed": { swr: 60 }, "/about": { swr: 60 }, "/api/list": { cache: { maxAge: 10 } }, "/post/**": { swr: 60 } } }));`,
   )
@@ -888,8 +902,10 @@ test("cloudflare and netlify builds merge the user's rule files the same way", a
 
 const crawled = {
   "app/pages/index.ts": `export default () => '<a href="/products/2">two</a>';`,
-  "app/pages/products/[id].ts": `export default ({ id }) => id === "2" ? '<a href="/products/404">missing</a>' : "<h1>product</h1>";`,
-  "app/pages/products/[id].load.ts": `import { createError } from "hamur/app"; export const load = ({ params }) => { if (params.id === "404") throw createError({ status: 404 }); return {}; };`,
+  "app/pages/products/[id].ts": `import { createError, param, read } from "hamur/app";
+const loadProduct = ({ id }) => { if (id === "404") throw createError({ status: 404 }); return {}; };
+export const reads = { product: read(loadProduct, { id: param("id") }) };
+export default ({ id }) => id === "2" ? '<a href="/products/404">missing</a>' : "<h1>product</h1>";`,
 }
 
 test("a crawled 404 fails generate naming the linking page and the way out; a seeded one names no page", async () => {
@@ -936,12 +952,11 @@ const guarded = {
   "app/pages/index.ts": `export default () => '<a href="/account">account</a><a href="/old">old</a><a href="/moved">moved</a>';`,
   "app/pages/login.ts": `export default () => "<h1>login</h1>";`,
   "app/pages/account.ts": `import auth from "../middleware/auth.ts"; export const meta = { middleware: [auth] }; export default () => "<h1>account</h1>";`,
-  "app/pages/moved.ts": `export default () => "<h1>moved</h1>";`,
-  "app/pages/moved.load.ts": `import { redirect } from "hamur/app"; export const load = () => redirect("/login");`,
+  "app/pages/moved.ts": `import { read, redirect } from "hamur/app"; const loadMoved = () => redirect("/login"); export const reads = { moved: read(loadMoved) }; export default () => "<h1>moved</h1>";`,
   "app/middleware/auth.ts": `import { redirect } from "hamur/app"; export default (to) => redirect("/login?next=" + encodeURIComponent(to.path));`,
 }
 
-test("a page whose route middleware redirects is skipped with a warning; rule and loader redirects are still written", async () => {
+test("a page whose route middleware redirects is skipped with a warning; the redirects of a rule and of a read are still written", async () => {
   const { root } = await linked(
     guarded,
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/old": { redirect: "/login" } }, prerender: { routes: ["/"], crawl: true } }));`,
@@ -1005,12 +1020,14 @@ const inlinePayload = (html: string) =>
 
 const counted = (key: string) => ({
   "app/pages/index.ts": `export default () => '<h1>home</h1><a href="/blog/a">a</a><a href="/blog/b">b</a>';`,
-  "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
-  "app/pages/blog/[slug].load.ts": `export const load = ({ params }) => { (globalThis.${key} ??= []).push(params.slug); return { slug: params.slug, at: Date.now() }; };`,
+  "app/pages/blog/[slug].ts": `import { param, read } from "hamur/app";
+const loadPost = ({ slug }) => { (globalThis.${key} ??= []).push(slug); return { slug, at: Date.now() }; };
+export const reads = { post: read(loadPost, { slug: param("slug") }) };
+export default (params) => "<h1>" + params.slug + "</h1>";`,
   "app/plugins/data.server.ts": `export default (app) => { app.asyncData.fetch("k", () => ({ n: 42 })); app.state.set("s", "from-build"); };`,
 })
 
-test("generate runs each page's loaders once and writes <path>/_payload.json from the page's own payload", async () => {
+test("generate runs each page's reads once and writes <path>/_payload.json from the page's own payload", async () => {
   const { root } = await linked(
     counted("__c201runs"),
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
@@ -1027,9 +1044,9 @@ test("generate runs each page's loaders once and writes <path>/_payload.json fro
     expect(file).toEqual({
       route: page.route,
       data: page.data,
+      reads: page.reads,
       state: page.state,
       buildId: page.buildId,
-      urlReads: page.urlReads,
     })
     expect(file.route).toBe(route)
     expect(file.data.$async).toEqual({ k: { data: { n: 42 } } })
@@ -1037,8 +1054,7 @@ test("generate runs each page's loaders once and writes <path>/_payload.json fro
     expect(file.buildId).toMatch(/^[0-9a-f]{16}$/)
   }
   expect(parse(await outFile(root, "public/blog/a/_payload.json").text())).toMatchObject({
-    data: { "blog-slug": { slug: "a" } },
-    urlReads: { "blog-slug": { params: ["slug"], search: [] } },
+    reads: { "blog-slug": { post: { slug: "a", at: expect.any(Number) } } },
   })
   expect(await outFile(root, "public/200.html/_payload.json").exists()).toBe(false)
   expect(await outFile(root, "public/404.html/_payload.json").exists()).toBe(false)
@@ -1055,10 +1071,24 @@ test("the bun and node presets write the payload file from the one render", asyn
     expect(await outFile(root, "public/blog/a/index.html").exists()).toBe(true)
     expect((globalThis as Record<string, unknown>)[`__c201${preset}`]).toEqual(["a"])
     expect(parse(await outFile(root, "public/blog/a/_payload.json").text())).toMatchObject({
-      data: { "blog-slug": { slug: "a" } },
+      reads: { "blog-slug": { post: { slug: "a" } } },
     })
     expect(await readdir(join(root, ".output/public/_hamur"))).not.toContain("data")
   }
+})
+
+test("the payload file of a page with a load file names the params and the query keys its load read", async () => {
+  const { root } = await app(
+    withLoadFile(
+      `export const entries = () => [{ slug: "a" }];\nexport const load = ({ params }) => ({ slug: params.slug });`,
+    ),
+    configFor("static"),
+  )
+  await quietBuild(root)
+  expect(parse(await outFile(root, "public/blog/a/_payload.json").text())).toMatchObject({
+    data: { "blog-slug": { slug: "a" } },
+    urlReads: { "blog-slug": { params: ["slug"], search: [] } },
+  })
 })
 
 test.each(["static", "bun"])(
@@ -1421,7 +1451,19 @@ const entryPages = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
 }
-const withEntries = (body: string) => ({ ...entryPages, "app/pages/blog/[slug].load.ts": body })
+/** The blog with the literal `entries` of its page, and `meta` when given. */
+const withEntries = (entries: string, meta = "") => ({
+  ...entryPages,
+  "app/pages/blog/[slug].ts": `export const entries = ${entries};\n${meta && `export const meta = ${meta};\n`}${entryPages["app/pages/blog/[slug].ts"]}`,
+})
+/** The blog with `entries` from a handler, whose function is `handler`. */
+const withListed = (handler: string) => ({
+  ...entryPages,
+  "app/pages/blog/[slug].ts": `import { listPosts } from "#server";\nexport const entries = listPosts;\n${entryPages["app/pages/blog/[slug].ts"]}`,
+  "server/index.ts": `export { listPosts } from "./posts.ts";\n`,
+  "server/posts.ts": `import { defineHandler } from "hamur/server";\nexport const listPosts = defineHandler({ method: "GET", handler: ${handler} });\n`,
+})
+const withLoadFile = (body: string) => ({ ...entryPages, "app/pages/blog/[slug].load.ts": body })
 const configFor = (preset: string) =>
   `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}" }));`
 
@@ -1437,11 +1479,8 @@ async function buildLines(root: string): Promise<string[]> {
 }
 
 for (const preset of ["bun", "static"]) {
-  test(`entries of a load file seed the filled paths on the ${preset} preset, with no link to them, and the build logs them`, async () => {
-    const { root } = await app(
-      withEntries(`export const entries = () => [{ slug: "a" }, { slug: "b" }];`),
-      configFor(preset),
-    )
+  test(`entries of a page seed the filled paths on the ${preset} preset, with no link to them, and the build logs them`, async () => {
+    const { root } = await app(withEntries(`[{ slug: "a" }, { slug: "b" }]`), configFor(preset))
     const lines = await buildLines(root)
     expect(await outFile(root, "public/blog/a/index.html").text()).toContain("<h1>a</h1>")
     expect(await outFile(root, "public/blog/b/index.html").text()).toContain("<h1>b</h1>")
@@ -1452,9 +1491,16 @@ for (const preset of ["bun", "static"]) {
   })
 }
 
+test("the handler of entries may be async, and values are encoded", async () => {
+  const { root } = await app(withListed(`async () => [{ slug: "çalı" }, { slug: "a b" }]`), configFor("bun"))
+  await quietBuild(root)
+  expect(await outFile(root, "public/blog/çalı/index.html").text()).toContain("<h1>çalı</h1>")
+  expect(await outFile(root, "public/blog/a b/index.html").exists()).toBe(true)
+})
+
 test("an x.load.ts may export entries without load, an async entries works, and values are encoded", async () => {
   const { root } = await app(
-    withEntries(`export const entries = async () => [{ slug: "çalı" }, { slug: "a b" }];`),
+    withLoadFile(`export const entries = async () => [{ slug: "çalı" }, { slug: "a b" }];`),
     configFor("bun"),
   )
   await quietBuild(root)
@@ -1465,8 +1511,7 @@ test("an x.load.ts may export entries without load, an async entries works, and 
 test("a catch-all value is a segment list and fills the pattern with slashes", async () => {
   const { root } = await app(
     {
-      "app/pages/docs/[...path].ts": `export default (params) => "<h1>" + [params.path].flat().join("+") + "</h1>";`,
-      "app/pages/docs/[...path].load.ts": `export const entries = () => [{ path: ["a", "b"] }];`,
+      "app/pages/docs/[...path].ts": `export const entries = [{ path: ["a", "b"] }];\nexport default (params) => "<h1>" + [params.path].flat().join("+") + "</h1>";`,
     },
     configFor("bun"),
   )
@@ -1476,7 +1521,7 @@ test("a catch-all value is a segment list and fills the pattern with slashes", a
 
 test("prerender.ignore still beats an entry", async () => {
   const { root } = await app(
-    withEntries(`export const entries = () => [{ slug: "a" }, { slug: "b" }];`),
+    withEntries(`[{ slug: "a" }, { slug: "b" }]`),
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { ignore: ["/blog/b"] } }));`,
   )
   await quietBuild(root)
@@ -1493,9 +1538,25 @@ const failure = async (files: Record<string, string>, preset = "bun") => {
     return (error as Error).message
   }
 }
-const entriesError = (body: string) => failure(withEntries(body))
+const entriesError = (body: string) => failure(withLoadFile(body))
 
-test("an entry without a required param, an unknown param, a wrong type and a non-array fail the build naming the file", async () => {
+test("an entry of a page without a required param or with a wrong type, and a handler that gives no array or throws, fail the build naming the page", async () => {
+  const file = "app/pages/blog/[slug].ts"
+  expect(await failure(withEntries(`[{ slg: "a" }]`))).toBe(
+    diagnostic("HAMUR_E1401", `entries of ${file} returned an entry without "slug"`),
+  )
+  expect(await failure(withEntries("[{ slug: 3 }]"))).toBe(
+    diagnostic("HAMUR_E1403", `entries of ${file} returned "slug": 3; a param is a string`),
+  )
+  expect(await failure(withListed(`() => ({ slug: "a" })`))).toBe(
+    diagnostic("HAMUR_E1398", `entries of ${file} must return an array of params (got object)`),
+  )
+  expect(await failure(withListed(`() => { throw new Error("db is down"); }`))).toBe(
+    diagnostic("HAMUR_E1397", `entries of ${file} threw: db is down`),
+  )
+})
+
+test("an entry of a load file without a required param, an unknown param, a wrong type and a non-array fail the build naming the file", async () => {
   expect(await entriesError(`export const entries = () => [{ slg: "a" }];`)).toBe(
     diagnostic("HAMUR_E1401", `entries of app/pages/blog/[slug].load.ts returned an entry without "slug"`),
   )
@@ -1522,18 +1583,17 @@ test("an entries export that throws fails the build naming the file", async () =
 test("a param matcher that refuses an entry value fails the build", async () => {
   const message = await failure({
     "app/params/integer.ts": `export const match = (value) => /^\\d+$/.test(value);`,
-    "app/pages/items/[id=integer].ts": `export default (params) => "<h1>" + params.id + "</h1>";`,
-    "app/pages/items/[id=integer].load.ts": `export const entries = () => [{ id: "1" }, { id: "x" }];`,
+    "app/pages/items/[id=integer].ts": `export const entries = [{ id: "1" }, { id: "x" }];\nexport default (params) => "<h1>" + params.id + "</h1>";`,
   })
   expect(message).toBe(
     diagnostic(
       "HAMUR_E1404",
-      `entries of app/pages/items/[id=integer].load.ts returned "id": "x", which the matcher "integer" refuses`,
+      `entries of app/pages/items/[id=integer].ts returned "id": "x", which the matcher "integer" refuses`,
     ),
   )
 })
 
-test("generateStaticParams, entries on a page without params and an entries function in the page file are build errors", async () => {
+test("generateStaticParams in a load file, and its entries on a page without params, are build errors", async () => {
   expect(await entriesError(`export const generateStaticParams = () => [{ slug: "a" }];`)).toContain(
     `app/pages/blog/[slug].load.ts exports generateStaticParams; Hamur reads entries`,
   )
@@ -1544,6 +1604,9 @@ test("generateStaticParams, entries on a page without params and an entries func
       "app/pages/about.load.ts": `export const entries = () => [];`,
     }),
   ).toContain(`app/pages/about.load.ts exports entries, but /about has no params`)
+})
+
+test("an entries function in the page file is a build error", async () => {
   expect(
     await failure({
       ...entryPages,
@@ -1561,10 +1624,10 @@ test("a nested child's entries is called once per parent set with { parent }, an
   delete (globalThis as Record<string, unknown>).__entryCalls
   const { root } = await app(
     {
-      "app/pages/shop/[shop].ts": `export default (params) => "<h1>" + params.shop + "</h1>";`,
-      "app/pages/shop/[shop].load.ts": `export const entries = () => [{ shop: "x" }, { shop: "y" }];`,
-      "app/pages/shop/[shop]/[item].ts": `export default (params) => "<h1>" + params.shop + "/" + params.item + "</h1>";`,
-      "app/pages/shop/[shop]/[item].load.ts": `export const entries = ({ parent }) => { (globalThis.__entryCalls ??= []).push(parent); return [{ item: parent.shop + "1" }, { item: parent.shop + "2" }]; };`,
+      "app/pages/shop/[shop].ts": `export const entries = [{ shop: "x" }, { shop: "y" }];\nexport default (params) => "<h1>" + params.shop + "</h1>";`,
+      "app/pages/shop/[shop]/[item].ts": `import { listItems } from "#server";\nexport const entries = listItems;\nexport default (params) => "<h1>" + params.shop + "/" + params.item + "</h1>";`,
+      "server/index.ts": `export { listItems } from "./items.ts";\n`,
+      "server/items.ts": `import { defineHandler } from "hamur/server";\nexport const listItems = defineHandler({ method: "GET", handler: ({ parent }) => { (globalThis.__entryCalls ??= []).push(parent); return [{ item: parent.shop + "1" }, { item: parent.shop + "2" }]; } });\n`,
     },
     configFor("bun"),
   )
@@ -1582,7 +1645,30 @@ test("a nested child's entries is called once per parent set with { parent }, an
   delete (globalThis as Record<string, unknown>).__entryCalls
 })
 
-const queryPages = (entries: string, extra: Record<string, string> = {}) => ({
+/** `/docs/:component` with `entries` and a read of `framework`; `meta` is that of the page. */
+const queryPages = (entries: string, extra: Record<string, string> = {}, meta = "{}") => ({
+  "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+  "app/pages/docs/[component].ts": `import { param, read, searchParam } from "hamur/app";
+import { getDoc } from "#server";
+export const entries = ${entries};
+export const meta = ${meta};
+export const reads = { doc: read(getDoc, { component: param("component"), framework: searchParam("framework") }) };
+export default (params) => "<h1>" + params.component + "</h1>";`,
+  "server/index.ts": `export { getDoc } from "./docs.ts";\n`,
+  "server/docs.ts": docHandler("({ component, framework }) => ({ component, framework: framework ?? null })"),
+  ...extra,
+})
+const docHandler = (handler: string) =>
+  `import { defineHandler, getRequestHeader } from "hamur/server";\nexport const getDoc = defineHandler({ method: "GET", handler: ${handler} });\n`
+const QUERY_ENTRIES = `[
+  { component: "dialog" },
+  { component: "dialog", framework: "vue" },
+  { component: "dialog", framework: "react" },
+  { component: "dialog", framework: "vue" },
+  { component: "tabs", framework: ["vue", "react"] },
+]`
+
+const loadQueryPages = (entries: string, extra: Record<string, string> = {}) => ({
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "app/layouts/default.ts": `export default ({ children }) => children;`,
   "app/layouts/default.load.ts": `export const searchKeys = [];\nexport const load = () => ({ tree: "t".repeat(20000) });`,
@@ -1590,16 +1676,15 @@ const queryPages = (entries: string, extra: Record<string, string> = {}) => ({
   "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query }) => ({ component: params.component, framework: query.framework ?? null });\n${entries}`,
   ...extra,
 })
-const QUERY_ENTRIES = `export const entries = () => [
-  { component: "dialog" },
-  { component: "dialog", framework: "vue" },
-  { component: "dialog", framework: "react" },
-  { component: "dialog", framework: "vue" },
-  { component: "tabs", framework: ["vue", "react"] },
-];`
+const LOAD_QUERY_ENTRIES = `export const entries = () => ${QUERY_ENTRIES};`
 const fileData = async (root: string, file: string) => {
   const text = await outFile(root, `public/${file}`).text()
-  return parse(text) as { data: Record<string, unknown>; parts?: Record<string, string>; buildId: string }
+  return parse(text) as {
+    data: Record<string, unknown>
+    reads: Record<string, Record<string, unknown>>
+    parts?: Record<string, Record<string, string>>
+    buildId: string
+  }
 }
 
 test("entries with query keys write one payload file per query of each page, no HTML for it, and _payloads.json lists each key", async () => {
@@ -1612,8 +1697,8 @@ test("entries with query keys write one payload file per query of each page, no 
     ["docs/dialog/_search/framework~3Dreact/_payload.json", "react"],
     ["docs/tabs/_search/framework~3Dvue~26framework~3Dreact/_payload.json", ["vue", "react"]],
   ] as const) {
-    const { data } = await fileData(root, file)
-    expect([file, data["docs-component"]]).toEqual([file, { component: file.split("/")[1], framework }])
+    const { reads } = await fileData(root, file)
+    expect([file, reads["docs-component"]]).toEqual([file, { doc: { component: file.split("/")[1], framework } }])
   }
   expect(await readdir(join(root, ".output/public/docs/dialog/_search/framework~3Dvue"))).toEqual(["_payload.json"])
   expect(await outFile(root, "public/docs/dialog/index.html").text()).toContain("<h1>dialog</h1>")
@@ -1626,26 +1711,39 @@ test("entries with query keys write one payload file per query of each page, no 
   ])
 })
 
-test("the files of a page's queries share the layout's data as one part with its page", async () => {
-  const { root } = await app(queryPages(QUERY_ENTRIES), configFor("bun"))
+test("the files of a page's queries share the value of the layout's read as one part with its page", async () => {
+  const { root } = await app(
+    queryPages(QUERY_ENTRIES, {
+      "app/layouts/default.ts": `import { read } from "hamur/app";
+const nav = () => ({ tree: "t".repeat(20000) });
+export const reads = { nav: read(nav) };
+export default ({ children }) => children;`,
+    }),
+    configFor("bun"),
+  )
   await quietBuild(root)
   const names = await readdir(join(root, ".output/public/_hamur/payload"))
   expect(names).toHaveLength(1)
   const hash = names[0]!.slice(0, -".json".length)
   for (const file of ["docs/dialog/_payload.json", "docs/dialog/_search/framework~3Dvue/_payload.json"]) {
-    const { data, parts } = await fileData(root, file)
-    expect([file, parts]).toEqual([file, { "layout:default": hash }])
-    expect(data).not.toHaveProperty("layout:default")
+    const { reads, parts } = await fileData(root, file)
+    expect([file, parts]).toEqual([file, { "layout:default": { nav: hash } }])
+    expect(Object.keys(reads)).toEqual(["docs-component"])
   }
 })
 
-test("a param set listed with several queries is rendered once, and counted once by dynamicParams = false and a nested entries", async () => {
+test("a param set listed with several queries is rendered once, and counted once by dynamicParams: false and a nested entries", async () => {
   delete (globalThis as Record<string, unknown>).__queryCalls
   const { root } = await app(
-    queryPages(`${QUERY_ENTRIES}\nexport const dynamicParams = false;`, {
-      "app/pages/docs/[component]/[part].ts": `export default (params) => "<h1>" + params.part + "</h1>";`,
-      "app/pages/docs/[component]/[part].load.ts": `export const entries = ({ parent }) => { (globalThis.__queryCalls ??= []).push(parent); return [{ part: "x" }]; };`,
-    }),
+    queryPages(
+      QUERY_ENTRIES,
+      {
+        "app/pages/docs/[component]/[part].ts": `import { listParts } from "#server";\nexport const entries = listParts;\nexport default (params) => "<h1>" + params.part + "</h1>";`,
+        "server/index.ts": `export { getDoc } from "./docs.ts";\nexport { listParts } from "./parts.ts";\n`,
+        "server/parts.ts": `import { defineHandler } from "hamur/server";\nexport const listParts = defineHandler({ method: "GET", handler: ({ parent }) => { (globalThis.__queryCalls ??= []).push(parent); return [{ part: "x" }]; } });\n`,
+      },
+      "{ dynamicParams: false }",
+    ),
     configFor("bun"),
   )
   await quietBuild(root)
@@ -1674,7 +1772,9 @@ test("a page the prerender writes no payload file for gets no query file", async
 test("a query render goes through the page's checks: a request read under ensureStatic fails the build naming the query", async () => {
   const { root } = await app(
     queryPages(QUERY_ENTRIES, {
-      "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query, event }) => ({ component: params.component, cookie: query.framework ? event.request.headers.get("cookie") : null });\n${QUERY_ENTRIES}`,
+      "server/docs.ts": docHandler(
+        '({ component, framework }, { event }) => ({ component, cookie: framework ? getRequestHeader(event, "cookie") : null })',
+      ),
     }),
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/docs/**": { ensureStatic: true } } }));`,
   )
@@ -1704,22 +1804,24 @@ test("a query render that sets a cookie is warned about by its path, as a page i
 })
 
 test("a page whose own payload file is not written renders none of its queries", async () => {
-  delete (globalThis as Record<string, unknown>).__queryLoads
+  delete (globalThis as Record<string, unknown>).__queryReads
   const { root } = await app(
     queryPages(QUERY_ENTRIES, {
-      "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query }) => { (globalThis.__queryLoads ??= []).push(query.framework ?? null); return { component: params.component }; };\n${QUERY_ENTRIES}`,
+      "server/docs.ts": docHandler(
+        "({ component, framework }) => { (globalThis.__queryReads ??= []).push(framework ?? null); return { component }; }",
+      ),
     }),
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { workers: 1 }, routeRules: { "/docs/**": { ssr: false } } }));`,
   )
   await quietBuild(root)
   expect(await outFile(root, "public/docs/dialog/_payload.json").exists()).toBe(false)
   expect(await outFile(root, "public/docs/dialog/_search/framework~3Dvue/_payload.json").exists()).toBe(false)
-  expect(((globalThis as Record<string, unknown>).__queryLoads as unknown[] | undefined) ?? []).not.toContain("vue")
-  delete (globalThis as Record<string, unknown>).__queryLoads
+  expect(((globalThis as Record<string, unknown>).__queryReads as unknown[] | undefined) ?? []).not.toContain("vue")
+  delete (globalThis as Record<string, unknown>).__queryReads
 })
 
-test("the static preset warns about an entry's query and writes no query file", async () => {
-  const { root } = await app(queryPages(QUERY_ENTRIES), configFor("static"))
+test("the static preset warns about the query of an entry of a load file and writes no query file", async () => {
+  const { root } = await app(loadQueryPages(LOAD_QUERY_ENTRIES), configFor("static"))
   const lines = await buildLines(root)
   expect(lines).toContain(
     "entries of app/pages/docs/[component].load.ts lists a query, which the static preset does not read: it reads a page's file for every query",
@@ -1728,8 +1830,31 @@ test("the static preset warns about an entry's query and writes no query file", 
   expect(await readdir(join(root, ".output/public/docs/dialog"))).not.toContain("_search")
 })
 
-test("an entry's query names and values, a loader without searchKeys, a long query and a _search value fail the build", async () => {
-  const docs = (entries: string, extra: Record<string, string> = {}) => failure(queryPages(entries, extra))
+test("a query value of a page's entry that is no string, a long query and a _search value fail the build", async () => {
+  const file = "app/pages/docs/[component].ts"
+  expect(await failure(queryPages(`[{ component: "dialog", framework: 3 }]`))).toBe(
+    diagnostic(
+      "HAMUR_E1406",
+      `entries of ${file} returned "framework": 3; a query value is a string or an array of strings`,
+    ),
+  )
+  expect(await failure(queryPages(`[{ component: "dialog", framework: "${"v".repeat(230)}" }]`))).toBe(
+    diagnostic(
+      "HAMUR_E1409",
+      `entries of ${file} returned a query of 242 characters for /docs/dialog; a payload file's name is at most 200`,
+    ),
+  )
+  expect(await failure(queryPages(`[{ component: "_search" }]`))).toBe(
+    diagnostic(
+      "HAMUR_E1408",
+      `Prerender path /docs/_search holds the segment _search, which names the folder of a page's query files`,
+    ),
+  )
+  expect(await failure(queryPages(`[{ component: "dialog" }]`))).toBe("")
+})
+
+test("the query names and values of an entry of a load file, a loader without searchKeys, a long query and a _search value fail the build", async () => {
+  const docs = (entries: string, extra: Record<string, string> = {}) => failure(loadQueryPages(entries, extra))
   expect(await docs(`export const entries = () => [{ component: "dialog", frameworks: "vue" }];`)).toBe(
     diagnostic(
       "HAMUR_E1405",
@@ -1887,13 +2012,12 @@ test("a page without params lists queries alone, and its file is read for each",
   const { root } = await app(
     {
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-      "app/pages/about.ts": PAGE_TEXT,
-      "app/pages/about.load.ts": `export const searchKeys = ["lang"];\nexport const load = ({ query }) => ({ lang: query.lang ?? null });\nexport const entries = () => [{ lang: "en" }, { lang: "de" }];`,
+      "app/pages/about.ts": `import { read, searchParam } from "hamur/app";\nconst loadAbout = ({ lang }) => lang ?? null;\nexport const entries = [{ lang: "en" }, { lang: "de" }];\nexport const reads = { lang: read(loadAbout, { lang: searchParam("lang") }) };\n${PAGE_TEXT}`,
     },
     configFor("bun"),
   )
   await quietBuild(root)
-  expect((await fileData(root, "about/_search/lang~3Dde/_payload.json")).data.about).toEqual({ lang: "de" })
+  expect((await fileData(root, "about/_search/lang~3Dde/_payload.json")).reads.about).toEqual({ lang: "de" })
   expect((await outFile(root, "public/_payloads.json").json()).paths).toEqual(
     expect.arrayContaining(["/about", "/about?lang=de", "/about?lang=en"]),
   )
@@ -1959,13 +2083,12 @@ test("hamur generate leaves a prerender: false page out, exits 0 and names it", 
 const staticPagesApp = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "app/pages/team.ts": `export default () => "<h1>team</h1>";`,
-  "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
-  "app/pages/about.load.ts": `export const load = () => ({ at: "about" });`,
+  "app/pages/about.ts": readingPage("about"),
   "app/pages/off.ts": `export const meta = { rules: { ssr: false } };\nexport default () => "<h1>off</h1>";`,
   "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
 }
 
-test("prerender.staticPages seeds the pages without params and without a loader", async () => {
+test("prerender.staticPages seeds the pages without params and without reads", async () => {
   const { root } = await app(
     staticPagesApp,
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { staticPages: true } }));`,
@@ -1976,6 +2099,16 @@ test("prerender.staticPages seeds the pages without params and without a loader"
   for (const path of ["about/index.html", "off/index.html", "blog/a/index.html"])
     expect(await outFile(root, `public/${path}`).exists()).toBe(false)
   expect(summary).toBe("2 prerendered, 3 on demand")
+})
+
+test("prerender.staticPages leaves out a page with a load file", async () => {
+  const { root } = await app(
+    { ...staticPagesApp, ...plainPages("loaded"), "app/pages/loaded.load.ts": `export const load = () => ({});` },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { staticPages: true } }));`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/team/index.html").exists()).toBe(true)
+  expect(await outFile(root, "public/loaded/index.html").exists()).toBe(false)
 })
 
 test("prerender.staticPages leaves out a page that declares reads, in itself, in a slot or in a layout", async () => {
@@ -2045,7 +2178,7 @@ test("a dynamic page marked for prerender with no entries and no link is listed 
   )
 })
 
-const FIXED = `export const entries = () => [{ slug: "a" }, { slug: "b" }];\nexport const dynamicParams = false;`
+const withFixed = () => withEntries(`[{ slug: "a" }, { slug: "b" }]`, "{ dynamicParams: false }")
 const paramsFile = async (root: string) => {
   const dir = join(root, ".output/public/_hamur/params")
   const [id] = await readdir(dir)
@@ -2053,8 +2186,8 @@ const paramsFile = async (root: string) => {
 }
 
 for (const preset of ["bun", "node", "cloudflare", "vercel", "netlify", "static"]) {
-  test(`dynamicParams = false writes the sets to the params file and into the server bundle on the ${preset} preset`, async () => {
-    const { root } = await app(withEntries(FIXED), configFor(preset))
+  test(`dynamicParams: false writes the sets to the params file and into the server bundle on the ${preset} preset`, async () => {
+    const { root } = await app(withFixed(), configFor(preset))
     await quietBuild(root)
     expect(await (await paramsFile(root)).json()).toEqual({ names: ["slug"], sets: [["a"], ["b"]] })
     if (preset === "static") return
@@ -2072,23 +2205,25 @@ for (const preset of ["bun", "node", "cloudflare", "vercel", "netlify", "static"
   })
 }
 
-test("dynamicParams = true, or none, writes no params file and leaves the server unrestricted", async () => {
-  for (const flag of ["export const dynamicParams = true;", ""]) {
-    const { root } = await app(withEntries(`export const entries = () => [{ slug: "a" }];\n${flag}`), configFor("bun"))
+test("dynamicParams: true, or none, writes no params file and leaves the server unrestricted", async () => {
+  for (const meta of ["{ dynamicParams: true }", ""]) {
+    const { root } = await app(withEntries(`[{ slug: "a" }]`, meta), configFor("bun"))
     await quietBuild(root)
     expect(await readdir(join(root, ".output/public/_hamur"))).not.toContain("params")
     expect(await outFile(root, "server/index.mjs").text()).not.toContain("__HAMUR_FIXED_PARAMS__")
   }
 })
 
-test("dynamicParams must be the literal true or false and needs entries", async () => {
+test("dynamicParams in a load file must be the literal true or false and needs entries", async () => {
   expect(
-    await failure(withEntries(`export const entries = () => [];\nexport const dynamicParams = process.env.X === "1";`)),
+    await failure(
+      withLoadFile(`export const entries = () => [];\nexport const dynamicParams = process.env.X === "1";`),
+    ),
   ).toBe(diagnostic("HAMUR_E1026", "dynamicParams in app/pages/blog/[slug].load.ts must be the literal true or false"))
-  expect(await failure(withEntries(`export const entries = () => [];\nexport const dynamicParams = 0;`))).toBe(
+  expect(await failure(withLoadFile(`export const entries = () => [];\nexport const dynamicParams = 0;`))).toBe(
     diagnostic("HAMUR_E1026", "dynamicParams in app/pages/blog/[slug].load.ts must be the literal true or false"),
   )
-  expect(await failure(withEntries(`export const load = () => ({});\nexport const dynamicParams = false;`))).toBe(
+  expect(await failure(withLoadFile(`export const load = () => ({});\nexport const dynamicParams = false;`))).toBe(
     diagnostic(
       "HAMUR_E1073",
       "app/pages/blog/[slug].load.ts exports dynamicParams, but has no entries to list its params",
@@ -2096,36 +2231,31 @@ test("dynamicParams must be the literal true or false and needs entries", async 
   )
 })
 
-test("the summary counts a dynamicParams = false route as prerendered, not on demand", async () => {
-  const fixed = await app(withEntries(FIXED), configFor("bun"))
+test("the summary counts a dynamicParams: false route as prerendered, not on demand", async () => {
+  const fixed = await app(withFixed(), configFor("bun"))
   expect(await summaryOf(fixed.root)).toBe("2 prerendered, 1 on demand")
-  const open = await app(withEntries(`export const entries = () => [{ slug: "a" }, { slug: "b" }];`), configFor("bun"))
+  const open = await app(withEntries(`[{ slug: "a" }, { slug: "b" }]`), configFor("bun"))
   expect(await summaryOf(open.root)).toBe("2 prerendered, 2 on demand")
 })
 
 test("a crawled link to an unlisted value is not written", async () => {
-  const files = {
-    ...withEntries(FIXED),
+  const linking = {
     "app/pages/index.ts": `export default () => '<a href="/blog/a">a</a><a href="/blog/c">c</a>';`,
   }
-  const { root } = await app(files, configFor("static"))
+  const { root } = await app({ ...withFixed(), ...linking }, configFor("static"))
   await quietBuild(root)
   expect(await outFile(root, "public/blog/a/index.html").exists()).toBe(true)
   expect(await outFile(root, "public/blog/c/index.html").exists()).toBe(false)
-  const open = await app(
-    { ...files, "app/pages/blog/[slug].load.ts": `export const entries = () => [{ slug: "a" }];` },
-    configFor("static"),
-  )
+  const open = await app({ ...withEntries(`[{ slug: "a" }]`), ...linking }, configFor("static"))
   await quietBuild(open.root)
   expect(await outFile(open.root, "public/blog/c/index.html").exists()).toBe(true)
 })
 
-test("a path a server route answers is written though a dynamicParams = false page matches it too, not one a page of the same shape answers", async () => {
+test("a path a server route answers is written though a dynamicParams: false page matches it too, not one a page of the same shape answers", async () => {
   const { root } = await app(
     {
       "app/pages/index.ts": `export default () => '<a href="/og/blog/b.txt">b</a><a href="/en/blog/c">c</a>';`,
-      "app/pages/[locale]/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
-      "app/pages/[locale]/blog/[slug].load.ts": `export const entries = () => [{ locale: "en", slug: "a" }];\nexport const dynamicParams = false;`,
+      "app/pages/[locale]/blog/[slug].ts": `export const entries = [{ locale: "en", slug: "a" }];\nexport const meta = { dynamicParams: false };\nexport default (params) => "<h1>" + params.slug + "</h1>";`,
       "/list.xml": `import { prerenderRoutes } from "hamur/server";\nexport default (event) => { prerenderRoutes(event, "/og/blog/a.txt"); return "<list/>"; };`,
       "/og/blog/**:path": `export default (event) => "image of " + event.url.pathname;`,
       "/:lang/blog/:id": `export default () => "data";`,
@@ -2143,8 +2273,7 @@ test("a layout's own address is written through its optional child, and not at a
   const files = (entries: string) => ({
     "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
     "app/pages/shop.ts": `export default () => "<h1>shop</h1>";`,
-    "app/pages/shop/[[view]].ts": `export default (params) => "<h2>" + (params.view ?? "all") + "</h2>";`,
-    "app/pages/shop/[[view]].load.ts": `export const entries = () => ${entries};\nexport const dynamicParams = false;`,
+    "app/pages/shop/[[view]].ts": `export const entries = ${entries};\nexport const meta = { dynamicParams: false };\nexport default (params) => "<h2>" + (params.view ?? "all") + "</h2>";`,
   })
   const listed = await app(files(`[{}, { view: "a" }]`), configFor("static"))
   await quietBuild(listed.root)
@@ -2247,24 +2376,52 @@ test("withoutPagePreloads drops the files and the page scripts of a page, and ke
   )
 })
 
-test("with ssr: false _payloads.json names the pages without a load whose file holds something or that redirected, and nothing else", async () => {
+test("with ssr: false _payloads.json names the pages whose file holds something, such as their reads, or that redirected, and nothing else", async () => {
   const { root } = await app(
     {
       ...listPages,
       "app/pages/old.ts": `export default () => "<h1>old</h1>";`,
-      "app/pages/news.ts": `export default () => "<h1>news</h1>";`,
-      "app/pages/news.load.ts": `export const load = () => ({ from: "load" });`,
+      "app/pages/news.ts": readingPage("news"),
       "app/plugins/state.server.ts": `export default (app) => { app.state.set("s", "from-build"); };`,
       "middleware old": `export default (event) => { if (event.url.pathname === "/old") return new Response(null, { status: 302, headers: { location: "/about" } }); };`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: ["/about", "/blog/a"] } }));`,
   )
   await quietBuild(root)
-  expect(await outFile(root, "public/news/_payload.json").exists()).toBe(true)
+  expect(parse(await outFile(root, "public/news/_payload.json").text())).toMatchObject({
+    reads: { news: { page: { at: "news" } } },
+  })
   expect(await outFile(root, "public/old/_payload.json").exists()).toBe(false)
   const list = await outFile(root, "public/_payloads.json").json()
-  expect(list.paths).toEqual(["/about", "/blog/a", "/old"])
+  expect(list.paths).toEqual(["/about", "/blog/a", "/news", "/old"])
   expect(list.empty).toBeUndefined()
+})
+
+test("with ssr: false _payloads.json names a page whose file holds the value of a read, and not one whose file holds nothing", async () => {
+  const { root } = await app(
+    {
+      ...listPages,
+      "app/pages/news.ts": readingPage("news"),
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: ["/about", "/news"] } }));`,
+  )
+  await quietBuild(root)
+  expect((await fileData(root, "news/_payload.json")).reads).toEqual({ news: { page: { at: "news" } } })
+  expect((await outFile(root, "public/_payloads.json").json()).paths).toEqual(["/news"])
+})
+
+test("with ssr: false _payloads.json does not name a page with a load, whose file is written", async () => {
+  const { root } = await app(
+    {
+      ...listPages,
+      "app/pages/news.ts": `export default () => "<h1>news</h1>";`,
+      "app/pages/news.load.ts": `export const load = () => ({ from: "load" });`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false }));`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/news/_payload.json").exists()).toBe(true)
+  expect((await outFile(root, "public/_payloads.json").json()).paths).not.toContain("/news")
 })
 
 test("the loading template is in 200.html and in a shell page, and not in a page that holds markup", async () => {
@@ -2601,27 +2758,28 @@ test("the static preset refuses a server island in the 404 page too", async () =
   )
 })
 
-const staticPage = (load: string, handler = "", rules = "ensureStatic: true, prerender: true") => ({
+/** A page named `name` with `rules` that reads the handler `reader`, or `own`, a function of the page. */
+const userPage = (name: string, rules: string, own?: string) =>
+  `import { notFound, read } from "hamur/app";\nimport { reader } from "#server";\n${own ? `const loadUser = ${own};\n` : ""}export const meta = { rules: { ${rules} } };\nexport const reads = { user: read(${own ? "loadUser" : "reader"}) };\nexport default () => "<h1>${name}</h1>";`
+
+const staticPage = (handler?: string, own?: string) => ({
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-  "app/pages/x.ts": `export const meta = { rules: { ${rules} } };\nexport default () => "<h1>x</h1>";`,
-  "app/pages/x.load.ts": load,
-  "server/reader.ts": `import { defineHandler, getCookie, getRequestHeader } from "hamur/server";\n${handler || 'export const reader = defineHandler({ method: "GET", handler: () => null });'}`,
+  "app/pages/x.ts": userPage("x", "ensureStatic: true, prerender: true", own),
+  "server/reader.ts": `import { defineHandler, getCookie, getRequestHeader } from "hamur/server";\n${handler ?? 'export const reader = defineHandler({ method: "GET", handler: () => null });'}`,
   "server/index.ts": `export { reader } from "./reader.ts";`,
 })
 
-const READ = `import { reader } from "#server"; export const load = async () => ({ user: await reader() });`
-
-test("an ensureStatic page whose load calls a handler that reads the cookie fails the build naming the load file and the read", async () => {
+test("an ensureStatic page that reads a handler that reads the cookie fails the build naming the page and the read", async () => {
   const handler = `export const reader = defineHandler({ method: "GET", handler: (_input: void, { event }) => getCookie(event, "x") ?? null });`
   const { root } = await app(
-    staticPage(READ, handler),
+    staticPage(handler),
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   const error = await build(await createContext({ rootDir: root })).then(
     () => "",
     (thrown) => String(thrown),
   )
-  expect(error).toContain('/x: app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request')
+  expect(error).toContain('/x: app/pages/x.ts reads the cookie "x"; a static page cannot read the request')
   expect(error).not.toContain("/x: 500")
 })
 
@@ -2629,9 +2787,8 @@ test("a header read in a helper the handler calls counts, and the same page with
   const handler = `const user = (event) => getRequestHeader(event, "authorization");\nexport const reader = defineHandler({ method: "GET", handler: (_input: void, { event }) => user(event) ?? null });`
   const { root } = await app(
     {
-      ...staticPage(READ, handler),
-      "app/pages/y.ts": `export const meta = { rules: { prerender: true } };\nexport default () => "<h1>y</h1>";`,
-      "app/pages/y.load.ts": READ,
+      ...staticPage(handler),
+      "app/pages/y.ts": userPage("y", "prerender: true"),
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
@@ -2639,9 +2796,7 @@ test("a header read in a helper the handler calls counts, and the same page with
     () => "",
     (thrown) => String(thrown),
   )
-  expect(error).toContain(
-    '/x: app/pages/x.load.ts reads the header "authorization"; a static page cannot read the request',
-  )
+  expect(error).toContain('/x: app/pages/x.ts reads the header "authorization"; a static page cannot read the request')
   expect(error).not.toContain("/y:")
 })
 
@@ -2649,10 +2804,12 @@ test("a page without ensureStatic that called the handler first does not hide it
   const handler = `export const reader = defineHandler({ method: "GET", handler: (_input: void, { event }) => getRequestHeader(event, "authorization") ?? null });`
   const { root } = await app(
     {
-      ...staticPage(READ, handler),
-      "app/pages/a.ts": `export const meta = { rules: { prerender: true } };\nexport default () => "<h1>a</h1>";`,
-      "app/pages/a.load.ts": `${READ} globalThis.prerenderOrder = ["a"];`,
-      "app/pages/x.load.ts": `${READ} globalThis.prerenderOrder?.push("x");`,
+      ...staticPage(handler, '() => { globalThis.prerenderOrder?.push("x"); return reader(); }'),
+      "app/pages/a.ts": userPage(
+        "a",
+        "prerender: true",
+        '() => { globalThis.prerenderOrder = ["a"]; return reader(); }',
+      ),
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { concurrency: 1 } }));`,
   )
@@ -2664,26 +2821,25 @@ test("a page without ensureStatic that called the handler first does not hide it
   const loaded = order.prerenderOrder
   delete order.prerenderOrder
   expect(loaded).toEqual(["a", "x"])
-  expect(error).toContain(
-    '/x: app/pages/x.load.ts reads the header "authorization"; a static page cannot read the request',
-  )
+  expect(error).toContain('/x: app/pages/x.ts reads the header "authorization"; a static page cannot read the request')
   expect(error).not.toContain("/a:")
 })
 
-test("a load that reads event.request.headers directly fails the build", async () => {
+test("a handler that reads event.request.headers directly fails the build", async () => {
+  const handler = `export const reader = defineHandler({ method: "GET", handler: (_input: void, { event }) => event.request.headers.get("cookie") });`
   const { root } = await app(
-    staticPage(`export const load = ({ event }) => ({ cookie: event.request.headers.get("cookie") });`),
+    staticPage(handler),
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   const error = await build(await createContext({ rootDir: root })).then(
     () => "",
     (thrown) => String(thrown),
   )
-  expect(error).toContain('/x: app/pages/x.load.ts reads the header "cookie"; a static page cannot read the request')
+  expect(error).toContain('/x: app/pages/x.ts reads the header "cookie"; a static page cannot read the request')
 })
 
 test("a static page that reads nothing builds, and a rule on a path that is not prerendered warns", async () => {
-  const files = staticPage(`export const load = () => ({ ok: true });`)
+  const files = staticPage()
   const { root } = await app(
     files,
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/nowhere": { ensureStatic: true } } }));`,
@@ -2702,7 +2858,7 @@ test("a static page that reads nothing builds, and a rule on a path that is not 
 
 test("an ensureStatic page that answers 404 fails the build", async () => {
   const { root } = await app(
-    staticPage(`import { notFound } from "hamur/app"; export const load = () => notFound();`),
+    staticPage(undefined, "() => notFound()"),
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   await expect(build(await createContext({ rootDir: root }))).rejects.toThrow("/x: 404")

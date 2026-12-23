@@ -208,6 +208,10 @@
       "min": 184985,
       "gzip": 54052
     },
+    "link-card": {
+      "min": 37414,
+      "gzip": 12789
+    },
     "listbox": {
       "min": 116351,
       "gzip": 34683
@@ -215,6 +219,14 @@
     "live-announcer": {
       "min": 34729,
       "gzip": 12027
+    },
+    "loading-overlay": {
+      "min": 45060,
+      "gzip": 15036
+    },
+    "log": {
+      "min": 63861,
+      "gzip": 20956
     },
     "marquee": {
       "min": 72821,
@@ -364,6 +376,10 @@
       "min": 69184,
       "gzip": 21649
     },
+    "section-nav": {
+      "min": 57455,
+      "gzip": 19191
+    },
     "segment-group": {
       "min": 128165,
       "gzip": 38681
@@ -501,8 +517,8 @@
       "gzip": 2091
     },
     "virtualizer": {
-      "min": 85415,
-      "gzip": 25777
+      "min": 87514,
+      "gzip": 26102
     },
     "visually-hidden": {
       "min": 30690,
@@ -746,6 +762,10 @@
       "min": 192907,
       "gzip": 56477
     },
+    "link-card": {
+      "min": 38798,
+      "gzip": 13381
+    },
     "listbox": {
       "min": 116921,
       "gzip": 35233
@@ -753,6 +773,14 @@
     "live-announcer": {
       "min": 34712,
       "gzip": 12210
+    },
+    "loading-overlay": {
+      "min": 46521,
+      "gzip": 15628
+    },
+    "log": {
+      "min": 158018,
+      "gzip": 46907
     },
     "marquee": {
       "min": 74047,
@@ -898,6 +926,10 @@
       "min": 73059,
       "gzip": 22958
     },
+    "section-nav": {
+      "min": 58674,
+      "gzip": 19659
+    },
     "segment-group": {
       "min": 129824,
       "gzip": 39238
@@ -1035,8 +1067,8 @@
       "gzip": 2108
     },
     "virtualizer": {
-      "min": 87608,
-      "gzip": 26675
+      "min": 89707,
+      "gzip": 27062
     },
     "visually-hidden": {
       "min": 30690,
@@ -1280,6 +1312,10 @@
       "min": 203060,
       "gzip": 56963
     },
+    "link-card": {
+      "min": 41399,
+      "gzip": 13674
+    },
     "listbox": {
       "min": 121070,
       "gzip": 35531
@@ -1287,6 +1323,14 @@
     "live-announcer": {
       "min": 38212,
       "gzip": 12783
+    },
+    "loading-overlay": {
+      "min": 49784,
+      "gzip": 16029
+    },
+    "log": {
+      "min": 69252,
+      "gzip": 21693
     },
     "marquee": {
       "min": 78117,
@@ -1432,6 +1476,10 @@
       "min": 75644,
       "gzip": 23043
     },
+    "section-nav": {
+      "min": 61923,
+      "gzip": 19739
+    },
     "segment-group": {
       "min": 133076,
       "gzip": 39327
@@ -1569,8 +1617,8 @@
       "gzip": 3491
     },
     "virtualizer": {
-      "min": 96306,
-      "gzip": 28095
+      "min": 98452,
+      "gzip": 28461
     },
     "visually-hidden": {
       "min": 33781,
@@ -1814,6 +1862,10 @@
       "min": 223887,
       "gzip": 60690
     },
+    "link-card": {
+      "min": 45367,
+      "gzip": 14956
+    },
     "listbox": {
       "min": 153962,
       "gzip": 43215
@@ -1821,6 +1873,14 @@
     "live-announcer": {
       "min": 42642,
       "gzip": 14308
+    },
+    "loading-overlay": {
+      "min": 56267,
+      "gzip": 17924
+    },
+    "log": {
+      "min": 78053,
+      "gzip": 24152
     },
     "marquee": {
       "min": 86120,
@@ -1965,6 +2025,10 @@
     "search-field": {
       "min": 86532,
       "gzip": 25877
+    },
+    "section-nav": {
+      "min": 67574,
+      "gzip": 21414
     },
     "segment-group": {
       "min": 175601,
@@ -2352,6 +2416,10 @@
       "min": 192509,
       "gzip": 55931
     },
+    "link-card": {
+      "min": 39655,
+      "gzip": 13383
+    },
     "listbox": {
       "min": 115776,
       "gzip": 34667
@@ -2359,6 +2427,14 @@
     "live-announcer": {
       "min": 36289,
       "gzip": 12444
+    },
+    "loading-overlay": {
+      "min": 47119,
+      "gzip": 15578
+    },
+    "log": {
+      "min": 65298,
+      "gzip": 21300
     },
     "marquee": {
       "min": 75638,
@@ -2504,6 +2580,10 @@
       "min": 68043,
       "gzip": 21545
     },
+    "section-nav": {
+      "min": 59356,
+      "gzip": 19655
+    },
     "segment-group": {
       "min": 127098,
       "gzip": 38627
@@ -2645,8 +2725,8 @@
       "gzip": 3470
     },
     "virtualizer": {
-      "min": 89653,
-      "gzip": 26977
+      "min": 91750,
+      "gzip": 27355
     },
     "visually-hidden": {
       "min": 32336,
@@ -2708,7 +2788,7 @@
     },
     "bottom-navigation": {
       "min": 55996,
-      "gzip": 17898
+      "gzip": 18087
     },
     "breadcrumb": {
       "min": 42628,
@@ -2890,6 +2970,10 @@
       "min": 195256,
       "gzip": 56341
     },
+    "link-card": {
+      "min": 45309,
+      "gzip": 14712
+    },
     "listbox": {
       "min": 133596,
       "gzip": 38928
@@ -2897,6 +2981,14 @@
     "live-announcer": {
       "min": 42704,
       "gzip": 14055
+    },
+    "loading-overlay": {
+      "min": 53228,
+      "gzip": 17046
+    },
+    "log": {
+      "min": 69327,
+      "gzip": 22056
     },
     "marquee": {
       "min": 78076,
@@ -3042,6 +3134,10 @@
       "min": 81580,
       "gzip": 24855
     },
+    "section-nav": {
+      "min": 60537,
+      "gzip": 19352
+    },
     "segment-group": {
       "min": 135435,
       "gzip": 40059
@@ -3167,8 +3263,8 @@
       "gzip": 40828
     },
     "virtualizer": {
-      "min": 96603,
-      "gzip": 28981
+      "min": 98727,
+      "gzip": 29324
     },
     "visually-hidden": {
       "min": 38505,

@@ -1,5 +1,8 @@
 import { Component } from "@angular/core"
-import { injectData } from "@hamur/adapter-angular"
+import { injectData, read } from "@hamur/adapter-angular"
+import { k77Chained } from "#server"
+
+export const reads = { chained: read(k77Chained) }
 
 @Component({
   template: `<main>
@@ -8,7 +11,7 @@ import { injectData } from "@hamur/adapter-angular"
   </main>`,
 })
 export default class K77Child {
-  readonly data = injectData()
+  readonly data = injectData(reads)
 
   json(value: unknown): string {
     return JSON.stringify(value)

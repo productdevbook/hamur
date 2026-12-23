@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { buildPage, checkRouteTable, scanPages, scanRootNotFound } from "./pages.ts"
+import { buildPage, checkRouteTable, refusalNeedsOf, scanPages, scanRootNotFound } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -17,7 +17,7 @@ async function pages(files: string[]): Promise<{ dir: string; routes: RouteRecor
   dirs.push(dir)
   for (const file of files) {
     await mkdir(join(dir, file, ".."), { recursive: true })
-    await writeFile(join(dir, file), /\.server\.[cm]?[jt]s$/.test(file) ? "export const load = () => ({});" : "")
+    await writeFile(join(dir, file), "")
   }
   return { dir, routes: await scanPages({ pagesDir: dir, extensions: [".tsx", ".jsx"] }) }
 }
@@ -217,7 +217,7 @@ describe("reserved names", () => {
       dirs.push(dir)
       for (const file of files) {
         await mkdir(join(dir, file, ".."), { recursive: true })
-        await writeFile(join(dir, file), /\.server\.[cm]?[jt]s$/.test(file) ? "export const load = () => ({});" : "")
+        await writeFile(join(dir, file), "")
       }
       const routes = await scanPages({ pagesDir: join(dir, "app/pages"), extensions: [".tsx"], rootDir: dir })
       return { lines, routes }
@@ -325,14 +325,25 @@ describe("slots", () => {
     expect(shape(routes[0]!.slots!.team!.routes)).toEqual([{ name: "dash@team", path: "/dash", children: [] }])
   })
 
-  test("a slot page nests, takes its load file and is covered by its slot's boundary, then its owner's", async () => {
+  test("a slot page takes its load file", async () => {
+    const { dir, routes } = await scan({
+      "app/pages/dash.tsx": "",
+      "app/pages/dash/[id].tsx": "",
+      "app/pages/dash/@team/[id].tsx": "",
+      "app/pages/dash/@team/[id].load.ts": "export const load = () => 1;",
+    })
+    const [page] = routes[0]!.slots!.team!.routes
+    expect(page!.loader).toBe(join(dir, "app/pages/dash/@team/[id].load.ts"))
+    expect(page!.hasLoader).toBe(true)
+  })
+
+  test("a slot page nests and is covered by its slot's boundary, then its owner's", async () => {
     const { dir, routes } = await scan({
       "app/pages/dash.tsx": "",
       "app/pages/dash/[id].tsx": "",
       "app/pages/dash/[id]/edit.tsx": "",
       "app/pages/dash.error.tsx": "",
       "app/pages/dash/@team/[id].tsx": "",
-      "app/pages/dash/@team/[id].load.ts": "export const load = () => 1;",
       "app/pages/dash/@team/[id]/edit.tsx": "",
       "app/pages/dash/@team/[id]/_error.tsx": "",
     })
@@ -344,8 +355,6 @@ describe("slots", () => {
         children: [{ name: "dash@team-id-edit", path: "/dash/:id/edit", children: [] }],
       },
     ])
-    expect(page!.loader).toBe(join(dir, "app/pages/dash/@team/[id].load.ts"))
-    expect(page!.hasLoader).toBe(true)
     expect(page!.error).toBe(join(dir, "app/pages/dash.error.tsx"))
     expect(page!.children[0]!.error).toBe(join(dir, "app/pages/dash/@team/[id]/_error.tsx"))
   })
@@ -429,25 +438,34 @@ describe("intercepting routes", () => {
       intercept: record.intercept,
     }))
 
-  test("(..)photo/[id] in @modal of feed intercepts /photo/:id, takes its load file and is no slot page and no main route", async () => {
+  test("(..)photo/[id] in @modal of feed intercepts /photo/:id and is no slot page and no main route", async () => {
     const { dir, routes } = await scan({
       "app/pages/feed.tsx": "",
       "app/pages/photo/[id].tsx": "",
       "app/pages/feed/@modal/(..)photo/[id].tsx": "",
-      "app/pages/feed/@modal/(..)photo/[id].load.ts": "export const load = () => 1;",
     })
     const feed = routes.find((route) => route.name === "feed")!
     expect(intercepts(feed, "modal")).toEqual([{ name: "feed@modal-photo-id", path: "/photo/:id", intercept: ".." }])
     expect(feed.slots!.modal!.routes).toEqual([])
     const [record] = feed.slots!.modal!.intercepts
     expect(record!.file).toBe(join(dir, "app/pages/feed/@modal/(..)photo/[id].tsx"))
-    expect(record!.loader).toBe(join(dir, "app/pages/feed/@modal/(..)photo/[id].load.ts"))
-    expect(record!.hasLoader).toBe(true)
     expect(
       flat(routes)
         .map((route) => route.name)
         .sort(),
     ).toEqual(["feed", "photo-id"])
+  })
+
+  test("an intercepting page takes its load file", async () => {
+    const { dir, routes } = await scan({
+      "app/pages/feed.tsx": "",
+      "app/pages/photo/[id].tsx": "",
+      "app/pages/feed/@modal/(..)photo/[id].tsx": "",
+      "app/pages/feed/@modal/(..)photo/[id].load.ts": "export const load = () => 1;",
+    })
+    const [record] = routes.find((route) => route.name === "feed")!.slots!.modal!.intercepts
+    expect(record!.loader).toBe(join(dir, "app/pages/feed/@modal/(..)photo/[id].load.ts"))
+    expect(record!.hasLoader).toBe(true)
   })
 
   test("(.) starts from the owner's path and (...) from /, dropping the owner's params", async () => {
@@ -768,16 +786,23 @@ describe("pathless layouts", () => {
     ])
   })
 
-  test("(group).load.ts is the group's load and (group).error.tsx its boundary", async () => {
+  test("(group).load.ts is the group's load", async () => {
     const { dir, routes } = await scan({
       "app/pages/(app).tsx": "",
       "app/pages/(app).load.ts": "export const load = () => 1;",
+      "app/pages/(app)/settings.tsx": "",
+    })
+    expect(routes[0]!.loader).toBe(join(dir, "app/pages/(app).load.ts"))
+    expect(routes[0]!.hasLoader).toBe(true)
+  })
+
+  test("(group).error.tsx is the group's boundary", async () => {
+    const { dir, routes } = await scan({
+      "app/pages/(app).tsx": "",
       "app/pages/(app).error.tsx": "",
       "app/pages/(app)/settings.tsx": "",
     })
     const group = routes[0]!
-    expect(group.loader).toBe(join(dir, "app/pages/(app).load.ts"))
-    expect(group.hasLoader).toBe(true)
     expect(group.error).toBe(join(dir, "app/pages/(app).error.tsx"))
     expect(group.children[0]!.error).toBe(join(dir, "app/pages/(app).error.tsx"))
   })
@@ -1080,13 +1105,16 @@ describe("server code in the wrong page file", () => {
       expect(
         await refused({ "app/pages/shop/[id].tsx": component, [`app/pages/shop/${name}.tsx`]: `${list}${component}` }),
       ).toContain(`app/pages/shop/${name}.tsx exports entries; only a page lists its paths`)
-    expect(await refused({ "app/pages/[id].mdx": `${list}\n# Text` }, [...react, ".mdx"])).toContain(
-      "app/pages/[id].mdx exports entries; the entries of a Markdown page go in app/pages/[id].load.ts",
-    )
+    expect(await refused({ "app/pages/[id].mdx": `${list}\n# Text` }, [...react, ".mdx"])).toBe("")
     expect(await refused({ "app/pages/[id].tsx": `${list}${component}` })).toBe("")
   })
 
-  test("a page that exports a default component and unrelated names passes, and a load file beside it is the way", async () => {
+  test("a page that exports a default component, its reads and unrelated names passes", async () => {
+    const page = "export const reads = {};\nexport const meta = {};\nexport default () => <div />;"
+    expect(await scan({ "app/pages/ok.tsx": page }, react)).toHaveLength(1)
+  })
+
+  test("a load file beside a page is the way to export load", async () => {
     const routes = await scan(
       {
         "app/pages/ok.tsx": "export const meta = {};\nexport default () => <div />;",
@@ -2079,32 +2107,20 @@ describe("Markdown pages", () => {
 })
 
 describe("what a dynamicParams = false page adds to the 404 of an unlisted param", () => {
-  const FIXED = `export const entries = () => [{ id: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`
-  async function needsOf(page: string, load = FIXED, ext = ".tsx"): Promise<string[] | undefined> {
+  async function needsOf(page: string, ext = ".tsx"): Promise<string[]> {
     const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
     dirs.push(dir)
-    const files = { [`app/pages/item/[id]${ext}`]: page, "app/pages/item/[id].load.ts": load }
-    for (const [file, text] of Object.entries(files)) {
-      await mkdir(join(dir, file, ".."), { recursive: true })
-      await writeFile(join(dir, file), text)
-    }
-    const routes = await scanPages({ pagesDir: join(dir, "app/pages"), extensions: [ext], rootDir: dir })
-    return routes[0]!.refusalNeeds
+    const file = join(dir, `[id]${ext}`)
+    await writeFile(file, page)
+    return refusalNeedsOf(file, undefined)
   }
   const component = "export default function Item() { return <p>item</p> }\n"
 
-  test("a page without dynamicParams = false has no refusalNeeds; one exporting only its component and client hooks has none to give", async () => {
-    expect(await needsOf(component, "export const load = () => ({});\n")).toBeUndefined()
+  test("a page exporting only its component and client hooks has none to give", async () => {
     expect(await needsOf(component)).toEqual([])
     expect(
       await needsOf(
         `${component}export const onEnter = () => {};\nexport const onStay = () => {};\nexport const onLeave = () => {};\nexport const shouldRefresh = () => true;\n`,
-      ),
-    ).toEqual([])
-    expect(
-      await needsOf(
-        component,
-        `${FIXED}export const head = () => ({});\nexport const blocking = false;\nexport const searchKeys = ["q"];\n`,
       ),
     ).toEqual([])
   })
@@ -2121,14 +2137,34 @@ describe("what a dynamicParams = false page adds to the 404 of an unlisted param
     expect(await needsOf(`${component}export * from "./shared.ts";\n`)).toEqual([
       "its page file re-exports everything of another module",
     ])
-    expect(await needsOf(component, `${FIXED}export const headers = () => ({ "x-item": "1" });\n`)).toEqual([
+  })
+
+  test("what the load file of the page adds", async () => {
+    const FIXED = `export const entries = () => [{ id: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`
+    const needsWith = async (load: string, page = component) => {
+      const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
+      dirs.push(dir)
+      await mkdir(join(dir, "app/pages/item"), { recursive: true })
+      await writeFile(join(dir, "app/pages/item/[id].tsx"), page)
+      await writeFile(join(dir, "app/pages/item/[id].load.ts"), load)
+      const routes = await scanPages({ pagesDir: join(dir, "app/pages"), extensions: [".tsx"], rootDir: dir })
+      return routes[0]!.refusalNeeds
+    }
+    expect(await needsWith("export const load = () => ({});\n")).toBeUndefined()
+    expect(await needsWith(FIXED)).toEqual([])
+    expect(
+      await needsWith(
+        `${FIXED}export const head = () => ({});\nexport const blocking = false;\nexport const searchKeys = ["q"];\n`,
+      ),
+    ).toEqual([])
+    expect(await needsWith(`${FIXED}export const headers = () => ({ "x-item": "1" });\n`)).toEqual([
       "its load file exports headers",
     ])
-    expect(await needsOf(component, `${FIXED}export * from "./more.ts";\n`)).toEqual([
+    expect(await needsWith(`${FIXED}export * from "./more.ts";\n`)).toEqual([
       "its load file re-exports everything of another module",
     ])
     expect(
-      await needsOf(`export const meta = {};\n${component}`, `${FIXED}export const headers = () => ({});\n`),
+      await needsWith(`${FIXED}export const headers = () => ({});\n`, `export const meta = {};\n${component}`),
     ).toEqual(["its page file exports meta", "its load file exports headers"])
   })
 
@@ -2143,13 +2179,98 @@ describe("what a dynamicParams = false page adds to the 404 of an unlisted param
       expect(await needsOf(`${built}${meta}\n${component}`), meta).toEqual(["its page file exports meta"])
   })
 
+  const ONLY = "export const meta = { dynamicParams: false };\n"
+
+  test.each([
+    ["a head's key", `export default function Item() { useHead({ meta: [{ name: "a" }] }); return <p /> }`],
+    ["a later key", `export default function Item() { return <p>{log({ a: 1, meta: 2 })}</p> }`],
+    ["strings", `export default function Item() { return <p className="u-meta cx-ver">{log('meta', "a meta b")}</p> }`],
+    ["JSX text and a meta element", `export default function Item() { return <p><meta name="a" />the meta</p> }`],
+    ["template text", "export default function Item() { return <p>{`meta ${1} meta`}</p> }"],
+    ["a comment", `// meta\nexport default function Item() { return <p>{/* meta */}</p> }`],
+    ["a regular expression", `export default function Item() { return <p>{String(/meta/.test("x"))}</p> }`],
+    [
+      "members",
+      `export default function Item({ data }) { return <p>{log(data.meta, data?.meta, import.meta.url)}</p> }`,
+    ],
+    [
+      "a destructured key",
+      `export default function Item(props) { const { meta: found } = props; return <p>{found}</p> }`,
+    ],
+    [
+      "methods",
+      `export default function Item() { return <p>{log({ meta() { return 1 }, get other() { return 2 } }, { get meta() { return 3 } })}</p> }`,
+    ],
+    [
+      "class methods",
+      `class A { meta(a = log()) {} static async meta() {} *meta() {} }\nexport default function Item() { return <p>{log(new A())}</p> }`,
+    ],
+    [
+      "a private member",
+      `class A { #meta = 1; read() { return this.#meta } }\nexport default function Item() { return <p>{log(new A())}</p> }`,
+    ],
+  ])("the word meta that is no reference to the binding leaves it dynamicParams alone: %s", async (_form, page) => {
+    expect(await needsOf(`${ONLY}${page}\n`)).toEqual([])
+  })
+
+  test.each([
+    ["a shorthand key", "log({ meta })"],
+    ["a later shorthand key", "log({ a: 1, meta })"],
+    ["an argument", "log(1, meta)"],
+    ["a value", "log({ a: meta })"],
+    ["a computed key", "log({ [meta]: 1 })"],
+    ["a spread into an object", "log({ ...meta })"],
+    ["a spread into a call", "log(...meta)"],
+    ["a member of it", "log(meta.dynamicParams)"],
+    ["a write to it", "log((meta.title = pick()))"],
+    ["a template's placeholder", "log(`a ${meta.dynamicParams} b`)"],
+    ["a ternary before the colon", "log(pick() ? meta : null)"],
+    ["a call", "log(meta())"],
+    ["a call before a block", "log(() => { if (meta()) { pick() } })"],
+  ])("a reference to the meta binding keeps it: %s", async (_form, expression) => {
+    const page = `export default function Item() { return <p>{${expression}}</p> }\n`
+    expect(await needsOf(`${ONLY}${page}`)).toEqual(["its page file exports meta"])
+  })
+
+  test("meta exported under a second name keeps it", async () => {
+    expect(await needsOf(`${ONLY}export { meta as onStay };\n${component}`)).toEqual(["its page file exports meta"])
+  })
+
+  test.each([
+    ["React", "", ".tsx"],
+    ["React, classic", "/** @jsxRuntime classic */\n", ".tsx"],
+    ["Preact", "/** @jsxImportSource preact */\n", ".tsx"],
+    ["Solid", "/** @jsxImportSource solid-js */\n", ".tsx"],
+    ["JavaScript", "", ".jsx"],
+  ])("useHead({ meta }) in a JSX page is no reference: %s", async (_compiler, pragma, ext) => {
+    const page = `${pragma}${ONLY}export default function Item() {
+  useHead({ meta: [{ name: "description", content: "meta" }] });
+  return <div className="u-meta"><meta itemProp="meta" />meta</div>
+}\n`
+    expect(await needsOf(page, ext)).toEqual([])
+  })
+
   test("a page file whose exports the build does not list is a reason", async () => {
     expect(
-      await needsOf(
-        `<script setup lang="ts">\nconst a = 1;\n</script>\n<template><p>item</p></template>`,
-        FIXED,
-        ".vue",
-      ),
+      await needsOf(`<script setup lang="ts">\nconst a = 1;\n</script>\n<template><p>item</p></template>`, ".vue"),
     ).toEqual(["its page file is a .vue file, whose exports the build does not list"])
   })
+})
+
+test.each([
+  [
+    "[id].mdx",
+    "export const dynamicParams = false",
+    "dynamicParams; write it in the frontmatter: meta: { dynamicParams: false }",
+  ],
+  ["[id].mdx", "export const generateStaticParams = []", "generateStaticParams; export entries in its place"],
+])("%s with %s fails, with the place it goes", async (name, statement, advice) => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
+  dirs.push(dir)
+  const pagesDir = join(dir, "app/pages")
+  await mkdir(pagesDir, { recursive: true })
+  await writeFile(join(pagesDir, name), `${statement}\n\n# Text\n`)
+  await expect(scanPages({ pagesDir, extensions: [".tsx"], rootDir: dir, markdown: true })).rejects.toThrow(
+    `app/pages/${name} exports ${advice}`,
+  )
 })

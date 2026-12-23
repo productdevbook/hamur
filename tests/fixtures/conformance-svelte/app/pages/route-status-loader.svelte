@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { loadRouteStatusLoader } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { routeStatusLoader: read(loadRouteStatusLoader) }
+</script>
+
 <script lang="ts">
   import { useRoute, useRouter } from "@hamur/adapter-svelte"
 

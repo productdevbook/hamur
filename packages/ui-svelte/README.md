@@ -955,6 +955,14 @@ bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-na
 drill-down-menu-level --framework svelte`. A Level is given the Root's instance
 (`src/drill-down-menu/drillDownMenuParts.svelte.ts`), and `path` is bindable.
 
+`log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
+--framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
+`LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
+
+`link-card` is not in upstream. Its parts are generated over dom's `linkCardPrimitive` (Root, Link): `bun
+scripts/ui/gen-parts.ts link-card --framework svelte`. The Root adds delegated `onclick` and `onauxclick`
+(`src/link-card/linkCardParts.svelte.ts`), so a press is read after the handlers inside the card.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance
@@ -1314,5 +1322,64 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-svelte/section-nav'
+```
+
+```svelte
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>Code</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
+## Loading Overlay
+
+`import { LoadingOverlay } from '@hamur/ui-svelte/loading-overlay'`: `LoadingOverlay.Root`,
+`.Content` and `.Overlay`, each a `<div>`, generated over dom's `loadingOverlayPrimitive`
+(`bun scripts/ui/gen-parts.ts loading-overlay --framework svelte`).
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  position: relative;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
 }
 ```

@@ -1,7 +1,19 @@
+<script lang="ts">
+import { loadDeferredFail, loadDeferredFailSlow } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = {
+  deferredFail: read(loadDeferredFail),
+  slow: read(loadDeferredFailSlow, undefined, { lazy: true }),
+}
+</script>
+
 <script setup lang="ts">
 import { Await, useData } from "@hamur/adapter-vue"
+import { computed } from "vue"
 
-const data = useData<{ slow: Promise<number> }>()
+const loaded = useData(reads)
+const data = computed(() => ({ ...loaded.value.deferredFail, slow: loaded.value.slow }))
 </script>
 
 <template>

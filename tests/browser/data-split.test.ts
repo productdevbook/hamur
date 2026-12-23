@@ -3,13 +3,13 @@ import { functionInputHash } from "../../packages/hamur/src/shared/function-hash
 import {
   browserDescribe,
   browserTest,
-  editFile,
   eachPreview,
   generateAndPreview,
   SERVER_TIMEOUT,
   STATEFUL,
   type Page,
 } from "./runner.ts"
+import { useStaticConfig } from "../utils/pages.ts"
 
 const doorId = (name: string) => new Bun.CryptoHasher("sha256").update(`#server#${name}`).digest("hex").slice(0, 16)
 const functions = (page: Page, from = 0) =>
@@ -172,19 +172,7 @@ browserDescribe("K75 on the static preset", () => {
     describe(`conformance-${library} · generate`, () => {
       let server: Awaited<ReturnType<typeof generateAndPreview>> | undefined
       beforeAll(
-        async () =>
-          void (server = await generateAndPreview(
-            library,
-            "k75-static",
-            (root) =>
-              editFile(root, "hamur.config.ts", (source) =>
-                source.replace(
-                  "export default defineConfig(() => ({",
-                  "export default defineConfig(() => ({\n  prerender: { failOnError: false },",
-                ),
-              ),
-            ["k75"],
-          )),
+        async () => void (server = await generateAndPreview(library, "k75-static", useStaticConfig, ["k75"])),
         SERVER_TIMEOUT,
       )
       afterAll(() => server?.stop())

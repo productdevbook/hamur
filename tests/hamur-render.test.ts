@@ -96,19 +96,19 @@ test("a component reading useRoute() shows the route it is rendered at", async (
   expect(rendered.html).not.toContain("<html");
 });
 
-test("data replaces the loader result of the matched page", async () => {
-  const page = await renderPage("/blog/x", { data: { post: "mocked" } });
+test("data replaces the read of the matched page", async () => {
+  const page = await renderPage("/blog/x", { data: { blogSlug: { post: "mocked" } } });
   expect(page.status).toBe(200);
   expect(page.html).toMatch(new RegExp(POST + "mocked"));
   expect(page.head).toContain("<meta");
 });
 
-test("without data the page's load runs", async () => {
+test("without data the page's read runs", async () => {
   const page = await renderPage("/blog/x");
   expect(page.html).toMatch(new RegExp(POST + "x<"));
 });
 
-test("data on a page without load throws", async () => {
+test("data on a page without reads throws", async () => {
   await expect(renderPage("/about", { data: { post: "mocked" } })).rejects.toThrow('hamur/test: renderPage data replaces the loader or the reads of a page; /about has no load and no read "post"');
 });
 

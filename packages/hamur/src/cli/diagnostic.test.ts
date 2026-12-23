@@ -11,18 +11,18 @@ import { ConfigError } from "../config/errors.ts"
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 test("parseDiagnosticMessage reads the location, the code and the text, and the URL must be the code's own", () => {
-  const text = 'Unknown export "laod" in app/x.load.ts'
+  const text = 'Unknown export "mata" in app/pages/x.ts'
   expect(parseDiagnosticMessage(diagnostic("HAMUR_W1242", text))).toEqual({ code: "HAMUR_W1242", text })
-  expect(parseDiagnosticMessage(`app/x.load.ts:3:14: ${diagnostic("HAMUR_W1242", text)}`)).toEqual({
-    at: "app/x.load.ts:3:14",
+  expect(parseDiagnosticMessage(`app/pages/x.ts:3:14: ${diagnostic("HAMUR_W1242", text)}`)).toEqual({
+    at: "app/pages/x.ts:3:14",
     code: "HAMUR_W1242",
     text,
   })
   expect(
     parseDiagnosticMessage(
-      `app/x.load.ts:3:14: ${diagnostic("HAMUR_W1242", text)}\n  3 | export const laod = 1;\n    |              ^`,
+      `app/pages/x.ts:3:14: ${diagnostic("HAMUR_W1242", text)}\n  3 | export const mata = 1;\n    |              ^`,
     ),
-  ).toEqual({ at: "app/x.load.ts:3:14", code: "HAMUR_W1242", text })
+  ).toEqual({ at: "app/pages/x.ts:3:14", code: "HAMUR_W1242", text })
   expect(parseDiagnosticMessage(`HAMUR_W1242 ${text}; see ${diagnosticURL("HAMUR_W1227")}`)).toBeUndefined()
   expect(parseDiagnosticMessage(`HAMUR_W1242 ${text}; see https://example.com/errors/HAMUR_W1242`)).toBeUndefined()
   expect(parseDiagnosticMessage(`HAMUR_W9999 ${text}; see ${diagnosticURL("HAMUR_W1242")}`)).toBeUndefined()

@@ -138,12 +138,13 @@ async function formTargets(hamur: HamurContext, written: WrittenPages): Promise<
   if (!posts) return targets
   const { app, outputDir } = hamur.options
   const base = app.baseURL.replace(/\/+$/, "")
+  const marker = Buffer.from(`${FORM_KEY}=`)
   for (const page of written.pages) {
     if (page.status < 200 || page.status >= 300 || !page.file.endsWith(".html")) continue
-    const html = await Bun.file(join(outputDir, "public", page.file)).text()
-    if (!html.includes(`${FORM_KEY}=`)) continue
+    const bytes = Buffer.from(await Bun.file(join(outputDir, "public", page.file)).arrayBuffer())
+    if (!bytes.includes(marker)) continue
     const from = `${ORIGIN}${base}${page.path}`
-    for (const action of formActions(html)) {
+    for (const action of formActions(bytes.toString("utf8"))) {
       if (!URL.parse(action, from)?.searchParams.has(FORM_KEY)) continue
       const path = linkPath(action, from, app.baseURL, app.buildAssetsDir)
       if (path !== undefined) targets.add(trimSlash(path))

@@ -694,16 +694,21 @@ export const show = defineHandler({
     ).toContain(
       "/api/show cannot be prerendered: server/documents.ts#show has authorize, and a stored answer is not checked",
     )
-    const load = `import { show } from "#server";\nexport const load = () => show().catch(() => null);\n`
+    const page = (reads: string) =>
+      `import { read } from "hamur/app";\nimport { show } from "#server";\n${reads}\nexport default () => "home";\n`
     for (const config of [`preset: "static"`, `routeRules: { "/": { prerender: true } }`])
-      expect(
-        await refused(
-          { "app/pages/index.load.ts": load },
-          `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ${config} }));`,
-        ),
-      ).toContain(
-        "/ cannot be prerendered: it calls server/documents.ts#show, which has authorize, and a stored answer is not checked",
-      )
+      for (const reads of [
+        "export const reads = { doc: read(show) };",
+        "const loadDoc = () => show().catch(() => null);\nexport const reads = { doc: read(loadDoc) };",
+      ])
+        expect(
+          await refused(
+            { "app/pages/index.ts": page(reads) },
+            `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ${config} }));`,
+          ),
+        ).toContain(
+          "/ cannot be prerendered: it calls server/documents.ts#show, which has authorize, and a stored answer is not checked",
+        )
   },
   TIMEOUT,
 )

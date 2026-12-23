@@ -60,11 +60,10 @@ describe.each(STRATEGIES)("$strategy", ({ strategy, english }) => {
       expect(await fixture.html("/posts/one")).toContain("<aside><p>Post side</p></aside>")
     })
 
-  test("useRoute().params, and what a load file lists, are the params of the path; a page with its own [locale] keeps its value", async () => {
+  test("useRoute().params are the params of the path; a page with its own [locale] keeps its value", async () => {
     for (const { prefix } of pages) {
       const params = await fixture.html(`${prefix}/params/7`)
       expect(params).toContain("<p>Keys: id</p>")
-      expect(params).toContain("<p>Load: id</p>")
       const guide = await fixture.html(`${prefix}/guide/ar`)
       expect(guide).toContain("<h1>Guide ar</h1>")
       expect(guide).toContain("<p>Post ar</p>")

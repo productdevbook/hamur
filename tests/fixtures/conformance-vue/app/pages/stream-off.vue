@@ -1,8 +1,15 @@
+<script lang="ts">
+import { loadStreamOffChild } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { child: read(loadStreamOffChild, undefined, { lazy: true }) }
+</script>
+
 <script setup lang="ts">
 import { Await, useData } from "@hamur/adapter-vue"
 import K67Child from "../components/K67Child.vue"
 
-const data = useData<{ child: Promise<string> }>()
+const data = useData(reads)
 </script>
 
 <template>

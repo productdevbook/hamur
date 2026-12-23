@@ -1,6 +1,9 @@
-import { Component } from "@angular/core"
-import { injectData, injectDeferred } from "@hamur/adapter-angular"
+import { Component, computed } from "@angular/core"
+import { injectData, injectDeferred, read } from "@hamur/adapter-angular"
 import type { PageMeta } from "hamur/app"
+import { loadDeferred, loadDeferredSlow } from "#server"
+
+export const reads = { deferred: read(loadDeferred), slow: read(loadDeferredSlow, undefined, { lazy: true }) }
 
 export const meta = { rules: { stream: true } } satisfies PageMeta
 
@@ -16,6 +19,7 @@ export const meta = { rules: { stream: true } } satisfies PageMeta
   </main>`,
 })
 export default class Deferred {
-  readonly data = injectData<{ fast: number; slow: Promise<number> }>()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => ({ ...this.loaded().deferred, slow: this.loaded().slow }))
   readonly slow = injectDeferred(this.data().slow)
 }

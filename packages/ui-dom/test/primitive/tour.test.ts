@@ -25,6 +25,7 @@ describe('Tour through bindPart', () => {
     for (const unmount of unmounts.splice(0).reverse()) unmount()
     document.body.innerHTML = ''
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   const create = (options: Record<string, unknown> = {}) =>
@@ -151,6 +152,7 @@ describe('Tour through bindPart', () => {
   })
 
   it('puts the pointer blocker first in the Portal while modal, inert once closed', () => {
+    vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
     const { trigger, portal, next } = setup({ keyboardNavigation: false })
     trigger.click()
     const blocker = portal.element.firstElementChild as HTMLElement

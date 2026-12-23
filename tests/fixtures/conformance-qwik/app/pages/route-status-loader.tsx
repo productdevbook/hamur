@@ -1,5 +1,8 @@
 import { component$ } from "@qwik.dev/core"
-import { useRoute, useRouter } from "@hamur/adapter-qwik"
+import { useRoute, useRouter, read } from "@hamur/adapter-qwik"
+import { loadRouteStatusLoader } from "#server"
+
+export const reads = { routeStatusLoader: read(loadRouteStatusLoader) }
 
 export default component$(() => {
   const route = useRoute()

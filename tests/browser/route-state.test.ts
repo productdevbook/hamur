@@ -20,7 +20,7 @@ browserDescribe("useRoute status, error and renderMode", () => {
     )
 
     browserTest(
-      "/route-status hydrates 200 ssr, and /route-status-loader hydrates the status its loader set",
+      "/route-status hydrates 200 ssr, and /route-status-loader hydrates the status its read set",
       target,
       async (page) => {
         await page.goto("/route-status")
@@ -38,7 +38,7 @@ browserDescribe("useRoute status, error and renderMode", () => {
     if (library === "html") return
 
     browserTest(
-      "a client navigation to a page whose load calls a handler that sets a status gives the status the document gives",
+      "a client navigation to a page whose read sets a status gives the status the document gives",
       target,
       async (page) => {
         await page.goto("/route-status")
@@ -52,7 +52,7 @@ browserDescribe("useRoute status, error and renderMode", () => {
     )
 
     browserTest(
-      "a client navigation to a page whose loader throws shows the error's status on the error page",
+      "a client navigation to a page whose read throws shows the error's status on the error page",
       target,
       async (page) => {
         await page.goto("/route-status")

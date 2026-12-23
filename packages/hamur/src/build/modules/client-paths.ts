@@ -1,3 +1,4 @@
+import type { HamurContext } from "../context.ts"
 import type { VirtualModuleSpec } from "../vfs.ts"
 import { clientPaths, scanPublicFiles, pagePatterns, payloadPatterns, withoutGuardedFiles } from "../client-paths.ts"
 import { guardedApart } from "../guarded-apart.ts"
@@ -9,6 +10,17 @@ import { discoversLazily } from "../route-manifest.ts"
 import { assetsPath } from "../asset-name.ts"
 
 const q = JSON.stringify
+
+function prerenderPatterns({ options, routeRules }: HamurContext): string[] {
+  return listsEveryPayload(options) || !readsPayloadFiles(options) || runtimeName(options.preset) === "static"
+    ? []
+    : payloadPatterns(routeRules, options.app.caseSensitive)
+}
+
+export function hasPathRules(hamur: HamurContext): boolean {
+  const { proxy, redirect, rewrite } = clientPaths([], [], hamur.routeRules, hamur.options.app.caseSensitive)
+  return !!(proxy.length || redirect.length || rewrite?.length || prerenderPatterns(hamur).length)
+}
 
 export default {
   id: "#hamur/client-paths",
@@ -42,8 +54,7 @@ export default {
       const paths = listOf(named)
       if (listsEveryPayload(options)) return `export default ${q({ ...paths, payloads: "all" })};\n`
       if (!readsPayloadFiles(options)) return `export default ${q(paths)};\n`
-      const prerender =
-        runtimeName(options.preset) === "static" ? [] : payloadPatterns(hamur.routeRules, options.app.caseSensitive)
+      const prerender = prerenderPatterns(hamur)
       return `export default ${q({ ...paths, ...(prerender.length ? { prerender } : {}), payloads: true })};\n`
     }
   },

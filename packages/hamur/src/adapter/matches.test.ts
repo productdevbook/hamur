@@ -8,8 +8,8 @@ const matched = [
 ]
 const route = { matched, params: { lang: "tr", path: ["a", "b"] } }
 
-test("matches are route.matched outermost first with the params their path names and the data of their loader", () => {
-  expect(matchesOf(route, { docs: { title: "Docs" }, "docs-lang": { title: "Lang" } })).toEqual([
+test("matches are route.matched outermost first with the params their path names and the values of their reads", () => {
+  expect(matchesOf(route, {}, { docs: { title: "Docs" }, "docs-lang": { title: "Lang" } })).toEqual([
     { name: "docs", path: "/docs", meta: {}, params: {}, data: { title: "Docs" } },
     { name: "docs-lang", path: "/docs/:lang", meta: { a: 1 }, params: { lang: "tr" }, data: { title: "Lang" } },
     {

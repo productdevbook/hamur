@@ -1,9 +1,21 @@
+<script module lang="ts">
+  import { loadOptimisticRun } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { optimisticRun: read(loadOptimisticRun) }
+</script>
+
 <script lang="ts">
   import { Form, useData, useForm, useOptimistic } from "@hamur/adapter-svelte"
   import type { PendingRun } from "hamur/app"
   import { addRow } from "#server"
 
-  const data = useData<{ rows: string[] }>()
+  const loaded = useData(reads)
+  const data = {
+    get value() {
+      return loaded.value.optimisticRun
+    },
+  }
   const form = useForm(addRow)
   const shown = useOptimistic<string[], PendingRun>(
     () => data.value.rows,

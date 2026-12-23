@@ -1,0 +1,127 @@
+/*
+ * LoadingOverlay: the component places nothing. The Root is positioned and the Overlay covers it.
+ */
+.loading-overlay-demo {
+  width: 100%;
+  max-width: 340px;
+  font-size: 14px;
+}
+.loading-overlay {
+  position: relative;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+.loading-overlay:focus-visible,
+.loading-overlay-scroller:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.loading-overlay-content {
+  padding: 16px;
+}
+.loading-overlay-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.loading-overlay-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 500;
+}
+.loading-overlay-veil,
+.loading-overlay-veil-tall {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--demo-surface) 85%, transparent);
+  transition: opacity 0.15s;
+}
+.loading-overlay-veil {
+  justify-content: center;
+}
+.loading-overlay-veil[hidden],
+.loading-overlay-veil-tall[hidden] {
+  display: none;
+}
+.loading-overlay-veil[data-starting-style],
+.loading-overlay-veil[data-ending-style],
+.loading-overlay-veil-tall[data-starting-style],
+.loading-overlay-veil-tall[data-ending-style] {
+  opacity: 0;
+}
+/* A tall region keeps the spinner in view while its scroller moves. */
+.loading-overlay-pinned {
+  position: sticky;
+  top: 96px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 96px;
+}
+.loading-overlay-spinner {
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 2px solid var(--demo-border-strong);
+  border-top-color: var(--demo-accent);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-overlay-spinner {
+    animation: loading-overlay-spin 0.8s linear infinite;
+  }
+}
+@keyframes loading-overlay-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+.loading-overlay-note {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  color: var(--demo-muted);
+}
+.loading-overlay-form .loading-overlay-note {
+  margin: 0;
+}
+.loading-overlay-scroller {
+  height: 260px;
+  overflow: auto;
+}
+.loading-overlay-buttons {
+  display: flex;
+  gap: 8px;
+}
+.loading-overlay-orders {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.loading-overlay-orders li {
+  padding: 10px 0;
+  border-block-end: 1px solid var(--demo-border);
+}
+.loading-overlay-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 70%;
+  font-weight: 500;
+}
+.loading-overlay-track {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  background: var(--demo-border-strong);
+}
+.loading-overlay-fill {
+  display: block;
+  height: 100%;
+  background: var(--demo-accent);
+  transition: width 0.2s;
+}

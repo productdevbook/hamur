@@ -4,7 +4,7 @@ import { dirname, join, sep } from "node:path"
 import { importHook, withImportHooks } from "./import-hooks.ts"
 import { importName } from "../config/imports.ts"
 import { buildLogger } from "../log/index.ts"
-import { importPath } from "./paths.ts"
+import { importPath, importsFrom } from "./paths.ts"
 import { applyEdits, jsxOf, mask, scriptBlocks } from "./source-scan.ts"
 import type { HamurContext } from "./context.ts"
 
@@ -170,7 +170,8 @@ export function rewriteSpecifiers(
 /** `code` with the specifier of each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`. */
 export function relativeImports(code: string, path: string, jsx: boolean): string {
   if (!MAY_IMPORT_ABSOLUTE.test(code)) return code
-  return rewriteSpecifiers(code, jsx, (file) => (ABSOLUTE.test(file) ? importPath(path, file) : undefined))
+  const relative = importsFrom(path)
+  return rewriteSpecifiers(code, jsx, (file) => (ABSOLUTE.test(file) ? relative(file) : undefined))
 }
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/

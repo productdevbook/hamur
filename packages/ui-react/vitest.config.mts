@@ -130,6 +130,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'sticky',
   'header',
   'drill-down-menu',
+  'loading-overlay',
   'live-announcer',
   'clipboard',
   'qr-code',
@@ -206,6 +207,9 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'prompt-input',
   'image-compare',
   'bottom-navigation',
+  'section-nav',
+  'log',
+  'link-card',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

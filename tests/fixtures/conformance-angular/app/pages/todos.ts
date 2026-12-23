@@ -1,6 +1,8 @@
 import { Component, computed } from "@angular/core"
-import { Form, injectAction, injectData, injectForm } from "@hamur/adapter-angular"
-import { createTodo, removeTodo } from "#server"
+import { Form, injectAction, injectData, injectForm, read } from "@hamur/adapter-angular"
+import { createTodo, removeTodo, loadTodos } from "#server"
+
+export const reads = { todos: read(loadTodos) }
 
 @Component({
   imports: [Form],
@@ -36,7 +38,8 @@ import { createTodo, removeTodo } from "#server"
 export default class Todos {
   readonly createTodo = createTodo
   readonly removeTodo = removeTodo
-  readonly data = injectData<{ todos: string[] }>()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().todos)
   readonly create = injectAction(createTodo)
   readonly creating = injectForm(createTodo)
   readonly remove = injectAction(removeTodo)

@@ -30,7 +30,7 @@ browserDescribe("K55 handler forms", () => {
     )
 
     browserTest(
-      "K55 · an empty client post shows the failure's Error: Title is required and reads no loader",
+      "K55 · an empty client post shows the failure's Error: Title is required and runs no read",
       target,
       async (page) => {
         await page.goto("/todos")

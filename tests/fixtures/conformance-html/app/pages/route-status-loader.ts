@@ -1,4 +1,7 @@
-import { useRoute } from "@hamur/adapter-html"
+import { useRoute, read } from "@hamur/adapter-html"
+import { loadRouteStatusLoader } from "#server"
+
+export const reads = { routeStatusLoader: read(loadRouteStatusLoader) }
 
 export default function RouteStatusLoader(): string {
   const route = useRoute()

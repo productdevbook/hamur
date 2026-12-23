@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest'
 import { commands } from 'vitest/browser'
-import { builders } from './ssr-html/builders'
+import { defaultKey } from '@hamur/ui-core/primitive/index'
+import { pickerScope } from '../src/internals/color-picker-scope'
+import type { PickerScope } from '../src/internals/color-picker-scope'
+import { instanceOf } from '../src/internals/primitive'
+import { builders, webTemplate } from './ssr-html/builders'
+import { upgradeLogs } from './ssr-html/upgrade'
 import { fiveMarkup } from './ssr-html/five'
 
 /**
@@ -40,22 +45,58 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
     document.body.append(host)
     const logged: string[] = []
     const observer = new MutationObserver((records) => {
-      for (const record of records)
-        if (record.type === 'attributes' && record.oldValue !== null)
-          logged.push(
-            `${(record.target as Element).localName}: the upgrade wrote ${record.attributeName} again`,
-          )
+      for (const message of upgradeLogs(records)) logged.push(message)
     })
     observer.observe(host, { attributes: true, attributeOldValue: true, subtree: true })
-    const template = document.createElement('template')
-    template.innerHTML = markup
-    for (const [selector, values] of Object.entries(build.properties?.(state.props) ?? {}))
-      for (const target of template.content.querySelectorAll(selector))
-        Object.assign(target, values)
+    const template = webTemplate(build, markup, state.props)
+    const element = template.content.querySelector(`hamur-${component}`)
+    if (!element) throw new Error(`${component} ${state.name}: missing root`)
     host.append(template.content)
     await settle()
     await settle()
     observer.disconnect()
+    const instance = instanceOf(element)
+    if (!instance) throw new Error(`${component} ${state.name}: root did not upgrade`)
+    const options = instance.options as Record<string, unknown>
+    const expected = build.rootOptions?.(state.props) ?? state.props
+    for (const [key, descriptor] of Object.entries(instance.primitive.options)) {
+      const prop = descriptor.controlled && expected[key] === undefined ? defaultKey(key) : key
+      const value = expected[prop]
+      if (!(prop in expected) && !(key in expected)) continue
+      const label = `${component} ${state.name}: ${prop}`
+      if (component === 'toggle' && state.props.group && key === 'pressed') {
+        const button = element.querySelector('button')
+        expect(button?.getAttribute('aria-pressed'), label).toBe(String(value))
+        continue
+      }
+      const actual = options[descriptor.controlled ? defaultKey(key) : key]
+      if (key === 'filter' && component === 'menu') {
+        if (value) {
+          const provider = element.closest('hamur-menu-filter-provider')!
+          expect(actual, label).toMatchObject({
+            filter: provider.filter,
+            value: provider.value,
+            defaultValue: provider.defaultValue,
+            autoHighlight: provider.autoHighlight ?? false,
+            locale: provider.locale,
+          })
+        } else expect(actual, label).toBeUndefined()
+      } else if (
+        key === 'picker' &&
+        (component === 'color-swatch' || component === 'color-swatch-picker')
+      ) {
+        const scope = pickerScope(element)?.value as PickerScope | undefined
+        expect(actual, label).toBe(scope?.model)
+        if (value) {
+          const color = component === 'color-swatch' ? '#336699' : '#00ff00'
+          expect(actual, label).toHaveProperty('value', color)
+        } else expect(actual, label).toBeUndefined()
+      } else if (typeof value === 'function') expect(actual, label).toBe(value)
+      else {
+        const effective = (option: unknown) => (option === undefined ? descriptor.default : option)
+        expect(effective(actual), label).toEqual(effective(value))
+      }
+    }
     host.remove()
     hydration[state.name] = logged
   }

@@ -1,8 +1,17 @@
+<script lang="ts">
+import { loadFetcher } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { fetcher: read(loadFetcher) }
+</script>
+
 <script setup lang="ts">
 import { Form, useData, useForm } from "@hamur/adapter-vue"
 import { likeFetcher } from "#server"
+import { computed } from "vue"
 
-const data = useData<{ likes: number }>()
+const loaded = useData(reads)
+const data = computed(() => loaded.value.fetcher)
 const runs = useForm(likeFetcher)
 const running = () => ["like", "first", "second"].filter((instance) => runs.for(instance).pending).length
 </script>
