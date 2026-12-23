@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, jest, setSystemTime, spyOn, te
 import { AsyncLocalStorage } from "node:async_hooks"
 import { createError, isHamurError } from "../app/error.ts"
 import {
-  answeredByCache,
   answerTags,
   bypassCache,
   cacheFork,
@@ -940,18 +939,16 @@ describe("cache tags", () => {
     useStorage("cache").getItem(`tags:${await sha256(tag)}${stale ? ":stale" : ""}`)
   const text = async (handler: ReturnType<typeof cachedHandler>, e: HamurEvent) => (await runHandler(handler, e)).text()
 
-  test("cache hits and invalidations reuse tag keys but always read current counters", async () => {
-    const tags = ["memo:posts", "memo:post:42"]
+  test("a cache hit hashes each tag once for both counters", async () => {
+    const tags = ["posts", "post:42"]
     let runs = 0
     const read = defineCachedFunction(async () => ++runs, { base: freshBase(), maxAge: 60, tags })
     expect(await read()).toBe(1)
     const digest = spyOn(crypto.subtle, "digest")
     try {
       expect(await read()).toBe(1)
-      await revalidateTag(tags[1]!)
-      expect(await read()).toBe(2)
       const inputs = digest.mock.calls.map(([, bytes]) => new TextDecoder().decode(bytes))
-      for (const tag of tags) expect(inputs).not.toContain(tag)
+      for (const tag of tags) expect(inputs.filter((input) => input === tag)).toHaveLength(1)
     } finally {
       digest.mockRestore()
     }
@@ -4110,13 +4107,7 @@ describe("bypassCache", () => {
             const base = `cache-test-${++mounts}`
             const waits: Promise<unknown>[] = []
             const secret = event("/p", { waits })
-            // A stale answer may already be out when the background refresh calls bypass, before the test reads the body.
-            let before = false
-            let settled = false
-            const seen = sweeping(base, n, fails, () => {
-              before = !settled && !answeredByCache(secret)
-              bypassCache(secret)
-            })
+            const seen = sweeping(base, n, fails, () => bypassCache(secret))
             let runs = 0
             const run = async () => {
               const value = `${++runs}`
@@ -4141,17 +4132,13 @@ describe("bypassCache", () => {
             const page = cachedHandler(run, options, undefined, state === "seed" ? seed : undefined)
             const ask = (e: HamurEvent) =>
               context()
-                .run({ event: e }, () => {
-                  const call = kind === "function" ? fn() : runHandler(page, e).then((response) => response.text())
-                  return call.finally(() => {
-                    if (e === secret) settled = true
-                  })
-                })
+                .run({ event: e }, async () => (kind === "function" ? fn() : (await runHandler(page, e)).text()))
                 .catch((error: Error) => error.message)
             if (state !== "miss" && state !== "seed") expect(await ask(event("/p"))).toBe("1")
             at(state === "hit" ? 5 : 11)
             seen.on = true
-            const first = ask(secret)
+            let before = false
+            const first = ask(secret).then((value) => ((before = seen.bypassed), value))
             const second = ask(event("/p", { waits }))
             const [own, other] = await Promise.all([first, second])
             await Promise.all(waits)

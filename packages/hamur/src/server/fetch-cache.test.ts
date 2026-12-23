@@ -485,22 +485,15 @@ test("varying serverCache lifetimes for one stored answer does not create an eng
 
 test("only calls with the same lifetime join a fill, even though their storage key is the same", async () => {
   const { app, calls } = upstream()
-  // All three lookups must miss before any fill can store the answer they share.
-  const driver = memoryDriver()
-  const ready = Promise.withResolvers<void>()
-  let reads = 0
-  mountStorage("cache", {
-    ...driver,
-    getItem: async (key) => {
-      const found = await driver.getItem(key)
-      if (++reads === 3) ready.resolve()
-      await ready.promise
-      return found
-    },
-  })
+  const gate = Promise.withResolvers<void>()
+  const entered = Promise.withResolvers<void>()
+  const slow: AppFetch = async (request) => (entered.resolve(), await gate.promise, app(request))
   const call = (maxAge: number) =>
-    createFetch({ local: () => app, event: visitor() })("/rates", { serverCache: { maxAge } })
-  const [first, other, joined] = await Promise.all([call(60), call(30), call(60)])
+    createFetch({ local: () => slow, event: visitor() })("/rates", { serverCache: { maxAge } })
+  const results = [call(60), call(30), call(60)]
+  await entered.promise
+  gate.resolve()
+  const [first, other, joined] = await Promise.all(results)
   expect(joined).toEqual(first)
   expect(other).not.toEqual(first)
   expect(calls()).toBe(2)
