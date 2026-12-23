@@ -1,3 +1,4 @@
+import { fetchStorage } from "../fetch.ts"
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2172, HAMUR_E2192, HAMUR_E2193 } from "../../../shared/diagnostics/texts/server.ts"
 import { HEADER_MAX, unwrap, wrap, wrappedMeta } from "../envelope.ts"
@@ -129,7 +130,7 @@ export function vercelBlobDriver(
 
   function read(pathname: string, headers?: Record<string, string>): Promise<Response> {
     const path = pathname.split("/").map(encodeURIComponent).join("/")
-    return fetch(`${contentRoot(credentials().storeId)}/${path}?cache=0`, {
+    return fetchStorage(`${contentRoot(credentials().storeId)}/${path}?cache=0`, {
       headers: { authorization: `Bearer ${credentials().token}`, ...headers },
     })
   }
