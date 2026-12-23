@@ -1299,6 +1299,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2488](/errors/HAMUR_E2488) | A handler's call goes on after it was answered |  |
 | [HAMUR_E2489](/errors/HAMUR_E2489) | The platform of the preset offers no stable Node that Hamur runs on |  |
 | [HAMUR_E2490](/errors/HAMUR_E2490) | A handler answers rewrite() |  |
+| [HAMUR_E2491](/errors/HAMUR_E2491) | A handler comes from another copy of Hamur |  |
 
 ## Client and shared app code (3001 – 3999)
 

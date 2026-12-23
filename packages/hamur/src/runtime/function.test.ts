@@ -2884,3 +2884,10 @@ describe("a handler that answers rewrite()", () => {
     expect(await reasonOf(Promise.resolve(fn(undefined as never, { event: event() })))).toBe(refusal())
   })
 })
+
+test("naming a handler from a second runtime identifies the export and the duplicate installation", () => {
+  const foreign = Object.assign(() => 1, { [Symbol.for("hamur.function")]: true })
+  expect(() => nameServerFunction(foreign, { id: ID, label: "hello.ts#hello", url: "/api/hello" })).toThrow(
+    "hello.ts#hello was defined by another copy of hamur",
+  )
+})

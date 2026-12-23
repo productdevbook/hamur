@@ -3174,4 +3174,12 @@ export const DIAGNOSTICS = {
       "A handler, or a middleware of it, returned or threw `rewrite()`. A handler is an address of its own, which a click, a form or another service calls too, and none of them has a page to change. The call fails with status 500; the visitor does not see this text in production.",
     fix: "Return the `rewrite()` from the route middleware of the page, or from a function of `app/` that the page reads, which may call the handler and look at its answer. A handler can answer `redirect()`, `notFound()` or `createError({ status: 401 })`.",
   },
+  HAMUR_E2491: {
+    title: "A handler comes from another copy of Hamur",
+    message:
+      "{name} was defined by another copy of hamur. Make the handler and the server resolve hamur to the same installation",
+    cause:
+      "The server recognises the handler but cannot find its definition in this runtime. Separate installations keep separate handler definitions even when their versions match.",
+    fix: "Check for a nested `node_modules/hamur` under the handler or its package. Use the app's installation of `hamur` and declare it as a peer dependency in a shared package. Restart the server.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
