@@ -1733,6 +1733,7 @@ export const DIAGNOSTICS = {
     cause:
       "A key of a route rule in `routeRules`, `addRouteRules` or a page's `meta.rules` is neither one of Hamur's rule keys nor a key an installed module declares in its `routeRuleKeys`. The rule keeps it, and `getRouteRules` returns it, but nothing in Hamur reads it.",
     fix: "Fix the spelling, install the module that declares the key, or remove it. The message names the closest known key.",
+    retired: true,
   },
   HAMUR_E0260: {
     title: "hamur migrate refuses a Qwik 1 app",
@@ -1940,5 +1941,11 @@ export const DIAGNOSTICS = {
     message: "Insufficient filesystem space ({reason})",
     cause: "The filesystem could not allocate space for a write.",
     fix: "Free space on the affected filesystem and check its quota and available inodes before retrying.",
+  },
+  HAMUR_E0289: {
+    title: "A redirects JSON entry has an unknown key",
+    message: "{problem}",
+    cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads.",
+    fix: "Write the key the message names, or remove it.",
   },
 } as const satisfies Record<string, DiagnosticRow>

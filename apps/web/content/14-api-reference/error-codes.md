@@ -264,7 +264,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0256](/errors/HAMUR_E0256) | The GraphQL document limit is above the body limit |  |
 | [HAMUR_E0257](/errors/HAMUR_E0257) | A GraphQL cost key is not a schema coordinate |  |
 | [HAMUR_E0258](/errors/HAMUR_E0258) | A package added with hamur module add has no default export |  |
-| [HAMUR_W0259](/errors/HAMUR_W0259) | A route rule has an unknown key |  |
+| [HAMUR_W0259](/errors/HAMUR_W0259) | A route rule has an unknown key | retired |
 | [HAMUR_E0260](/errors/HAMUR_E0260) | hamur migrate refuses a Qwik 1 app |  |
 | [HAMUR_W0261](/errors/HAMUR_W0261) | server.csp.directives connect-src does not allow the CDN |  |
 | [HAMUR_W0262](/errors/HAMUR_W0262) | An experimental key graduated |  |
@@ -294,6 +294,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0286](/errors/HAMUR_E0286) | hamur add page --read names no handler a page can read |  |
 | [HAMUR_E0287](/errors/HAMUR_E0287) | Access to a path was denied |  |
 | [HAMUR_E0288](/errors/HAMUR_E0288) | A filesystem ran out of space |  |
+| [HAMUR_E0289](/errors/HAMUR_E0289) | A redirects JSON entry has an unknown key |  |
 
 ## Scan, build and dev (1001 – 1999)
 

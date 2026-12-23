@@ -4,6 +4,7 @@ import { redirectKey } from "../shared/redirects.ts"
 import { keepsQuery } from "../shared/route-rules.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { redirectTarget } from "../shared/url.ts"
+import { redirectKeyProblems } from "./checks.ts"
 import { ConfigError, shownPath } from "./errors.ts"
 import type { ResolvedConfig } from "./types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -128,6 +129,10 @@ function jsonRows(text: string, shown: string): Row[] {
     ) {
       throw new ConfigError("HAMUR_E0050", diagnostic("HAMUR_E0050", { place }))
     }
+    const problems: string[] = []
+    redirectKeyProblems(place, record, ["from", "to", "status"], problems)
+    if (problems.length)
+      throw new ConfigError("HAMUR_E0289", diagnostic("HAMUR_E0289", { problem: problems.join("\n") }))
     return {
       kind: "entry",
       place,

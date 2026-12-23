@@ -15815,6 +15815,7 @@ declare module "hamur/kit" {
       readonly message: 'Unknown route rule key "{key}" in {rule}{hint}{from}'
       readonly cause: "A key of a route rule in `routeRules`, `addRouteRules` or a page's `meta.rules` is neither one of Hamur's rule keys nor a key an installed module declares in its `routeRuleKeys`. The rule keeps it, and `getRouteRules` returns it, but nothing in Hamur reads it."
       readonly fix: "Fix the spelling, install the module that declares the key, or remove it. The message names the closest known key."
+      readonly retired: true
     }
     readonly HAMUR_E0260: {
       readonly title: "hamur migrate refuses a Qwik 1 app"
@@ -15996,6 +15997,12 @@ declare module "hamur/kit" {
       readonly message: "Insufficient filesystem space ({reason})"
       readonly cause: "The filesystem could not allocate space for a write."
       readonly fix: "Free space on the affected filesystem and check its quota and available inodes before retrying."
+    }
+    readonly HAMUR_E0289: {
+      readonly title: "A redirects JSON entry has an unknown key"
+      readonly message: "{problem}"
+      readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
+      readonly fix: "Write the key the message names, or remove it."
     }
   } & {
     readonly HAMUR_E2001: {
@@ -28831,6 +28838,7 @@ declare module "hamur/adapter" {
       readonly message: 'Unknown route rule key "{key}" in {rule}{hint}{from}'
       readonly cause: "A key of a route rule in `routeRules`, `addRouteRules` or a page's `meta.rules` is neither one of Hamur's rule keys nor a key an installed module declares in its `routeRuleKeys`. The rule keeps it, and `getRouteRules` returns it, but nothing in Hamur reads it."
       readonly fix: "Fix the spelling, install the module that declares the key, or remove it. The message names the closest known key."
+      readonly retired: true
     }
     readonly HAMUR_E0260: {
       readonly title: "hamur migrate refuses a Qwik 1 app"
@@ -29012,6 +29020,12 @@ declare module "hamur/adapter" {
       readonly message: "Insufficient filesystem space ({reason})"
       readonly cause: "The filesystem could not allocate space for a write."
       readonly fix: "Free space on the affected filesystem and check its quota and available inodes before retrying."
+    }
+    readonly HAMUR_E0289: {
+      readonly title: "A redirects JSON entry has an unknown key"
+      readonly message: "{problem}"
+      readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
+      readonly fix: "Write the key the message names, or remove it."
     }
   } & {
     readonly HAMUR_E2001: {

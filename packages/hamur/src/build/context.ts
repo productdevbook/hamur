@@ -11,7 +11,6 @@ import {
   mountShapeProblems,
   unknownHookWarnings,
   unknownKeyWarnings,
-  unknownRuleKeyLines,
 } from "../config/validate.ts"
 import { ConfigError } from "../config/errors.ts"
 import { wasSet } from "../config/explicit.ts"
@@ -766,8 +765,6 @@ export async function createContext(options: CreateContextOptions = {}): Promise
           problems: ruleProblems.map((line) => `  ${line}`).join("\n"),
         }),
       )
-    for (const line of unknownRuleKeyLines(hamur.options.routeRules, ruleKeys.keys()))
-      buildLogger("hamur").warn(diagnostic("HAMUR_W0259", line))
 
     const pageCounts: TraceArgs = {}
     const { params, routes } = await trace.step(
