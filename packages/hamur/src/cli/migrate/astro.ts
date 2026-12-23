@@ -207,7 +207,14 @@ export const astro: MigrationSource = {
         "the library of the app is `framework` in `hamur.config.ts`; the components of another one are islands of `app/islands/<library>/`",
       ),
     ),
-    dependency("@astrojs/tailwind", code("@hamur/css"), "manual", "`@hamur/css` in `use`"),
+    ...["@tailwindcss/vite", "@astrojs/tailwind"].map((name) =>
+      dependency(
+        name,
+        code("@hamur/tailwind"),
+        "manual",
+        "`bun add -d tailwindcss @tailwindcss/node @tailwindcss/oxide @hamur/tailwind` and `use: [tailwind()]`; it runs Tailwind 4",
+      ),
+    ),
     ...exported([
       {
         name: "getStaticPaths",
