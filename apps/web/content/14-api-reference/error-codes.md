@@ -807,6 +807,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1505](/errors/HAMUR_E1505) | readsWait of a route middleware is not a literal |  |
 | [HAMUR_E1506](/errors/HAMUR_E1506) | The build cannot use the entries of a page |  |
 | [HAMUR_E1507](/errors/HAMUR_E1507) | A page or a layout has a load file |  |
+| [HAMUR_W1508](/errors/HAMUR_W1508) | A stylesheet holds a Tailwind directive nothing compiled |  |
 
 ## Server (2001 – 2999)
 

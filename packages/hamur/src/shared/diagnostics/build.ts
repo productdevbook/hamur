@@ -3341,4 +3341,12 @@ export const DIAGNOSTICS = {
       "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file.",
     fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand.",
   },
+  HAMUR_W1508: {
+    title: "A stylesheet holds a Tailwind directive nothing compiled",
+    message:
+      '{file} keeps @{directive} in the built CSS{more}, which only Tailwind CSS compiles: add tailwind() of "@hamur/tailwind" to use in hamur.config.ts',
+    cause:
+      "A stylesheet of the client build imports `tailwindcss` or uses `@tailwind`, `@apply` or `@theme`, and no module or plugin compiled it. A browser skips such a rule, so the page has none of its styles.",
+    fix: "Install `@hamur/tailwind` with its peers and write `use: [tailwind()]`. The module compiles `.css` files: with it in `use`, move a rule of a style block into one.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

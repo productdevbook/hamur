@@ -410,3 +410,50 @@ test("with build.serverBundles the trimmed server imported in the build's proces
   const page = await server.default.fetch(new Request("http://localhost/admin/b", { headers: { accept: "text/html" } }))
   expect([page.status, await page.text()]).toEqual([200, expect.stringContaining("admin-b-text")])
 }, 120_000)
+
+/** The `code` warnings of a build of `files`. */
+async function warningsOf(code: string, files: Record<string, string>, config = ""): Promise<string[]> {
+  app = await createApp(
+    files,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun"${config} }));`,
+  )
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    await build(await createContext({ rootDir: app.root }))
+    return warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes(code))
+  } finally {
+    warn.mockRestore()
+  }
+}
+
+test("a Tailwind directive left in the built CSS is a warning that names the stylesheet and the module; compiled CSS gives none", async () => {
+  const files = {
+    "app/pages/index.ts": `import "../styles/main.css"; export default () => "home";`,
+    "app/styles/main.css": `/* @apply in a comment */ .button { @apply px-4; color: red }`,
+  }
+  const line = (directive: string) =>
+    `[hamur] ${diagnostic("HAMUR_W1508", `app/styles/main.css keeps @${directive} in the built CSS, which only Tailwind CSS compiles: add tailwind() of "@hamur/tailwind" to use in hamur.config.ts`)}`
+  expect(await warningsOf("HAMUR_W1508", files)).toEqual([line("apply")])
+  await app!.cleanup()
+  const imported = {
+    ...files,
+    "app/styles/main.css": '@import "tailwindcss";',
+    "node_modules/tailwindcss/package.json":
+      '{ "name": "tailwindcss", "version": "4.3.5", "exports": { ".": { "style": "./index.css" } } }',
+    "node_modules/tailwindcss/index.css": "@theme { --a: 1 } @layer utilities { @tailwind utilities; }",
+  }
+  expect(await warningsOf("HAMUR_W1508", imported)).toEqual([line('import "tailwindcss"')])
+  await app!.cleanup()
+  const plugin = `{ name: "compiled", setup: (build) => build.onLoad({ filter: /main\\.css$/ }, () => ({ contents: ".button { padding: 1rem }", loader: "css" })) }`
+  expect(await warningsOf("HAMUR_W1508", files, `, build: { plugins: [${plugin}] }`)).toEqual([])
+})
+
+test("an import of tailwindcss that is not installed fails with the module to install", async () => {
+  const files = {
+    "app/pages/index.ts": `import "../styles/main.css"; export default () => "home";`,
+    "app/styles/main.css": '@import "tailwindcss";',
+  }
+  await expect(warningsOf("", files)).rejects.toThrow(
+    '"@hamur/tailwind" compiles Tailwind CSS: install it with its peers and add tailwind() to use',
+  )
+})

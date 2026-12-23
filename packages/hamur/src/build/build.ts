@@ -65,6 +65,7 @@ import { serverBundles } from "./server-bundles.ts"
 import { modeNoindexWarning } from "./site-env.ts"
 import { transportFiles } from "./transport.ts"
 import { phasesOf } from "./phases.ts"
+import { tailwindWarning } from "./tailwind-directives.ts"
 import type { TraceArgs } from "./trace.ts"
 import { routePageScripts } from "./page-script-report.ts"
 import {
@@ -177,6 +178,8 @@ async function compile(hamur: HamurContext, edge: boolean, analyze: BuildOptions
   const sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
   const unreached = unreachedWarning(hamur)
   if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
+  const directives = await tailwindWarning(hamur, clientOutDir(hamur), client.output.metafile!)
+  if (directives) log.warn(diagnostic("HAMUR_W1508", directives))
   const assetsWarning = await trace.step("server-assets-warning", () => serverAssetsWarning(hamur))
   if (assetsWarning) log.warn(diagnostic("HAMUR_W1187", assetsWarning))
   const afterServer = async (server: Bun.BuildOutput): Promise<string[] | undefined> => {
