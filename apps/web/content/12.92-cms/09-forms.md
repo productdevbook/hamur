@@ -8,6 +8,8 @@ An editor makes a form in the admin and puts it on a page. A visitor needs no sc
 
 2. Add `@hamur/mail` if the messages should reach your inbox, and tell Hamur about your proxy if there is one. The limits of five posts a minute and fifty a day are counted by the visitor's address. Leave `server.requestIP` out when no proxy stands in front, or a visitor could claim any address:
 
+This configuration writes to the dev outbox. Before building, configure a [production transport](/mail#send-your-first-mail) and declare its variables in `app/env.ts`.
+
 @include samples/cms/forms-config.ts
 
 3. Open `/admin/collections`, type `contact` and press "New form". It starts with an email address and a message; add, change and remove fields and press "Save".

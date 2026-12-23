@@ -1,5 +1,5 @@
 import { defineHandler } from "hamur/server"
-import { schema } from "../../migrate-next/server/schema.ts"
+import { schema } from "./schema.ts"
 
 const likeInput = schema<{ postId: string }>(
   { type: "object", properties: { postId: { type: "string" } }, required: ["postId"] },

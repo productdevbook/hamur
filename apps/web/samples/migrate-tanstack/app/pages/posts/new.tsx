@@ -1,5 +1,5 @@
 import { Form, useAction } from "@hamur/adapter-react"
-import { createPost } from "../../../server/index.ts"
+import { createPost } from "#server"
 
 export default function NewPost() {
   const { failure } = useAction(createPost)

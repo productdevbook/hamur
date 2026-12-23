@@ -2,7 +2,7 @@ import { Component } from "@angular/core"
 import { injectData, injectHead, injectState, param, read } from "@hamur/adapter-angular"
 import { getPost } from "#server"
 
-export const reads = { post: read(getPost, { id: param("id") }) }
+export const reads = { post: read(getPost, { slug: param("slug") }) }
 
 @Component({
   template: `<article>

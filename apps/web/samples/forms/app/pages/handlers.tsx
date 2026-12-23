@@ -1,9 +1,9 @@
 import { useAction } from "@hamur/adapter-react"
 import { useState } from "react"
-import { addNote, countdown } from "#server"
+import { addTodo, countdown } from "#server"
 
 export default function Handlers() {
-  const add = useAction(addNote, { onError: (error) => console.warn(error.message) })
+  const add = useAction(addTodo, { onError: (error) => console.warn(error.message) })
   const [left, setLeft] = useState<number | null>(null)
 
   async function start() {
@@ -12,8 +12,8 @@ export default function Handlers() {
 
   return (
     <main>
-      <button disabled={add.pending} onClick={() => void add.run({ text: "Milk" }).catch(() => {})}>
-        Add a note
+      <button disabled={add.pending} onClick={() => void add.run({ title: "Milk" }).catch(() => {})}>
+        Add a todo
       </button>
       {add.error ? <p role="alert">{add.error.message}</p> : null}
       <button onClick={() => void start()}>Count down</button>

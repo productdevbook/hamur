@@ -1,6 +1,5 @@
-import { defineAppEvents } from "hamur/server"
-import { object } from "../../data/events-schema.ts"
+import { defineAppEvents, std } from "hamur/server"
 
 export default defineAppEvents({
-  "orders.shipped": object<{ orderId: string }>({ orderId: "string" }),
+  "orders.shipped": std.object({ orderId: std.string() }),
 })

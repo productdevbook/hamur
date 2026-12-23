@@ -1,3 +1,3 @@
-hamur task list
-hamur task run db:seed --payload '{"count":3}'
-hamur task run db:migrate --prod
+bunx hamur task list
+bunx hamur task run reports:clean --payload '{"days":7}'
+bunx hamur task run reports:clean --prod

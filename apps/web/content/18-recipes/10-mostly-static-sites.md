@@ -6,7 +6,7 @@ Goal: most pages are HTML files made at build time, and a few are rendered per r
 
 @include samples/recipes/mostly-static-config.ts
 
-2. Build and look at what was written. `hamur build` writes the prerendered pages as files and the server answers the rest; `failOnError: true` fails the build when a page does not prerender:
+2. Make sure both `/about` and `/pricing` exist. The starter has `/about`. Add [the Markdown page](/markdown) at `app/pages/pricing.md` for `/pricing`. Build and look at what was written. `hamur build` writes the prerendered pages as files and the server answers the rest; `failOnError: true` fails the build when a page does not prerender:
 
 @include samples/recipes/mostly-static.sh
 

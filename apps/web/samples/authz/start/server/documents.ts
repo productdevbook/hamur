@@ -1,9 +1,8 @@
-import { defineHandler } from "hamur/server"
+import { defineHandler, std } from "hamur/server"
 import { useDatabase } from "@hamur/db/server"
-import { schema } from "./schema.ts"
 
 export const renameDocument = defineHandler({
-  input: schema<{ id: string; title: string }>(),
+  input: std.object({ id: std.string(), title: std.string() }),
   authorize: {
     action: "update",
     resource: (input) => ({ type: "Document", id: input.id }),

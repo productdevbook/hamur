@@ -1,5 +1,5 @@
 import { createError, defineHandler } from "hamur/server"
-import { schema } from "../../migrate-next/server/schema.ts"
+import { schema } from "./schema.ts"
 
 const products = new Map([["1", { id: "1", name: "Lamp" }]])
 

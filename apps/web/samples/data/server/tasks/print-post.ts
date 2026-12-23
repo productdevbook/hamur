@@ -1,5 +1,5 @@
 import { defineTask } from "hamur/server"
-import { loadPost } from "./tasks-plain-function.ts"
+import { loadPost } from "../posts.ts"
 
 export default defineTask({
   description: "Print a post",

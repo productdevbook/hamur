@@ -78,6 +78,9 @@ export function serveRegistry(tarballs: string): {
     async fetch(request) {
       const { origin, pathname } = new URL(request.url)
       if (pathname.startsWith("/-/")) return new Response(Bun.file(join(tarballs, basename(pathname))))
+      const starters = packages.get("@hamur/starters")
+      if (starters && pathname === `/@hamur/starters/-/starters-${version}.tgz`)
+        return new Response(Bun.file(join(tarballs, starters.file)))
       const name = decodeURIComponent(pathname.slice(1))
       const packed = packages.get(name)
       if (packed) {
@@ -336,6 +339,14 @@ class App {
   }
 
   async try(version: string, manifests: Json[]): Promise<void> {
+    if (this.library === "html" && manifests.some(({ name }) => name === "@hamur/starters")) {
+      const site = join(this.parent, "cms-site")
+      await this.run(
+        ["bunx", `hamur@${version}`, "init", site, "--framework", "html", "--template", "cms", "--install"],
+        this.parent,
+      )
+      await this.run(["bun", "run", "typecheck"], site)
+    }
     await this.run(["bunx", `hamur@${version}`, "init", this.dir, "--framework", this.library], this.parent)
     const door = join(this.dir, "server/index.ts")
     writeFileSync(join(this.dir, "server/path.ts"), PATH_HANDLER)
@@ -393,6 +404,7 @@ if (import.meta.main) {
       const app = new App(library, home, {
         ...process.env,
         BUN_CONFIG_REGISTRY: server.url.href,
+        npm_config_registry: server.url.href,
         BUN_INSTALL_CACHE_DIR: join(home, "cache"),
         NO_COLOR: "1",
         TMPDIR: temp,

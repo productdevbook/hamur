@@ -14,7 +14,6 @@ const fileInput = {
 }
 
 export const uploadAvatar = defineHandler({
-  route: "/api/avatar",
   method: "POST",
   input: fileInput,
   form: { maxBodySize: 9 * 1024 * 1024, maxFileSize: 8 * 1024 * 1024, maxFiles: 1 },

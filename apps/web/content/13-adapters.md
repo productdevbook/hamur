@@ -9,18 +9,21 @@ One core runs every library. An adapter, `@hamur/adapter-<library>`, renders pag
 | Preact 11  | `@hamur/adapter-preact`  | `preact`, 11.0.2 or newer, and `preact-render-to-string`, 6.8.1 or newer                                                                                                                       | `.tsx`    | streams, boundaries in the order they settle                    |
 | Svelte 5   | `@hamur/adapter-svelte`  | `svelte`, 5.57.2 or newer                                                                                                                                                                      | `.svelte` | the string, sent as one chunk                                   |
 | Solid 2    | `@hamur/adapter-solid`   | `solid-js` and `@solidjs/web`, 2.0.4 or newer, `@solidjs/babel-plugin`, 2.0.3 or newer, `@babel/core`, 8.1.4 or newer, and `@babel/preset-typescript`, 8.0.7 or newer                          | `.tsx`    | streams                                                         |
+| Qwik 2 RC  | `@hamur/adapter-qwik`    | `@qwik.dev/core@2.0.0-rc.6`                                                                                                                                                                    | `.tsx`    | streams                                                         |
 | Angular 22 | `@hamur/adapter-angular` | `@angular/core`, `@angular/common`, `@angular/compiler`, `@angular/platform-browser`, `@angular/platform-server`, `@angular/compiler-cli`, `rxjs`, and `typescript@~6.0.3` as a dev dependency | `.ts`     | the string, sent as one chunk                                   |
 | html       | `@hamur/adapter-html`    | nothing                                                                                                                                                                                        | `.ts`     | string, sent as one chunk; no client library                    |
+
+When adding modules to a Solid starter, keep `typescript: { tsConfig: { jsxImportSource: "@solidjs/web" } }` in `hamur.config.ts` so TypeScript can check the JSX.
 
 Hamur has no dependencies of its own. The library and its compiler are peers that your app installs. [Angular](#angular) needs more of them than the others and TypeScript 6.0.
 
 ## The same page in each library
 
-A page that reads data, sets the title and keeps a counter in shared state. Every library has `useData`, `useHead` and `useState`; the form of the value differs.
+Replace the starter’s `app/pages/blog/[slug]` file, keeping its extension and the `getPost` handler in `server/post.ts`. Open `/blog/hello`. The page reads data, sets the title and keeps a counter in shared state. Every library has `useData`, `useHead` and `useState`; the form of the value differs.
 
 React:
 
-@include samples/react/post-state.tsx
+@include samples/my-app/app/pages/blog/[slug].tsx
 
 Preact:
 
@@ -39,6 +42,10 @@ Svelte 5 uses `<script lang="ts">` and objects with `value`:
 @include samples/svelte/post-state.svelte
 
 Svelte reserves the `$` prefix, so import `$fetch` under another name: `import { $fetch as api } from "hamur/app"`.
+
+Qwik reads and writes signals through `value`:
+
+@include samples/qwik/post-state.tsx
 
 Angular uses a standalone component, and its inject functions return signals:
 
@@ -209,4 +216,4 @@ An adapter Hamur does not publish is registered by a module: its `setup` calls `
 
 @include samples/api/kit-add-adapter.ts
 
-The adapter is a `defineAdapter` object like the seven above, and it renders with the core's routing, payload, head and state through its `serverEntry` and `clientEntry`. It sets `contract` to the `ADAPTER_CONTRACT` of `hamur/adapter` it was written for, `2` today. Hamur loads it only when the two are equal: an adapter without `contract` fails with `<from> (<file>) sets no contract; this hamur supports adapter contract 2`, another value with `Adapter "lit" (<file>) implements contract 1; this hamur supports adapter contract 2`. The number goes up only when the contract changes in a way that breaks an adapter that type-checked before. Its `name` must be the `framework` value and its `peers` installed, as for a first-party adapter. A first-party name fails with `hamur/kit: addAdapter name "react" is a first-party adapter; install @hamur/adapter-react`, and two modules adding one name with `hamur/kit: addAdapter "lit" is already registered by module "a", and module "b" adds it again`. See [`addAdapter`](/api-reference/kit#addadapter) and [`Adapter`](/api-reference/adapter#adapter).
+The adapter is a `defineAdapter` object like the eight above, and it renders with the core's routing, payload, head and state through its `serverEntry` and `clientEntry`. It sets `contract` to the `ADAPTER_CONTRACT` of `hamur/adapter` it was written for, `2` today. Hamur loads it only when the two are equal: an adapter without `contract` fails with `<from> (<file>) sets no contract; this hamur supports adapter contract 2`, another value with `Adapter "lit" (<file>) implements contract 1; this hamur supports adapter contract 2`. The number goes up only when the contract changes in a way that breaks an adapter that type-checked before. Its `name` must be the `framework` value and its `peers` installed, as for a first-party adapter. A first-party name fails with `hamur/kit: addAdapter name "react" is a first-party adapter; install @hamur/adapter-react`, and two modules adding one name with `hamur/kit: addAdapter "lit" is already registered by module "a", and module "b" adds it again`. See [`addAdapter`](/api-reference/kit#addadapter) and [`Adapter`](/api-reference/adapter#adapter).

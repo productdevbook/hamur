@@ -1,6 +1,6 @@
 import { Link, useAsyncData, useHead } from "@hamur/adapter-html"
 import type { HtmlProps } from "@hamur/adapter-html"
-import type { CmsMenuItem } from "@hamur/cms/server"
+import type { CmsMenuItem } from "@hamur/cms"
 import { menu } from "#server"
 import { escapeHtml } from "../../shared/html.ts"
 

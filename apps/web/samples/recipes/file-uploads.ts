@@ -1,16 +1,5 @@
 import { ensureBlob, useBlob } from "@hamur/blob/server"
-import { defineHandler, type StandardSchemaV1 } from "hamur/server"
-
-const fileInput: StandardSchemaV1<unknown, { file: File }> = {
-  "~standard": {
-    version: 1,
-    vendor: "docs",
-    validate(value) {
-      const file = (value as { file?: unknown } | undefined)?.file
-      return file instanceof File ? { value: { file } } : { issues: [{ message: "file is required", path: ["file"] }] }
-    },
-  },
-}
+import { createError, defineHandler, readMultipart } from "hamur/server"
 
 export async function storeImage(file: File) {
   ensureBlob(file, { maxSize: "2MB", types: ["image"] })
@@ -20,9 +9,13 @@ export async function storeImage(file: File) {
 export const uploadImage = defineHandler({
   route: "/api/images",
   method: "POST",
-  input: fileInput,
-  form: { maxBodySize: 3 * 1024 * 1024, maxFileSize: 2 * 1024 * 1024, maxFiles: 1 },
-  handler: ({ file }: { file: File }) => storeImage(file),
+  raw: true,
+  async handler(_, { event }) {
+    const form = await readMultipart(event, { maxBodySize: 3 * 1024 * 1024, maxFileSize: 2 * 1024 * 1024, maxFiles: 1 })
+    const file = form.get("file")
+    if (!(file instanceof File)) throw createError({ status: 400, message: "file is required" })
+    return Response.json(await storeImage(file))
+  },
 })
 
 export const image = defineHandler({
