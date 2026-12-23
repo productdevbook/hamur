@@ -1,21 +1,8 @@
-/* `/components`, `/privacy`, `/brand` and not-found (prefix `ip-`): their own parts; the rest is ui.css. */
-.ip-filter {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.ip-filter .u-field {
-  flex: 1 1 320px;
-  max-width: 480px;
-}
-.ip-count {
-  font-size: 13px;
-  color: var(--muted);
-}
+/* `/ui/components`, `/privacy`, `/brand` and not-found (prefix `ip-`): their own parts; the rest is ui.css. */
 .ip-group h2 {
   margin: 0 0 12px;
   font: 500 13px var(--font-sans);
   color: var(--muted2);
-  scroll-margin-top: 16px;
 }
 .ip-cards,
 .ip-starts {
@@ -63,13 +50,6 @@
 .ip-match [aria-hidden] {
   color: var(--muted);
 }
-.ip-coming b {
-  font-weight: 500;
-  color: var(--fg2);
-}
-.ip-prose {
-  max-width: 680px;
-}
 .ip-facts dt {
   font: 600 15px var(--font-sans);
 }
@@ -94,16 +74,10 @@
   font-weight: 600;
   color: var(--fg);
 }
-.ip-prose code {
-  font: 13px var(--font-mono);
-}
 .ip-note {
   margin: 14px 0 0;
   font: 15px/25px var(--font-sans);
   color: var(--muted);
-}
-.ds .ip-prose a {
-  text-underline-offset: 3px;
 }
 .ip-asked,
 .ip-search,
@@ -167,9 +141,6 @@
   color: var(--muted);
 }
 /* `/brand`. */
-.ip-brand {
-  max-width: 820px;
-}
 .ip-sub {
   margin: 20px 0 10px;
 }

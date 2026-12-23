@@ -45,7 +45,7 @@ every `--docs` run does this in Chromium for the components it checks.
 
 `--docs` checks the shell on every page it opens (the sidebar, rail and top bar for the width, the
 theme on `html[data-theme]`, the search and the framework menu, the footer's Privacy link, no
-sideways scroll, the navigation dialog under 820px). It also checks `/` and its other languages every run (the blocks
+sideways scroll, the navigation dialog under 1121px). It also checks `/` and its other languages every run (the blocks
 in order, the language, the stations that pan with the scroll, the switch between the languages,
 the theme across navigation to `/docs/dialog` and back, the prompt and its copy button); Apply at
 1440 and 390 in both themes; `/components`, `/privacy`, the not-found page and the old address
@@ -72,85 +72,44 @@ run-time `<style>`). A library a preview imports itself (`@unovis/react` for Cha
 devDependency of the site at the item's pinned version; the items' own imports resolve from
 `packages/ui`. The framework is remembered in `localStorage` (`ui-framework`).
 
-Docs and UI are two sections of one shell (`app/components/Sections.tsx`): a switch under the
-logo (two links, the current one `aria-current`), and each section's own sidebar groups. The URL
-decides the section (`/ui/*` is UI). The switch goes to the same component in the other section
-where there is one (`styledOf` and `headlessOf` in `app/lib/ui-plan.ts` map names such as
-Dropdown Menu and Menu), else to that section's last page in this tab (`sessionStorage`), else its
-index, and takes the framework along as `?framework=`. Component pages with a counterpart have a
-cross-link under the title. The `/ui` pages share a parent page (`app/pages/ui.tsx`)
-whose read gives the sidebar its items. Without the gate none of this renders.
-
-```sh
-bun scripts/ui/docs/ui-check.ts --url http://localhost:<port>        # dev server
-bun scripts/ui/docs/ui-check.ts --url http://127.0.0.1:<port> --origin https://hamur.dev
-                                                                  # a build on hamur preview
-```
-
-## Blog
-
-`/blog` and `/blog/<slug>`. A post is `content/blog/<slug>.md`, and adding the file
-is all it takes: the index, its order, the post's page and the prerender list pick it up.
-
-```md
----
-title: The post's title
-description: One or two sentences: the lede, the index row and the page's description.
-date: 2026-11-11
-author: who wrote it
-tags: architecture, core
----
-
-Markdown: `##` and `###` sections, lists, tables, quotes, images and code fences.
-```
-
-`app/lib/blog-posts.server.ts` reads and renders the files on the server (its head comment
-lists the Markdown it reads); code is highlighted there with `app/lib/highlight.server.ts`, so the page
-gets HTML. A fence's first word is the language (`ts`, `tsx`, `vue`, `svelte`, `css`; anything
-else shows as plain text) and the rest of the line is the label in its bar
-(` ```ts core/store.ts `). The sitemap does not list the blog yet (`scripts/ui/docs/sitemap.ts`).
-
-## Pages
-
-`app/lib/pages.ts` lists them: every component of `scripts/ui/reports/docs/index.json` but the showcase's
-`lockedComponents` (under "Coming"). A component is its data file, its content file and its
-examples; one without an example (the providers) shows usage code generated from its data. A
-showcase entry that is not a component of its own (Filterable Menu) is a live example on the page
-of the component whose parts it uses, and its address redirects there. After a page is added or
-removed, regenerate the sitemap:
-
-```sh
-bun scripts/ui/docs/sitemap.ts          # writes public/sitemap.xml
-bun scripts/ui/docs/sitemap.ts --check  # exits 1 when it is stale
-```
+The styled layer has its own sidebar and wall in the one shell. Component pages with a counterpart
+(`styledOf` and `headlessOf` in `app/lib/ui-plan.ts` map names such as Dropdown Menu and Menu) link
+to each other, and the header's Components and Styled go to it, with the framework along as
+`?framework=`. The `/ui` pages share a parent page (`app/pages/ui.tsx`) whose read gives the sidebar
+its items. Without the gate none of this renders.
 
 Every part tag of an example carries `play('<Part>')` (`apps/ui-examples/app/play.ts`);
 a part's own handler goes in the mark, `{...play('Root', { onCheckedChange: setAccepted })}`.
 
 ## Layout
 
-Every route renders inside `app/components/DocsLayout.tsx`: a 1440px frame with the sidebar (Overview, Handbook and Components; 260px),
-the page and the right rail (the framework menu, GitHub, the theme toggle, "On this page", the
-page's links and the sponsors; 340px). Under 1100px the rail's controls move to a top bar; under
-820px the sidebar opens from the top bar as a Dialog. The page ends with the footer (Privacy, Brand, Fonts). A right click on the logo opens a
-ContextMenu: copy the logo as SVG or PNG or the mark as SVG, in the theme's colors, or open
-`/brand`. The theme is remembered per browser
-(`localStorage` `docs-theme`, set on `<html>` as `data-theme` before the first paint); the
-framework is the URL's `?framework=` (`useFrameworkParam` in `app/components/links.ts`, which also keeps the site's own links in the app).
+Every page but `/ui/create` renders inside `app/components/Shell.tsx`: the header (the logo, UI or
+Server, the navigation, the search, the framework, the language, the theme, GitHub and Discord), the
+area's sidebar, the page and the footer. A page's head is a `Wall` in its area's color; `Article` is
+its column of prose with the rail (On this page, the page's links, the sponsors). Under 1121px the
+sidebar opens from the header as a Dialog. A right click on the logo opens a ContextMenu: copy the
+logo as SVG or PNG or the mark as SVG, in the theme's colors, or open `/brand`. The theme is
+remembered per browser (`localStorage` `docs-theme`, set on `<html>` as `data-theme` before the first
+paint); the framework is the URL's `?framework=` (`useFrameworkParam` in `app/components/links.ts`,
+which also keeps the site's own links in the app).
 
-- `app/shell.css`: the tokens (light and dark), Inter and Paper Mono, the shell (`ds-`), the
-  search's popup, and the examples' `--demo-*` tokens mapped to the theme's, on `<html>`, so every
-  route's examples and their popups use the site's fonts and colors.
+- `app/tokens.css`: the colors in both themes, the type, the measures, the examples' `--demo-*` tokens
+  mapped to them, and the resets, in a layer under the styled layer's. `app/shell.css` (`ds-`) is the
+  shell, `app/ui.css` (`u-`) the parts every page uses (`app/components/parts.tsx`, `Cap.tsx`).
+- `app/lib/nav.ts`: the areas, their walls and the site's own links, once.
+- `app/lib/keys.ts`: the drawn keys under a live example. They come from the `## Keyboard` table of the
+  component's content file; the ones the focused part answers are lit, and a press of one is a real
+  key event in the example.
 - `app/components/Search.tsx`: the search (⌘K or Ctrl+K), a Combobox with its input inside the
   popup: the pages by showcase group in the boards' order (`groups` in `app/lib/pages.ts`), "new"
   on `newComponents`, ✓ on the current one; ↑ ↓, Enter and Esc are the Combobox's.
 - `app/home/`: the bakery: `/`, `/changelog` and `/blog`, each in ten languages (`lang.ts`;
-  `app/pages/[lang]/` has the other nine). `Shell.tsx` is the header, the language menu and the foot,
-  `copy.<language>.ts` the words, `bakery.css` the Tailwind CSS theme of these pages, `shift.ts` and
-  `scenes.ts` the stations that pan with the scroll, `winter.ts` the snow and the flour. Posts and
+  `app/pages/[lang]/` has the other nine). `chrome.ts` types the header's and footer's words,
+  `copy.<language>.ts` has the words, `bakery.css` the Tailwind CSS theme of these pages, `shift.ts` and
+  `scenes.ts` the stations that pan with the scroll. Posts and
   release notes are in English in every language.
 - `app/pages/components.tsx`, `privacy.tsx`, `_not-found.tsx` and `app/lib/info-pages.css`
-  (`ip-`): `/components` (a card per page with its parts, a filter, "Coming"), `/privacy`, and
+  (`ip-`): `/components` (a row per page with its parts, a filter by name, letter and group, a live example beside it, "Coming"; `components-page.css`), `/privacy`, and
   any other address (Did you mean, by edit distance over `pages.ts`). The error page
   (`app/error.tsx`) shows "Something went wrong" with a reload
   button for any other error.

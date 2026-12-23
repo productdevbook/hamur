@@ -1,6 +1,7 @@
 import { Link, useHead, useRouter } from '@hamur/adapter-react'
 import { useEffect } from 'react'
-import { DocsLayout, useFrameworkParam } from '../../components/DocsLayout'
+import { useFrameworkParam } from '../../components/links'
+import { Article, Shell } from '../../components/Shell'
 import { pages } from '../../lib/pages'
 
 /**
@@ -19,10 +20,12 @@ export default function DocsIndex() {
     void navigate(`/docs/${id}${search}${window.location.hash}`, { replace: true })
   }, [navigate])
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework}>
-      <p className="u-p">
-        Opening the docs. <Link to={`/components?framework=${fw.id}`}>Every component</Link>
-      </p>
-    </DocsLayout>
+    <Shell area="components" framework={[fw, setFramework]}>
+      <Article>
+        <p className="u-p">
+          Opening the docs. <Link to={`/components?framework=${fw.id}`}>Every component</Link>
+        </p>
+      </Article>
+    </Shell>
   )
 }

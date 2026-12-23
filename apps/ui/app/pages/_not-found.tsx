@@ -12,12 +12,9 @@ import { useHead, useRoute, useRouter } from '@hamur/adapter-react'
 import { useEffect, useState } from 'react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks } from '../../../ui-showcase/src/site'
-import {
-  DocsLayout,
-  useFrameworkParam,
-  type RailLink,
-  type TocItem,
-} from '../components/DocsLayout'
+import { useFrameworkParam } from '../components/links'
+import { Wall } from '../components/parts'
+import { Article, Shell, type RailLink, type TocItem } from '../components/Shell'
 import { pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import '../lib/info-pages.css'
@@ -103,108 +100,107 @@ export default function NotFound() {
     {
       href: `${GITHUB_URL}/issues/new?title=${encodeURIComponent(`Broken link: ${path}`)}`,
       label: 'Report a broken link',
-      icon: 'link',
     },
   ]
 
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC} links={links}>
-      <p className="u-row u-eyebrow">
-        Error 404 <span aria-hidden="true">·</span> <b>Not found</b>
-      </p>
-      <h1 className="u-h1" data-size="big">
-        This page isn’t here.
-      </h1>
-      <p className="u-lead" data-wide="">
-        Nothing lives at this address. It may have moved while the docs were rebuilt, or the link
-        has a typo.
-      </p>
-
-      <div className="u-card u-mt ip-asked">
-        <div className="u-row ip-asked-head">
-          <span aria-hidden="true" />
-          You asked for
+    <Shell area="site" framework={[fw, setFramework]}>
+      <Wall
+        title={<>This page isn’t here.</>}
+        lead={
+          <>
+            Nothing lives at this address. It may have moved while the docs were rebuilt, or the
+            link has a typo.
+          </>
+        }
+      />
+      <Article toc={TOC} links={links}>
+        <div className="u-card u-mt ip-asked">
+          <div className="u-row ip-asked-head">
+            <span aria-hidden="true" />
+            You asked for
+          </div>
+          <p className="ip-asked-path" data-ip-path={path}>
+            {origin}
+            <del>{path}</del>
+          </p>
         </div>
-        <p className="ip-asked-path" data-ip-path={path}>
-          {origin}
-          <del>{path}</del>
-        </p>
-      </div>
 
-      <form
-        role="search"
-        className="u-row ip-search"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const params = new URLSearchParams({ framework: fw.id })
-          if (q) params.set('q', q)
-          void navigate(`/components?${params}`)
-        }}
-      >
-        <label className="u-row u-field">
-          {SEARCH_ICON}
-          <span className="sr">Search the docs</span>
-          <Input
-            type="search"
-            placeholder="Search components"
-            value={query}
-            onValueChange={(v) => setQuery(String(v))}
-            data-ip-search=""
-          />
-        </label>
-        <Button type="submit" className="u-btn" data-size="lg">
-          Search
-        </Button>
-      </form>
+        <form
+          role="search"
+          className="u-row ip-search"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const params = new URLSearchParams({ framework: fw.id })
+            if (q) params.set('q', q)
+            void navigate(`/components?${params}`)
+          }}
+        >
+          <label className="u-row u-field">
+            {SEARCH_ICON}
+            <span className="sr">Search the docs</span>
+            <Input
+              type="search"
+              placeholder="Search components"
+              value={query}
+              onValueChange={(v) => setQuery(String(v))}
+              data-ip-search=""
+            />
+          </label>
+          <Button type="submit" className="u-btn" data-size="lg">
+            Search
+          </Button>
+        </form>
 
-      <h2 id="maybe" className="u-h2">
-        Did you mean
-      </h2>
-      <p className="u-p">The closest pages to the address you typed.</p>
-      {matches.length > 0 ? (
-        <ul className="u-list u-box ip-matches" data-ip-matches={matches.length}>
-          {matches.map((p) => (
-            <li key={p.id}>
-              <a href={hrefOf(fw.id, p.id)} className="u-row ip-match" data-component={p.id}>
-                <span className="ip-match-name">{p.label}</span>
-                <span className="ip-match-path">/docs/{p.id}</span>
-                <span aria-hidden="true">→</span>
-              </a>
-            </li>
-          ))}
+        <h2 id="maybe" className="u-h2">
+          Did you mean
+        </h2>
+        <p className="u-p">The closest pages to the address you typed.</p>
+        {matches.length > 0 ? (
+          <ul className="u-list u-box ip-matches" data-ip-matches={matches.length}>
+            {matches.map((p) => (
+              <li key={p.id}>
+                <a href={hrefOf(fw.id, p.id)} className="u-row ip-match" data-component={p.id}>
+                  <span className="ip-match-name">{p.label}</span>
+                  <span className="ip-match-path">/docs/{p.id}</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="u-p" data-ip-matches="0">
+            No page is close to “{q}”. Try the full list below.
+          </p>
+        )}
+
+        <h2 id="elsewhere" className="u-h2">
+          Or start from
+        </h2>
+        <ul className="u-list ip-starts">
+          <li>
+            <a href={`/?framework=${fw.id}`} className="ip-start">
+              <b>Home</b>
+              <span>What this is and how it works.</span>
+            </a>
+          </li>
+          <li>
+            <a href={`/components?framework=${fw.id}`} className="ip-start">
+              <b>Components</b>
+              <span>
+                All {pages.length}, in {WORDS[frameworks.length] ?? frameworks.length} frameworks.
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="/compare" className="ip-start">
+              <b>Compare</b>
+              <span>One component, side by side.</span>
+            </a>
+          </li>
         </ul>
-      ) : (
-        <p className="u-p" data-ip-matches="0">
-          No page is close to “{q}”. Try the full list below.
-        </p>
-      )}
-
-      <h2 id="elsewhere" className="u-h2">
-        Or start from
-      </h2>
-      <ul className="u-list ip-starts">
-        <li>
-          <a href={`/?framework=${fw.id}`} className="ip-start">
-            <b>Home</b>
-            <span>What this is and how it works.</span>
-          </a>
-        </li>
-        <li>
-          <a href={`/components?framework=${fw.id}`} className="ip-start">
-            <b>Components</b>
-            <span>
-              All {pages.length}, in {WORDS[frameworks.length] ?? frameworks.length} frameworks.
-            </span>
-          </a>
-        </li>
-        <li>
-          <a href="/compare" className="ip-start">
-            <b>Compare</b>
-            <span>One component, side by side.</span>
-          </a>
-        </li>
-      </ul>
-    </DocsLayout>
+      </Article>
+    </Shell>
   )
 }
 

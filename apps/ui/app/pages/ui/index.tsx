@@ -5,16 +5,15 @@
  * as `/ui/components` orders them, how to install, and the guides. Every number comes from
  * `packages/ui/registry.ts` (read at build time); a new item appears with no change here.
  */
-import { Button } from '@hamur/ui-react/button'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { read, useData, useHead, type DataOf } from '@hamur/adapter-react'
 import { getUiHome } from '#server'
 import { useCallback, useRef, useState } from 'react'
 import { frameworks, type FrameworkInfo } from '../../../../ui-showcase/src/site'
-import { DocsLayout, type TocItem } from '../../components/DocsLayout'
-import { PageToasts, useCopyText } from '../../components/LivePreview'
+import { Article, Shell, type TocItem } from '../../components/Shell'
 import { UiMount } from '../../components/UiExample'
-import { Command, addCommand } from '../../components/UiLayout'
+import { Command, Wall } from '../../components/parts'
+import { addCommand } from '../../components/UiLayout'
 import { byBoardOrder } from '../../lib/live'
 import { runtimeVersion } from '../../lib/runtimes'
 import { DOCS_ONLY, POINTERS, UI_GROUPS, soonOf, titleOf } from '../../lib/ui-plan'
@@ -62,60 +61,47 @@ export default function UiHome() {
   useHead(HEAD)
   const [fw, setFramework] = useUiFramework()
   return (
-    <PageToasts>
-      <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC} counterpart="/">
-        <div className="ui-home" data-fw={fw.id}>
-          <Hero fw={fw} d={d} />
+    <Shell area="styled" framework={[fw, setFramework]} counterpart="/">
+      <div className="ui-home" data-fw={fw.id}>
+        <Hero fw={fw} d={d} />
+        <Article toc={TOC}>
           <Preview fw={fw} setFramework={setFramework} />
           <Registry fw={fw} d={d} />
           <Components fw={fw} d={d} />
           <Install fw={fw} d={d} />
           <Guides />
-        </div>
-      </DocsLayout>
-    </PageToasts>
+        </Article>
+      </div>
+    </Shell>
   )
 }
 
 function Hero({ fw, d }: { fw: FrameworkInfo; d: Data }) {
-  const copy = useCopyText()
   const command = addCommand(fw.id, `${d.origin}/r/${dirOf(fw.id)}/button.json`, d.tools)
   return (
-    <section id="overview" aria-labelledby="ui-title">
-      <p className="u-row u-eyebrow">
-        <span>UI</span>
-        <span aria-hidden="true">·</span>
-        <span>Styled</span>
-        <span aria-hidden="true">·</span>
-        <b>{cap(word(frameworks.length))} frameworks</b>
-      </p>
-      <h1 id="ui-title" className="hp-h1">
-        Styled components you copy into your app.
-      </h1>
-      <p className="hp-lead">
-        The headless parts with Tailwind CSS classes and the theme&apos;s tokens, added by the
-        shadcn CLI in{' '}
-        {BOARD.map((f) => f.label)
-          .join(', ')
-          .replace(/, ([^,]+)$/, ' or $1')}
-        . The files are yours to change; the behavior stays in npm.
-      </p>
+    <Wall
+      crumb={<b>{cap(word(frameworks.length))} frameworks</b>}
+      title="Styled components you copy into your app."
+      lead={
+        <>
+          The headless parts with Tailwind CSS classes and the theme&apos;s tokens, added by the
+          shadcn CLI in{' '}
+          {BOARD.map((f) => f.label)
+            .join(', ')
+            .replace(/, ([^,]+)$/, ' or $1')}
+          . The files are yours to change; the behavior stays in npm.
+        </>
+      }
+    >
       <div className="u-row u-actions">
         <a href="/ui/installation" className="u-btn" data-variant="primary">
           Get started
         </a>
-        <div className="u-row u-install hp-install" data-ui-hero-command="">
-          <code>{command}</code>
-          <Button
-            className="u-btn"
-            data-variant="ghost"
-            onClick={() => void copy(command, 'Command copied')}
-          >
-            Copy<span className="sr"> add command</span>
-          </Button>
+        <div data-ui-hero-command="">
+          <Command command={command} label="Add command" />
         </div>
       </div>
-    </section>
+    </Wall>
   )
 }
 
@@ -145,12 +131,11 @@ function Preview({ fw, setFramework }: { fw: FrameworkInfo; setFramework: (id: s
       <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && setFramework(String(v))}>
         <Tabs.List className="u-tabs" aria-label="Framework">
           {BOARD.map((f) => (
-            <Tabs.Tab key={f.id} value={f.id} className="u-row u-tab" data-framework={f.id}>
+            <Tabs.Tab key={f.id} value={f.id} className="u-tab" data-framework={f.id}>
               <span className="ds-dot" style={{ background: f.color }} aria-hidden="true" />
               {f.label}
             </Tabs.Tab>
           ))}
-          <Tabs.Indicator className="u-tabs-indicator" />
         </Tabs.List>
         <Tabs.Panel
           value={fw.id}
@@ -170,8 +155,7 @@ function Preview({ fw, setFramework }: { fw: FrameworkInfo; setFramework: (id: s
               </div>
             ))}
           </div>
-          <p role="status" className="u-row u-rendered">
-            <span aria-hidden="true" className="ds-live" />
+          <p role="status" className="u-rendered">
             <span>
               Rendered by{' '}
               <b>
@@ -325,7 +309,11 @@ const GUIDES: [string, string, string][] = [
   ['/ui/installation', 'Installation', 'Set up an app the way the registry’s proof does.'],
   ['/ui/theming', 'Theming', 'The tokens every component reads, light and dark.'],
   ['/ui/themes', 'Themes', 'Pick a preset, edit its tokens and export the CSS.'],
-  ['/ui/create', 'Create', 'Shape a theme of your own on live components and add it with one command.'],
+  [
+    '/ui/create',
+    'Create',
+    'Shape a theme of your own on live components and add it with one command.',
+  ],
 ]
 
 function Guides() {

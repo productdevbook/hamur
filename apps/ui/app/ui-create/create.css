@@ -102,7 +102,7 @@
   background: var(--line-soft);
 }
 .uc button.uc-button[aria-pressed='true']:not([data-icon]) {
-  background: var(--seg);
+  background: var(--subtle);
 }
 :is(.uc, .uc-layer) button.uc-button[data-primary] {
   height: 44px;
@@ -128,7 +128,7 @@
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--seg);
+  background: var(--subtle);
   overflow-x: auto;
 }
 :is(.uc, .uc-layer) .uc-segments button {
@@ -419,7 +419,7 @@
   background: var(--line-soft);
 }
 .uc-layer button.uc-option[aria-pressed='true'] {
-  background: var(--seg);
+  background: var(--subtle);
   font-weight: 500;
 }
 .uc-option small {

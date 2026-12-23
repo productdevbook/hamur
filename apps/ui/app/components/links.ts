@@ -1,13 +1,13 @@
-/** The site's links and its framework state, for the shell (`DocsLayout`) and its pages. */
-import { useHydrated, useRoute, useRouter } from '@hamur/adapter-react'
-import { useCallback, type MouseEvent } from 'react'
+/** The site's links and its framework state, for the shell and its pages. */
+import { Link, useHydrated, useRoute, useRouter } from '@hamur/adapter-react'
+import { createElement, useCallback, type ComponentProps, type MouseEvent } from 'react'
 import { track } from '../../../ui-showcase/src/api'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
 import { PREFIXED } from '../home/lang'
 import { hasWebExample, webFramework, type DocsFramework } from '../lib/web'
 
 const IN_APP = new RegExp(
-  `^/(?:$|(?:${PREFIXED.join('|')})(?:$|/)|mcp$|privacy$|brand$|apply$|components$|compare$|blog$|changelog$|benchmarks$|ui$|(?:docs|handbook|compare|blog|ui)/)`,
+  `^/(?:$|(?:${PREFIXED.join('|')})(?:$|/)|mcp$|nuxt$|privacy$|brand$|apply$|components$|changelog$|benchmarks$|(?:docs|handbook|integrations|compare|blog|ui)(?:$|/))(?!.*\\.\\w+$)`,
 )
 
 /**
@@ -31,6 +31,13 @@ export function useInAppLinks(after?: () => void) {
   }
 }
 
+/** A site link marked `aria-current="page"` while its page is on screen, whatever the query. */
+export function NavLink({ to, ...rest }: { to: string } & Omit<ComponentProps<'a'>, 'href'>) {
+  const { path } = useRoute()
+  const active = path.replace(/\/+$/, '') === to.split(/[?#]/)[0].replace(/\/+$/, '')
+  return createElement(Link, { to, ...rest, 'aria-current': active ? 'page' : undefined })
+}
+
 /**
  * The framework of a route: the URL's `framework` (Web included), React without one.
  * The prerendered HTML knows no query string, so the first render (hydration) uses React.
@@ -47,7 +54,11 @@ export function useFrameworkParam(): readonly [DocsFramework, (id: string) => vo
     (id: string) => {
       const url = new URL(window.location.href)
       url.searchParams.set('framework', id)
-      void navigate(url.pathname + url.search + url.hash, { replace: true, shallow: true, scroll: false })
+      void navigate(url.pathname + url.search + url.hash, {
+        replace: true,
+        shallow: true,
+        scroll: false,
+      })
       track('framework_switch', { framework: id })
     },
     [navigate],

@@ -1,12 +1,11 @@
 /**
- * `/ui/create` (10 · Docs): build a theme for the styled layer on live components, and take it with
+ * `/ui/create`: build a theme for the styled layer on live components, and take it with
  * one command. The page is a screen of its own, outside the docs shell; the theme is in the address
  * (`?c=`, `lib/ui-create.ts`). The builder is `app/ui-create/Creator.tsx`, rendered after hydration.
  */
 import { read, useData, useHead } from '@hamur/adapter-react'
 import { getUiCreate } from '#server'
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { PageToasts } from '../../components/LivePreview'
 import '../../lib/component-page.css'
 import '../../lib/ui-tailwind.css'
 import '../../ui-create/fonts.css'
@@ -42,15 +41,11 @@ export default function UiCreate() {
       <p>Loading the builder…</p>
     </main>
   )
-  return (
-    <PageToasts>
-      {hydrated ? (
-        <Suspense fallback={loading}>
-          <Creator data={data} />
-        </Suspense>
-      ) : (
-        loading
-      )}
-    </PageToasts>
+  return hydrated ? (
+    <Suspense fallback={loading}>
+      <Creator data={data} />
+    </Suspense>
+  ) : (
+    loading
   )
 }

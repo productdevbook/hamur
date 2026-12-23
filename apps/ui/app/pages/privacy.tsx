@@ -3,8 +3,8 @@
  * No date.
  */
 import { useHead } from '@hamur/adapter-react'
-import type { ReactNode } from 'react'
-import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
+import { Article, Shell, type TocItem } from '../components/Shell'
+import { Section, Wall } from '../components/parts'
 import '../lib/info-pages.css'
 
 const DESCRIPTION = 'What the site stores when you apply for early access, and the terms.'
@@ -25,32 +25,15 @@ const FACTS: [string, string][] = [
   ['Never sold', 'emails stay private'],
 ]
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} data-ip-section={id}>
-      <h2 id={id} className="u-h2">
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
 export default function Privacy() {
   useHead({
     title: 'Privacy and terms',
     meta: [{ name: 'description', content: DESCRIPTION }],
   })
-  const [fw, setFramework] = useFrameworkParam()
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC}>
-      <div className="ip-prose">
-        <p className="u-row u-eyebrow">
-          Privacy <span aria-hidden="true">·</span> Terms
-        </p>
-        <h1 className="u-h1" data-size="big">
-          What we keep.
-        </h1>
+    <Shell area="site">
+      <Wall title="What we keep." />
+      <Article toc={TOC}>
         <dl className="u-card u-stats u-mt ip-facts" data-stack="">
           {FACTS.map(([fact, detail]) => (
             <div key={fact} className="u-stat">
@@ -106,7 +89,7 @@ export default function Privacy() {
             This is an early preview, provided as it is. It can change or stop at any time.
           </p>
         </Section>
-      </div>
-    </DocsLayout>
+      </Article>
+    </Shell>
   )
 }

@@ -1,26 +1,14 @@
 import type { Metric } from './metrics'
 import type { ReceiptGroup } from './receipts'
-import type { Lang } from './lang'
+import type { Chrome } from './chrome'
 
 export type Station = [title: string, text: string]
 
 /** What the bakery's pages say in one language. `\n` breaks a title's line, `**` makes text strong. */
-export interface Copy {
-  lang: Lang
+export interface Copy extends Chrome {
   title: string
   description: string
   share: { title: string; text: string }
-  skip: string
-  home: string
-  nav: {
-    label: string
-    language: string
-    changelog: string
-    benchmarks: string
-    blog: string
-    snow: string
-    menu: string
-  }
   hero: {
     title: string
     lead: string
@@ -91,17 +79,6 @@ export interface Copy {
   failed: string
   sponsors: { title: string; text: string; join: string; you: string; ci: string }
   ask: { title: string; list: [question: string, answer: string][] }
-  foot: {
-    docs: string
-    uiDocs: string
-    serverDocs: string
-    community: string
-    news: string
-    npmx: string
-    sponsors: string
-    privacy: string
-    brand: string
-  }
   changelog: {
     title: string
     text: string
@@ -165,6 +142,3 @@ export interface Copy {
   /** The labels of links.ts by their English text; one that is not here stays as it is. */
   links: Record<string, string>
 }
-
-/** The part of the copy every page's header, footer and controls read. */
-export type Chrome = Pick<Copy, 'lang' | 'skip' | 'home' | 'nav' | 'foot'>

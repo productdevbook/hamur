@@ -1,24 +1,14 @@
+import { CHROME } from './chrome'
 import type { Copy } from './copy'
 import { FACTS } from './facts'
 
 export const en: Copy = {
-  lang: 'en',
+  ...CHROME,
   title: 'UI components and a full-stack web framework',
   description: `Hamur makes web apps. Hamur UI: ${FACTS.components} accessible, unstyled components for React, Vue, Svelte, Solid, Angular and any HTML page. Hamur Server: a full-stack framework for Bun with 0 dependencies.`,
   share: {
     title: 'Hamur. The dough is ready.',
     text: 'UI components for every framework, and a full-stack web framework with 0 dependencies.',
-  },
-  skip: 'Skip to content',
-  home: 'hamur home',
-  nav: {
-    label: 'Main',
-    language: 'Language',
-    changelog: 'Changelog',
-    benchmarks: 'Benchmarks',
-    blog: 'Blog',
-    snow: 'Snow',
-    menu: 'Menu',
   },
   hero: {
     title: 'The dough\nis ready.',
@@ -193,17 +183,6 @@ export const en: Copy = {
       ],
     ],
   },
-  foot: {
-    docs: 'Docs',
-    uiDocs: 'UI docs',
-    serverDocs: 'Server docs',
-    community: 'Community',
-    news: 'News',
-    npmx: 'Packages on npmx',
-    sponsors: 'Sponsors',
-    privacy: 'Privacy',
-    brand: 'Brand',
-  },
   changelog: {
     title: 'What came out of the oven',
     text: 'Every release of Hamur UI and Hamur Server, newest first. Both are at 0.x, so read the breaking changes before you update.',
@@ -240,18 +219,36 @@ export const en: Copy = {
       home: ['Home page', 'Pages rendered on the server per second.'],
       posts: ['A page with 20 posts', 'Pages rendered on the server per second, with data.'],
       js: ['JavaScript sent to the browser', 'For the home page, gzip.'],
-      navFirst: ['Page change, first visit', 'A click on “Posts” until the page is painted, the first time.'],
-      navHover: ['Page change, after hover', 'The same click, after the pointer rested on the link for 0.4 seconds.'],
+      navFirst: [
+        'Page change, first visit',
+        'A click on “Posts” until the page is painted, the first time.',
+      ],
+      navHover: [
+        'Page change, after hover',
+        'The same click, after the pointer rested on the link for 0.4 seconds.',
+      ],
       navSecond: ['Page change, second visit', 'The same click again, after going back home.'],
-      homeP99: ['Home page, p99', 'Beside each name, p99 is the slowest 1 in 100 answers, in milliseconds. Shorter is better.'],
-      postsP99: ['A page with 20 posts, p99', 'Beside each name, p99 is the slowest 1 in 100 answers, in milliseconds. Shorter is better.'],
+      homeP99: [
+        'Home page, p99',
+        'Beside each name, p99 is the slowest 1 in 100 answers, in milliseconds. Shorter is better.',
+      ],
+      postsP99: [
+        'A page with 20 posts, p99',
+        'Beside each name, p99 is the slowest 1 in 100 answers, in milliseconds. Shorter is better.',
+      ],
     },
     islands: 'Astro hydrates only its counter, the others the whole page.',
     shorter: 'Shorter is better.',
     longer: 'Longer is better.',
-    phone: ['On a slow phone', 'Chrome with the processor 4 times slower and a slow connection. Click “Posts” and wait for the page.'],
+    phone: [
+      'On a slow phone',
+      'Chrome with the processor 4 times slower and a slow connection. Click “Posts” and wait for the page.',
+    ],
     reload: 'Astro loads a whole new page on every click.',
-    time: ['Over time', 'The same measurement in every run. The other frameworks change too, when we update them.'],
+    time: [
+      'Over time',
+      'The same measurement in every run. The other frameworks change too, when we update them.',
+    ],
     past: ['Past runs', 'Hamur on Bun in each run.'],
     run: 'Run',
     commit: 'Commit',

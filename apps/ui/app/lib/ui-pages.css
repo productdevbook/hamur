@@ -90,7 +90,7 @@
 }
 .ui-stats dd {
   margin: 0;
-  font: 900 30px/34px var(--font-display);
+  font: 900 30px/34px var(--font-sans);
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }

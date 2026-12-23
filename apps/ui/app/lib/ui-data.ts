@@ -6,9 +6,9 @@
 /// <reference path="./ui-virtual.d.ts" />
 import { notFound } from 'hamur/app'
 import { components, guides, items, themeCount, tools } from 'virtual:ui/index'
-import type { UiNavItem } from '../components/Sections'
+import type { UiNavItem } from './nav'
 import type { UiGuides, UiItem, UiItemData } from './ui-code'
-import { DOCS_ONLY, POINTERS, soonOf, titleOf } from './ui-plan'
+import { DOCS_ONLY, POINTERS, UI_GROUPS, soonOf, titleOf } from './ui-plan'
 
 export const uiItems = (): UiItem[] => items
 export const uiTools = () => tools
@@ -30,13 +30,29 @@ export async function uiGuide<K extends keyof UiGuides>(page: K): Promise<UiGuid
 
 const byTitle = (a: UiNavItem, b: UiNavItem) => a.title.localeCompare(b.title, 'en')
 
-/** The sidebar's Components group: the built items and the pointer pages, then the planned ones as "soon". */
+const groupOf = (name: string) =>
+  UI_GROUPS.find((group) => group.items.includes(name))?.name ?? 'More'
+
+/**
+ * The sidebar's components, by the plan's groups: the built items and the pointer pages, then the
+ * planned ones as "soon".
+ */
 export function uiNav(): UiNavItem[] {
-  const built: UiNavItem[] = [
-    ...items.map(({ name, title }) => ({ name, title })),
-    ...[...Object.keys(POINTERS), ...DOCS_ONLY].map((name) => ({ name, title: titleOf(name) })),
+  const entry = (name: string, title = titleOf(name)): UiNavItem => ({
+    name,
+    title,
+    group: groupOf(name),
+  })
+  const built = [
+    ...items.map(({ name, title }) => entry(name, title)),
+    ...[...Object.keys(POINTERS), ...DOCS_ONLY].map((name) => entry(name)),
   ]
-  const names = new Set(built.map((item) => item.name))
-  const soon = soonOf(names).map((name): UiNavItem => ({ name, title: titleOf(name), soon: true }))
-  return [...built.toSorted(byTitle), ...soon.toSorted(byTitle)]
+  const soon = soonOf(new Set(built.map((item) => item.name))).map((name) => ({
+    ...entry(name),
+    soon: true,
+  }))
+  const order = [...UI_GROUPS.map((group) => group.name), 'More']
+  return [...built.toSorted(byTitle), ...soon.toSorted(byTitle)].toSorted(
+    (a, b) => order.indexOf(a.group) - order.indexOf(b.group),
+  )
 }

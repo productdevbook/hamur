@@ -5,7 +5,6 @@
  * example imports the styled layer as an app does; the Code tab shows it with the app's own aliases
  * (`shownExample`).
  */
-import { Button } from '@hamur/ui-react/button'
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -13,7 +12,8 @@ import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
 import { byBoardOrder } from '../lib/live'
 import { runtimeVersion } from '../lib/runtimes'
 import { hasUiExample, readUiExample, uiExampleOf } from '../lib/ui-examples'
-import { Code, useCopyText } from './LivePreview'
+import { Code } from './Code'
+import { CopyButton } from './parts'
 import '../lib/ui-tailwind.css'
 
 /** The example's file, as the Code tab shows it (and the page's Markdown has it). */
@@ -128,7 +128,6 @@ export function UiExample({
   )
   const ms = measured?.key === key ? measured.ms : null
 
-  const copy = useCopyText()
   const codeId = useId()
   const [expanded, setExpanded] = useState(false)
   const fileName = `${id}.${fw.ext}`
@@ -136,8 +135,7 @@ export function UiExample({
   const stage = exists ? (
     <>
       <UiMount fw={fw} id={id} onMounted={mounted} />
-      <p role="status" className="u-row u-rendered">
-        <span aria-hidden="true" className="ds-live" />
+      <p role="status" className="u-rendered">
         <span>
           Rendered by{' '}
           <b>
@@ -155,18 +153,9 @@ export function UiExample({
 
   // The code bar as the docs pages have it: the file, Copy, and the code clamped to Show code.
   const codeHead = (
-    <div className="u-row cp-codehead">
-      <span className="cp-filetab" data-current="">
-        {fileName}
-      </span>
-      <span className="ds-grow" />
-      <Button
-        className="u-btn"
-        data-variant="ghost"
-        onClick={() => void copy(code, `${fileName} copied`)}
-      >
-        Copy
-      </Button>
+    <div className="u-codebar">
+      <span className="u-codename">{fileName}</span>
+      <CopyButton text={code} said={`${fileName} copied`} />
     </div>
   )
 
@@ -183,12 +172,10 @@ export function UiExample({
         <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && onFramework(String(v))}>
           <Tabs.List className="u-tabs" aria-label="Preview framework">
             {byBoardOrder(frameworks).map((f) => (
-              <Tabs.Tab key={f.id} value={f.id} className="u-row u-tab" data-framework={f.id}>
-                <span className="ds-dot" style={{ background: f.color }} aria-hidden="true" />
+              <Tabs.Tab key={f.id} value={f.id} className="u-tab" data-framework={f.id}>
                 {f.label}
               </Tabs.Tab>
             ))}
-            <Tabs.Indicator className="u-tabs-indicator" />
           </Tabs.List>
           <Tabs.Panel
             value={fw.id}
@@ -211,7 +198,7 @@ export function UiExample({
         </div>
       )}
       {exists && (
-        <div className="cp-codebar">
+        <div className="cp-example-code">
           {codeHead}
           {/* Clamped with Show code, as Base UI's docs show a demo's code. */}
           <Collapsible.Root open={expanded} onOpenChange={setExpanded}>
@@ -219,7 +206,7 @@ export function UiExample({
               <Code code={code} lang={fw.lang} id={codeId} />
               {!expanded && <div aria-hidden="true" className="cp-fade" />}
             </div>
-            <div className="u-row cp-clamp-foot">
+            <div className="cp-clamp-foot">
               <Collapsible.Trigger className="u-btn" data-variant="ghost" aria-controls={codeId}>
                 {expanded ? 'Hide code' : 'Show code'}
               </Collapsible.Trigger>

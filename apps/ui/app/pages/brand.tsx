@@ -5,9 +5,10 @@
  */
 import { useHead } from '@hamur/adapter-react'
 import { Button } from '@hamur/ui-react/button'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { frameworks } from '../../../ui-showcase/src/site'
-import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
+import { Section, Wall } from '../components/parts'
+import { Article, Shell, type TocItem } from '../components/Shell'
 import {
   BRAND_NAMES,
   GROUNDS,
@@ -21,7 +22,6 @@ import {
   type Ground,
 } from '../lib/brand'
 import { pages } from '../lib/pages'
-import paperMono from '../assets/paper-mono.woff2'
 import '../lib/info-pages.css'
 
 const DESCRIPTION =
@@ -89,17 +89,6 @@ function useCopied() {
       () => setCopied({ key, ok: false }),
     )
   return [copied, copy] as const
-}
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} data-ip-section={id}>
-      <h2 id={id} className="u-h2">
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
 }
 
 /** The logo with its clear space, and the two smallest sizes at their size. */
@@ -174,7 +163,6 @@ function Smallest({ asset, size, note }: { asset: BrandAsset; size: number; note
 
 export default function Brand() {
   useHead({ title: 'Brand', meta: [{ name: 'description', content: DESCRIPTION }] })
-  const [fw, setFramework] = useFrameworkParam()
   const [copied, copy] = useCopied()
   const label = (key: string, idle: string) =>
     copied?.key === key ? (copied.ok ? 'Copied' : 'Could not copy') : idle
@@ -194,19 +182,17 @@ export default function Brand() {
   )
 
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC}>
-      <div className="ip-brand">
-        <p className="u-row u-eyebrow">
-          Brand <span aria-hidden="true">·</span> Assets
-        </p>
-        <h1 className="u-h1" data-size="big">
-          The hamur kit.
-        </h1>
-        <p className="u-lead" data-wide="">
-          The logo and the mark, the colors, the type and the project&apos;s images, ready to copy
-          or download. Right-click the logo anywhere on the site for the same files.
-        </p>
-
+    <Shell area="site">
+      <Wall
+        title="The hamur kit."
+        lead={
+          <>
+            The logo and the mark, the colors, the type and the project&apos;s images, ready to copy
+            or download. Right-click the logo anywhere on the site for the same files.
+          </>
+        }
+      />
+      <Article toc={TOC}>
         <Section id="logo" title="Logo">
           <p className="ip-p">
             The logo is the mark and the name together. Use the mark alone where the space is small
@@ -293,25 +279,18 @@ export default function Brand() {
               <p className="ip-tile-name">
                 <b>Paper Mono</b> 500, lower case, for the name
               </p>
-              <p className="u-note">
-                Licensed under the SIL Open Font License.{' '}
-                <a href={paperMono} download="paper-mono.woff2">
-                  Download the font
-                </a>{' '}
-                · <a href="/fonts/PaperMono-OFL.txt">License</a>
-              </p>
+              <p className="u-note">Licensed under the SIL Open Font License.</p>
             </div>
             <div className="u-card ip-type-card">
               <p className="ip-type-sample" data-face="sans">
                 One component set.
               </p>
               <p className="ip-tile-name">
-                <b>Inter</b> for text, <b>M PLUS Rounded 1c</b> for titles
+                <b>Onest</b> for text and titles, <b>JetBrains Mono</b> for code
               </p>
               <p className="u-note">
-                Licensed under the SIL Open Font License.{' '}
-                <a href="/fonts/Inter-OFL.txt">Inter</a> ·{' '}
-                <a href="/fonts/MPLUSRounded1c-OFL.txt">M PLUS Rounded 1c</a>
+                Licensed under the SIL Open Font License. <a href="/fonts/Onest-OFL.txt">Onest</a> ·{' '}
+                <a href="/fonts/JetBrainsMono-OFL.txt">JetBrains Mono</a>
               </p>
             </div>
           </div>
@@ -370,7 +349,7 @@ export default function Brand() {
         <p role="status" className="sr">
           {copied ? (copied.ok ? 'Copied' : 'Could not copy') : ''}
         </p>
-      </div>
-    </DocsLayout>
+      </Article>
+    </Shell>
   )
 }

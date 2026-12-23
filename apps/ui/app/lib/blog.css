@@ -1,13 +1,6 @@
 /* A Markdown article (prefix `bl-`): a guide of the handbook, and the text of a post. Tokens are shell.css's, the
-   shared parts ui.css's; text is Inter, and dates, labels, tags and code are Paper Mono. */
+   shared parts ui.css's; dates, labels, tags and code are in the code font. */
 
-/* A post: its head. */
-.bl-post {
-  max-width: 720px;
-}
-.bl-title {
-  text-wrap: balance;
-}
 /* The article. Text keeps a reading measure of 640px (about 75 characters at 17px); code,
    tables and figures may use the article's full 720px. */
 .bl-prose {
@@ -29,17 +22,16 @@
 .bl-prose :is(h2, h3) {
   color: var(--fg);
   text-wrap: balance;
-  scroll-margin-top: 16px;
 }
 .bl-prose h2 {
   margin: 56px 0 14px;
-  font: 900 27px/32px var(--font-display);
-  letter-spacing: 0;
+  font: 700 29px/1.15 var(--font-sans);
+  letter-spacing: -0.03em;
 }
 .bl-prose h3 {
   margin: 36px 0 10px;
-  font: 600 18px/26px var(--font-sans);
-  letter-spacing: -0.01em;
+  font: 650 21px/1.25 var(--font-sans);
+  letter-spacing: -0.02em;
 }
 .bl-prose h2 + h3 {
   margin-top: 20px;
@@ -178,9 +170,6 @@
 
 /* Under 820px the top bar is sticky: a heading reached from a link stops below it. */
 @media (max-width: 819.98px) {
-  .bl-prose :is(h2, h3) {
-    scroll-margin-top: 68px;
-  }
   .bl-prose {
     margin-top: 32px;
   }

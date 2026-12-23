@@ -7,7 +7,9 @@ import { Link, param, read, useData, useHead } from '@hamur/adapter-react'
 import type { PageMeta } from 'hamur/app'
 import { getGuide, listGuideParams } from '#server'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
-import { DocsLayout, useFrameworkParam, type RailLink } from '../../components/DocsLayout'
+import { useFrameworkParam } from '../../components/links'
+import { Article, Shell, type RailLink } from '../../components/Shell'
+import { Wall } from '../../components/parts'
 import { useCopyCode } from '../../lib/copy-code'
 import { HANDBOOK, handbookHref } from '../../lib/handbook'
 import '../../lib/blog.css'
@@ -29,29 +31,22 @@ export default function HandbookGuide() {
     {
       href: `${GITHUB_URL}/blob/HEAD/apps/ui/content/handbook/${guide.slug}.md`,
       label: 'Edit this page',
-      icon: 'edit',
     },
-    { href: GITHUB_URL, label: 'Source on GitHub', icon: 'code' },
+    { href: GITHUB_URL, label: 'Source on GitHub' },
   ]
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={guide.toc} links={links}>
-      <article className="bl-post">
-        <header>
-          <p className="u-row u-eyebrow">
-            Guide <span aria-hidden="true">·</span>
-            <b className="u-row hb-fw">
-              <span className="ds-dot" style={{ background: fw.color }} aria-hidden="true" />
-              {fw.label}
-            </b>
-          </p>
-          <h1 className="u-h1 bl-title" data-size="big">
-            {guide.label}
-          </h1>
-          <p className="u-lead" data-wide="">
-            {guide.text}
-          </p>
-        </header>
-
+    <Shell area="docs" framework={[fw, setFramework]}>
+      <Wall
+        crumb={
+          <>
+            <a href="/docs">Docs</a>
+            <b>{fw.label}</b>
+          </>
+        }
+        title={guide.label}
+        lead={guide.text}
+      />
+      <Article toc={guide.toc} links={links}>
         {/* The click handler is only for the code blocks' Copy buttons, which are buttons. */}
         <div
           className="bl-prose hb-prose"
@@ -67,24 +62,24 @@ export default function HandbookGuide() {
         <span role="status" className="sr">
           {copied ? 'Code copied' : ''}
         </span>
-      </article>
 
-      <nav aria-label="Guides" className="u-pager bl-pager">
-        {before ? (
-          <Link to={handbookHref(fw.id, before.slug)} rel="prev">
-            <span>Previous</span>
-            {before.label}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {after && (
-          <Link to={handbookHref(fw.id, after.slug)} rel="next">
-            <span>Next</span>
-            {after.label}
-          </Link>
-        )}
-      </nav>
-    </DocsLayout>
+        <nav aria-label="Guides" className="u-pager bl-pager">
+          {before ? (
+            <Link to={handbookHref(fw.id, before.slug)} rel="prev">
+              <span>Previous</span>
+              {before.label}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {after && (
+            <Link to={handbookHref(fw.id, after.slug)} rel="next">
+              <span>Next</span>
+              {after.label}
+            </Link>
+          )}
+        </nav>
+      </Article>
+    </Shell>
   )
 }

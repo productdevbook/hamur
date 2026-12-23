@@ -1,5 +1,5 @@
 /**
- * `/ui/installation` (10 · Docs): one tab per app. A proven app's tab shows the steps
+ * `/ui/installation`: one tab per app. A proven app's tab shows the steps
  * `packages/ui/scripts/shadcn-proof.ts` runs for it, read from the file the proof reads them from
  * (`packages/ui/docs/installation.ts`), then the theme and a first component from this site's
  * registry, and the `cn` helper every item imports. An app the proof does not create yet (Nuxt,
@@ -17,8 +17,9 @@ import type {
   ProvenApp,
   Step,
 } from '../../../../../packages/ui/docs/installation'
-import { Code } from '../../components/LivePreview'
-import { Command, EmittedFile, UiLayout, UiSection, addCommand } from '../../components/UiLayout'
+import { Code } from '../../components/Code'
+import { Command } from '../../components/parts'
+import { EmittedFile, UiLayout, UiSection, addCommand } from '../../components/UiLayout'
 import { named } from '../../lib/live'
 
 /** A command as a person types it (the proof's prompt answers left out). */
@@ -27,10 +28,8 @@ const typed = (command: StepCommand) => [command.cmd, ...command.args].join(' ')
 function StepFile({ name, code, lang }: { name: string; code: string; lang: string }) {
   return (
     <div className="u-box ui-file">
-      <div className="u-row cp-codehead">
-        <span className="cp-filetab" data-current="">
-          {name}
-        </span>
+      <div className="u-codebar">
+        <span className="u-codename">{name}</span>
       </div>
       <Code code={code} lang={lang} />
     </div>
@@ -150,7 +149,7 @@ export default function UiInstallation() {
                       <Tabs.Tab
                         key={a.id}
                         value={a.id}
-                        className="u-row u-tab"
+                        className="u-tab"
                         data-framework={a.framework}
                         data-ui-app={a.id}
                       >
@@ -163,7 +162,6 @@ export default function UiInstallation() {
                       </Tabs.Tab>
                     )
                   })}
-                  <Tabs.Indicator className="u-tabs-indicator" />
                 </Tabs.List>
                 <Tabs.Panel value={current.id} className="ui-pad" data-ui-install={current.id}>
                   {current.proven ? (

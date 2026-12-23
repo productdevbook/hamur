@@ -1,6 +1,6 @@
 /**
- * `/ui/themes`'s editor and previews (BN-318, 10 · Docs). Every control is the styled layer's own
- * React component (07 · Stack, dogfood): Select for the preset, Tabs for the mode, an Input per
+ * `/ui/themes`'s editor and previews. Every control is the styled layer's own
+ * React component: Select for the preset, Tabs for the mode, an Input per
  * token, Slider for the radius. The previews are the layer's components on a `.ui-surface`.
  *
  * Live edits: the site renames the theme's tokens `--ui-*` and its dark mode is
@@ -47,8 +47,9 @@ import {
 import { Slider } from '@hamur/ui/react/slider'
 import { Switch } from '@hamur/ui/react/switch'
 import { Tabs, TabsList, TabsTrigger } from '@hamur/ui/react/tabs'
-import { Code, useCopyText } from '../components/LivePreview'
-import { Command } from '../components/UiLayout'
+import { Code } from '../components/Code'
+import { useCopyText } from '../components/Toasts'
+import { Command } from '../components/parts'
 import { useTheme } from '../lib/theme'
 
 type Mode = 'light' | 'dark'

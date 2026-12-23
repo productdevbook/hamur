@@ -5,8 +5,20 @@ import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import type { AppRuns, Line } from './runs'
 import { alternates } from './lang'
 import type { BenchmarksData } from '../../server/home'
-import { APPS, CHARTS, LONGER, METRICS, NAVS, P99, TRENDS, type App, type Chart as ChartId, type Nav, type Trend } from './metrics'
-import { Lines, Shell, WRAP } from './Shell'
+import {
+  APPS,
+  CHARTS,
+  LONGER,
+  METRICS,
+  NAVS,
+  P99,
+  TRENDS,
+  type App,
+  type Chart as ChartId,
+  type Nav,
+  type Trend,
+} from './metrics'
+import { Lines, Page, WRAP } from './parts'
 
 const COMMANDS = `git clone ${GITHUB_URL}
 cd hamur
@@ -20,7 +32,16 @@ const CARD = 'mt-9 rounded-3xl bg-white px-[clamp(20px,2.6vw,36px)]'
 const TABLE =
   'w-full min-w-275 border-collapse text-[15px] tabular-nums [&_:is(th,td)]:border-t [&_:is(th,td)]:border-rule [&_:is(th,td)]:px-2 [&_:is(th,td)]:py-3 [&_:is(th,td)]:text-right [&_:is(th,td):first-child]:pl-0 [&_:is(th,td):first-child]:text-left [&_thead_th]:border-t-0 [&_thead_th]:align-bottom [&_thead_th]:leading-[1.3]'
 
-export default function Benchmarks({ t, apps, sources, navigation, measured, wrong, how, share }: BenchmarksData) {
+export default function Benchmarks({
+  t,
+  apps,
+  sources,
+  navigation,
+  measured,
+  wrong,
+  how,
+  share,
+}: BenchmarksData) {
   const words = t.benchmarks
   useHead({
     title: share.title,
@@ -38,7 +59,7 @@ export default function Benchmarks({ t, apps, sources, navigation, measured, wro
     </th>
   ))
   return (
-    <Shell t={t} page="benchmarks" path="/benchmarks">
+    <Page t={t} page="benchmarks" path="/benchmarks">
       <div className={`${WRAP} pb-22`}>
         <div className="grid items-end gap-x-16 gap-y-8 pt-[clamp(28px,4vw,56px)] md:grid-cols-[minmax(0,1fr)_minmax(220px,400px)]">
           <div>
@@ -50,7 +71,12 @@ export default function Benchmarks({ t, apps, sources, navigation, measured, wro
               <span className="size-3 flex-none rounded-full bg-[#1f7a4d]" aria-hidden="true" />
               <span dangerouslySetInnerHTML={{ __html: measured }} />
             </p>
-            <div className="mt-7.5 flex flex-wrap gap-2" data-k="app" role="group" aria-label={words.app}>
+            <div
+              className="mt-7.5 flex flex-wrap gap-2"
+              data-k="app"
+              role="group"
+              aria-label={words.app}
+            >
               {APPS.map((id) => (
                 <button
                   key={id}
@@ -69,9 +95,16 @@ export default function Benchmarks({ t, apps, sources, navigation, measured, wro
         <div className="mt-11 grid gap-x-7 gap-y-9 md:grid-cols-2">
           {navigation && (
             <section className="bk-torn bg-white px-[clamp(20px,2.6vw,36px)] pt-8 pb-10 md:col-span-2">
-              <h2 className="text-[28px]/[1.1] wrap-anywhere sm:text-[32px]/[1.1]">{words.phone[0]}</h2>
+              <h2 className="text-[28px]/[1.1] wrap-anywhere sm:text-[32px]/[1.1]">
+                {words.phone[0]}
+              </h2>
               <p className="mt-2.5 text-[17px]/normal">{words.phone[1]}</p>
-              <div className="mt-5 flex flex-wrap gap-2" data-k="nav" role="group" aria-label={words.phone[0]}>
+              <div
+                className="mt-5 flex flex-wrap gap-2"
+                data-k="nav"
+                role="group"
+                aria-label={words.phone[0]}
+              >
                 {NAVS.map((id) => (
                   <button
                     key={id}
@@ -92,13 +125,25 @@ export default function Benchmarks({ t, apps, sources, navigation, measured, wro
             </section>
           )}
           {CHARTS.map((metric) => (
-            <Chart key={metric} t={words} metric={metric} app={app} bars={runs.bars[metric]} source={sources[app]} />
+            <Chart
+              key={metric}
+              t={words}
+              metric={metric}
+              app={app}
+              bars={runs.bars[metric]}
+              source={sources[app]}
+            />
           ))}
         </div>
         <section className={`${CARD} py-9`}>
           <h2 className="text-[clamp(34px,3.4vw,46px)]/none">{words.time[0]}</h2>
           <p className="mt-2.5 text-[17px]/normal">{words.time[1]}</p>
-          <div className="mt-5.5 flex flex-wrap gap-2" data-k="trend" role="group" aria-label={words.time[0]}>
+          <div
+            className="mt-5.5 flex flex-wrap gap-2"
+            data-k="trend"
+            role="group"
+            aria-label={words.time[0]}
+          >
             {TRENDS.filter((id) => runs.trends[id]).map((id) => (
               <button
                 key={id}
@@ -111,14 +156,24 @@ export default function Benchmarks({ t, apps, sources, navigation, measured, wro
               </button>
             ))}
           </div>
-          <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label={words.metrics[trend][0]}>
+          <div
+            className="mt-5 overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={words.metrics[trend][0]}
+          >
             <TrendLines {...line} dates={runs.dates} label={words.metrics[trend][0]} />
           </div>
         </section>
         <section className={`${CARD} py-9`}>
           <h2 className="text-[clamp(34px,3.4vw,46px)]/none">{words.past[0]}</h2>
           <p className="mt-2.5 text-[17px]/normal">{words.past[1]}</p>
-          <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label={words.past[0]}>
+          <div
+            className="mt-4 overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={words.past[0]}
+          >
             <table className={TABLE} data-k="past">
               <thead>
                 <tr>
@@ -184,7 +239,10 @@ export default function Benchmarks({ t, apps, sources, navigation, measured, wro
           <div className="min-w-0 text-lg/normal [&_a]:font-semibold [&_a]:text-butter">
             <h2 className="text-[clamp(38px,4.4vw,60px)]/none">{words.bake[0]}</h2>
             <p className="mt-6">{words.bake[1]}</p>
-            <pre className="mt-5.5 overflow-x-auto rounded-[18px] bg-[#070d1d] px-6 py-5 font-code text-[17px]/[1.7]" tabIndex={0}>
+            <pre
+              className="mt-5.5 overflow-x-auto rounded-[18px] bg-[#070d1d] px-6 py-5 font-code text-[17px]/[1.7]"
+              tabIndex={0}
+            >
               {COMMANDS}
             </pre>
             <p className="mt-6">
@@ -194,7 +252,7 @@ export default function Benchmarks({ t, apps, sources, navigation, measured, wro
           </div>
         </div>
       </section>
-    </Shell>
+    </Page>
   )
 }
 
@@ -243,7 +301,9 @@ function Bars({ bars }: { bars: AppRuns['bars'][ChartId] }) {
         >
           <span className="flex flex-wrap items-baseline gap-x-2.5 sm:flex-col sm:items-start sm:gap-x-0">
             <span className="text-[17px]/tight font-semibold">{name}</span>
-            {p99 && <small className="text-sm font-normal text-[#4c5d7c] tabular-nums">p99 {p99}</small>}
+            {p99 && (
+              <small className="text-sm font-normal text-[#4c5d7c] tabular-nums">p99 {p99}</small>
+            )}
           </span>
           <span className="flex items-center gap-3">
             <i
@@ -294,16 +354,29 @@ function TrendLines({
   dates,
   label,
 }: AppRuns['trends'][Trend] & { dates: string[]; label: string }) {
-  const x = (i: number) => (dates.length === 1 ? RIGHT : LEFT + (i * (RIGHT - LEFT)) / (dates.length - 1))
+  const x = (i: number) =>
+    dates.length === 1 ? RIGHT : LEFT + (i * (RIGHT - LEFT)) / (dates.length - 1)
   const y = (value: number) => BOTTOM - (value / max) * (BOTTOM - TOP)
   const step = Math.ceil(dates.length / 6)
-  const look = ({ framework, runtime }: Line) => LINE[`${framework} ${runtime}`] ?? { color: '#14213d' }
+  const look = ({ framework, runtime }: Line) =>
+    LINE[`${framework} ${runtime}`] ?? { color: '#14213d' }
   return (
-    <svg viewBox="0 0 1200 420" role="img" aria-label={label} className="block h-auto w-full min-w-205">
+    <svg
+      viewBox="0 0 1200 420"
+      role="img"
+      aria-label={label}
+      className="block h-auto w-full min-w-205"
+    >
       {ticks.map((tick, i) => (
         <g key={tick}>
           <path d={`M${LEFT} ${y((max * i) / 2)}H${RIGHT}`} stroke="#d5deea" strokeWidth="2" />
-          <text x={LEFT - 14} y={y((max * i) / 2) + 6} textAnchor="end" fontSize="17" fill="#4c5d7c">
+          <text
+            x={LEFT - 14}
+            y={y((max * i) / 2) + 6}
+            textAnchor="end"
+            fontSize="17"
+            fill="#4c5d7c"
+          >
             {tick}
           </text>
         </g>
@@ -334,14 +407,29 @@ function TrendLines({
             />
             {points.map(([px, py], i) =>
               dates.length <= 10 || i === points.length - 1 ? (
-                <circle key={i} cx={px.toFixed(1)} cy={py.toFixed(1)} r={hamur ? 8 : 5.5} fill={color} stroke="#ffffff" strokeWidth="2.5" />
+                <circle
+                  key={i}
+                  cx={px.toFixed(1)}
+                  cy={py.toFixed(1)}
+                  r={hamur ? 8 : 5.5}
+                  fill={color}
+                  stroke="#ffffff"
+                  strokeWidth="2.5"
+                />
               ) : null,
             )}
           </g>
         )
       })}
       {labelled(lines, y).map(({ line, at }) => (
-        <text key={line.name} x={RIGHT + 24} y={at + 6} fontSize="18" fontWeight="700" fill={look(line).color}>
+        <text
+          key={line.name}
+          x={RIGHT + 24}
+          y={at + 6}
+          fontSize="18"
+          fontWeight="700"
+          fill={look(line).color}
+        >
           {line.name} {line.shown}
         </text>
       ))}
@@ -351,7 +439,11 @@ function TrendLines({
 
 function Oven() {
   return (
-    <svg viewBox="0 0 420 300" aria-hidden="true" className="block h-auto w-full max-w-65 md:max-w-none">
+    <svg
+      viewBox="0 0 420 300"
+      aria-hidden="true"
+      className="block h-auto w-full max-w-65 md:max-w-none"
+    >
       <path d="M20 282V190Q20 20 210 20Q400 20 400 190V282Z" fill="#b8321a" />
       <path d="M72 282V196Q74 70 210 68Q346 70 348 196V282Z" fill="#2a0a04" />
       <path d="M94 282V204Q98 92 210 90Q322 92 326 204V282Z" fill="#ff9a2e" />

@@ -1,29 +1,4 @@
 /* `/ui`: what is its own; the rest is ui.css. Prefixed `hp-`. */
-.hp-h1 {
-  margin: 0;
-  max-width: 760px;
-  font: 900 62px/60px var(--font-display);
-  letter-spacing: -0.005em;
-  text-wrap: balance;
-}
-.hp-lead {
-  margin: 12px 0 0;
-  max-width: 620px;
-  font: 19px/30px var(--font-sans);
-  color: var(--muted);
-}
-.hp-install {
-  gap: 10px;
-  height: 44px;
-  padding: 0 4px 0 14px;
-}
-.hp-install code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hp-install .u-btn {
-  height: 32px;
-}
 /* The preview: framework tabs over the live examples. */
 .hp-stage {
   display: block;
@@ -54,9 +29,6 @@
   min-height: 96px;
   font-family: var(--demo-font);
   color: var(--demo-text);
-}
-.hp-host {
-  max-width: 100%;
 }
 /* One core, the adapters: tiles sharing borders, each draws its left and top edge. */
 .hp-adapters {
@@ -124,14 +96,6 @@
   text-decoration-line: underline;
 }
 @media (max-width: 819.98px) {
-  .hp-h1 {
-    font-size: 44px;
-    line-height: 44px;
-  }
-  .hp-lead {
-    font-size: 17px;
-    line-height: 27px;
-  }
   .hp-stage {
     padding: 16px 16px 32px;
   }

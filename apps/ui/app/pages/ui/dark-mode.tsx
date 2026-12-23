@@ -1,12 +1,12 @@
 /**
- * `/ui/dark-mode` (10 · Docs): the two value sets, the `.dark` class and the `dark:` variant (read
+ * `/ui/dark-mode`: the two value sets, the `.dark` class and the `dark:` variant (read
  * from `packages/ui/tokens/base.css` at build time), the color mode store, its script in the
  * framework's page shell, and a toggle in that framework.
  */
 import { read, useData, useHead } from '@hamur/adapter-react'
 import { getUiDarkMode } from '#server'
 import { getColorModePrehydrationScript } from '@hamur/ui-react/color-mode'
-import { Code } from '../../components/LivePreview'
+import { Code } from '../../components/Code'
 import { UiLayout, UiSection } from '../../components/UiLayout'
 
 const headScript = (storageKey?: string) => `<script>
@@ -143,10 +143,8 @@ export const colorMode = createColorMode()
 function FileBox({ name, code, lang }: { name: string; code: string; lang: string }) {
   return (
     <div className="u-box ui-file">
-      <div className="u-row cp-codehead">
-        <span className="cp-filetab" data-current="">
-          {name}
-        </span>
+      <div className="u-codebar">
+        <span className="u-codename">{name}</span>
       </div>
       <Code code={code} lang={lang} />
     </div>
@@ -240,9 +238,12 @@ export default function UiDarkMode() {
                 it keeps other tabs in step. An app that kept <code>light</code> or{' '}
                 <code>dark</code> under <code>theme</code> creates the store with{' '}
                 <code>createColorMode(&#123; storageKey: &apos;theme&apos; &#125;)</code>, and puts
-                this script in <code>{SHELL[fw.id] ?? 'index.html'}</code> in place of the one above. It
-                is the text of{' '}
-                <code>getColorModePrehydrationScript(&#123; storageKey: &apos;theme&apos; &#125;)</code>:
+                this script in <code>{SHELL[fw.id] ?? 'index.html'}</code> in place of the one
+                above. It is the text of{' '}
+                <code>
+                  getColorModePrehydrationScript(&#123; storageKey: &apos;theme&apos; &#125;)
+                </code>
+                :
               </p>
               <FileBox name={SHELL[fw.id] ?? 'index.html'} code={headScript('theme')} lang="vue" />
               <p className="u-note u-mt">The previews on this site follow its own theme toggle.</p>

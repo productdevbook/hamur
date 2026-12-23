@@ -1,12 +1,13 @@
 /**
- * `/ui/theming` (10 · Docs): the tokens `packages/ui/tokens/base.css` maps to Tailwind CSS (its
+ * `/ui/theming`: the tokens `packages/ui/tokens/base.css` maps to Tailwind CSS (its
  * `@theme inline` block, read at build time), each with the neutral theme's light and dark value
  * from the `theme-neutral` item the registry serves, the radius scale, and how a token is added.
  */
 import { read, useData, useHead } from '@hamur/adapter-react'
 import { getUiTheming } from '#server'
-import { Code } from '../../components/LivePreview'
-import { Command, UiLayout, UiSection, addCommand } from '../../components/UiLayout'
+import { Code } from '../../components/Code'
+import { Command } from '../../components/parts'
+import { UiLayout, UiSection, addCommand } from '../../components/UiLayout'
 
 const ADD_TOKEN = `:root {
   --warning: oklch(0.84 0.16 84);

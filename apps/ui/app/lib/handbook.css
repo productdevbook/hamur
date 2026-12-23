@@ -1,7 +1,4 @@
 /* A guide (prefix `hb-`): an article of blog.css, set for reference, showing one framework's blocks. */
-.hb-fw {
-  gap: 7px;
-}
 .hb-prose {
   margin-top: 36px;
   font-size: 16px;

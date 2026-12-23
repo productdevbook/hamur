@@ -6,8 +6,9 @@ import { useHead } from '@hamur/adapter-react'
 import { Tabs } from '@hamur/ui-react/tabs'
 import type { ReactNode } from 'react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
-import { Code } from '../components/LivePreview'
+import { Wall } from '../components/parts'
+import { Article, Shell, type TocItem } from '../components/Shell'
+import { Code } from '../components/Code'
 import { ScrollBox } from '../components/ScrollBox'
 import '../lib/info-pages.css'
 
@@ -25,7 +26,14 @@ const TOC: TocItem[] = [
   { id: 'tools', label: 'Tools' },
 ]
 
-const CLIENTS: { id: string; label: string; lang: string; file?: string; note: string; code: string }[] = [
+const CLIENTS: {
+  id: string
+  label: string
+  lang: string
+  file?: string
+  note: string
+  code: string
+}[] = [
   {
     id: 'claude-code',
     label: 'Claude Code',
@@ -61,9 +69,9 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
     ),
     answers: (
       <>
-        the best matching components, best first: <code>id</code>, <code>name</code>, <code>title</code>,{' '}
-        <code>group</code>, <code>description</code>, <code>parts</code>, the <code>libraries</code> it has
-        an example in, <code>path</code> and <code>url</code>
+        the best matching components, best first: <code>id</code>, <code>name</code>,{' '}
+        <code>title</code>, <code>group</code>, <code>description</code>, <code>parts</code>, the{' '}
+        <code>libraries</code> it has an example in, <code>path</code> and <code>url</code>
       </>
     ),
   },
@@ -76,9 +84,9 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
     ),
     answers: (
       <>
-        its API as the page lists it: the <code>import</code>, and for each part the element it renders,
-        its <code>props</code> and <code>events</code> under the library&apos;s names, its data attributes
-        and CSS variables
+        its API as the page lists it: the <code>import</code>, and for each part the element it
+        renders, its <code>props</code> and <code>events</code> under the library&apos;s names, its
+        data attributes and CSS variables
       </>
     ),
   },
@@ -91,8 +99,8 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
     ),
     answers: (
       <>
-        the example&apos;s <code>file</code>, <code>language</code> and <code>code</code>, as the page
-        shows it
+        the example&apos;s <code>file</code>, <code>language</code> and <code>code</code>, as the
+        page shows it
       </>
     ),
   },
@@ -105,8 +113,8 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
     ),
     answers: (
       <>
-        the <code>package</code> and the <code>command</code> that installs it; with a component, the{' '}
-        <code>import</code> that brings it in
+        the <code>package</code> and the <code>command</code> that installs it; with a component,
+        the <code>import</code> that brings it in
       </>
     ),
   },
@@ -129,7 +137,8 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
     name: 'get_page',
     input: (
       <>
-        <code>path</code> (<code>/docs/dialog</code>, or the component&apos;s id), <code>library?</code>
+        <code>path</code> (<code>/docs/dialog</code>, or the component&apos;s id),{' '}
+        <code>library?</code>
       </>
     ),
     answers: (
@@ -149,7 +158,8 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
     answers: (
       <>
         where the API reference documents it: <code>symbol</code>, <code>component</code>,{' '}
-        <code>path</code>, <code>anchor</code> and <code>url</code>; no <code>symbol</code> lists them all
+        <code>path</code>, <code>anchor</code> and <code>url</code>; no <code>symbol</code> lists
+        them all
       </>
     ),
   },
@@ -157,14 +167,14 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
     name: 'format_bug_report',
     input: (
       <>
-        <code>title</code> and the fields of the bug form: <code>component</code>, <code>library</code>,{' '}
-        <code>browser</code>, <code>reproduction</code>
+        <code>title</code> and the fields of the bug form: <code>component</code>,{' '}
+        <code>library</code>, <code>browser</code>, <code>reproduction</code>
       </>
     ),
     answers: (
       <>
-        the <code>text</code> of the issue, a <code>link</code> that opens the form filled in, and in{' '}
-        <code>paste</code> the fields that were too long for the link
+        the <code>text</code> of the issue, a <code>link</code> that opens the form filled in, and
+        in <code>paste</code> the fields that were too long for the link
       </>
     ),
   },
@@ -172,25 +182,13 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
 
 export default function Mcp() {
   useHead({ title: 'MCP server', meta: [{ name: 'description', content: DESCRIPTION }] })
-  const [fw, setFramework] = useFrameworkParam()
   return (
-    <DocsLayout
-      framework={fw}
-      onFrameworkChange={setFramework}
-      toc={TOC}
-      links={[{ href: GITHUB_URL, label: 'Source on GitHub', icon: 'code' }]}
-    >
-      <div className="ip-prose">
-        <p className="u-row u-eyebrow">
-          Agents <span aria-hidden="true">·</span> MCP
-        </p>
-        <h1 className="u-h1" data-size="big">
-          MCP server
-        </h1>
-        <p className="u-lead" data-wide="">
-          Your coding agent can ask these docs directly, instead of fetching pages.
-        </p>
-
+    <Shell area="docs">
+      <Wall
+        title="MCP server"
+        lead="Your coding agent can ask these docs directly, instead of fetching pages."
+      />
+      <Article toc={TOC} links={[{ href: GITHUB_URL, label: 'Source on GitHub' }]}>
         <h2 id="what" className="u-h2">
           What it is
         </h2>
@@ -205,11 +203,10 @@ export default function Mcp() {
         <Tabs.Root defaultValue={CLIENTS[0].id}>
           <Tabs.List className="u-tabs" aria-label="Agent">
             {CLIENTS.map((c) => (
-              <Tabs.Tab key={c.id} value={c.id} className="u-row u-tab">
+              <Tabs.Tab key={c.id} value={c.id} className="u-tab">
                 {c.label}
               </Tabs.Tab>
             ))}
-            <Tabs.Indicator className="u-tabs-indicator" />
           </Tabs.List>
           {CLIENTS.map((c) => (
             <Tabs.Panel key={c.id} value={c.id}>
@@ -232,43 +229,44 @@ export default function Mcp() {
         </h2>
         <p className="u-p">
           Every tool only reads. <code>library</code> is <code>react</code>, <code>vue</code>,{' '}
-          <code>svelte</code>, <code>solid</code>, <code>angular</code> or <code>web</code> (the custom
-          elements of <code>@hamur/ui-web</code>). Left out, it is <code>react</code>.
+          <code>svelte</code>, <code>solid</code>, <code>angular</code> or <code>web</code> (the
+          custom elements of <code>@hamur/ui-web</code>). Left out, it is <code>react</code>.
         </p>
         <ScrollBox label="Tools">
-        <table className="u-tbl">
-          <caption className="sr">Tools</caption>
-          <thead>
-            <tr>
-              <th scope="col">Tool</th>
-              <th scope="col">Input</th>
-              <th scope="col">Answers</th>
-            </tr>
-          </thead>
-          <tbody>
-            {TOOLS.map((t) => (
-              <tr key={t.name}>
-                <td>
-                  <code>{t.name}</code>
-                </td>
-                <td className="cp-muted">{t.input}</td>
-                <td className="cp-muted">{t.answers}</td>
+          <table className="u-tbl">
+            <caption className="sr">Tools</caption>
+            <thead>
+              <tr>
+                <th scope="col">Tool</th>
+                <th scope="col">Input</th>
+                <th scope="col">Answers</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {TOOLS.map((t) => (
+                <tr key={t.name}>
+                  <td>
+                    <code>{t.name}</code>
+                  </td>
+                  <td className="u-muted">{t.input}</td>
+                  <td className="u-muted">{t.answers}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </ScrollBox>
         <p className="u-p">
-          A component is found by its id (<code>alert-dialog</code>), its name (<code>AlertDialog</code>,{' '}
-          <code>Alert Dialog</code>) or its page (<code>/docs/alert-dialog</code>). An example that lives
-          on another component&apos;s page, such as <code>filterable-menu</code>, is found by its own id.
+          A component is found by its id (<code>alert-dialog</code>), its name (
+          <code>AlertDialog</code>, <code>Alert Dialog</code>) or its page (
+          <code>/docs/alert-dialog</code>). An example that lives on another component&apos;s page,
+          such as <code>filterable-menu</code>, is found by its own id.
         </p>
         <p className="u-p">
           <code>format_bug_report</code> sends nothing to GitHub and stores nothing. A bug report is
-          public, so your agent shows you the text first and leaves out everything of your project; you
-          open the link and send it yourself.
+          public, so your agent shows you the text first and leaves out everything of your project;
+          you open the link and send it yourself.
         </p>
-      </div>
-    </DocsLayout>
+      </Article>
+    </Shell>
   )
 }

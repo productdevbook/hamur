@@ -1,12 +1,12 @@
 /**
- * `/ui/components/typography` (10 · Docs; BN-331, question 11): shadcn's Typography is a page of
+ * `/ui/components/typography`: shadcn's Typography is a page of
  * class examples with no registry item. Each example is the element, its classes and the same
  * markup as code; the classes are the theme's utilities, so no file is added to an app.
  */
 import { useHead } from '@hamur/adapter-react'
-import type { TocItem } from '../../../components/DocsLayout'
+import type { TocItem } from '../../../components/Shell'
 import { UiLayout, UiSection } from '../../../components/UiLayout'
-import { Code } from '../../../components/LivePreview'
+import { Code } from '../../../components/Code'
 import '../../../lib/ui-tailwind.css'
 
 interface Sample {
@@ -134,7 +134,10 @@ export default function UiTypography() {
   useHead({
     title: 'Typography · UI',
     meta: [
-      { name: 'description', content: 'Headings, text, lists and code styled with the theme’s classes.' },
+      {
+        name: 'description',
+        content: 'Headings, text, lists and code styled with the theme’s classes.',
+      },
       { name: 'robots', content: 'noindex' },
     ],
   })
@@ -167,9 +170,7 @@ export default function UiTypography() {
               const Tag = s.tag as 'p'
               return (
                 <div key={s.id}>
-                  <h3 id={`ty-${s.id}`} className="cp-h3">
-                    {s.title}
-                  </h3>
+                  <h3 id={`ty-${s.id}`}>{s.title}</h3>
                   <Stage id={s.id}>
                     <Tag className={s.classes}>{s.text}</Tag>
                   </Stage>
@@ -179,9 +180,7 @@ export default function UiTypography() {
                 </div>
               )
             })}
-            <h3 id="ty-list" className="cp-h3">
-              List
-            </h3>
+            <h3 id="ty-list">List</h3>
             <Stage id="list">
               <ul className="my-6 ml-6 list-disc [&>li]:mt-2">
                 <li>1st level of puns: 5 gold coins</li>
@@ -192,9 +191,7 @@ export default function UiTypography() {
             <div className="u-box">
               <Code code={LIST} lang="html" />
             </div>
-            <h3 id="ty-table" className="cp-h3">
-              Table
-            </h3>
+            <h3 id="ty-table">Table</h3>
             <Stage id="table">
               <div className="my-6 w-full overflow-y-auto">
                 <table className="w-full">

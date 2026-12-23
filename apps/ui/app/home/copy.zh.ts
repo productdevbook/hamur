@@ -13,12 +13,19 @@ export const zh: Copy = {
   home: 'hamur 首页',
   nav: {
     label: '主导航',
-    language: '语言',
+    product: '产品',
+    docs: '文档',
+    components: '组件',
+    styled: '带样式',
     changelog: '更新日志',
     benchmarks: '基准测试',
     blog: '博客',
-    snow: '雪',
-    menu: '菜单',
+    search: '搜索',
+    framework: '框架',
+    language: '语言',
+    theme: '深色模式',
+    menu: '打开导航',
+    close: '关闭导航',
   },
   hero: {
     title: '面团\n好了。',
@@ -31,18 +38,36 @@ export const zh: Copy = {
     paid: '面粉由他们买单',
   },
   stations: [
-    ['面粉里没有秘密', `大多数面粉袋里装着别人的袋子。Hamur Server 有 ${FACTS.packages} 个包，每一个的依赖列表都是空的。`],
+    [
+      '面粉里没有秘密',
+      `大多数面粉袋里装着别人的袋子。Hamur Server 有 ${FACTS.packages} 个包，每一个的依赖列表都是空的。`,
+    ],
     ['你打字，它揉面', '保存文件。Hamur 会生成类型、构建，并刷新你打开的页面。不用配置打包工具。'],
     ['一个面团，七种面包', '用你熟悉的库写页面。路由、数据和登录在这七种库下的用法都一样。'],
     ['每个面包都有位置', 'app/pages 里的文件名就是页面的地址。不用另外维护路由列表。'],
-    ['喂它，它就能保存', '把用户提交的内容存进 Postgres、MySQL、SQLite 或 Cloudflare D1。文件有自己的架子。'],
-    ['什么烤炉都能烤', '按你托管的地方构建一个应用：Bun、Node、Cloudflare、Vercel、Netlify 等等，或者纯文件。'],
+    [
+      '喂它，它就能保存',
+      '把用户提交的内容存进 Postgres、MySQL、SQLite 或 Cloudflare D1。文件有自己的架子。',
+    ],
+    [
+      '什么烤炉都能烤',
+      '按你托管的地方构建一个应用：Bun、Node、Cloudflare、Vercel、Netlify 等等，或者纯文件。',
+    ],
     ['下一个已经备好', '烤一次，供应多次。页面、图片和响应在架子上等着，直到过期。'],
-    ['每张订单都检查', '告诉它一张正确的订单是什么样。其余的在你的代码运行之前就会被拦下，无权下单的人也一样。'],
+    [
+      '每张订单都检查',
+      '告诉它一张正确的订单是什么样。其余的在你的代码运行之前就会被拦下，无权下单的人也一样。',
+    ],
     ['不用人点的活', '四点的提醒、夜里的清理、寄出的信。给它一个时间，它自己就会跑。'],
-    ['铃响一次，人人听见', '有东西变了。Hamur 会通知每一个打开的页面，还能把 AI 的回答边写边推送出去。'],
+    [
+      '铃响一次，人人听见',
+      '有东西变了。Hamur 会通知每一个打开的页面，还能把 AI 的回答边写边推送出去。',
+    ],
     ['大门很好找', '给搜索引擎的标题、分享图片和站点地图，每种语言还有各自的地址。'],
-    ['柜台', `这是人们接触的部分。${FACTS.components} 个组件，鼠标、键盘、触摸和读屏软件都能用。颜色由你来涂。`],
+    [
+      '柜台',
+      `这是人们接触的部分。${FACTS.components} 个组件，鼠标、键盘、触摸和读屏软件都能用。颜色由你来涂。`,
+    ],
   ],
   scenes: {
     dependencies: '依赖',
@@ -64,7 +89,8 @@ export const zh: Copy = {
     title: '切开看看。',
     text: '好面包有外皮和内芯。网页应用也一样，而且你可以只要其中一个。',
     crust: '外皮是 Hamur UI',
-    crustText: '菜单、对话框、日期选择器、表格。适用于 React、Vue、Svelte、Solid、Angular 和任何 HTML 页面。',
+    crustText:
+      '菜单、对话框、日期选择器、表格。适用于 React、Vue、Svelte、Solid、Angular 和任何 HTML 页面。',
     crumb: '内芯是 Hamur Server',
   },
   label: {
@@ -100,10 +126,19 @@ export const zh: Copy = {
     server: '所有 Server 版本',
     latest: '最新',
     notes: {
-      'ui-0.7.0': ['**新增：Bottom Navigation**，手机屏幕底部的导航栏。', '它可以随页面滚动收起，也知道键盘什么时候打开。'],
-      'ui-0.6.0': ['**新增：Treegrid**，行可以展开成嵌套行的表格。', '又有五个控件可以自己把数据保存到服务器。'],
+      'ui-0.7.0': [
+        '**新增：Bottom Navigation**，手机屏幕底部的导航栏。',
+        '它可以随页面滚动收起，也知道键盘什么时候打开。',
+      ],
+      'ui-0.6.0': [
+        '**新增：Treegrid**，行可以展开成嵌套行的表格。',
+        '又有五个控件可以自己把数据保存到服务器。',
+      ],
       'ui-0.5.0': ['**新增：Prompt Input、Image Compare 和 Phone Input。**'],
-      'server-0.3.3': ['**刷新和后退会保留你的位置**，从第一帧就开始。', '链接和表单支持带类型的查询。新应用可以用你在 hamur.dev 上做的主题起步。'],
+      'server-0.3.3': [
+        '**刷新和后退会保留你的位置**，从第一帧就开始。',
+        '链接和表单支持带类型的查询。新应用可以用你在 hamur.dev 上做的主题起步。',
+      ],
       'server-0.3.2': ['带 islands 的页面会跟随处理函数的重定向。不会出错。'],
       'server-0.3.1': ['自己的字体加载完成时，文字不再跳动。'],
     },
@@ -132,21 +167,33 @@ export const zh: Copy = {
   ask: {
     title: '提问之前',
     list: [
-      ['只能在 Bun 上运行吗？', '开发和构建用 Bun。构建出的应用也能在 Node 26 或更新版本、Cloudflare Workers 和其他主机上运行，或者作为纯文件。'],
+      [
+        '只能在 Bun 上运行吗？',
+        '开发和构建用 Bun。构建出的应用也能在 Node 26 或更新版本、Cloudflare Workers 和其他主机上运行，或者作为纯文件。',
+      ],
       ['可以一部分一部分迁移吗？', '可以。Hamur 会回应你已迁移的地址，其余的转给旧应用。'],
-      ['可以用了吗？', `UI 是 ${FACTS.ui}，Server 是 ${FACTS.server}。这个网站两个都在用。1.0 之前，某个版本仍可能改动 API，更新日志会写明是哪一个。`],
+      [
+        '可以用了吗？',
+        `UI 是 ${FACTS.ui}，Server 是 ${FACTS.server}。这个网站两个都在用。1.0 之前，某个版本仍可能改动 API，更新日志会写明是哪一个。`,
+      ],
     ],
   },
   foot: {
+    about: 'Hamur 免费，采用 MIT 许可证。组件移植自 Base UI。',
     docs: '文档',
     uiDocs: 'UI 文档',
     serverDocs: 'Server 文档',
-    community: '社区',
+    integrations: '集成',
     news: '新闻',
+    community: '社区',
+    project: '项目',
     npmx: 'npmx 上的包',
     sponsors: '赞助者',
+    apply: '抢先体验',
     privacy: '隐私',
     brand: '品牌',
+    fonts: '字体',
+    snow: '下雪吧',
   },
   changelog: {
     title: '出炉记录',
@@ -194,7 +241,10 @@ export const zh: Copy = {
       navHover: ['页面切换，悬停之后', '同样的点击，指针先在链接上停留 0.4 秒。'],
       navSecond: ['页面切换，第二次访问', '回到首页后，再点一次。'],
       homeP99: ['首页，p99', '名称旁的 p99 是每 100 次响应中最慢的一次，单位毫秒。越短越好。'],
-      postsP99: ['有 20 篇文章的页面，p99', '名称旁的 p99 是每 100 次响应中最慢的一次，单位毫秒。越短越好。'],
+      postsP99: [
+        '有 20 篇文章的页面，p99',
+        '名称旁的 p99 是每 100 次响应中最慢的一次，单位毫秒。越短越好。',
+      ],
     },
     islands: 'Astro 只激活计数器，其他框架激活整个页面。',
     shorter: '越短越好。',
@@ -237,7 +287,10 @@ export const zh: Copy = {
     older: '更早',
     newer: '更新',
     posts: {
-      'one-core-five-adapters': ['一个核心，五个适配器：代价与收获', '为什么组件只写一次、不依赖框架，再为每个框架配一个适配器；这个计划在哪里失效，现在又靠什么守住。'],
+      'one-core-five-adapters': [
+        '一个核心，五个适配器：代价与收获',
+        '为什么组件只写一次、不依赖框架，再为每个框架配一个适配器；这个计划在哪里失效，现在又靠什么守住。',
+      ],
     },
   },
   links: {

@@ -7,7 +7,9 @@ import { read, useData, useHead } from '@hamur/adapter-react'
 import { getApplyCounts } from '#server'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks } from '../../../ui-showcase/src/site'
-import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
+import { useFrameworkParam } from '../components/links'
+import { Wall } from '../components/parts'
+import { Article, Shell, type TocItem } from '../components/Shell'
 import { EarlyAccess } from '../components/EarlyAccess'
 import { nf } from '../lib/data'
 import { hrefOf } from '../lib/sections'
@@ -60,11 +62,10 @@ export default function Apply() {
   })
   const [fw, setFramework] = useFrameworkParam()
   const links = [
-    { href: `${GITHUB_URL}/issues/new`, label: 'Found a bug? Report it', icon: 'code' as const },
+    { href: `${GITHUB_URL}/issues/new`, label: 'Found a bug? Report it' },
     {
       href: hrefOf(fw.id, 'dialog', '#metrics'),
       label: "Today's measurements",
-      icon: 'list' as const,
     },
   ]
   const stats: [string, string][] = [
@@ -73,24 +74,15 @@ export default function Apply() {
     [dialogReact == null ? '[N]' : nf(dialogReact), 'Dialog tests passing in React'],
   ]
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC} links={links}>
-      <div className="tp">
-        <p className="u-row u-eyebrow">
-          <span>Early access</span>
-          <span aria-hidden="true">·</span>
-          <span aria-hidden="true" className="ds-live" />
-          <b>Applications open</b>
-        </p>
-        <h1 className="u-h1" data-size="big">
-          It’s built. Help us break it.
-        </h1>
-        <p className="u-lead" data-wide="">
-          Every component now runs in React, Vue, Svelte, Solid and Angular on one shared core.
+    <Shell area="site" framework={[fw, setFramework]}>
+      <Wall
+        title="It’s built. Help us break it."
+        lead="Every component now runs in React, Vue, Svelte, Solid and Angular on one shared core.
           Before the first release we want it to fail in front of us, not in front of you: we are
           hunting bugs and measuring performance in real apps. Apply, try it early, and tell us what
-          breaks.
-        </p>
-
+          breaks."
+      />
+      <Article toc={TOC} links={links}>
         <section aria-label="Where it stands" className="u-card u-stats u-mt" data-stack="">
           {stats.map(([value, label]) => (
             <div key={label} className="u-stat">
@@ -139,7 +131,7 @@ export default function Apply() {
             </li>
           ))}
         </ol>
-      </div>
-    </DocsLayout>
+      </Article>
+    </Shell>
   )
 }

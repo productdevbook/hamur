@@ -6,7 +6,7 @@ import { useCopyCode } from '../lib/copy-code'
 import { inLang } from './lang'
 import type { PostData } from '../../server/home'
 import '../lib/blog.css'
-import { MORE, Shell, WRAP } from './Shell'
+import { MORE, Page, WRAP } from './parts'
 
 /** How many sections are behind the reader, and which one is being read. */
 function useSlices(ids: string[]) {
@@ -19,7 +19,9 @@ function useSlices(ids: string[]) {
     const read = () => {
       frame = 0
       const line = innerHeight * 0.35
-      const tops = key.split(',').map((id) => document.getElementById(id)!.getBoundingClientRect().top)
+      const tops = key
+        .split(',')
+        .map((id) => document.getElementById(id)!.getBoundingClientRect().top)
       const ends = [...tops.slice(1), prose.current!.getBoundingClientRect().bottom]
       const eaten = ends.filter((end) => end < line).length
       const on = eaten < tops.length && tops[eaten] < line ? eaten : -1
@@ -52,7 +54,7 @@ export default function Post({ t, ...post }: PostData) {
     [post.newer, words.newer, 'next'],
   ] as const
   return (
-    <Shell t={t} page="blog" path={`/blog/${post.slug}`}>
+    <Page t={t} page="blog" path={`/blog/${post.slug}`}>
       <article className={WRAP}>
         <header className="border-b border-[var(--line-strong)] pt-[clamp(16px,2.4vw,36px)] pb-[clamp(20px,2vw,32px)]">
           <a href={inLang(t.lang, '/blog')} className={MORE}>
@@ -68,30 +70,46 @@ export default function Post({ t, ...post }: PostData) {
         </header>
         <div className="gap-x-[clamp(40px,7vw,120px)] pb-[clamp(64px,8vw,112px)] lg:grid lg:grid-cols-[250px_minmax(0,720px)] lg:pt-[clamp(48px,6vw,88px)]">
           {slices.length > 0 && (
-          <nav
-            className="sticky self-start max-lg:top-0 max-lg:z-2 max-lg:mx-[calc(clamp(20px,5vw,72px)*-1)] max-lg:mb-10 max-lg:bg-[light-dark(#fbe9c6,#243660)] max-lg:px-[clamp(20px,5vw,72px)] max-lg:py-3 lg:top-7"
-            aria-labelledby="slices-left"
-          >
-            <p id="slices-left" className="font-title text-lg/[1.15] font-black lg:text-2xl/[1.15]">
-              {left > 1 ? words.left.replace('{n}', String(left)) : left ? words.last : words.eaten}
-            </p>
-            <ol lang="en" className="mt-2 grid gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col lg:mt-4">
-              {slices.map(({ id, label }, i) => (
-                <li key={id} className="group" data-slice={i < eaten ? 'eaten' : i === on ? 'on' : undefined}>
-                  <a
-                    href={`#${id}`}
-                    className="flex min-h-11 items-center gap-3.5 text-base/[1.25] font-semibold no-underline max-lg:justify-center lg:min-h-12"
+            <nav
+              className="sticky self-start max-lg:top-[var(--head)] max-lg:z-2 max-lg:mx-[calc(clamp(20px,5vw,72px)*-1)] max-lg:mb-10 max-lg:bg-[light-dark(#fbe9c6,#243660)] max-lg:px-[clamp(20px,5vw,72px)] max-lg:py-3 lg:top-[calc(var(--head)+28px)]"
+              aria-labelledby="slices-left"
+            >
+              <p
+                id="slices-left"
+                className="font-title text-lg/[1.15] font-black lg:text-2xl/[1.15]"
+              >
+                {left > 1
+                  ? words.left.replace('{n}', String(left))
+                  : left
+                    ? words.last
+                    : words.eaten}
+              </p>
+              <ol
+                lang="en"
+                className="mt-2 grid gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col lg:mt-4"
+              >
+                {slices.map(({ id, label }, i) => (
+                  <li
+                    key={id}
+                    className="group"
+                    data-slice={i < eaten ? 'eaten' : i === on ? 'on' : undefined}
                   >
-                    <i
-                      aria-hidden="true"
-                      className="h-9 w-full max-w-13 flex-none rounded-t-2xl rounded-b-md border-5 border-rim bg-[#f6dcab] group-data-[slice=eaten]:border-2 group-data-[slice=eaten]:border-dashed group-data-[slice=eaten]:border-[light-dark(#a65a1e,#d9993f)] group-data-[slice=eaten]:bg-transparent group-data-[slice=on]:border-brick group-data-[slice=on]:bg-butter lg:h-10.5 lg:w-11"
-                    />
-                    <span className="group-hover:underline group-data-[slice=eaten]:text-[var(--muted)] max-lg:absolute max-lg:size-px max-lg:overflow-hidden max-lg:[clip-path:inset(50%)]">{label}</span>
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
+                    <a
+                      href={`#${id}`}
+                      className="flex min-h-11 items-center gap-3.5 text-base/[1.25] font-semibold no-underline max-lg:justify-center lg:min-h-12"
+                    >
+                      <i
+                        aria-hidden="true"
+                        className="h-9 w-full max-w-13 flex-none rounded-t-2xl rounded-b-md border-5 border-rim bg-[#f6dcab] group-data-[slice=eaten]:border-2 group-data-[slice=eaten]:border-dashed group-data-[slice=eaten]:border-[light-dark(#a65a1e,#d9993f)] group-data-[slice=eaten]:bg-transparent group-data-[slice=on]:border-brick group-data-[slice=on]:bg-butter lg:h-10.5 lg:w-11"
+                      />
+                      <span className="group-hover:underline group-data-[slice=eaten]:text-[var(--muted)] max-lg:absolute max-lg:size-px max-lg:overflow-hidden max-lg:[clip-path:inset(50%)]">
+                        {label}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
           )}
           <div className="min-w-0 lg:col-start-2">
             {words.english && <p className="mb-6 text-[17px] font-semibold">{words.english}</p>}
@@ -125,6 +143,6 @@ export default function Post({ t, ...post }: PostData) {
           <a href={inLang(t.lang, '/blog')}>{words.all}</a>
         </footer>
       </article>
-    </Shell>
+    </Page>
   )
 }

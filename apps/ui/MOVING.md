@@ -39,7 +39,7 @@ another tab mounts that library's example in its place (an island hydrates when 
 the page names in `reads`, with `entries` for a page with params (`meta.dynamicParams: false` where only the listed ones exist). `throw data(…, { status: 404 })` is
 `notFound(…)` from `hamur/app`. `meta` becomes `useHead` in the page. `useLoaderData` is `useData(reads)`, `useNavigate` is
 `useRouter().navigate`, `useLocation` and `useSearchParams` are `useRoute()` (`path`, `fullPath`, `query`), `Link` and `NavLink` are
-`Link` from `@hamur/adapter-react` (`DocsLayout`'s `NavLink` marks `aria-current`). A page with
+`Link` from `@hamur/adapter-react` (`Side.tsx` marks `aria-current`). A page with
 no params is prerendered only when `prerender.routes` in `hamur.config.ts` names it;
 that file belongs to part 11, so a part names such paths in its report and part 11 adds them.
 

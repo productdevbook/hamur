@@ -1,5 +1,5 @@
 /**
- * `/compare/:component` (07 · Docs redesign boards, `Compare.dc.html`; BN-335): the component live
+ * `/compare/:component`: the component live
  * in all five frameworks, in the docs shell. Each tile is a real island with a controlled `open`;
  * with Sync on, what you do in one tile sets the others' `open`, and each tile shows its last
  * event in its framework's syntax with the reason. Then the rendered popup (read from the page),
@@ -17,12 +17,9 @@ import { getCompare, listCompareParams } from '#server'
 import { track } from '../../../../ui-showcase/src/api'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { fileOf, frameworks } from '../../../../ui-showcase/src/site'
-import {
-  DocsLayout,
-  useFrameworkParam,
-  type RailLink,
-  type TocItem,
-} from '../../components/DocsLayout'
+import { useFrameworkParam } from '../../components/links'
+import { Article, Shell, type RailLink, type TocItem } from '../../components/Shell'
+import { Wall } from '../../components/parts'
 import { Icon } from '../../components/icons'
 import {
   POPUP_ATTRS,
@@ -90,13 +87,11 @@ const linksOf = (info: CompareData): RailLink[] => [
   {
     href: `${GITHUB_URL}/tree/main/apps/ui-examples/app/islands`,
     label: "View the examples' source",
-    icon: 'code',
   },
-  { href: `${GITHUB_URL}/blob/main/reports/perf.md`, label: 'How we measure', icon: 'chart' },
+  { href: `${GITHUB_URL}/blob/main/reports/perf.md`, label: 'How we measure' },
   {
     href: `${GITHUB_URL}/issues/new?title=${encodeURIComponent(`Compare: ${info.label} differs between frameworks`)}`,
     label: 'Report a difference',
-    icon: 'info',
   },
 ]
 
@@ -123,48 +118,28 @@ export default function ComparePage() {
   const [fw, setFramework] = useFrameworkParam()
   const shown = isWeb(fw) ? frameworks[0] : fw
   return (
-    <DocsLayout
-      framework={fw}
-      onFrameworkChange={setFramework}
-      toc={tocOf(info.fws.length)}
-      links={linksOf(info)}
-    >
-      <Head info={info} fw={fw} />
-      <Compare info={info} />
-      <CodeSection info={info} fw={shown.id as Fw} setFramework={setFramework} />
-      <MetricsSection info={info} fw={shown.id as Fw} />
-      <NamingSection info={info} />
-      <Pager info={info} fw={fw.id} />
-    </DocsLayout>
-  )
-}
-
-/* The head: eyebrow, title with the picker, the lead and the way back. */
-
-function Head({ info, fw }: { info: CompareData; fw: { id: string } }) {
-  return (
-    <header className="cx-head">
-      <p className="u-row u-eyebrow">
-        <span>Compare</span>
-        <span aria-hidden="true">·</span>
-        <b>{info.group}</b>
-      </p>
-      <div className="u-row cx-titlerow">
-        <h1 className="u-h1">
-          {info.label} in {word(info.fws.length)} frameworks
-        </h1>
-        <ComparePicker info={info} fw={fw.id} />
-      </div>
-      <p className="u-lead">
-        The same example, live in each framework. One core underneath, so they should behave the
-        same.
-      </p>
-      <p className="u-more">
-        <a href={hrefOf(fw.id, info.id)} data-action="docs">
-          Back to the {info.label} docs
-        </a>
-      </p>
-    </header>
+    <Shell area="components" framework={[fw, setFramework]}>
+      <Wall
+        crumb={
+          <>
+            <a href="/compare">Compare</a>
+            <a href={hrefOf(fw.id, info.id)} data-action="docs">
+              {info.label} docs
+            </a>
+          </>
+        }
+        title={`${info.label} in ${word(info.fws.length)} frameworks`}
+        lead="The same example, live in each framework. One core underneath, so they should behave the same."
+        actions={<ComparePicker info={info} fw={fw.id} />}
+      />
+      <Article toc={tocOf(info.fws.length)} links={linksOf(info)}>
+        <Compare info={info} />
+        <CodeSection info={info} fw={shown.id as Fw} setFramework={setFramework} />
+        <MetricsSection info={info} fw={shown.id as Fw} />
+        <NamingSection info={info} />
+        <Pager info={info} fw={fw.id} />
+      </Article>
+    </Shell>
   )
 }
 
@@ -235,8 +210,8 @@ function ComparePicker({ info, fw }: { info: CompareData; fw: string }) {
               </Combobox.Empty>
               <Combobox.List>
                 {(group: Group) => (
-                  <Combobox.Group key={group.value} items={group.items} className="ds-pick-group">
-                    <Combobox.GroupLabel className="ds-pick-glabel">
+                  <Combobox.Group key={group.value} items={group.items}>
+                    <Combobox.GroupLabel className="ds-pick-label">
                       {group.value}
                     </Combobox.GroupLabel>
                     <Combobox.Collection>
@@ -248,7 +223,7 @@ function ComparePicker({ info, fw }: { info: CompareData; fw: string }) {
                           data-component={p.id}
                         >
                           <span className="ds-grow">{p.label}</span>
-                          <Combobox.ItemIndicator className="ds-pick-check">
+                          <Combobox.ItemIndicator>
                             <Icon name="check" size={14} />
                           </Combobox.ItemIndicator>
                         </Combobox.Item>
@@ -677,12 +652,11 @@ function CodeSection({
         <div className="u-row cx-codebar">
           <Tabs.List className="u-tabs" aria-label="Framework">
             {info.fws.map((f) => (
-              <Tabs.Tab key={f.id} value={f.id} className="u-row u-tab">
+              <Tabs.Tab key={f.id} value={f.id} className="u-tab">
                 <Dot id={f.id} />
                 {f.label}
               </Tabs.Tab>
             ))}
-            <Tabs.Indicator className="u-tabs-indicator" />
           </Tabs.List>
           <span className="cx-file">{cur.file}</span>
           <Button className="u-btn" data-variant="ghost" onClick={() => void copy()}>

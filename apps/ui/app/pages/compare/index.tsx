@@ -2,7 +2,7 @@ import { read, useData, useHead, useRouter } from '@hamur/adapter-react'
 import { listComparable } from '#server'
 import { useEffect } from 'react'
 import { components } from '../../../../ui-showcase/src/site'
-import { DocsLayout, useFrameworkParam } from '../../components/DocsLayout'
+import { Article, Shell } from '../../components/Shell'
 
 export const reads = { comparable: read(listComparable) }
 
@@ -14,7 +14,6 @@ export const reads = { comparable: read(listComparable) }
 export default function CompareIndex() {
   const { comparable } = useData(reads)
   useHead({ title: 'Compare', meta: [{ name: 'robots', content: 'noindex' }] })
-  const [fw, setFramework] = useFrameworkParam()
   const { navigate } = useRouter()
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -30,10 +29,12 @@ export default function CompareIndex() {
     void navigate(to, { replace: true })
   }, [navigate, comparable])
   return (
-    <DocsLayout framework={fw} onFrameworkChange={setFramework}>
-      <p className="u-lead" role="status">
-        Opening <a href="/compare/dialog">Compare</a>…
-      </p>
-    </DocsLayout>
+    <Shell area="components">
+      <Article>
+        <p className="u-lead" role="status">
+          Opening <a href="/compare/dialog">Compare</a>…
+        </p>
+      </Article>
+    </Shell>
   )
 }

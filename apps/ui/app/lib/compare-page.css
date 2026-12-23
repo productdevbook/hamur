@@ -1,13 +1,7 @@
-/* `/compare/:component` (BN-335, `Compare.dc.html`): its own parts; the rest is ui.css. */
-.cx-head {
-  margin-bottom: 20px;
-}
-.cx-titlerow {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-/* The picker's popup: the search's (`.ds-pick`), narrower. */
+/* `/compare/:component` its own parts; the rest is ui.css. */
+/* The picker's popup: the menus' (`.ds-pick`), under its trigger. */
 .cx-pop {
+  position: static;
   width: 260px;
   max-height: min(420px, var(--available-height, 420px));
 }

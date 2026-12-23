@@ -5,7 +5,8 @@ import { Switch } from '@hamur/ui-react/switch'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { useRef, useState, type ReactNode } from 'react'
 import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
-import { Code, useCopyText } from '../components/LivePreview'
+import { Code } from '../components/Code'
+import { useCopyText } from '../components/Toasts'
 import { byBoardOrder } from '../lib/live'
 import {
   HAMUR,

@@ -1,11 +1,12 @@
 /**
- * `/ui/components/sonner` (10 · Docs; BN-331, question 9): shadcn's slug for the sonner library has
+ * `/ui/components/sonner`: shadcn's slug for the sonner library has
  * no registry item here. The page says that Toast stands in for it, gives Toast's add command in
  * the section's framework, and maps sonner's calls to the Toast manager's.
  */
 import { read, useData, useHead } from '@hamur/adapter-react'
 import { getUiSonner } from '#server'
-import { Command, UiLayout, UiSection, addCommand } from '../../../components/UiLayout'
+import { Command } from '../../../components/parts'
+import { UiLayout, UiSection, addCommand } from '../../../components/UiLayout'
 import { POINTERS } from '../../../lib/ui-plan'
 
 const TARGET = POINTERS.sonner

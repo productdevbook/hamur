@@ -1,32 +1,18 @@
 /**
- * The `/ui` section's pages in the docs shell (10 · Docs): `DocsLayout` with the section's
- * remembered framework (`lib/ui-framework.ts`), the eyebrow and title every page starts with, and
- * the small pieces the pages share (a copyable command, a step's heading).
+ * The `/ui` section's pages: the shell with the section's remembered framework
+ * (`lib/ui-framework.ts`), and the small pieces its pages share.
  */
-import { Button } from '@hamur/ui-react/button'
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { useId, useState, type ReactNode } from 'react'
 import type { FrameworkInfo } from '../../../ui-showcase/src/site'
 import { named } from '../lib/live'
 import { landsAt, langOf } from '../lib/ui-code'
 import { useUiFramework } from '../lib/ui-framework'
-import { DocsLayout, type RailLink, type TocItem } from './DocsLayout'
-import { Code, PageToasts, useCopyText } from './LivePreview'
-import { PageTitle } from './PageActions'
+import { Code } from './Code'
+import { Section, Wall } from './parts'
+import { Article, Shell, type RailLink, type TocItem } from './Shell'
 import '../lib/component-page.css'
 import '../lib/ui-pages.css'
-
-/** The section's pages, for the sidebar's UI group and the pages' previous and next. */
-export const UI_GUIDES = [
-  { href: '/ui/introduction', label: 'Introduction' },
-  { href: '/ui/installation', label: 'Installation' },
-  { href: '/ui/theming', label: 'Theming' },
-  { href: '/ui/dark-mode', label: 'Dark mode' },
-  { href: '/ui/cli', label: 'CLI' },
-  { href: '/ui/themes', label: 'Themes' },
-  { href: '/ui/create', label: 'Create' },
-  { href: '/ui/components', label: 'Components' },
-]
 
 export function UiLayout({
   section,
@@ -38,7 +24,7 @@ export function UiLayout({
   actions,
   children,
 }: {
-  /** The eyebrow after "UI". */
+  /** Above the title. */
   section: string
   /** This page in the docs (the headless component's page), for the section switch. */
   counterpart?: string | null
@@ -52,69 +38,30 @@ export function UiLayout({
 }) {
   const [fw, setFramework] = useUiFramework()
   return (
-    <PageToasts>
-      <DocsLayout
-        framework={fw}
-        onFrameworkChange={setFramework}
-        toc={toc}
-        links={links}
-        counterpart={counterpart}
-      >
-        <div className="cp-page ui-page" data-fw={fw.id}>
-          <header className="cp-head">
-            <p className="u-row u-eyebrow">
-              <span>UI</span>
-              <span aria-hidden="true">·</span>
-              <span>{section}</span>
-              <span aria-hidden="true">·</span>
-              <span className="ds-dot" style={{ background: fw.color }} aria-hidden="true" />
-              <b data-ui-framework={fw.id}>{fw.label}</b>
-            </p>
-            <PageTitle title={title}>{actions?.(fw)}</PageTitle>
-            <p className="u-lead">{lead}</p>
-          </header>
-          {children(fw, setFramework)}
+    <Shell area="styled" framework={[fw, setFramework]} counterpart={counterpart}>
+      <div className="cp-page ui-page" data-fw={fw.id}>
+        <div className="cp-head">
+          <Wall
+            crumb={
+              <>
+                <span>{section}</span>
+                <b data-ui-framework={fw.id}>{fw.label}</b>
+              </>
+            }
+            title={title}
+            lead={lead}
+            actions={actions?.(fw)}
+          />
         </div>
-      </DocsLayout>
-    </PageToasts>
+        <Article toc={toc} links={links}>
+          {children(fw, setFramework)}
+        </Article>
+      </div>
+    </Shell>
   )
 }
 
-export function UiSection({
-  id,
-  title,
-  children,
-}: {
-  id: string
-  title: string
-  children: ReactNode
-}) {
-  return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className="u-h2">
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
-/** A command in the install box, with Copy. */
-export function Command({ command, label = 'Command' }: { command: string; label?: string }) {
-  const copy = useCopyText()
-  return (
-    <div className="u-row u-install ui-command" data-ui-command="">
-      <code>{command}</code>
-      <Button
-        className="u-btn"
-        data-variant="ghost"
-        onClick={() => void copy(command, `${label} copied`)}
-      >
-        Copy
-      </Button>
-    </div>
-  )
-}
+export const UiSection = Section
 
 /** The CLI command for a framework: shadcn's, or shadcn-svelte's for a SvelteKit app. */
 export function addCommand(
@@ -132,17 +79,15 @@ export function EmittedFile({ fw, target, code }: { fw: string; target: string; 
   const shown = named(code)
   return (
     <div className="u-box ui-file" data-ui-file={target}>
-      <div className="u-row cp-codehead">
-        <span className="cp-filetab" data-current="">
-          {landsAt(target, fw)}
-        </span>
+      <div className="u-codebar">
+        <span className="u-codename">{landsAt(target, fw)}</span>
       </div>
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         <div className="cp-clamp" data-expanded={open || undefined}>
           <Code code={shown} lang={langOf(target)} id={id} />
           {!open && <div aria-hidden="true" className="cp-fade" />}
         </div>
-        <div className="u-row cp-clamp-foot">
+        <div className="cp-clamp-foot">
           <Collapsible.Trigger className="u-btn" data-variant="ghost" aria-controls={id}>
             {open ? 'Hide code' : 'Show code'}
           </Collapsible.Trigger>

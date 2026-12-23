@@ -43,34 +43,26 @@
   }
 }
 
-:is(html, body):has(.bk[data-page='home']) {
+.bk[data-page='home'] {
   background: #14213d;
-}
-:is(html, body):has(.bk[data-page='changelog']) {
-  background: #ffd58a;
-}
-:is(html, body):has(.bk[data-page='benchmarks']) {
-  background: #cfe6f5;
-}
-[data-page='home'] {
-  --mark: #fbe9c6;
-  --mark-line: #fbe9c6;
-  --mark-fold: #14213d;
   color: #ffffff;
 }
-:is([data-page='changelog'], [data-page='benchmarks']) {
-  --mark: #ffffff;
+
+.bk:is([data-page='changelog'], [data-page='benchmarks']) {
   color: #14213d;
 }
-[data-page='blog'] {
-  --mark: var(--loaf);
-  --bar: light-dark(#e6f1f9, #22345f);
-  --bar-ink: light-dark(#14213d, #f3f6fb);
-  --bar-doc: light-dark(#cfe6f5, #31446d);
-  --bar-hover: light-dark(#d5e7f3, #31446d);
+.bk[data-page='changelog'] {
+  background: #ffd58a;
+}
+.bk[data-page='benchmarks'] {
+  background: #cfe6f5;
+}
+.bk[data-page='blog'] {
   color: var(--fg);
 }
 .bk {
+  --font-display: var(--font-sans);
+  --tile: light-dark(rgb(20 33 61 / 0.05), rgb(255 255 255 / 0.045));
   --h: clamp(290px, min(60vh, 42vw), 680px);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;
@@ -112,29 +104,12 @@
   outline-offset: 3px;
   border-radius: 4px;
 }
-.bk main:focus-visible {
-  outline: none;
-}
-.bk .ds-skip {
-  background: #ffd166;
-  color: #14213d;
-}
 .bk svg text {
   font-family: var(--font-sans);
 }
 .bk svg .bk-sign {
   font-family: var(--font-display);
   font-weight: 900;
-}
-/* Titles in scripts the display face does not hold. */
-.bk:lang(ko) {
-  --font-display: 'Hamur Display KO', var(--font-sans);
-}
-.bk:lang(ja) {
-  --font-display: 'Hamur Display JA', var(--font-sans);
-}
-.bk:lang(zh) {
-  --font-display: 'Hamur Display ZH', var(--font-sans);
 }
 .bk:is(:lang(ko), :lang(ja), :lang(zh)) :is(h1, h2, h3) {
   line-height: 1.15;
@@ -158,7 +133,6 @@
   }
 }
 
-/* An open menu is outside the page's element, so it is a `.bk` too. */
 .bk {
   @tailwind utilities source(none);
 }
@@ -194,7 +168,8 @@
 }
 /* Paper torn from a till roll. */
 .bk-torn {
-  mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% 0 / 18px 100%;
+  mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50%
+    0 / 18px 100%;
 }
 
 /* The text of a post: lib/blog.css, larger. */

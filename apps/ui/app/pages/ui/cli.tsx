@@ -1,12 +1,13 @@
 /**
- * `/ui/cli` (10 · Docs): adding items with shadcn's CLI (shadcn-svelte's for a SvelteKit app), what
+ * `/ui/cli`: adding items with shadcn's CLI (shadcn-svelte's for a SvelteKit app), what
  * the CLI does with an item, the registry's address layout (every pattern this build serves under
  * `/r/`, read from the in-memory registry), and versions (the Dialog's `<name>.versions.json`).
  */
 import { read, useData, useHead } from '@hamur/adapter-react'
 import { getUiCli } from '#server'
-import { Code } from '../../components/LivePreview'
-import { Command, UiLayout, UiSection, addCommand } from '../../components/UiLayout'
+import { Code } from '../../components/Code'
+import { Command } from '../../components/parts'
+import { UiLayout, UiSection, addCommand } from '../../components/UiLayout'
 import { NAME } from '../../lib/live'
 
 /** What each address pattern holds; a pattern the build serves without a line here still shows. */

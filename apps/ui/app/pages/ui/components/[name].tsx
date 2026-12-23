@@ -1,5 +1,5 @@
 /**
- * `/ui/components/:name` (10 · Docs): one item of `packages/ui/registry.ts`, in the section's
+ * `/ui/components/:name`: one item of `packages/ui/registry.ts`, in the section's
  * framework. Title and one sentence, Preview/Code, Installation (CLI and Manual: the files from the
  * item's registry JSON), Usage, Examples, the headless API reference, previous and next. The prose
  * is `packages/ui/docs/<name>.md`; nothing on the page names a component.
@@ -11,12 +11,13 @@ import { getUiItem, listUiItemParams } from '#server'
 import { useState } from 'react'
 import { GITHUB_URL } from '../../../../../ui-showcase/src/layout'
 import type { FrameworkInfo } from '../../../../../ui-showcase/src/site'
-import type { RailLink, TocItem } from '../../../components/DocsLayout'
-import { Code } from '../../../components/LivePreview'
+import type { RailLink, TocItem } from '../../../components/Shell'
+import { Code } from '../../../components/Code'
 import { PageActions } from '../../../components/PageActions'
 import { CrossLink } from '../../../components/Sections'
 import { UiExample, useUiSource } from '../../../components/UiExample'
-import { Command, EmittedFile, UiLayout, UiSection, addCommand } from '../../../components/UiLayout'
+import { Command } from '../../../components/parts'
+import { EmittedFile, UiLayout, UiSection, addCommand } from '../../../components/UiLayout'
 import { uiPageMarkdown } from '../../../lib/export'
 import { named } from '../../../lib/live'
 import { inline } from '../../../lib/md'
@@ -74,7 +75,7 @@ export default function UiComponentPage() {
             {headless && (
               <CrossLink href={`/docs/${headless.id}`} fw={fw.id} label={headless.label} />
             )}
-            <p className="u-more u-row cp-headlinks">
+            <p>
               <a href={item ? new URL(item.url).pathname : '#'} data-ui-json="">
                 Registry item (JSON)
               </a>
@@ -119,9 +120,7 @@ export default function UiComponentPage() {
             <UiSection id="examples" title="Examples">
               {examples.map((e) => (
                 <div key={e.id}>
-                  <h3 id={`ex-${e.id}`} className="cp-h3">
-                    {e.title}
-                  </h3>
+                  <h3 id={`ex-${e.id}`}>{e.title}</h3>
                   {e.how && (
                     <p className="u-p" dangerouslySetInnerHTML={{ __html: named(inline(e.how)) }} />
                   )}
@@ -212,15 +211,12 @@ function Actions({ page, fw, lead }: { page: Page; fw: FrameworkInfo; lead: stri
 
 function railLinks(page: Page): RailLink[] {
   return [
-    ...(page.headless
-      ? [{ href: `/docs/${page.headless}`, label: 'Headless docs', icon: 'list' as const }]
-      : []),
+    ...(page.headless ? [{ href: `/docs/${page.headless}`, label: 'Headless docs' }] : []),
     {
       href: `${GITHUB_URL}/blob/HEAD/packages/ui/docs/${page.name}.md`,
       label: 'Edit this page',
-      icon: 'edit',
     },
-    { href: `${GITHUB_URL}/tree/HEAD/packages/ui`, label: 'View source', icon: 'code' },
+    { href: `${GITHUB_URL}/tree/HEAD/packages/ui`, label: 'View source' },
   ]
 }
 
@@ -244,7 +240,6 @@ function Installation({
         <Tabs.Tab value="manual" className="u-tab">
           Manual
         </Tabs.Tab>
-        <Tabs.Indicator className="u-tabs-indicator" />
       </Tabs.List>
       <Tabs.Panel value="cli" className="ui-pad">
         <Command command={addCommand(fw.id, item.url, tools)} label="Add command" />

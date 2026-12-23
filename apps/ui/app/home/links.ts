@@ -1,4 +1,4 @@
-import { SERVER_URL } from '../components/DocsLayout'
+import { SERVER_URL } from '../lib/urls'
 import { FACTS } from './facts'
 
 export type HomeLink = [href: string, label: string]
