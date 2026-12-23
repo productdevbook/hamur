@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/section-nav/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-section-nav-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-section-nav-link",
+          "attributes": [
+            {
+              "name": "active",
+              "fieldName": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current section: it gets `aria-current=\"page\"`, the link and its Item get\n`data-active`, and the Indicator moves to it. An `aria-current` given to the link wins: `location`\nor `true` for a page below the section."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current section: it gets `aria-current=\"page\"`, the link and its Item get\n`data-active`, and the Indicator moves to it. An `aria-current` given to the link wins: `location`\nor `true` for a page below the section.",
+              "attribute": "active",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-item",
+          "declaration": {
+            "name": "Root",
+            "module": "src/section-nav/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/section-nav/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

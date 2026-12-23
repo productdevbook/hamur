@@ -9401,6 +9401,63 @@ export function stickyCover() {
   ])
 }
 
+// ════ Section Nav ════════════════════════════════════════════════════════════════════════════
+// Root around the List, four Items each holding a Link; the first is current, with the Indicator
+// under it on the List's line, and the second carries a counter
+export function sectionNavDrawing() {
+  const x0 = 84,
+    w = 336,
+    top = 112,
+    h = 56,
+    iw = 80,
+    line = top + h - 10,
+    ix = (k) => x0 + 8 + iw * k,
+    cy = top + h / 2 - 3
+  const items = [0, 1, 2, 3].flatMap((k) => [
+    rect(ix(k) + 2, top + 10, iw - 4, h - 26, 4, 'thin dashed'),
+    bar(ix(k) + 14, cy, k === 1 ? 34 : 46, 4),
+  ])
+  return frame({
+    name: 'Section Nav',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'nav · named'],
+      ['List', 'ul · scrolls'],
+      ['Item', 'li · data-active'],
+      ['Link', 'a · aria-current'],
+      ['Indicator', 'li · --active-link-*'],
+    ],
+    body: [
+      rect(x0, top, w, h, 6, 'part'),
+      path(`M${x0 + 8} ${line}H${x0 + w - 8}`, 'thin'),
+      ...items,
+      circle(ix(1) + 62, cy, 7, 'part tintp'),
+      rect(ix(0) + 2, line - 3, iw - 4, 3, 1.5, 'part fw'),
+      text(x0, top - 28, '--active-link-left · --active-link-width', 'dim start'),
+      text(x0, top - 14, '[data-overflow-x-start] · [data-overflow-x-end]', 'dim start'),
+      dimH(ix(0) + 2, ix(1) - 2, top + h + 24, top + h + 4, '76'),
+    ],
+    bals: [
+      [1, x0 + w, top + 6, 76],
+      [2, x0 + w - 8, line, 196],
+      [3, ix(3) + iw - 2, top + 16, 116],
+      [4, ix(3) + 60, cy, 156],
+      [5, ix(0) + iw - 2, line - 1.5, 236],
+    ],
+  })
+}
+export function sectionNavCover() {
+  const x0 = 40,
+    iw = 50,
+    line = 62
+  return cover('Section Nav', [
+    path(`M${x0} ${line}H${x0 + iw * 4}`, 'thin'),
+    ...[0, 1, 2, 3].map((k) => bar(x0 + iw * k + 10, 46, 30, 3)),
+    rect(x0 + 2, line - 3, iw - 4, 3, 1.5, 'part fw'),
+  ])
+}
+
 // ════ Header ═════════════════════════════════════════════════════════════════════════════════
 // A scroll frame with the Root at its top edge holding three Rows: a thin one that scrolls away,
 // the one that stays and one that hides

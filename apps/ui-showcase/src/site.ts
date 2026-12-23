@@ -6617,6 +6617,44 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'section-nav',
+    label: 'Section Nav',
+    group: 'Layout',
+    blurb: 'The row of links for the sections of one thing, with a bar under the current one.',
+    more: 'A landmark of links: the bar follows the current link and a row that scrolls keeps it in view.',
+    parts: ['Root', 'List', 'Item', 'Link', 'Indicator'],
+    keys: [
+      ['Tab', 'Moves through every link; the row is never a single tab stop'],
+      ['← →', 'Moves between the links, mirrored right to left'],
+      ['Home End', 'Moves to the first or the last link'],
+    ],
+  },
+  {
+    id: 'section-nav-more',
+    label: 'Section Nav More',
+    group: 'Layout',
+    blurb: 'Sections that do not fit move into a popup behind More.',
+    more: 'Composed with Overflow List and Popover; the current section is pinned in the row.',
+    parts: ['Root', 'List', 'Item', 'Link', 'Indicator', 'OverflowList.Root', 'Popover.Root'],
+    keys: [
+      ['← →', 'Moves between the links and the More button'],
+      ['Enter Space', 'Opens the popup from More'],
+      ['Esc', 'Closes the popup and returns to More'],
+    ],
+  },
+  {
+    id: 'section-nav-scroll',
+    label: 'Section Nav Scroll',
+    group: 'Layout',
+    blurb: 'A narrow row of sections that scrolls sideways.',
+    more: 'The current link starts in view, and the sides with more links fade.',
+    parts: ['Root', 'List', 'Item', 'Link', 'Indicator'],
+    keys: [
+      ['Tab', 'Moves through every link, which scrolls into view'],
+      ['← →', 'Moves between the links'],
+    ],
+  },
+  {
     id: 'header',
     label: 'Header',
     group: 'Layout',
@@ -6697,6 +6735,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'section-nav',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6745,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */
