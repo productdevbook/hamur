@@ -8,6 +8,7 @@ import { Island } from '@hamur/adapter-react'
 import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import { registries, sources } from 'virtual:docs/examples'
 import type { IslandComponent } from 'hamur/adapter'
+import { tried } from './later'
 
 export { onPlay, setPlay, type Library, type PartProps } from '../../../ui-examples/app/play'
 
@@ -34,7 +35,7 @@ export function exampleOf(
   const key = `${page}/${library}/${file}`
   let component = loaded.get(key)
   if (!component) {
-    component = lazy(async (): Promise<{ default: ComponentType }> => {
+    const read = async (): Promise<{ default: ComponentType }> => {
       const load = (await registries[page]?.())?.examples[library]?.[file]
       if (!load) return { default: () => null }
       const example = await load()
@@ -43,7 +44,8 @@ export function exampleOf(
         default: () =>
           createElement(Island, { component: example as IslandComponent, on: 'visible' }),
       }
-    })
+    }
+    component = lazy(() => tried(read, () => loaded.delete(key)))
     loaded.set(key, component)
   }
   return component

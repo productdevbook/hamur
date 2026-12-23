@@ -5,9 +5,4 @@ export const keepTyped = (text: string) => {
   typed = text
 }
 
-/** The text, once: the next sheet starts empty. */
-export function takeTyped() {
-  const text = typed
-  typed = ''
-  return text
-}
+export const typedText = () => typed

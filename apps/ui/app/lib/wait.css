@@ -86,15 +86,19 @@
   background: none;
   box-shadow: none;
 }
-.down-sheet {
+.down-sheet > * {
   animation: down 0.12s 0.15s both;
 }
 .down-sheet .ds-pick-list {
   overflow: hidden;
 }
+[data-slot='chart'][data-state='loading'] {
+  background: repeating-linear-gradient(90deg, light-dark(#dbe0e9, #3d414e) 0 16px, #0000 16px 34px)
+    50% 70% / 88% 50% no-repeat;
+}
 .down-say {
   position: absolute;
-  top: 50%;
+  top: min(50%, 45svh);
   left: 50%;
   z-index: 1;
   display: grid;

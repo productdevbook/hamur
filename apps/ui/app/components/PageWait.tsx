@@ -8,25 +8,25 @@ import { useEffect, type CSSProperties } from 'react'
 import { aheadOfPress, pageWait, pageWaitLoading } from '../lib/page-wait-ahead'
 import type { WaitWords } from '../lib/wait-words'
 import '../lib/page-wait.css'
+import '../lib/wait.css'
 
 let watched = false
 
 export function PageWait({ words }: { words: WaitWords }) {
-  const { state } = useNavigation()
+  const now = useNavigation()
   const { navigate } = useRouter()
   useEffect(() => {
-    if (!watched) aheadOfPress(false)
+    if (!watched) aheadOfPress(true)
     watched = true
   }, [])
   useEffect(() => {
-    if (state !== 'loading') return
+    if (now.state !== 'loading') return pageWait()?.end()
     let on = true
     void pageWaitLoading()?.then((wait) => on && wait?.begin())
     return () => {
       on = false
-      pageWait()?.end()
     }
-  }, [state])
+  }, [now])
   onBeforeNavigate((navigation) => {
     const { from, to } = navigation
     if (navigator.onLine || !to || !pageWait() || to.path === from?.path) return

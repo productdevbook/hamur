@@ -5,14 +5,14 @@
  *   bun scripts/ui/docs/shapes.ts            writes apps/ui/app/lib/shapes/*.ts
  *   bun scripts/ui/docs/shapes.ts --check    fails when a part has no shape, or one whose height is
  *                                            more than a pixel away from the part's
- *     [--only peek,styled,hero,places,examples,compare]
+ *     [--only peek,styled,hero,examples,compare,home,start,…]
  *
  * Build the site first (`bun run build` in apps/ui). Leaves no server and no browser open.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { chromium, type Browser, type Locator, type Page } from '@playwright/test'
-import { serveSite } from '../check-site-load.ts'
+import { serveSite } from '../serve-site.ts'
 import { shapeOf } from './shape-of.ts'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
@@ -29,12 +29,16 @@ type Shapes = Record<string, string[]>
 interface Place {
   path: string
   part: string
+  /** Only its first ones: every page that is live from the start carries this shape. */
+  parts?: number
   /** What the reader does before it shows. */
   first?: (page: Page, phone: boolean) => Promise<void>
 }
 
 const press = (selector: string) => (page: Page) => page.locator(selector).first().click()
 
+/** What a `Wait` holds once it is there: not its anchor, nor its shape. */
+const PART = '> :not([hidden], .down)'
 const rest = async (page: Page, phone: boolean) => {
   const row = page.locator('a[data-component]').first()
   await (phone ? row.tap() : row.hover())
@@ -46,25 +50,41 @@ const demo = (id: string): Place => ({
   first: kitKey,
 })
 
-const PLACES: Record<string, Place> = {
-  themeCards: { path: '/ui/themes', part: '.ui-theme-stage > *' },
-  themeParts: { path: '/ui/themes', part: '.ui-theme-more' },
-  creator: { path: '/ui/create', part: '.uc-frame' },
-  styledStart: { path: '/ui', part: '.ui-screen > *', first: kitKey },
-  invite: { path: '/ui', part: '.ui-invite > *' },
-  looks: { path: '/', part: '.hm-set' },
-  kit: { path: '/', part: '.hm-kit', first: press('.hm-tray [data-look="kit"]') },
-  dressed: { path: '/', part: '.hm-stage .cp-mount', first: press('.hm-term .u-cap') },
-  move: { path: '/', part: '.ma-case > *' },
-  lane: { path: '/', part: '.hm-lane .cp-mount' },
-  creatorKeys: { path: '/ui/create', part: '.uc-keys' },
-  search: { path: '/', part: '.ds-pick-list', first: press('.ds-search') },
-  firstLook: { path: '/components', part: '[data-peek] .cp-mount', first: rest },
-  firstStyled: { path: '/ui/components', part: '[data-peek] .cp-mount', first: rest },
-  startSwitch: demo('switch'),
-  startSlider: demo('slider'),
-  startMenu: demo('dropdown-menu'),
-  startButtons: demo('button-variants'),
+/** By the file they are written to: a page takes only its own. */
+const PLACES: Record<string, Record<string, Place>> = {
+  themes: {
+    themeCards: { path: '/ui/themes', part: `.ui-theme-stage ${PART}` },
+    themeParts: { path: '/ui/themes', part: '.ui-theme-more' },
+  },
+  create: {
+    creator: { path: '/ui/create', part: '.uc-frame' },
+    creatorKeys: { path: '/ui/create', part: '.uc-keys' },
+  },
+  start: {
+    styledStart: { path: '/ui', part: `.ui-screen ${PART}`, first: kitKey },
+    invite: { path: '/ui', part: `.ui-invite ${PART}` },
+    startSwitch: demo('switch'),
+    startSlider: demo('slider'),
+    startMenu: demo('dropdown-menu'),
+    startButtons: demo('button-variants'),
+  },
+  home: {
+    looks: { path: '/', part: '.hm-set' },
+    kit: { path: '/', part: '.hm-kit', first: press('.hm-tray [data-look="kit"]') },
+    dressed: { path: '/', part: '.hm-stage .cp-mount', first: press('.hm-term .u-cap') },
+    move: { path: '/', part: `.ma-case ${PART}` },
+    lane: { path: '/', part: '.hm-lane .cp-mount' },
+  },
+  ci: {
+    ci: { path: '/changelog', part: '.ci-case', parts: 4 },
+  },
+  search: {
+    search: { path: '/', part: '.ds-pick-list', first: press('.ds-search') },
+  },
+  first: {
+    firstLook: { path: '/components', part: '[data-peek] .cp-mount', first: rest },
+    firstStyled: { path: '/ui/components', part: '[data-peek] .cp-mount', first: rest },
+  },
 }
 
 /** The part once it holds still: its fonts, its sheet and its pictures are there. */
@@ -73,8 +93,9 @@ async function settled(page: Page, part: Locator): Promise<string> {
   await page.evaluate('document.fonts.ready')
   let last = ''
   for (let i = 0; i < 40; i++) {
-    const now = await part.evaluate(shapeOf)
-    if (now === last && !now.startsWith('0,') && !/^\d+,0/.test(now)) return now
+    // A shape in it leaves for good, so the part is measured only after that.
+    const now = (await part.locator('.down').count()) ? '' : await part.evaluate(shapeOf)
+    if (now && now === last && !/^(0,|\d+,0)/.test(now)) return now
     last = now
     await page.waitForTimeout(120)
   }
@@ -140,9 +161,13 @@ async function hero(browser: Browser, url: string): Promise<Shapes> {
   return shapes
 }
 
-async function places(browser: Browser, url: string): Promise<Shapes> {
+async function places(
+  browser: Browser,
+  url: string,
+  set: Record<string, Place>,
+): Promise<Shapes> {
   const shapes: Shapes = {}
-  for (const [name, { path, part, first }] of Object.entries(PLACES))
+  for (const [name, { path, part, parts, first }] of Object.entries(set))
     for (const phone of [false, true]) {
       const { page, close } = await open(browser, url + path, phone)
       if (first) await first(page, phone)
@@ -152,7 +177,12 @@ async function places(browser: Browser, url: string): Promise<Shapes> {
         await page.waitForTimeout(250)
       }
       await target.scrollIntoViewIfNeeded()
-      ;(shapes[name] ??= []).push(await settled(page, target))
+      ;(shapes[name] ??= []).push(
+        (await settled(page, target))
+          .split(';')
+          .slice(0, parts && parts + 1)
+          .join(';'),
+      )
       await close()
     }
   return shapes
@@ -205,7 +235,12 @@ const MEASURES: Record<string, (browser: Browser, url: string) => Promise<Shapes
   peek: (browser, url) => looks(browser, `${url}/components`, '.cp-mount'),
   styled: (browser, url) => looks(browser, `${url}/ui/components`, '.cp-mount'),
   hero,
-  places,
+  ...Object.fromEntries(
+    Object.entries(PLACES).map(([name, set]) => [
+      name,
+      (browser: Browser, url: string) => places(browser, url, set),
+    ]),
+  ),
   examples: (browser, url) =>
     pages(browser, url, 'ui/components', '[data-ui-example] .cp-mount', exampleOf),
   compare: (browser, url) =>
@@ -215,22 +250,31 @@ const MEASURES: Record<string, (browser: Browser, url: string) => Promise<Shapes
 const fileOf = (name: string) => join(OUT, `${name}.ts`)
 
 const HEAD = '/* Measured by scripts/ui/docs/shapes.ts. */\n'
-const line = (shapes: string[]) => `['${[...new Set(shapes)].join("', '")}']`
+/** As the formatter writes a list after `start`. */
+const line = (start: string, shapes: string[], end: string) => {
+  const items = [...new Set(shapes)].map((shape) => `'${shape}'`)
+  const short = `${start}[${items.join(', ')}]${end}`
+  const pad = /^ */.exec(start)![0]
+  return short.length <= 100
+    ? short
+    : `${start}[\n${items.map((item) => `${pad}  ${item},\n`).join('')}${pad}]${end}`
+}
+const keyOf = (id: string) => (/^[a-z]\w*$/i.test(id) ? id : `'${id}'`)
 
 const written = (name: string, shapes: Shapes) =>
-  name === 'places'
+  name in PLACES
     ? HEAD +
       Object.entries(shapes)
-        .map(([id, all]) => `export const ${id} = ${line(all)}\n`)
+        .map(([id, all]) => `${line(`export const ${id} = `, all, '')}\n`)
         .join('')
     : `${HEAD}export const shapes: Record<string, string[]> = {\n${Object.entries(shapes)
-        .map(([id, all]) => `  '${id}': ${line(all)},\n`)
+        .map(([id, all]) => `${line(`  ${keyOf(id)}: `, all, ',')}\n`)
         .join('')}}\n`
 
 async function read(name: string): Promise<Shapes> {
   if (!existsSync(fileOf(name))) return {}
   const module = (await import(fileOf(name))) as Record<string, unknown>
-  return (name === 'places' ? { ...module } : module.shapes) as Shapes
+  return (name in PLACES ? { ...module } : module.shapes) as Shapes
 }
 
 const heightOf = (shape: string) => Number(shape.split(';')[0].split(',')[1])

@@ -47,7 +47,6 @@ import {
 import { shownSource } from '../../lib/source'
 import '../../lib/component-page.css'
 
-import type { PageData } from '../../lib/model'
 import type { DocsPageData, Redirect } from '../../../server/docs'
 
 /** Where each framework's package lives in the repository. */
@@ -187,7 +186,7 @@ function Docs({ page }: { page: DocsPageData }) {
                   <div key={t.key}>
                     <h3 id={`ex-${t.key}`}>{t.title}</h3>
                     <p dangerouslySetInnerHTML={{ __html: named(inline(t.how)) }} />
-                    <ExampleBlock ctx={ctx} tab={t} />
+                    <ExampleBlock shape={page.shape} ctx={ctx} tab={t} />
                   </div>
                 ))
               ) : (
@@ -216,7 +215,7 @@ function Head({
 }: {
   ctx: Ctx
   fw: DocsFramework
-  page: PageData
+  page: DocsPageData
   raw: string
   /** The styled item's page, where the /ui section has one. */
   styled: string | null
@@ -274,7 +273,14 @@ function Head({
           </PageActions>
         }
       >
-        <Preview ctx={ctx} fw={fw} raw={raw} keys={page.keys} ids={page.keysOf} />
+        <Preview
+          shape={page.shape}
+          ctx={ctx}
+          fw={fw}
+          raw={raw}
+          keys={page.keys}
+          ids={page.keysOf}
+        />
       </Wall>
     </div>
   )

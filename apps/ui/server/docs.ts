@@ -10,6 +10,7 @@ import { stylesheetOf } from '../app/lib/examples'
 import { extraEntries } from '../app/lib/extra-entries'
 import { loadPage, redirectOf, type PageData } from '../app/lib/model'
 import { pageOf, pages } from '../app/lib/pages'
+import { shapes } from '../app/lib/shapes/peek'
 import { uiItems } from '../app/lib/ui-data'
 import { styledOf } from '../app/lib/ui-plan'
 import { hasWebExample, webFramework } from '../app/lib/web'
@@ -32,6 +33,8 @@ export type DocsPageData = PageData & {
   /** The stylesheet of the page's examples, or null. */
   styles: string | null
   highlighted: Record<string, Record<string, string>>
+  /** What stands on the stage until the example is there. */
+  shape: string[]
 }
 
 /**
@@ -78,7 +81,13 @@ export const getDocsPage = defineHandler({
       id,
       uiItems().map((item) => item.name),
     )
-    return { ...page, ui, styles, highlighted: html ? { [framework]: html } : {} }
+    return {
+      ...page,
+      ui,
+      styles,
+      shape: shapes[id] ?? [],
+      highlighted: html ? { [framework]: html } : {},
+    }
   },
 })
 

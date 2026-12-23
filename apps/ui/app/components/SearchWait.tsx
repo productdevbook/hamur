@@ -1,11 +1,46 @@
 /** The search while its sheet is on its way: the field is there at once and keeps what is typed. */
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { search } from '../lib/shapes/search'
 import { keepTyped } from '../lib/typed'
 import { Cap } from './Cap'
 import { Icon } from './icons'
+import { Wait } from './Wait'
 
 export function SearchWait({
+  label,
+  open,
+  onOpenChange,
+  children,
+}: {
+  label: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The sheet. */
+  children: ReactNode
+}) {
+  const close = () => {
+    keepTyped('')
+    onOpenChange(false)
+  }
+  return (
+    <Wait
+      shape={search}
+      fluid
+      around={(late) =>
+        open && (
+          <Field label={label} onClose={close}>
+            {late}
+          </Field>
+        )
+      }
+    >
+      {children}
+    </Wait>
+  )
+}
+
+function Field({
   label,
   onClose,
   children,

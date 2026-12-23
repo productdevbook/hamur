@@ -1,14 +1,17 @@
 /** The drawing of a key whose cap the reader changes, and the same parts wearing each look. */
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNear } from '../components/near'
 import { SwitchDrawing } from '../components/SwitchDrawing'
+import { Wait } from '../components/Wait'
 import { CAPS, type CapId } from '../lib/caps'
+import { later } from '../lib/later'
 import { UI_ON } from '../lib/nav'
+import { kit, looks } from '../lib/shapes/home'
 import { useShortcuts } from '../lib/shortcuts'
 import type { Copy } from './copy'
 
-const LookSet = lazy(() => import('./LookSet'))
-const KitLook = lazy(() => import('./KitLook'))
+const LookSet = later(() => import('./LookSet'))
+const KitLook = later(() => import('./KitLook'))
 
 const SHOWN = CAPS.filter(({ id }) => UI_ON || id !== 'kit')
 /** How long the old cap takes to come off: the drawing's own transition. */
@@ -73,9 +76,9 @@ export function Caps({ t }: { t: Pick<Copy, 'caps'> }) {
           ))}
         </div>
         <div className="hm-looks" data-look={cap}>
-          {near && (
-            <Suspense>{cap === 'kit' ? <KitLook /> : <LookSet t={t} look={cap} />}</Suspense>
-          )}
+          <Wait key={String(cap === 'kit')} shape={cap === 'kit' ? kit : looks} pending={!near}>
+            {cap === 'kit' ? <KitLook /> : <LookSet t={t} look={cap} />}
+          </Wait>
         </div>
       </div>
     </div>

@@ -4,7 +4,8 @@
  */
 import { Combobox } from '@hamur/ui-react/combobox'
 import { Dialog } from '@hamur/ui-react/dialog'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { keepTyped, typedText } from '../lib/typed'
 import { Icon } from './icons'
 import { Cap } from './Cap'
 
@@ -55,7 +56,8 @@ export function PickSheet<Item extends PickItem>({
   onOpenChange: (open: boolean) => void
   onPick: (item: Item) => void
 }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(typedText)
+  useEffect(() => keepTyped(''), [])
   const setOpen = (next: boolean) => {
     onOpenChange(next)
     if (!next) setQuery('')

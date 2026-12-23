@@ -17,9 +17,12 @@ const press = (event: Event) => {
   pressed = pressable(event.target)
 }
 
+const waiting = () => /busy|slow/.test(sign()?.dataset.on ?? '')
+
+/** A page is on its way; the wait goes on when it had begun. */
 export function begin() {
   const element = sign()
-  if (!element) return
+  if (!element || waiting()) return
   end()
   element.dataset.on = 'busy'
   document.getElementById('main')?.setAttribute('aria-busy', 'true')
@@ -65,10 +68,9 @@ export function offline(again: () => void) {
   window.addEventListener('online', end, { once: true })
 }
 
-/** A link that loads another page of the site as a document. */
+/** The link of a click that goes to another page of the site. */
 function leaving(event: MouseEvent) {
-  if (event.defaultPrevented || event.button !== 0) return
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   const link = pressable(event.target)
   if (
     !(link instanceof HTMLAnchorElement) ||
@@ -82,25 +84,33 @@ function leaving(event: MouseEvent) {
   return link
 }
 
-function leave(event: MouseEvent) {
-  const link = leaving(event)
-  if (!link) return
-  if (navigator.onLine) return begin()
-  event.preventDefault()
-  offline(() => location.assign(link.href))
-}
-
 /**
- * Remembers what the reader presses, `clicked` when they did before this loaded. With `documents` each
- * page is a document of its own, and the click starts the wait.
+ * Starts the wait at each click that leaves the page. The body hears a click once the page is done with
+ * it: a handler that keeps the reader here stops it. `router`: the app's router takes the page's links,
+ * and prevents what the browser would do. `clicked` is a click made before this loaded.
  */
-export function watch(documents: boolean, clicked?: MouseEvent) {
-  if (clicked) press(clicked)
-  document.addEventListener('click', press, true)
-  if (!documents) return
-  if (clicked) leave(clicked)
-  window.addEventListener('click', leave)
+export function watch(router: boolean, clicked?: MouseEvent) {
+  let refused: MouseEvent | undefined
+  const onPress = (event: MouseEvent) => {
+    press(event)
+    if (navigator.onLine || event.defaultPrevented || !leaving(event)) return
+    refused = event
+    event.preventDefault()
+  }
+  const onLeave = (event: MouseEvent) => {
+    const link = leaving(event)
+    if (!link) return
+    if (event === refused) return offline(() => link.click())
+    if (event.defaultPrevented && !router) return
+    end()
+    begin()
+  }
+  window.addEventListener('click', onPress, true)
+  document.body.addEventListener('click', onLeave)
   window.addEventListener('pageshow', end)
   const { navigation } = window as { navigation?: EventTarget }
   navigation?.addEventListener('navigateerror', end)
+  if (!clicked) return
+  press(clicked)
+  if (!router && leaving(clicked)) begin()
 }

@@ -1,7 +1,7 @@
 /** The shapes of the live looks beside the two lists of components: 157 and 134 of them, so they load at the reader's first sign. */
 import { useEffect, useReducer } from 'react'
 import { atFirstSign } from './first-sign'
-import { firstLook, firstStyled } from './shapes/places'
+import { firstLook, firstStyled } from './shapes/first'
 
 const SETS = {
   peek: { load: () => import('./shapes/peek'), first: firstLook },

@@ -37,6 +37,21 @@ export const WALLS: Record<Area, Wall> = {
   site: 'grey',
 }
 
+const AREAS: [start: RegExp, area: Area][] = [
+  [/^\/(?:components|compare|docs\/.)/, 'components'],
+  [/^\/(?:docs|handbook|integrations|mcp)/, 'docs'],
+  [/^\/ui(?:\/|$)/, 'styled'],
+  [/^\/changelog/, 'changelog'],
+  [/^\/benchmarks/, 'benchmarks'],
+  [/^\/blog/, 'blog'],
+]
+
+/** The area of a page that is not here yet, from its path. */
+export const areaOf = (path: string): Area =>
+  AREAS.find(([start]) =>
+    start.test(path.replace(/^\/[a-z]{2}(?=\/(?:blog|changelog|benchmarks))/, '')),
+  )?.[1] ?? 'site'
+
 export interface NavEntry {
   label: string
   /** An entry with no `href` has no page yet: it shows, but is no link. */

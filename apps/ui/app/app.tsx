@@ -1,10 +1,12 @@
 import { Outlet, useHead, useMatches, useRoute } from '@hamur/adapter-react'
 import type { HeadInput, JsonLdThing } from 'hamur/app'
 import { GITHUB_URL } from '../../ui-showcase/src/layout'
+import { PageWait } from './components/PageWait'
 import { PageToasts } from './components/Toasts'
 import type { Share } from './lib/blog'
 import { NAME } from './lib/live'
 import { pageOf } from './lib/pages'
+import { ENGLISH, type WaitWords } from './lib/wait-words'
 import '../../ui-examples/app/styles/base.css'
 import './tokens.css'
 import './shell.css'
@@ -179,17 +181,22 @@ function shareHead(pathname: string, own: Share | undefined): HeadInput {
 
 export default function App() {
   const route = useRoute()
-  const own = useMatches()
+  const matches = useMatches()
+  const own = matches
     .map(
       (m) =>
         (m.data as { page?: { share?: Share } } | undefined)?.page?.share ??
         (m.meta as { share?: Share } | undefined)?.share,
     )
     .findLast(Boolean)
+  const words = matches
+    .map((m) => (m.data as { page?: { t?: { wait?: WaitWords } } } | undefined)?.page?.t?.wait)
+    .findLast(Boolean)
   useHead(shareHead(pathOf(route.path), own))
   return (
     <PageToasts>
       <Outlet />
+      <PageWait words={words ?? ENGLISH} />
     </PageToasts>
   )
 }

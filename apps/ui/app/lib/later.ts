@@ -1,5 +1,5 @@
 /** Code that loads later and can be asked for again: React's `lazy` keeps a failure for good. */
-import { createElement, lazy, type ComponentType } from 'react'
+import { createElement, lazy, type ComponentProps, type ComponentType } from 'react'
 
 const failed = new Set<() => void>()
 
@@ -18,12 +18,12 @@ export function forgetFailed() {
 }
 
 /** `lazy(load)` that loads again after `forgetFailed()`. */
-export function later<P extends object>(
-  load: () => Promise<{ default: ComponentType<P> }>,
-): ComponentType<P> {
-  const make = () => lazy(() => tried(load, () => (Part = make()))) as unknown as ComponentType<P>
+// oxlint-disable-next-line no-explicit-any -- as React's own `lazy`
+export function later<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  const make = () =>
+    lazy(() => tried(load, () => (Part = make()))) as ComponentType<ComponentProps<T>>
   let Part = make()
-  return function Later(props: P) {
+  return function Later(props: ComponentProps<T>) {
     return createElement(Part, props)
   }
 }
