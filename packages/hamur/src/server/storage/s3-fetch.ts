@@ -1,3 +1,4 @@
+import { reconnect } from "./fetch.ts"
 import { signS3Request, type S3Credentials, type S3Request } from "./sigv4.ts"
 
 const SILENCE_MS = 30_000
@@ -28,8 +29,8 @@ function upload(request: Request, length: number, sent: () => void): ReadableStr
 /** Use socket progress on Bun for buffered PUTs. Otherwise start the clock when fetch drains the upload.
  * On download, time only reads waiting for data: a slow downstream reader sets its own pace. */
 export async function fetchS3(credentials: S3Credentials, input: S3Request, silence = SILENCE_MS): Promise<Response> {
-  const request = await signS3Request(credentials, input)
-  const { method } = request
+  const signed = await signS3Request(credentials, input)
+  const { method } = signed
   const uncertain =
     method === "PUT" || method === "POST"
       ? " The server did not confirm the write. The object may have been stored."
@@ -64,25 +65,32 @@ export async function fetchS3(credentials: S3Credentials, input: S3Request, sile
         ? bytes.size
         : ArrayBuffer.isView(bytes) || bytes instanceof ArrayBuffer
           ? bytes.byteLength
-          : Number(request.headers.get("content-length"))
-  let answered = false
+          : Number(signed.headers.get("content-length"))
+  async function send(retry: boolean) {
+    // The first upload reader has consumed the request. Reuse the signature, with a fresh body.
+    const request = retry ? new Request(signed.url, { method, headers: signed.headers, body: bytes }) : signed
+    let answered = false
+    try {
+      const init: RequestInit & { duplex?: "half"; timeout?: number } = { signal: abort.signal }
+      if (bufferedPut) init.timeout = silence
+      else if (request.body && length > 0) {
+        request.headers.set("content-length", String(length))
+        init.body = upload(request, length, () => {
+          if (!answered) wait()
+        })
+        init.duplex = "half"
+      } else wait()
+      return await fetch(request, init)
+    } finally {
+      answered = true
+      clearTimeout(timer)
+    }
+  }
   let response: Response
   try {
-    const init: RequestInit & { duplex?: "half"; timeout?: number } = { signal: abort.signal }
-    if (bufferedPut) init.timeout = silence
-    else if (request.body && length > 0) {
-      request.headers.set("content-length", String(length))
-      init.body = upload(request, length, () => {
-        if (!answered) wait()
-      })
-      init.duplex = "half"
-    } else wait()
-    response = await fetch(request, init)
+    response = await reconnect({ method, body: input.body, signal: abort.signal }, send)
   } catch (error) {
     throw failure(error)
-  } finally {
-    answered = true
-    clearTimeout(timer)
   }
   if (!response.body) return response
   const reader = response.body.getReader()
