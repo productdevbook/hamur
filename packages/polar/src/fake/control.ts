@@ -1,6 +1,6 @@
 import { isObject } from "../server/state.ts"
 import { isBillable, type Actions } from "./actions.ts"
-import { isEmail } from "./api.ts"
+import { emailProblem } from "./api.ts"
 import { usedUnits } from "./bodies.ts"
 import type { Catalog } from "./catalog.ts"
 import type { Change, FakeCustomer, FakeStore, FakeSubscription } from "./data.ts"
@@ -31,10 +31,12 @@ class Wrong extends Error {
   }
 }
 
+const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0
+
 const list = (names: readonly string[]) => names.map((name) => JSON.stringify(name)).join(", ") || "nothing"
 
-/** An address for a customer the test names by an ID alone. */
-const emailOf = (id: string): string => (isEmail(id) ? id : `${id.replace(/[^\w.-]+/g, "-")}@example.com`)
+/** An address for a customer the test names by an ID alone: nobody can ever register a domain below `.test`. */
+const emailOf = (id: string): string => (emailProblem(id) ? `${id.replace(/[^\w.-]+/g, "-")}@buyer.test` : id)
 
 /** The methods of `fakePolar`: what a buyer, a bank or time does to a customer. */
 export function createControl({ store, catalog, actions, delivery }: ControlOptions) {
@@ -50,7 +52,7 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
   }
 
   const customerOf = ({ data }: Change, id: string): FakeCustomer | undefined =>
-    data.customers.find(({ externalId }) => externalId === id)
+    data.customers.find(({ externalId, deletedAt }) => externalId === id && deletedAt === null)
 
   function subscriptionsOf(change: Change, method: string, value: unknown): FakeSubscription[] {
     const customer = customerOf(change, text(`${method}: customer`, value))
@@ -66,13 +68,18 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
   }
 
   const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
-    pay: ([customer, product]) =>
+    pay: ([customer, product, options]) =>
       act((change) => {
+        const { tax = 0 }: Record<string, unknown> = isObject(options) ? options : {}
         const id = text("pay: customer", customer)
         const name = oneOf("pay: product", "polar.products", catalog.names, product)
-        const buyer =
-          customerOf(change, id) ?? actions.addCustomer(change, { externalId: id, email: emailOf(id), name: null })
-        actions.buy(change, buyer, catalog.sold(name)!)
+        if (!isCount(tax)) throw new Wrong("pay: tax", "a whole number of cents", tax)
+        let buyer = customerOf(change, id)
+        if (!buyer) {
+          buyer = actions.addCustomer(change, { externalId: id, email: emailOf(id), name: null })
+          actions.sendState(change, buyer)
+        }
+        actions.buy(change, buyer, catalog.sold(name)!, { tax })
       }),
 
     renew: ([customer]) =>
@@ -157,6 +164,14 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
         data.failure = status === null ? null : Number(status)
       }),
 
+    lag: ([options]) =>
+      store.change(({ data }) => {
+        const { payment = 0, state = 0 }: Record<string, unknown> = isObject(options) ? options : {}
+        if (!isCount(payment)) throw new Wrong("lag: payment", "a whole number of answers", payment)
+        if (!isCount(state)) throw new Wrong("lag: state", "a whole number of answers", state)
+        data.lag = { payment, state }
+      }),
+
     /** The customers are deleted as Polar deletes one, so that the app's copy is empty too, and nothing of them is kept. */
     async reset() {
       await store.change((change) => {
@@ -164,6 +179,8 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
         data.webhooks = []
         data.held = false
         data.failure = null
+        data.lag = { payment: 0, state: 0 }
+        data.stale = []
         for (const customer of data.customers) if (customer.deletedAt === null) actions.remove(change, customer, false)
         for (const rows of [data.customers, data.checkouts, data.sessions, data.subscriptions, data.orders, data.usage])
           rows.length = 0

@@ -83,6 +83,7 @@ describe("webhooks", () => {
       "customer.state_changed",
       "customer.deleted",
       "customer.state_changed",
+      "customer.state_changed",
     ])
     const keys = signingKeys(app.fake.secret())
     for (const { headers, body, status } of app.webhooks) {
@@ -131,19 +132,79 @@ describe("webhooks", () => {
   test("that the app answered with an error wait, over a restart too, and are sent again", async () => {
     app.state.down = true
     await app.act("pay", "u1", "handbook")
-    expect(app.webhooks.map(({ status }) => status)).toEqual([500, 500])
-    expect(JSON.parse(await readFile(app.file, "utf8")).webhooks).toHaveLength(2)
+    expect(app.webhooks.map(({ status }) => status)).toEqual([500, 500, 500])
+    expect(JSON.parse(await readFile(app.file, "utf8")).webhooks).toHaveLength(3)
     app.state.down = false
     app.state.now += 10 * 60_000
     await app.act("deliver")
     expect(await app.benefits()).toEqual(["handbook"])
-    expect(app.webhooks[2]!.headers["webhook-id"]).toBe(app.webhooks[0]!.headers["webhook-id"]!)
+    expect(app.webhooks[3]!.headers["webhook-id"]).toBe(app.webhooks[0]!.headers["webhook-id"]!)
     await app.act("deliver")
-    expect(app.webhooks).toHaveLength(4)
+    expect(app.webhooks).toHaveLength(6)
+  })
+
+  test("of a purchase come in Polar's order, after an empty state for a new customer", async () => {
+    const sent = () =>
+      app.webhooks.splice(0).map(({ body }) => {
+        const { type, data } = JSON.parse(body)
+        if (type !== "customer.state_changed") return type
+        return [data.active_subscriptions.length, data.granted_benefits.length]
+      })
+    for (const [product, subscriptions] of [
+      ["pro-monthly", 1],
+      ["handbook", 0],
+    ] as const) {
+      const { id } = await checkout({ external_products: [product], external_customer_id: product })
+      await app.page("checkout", id, { action: "pay", email: `${product}@shop.test` })
+      expect(sent()).toEqual([[0, 0], "order.paid", [subscriptions, 1]])
+    }
+    await app.act("pay", "handbook", "handbook")
+    expect(sent()).toEqual(["order.paid", [0, 2]])
+  })
+
+  test("of a deleted customer keep the external ID, which can be used again", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    const { id } = await stateOf()
+    app.webhooks.length = 0
+    await ask("DELETE", "/v1/customers/external/u1?anonymize=true", undefined, 204)
+    const sent = app.webhooks.map(({ body }) => JSON.parse(body))
+    expect(
+      sent.map(({ type, data }) => [
+        type,
+        data.external_id,
+        data.metadata.__external_id,
+        data.active_subscriptions?.length,
+      ]),
+    ).toEqual([
+      ["customer.deleted", "u1", "u1", undefined],
+      ["customer.state_changed", "u1", "u1", 1],
+      ["customer.state_changed", "u1", "u1", 0],
+    ])
+    for (const { data } of sent) expect([data.id, data.deleted_at]).toEqual([id, expect.any(String)])
+    expect(await app.benefits()).toEqual([])
+    await ask("GET", "/v1/customers/external/u1/state", undefined, 404, "ResourceNotFound")
+
+    await app.act("pay", "u1", "handbook")
+    expect((await stateOf()).id).not.toBe(id)
+    expect(await app.benefits()).toEqual(["handbook"])
   })
 })
 
 describe("time and money", () => {
+  test("a tax is on top of the price, and what is refunded is told without it", async () => {
+    await app.act("pay", "u1", "handbook", { tax: 190 })
+    const amounts = async () => {
+      const [order] = await list("/v1/orders/", "Order")
+      const { status, total_amount, refunded_amount, refunded_tax_amount, refundable_amount } = order!
+      return [status, total_amount, refunded_amount, refunded_tax_amount, refundable_amount]
+    }
+    expect(await amounts()).toEqual(["paid", 1190, 0, 0, 1000])
+    await app.act("refund", "u1", "handbook", { amount: 400 })
+    expect(await amounts()).toEqual(["partially_refunded", 1190, 400, 76, 600])
+    await app.act("refund", "u1", "handbook")
+    expect(await amounts()).toEqual(["refunded", 1190, 1000, 190, 0])
+  })
+
   test("a renewal moves the period and is paid", async () => {
     await app.act("pay", "u1", "pro-monthly")
     const [before] = (await stateOf()).active_subscriptions
@@ -272,9 +333,9 @@ describe("the API", () => {
 
   test("customers are found by email, given an external ID once, and deleted", async () => {
     const made = await checkout()
-    await app.page("checkout", made.id, { action: "pay", email: "Ada@Example.com" })
-    const [guest] = await list("/v1/customers/?email=ada@example.com", "CustomerIndividual")
-    expect(guest).toMatchObject({ external_id: null, email: "Ada@Example.com" })
+    await app.page("checkout", made.id, { action: "pay", email: "Ada@Shop.test" })
+    const [guest] = await list("/v1/customers/?email=ada@shop.test", "CustomerIndividual")
+    expect(guest).toMatchObject({ external_id: null, email: "Ada@Shop.test" })
     expect(await list("/v1/customers/?email=ada", "CustomerIndividual")).toEqual([])
     expect(await list("/v1/customers/?active=false", "CustomerIndividual")).toEqual([])
 
@@ -286,8 +347,13 @@ describe("the API", () => {
       "PolarRequestValidationError",
       "Customer external ID cannot be updated.",
     ])
-    const empty = await ask("PATCH", path, { external_id: null }, 422)
-    expect([empty.error, empty.detail[0].type]).toEqual(["RequestValidationError", "string_type"])
+    for (const external_id of [null, ""])
+      expect(await ask("PATCH", path, { external_id }, 422)).toEqual({
+        error: "RequestValidationError",
+        detail: [
+          { type: "string_type", loc: ["body", "external_id"], msg: "Input should be a valid string", input: null },
+        ],
+      } as never)
     await ask("PATCH", `/v1/customers/${crypto.randomUUID()}`, { external_id: "u3" }, 404, "ResourceNotFound")
 
     expect(await ask("DELETE", "/v1/customers/external/u1?anonymize=true", undefined, 204)).toBeUndefined()
@@ -296,7 +362,119 @@ describe("the API", () => {
     await ask("DELETE", "/v1/customers/external/u1", undefined, 404, "ResourceNotFound")
     expect(await list("/v1/customers/", "CustomerIndividual")).toEqual([])
     const [order] = await list("/v1/orders/", "Order")
-    expect(order!.customer.external_id).toBeNull()
+    expect(order!.customer.external_id).toBe("u1")
+  })
+
+  test("a checkout for an ID without a customer is sold to the customer with the email, and the ID is lost", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    const { id, email } = await stateOf()
+    const wanted = { external_products: ["handbook"], external_customer_id: "u8", customer_email: email }
+    const made = await checkout(wanted)
+    expect(made.customer_id).toBeNull()
+    await app.page("checkout", made.id, { action: "pay", email })
+    expect(await ask("GET", `/v1/checkouts/${made.id}`, undefined, 200, "Checkout")).toMatchObject({
+      status: "succeeded",
+      customer_id: id,
+      external_customer_id: "u8",
+    })
+    await ask("GET", "/v1/customers/external/u8/state", undefined, 404, "ResourceNotFound")
+    expect(await app.benefits()).toEqual(["handbook", "pro"])
+    expect(await app.benefits("u8")).toBeUndefined()
+
+    const body = { email: "u8@shop.test", external_id: "u8", name: "Eight" }
+    const known = await ask("POST", "/v1/customers/", body, 201, "CustomerIndividual")
+    expect(known).toMatchObject(body)
+    const bound = await checkout(wanted)
+    expect(bound.customer_id).toBe(known.id)
+    await app.page("checkout", bound.id, { action: "pay", email })
+    expect(await app.benefits("u8")).toEqual(["handbook"])
+  })
+
+  test("a customer with an email or an ID that is taken is refused", async () => {
+    await app.act("pay", "u1", "handbook")
+    const { email } = await stateOf()
+    const refusal = (field: string, msg: string, input: string) => ({
+      error: "PolarRequestValidationError",
+      detail: [{ type: "value_error", loc: ["body", field], msg, input }],
+    })
+    const create = (body: unknown): Promise<unknown> => ask("POST", "/v1/customers/", body, 422)
+    expect(await create({ email, external_id: "u7" })).toEqual(
+      refusal("email", "A customer with this email address already exists.", email),
+    )
+    expect(await create({ email: "u7@shop.test", external_id: "u1" })).toEqual(
+      refusal("external_id", "A customer with this external ID already exists.", "u1"),
+    )
+  })
+
+  test("an email address whose domain takes no mail is refused", async () => {
+    const refusal = async (path: string, body: unknown) => {
+      const { error, detail } = await ask("POST", path, body, 422)
+      expect(error).toBe("RequestValidationError")
+      return detail
+    }
+    const email = "ada@example.com"
+    const reason = "The domain name example.com does not accept email."
+    const shared = { type: "value_error", input: email, ctx: { email, reason } }
+    const msg = `${email} is not a valid email address: ${reason}`
+    expect(await refusal("/v1/checkouts/", { external_products: ["handbook"], customer_email: email })).toEqual([
+      { ...shared, loc: ["body", "external", "customer_email"], msg },
+    ])
+    expect(await refusal("/v1/customers/", { email })).toEqual([
+      { ...shared, loc: ["body", "individual", "email"], msg },
+    ])
+    const local = "The part after the @-sign is not valid. It should have a period."
+    expect(await refusal("/v1/customers/", { email: "x@localhost" })).toEqual([
+      {
+        type: "value_error",
+        loc: ["body", "individual", "email"],
+        msg: `value is not a valid email address: ${local}`,
+        input: "x@localhost",
+        ctx: { reason: local },
+      },
+    ])
+    await refusal("/v1/customers/", { email: "x@mail.example.com" })
+    await app.act("pay", email, "handbook")
+    expect((await stateOf(email)).email).toBe("ada-example.com@buyer.test")
+  })
+
+  test("a product the config has lost is archived, listed as live and not sold", async () => {
+    await app.act("pay", "u1", "handbook")
+    await app.act("pay", "u1", "pro-monthly")
+    const { id } = (await stateOf()).active_subscriptions[0]
+    await writeFile(app.file, (await readFile(app.file, "utf8")).replaceAll('"handbook"', '"old-book"'))
+    const listed = await list(
+      "/v1/products/?external_id=old-book&external_id=pro-monthly&catalog_status=live",
+      "Product",
+    )
+    expect(listed.map(({ external_id, is_archived }) => [external_id, is_archived])).toEqual([
+      ["pro-monthly", false],
+      ["old-book", true],
+    ])
+    const refusal = (loc: unknown[]) => ({
+      error: "PolarRequestValidationError",
+      detail: [{ type: "value_error", loc: ["body", ...loc], msg: "Product is archived.", input: "old-book" }],
+    })
+    const refused = (method: string, path: string, body: unknown): Promise<unknown> => ask(method, path, body, 422)
+    expect(await refused("POST", "/v1/checkouts/", { external_products: ["old-book"] })).toEqual(
+      refusal(["external_products", 0]),
+    )
+    expect(await refused("PATCH", `/v1/subscriptions/${id}`, { external_product_id: "old-book" })).toEqual(
+      refusal(["external_product_id"]),
+    )
+  })
+
+  test("lag gives the old state for a few reads after a change, and none without it", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    const [{ id }] = (await stateOf()).active_subscriptions
+    const change = (product: string) =>
+      ask("PATCH", `/v1/subscriptions/${id}`, { external_product_id: product }, 200, "Subscription")
+    const product = async () => (await stateOf()).active_subscriptions[0].external_product_id
+    await change("team-monthly")
+    expect(await product()).toBe("team-monthly")
+    await app.act("lag", { state: 2 })
+    await change("pro-monthly")
+    expect([await product(), await product(), await product()]).toEqual(["team-monthly", "team-monthly", "pro-monthly"])
+    expect(await app.benefits()).toEqual(["pro"])
   })
 
   test("a subscription changes its product, is cancelled and is resumed", async () => {
@@ -434,16 +612,36 @@ describe("the pages", () => {
     expect(await text(await app.page("checkout", id, { action: "pay", email: "nobody" }), 422)).toContain(
       "Enter an email address.",
     )
+    expect(await text(await app.page("checkout", id, { action: "pay", email: "ada@example.com" }), 422)).toContain(
+      "The domain name example.com does not accept email.",
+    )
     expect(app.webhooks).toEqual([])
 
     const elsewhere = { success_url: "https://evil.example/", return_url: "https://evil.example/" }
-    const paid = await app.page("checkout", id, { action: "pay", email: "ada@example.com", ...elsewhere })
-    expect([paid.status, paid.headers.get("location")]).toEqual([303, `https://shop.example/thanks?id=${id}`])
+    const paid = await app.page("checkout", id, { action: "pay", email: "ada@shop.test", ...elsewhere })
+    const location = new URL(paid.headers.get("location")!)
+    expect([paid.status, location.origin, location.searchParams.get("id")]).toEqual([303, "https://shop.example", id])
+    const token = location.searchParams.get("customer_session_token")!
+    expect(await text(await app.page("portal", token))).toContain("Pro monthly")
     expect(await app.benefits()).toEqual(["pro"])
     expect((await ask("GET", `/v1/checkouts/${id}`, undefined, 200, "Checkout")).status).toBe("succeeded")
-    const again = await app.page("checkout", id, { action: "pay", email: "ada@example.com" })
+    const again = await app.page("checkout", id, { action: "pay", email: "ada@shop.test" })
     expect(again.headers.get("location")).toBe(own)
     expect((await stateOf()).active_subscriptions).toHaveLength(1)
+  })
+
+  test("a payment is confirmed for as many answers as lag says", async () => {
+    const paid = async () => {
+      const { id } = await checkout({ external_products: ["handbook"] })
+      await app.page("checkout", id, { action: "pay", email: "ada@shop.test" })
+      const status = async () => (await ask("GET", `/v1/checkouts/${id}`, undefined, 200, "Checkout")).status
+      return [await status(), await status(), await status()]
+    }
+    expect(await paid()).toEqual(["succeeded", "succeeded", "succeeded"])
+    await app.act("lag", { payment: 2 })
+    expect(await paid()).toEqual(["confirmed", "confirmed", "succeeded"])
+    await app.act("reset")
+    expect(await paid()).toEqual(["succeeded", "succeeded", "succeeded"])
   })
 
   test("what a buyer typed is escaped, and a wrong address of a page is a 404", async () => {
@@ -522,6 +720,9 @@ describe("control", () => {
       ["refund", "u1", "pro-monthly", { amount: 1001 }],
       ["usage", "u1", "nope"],
       ["fail", 200],
+      ["pay", "u1", "handbook", { tax: -1 }],
+      ["lag", { payment: 1.5 }],
+      ["lag", { state: "2" }],
       ["constructor"],
     ] as const)
       expect(await problem(method, ...args)).toHaveProperty("problem")

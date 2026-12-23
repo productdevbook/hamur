@@ -96,7 +96,13 @@ declare module "@hamur/polar/middleware" {
 // @hamur/polar/test
 declare module "@hamur/polar/test" {
   export interface FakePolar {
-    pay(customer: string, product: ProductName): Promise<void>
+    pay(
+      customer: string,
+      product: ProductName,
+      options?: {
+        tax?: number
+      },
+    ): Promise<void>
     renew(customer: string): Promise<void>
     failPayment(customer: string): Promise<void>
     cancel(
@@ -118,6 +124,7 @@ declare module "@hamur/polar/test" {
     releaseWebhooks(options?: { twice?: boolean; reversed?: boolean; drop?: boolean }): Promise<void>
     usage(customer: string, meter: MeterName): Promise<number>
     fail(status: number | null): Promise<void>
+    lag(options: { payment?: number; state?: number }): Promise<void>
     reset(): Promise<void>
   }
   interface HamurPolar {}

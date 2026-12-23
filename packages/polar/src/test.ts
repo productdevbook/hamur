@@ -9,8 +9,8 @@ import { HAMUR_E7225 } from "./diagnostics/HAMUR_E7225.ts"
 
 /** The hand of a test on the fake Polar of the app under test. A customer is named by the ID the app knows them by. */
 export interface FakePolar {
-  /** Buys `product`, as a paid checkout does. */
-  pay(customer: string, product: ProductName): Promise<void>
+  /** Buys `product`, as a paid checkout does, with `tax` cents on top of the price. */
+  pay(customer: string, product: ProductName, options?: { tax?: number }): Promise<void>
   /** Ends the period of the customer's subscriptions: the next one is paid, and one that was cancelled is over. A payment that had failed is paid instead. */
   renew(customer: string): Promise<void>
   /** Ends the period with a card that is refused, so Polar takes the benefits away until `renew`. */
@@ -29,6 +29,8 @@ export interface FakePolar {
   usage(customer: string, meter: MeterName): Promise<number>
   /** Every call of the app to Polar fails with `status`, until `fail(null)` or `reset`. */
   fail(status: number | null): Promise<void>
+  /** Makes the fake as slow as Polar: a payment is `confirmed` for that many answers, and the state is the old one for that many after a subscription was changed. */
+  lag(options: { payment?: number; state?: number }): Promise<void>
   /** Deletes every customer, and lets webhooks and calls through again. */
   reset(): Promise<void>
 }
@@ -72,8 +74,8 @@ async function call(method: keyof FakePolar, ...args: unknown[]): Promise<unknow
 
 /** Plays the buyer, the bank and the time of the fake Polar. Each method resolves once the app has answered the webhooks of what it did. */
 export const fakePolar: FakePolar = {
-  async pay(customer, product) {
-    await call("pay", customer, product)
+  async pay(customer, product, options) {
+    await call("pay", customer, product, options)
   },
   async renew(customer) {
     await call("renew", customer)
@@ -101,6 +103,9 @@ export const fakePolar: FakePolar = {
   },
   async fail(status) {
     await call("fail", status)
+  },
+  async lag(options) {
+    await call("lag", options)
   },
   async reset() {
     await call("reset")

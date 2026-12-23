@@ -1,6 +1,6 @@
 import { html, readFormData, type HamurEvent } from "hamur/server"
 import { isBillable, type Actions } from "./actions.ts"
-import { isEmail } from "./api.ts"
+import { emailProblem } from "./api.ts"
 import type { Bodies } from "./bodies.ts"
 import { PRICE, titleOf, type Catalog } from "./catalog.ts"
 import type { Change, FakeCheckout, FakeData, FakeStore, FakeSubscription } from "./data.ts"
@@ -66,8 +66,7 @@ export function createPages({ store, catalog, bodies, actions, pathOf, deliver }
     const { interval } = catalog.held(name, null)
     const title = titleOf(name)
     const price = html`<h1>${title}</h1><p>${money(PRICE)}${interval && ` each ${interval}`}</p>`
-    if (status === "succeeded")
-      return page(title, html`${price}<p role="status">Paid.</p>${back(row.successUrl ?? row.returnUrl)}`)
+    if (row.paid) return page(title, html`${price}<p role="status">Paid.</p>${back(row.successUrl ?? row.returnUrl)}`)
     if (status === "expired")
       return page(title, html`${price}<p role="status">This checkout is over 24 hours old.</p>${back(row.returnUrl)}`)
     const said = problem ?? (row.declined ? "The card was declined. Try again." : undefined)
@@ -88,24 +87,40 @@ ${back(row.returnUrl)}`,
 
   /** Pays the checkout; what is wrong with it, or `undefined`. */
   function pay(change: Change, row: FakeCheckout, email: string): string | undefined {
-    const { customers } = change.data
+    const customers = change.data.customers.filter(({ deletedAt }) => deletedAt === null)
     let customer = customers.find(({ id }) => id === row.customer)
     if (row.customer !== null) {
-      if (!customer || customer.deletedAt !== null) return "This customer is deleted."
+      if (!customer) return "This customer is deleted."
     } else {
-      if (!isEmail(email)) return "Enter an email address."
-      // Polar knows a buyer by the email address first.
-      customer = customers.find((held) => held.deletedAt === null && held.email.toLowerCase() === email.toLowerCase())
+      const problem = emailProblem(email)
+      if (problem) return problem.reason ?? "Enter an email address."
+      const externalId = row.externalCustomerId
+      // Without a customer who has the ID, Polar sells to the one who has the email address, and the ID is lost.
+      customer =
+        customers.find((held) => externalId !== null && held.externalId === externalId) ??
+        customers.find((held) => held.email.toLowerCase() === email.toLowerCase())
       if (!customer) {
-        const externalId = row.externalCustomerId
-        if (externalId !== null && customers.some((held) => held.externalId === externalId))
-          return "This customer has another email address."
         customer = actions.addCustomer(change, { externalId, email, name: row.name })
+        actions.sendState(change, customer)
       }
     }
-    Object.assign(row, { customer: customer.id, email: customer.email, paid: true, declined: false })
-    actions.buy(change, customer, catalog.held(row.products[0]!, null), row)
+    Object.assign(row, {
+      customer: customer.id,
+      email: customer.email,
+      paid: true,
+      confirming: change.data.lag.payment,
+      declined: false,
+    })
+    actions.buy(change, customer, catalog.held(row.products[0]!, null), { checkout: row })
     return undefined
+  }
+
+  /** The app's address for a buyer who paid, with a login to the portal beside the app's own query, as Polar gives one. */
+  function returnTo(change: Change, { successUrl, customer, returnUrl }: FakeCheckout): string | undefined {
+    if (successUrl === null) return undefined
+    const url = new URL(successUrl)
+    url.searchParams.append("customer_session_token", actions.openSession(change, customer!, returnUrl).token)
+    return url.href
   }
 
   async function checkout(event: HamurEvent, id: string): Promise<Response> {
@@ -121,7 +136,7 @@ ${back(row.returnUrl)}`,
       if (action !== "pay") return goTo(pathOf("checkout", id))
       const problem = pay(change, row, String(form.get("email") ?? "").trim())
       if (problem !== undefined) return checkoutPage(row, status, problem)
-      return goTo(row.successUrl ?? pathOf("checkout", id))
+      return goTo(returnTo(change, row) ?? pathOf("checkout", id))
     })
     if (form) await deliver()
     return answer
