@@ -99,7 +99,7 @@ export default function Home({
         </Block>
 
         <Block id="server" tone="soft">
-          <Server t={t} lang={t.lang} />
+          <Server t={t} />
         </Block>
 
         <Block id="ask">

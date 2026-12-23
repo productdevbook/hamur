@@ -1,38 +1,30 @@
 /**
  * The part of a page that moves the reader's app to Hamur Server: they press what it runs on and
- * copy the prompt for their coding agent. The table and the prompt are migrate.hamur.dev's.
+ * copy the prompt for their coding agent. The keys and the prompt load when the window comes near.
  */
-import { useState } from 'react'
-import { FrameworkCaps } from '../../../migrate/app/components/FrameworkCaps'
-import { PromptPane } from '../../../migrate/app/components/PromptPane'
-import '../../../migrate/app/picker.css'
-import { pickerPath, readAppChoice } from '../../../migrate/data/choices'
-import { APPS, SITE_URL } from '../../../migrate/data/frameworks'
-import { appPrompt } from '../../../migrate/data/prompt'
+import { lazy, Suspense, useRef } from 'react'
+import type { Copy } from '../home/copy'
+import { Rich } from '../home/text'
 import '../lib/move-app.css'
-import { Case } from './parts'
+import { useNear } from './near'
 
-/** They are one press further, behind "More choices": three even rows fit here. */
-const FURTHER = ['express', 'gatsby']
-const LIST = APPS.filter(({ id }) => !FURTHER.includes(id))
+const MoveCase = lazy(() => import('./MoveCase'))
 
-export function MoveApp() {
-  const [choice, setChoice] = useState(() => readAppChoice({}, LIST[0].id))
+export function MoveApp({ t }: { t: Pick<Copy, 'move' | 'copied'> }) {
+  const box = useRef<HTMLDivElement>(null)
+  const near = useNear(box, '600px')
   return (
     <div className="ma">
-      <p className="ma-ask">
-        <b>Moving an app to it?</b> It runs on
+      <p className="ma-ask" id="move-ask">
+        <Rich text={t.move.ask} />
       </p>
-      <Case>
-        <FrameworkCaps
-          list={LIST}
-          value={choice.from}
-          onPick={(from) => setChoice(readAppChoice({}, from))}
-        />
-        <PromptPane subject={choice.from} text={appPrompt(choice)}>
-          <a href={`${SITE_URL}${pickerPath(choice)}`}>More choices</a>
-        </PromptPane>
-      </Case>
+      <div ref={box} className="ma-case">
+        {near && (
+          <Suspense>
+            <MoveCase t={t} askId="move-ask" />
+          </Suspense>
+        )}
+      </div>
     </div>
   )
 }

@@ -4,6 +4,10 @@
   margin-bottom: 14px;
   font-weight: 600;
 }
+/* The height of what loads into it. */
+.ma-case {
+  min-height: 536px;
+}
 .ma .u-case {
   --columns: 4;
 }

@@ -6,16 +6,27 @@ export function FrameworkCaps({
   list,
   value,
   letters,
+  askId,
+  other,
   onPick,
 }: {
   list: readonly Framework[]
   value: FrameworkId
   letters?: boolean
+  /** The element that asks what the keys answer, where the page has one. */
+  askId?: string
+  /** "Another one" in the page's language. */
+  other?: string
   onPick: (id: FrameworkId) => void
 }) {
   return (
-    <div className="mv-caps" role="group" aria-label="What your app runs on">
-      {list.map(({ id, key, name }) => (
+    <div
+      className="mv-caps"
+      role="group"
+      aria-label={askId ? undefined : "What your app runs on"}
+      aria-labelledby={askId}
+    >
+      {list.map(({ id, key, name, last }) => (
         <Cap
           key={id}
           width={1}
@@ -26,7 +37,7 @@ export function FrameworkCaps({
           onClick={() => onPick(id)}
         >
           {letters && <b aria-hidden="true">{key}</b>}
-          <span>{name}</span>
+          <span>{(last && other) || name}</span>
         </Cap>
       ))}
     </div>

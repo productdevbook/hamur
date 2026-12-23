@@ -106,7 +106,7 @@ which also keeps the site's own links in the app).
 - `app/components/Frame.tsx` (the bar, the phone menu, the footer), `SearchButton.tsx`, `PickSheet.tsx` and
   `app/lib/key-names.ts`: the parts of the shell that hold none of this site's data. `apps/migrate`
   imports them, `Cap.tsx`, `parts.tsx` and the CSS.
-- `app/components/MoveApp.tsx` and `app/lib/move-app.css` (`ma-`): the caps and the prompt that move an
+- `app/components/MoveApp.tsx`, `MoveCase.tsx` and `app/lib/move-app.css` (`ma-`): the caps and the prompt that move an
   app to Hamur Server; the table and the prompt are `apps/migrate/data`'s.
 - `app/home/`: the bakery: `/`, `/changelog` and `/blog`, each in ten languages (`lang.ts`;
   `app/pages/[lang]/` has the other nine). `chrome.ts` types the header's and footer's words,

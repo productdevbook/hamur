@@ -4,6 +4,8 @@ import { CopyButton } from "../../../ui/app/components/parts.tsx"
 /** More changed lines than this is another prompt, not a change of one. */
 const FEW = 7
 
+const WORDS = { label: "The prompt", copy: "Copy the prompt", done: "Copied", said: "Prompt copied" }
+
 /**
  * A prompt with its copy button. When a choice changes a few lines of it, those lines are marked and
  * come into view; another `subject` starts at the top.
@@ -14,6 +16,7 @@ export function PromptPane({
   title,
   facts,
   letter,
+  words = WORDS,
   children,
 }: {
   /** What the prompt is about: the framework or the library. */
@@ -23,6 +26,7 @@ export function PromptPane({
   facts?: string
   /** The key that copies it. */
   letter?: string
+  words?: typeof WORDS
   /** The links beside the copy button. */
   children?: ReactNode
 }) {
@@ -48,7 +52,7 @@ export function PromptPane({
           <p>{facts}</p>
         </div>
       )}
-      <pre ref={pane} tabIndex={0} role="region" aria-label="The prompt">
+      <pre ref={pane} tabIndex={0} role="region" lang="en" aria-label={words.label}>
         <code>
           {lines.map((line, i) => (
             <span
@@ -65,7 +69,8 @@ export function PromptPane({
       <div className="mv-foot">
         <CopyButton
           text={text}
-          said="Prompt copied"
+          said={words.said}
+          done={words.done}
           className="u-cap mv-copy"
           style={{ width: "auto" }}
           data-lit=""
@@ -73,7 +78,7 @@ export function PromptPane({
           aria-keyshortcuts={letter}
         >
           {letter && <b aria-hidden="true">{letter}</b>}
-          <span>Copy the prompt</span>
+          <span>{words.copy}</span>
         </CopyButton>
         {children}
       </div>
