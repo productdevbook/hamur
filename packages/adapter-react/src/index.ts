@@ -28,6 +28,8 @@ import {
   resolveCallOptions,
   settledOf,
   requireApp,
+  routerFrom,
+  wholeApp,
 } from "hamur/adapter"
 import { HAMUR_E4001 } from "./diagnostics/HAMUR_E4001.ts"
 import {
@@ -203,7 +205,7 @@ import {
   RouterContext,
   SearchContext,
   StateContext,
-} from "./context.ts"
+} from "./contexts.ts"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
 import { whenAppReady } from "hamur/adapter"
 import { $fetch } from "hamur/app"
@@ -356,7 +358,7 @@ export function useLink<T extends string = string>(
   to: CheckedTarget<T> | RouteLocation,
   options?: UseLinkOptions,
 ): LinkSlot {
-  return useLinkSlot({ to, ...options } as never, linkDefaultsOf(useContext(AppContextContext)))
+  return useLinkSlot({ to, ...options } as never, linkDefaultsOf(wholeApp(useContext(AppContextContext))))
 }
 
 export interface NavigateProps<T extends string = string> {
@@ -384,14 +386,14 @@ function useLinkTarget<A extends object>(props: LinkProps, attrs: A) {
   const { to: target, query, relative } = props
   const route = useContext(RouteContext)
   const hrefOf = useContext(HrefContext)
-  const app = useContext(AppContextContext)
+  const app = wholeApp(useContext(AppContextContext))
   const searched = route ? searchTarget(relativeTarget(target, route, relative), route, query) : target
   const { to, props: rest } = resolveLinkTarget(app, searched, attrs, hrefOf, props.external)
   return { to, route, hrefOf, href: hrefOf(to), rest }
 }
 
 function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: LinkDefaults }) {
-  const d = linkDefaultsOf(useContext(AppContextContext), defaults)
+  const d = linkDefaultsOf(wholeApp(useContext(AppContextContext)), defaults)
   const {
     to: _to,
     href: _href,
@@ -476,7 +478,7 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
 }
 
 function CustomLink({ link: props, defaults }: { link: LinkProps; defaults: LinkDefaults }) {
-  const slot = useLinkSlot(props, linkDefaultsOf(useContext(AppContextContext), defaults))
+  const slot = useLinkSlot(props, linkDefaultsOf(wholeApp(useContext(AppContextContext)), defaults))
   return createElement(
     LinkHrefContext.Provider,
     { value: slot.href },
@@ -506,7 +508,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
     target,
   } = props
   const baseURL = useContext(BaseURLContext)
-  const router = useContext(RouterContext)
+  const router = useHeldRouter()
   const navigation = usePeekedNavigation()
   const { to, route, hrefOf, href } = useLinkTarget(props, props)
   const state = route ? linkState(typeof to === "string" ? to : withoutBase(href, baseURL), route) : undefined
@@ -600,8 +602,8 @@ export function Form<N extends string = string>({
   const callback = useRef(onSubmit)
   callback.current = onSubmit
   const status = useMemo(createFormStatus, [])
-  const app = useContext(AppContextContext)
-  const router = useContext(RouterContext)
+  const app = wholeApp(useContext(AppContextContext))
+  const router = useHeldRouter()
   const fn = typeof action === "function" ? action : undefined
   useLayoutEffect(
     () =>
@@ -670,7 +672,7 @@ export function useFormStatus(): FormStatus {
 }
 
 export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
-  const app = useContext(AppContextContext)
+  const app = wholeApp(useContext(AppContextContext))
   if (!app) requireApp("useForm", HAMUR_E4001)
   const current = useContext(SubmittedContext)
   const submitted = useRef(current)
@@ -698,7 +700,7 @@ export function useAction<I, O>(
   const latest = useRef({ options, router })
   latest.current = { options, router }
   const { handlerState } = useContext(SubmittedContext)
-  const app = useContext(AppContextContext)
+  const app = wholeApp(useContext(AppContextContext))
   const runner = useMemo(
     () =>
       createActionRunner(fn, {
@@ -740,8 +742,13 @@ export function useResolvedPath(to: string, { relative }: { relative?: "route" }
   return resolveRelative(to, useRoute(), relative)
 }
 
+function useHeldRouter(): RouterApi | null {
+  const held = useContext(RouterContext)
+  return held && routerFrom(held)
+}
+
 export function useRouter(): RouterApi {
-  const router = useContext(RouterContext)
+  const router = useHeldRouter()
   if (!router) requireApp("useRouter", HAMUR_E4001)
   return router
 }
@@ -1023,7 +1030,7 @@ export function Announcer(): ReactNode {
 }
 
 export function useApp(): AppContext {
-  const app = useContext(AppContextContext)
+  const app = wholeApp(useContext(AppContextContext))
   if (!app) requireApp("useApp", HAMUR_E4001)
   return app
 }
@@ -1254,7 +1261,8 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
   const set = useCallback<SetSearch>(
     (next, { replace = true } = {}) => {
       const update = { query: (prev: RouteValue["search"]) => (typeof next === "function" ? next(prev) : next) }
-      return replace ? store.router().replace(update) : store.router().navigate(update)
+      const router = routerFrom(store.router())
+      return replace ? router.replace(update) : router.navigate(update)
     },
     [store],
   )
@@ -1289,7 +1297,7 @@ export function useSyncedState<T>(key: string, initial: T, options: SyncedStateO
 const NO_ENTRIES: readonly PendingRun[] = []
 
 export function useOptimistic<T, A = PendingRun>(value: T, reduce: (current: T, pending: A[]) => T): T {
-  const app = useContext(AppContextContext)
+  const app = wholeApp(useContext(AppContextContext))
   const source = useMemo(() => optimisticSource(app), [app])
   const pending = useSyncExternalStore(source.subscribe, source.get, () => NO_ENTRIES)
   const [optimistic] = useReactOptimistic(pending.length ? reduce(value, pending as unknown as A[]) : value)
@@ -1372,8 +1380,14 @@ function useClientHead(head: Head, input: HeadInput): void {
   })
 }
 
+/** An island's root gives no head: it reads the page's one from the app. */
+function useHeldHead(): Head | null | undefined {
+  const app = wholeApp(useContext(AppContextContext))
+  return useContext(HeadContext) ?? app?.head
+}
+
 export function useHead(input: HeadInput): void {
-  const head = useContext(HeadContext)
+  const head = useHeldHead()
   if (!head) requireApp("useHead", HAMUR_E4001)
   if (isServer) useHeadOnServer(head, input)
   else useClientHead(head, input)
@@ -1432,7 +1446,7 @@ export function BodyAttrs(props: HeadAttrsProps): null {
 
 /** The client build leaves the call without its arguments; it still calls `useId`, as the server does. */
 export function useServerHead(input: ServerHeadInput): void {
-  const head = useContext(HeadContext)
+  const head = useHeldHead()
   if (!head) requireApp("useServerHead", HAMUR_E4001)
   if (isServer) useHeadOnServer(head, input, { server: true })
   else useId()
@@ -1475,7 +1489,7 @@ export function useCookie<T = string>(
   name: string,
   options: Omit<UseCookieOptions<T>, "app"> = {},
 ): [T | undefined, (value: T | undefined) => void] {
-  const app = useContext(AppContextContext)
+  const app = wholeApp(useContext(AppContextContext))
   const live = useRef<UseCookieOptions<T>>({}).current
   for (const key of Object.keys(live)) delete live[key as keyof typeof live]
   Object.assign(live, options, app ? { app } : {})

@@ -9,8 +9,9 @@ import {
   renderIsland,
   type IslandComponent,
   type IslandOn,
+  wholeApp,
 } from "hamur/adapter"
-import { AppContextContext } from "./context.ts"
+import { AppContextContext } from "./contexts.ts"
 import { HAMUR_E4001 } from "./diagnostics/HAMUR_E4001.ts"
 
 const isServer = typeof window === "undefined"
@@ -45,7 +46,7 @@ export function Island<P extends object>({
   persist,
   persistProps,
 }: IslandProps<P>): ReactNode {
-  const app = useContext(AppContextContext)
+  const app = wholeApp(useContext(AppContextContext))
   if (!app) throw new DiagnosticError(HAMUR_E4001, { name: "Island" })
   const id = useId()
   const foreign = isIslandReference(component)

@@ -1,7 +1,8 @@
 import { createElement, use, useContext, useDeferredValue, type ComponentType, type ReactNode } from "react"
+import { wholeApp } from "hamur/adapter"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
-import { AppContextContext } from "./context.ts"
+import { AppContextContext } from "./contexts.ts"
 import { renderAgainAfter } from "./lazy-hydration.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
@@ -14,7 +15,7 @@ const files = /* @__PURE__ */ documentFiles(list)
 
 /** Renders the Markdown AST with the component files its names have, loaded before it renders; a new `value` keeps the document on screen until its files are loaded. */
 export function MarkdownRenderer({ value, components: given, raw }: MarkdownRendererProps): ReactNode {
-  const app = useContext(AppContextContext) ?? undefined
+  const app = wholeApp(useContext(AppContextContext)) ?? undefined
   const previous = useDeferredValue(value)
   let shown = value
   let { components, loading } = documentComponents(app, shown, files, given)

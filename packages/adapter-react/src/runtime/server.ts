@@ -24,7 +24,8 @@ import {
   createRegistry,
   owner,
 } from "../boundary.ts"
-import { buildElement, installKeepAlive, islandElement } from "../context.ts"
+import { buildElement, installKeepAlive } from "../context.ts"
+import { islandElement } from "../island-element.ts"
 import * as keepAlive from "../keepalive.ts"
 import { lazyModules, lazyWaiting } from "../lazy-hydration.ts"
 

@@ -1,13 +1,19 @@
 import { createElement, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react"
-import { fetchServerComponent, serverComponentAttributes, serverComponentProps, takeServerHTML } from "hamur/adapter"
+import {
+  fetchServerComponent,
+  serverComponentAttributes,
+  serverComponentProps,
+  takeServerHTML,
+  wholeApp,
+} from "hamur/adapter"
 import type { ServerComponentView } from "hamur/adapter"
 import type { HeadEntry } from "hamur/app"
-import { AppContextContext } from "../context.ts"
+import { AppContextContext } from "../contexts.ts"
 
 /** The client side of a server-only component: the server HTML, never hydrated; a new props text fetches it anew. */
 export function serverComponent(name: string): (props: Record<string, unknown>) => ReactNode {
   function ServerComponent(props: Record<string, unknown>): ReactNode {
-    const app = useContext(AppContextContext)!
+    const app = wholeApp(useContext(AppContextContext))!
     const uid = useId()
     const text = serverComponentProps(name, props, props.children !== undefined)
     const [shown, setShown] = useState<{ text?: string; view: ServerComponentView; error?: unknown }>(() => {
