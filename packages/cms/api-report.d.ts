@@ -219,7 +219,7 @@ declare module "@hamur/cms/server" {
     type: string
     position: string
   }
-  interface CmsMenuItem {
+  export interface CmsMenuItem {
     label: string
     entry?: string
     url?: string

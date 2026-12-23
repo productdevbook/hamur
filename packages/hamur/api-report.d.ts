@@ -15985,6 +15985,18 @@ declare module "hamur/kit" {
       readonly cause: "The name after `--read` is no export of `server/index.ts` that a page can read: a `GET` handler that returns data."
       readonly fix: "Pass the name of a `GET` handler that `server/index.ts` exports. `hamur add handler <name> --method get` writes one and exports it."
     }
+    readonly HAMUR_E0287: {
+      readonly title: "Access to a path was denied"
+      readonly message: "Access denied by the filesystem ({reason})"
+      readonly cause: "The operating system denied access to a file or directory."
+      readonly fix: "Check the owner and permissions of the path and its parent directory for the user running Hamur."
+    }
+    readonly HAMUR_E0288: {
+      readonly title: "A filesystem ran out of space"
+      readonly message: "Insufficient filesystem space ({reason})"
+      readonly cause: "The filesystem could not allocate space for a write."
+      readonly fix: "Free space on the affected filesystem and check its quota and available inodes before retrying."
+    }
   } & {
     readonly HAMUR_E2001: {
       readonly title: "A preset breaks the preset contract"
@@ -18906,6 +18918,12 @@ declare module "hamur/kit" {
       readonly message: "{handler} answered rewrite({target}); a handler has no page to render in its place. Return the rewrite from the route middleware of the page, or from a function of app/ that the page reads"
       readonly cause: "A handler, or a middleware of it, returned or threw `rewrite()`. A handler is an address of its own, which a click, a form or another service calls too, and none of them has a page to change. The call fails with status 500; the visitor does not see this text in production."
       readonly fix: "Return the `rewrite()` from the route middleware of the page, or from a function of `app/` that the page reads, which may call the handler and look at its answer. A handler can answer `redirect()`, `notFound()` or `createError({ status: 401 })`."
+    }
+    readonly HAMUR_E2491: {
+      readonly title: "A handler comes from another copy of Hamur"
+      readonly message: "{name} was defined by another copy of hamur. Make the handler and the server resolve hamur to the same installation"
+      readonly cause: "The server recognises the handler but cannot find its definition in this runtime. Separate installations keep separate handler definitions even when their versions match."
+      readonly fix: "Check for a nested `node_modules/hamur` under the handler or its package. Use the app's installation of `hamur` and declare it as a peer dependency in a shared package. Restart the server."
     }
   }
   const DIR_CONFIG: {
@@ -28983,6 +29001,18 @@ declare module "hamur/adapter" {
       readonly cause: "The name after `--read` is no export of `server/index.ts` that a page can read: a `GET` handler that returns data."
       readonly fix: "Pass the name of a `GET` handler that `server/index.ts` exports. `hamur add handler <name> --method get` writes one and exports it."
     }
+    readonly HAMUR_E0287: {
+      readonly title: "Access to a path was denied"
+      readonly message: "Access denied by the filesystem ({reason})"
+      readonly cause: "The operating system denied access to a file or directory."
+      readonly fix: "Check the owner and permissions of the path and its parent directory for the user running Hamur."
+    }
+    readonly HAMUR_E0288: {
+      readonly title: "A filesystem ran out of space"
+      readonly message: "Insufficient filesystem space ({reason})"
+      readonly cause: "The filesystem could not allocate space for a write."
+      readonly fix: "Free space on the affected filesystem and check its quota and available inodes before retrying."
+    }
   } & {
     readonly HAMUR_E2001: {
       readonly title: "A preset breaks the preset contract"
@@ -31904,6 +31934,12 @@ declare module "hamur/adapter" {
       readonly message: "{handler} answered rewrite({target}); a handler has no page to render in its place. Return the rewrite from the route middleware of the page, or from a function of app/ that the page reads"
       readonly cause: "A handler, or a middleware of it, returned or threw `rewrite()`. A handler is an address of its own, which a click, a form or another service calls too, and none of them has a page to change. The call fails with status 500; the visitor does not see this text in production."
       readonly fix: "Return the `rewrite()` from the route middleware of the page, or from a function of `app/` that the page reads, which may call the handler and look at its answer. A handler can answer `redirect()`, `notFound()` or `createError({ status: 401 })`."
+    }
+    readonly HAMUR_E2491: {
+      readonly title: "A handler comes from another copy of Hamur"
+      readonly message: "{name} was defined by another copy of hamur. Make the handler and the server resolve hamur to the same installation"
+      readonly cause: "The server recognises the handler but cannot find its definition in this runtime. Separate installations keep separate handler definitions even when their versions match."
+      readonly fix: "Check for a nested `node_modules/hamur` under the handler or its package. Use the app's installation of `hamur` and declare it as a peer dependency in a shared package. Restart the server."
     }
   }
   const DIR_CONFIG: {

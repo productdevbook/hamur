@@ -210,10 +210,18 @@ test(
         "cms:0019_site_databases.sql",
         "cms:0020_collection_read.sql",
         "cms:0021_typing.sql",
+        "cms:0022_admin_lists.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
       expect(await migrate(db, migrations)).toEqual([])
+      const entries = await db.sql<{
+        detail: string
+      }>`explain query plan select id from cms_entries where tenant_id = 'base' and collection = 'posts' and hidden = 0 and trashed_at is null order by updated_at desc, id desc limit 51`
+      const media = await db.sql<{
+        detail: string
+      }>`explain query plan select id from cms_media where tenant_id = 'base' and status = 'ready' and trashed_at is null order by created_at desc, id desc limit 51`
+      for (const plan of [entries, media]) expect(plan.map((row) => row.detail).join(" ")).not.toContain("TEMP B-TREE")
       const rows = await db.sql<{ id: string }>`select id from _hamur_migrations order by id`
       expect(rows.map((row) => row.id)).toEqual([
         "0001",
@@ -239,6 +247,7 @@ test(
         "cms:0019",
         "cms:0020",
         "cms:0021",
+        "cms:0022",
       ])
     } finally {
       await db.close()

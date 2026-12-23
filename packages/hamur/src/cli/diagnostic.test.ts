@@ -206,3 +206,15 @@ test("hamur build writes the fix of a package code from the package's own table"
     ].join("\n"),
   )
 })
+
+test("filesystem failures name the affected path and a recovery step", () => {
+  for (const [code, action] of [
+    ["EACCES", "permissions"],
+    ["ENOSPC", "space"],
+  ] as const) {
+    const failure = Object.assign(new Error(code), { code, path: "/app/.hamur", syscall: "mkdir" })
+    const found = toDiagnostic(failure, "/app")
+    expect(found.file).toBe(".hamur")
+    expect(found.fix).toContain(action)
+  }
+})

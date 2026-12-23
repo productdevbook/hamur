@@ -292,6 +292,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0284](/errors/HAMUR_E0284) | The build has no report for the audit |  |
 | [HAMUR_E0285](/errors/HAMUR_E0285) | audit.firstLoad is not a size |  |
 | [HAMUR_E0286](/errors/HAMUR_E0286) | hamur add page --read names no handler a page can read |  |
+| [HAMUR_E0287](/errors/HAMUR_E0287) | Access to a path was denied |  |
+| [HAMUR_E0288](/errors/HAMUR_E0288) | A filesystem ran out of space |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -1299,6 +1301,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2488](/errors/HAMUR_E2488) | A handler's call goes on after it was answered |  |
 | [HAMUR_E2489](/errors/HAMUR_E2489) | The platform of the preset offers no stable Node that Hamur runs on |  |
 | [HAMUR_E2490](/errors/HAMUR_E2490) | A handler answers rewrite() |  |
+| [HAMUR_E2491](/errors/HAMUR_E2491) | A handler comes from another copy of Hamur |  |
 
 ## Client and shared app code (3001 – 3999)
 

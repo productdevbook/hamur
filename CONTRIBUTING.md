@@ -64,7 +64,7 @@ each package. Add a module by its URL too: `hamur module add` looks for it on np
   package's `exports` but its internal ones, as `tsc` emits them for a release, with the types of the package they name.
   `bun run check:api-report` fails when one is out of date: run `bun run api-report` and commit the reports with the change, so
   its diff shows every changed signature. The release compares them with those of the last tag: a removed or changed declaration
-  needs a commit marked breaking, and an added optional member or parameter does not.
+  needs a commit marked breaking, and an added optional member or parameter, or a readonly member that a constant gains, does not.
 - **An entry that is not stable says so.** `hamur.stability` in a package's `package.json` gives an `exports` key the tier
   `experimental` or `internal`, and the entry's section in the API reference starts with it. A name of a stable entry that only a
   key of `experimental` reaches gets `@experimental experimental.<key>` in its doc comment. `bun run check:stability` checks both.

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { createError } from "../app/error.ts"
+import { formatLog } from "../config/errors.ts"
 import { ImportGuardError } from "../build/import-guard.ts"
 import { withChain, type ChainStep } from "../build/transform-chain.ts"
 import { overlayMarkup } from "../runtime/overlay.ts"
@@ -410,4 +411,31 @@ test("the overlay shows the code of an import guard refusal", async () => {
   const info = await serverOverlayInfo(createError({ status: 500, cause: error }))
   expect(info.code).toBe("HAMUR_E1371")
   expect(info.message).toContain("HAMUR_E1371 server/utils/db.ts is server-only")
+})
+
+test("JSX locator attributes do not shift diagnostics past the original expression", async () => {
+  const page = join(dir, "page.tsx")
+  const source = "export default () => <p>{missingName}</p>"
+  const lineText = source.replace("<p", '<p data-hamur-src="page.tsx:1:22"')
+  const column = lineText.indexOf("missingName") + 1
+  const expected = source.indexOf("missingName") + 1
+  await writeFile(page, source)
+  const position = { file: page, line: 1, column, lineText }
+  const message = "unknown name"
+  expect(formatLog(dir, { message, position })).toStartWith(`page.tsx:1:${expected}: unknown name\n  1 | ${source}\n`)
+  const chunks = join(dir, "jsx")
+  await Bun.write(
+    join(chunks, "index.js.map"),
+    JSON.stringify({ sources: ["../page.tsx"], sourcesContent: [lineText] }),
+  )
+  const error = new Error(message)
+  error.stack = `Error: unknown name\n    at Page (${page}:1:${column})`
+  const info = await serverOverlayInfo(error, chunks)
+  expect(info.column).toBe(expected)
+  expect(info.frame).toContain(source)
+  expect(info.stack).toContain(`${page}:1:${expected}`)
+  await writeFile(page, lineText)
+  expect(formatLog(dir, { message, position })).toContain(lineText)
+  await writeFile(page, "an edit since the build")
+  expect(formatLog(dir, { message, position })).toContain(lineText)
 })

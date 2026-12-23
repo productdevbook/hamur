@@ -16,7 +16,7 @@ import { createMenuReader, type EntryPaths } from "./menus.ts"
 import { createTenantReader } from "./tenants.ts"
 
 export type { CmsComment, CmsCommentList, CommentNode } from "../comments.ts"
-export type { CmsUser, CmsUsers } from "../types.ts"
+export type { CmsMenuItem, CmsUser, CmsUsers } from "../types.ts"
 export type { CommentsQuery } from "./comment-reader.ts"
 export type { CmsEntryInput, CmsEntryWriter } from "./entry-writer.ts"
 

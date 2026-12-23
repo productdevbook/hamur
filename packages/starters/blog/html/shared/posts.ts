@@ -15,8 +15,8 @@ export interface PostSummary {
 export async function listPosts(): Promise<PostSummary[]> {
   const posts = await queryCollection<Post>("blog").order("date", "DESC").all()
   return posts.map((post) => ({
-    title: post.title,
-    description: post.description,
+    title: post.title ?? "",
+    description: post.description ?? "",
     path: post.path,
     date: String(post.date),
   }))

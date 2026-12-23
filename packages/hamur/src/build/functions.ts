@@ -336,7 +336,9 @@ function serverFiles(dir: string): string[] {
     .map(posix)
     .filter(
       (path) =>
-        path.endsWith(".ts") && !IGNORED.test(path) && !path.split("/").some((segment) => segment.startsWith(".")),
+        path.endsWith(".ts") &&
+        !IGNORED.test(path) &&
+        !path.split("/").some((segment) => segment === "node_modules" || segment.startsWith(".")),
     )
     .sort()
     .map((path) => join(dir, path))

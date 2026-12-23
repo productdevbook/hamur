@@ -19,6 +19,7 @@ import { HAMUR_E2102 } from "../shared/diagnostics/server/HAMUR_E2102.ts"
 import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
 import { HAMUR_E2104 } from "../shared/diagnostics/server/HAMUR_E2104.ts"
 import { HAMUR_E2488 } from "../shared/diagnostics/server/HAMUR_E2488.ts"
+import { HAMUR_E2491 } from "../shared/diagnostics/server/HAMUR_E2491.ts"
 import { createError, isHamurError, type HamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
 import { refusingRewrite, withoutRewrite } from "../app/handler-rewrite.ts"
@@ -767,6 +768,7 @@ export function isServerFunction(value: unknown): value is Handler<unknown, unkn
 /** Called by the server build of a server function file for each export. */
 export function nameServerFunction(fn: unknown, meta: HandlerBuildMeta): void {
   const state = typeof fn === "function" ? internals.get(fn) : undefined
+  if (!state && isServerFunction(fn) && !lazyLoads.has(fn)) throw new DiagnosticError(HAMUR_E2491, { name: meta.label })
   if (!state) return
   state.meta = meta
   state.composed = undefined
