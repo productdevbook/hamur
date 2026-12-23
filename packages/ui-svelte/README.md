@@ -943,6 +943,11 @@ with the hooks in `src/phone-input/phoneInputParts.svelte.ts`: the Root is a pop
 group element (`rootRest`) and renders the hidden inputs after its children
 (`PhoneInputRootContent.svelte`); the picker's parts are the Combobox's.
 
+`payment-card` is not in upstream; the neutral suite `tests/ui/src/payment-card/` is its spec. Its parts are
+generated over dom's `paymentCardPrimitive` (Root, Brand) and one primitive for each of Number,
+Expiry and Cvc (`bun scripts/ui/gen-parts.ts payment-card --framework svelte`, and
+`payment-card-number`, `payment-card-expiry`, `payment-card-cvc`).
+
 `bottom-navigation` is not in upstream; the neutral suite `tests/ui/src/bottom-navigation/` is its spec. Its parts are
 generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item, the nested
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge): `bun scripts/ui/gen-parts.ts

@@ -665,6 +665,11 @@
     "angular:Input:autoCapitalize:missing": "The Angular Input takes `autocomplete`, `autocapitalize` and `spellcheck` as attributes under their HTML names, merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/password-input.md, As built: Angular).",
     "angular:Input:spellCheck:missing": "The Angular Input takes `autocomplete`, `autocapitalize` and `spellcheck` as attributes under their HTML names, merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/password-input.md, As built: Angular)."
   },
+  "payment-card": {
+    "web:Cvc:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:Expiry:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:Number:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
+  },
   "popconfirm": {
     "angular:Root:onConfirm:missing": "`onConfirm` is a function input in Angular, not a `confirm` output: its return value (a promise keeps the popup pending) is read by the runtime, which an output cannot return (docs/design/log/popconfirm.md, As built: Angular).",
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",

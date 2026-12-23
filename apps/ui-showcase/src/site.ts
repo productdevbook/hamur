@@ -1448,6 +1448,33 @@ const unsorted: ComponentInfo[] = [
     keys: [['Enter', 'Submits the form']],
   },
   {
+    id: 'payment-card',
+    label: 'Payment Card',
+    group: 'Inputs',
+    blurb: 'The card number, expiry date and security code of a checkout, sharing one brand.',
+    more: 'If your processor has hosted fields, use those. Grouping keeps the caret; the Field shows each error.',
+    parts: ['Root', 'Number', 'Expiry', 'Cvc', 'Brand'],
+    keys: [['Backspace', 'Deletes the digit before the caret, past the space or slash'], ['Ctrl+Z', 'Undoes the last edit']],
+  },
+  {
+    id: 'payment-card-form',
+    label: 'Payment Card Form',
+    group: 'Inputs',
+    blurb: 'A required card in a form that takes three brands.',
+    more: 'The digits are submitted under the Field names, which sends them to your server.',
+    parts: ['Root', 'Number', 'Expiry', 'Cvc', 'Brand'],
+    keys: [['Enter', 'Submits the form']],
+  },
+  {
+    id: 'payment-card-auto-advance',
+    label: 'Payment Card Auto Advance',
+    group: 'Inputs',
+    blurb: 'A card whose focus moves on once a field is full.',
+    more: 'A visible note says so, and the security code hint follows the brand.',
+    parts: ['Root', 'Number', 'Expiry', 'Cvc', 'Brand'],
+    keys: [['Backspace', 'In an empty field, goes back to the previous one']],
+  },
+  {
     id: 'currency-input',
     label: 'Currency Input',
     group: 'Inputs',
@@ -6697,6 +6724,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'payment-card',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6734,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

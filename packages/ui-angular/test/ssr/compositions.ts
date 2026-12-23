@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
@@ -2092,6 +2093,20 @@ export const compositions: Record<string, Type<unknown>> = {
         <span hamurMaskedInputGuide></span>
       </div>
       <p hamurFieldDescription>10-digit phone number</p>
+    </div>
+    <p>after</p>`,
+  ),
+  'payment-card': root(
+    [PaymentCard, Field],
+    `
+    <div hamurPaymentCardRoot>
+      <div hamurFieldRoot name="number">
+        <label hamurFieldLabel>Card number</label>
+        <input hamurPaymentCardNumber defaultValue="4111111111111111" />
+        <p hamurFieldDescription><span hamurPaymentCardBrand></span></p>
+      </div>
+      <input hamurPaymentCardExpiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+      <input hamurPaymentCardCvc aria-label="Security code" />
     </div>
     <p>after</p>`,
   ),

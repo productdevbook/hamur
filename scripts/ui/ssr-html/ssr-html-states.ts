@@ -119,7 +119,8 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason:
+        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -755,7 +756,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
+        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
     },
   ],
 }
@@ -1347,7 +1348,13 @@ expectedLogs['search-field'] = [
       'the Clear of a filled field starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
-for (const id of ['masked-input', 'currency-input', 'textarea-autosize', 'editable'])
+for (const id of [
+  'masked-input',
+  'currency-input',
+  'payment-card',
+  'textarea-autosize',
+  'editable',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -2689,6 +2696,15 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Number with its Brand, Expiry and Cvc; `field` renders each in a Field with a label and a
+  // description, else they take `aria-label`.
+  'payment-card': {
+    options: [
+      { prop: 'number', values: [undefined, '4111111111111111'] },
+      { prop: 'expiry', values: [undefined, '1229'] },
+    ],
+    unrendered: [WEB_NO_FIELD],
+  },
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
   log: {
     unrendered: [

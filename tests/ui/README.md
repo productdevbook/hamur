@@ -96,6 +96,10 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`payment-card` has its fixture in `src/payment-card/fixtures.tsx` (a Form holding the Root with the
+Number, Expiry and Cvc, each in a Field of its own with its errors, the Brand in the Number's
+description, and a controlled variant) and its cases in `src/payment-card/PaymentCard.test.tsx`; the
+input-event helpers are Masked Input's.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

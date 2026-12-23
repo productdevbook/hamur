@@ -1025,6 +1025,15 @@ angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root pass
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
 
+### Payment Card
+
+Not in upstream. `PaymentCard` is the array of Root, Number, Expiry, Cvc and Brand, generated over
+dom's `paymentCardPrimitive` and one primitive for each input (`bun scripts/ui/gen-parts.ts
+payment-card --framework angular`, and `payment-card-number`, `payment-card-expiry`,
+`payment-card-cvc`). The anatomy: `<div hamurPaymentCardRoot>`, `<input hamurPaymentCardNumber>`,
+`<input hamurPaymentCardExpiry>`, `<input hamurPaymentCardCvc>` and `<span hamurPaymentCardBrand>`.
+Outputs: `brandChange`, and `valueChange`, `valueComplete` and `valueInvalid` on each input.
+
 ### Bottom Navigation
 
 Not in upstream. `BottomNavigation` is the array of Root, List, Item, Link, Icon, Label and Badge,

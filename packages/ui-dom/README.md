@@ -931,6 +931,22 @@ Items' Links, or the first tabbable element of an Item without one, right to lef
 computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
 covers it.
 
+## Payment Card
+
+`payment-card` exports `paymentCardPrimitive` (Root, Brand) and one primitive per input,
+`paymentCardNumberPrimitive`, `paymentCardExpiryPrimitive` and `paymentCardCvcPrimitive`, their tags,
+`paymentCardDocs`, `paymentCardSamples` and `paymentCardTree`. Each input is the control of its own
+Field: `root` is the visible input, `input` the hidden one a renderer renders after it, which carries
+the `name`, the `pattern` and the custom validity. A renderer passes the Root's instance as the
+internal `root` option, sets `hasValueChangeHandler`, writes `api.model().text` once as the
+uncontrolled value and shows the Brand's slot state `label`. The inputs run on
+`FormattedInputController`, flushed on every commit. The Number writes the brand to the Root, in the
+event that changed it; `onBrandChange` is not called for the initial value. The clock is read only
+once an input is bound, so the error is in the event details and the validity, never in an attribute.
+A code the Field already validated is validated again when the brand changes what it is worth.
+`autoAdvance` moves on after a typed digit only, when no digit can follow, and back on Backspace in
+an empty input. `test/primitive/payment-card.test.ts` covers it.
+
 ## Scroll direction
 
 `scroll-direction` exports `watchScroll` (one passive listener per scroller, on the window for the

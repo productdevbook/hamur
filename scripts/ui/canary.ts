@@ -274,6 +274,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'mention-input': /^(MentionInput|mention-input\.)/,
   'transfer-list': /^(TransferList|transfer-list\.|list-reorder\.)/,
   'masked-input': /^(MaskedInput|masked-input\.)/,
+  'payment-card': /^(PaymentCard|payment-card\.)/,
   'currency-input': /^(CurrencyInput|currency-input\.)/,
   'month-calendar': /^(MonthCalendar|month-calendar\.|calendar\.)/,
   'month-range-calendar': /^(MonthRangeCalendar|month-range-calendar\.|calendar\.)/,
@@ -628,6 +629,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/overflow-list-idioms.test.ts'],
     },
     'visually-hidden': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'payment-card': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1093,6 +1098,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/transfer-list/root/TransferListRoot.tsx',
       'TransferListRoot',
     ),
+    'payment-card': react(
+      'packages/ui-react/src/payment-card/brand/PaymentCardBrand.tsx',
+      'PaymentCardBrand',
+    ),
     'masked-input': react(
       'packages/ui-react/src/masked-input/root/MaskedInputRoot.tsx',
       'MaskedInputRoot',
@@ -1301,6 +1310,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-vue/test/json-tree-view-idioms.test.ts'],
     },
     'masked-input': VUE_PRIMITIVE_ROOT,
+    'payment-card': VUE_PRIMITIVE_ROOT,
     'currency-input': VUE_PRIMITIVE_ROOT,
     'textarea-autosize': VUE_PRIMITIVE_ROOT,
     'week-calendar': {
@@ -1763,6 +1773,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/transfer-list/parts/TransferListRoot.svelte',
       insertAfter: /<script lang="ts" generics="[^"]*">\n/,
       tests: ['packages/ui-svelte/test/transfer-list-idioms.svelte.test.ts'],
+    },
+    'payment-card': {
+      file: 'packages/ui-svelte/src/payment-card/parts/PaymentCardRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
     },
     'masked-input': {
       file: 'packages/ui-svelte/src/masked-input/parts/MaskedInputRoot.svelte',

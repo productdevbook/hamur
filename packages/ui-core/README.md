@@ -1023,6 +1023,21 @@ Home and End, no wrap) and the development warnings (two active Links, more than
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
+## Payment Card
+
+`payment-card.ts` holds the decisions of Payment Card, a component upstream does not have:
+`PAYMENT_CARD_BRANDS` (prefixes, lengths, gaps, code length and whether there is a check digit) and
+`detectPaymentCardBrand`, which is certain once one brand is left or the digits hold the whole prefix
+of every candidate, the longest winning; `isLuhnValid`; `getPaymentCardNumberModel`,
+`getPaymentCardCodeModel` and `getPaymentCardExpiryModel` (the text, completeness, pattern and
+whether a digit can follow); `parsePaymentCardExpiry` (`MM/YY`, `MM/YYYY`, `YYYY-MM`, `MMYY`,
+`MMYYYY`, `YYYYMM`) and `getPaymentCardExpiryError`, which is given the current month; the edits
+`editPaymentCardNumber`, `editPaymentCardCode` and `editPaymentCardExpiry`, on Masked Input's
+`getMaskedInputEdit`, which keep the caret by its digit when the brand regroups the number and drop
+no digit for a shorter limit; `getPaymentCardInputEdit` (the edit behind an `input` without a
+cancelled `beforeinput`); and the labels, `getPaymentCardBrandLabel` and
+`getPaymentCardErrorMessage`. `test/payment-card.test.ts` covers them.
+
 ## Scroll direction
 
 `scroll-direction.ts` holds the rules of a bar that hides while the reader scrolls away from the start,

@@ -112,6 +112,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1056,6 +1057,20 @@ export const compositions: Composition[] = [
           h(PhoneInput.Input, { 'aria-label': 'Phone' }),
         ],
       ),
+    ],
+  },
+  {
+    name: 'PaymentCard',
+    render: () => [
+      h(PaymentCard.Root, null, () => [
+        h(Field.Root, { name: 'number' }, () => [
+          h(Field.Label, null, () => 'Card number'),
+          h(PaymentCard.Number, { defaultValue: '4111111111111111' }),
+          h(Field.Description, null, () => [h(PaymentCard.Brand)]),
+        ]),
+        h(PaymentCard.Expiry, { 'aria-label': 'Expiry date (MM/YY)', defaultValue: '1229' }),
+        h(PaymentCard.Cvc, { 'aria-label': 'Security code' }),
+      ]),
     ],
   },
   {

@@ -38,6 +38,7 @@ import { Meter } from '@base-ui/react/meter'
 import { MeterGroup } from '@base-ui/react/meter-group'
 import { OTPField } from '@base-ui/react/otp-field'
 import { MaskedInput } from '@base-ui/react/masked-input'
+import { PaymentCard } from '@base-ui/react/payment-card'
 import { Pagination } from '@base-ui/react/pagination'
 import { PasswordInput } from '@base-ui/react/password-input'
 import { Popconfirm } from '@base-ui/react/popconfirm'
@@ -372,6 +373,7 @@ const components: Record<string, unknown> = {
   MeterGroup,
   OTPField,
   MaskedInput,
+  PaymentCard,
   Pagination,
   PasswordInput,
   Popconfirm,

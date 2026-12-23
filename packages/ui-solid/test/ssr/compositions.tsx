@@ -108,6 +108,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1558,6 +1559,22 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  PaymentCard: {
+    covers: ['payment-card'],
+    render: () => (
+      <PaymentCard.Root>
+        <Field.Root name="number">
+          <Field.Label>Card number</Field.Label>
+          <PaymentCard.Number defaultValue="4111111111111111" />
+          <Field.Description>
+            <PaymentCard.Brand />
+          </Field.Description>
+        </Field.Root>
+        <PaymentCard.Expiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+        <PaymentCard.Cvc aria-label="Security code" />
+      </PaymentCard.Root>
     ),
   },
   BottomNavigation: {

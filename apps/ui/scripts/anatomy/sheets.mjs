@@ -9599,3 +9599,63 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Payment Card ═══════════════════════════════════════════════════════════════════════════
+// Root holding the Number with its Brand under it, then the Expiry and the Cvc side by side
+export function paymentCardDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 36 * S,
+    x0 = 72,
+    x1 = x0 + w,
+    size = 15,
+    half = (w - 12) / 2,
+    ex = x0 + half + 12,
+    top = 76,
+    row = top + 104
+  const field = (x, y, width, value) => [
+    box(x, y, width, h, 6, 'part'),
+    text(x + 12, y + 5.5, value, 'val st', size),
+  ]
+  return frame({
+    name: 'Payment Card',
+    total: 5,
+    scale: S,
+    parts: [
+      ['Root', 'div · data-brand'],
+      ['Number', 'input · cc-number'],
+      ['Brand', 'span · brand name'],
+      ['Expiry', 'input · cc-exp'],
+      ['Cvc', 'input · cc-csc'],
+    ],
+    body: [
+      rect(x0 - 10, top - h / 2 - 12, w + 20, row - top + h + 24, 6, 'thin dashed'),
+      ...field(x0, top, w, '4111 1111 1111 1111'),
+      text(x0, top + h / 2 + 18, 'Visa', 'dim start'),
+      ...field(x0, row, half, '12/29'),
+      ...field(ex, row, half, '123'),
+      dimH(x0, x1, row + h / 2 + 34, row + h / 2 + 12, '240'),
+    ],
+    bals: [
+      [1, x1 + 10, top - h / 2],
+      [2, x1, top],
+      [3, x0 + 34, top + h / 2 + 14],
+      [4, x0 + half, row],
+      [5, x1, row],
+    ],
+  })
+}
+export function paymentCardCover() {
+  const h = 26,
+    x0 = 50,
+    w = 180,
+    half = (w - 8) / 2
+  return cover('Payment Card', [
+    box(x0, 33, w, h, 6, 'part'),
+    text(x0 + 10, 37.5, '4111 1111 1111 1111', 'val st', 12),
+    box(x0, 69, half, h, 6, 'part'),
+    text(x0 + 10, 73.5, '12/29', 'val st', 12),
+    box(x0 + half + 8, 69, half, h, 6, 'part'),
+    text(x0 + half + 18, 73.5, '123', 'val st', 12),
+  ])
+}

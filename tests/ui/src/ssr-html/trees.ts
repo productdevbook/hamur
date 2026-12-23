@@ -44,6 +44,7 @@ import { listboxTree } from '../../../../packages/ui-dom/src/listbox'
 import { liveAnnouncerTree } from '../../../../packages/ui-dom/src/live-announcer'
 import { marqueeTree } from '../../../../packages/ui-dom/src/marquee'
 import { maskedInputTree } from '../../../../packages/ui-dom/src/masked-input'
+import { paymentCardTree } from '../../../../packages/ui-dom/src/payment-card'
 import { mediaPlayerTree } from '../../../../packages/ui-dom/src/media-player-primitive'
 import { mentionInputTree } from '../../../../packages/ui-dom/src/mention-input'
 import { contextMenuTree, menuTree } from '../../../../packages/ui-dom/src/menu'
@@ -170,6 +171,7 @@ export const trees: Record<string, PartTree> = {
   'live-announcer': liveAnnouncerTree,
   marquee: marqueeTree,
   'masked-input': maskedInputTree,
+  'payment-card': paymentCardTree,
   'media-player': mediaPlayerTree,
   'mention-input': mentionInputTree,
   menu: menuTree,

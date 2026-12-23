@@ -648,6 +648,13 @@ export const components: Record<string, string[]> = {
     'PasswordInputRoot',
     'PasswordInputToggle',
   ],
+  'payment-card': [
+    'PaymentCardBrand',
+    'PaymentCardCvc',
+    'PaymentCardExpiry',
+    'PaymentCardNumber',
+    'PaymentCardRoot',
+  ],
   'phone-input': [
     'PhoneInputCallingCode',
     'PhoneInputEmpty',

@@ -486,6 +486,10 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'payment-card',
+  'payment-card-number',
+  'payment-card-expiry',
+  'payment-card-cvc',
 ] as const
 
 /**
@@ -661,6 +665,10 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'payment-card',
+  'payment-card-number',
+  'payment-card-expiry',
+  'payment-card-cvc',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -951,6 +959,44 @@ const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
 const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', name })
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
+  'payment-card': {
+    content: {
+      brand: { from: '../PaymentCardBrandContent.svelte', name: 'PaymentCardBrandContent' },
+    },
+  },
+  'payment-card-number': {
+    component: 'PaymentCard',
+    root: 'Number',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'payment-card-expiry': {
+    component: 'PaymentCard',
+    root: 'Expiry',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'payment-card-cvc': {
+    component: 'PaymentCard',
+    root: 'Cvc',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
   'visually-hidden': {},
   sticky: {
     typedRef: true,
@@ -4061,6 +4107,33 @@ const ANGULAR_NAMES: Record<
     }
   >
 > = {
+  'payment-card': {
+    brand: { hooks: { from: '../paymentCardParts', name: 'injectPaymentCardBrand' } },
+  },
+  'payment-card-number': {
+    root: {
+      class: 'PaymentCardNumber',
+      selector: 'input[hamurPaymentCardNumber]',
+      exportAs: 'hamurPaymentCardNumber',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardNumber' },
+    },
+  },
+  'payment-card-expiry': {
+    root: {
+      class: 'PaymentCardExpiry',
+      selector: 'input[hamurPaymentCardExpiry]',
+      exportAs: 'hamurPaymentCardExpiry',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardExpiry' },
+    },
+  },
+  'payment-card-cvc': {
+    root: {
+      class: 'PaymentCardCvc',
+      selector: 'input[hamurPaymentCardCvc]',
+      exportAs: 'hamurPaymentCardCvc',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardCvc' },
+    },
+  },
   tooltip: {
     trigger: {
       hooks: { from: '../tooltipParts', name: 'injectTooltipTrigger' },
@@ -10070,6 +10143,24 @@ const SHARED_MODULES: Record<
     webDir?: string
   }
 > = {
+  'payment-card-number': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/number',
+    webModule: 'src/payment-card/index.ts',
+  },
+  'payment-card-expiry': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/expiry',
+    webModule: 'src/payment-card/index.ts',
+  },
+  'payment-card-cvc': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/cvc',
+    webModule: 'src/payment-card/index.ts',
+  },
   'tooltip-provider': { module: 'tooltip', types: 'tooltip', dir: 'tooltip/provider' },
   'alert-dialog': { module: 'dialog', tags: 'dialogTags' },
   'drawer-provider': { module: 'drawer', types: 'drawer', dir: 'drawer/provider' },

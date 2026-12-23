@@ -6,6 +6,7 @@ export const components = [
   'angle-slider',
   'avatar',
   'bottom-navigation',
+  'payment-card',
   'breadcrumb',
   'button',
   'calendar-heatmap',
