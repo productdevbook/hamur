@@ -1,5 +1,5 @@
 import { Form, useAction } from "@hamur/adapter-react"
-import { subscribe } from "../../server/index.ts"
+import { subscribe } from "#server"
 
 export default function Subscribe() {
   const { failure, pending } = useAction(subscribe)
