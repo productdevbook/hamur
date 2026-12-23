@@ -115,8 +115,8 @@ export async function storeState(
     const version = crypto.randomUUID()
     const update =
       read === null
-        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, check_at = ${check}, version = ${version} where server = ${server} and id = ${id} and as_of is null`
-        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, check_at = ${check}, version = ${version} where server = ${server} and id = ${id} and as_of = ${read}`
+        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, check_at = ${check}, version = ${version}, waiting = 0 where server = ${server} and id = ${id} and as_of is null`
+        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, check_at = ${check}, version = ${version}, waiting = 0 where server = ${server} and id = ${id} and as_of = ${read}`
     const added = row ? [] : [newRow(db, server, id)]
     const told = events.map(
       (event) => db.run`${insertEvent(server, event, new Date(tells!.now()), { customer: id, version })}`,
@@ -134,17 +134,18 @@ export interface DueCustomer {
   read: Date | string
 }
 
-/** The customers that are due, the longest first. A URL cannot name the IDs `.` and `..`, so Polar cannot be asked about them. */
+/** The customers that are due, the longest first: the buyers who wait for what they paid, or all others. A URL cannot name the IDs `.` and `..`, so Polar cannot be asked about them. */
 export const dueCustomers = async (
   db: Database,
   server: PolarServer,
+  waiting: boolean,
   at: Date,
   limit: number,
 ): Promise<DueCustomer[]> => {
   const rows = await db.sql<{
     id: string
     check_at: Date | string
-  }>`select id, check_at from polar_customers where server = ${server} and check_at <= ${at} and delete_at is null and deleted_at is null and id not in ('.', '..') order by check_at limit ${limit}`
+  }>`select id, check_at from polar_customers where server = ${server} and waiting = ${waiting ? 1 : 0} and check_at <= ${at} and delete_at is null and deleted_at is null and id not in ('.', '..') order by check_at limit ${limit}`
   return rows.map(({ id, check_at }) => ({ id, read: check_at }))
 }
 
@@ -160,11 +161,11 @@ export async function takeCustomer(
   return changes > 0
 }
 
-/** Has the customer read from Polar again at `at`, or sooner if that was due. */
+/** Has a customer who may wait for what they paid read from Polar again at `at`, or sooner if that was due. */
 export async function checkBy(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
   await db.batch([
     newRow(db, server, id),
-    db.run`update polar_customers set check_at = ${at} where server = ${server} and id = ${id} and (check_at is null or check_at > ${at})`,
+    db.run`update polar_customers set waiting = 1, check_at = case when check_at < ${at} then check_at else ${at} end where server = ${server} and id = ${id}`,
   ])
 }
 

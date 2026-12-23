@@ -1,14 +1,17 @@
 import type { Database } from "@hamur/db"
 import type { Logger } from "hamur/server"
-import { createSqlFragment, diagnostic } from "hamur/server/internal"
+import { diagnostic, DiagnosticError } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
+import { createAsking, isAboutOne, type Asking } from "./asking.ts"
 import type { Names } from "./billing.ts"
-import { dueCheckouts, takeCheck, type DueCheckout } from "./checkouts.ts"
+import { dueCheckouts, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
 import { checkBy, dueCustomers, readCopy, takeCustomer } from "./copy.ts"
+import { listValues } from "./event-rows.ts"
 import type { Events } from "./events.ts"
-import { orderOf, paidEventId, refundEventId, type Orders, type PolarOrder } from "./orders.ts"
+import { orderOf, paidEventId, refundEventId, type OrderNews, type Orders, type PolarOrder } from "./orders.ts"
 import type { Products } from "./products.ts"
 import { PolarRefusedError, refused, unavailable, type PolarCall } from "./request.ts"
+import { dueRefunds, endRefund, moveRefund, noteRefunds, refundOf } from "./refunds.ts"
 import { isObject, type CustomerState, type DatedState } from "./state.ts"
 import { HAMUR_W7221 } from "../diagnostics/HAMUR_W7221.ts"
 
@@ -19,6 +22,7 @@ export interface SyncOptions {
   call: PolarCall
   /** The state of a customer, asked of Polar. */
   read(id: string): Promise<DatedState>
+  /** Those that write an event and leave the telling to the end of the run. */
   events: Events
   orders: Orders
   products: Pick<Products, "refreshAll">
@@ -29,28 +33,44 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-/** The most customers, and the most checkouts, of one run. */
+/** The most of one run: of the buyers who wait, of the other customers, of the checkouts and of the orders with a refund. */
 const MOST = 100
 /** How long a run has a customer to itself. */
 const CLAIM = 2 * MINUTE
-/** When a customer whose state Polar refuses is asked about again. */
-const REFUSED = HOUR
+/** When what Polar does not answer is asked for again, if it answers the rest; and if it answers nothing. */
+const UNREAD = HOUR
+const DOWN = 10 * MINUTE
 /** How long a run has the orders, or the daily work, to itself. */
 const JOB_CLAIM = 10 * MINUTE
 /** Orders older than this are not looked for. */
 const ORDERS_OF = 3 * DAY
+/** How long after its payment a checkout is looked at, and for how long an order with a refund is tried. */
+const CHECKED_FOR = 7 * DAY
+const TRIED_FOR = 30 * DAY
+/** How much Polar's clock may be behind, and a refund late in its list. */
+const OVERLAP = 5 * MINUTE
 const PAGE = 100
 const MOST_PAGES = 10
 /** How long the rows of told events and of deleted customers stay. */
 const KEPT = 100 * DAY
 const ORDERS = "/v1/orders/"
+const REFUNDS = "/v1/refunds/"
 
-type Job = "orders" | "daily"
+type Job = "orders" | "refunds" | "daily"
+
+/** One run: its log, and whether it may ask Polar for more. */
+interface Run {
+  log: Logger
+  asking: Asking
+  goesOn(): boolean
+  /** Whether the config lists the product of an order, looked up once for each product. */
+  isListed(order: PolarOrder): Promise<boolean>
+}
 
 interface Turn {
   /** When the first run was: what happened before is not told. */
   since: Date
-  /** Where the last run stopped in a list it could not end. */
+  /** Where the last run stopped in a list of orders it could not end; from when on the refunds are new. */
   seenTo: Date | undefined
 }
 
@@ -62,7 +82,7 @@ export function createSync({ server, names, database, call, read, events, orders
   async function turnOf(name: Job): Promise<Turn | undefined> {
     const db = database()
     // An order may be older than the first run after a deployment, which comes within 5 minutes.
-    const since = at(-5 * MINUTE)
+    const since = at(-OVERLAP)
     if (db.dialect === "mysql")
       await db.run`insert into polar_sync (server, name, due_at, since) values (${server}, ${name}, ${at()}, ${since}) on duplicate key update name = values(name)`
     else
@@ -90,20 +110,16 @@ export function createSync({ server, names, database, call, read, events, orders
     // D1 binds at most 100 values.
     for (let from = 0; from < ids.length; from += 90) {
       const some = ids.slice(from, from + 90)
-      const list = createSqlFragment((dialect, first) => ({
-        text: some.map((_, index) => (dialect === "postgres" ? `$${first + index}` : "?")).join(", "),
-        values: some,
-      }))
       const rows = await database().sql<{
         id: string
-      }>`select id from polar_events where server = ${server} and id in (${list})`
+      }>`select id from polar_events where server = ${server} and id in (${listValues(some)})`
       for (const { id } of rows) found.add(id)
     }
     return found
   }
 
-  /** Whether the config lists the product of an order, looked up once for each product. */
-  function createListed(): (order: PolarOrder) => Promise<boolean> {
+  /** A product that cannot be read fails each of its orders with the one error. */
+  function createListed(): Run["isListed"] {
     const found = new Map<string | null, Promise<boolean>>()
     return (order) => {
       let listed = found.get(order.product)
@@ -115,6 +131,14 @@ export function createSync({ server, names, database, call, read, events, orders
     }
   }
 
+  async function listOf(path: string, query: Record<string, string | number>): Promise<unknown[]> {
+    const answer = await call("GET", path, { query })
+    if (!answer.ok) throw refused("GET", path, answer)
+    const items: unknown = isObject(answer.data) ? answer.data.items : undefined
+    if (!Array.isArray(items)) throw unavailable(`answered GET ${path} without a list`, {})
+    return items
+  }
+
   /** The IDs of the events an order is to have, if its product is listed. */
   const factsOf = (order: PolarOrder): string[] => {
     const paid = order.paid ? [paidEventId(order.id)] : []
@@ -122,85 +146,153 @@ export function createSync({ server, names, database, call, read, events, orders
     return [...paid, ...refund]
   }
 
-  /** Tells of the orders in `items` that no webhook told of, and has their customers read. */
-  async function catchUp(
-    items: unknown[],
-    isListed: (order: PolarOrder) => Promise<boolean>,
-    log: Logger,
-  ): Promise<Date | undefined> {
-    const found: Array<{ order: PolarOrder; facts: string[] }> = []
-    let last: Date | undefined
-    for (const item of items) {
+  /** Writes the events of a listed order, and has its customer read. */
+  async function catchUp(order: PolarOrder, news: OrderNews, { isListed }: Run): Promise<void> {
+    if (!(await isListed(order))) return
+    const { externalId, deleted } = order.customer
+    // First, since the order is not looked at again once its events are written.
+    if (externalId !== null && !deleted) await checkBy(database(), server, externalId, at())
+    await orders.apply(order, news)
+  }
+
+  /** Tells of the orders in `items` that no webhook told of; the time of the last one that was looked at. An order that fails is left to the next look at the last days. */
+  async function catchUpAll(items: unknown[], run: Run): Promise<Date | undefined> {
+    const found = items.flatMap((item) => {
       const order = orderOf(item)
-      if (!order) {
-        log.error(`polar: GET ${ORDERS} answered with an order that cannot be read, which is not told`)
-        continue
-      }
-      last = new Date(order.createdAt)
-      const facts = factsOf(order)
-      if (facts.length && (await isListed(order))) found.push({ order, facts })
-    }
+      if (!order) run.log.error(`polar: GET ${ORDERS} answered with an order that cannot be read, which is not told`)
+      return order ? [{ order, facts: factsOf(order) }] : []
+    })
     const told = await known(found.flatMap(({ facts }) => facts))
+    let last: Date | undefined
     for (const { order, facts } of found) {
+      if (!run.goesOn()) break
+      last = new Date(order.createdAt)
       if (facts.every((id) => told.has(id))) continue
-      await orders.apply(order, { paidAt: new Date(order.createdAt), refunded: true })
-      const { externalId, deleted } = order.customer
-      if (externalId !== null && !deleted) await checkBy(database(), server, externalId, at())
+      try {
+        await catchUp(order, { paidAt: last, refunded: true }, run)
+      } catch (error) {
+        run.asking.failed(error)
+        run.log.error(`polar: order ${order.id} is not told yet, its product or its customer could not be read`)
+      }
     }
     return last
   }
 
   /** Once an hour: the orders of the last days, in as many runs as they need. */
-  async function readOrders(signal: AbortSignal, log: Logger): Promise<void> {
+  async function readOrders(run: Run): Promise<void> {
     const turn = await turnOf("orders")
     if (!turn) return
     const from = new Date(Math.max(turn.since.getTime(), now() - ORDERS_OF, turn.seenTo?.getTime() ?? 0))
-    const isListed = createListed()
     let last = turn.seenTo
     for (let page = 1; page <= MOST_PAGES; page++) {
-      if (signal.aborted) break
       const query = { created_after: from.toISOString(), sorting: "created_at", limit: PAGE, page }
-      const answer = await call("GET", ORDERS, { query })
-      if (!answer.ok) throw refused("GET", ORDERS, answer)
-      const items: unknown = isObject(answer.data) ? answer.data.items : undefined
-      if (!Array.isArray(items)) throw unavailable(`answered GET ${ORDERS} without a list`, {})
-      last = (await catchUp(items, isListed, log)) ?? last
+      const items = await listOf(ORDERS, query)
+      run.asking.heard()
+      last = (await catchUpAll(items, run)) ?? last
+      if (!run.goesOn()) break
       if (items.length < PAGE) return finish("orders", at(HOUR))
     }
     // Two orders may have one time, so the next list begins just before the last one.
     await finish("orders", at(), last ? new Date(last.getTime() - 1) : null)
   }
 
+  /** Once an hour: which orders have a refund that is new, however old the order is. */
+  async function listRefunds({ log, asking, goesOn }: Run): Promise<void> {
+    const turn = await turnOf("refunds")
+    if (!turn) return
+    const next = at(-OVERLAP)
+    const from = turn.seenTo ?? turn.since
+    for (let page = 1; ; page++) {
+      const items = await listOf(REFUNDS, { sorting: "-created_at", limit: PAGE, page })
+      asking.heard()
+      const refunds = items.flatMap((item) => {
+        const refund = refundOf(item)
+        if (!refund) log.error(`polar: GET ${REFUNDS} answered with a refund that cannot be read, which is not told`)
+        return refund ?? []
+      })
+      const recent = refunds.filter(({ createdAt }) => createdAt > from)
+      await noteRefunds(database(), server, recent, at())
+      if (items.length < PAGE || recent.length < refunds.length) break
+      if (!goesOn()) return
+    }
+    await finish("refunds", at(HOUR), next)
+  }
+
+  const hasPending = async (order: string): Promise<boolean> =>
+    (await listOf(REFUNDS, { order_id: order, limit: PAGE })).some((item) => refundOf(item)?.status === "pending")
+
+  /** Tells what was given back of the orders that have a new refund. */
+  async function readRefunds(run: Run): Promise<void> {
+    const { log, asking } = run
+    const db = database()
+    for (const due of await dueRefunds(db, server, at(), MOST)) {
+      if (!run.goesOn()) return
+      const until = at(JOB_CLAIM)
+      if (!(await moveRefund(db, server, due, until))) continue
+      const refund = { ...due, read: until }
+      try {
+        // Before the order, whose sum may lack a refund that ends between the two.
+        const pending = refund.pending && (await hasPending(refund.order))
+        const order = await orders.read(refund.order)
+        asking.heard()
+        if (order && order.refunded > 0 && !(await known([refundEventId(order.id, order.refunded)])).size)
+          await catchUp(order, { refunded: true }, run)
+        if (pending && now() - refund.since.getTime() < TRIED_FOR) await moveRefund(db, server, refund, at(HOUR))
+        else await endRefund(db, server, refund)
+      } catch (error) {
+        asking.failed(error)
+        if (error instanceof DiagnosticError) return
+        if (!isAboutOne(error)) continue
+        if (now() - refund.since.getTime() < TRIED_FOR) {
+          log.error(`polar: the refund of order ${refund.order} is not told yet, the order could not be read`)
+          await moveRefund(db, server, refund, at(asking.answered ? UNREAD : DOWN))
+        } else {
+          log.error(`polar: the refund of order ${refund.order} is not told, the order could not be read for 30 days`)
+          await endRefund(db, server, refund)
+        }
+      }
+    }
+  }
+
   /** Whether the copy was read after the check was due, so that it says what came of the payment. */
   const isRead = (asOf: Date | undefined, { checkAt }: DueCheckout) => asOf !== undefined && asOf >= checkAt
 
   /** Has the customers read whose checkout began a while ago or was paid by an order. */
-  async function readBuyers(signal: AbortSignal): Promise<void> {
+  async function readBuyers(): Promise<void> {
     const db = database()
-    for (const checkout of await dueCheckouts(db, server, at(), MOST)) {
-      if (signal.aborted) return
-      const { customer, order } = checkout
-      if (order !== undefined && isRead((await readCopy(db, server, customer)).asOf, checkout)) continue
-      await checkBy(db, server, customer, at())
-      if (order === undefined) await takeCheck(db, server, checkout)
+    for (const checkout of await dueCheckouts(db, server, false, at(), MOST)) {
+      await checkBy(db, server, checkout.customer, at())
+      await takeCheck(db, server, checkout)
     }
+    for (const checkout of await dueCheckouts(db, server, true, at(), MOST))
+      if (!isRead((await readCopy(db, server, checkout.customer)).asOf, checkout))
+        await checkBy(db, server, checkout.customer, at())
   }
 
-  async function readCustomers(signal: AbortSignal, log: Logger): Promise<void> {
+  /** The buyers who wait first, so that many who are due for a look do not keep them waiting. */
+  async function readCustomers({ log, asking, goesOn }: Run): Promise<void> {
     const db = database()
-    for (const customer of await dueCustomers(db, server, at(), MOST)) {
-      if (signal.aborted) return
+    const waiting = await dueCustomers(db, server, true, at(), MOST)
+    const others = await dueCustomers(db, server, false, at(), MOST)
+    const unread: string[] = []
+    for (const customer of [...waiting, ...others]) {
+      if (!goesOn()) break
       if (!(await takeCustomer(db, server, customer, at(CLAIM)))) continue
       try {
-        await events.store(customer.id, await read(customer.id))
+        const state = await read(customer.id)
+        asking.heard()
+        await events.store(customer.id, state)
       } catch (error) {
-        if (!(error instanceof PolarRefusedError)) throw error
-        // What Polar says of one customer must not keep it from the others.
-        log.error(`polar: ${error.message}`)
-        const until = at(REFUSED)
-        await db.run`update polar_customers set check_at = ${until} where server = ${server} and id = ${customer.id} and check_at < ${until}`
+        asking.failed(error)
+        if (error instanceof DiagnosticError) break
+        if (error instanceof PolarRefusedError) log.error(`polar: ${error.message}`)
+        if (isAboutOne(error)) unread.push(customer.id)
       }
     }
+    // What Polar says of one customer must not keep it from the others.
+    const until = at(asking.answered ? UNREAD : DOWN)
+    for (const id of unread)
+      await db.run`update polar_customers set check_at = ${until} where server = ${server} and id = ${id} and check_at < ${until}`
   }
 
   /** Whether an order paid for the product and none of its benefits is there. A subscription that is over, or of another product by now, owes none. */
@@ -211,51 +303,63 @@ export function createSync({ server, names, database, call, read, events, orders
     return !state.benefits.some(({ benefit }) => listed.benefits.includes(benefit))
   }
 
-  async function checkPaid(signal: AbortSignal, log: Logger): Promise<void> {
+  async function checkPaid({ log }: Run): Promise<void> {
     const db = database()
-    for (const checkout of await dueCheckouts(db, server, at(), MOST)) {
-      if (signal.aborted) return
-      const { customer, product, order, checkAt } = checkout
-      if (order === undefined) continue
+    for (const checkout of await dueCheckouts(db, server, true, at(), MOST)) {
+      const { customer, product, paidAt } = checkout
       const { state, asOf } = await readCopy(db, server, customer)
       const read = isRead(asOf, checkout)
       const deleted = asOf !== undefined && state === undefined
-      // A customer who cannot be read for a day is given up, or the checkout would be looked at in every run.
-      if (!read && !deleted && now() - checkAt.getTime() < DAY) continue
+      if (!read && !deleted && paidAt && now() - paidAt.getTime() < CHECKED_FOR) {
+        await moveCheck(db, server, checkout, at(UNREAD))
+        continue
+      }
       const nothing = read && state !== undefined && opensNothing(product, state)
       if (!(await takeCheck(db, server, checkout)) || !nothing) continue
       const benefits = names.products[product]!.benefits.join(", ")
-      log.warn(diagnostic(HAMUR_W7221, { order, product: JSON.stringify(product), benefits }))
+      log.warn(diagnostic(HAMUR_W7221, { order: checkout.order!, product: JSON.stringify(product), benefits }))
     }
   }
 
   /** Once a day: the rows past their time, and the products. */
-  async function runDaily(): Promise<void> {
+  async function runDaily({ goesOn }: Run): Promise<void> {
     if (!(await turnOf("daily"))) return
     const db = database()
     const before = at(-KEPT)
     await db.run`delete from polar_events where server = ${server} and emitted_at < ${before}`
     await db.run`delete from polar_customers where server = ${server} and deleted_at < ${before}`
+    if (!goesOn()) return
     await products.refreshAll()
     await finish("daily", at(DAY))
   }
 
   return {
-    /** One run. The first call that Polar does not answer ends what is asked of Polar; the events are told in any case. */
+    /** One run. What Polar does not answer is left for later, and a Polar that answers nothing is asked no more; the rest is done in any case. */
     async run({ signal, log }: { signal: AbortSignal; log: Logger }): Promise<void> {
-      let failure: { error: unknown } | undefined
-      try {
-        await readOrders(signal, log)
-        await readBuyers(signal)
-        await readCustomers(signal, log)
-        await checkPaid(signal, log)
-        if (!signal.aborted) await runDaily()
-      } catch (error) {
-        failure = { error }
+      const asking = createAsking()
+      const run: Run = { log, asking, goesOn: () => asking.open && !signal.aborted, isListed: createListed() }
+      const parts: Array<{ asks: boolean; work(run: Run): Promise<void> }> = [
+        { asks: true, work: readOrders },
+        { asks: true, work: listRefunds },
+        { asks: true, work: readRefunds },
+        { asks: false, work: readBuyers },
+        { asks: true, work: readCustomers },
+        { asks: false, work: checkPaid },
+        { asks: false, work: runDaily },
+      ]
+      for (const { asks, work } of parts) {
+        if (signal.aborted) break
+        if (asks && !run.goesOn()) continue
+        try {
+          await work(run)
+        } catch (error) {
+          asking.failed(error)
+          if (error instanceof PolarRefusedError) log.error(`polar: ${error.message}`)
+        }
       }
       await events.tellDue(signal)
       // A Polar that is down is in the log already, and the next run goes on.
-      if (failure && (failure.error as { status?: unknown }).status !== 503) throw failure.error
+      if (asking.error) throw asking.error.value
     },
   }
 }

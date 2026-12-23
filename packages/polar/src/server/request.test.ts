@@ -167,14 +167,14 @@ describe("a request", () => {
       "answered 503 to GET /v1/orders/",
     )
     await unavailable(
-      request("GET", "/v1/refunds/", {}, fake(undefined)),
-      "is the fake in this run, which has no answer to GET /v1/refunds/",
+      request("GET", "/v1/discounts/", {}, fake(undefined)),
+      "is the fake in this run, which has no answer to GET /v1/discounts/",
     )
     expect(asked.map(({ method, url }) => `${method} ${url.replace(/^http:\/\/localhost/, "")}`)).toEqual([
       "GET /v1/products/?external_id=a&external_id=b",
       "POST /v1/checkouts/",
       "GET /v1/orders/",
-      "GET /v1/refunds/",
+      "GET /v1/discounts/",
     ])
     expect(await asked[1]!.json()).toEqual({ a: 1 })
     expect(sent).toEqual([])

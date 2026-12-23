@@ -38,15 +38,19 @@ const base = {
   now: () => Date.now(),
 }
 
-export const events = createEvents({
+const telling = {
   ...base,
   settle: SETTLE,
   emit: emitAppEvent,
+  log: () => useLogger(runningEvent()).child({ name: "polar" }),
+}
+
+export const events = createEvents({
+  ...telling,
   later(work) {
     const event = runningEvent()
     return event ? after(event, work) : work()
   },
-  log: () => useLogger(runningEvent()).child({ name: "polar" }),
 })
 
 const shared = { ...base, store: events.store }
@@ -55,9 +59,20 @@ export const access = createAccess({ ...shared, customerFile, sessionUser })
 
 export const products = createProducts({ ...shared, call })
 
-export const orders = createOrders({ ...shared, call, externalIdOf: products.externalIdOf, events })
+const ordering = { ...shared, call, externalIdOf: products.externalIdOf }
 
-export const sync = createSync({ ...shared, call, events, orders, products })
+export const orders = createOrders({ ...ordering, events })
+
+/** A run of `polar:sync` tells at its end, where no listener keeps it from the next customer. */
+const untold = createEvents({ ...telling, later: () => {} })
+
+export const sync = createSync({
+  ...shared,
+  call,
+  events: untold,
+  orders: createOrders({ ...ordering, events: untold }),
+  products,
+})
 
 const shop = createShop({
   ...shared,

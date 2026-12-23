@@ -8,6 +8,7 @@ create table polar_customers (
   delete_at datetime(3),
   deleted_at datetime(3),
   version varchar(36),
+  waiting int not null default 0,
   primary key (server, id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
 

@@ -38,7 +38,7 @@ With `"fake"` the module plays Polar in the app's own process. It sells the prod
 The `url` of a checkout and the `customer_portal_url` of a customer session are pages of the fake, plain forms that work without JavaScript and say that no money moves. A checkout has **Pay**, **Decline** and **Back**; the portal has **Cancel**, **Resume**, and **Pay** for a subscription whose payment failed. They lead only to the `success_url` and the `return_url` that the app sent. As Polar does, the fake adds a `customer_session_token` to the `success_url` of a buyer who paid: it opens the portal, so keep the query of that address out of logs.
 
 - A webhook that the app does not answer with a 2xx is kept, and sent again with the next one.
-- A call, a field or a filter that the module does not use itself has no answer: the call is a 503 whose `cause` says `Polar is the fake in this run, which has no answer to GET /v1/refunds/`.
+- A call, a field or a filter that the module does not use itself has no answer: the call is a 503 whose `cause` says `Polar is the fake in this run, which has no answer to GET /v1/discounts/`.
 - An email address whose domain takes no mail is a 422, as it is at Polar: `example.com`, `example.net`, `example.org`, a name without a period such as `localhost`, and all below `.example`, `.invalid` and `.localhost`. An address below `.test` works in the fake alone.
 - A checkout with an `external_customer_id` that no customer has is sold to the customer who has the email address, if there is one, and the ID is lost. `POST /v1/customers/` before the checkout makes sure of the ID, and is a 422 for an address that is taken.
 - There are no discounts and no trials, an order has a tax only where [`fakePolar.pay`](#fakepolar-fakepolar) gives it one, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar).
@@ -49,14 +49,15 @@ A production build has no part of the fake, and no option, variable or header tu
 
 A task of the module that runs every 5 minutes, beside the app's own tasks of that schedule, so a webhook that never comes makes the app late and not wrong. Each run
 
-- reads the customers that are due from Polar, at most 100, those due the longest first: a day after the last state, an hour after a period, a trial or a cancelled subscription ends, and for 30 days after a customer lost everything, since a card that failed may still be charged;
-- reads the buyer of a checkout that began 15 minutes ago, so one who paid and closed the browser gets in within about 20 minutes;
+- reads the buyer of a checkout that began 15 minutes ago, so one who paid and closed the browser gets in within about 20 minutes. Buyers who wait go first, at most 100 a run;
+- reads the other customers that are due, at most 100, those due the longest first: a day after the last state, an hour after a period, a trial or a cancelled subscription ends, and for 30 days after a customer lost everything, since a card that failed may still be charged;
 - reads, once an hour, the orders of the last 3 days and tells of those no webhook told of, none older than the module's first run;
+- reads, once an hour, the refunds since the last look and tells of those no webhook told of, however old the order is;
 - warns once of an order that was paid 10 minutes ago and opened nothing: `order 7c0a1f0e… of "pro-monthly" is paid and Polar has granted none of its benefits (pro); attach them to the product in Polar`;
 - tells the [events](#events) that were not told;
 - once a day, reads the products of the options, and deletes the rows of events told 100 days ago and of customers deleted 100 days ago.
 
-An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A Polar that does not answer, or answers 429, ends what the run asks of it, and the next run goes on. The access token needs the scopes `customers:read`, `orders:read` and `products:read`. Two processes that run it at once share the work.
+An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for is asked about again an hour later, and the run goes on with the others. After three calls in a row without an answer, or a 429, the run asks Polar nothing more, does what needs no answer, and a later run goes on. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`. Two processes that run it at once share the work.
 
 On a preset without [scheduled tasks](/tasks) nothing runs it: call it from a scheduler of your own, `runTask("polar:sync")`. Without it an event whose listener failed is not told again, and `polar.access.revoked` waits for the next state of the customer.
 
@@ -170,7 +171,8 @@ export default defineListener({
 ```
 
 - **At least once.** An event is told until its listeners are done: one that throws, or a process that stops, has it told again by [`polar:sync`](#polarsync) after 5 minutes. A listener that must act once uses `order` as its key, as above. One event has one row, however often Polar sends it, and of several processes one tells it.
-- **A listener has 5 minutes.** One that may need longer sets `queue: true`, or the event is told again while it runs.
+- **A listener has 5 minutes.** After that the log says so and the event is told again, also while the listener still runs. One that may need longer sets `queue: true`.
+- **Access is told as it is.** An event of access that is told late, and is no longer true by then, is not told. Two can still cross, so a listener that keeps a flag of its own asks [`hasAccess({ customer }, benefit)`](#hasaccess) and stores the answer, whichever of the two events it got.
 - **In no order.** Polar's webhooks may come late, so a refund can be told before the payment, and of two refunds the larger `refunded` is the later one.
 - An order for a product, or a benefit, that the options do not list tells nothing: it is of another app in the same organization.
 - `hasAccess` follows a lost benefit at once; only the event waits 2 minutes. With the fake it does not wait.

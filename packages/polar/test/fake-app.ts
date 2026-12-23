@@ -16,7 +16,13 @@ import { createOrders } from "../src/server/orders.ts"
 import { createPortal } from "../src/server/portal.ts"
 import { createProducts } from "../src/server/products.ts"
 import { readState } from "../src/server/read-state.ts"
-import { callPolar, type PolarAccess, type PolarMethod, type PolarRequestOptions } from "../src/server/request.ts"
+import {
+  callPolar,
+  unavailable,
+  type PolarAccess,
+  type PolarMethod,
+  type PolarRequestOptions,
+} from "../src/server/request.ts"
 import { createShop } from "../src/server/shop.ts"
 import { createSync } from "../src/server/sync.ts"
 import { createWebhook } from "../src/server/webhook.ts"
@@ -60,6 +66,8 @@ interface FakeAppState {
   listener: ((name: keyof PolarEvents, payload: unknown) => Promise<unknown>) | undefined
   /** What `polar:sync` reads of a customer, in the place of the fake's answer. */
   answerState: ((id: string) => Promise<DatedState>) | undefined
+  /** Whether `polar:sync` gets no answer to a call of this path. */
+  silent: ((path: string) => boolean) | undefined
   /** What waiting is, in the place of moving the clock. */
   sleep: ((ms: number) => Promise<unknown>) | undefined
   /** The milliseconds the app waited. */
@@ -101,6 +109,7 @@ export async function fakeApp({
     failPatch: undefined,
     listener: undefined,
     answerState: undefined,
+    silent: undefined,
     sleep: undefined,
     slept: [],
   }
@@ -109,8 +118,6 @@ export async function fakeApp({
   const afterwards: Array<() => Promise<void>> = []
   const told: Array<{ name: keyof PolarEvents; payload: unknown }> = []
   const logs: LogRecord[] = []
-  /** A task has no answer to wait for. */
-  let inTask = false
 
   const fake = createFake({
     file,
@@ -164,16 +171,16 @@ export async function fakeApp({
     now: () => state.now,
   } as const
   const log = createLogger({ sink: { write: (record) => void logs.push(record) } })
-  const events = createEvents({
+  const telling = {
     ...base,
     settle: gone,
-    async emit(name, payload) {
+    async emit(name: keyof PolarEvents, payload: unknown) {
       await state.listener?.(name, payload)
       told.push({ name, payload })
     },
-    later: (work) => (inTask ? work() : void afterwards.push(work)),
     log: () => log,
-  })
+  }
+  const events = createEvents({ ...telling, later: (work) => void afterwards.push(work) })
   const shared = { ...base, store: events.store }
   const products = createProducts(shared)
   /** What a webhook asks Polar is not among the calls. */
@@ -181,19 +188,24 @@ export async function fakeApp({
   const orders = createOrders({ ...quiet, externalIdOf: createProducts(quiet).externalIdOf, events })
   /** The calls of `polar:sync`. */
   const synced: string[] = []
-  const sync = createSync({
+  const syncing = {
     ...quiet,
-    async call(method, path, options) {
+    async call(...[method, path, options]: Parameters<typeof call>) {
       synced.push(`${method} ${path}`)
+      if (state.silent?.(path)) throw unavailable("did not answer", {})
       return callPolar(polar, method, path, options)
     },
+  }
+  const untold = createEvents({ ...telling, later: () => {} })
+  const sync = createSync({
+    ...syncing,
     async read(id) {
       synced.push(`GET state ${id}`)
       return state.answerState ? state.answerState(id) : readState(polar, id)
     },
-    events,
-    orders,
-    products: createProducts(quiet),
+    events: untold,
+    orders: createOrders({ ...syncing, externalIdOf: createProducts(syncing).externalIdOf, events: untold }),
+    products: createProducts(syncing),
   })
   /** A visitor is who the header `x-user` names. */
   const access = createAccess({
@@ -248,12 +260,7 @@ export async function fakeApp({
     /** One run of `polar:sync`, `minutes` later. */
     async sync(minutes = 5, signal = new AbortController().signal) {
       state.now += minutes * 60_000
-      inTask = true
-      try {
-        await sync.run({ signal, log })
-      } finally {
-        inTask = false
-      }
+      await sync.run({ signal, log })
     },
     /** The events whose listeners are done. */
     told,

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { onEachDatabase } from "../../test/databases.ts"
 import { fakeApp, type FakeApp } from "../../test/fake-app.ts"
+import { createError } from "../../../hamur/src/server/index.ts"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
 import { readState } from "./read-state.ts"
 import type { PolarDeps } from "./request.ts"
@@ -206,6 +207,7 @@ onEachDatabase("hamur_polar_sync", (db) => {
     expect(statesRead()).toEqual(["c002"])
   })
 
+  const IDS = ["u1", "u2", "u3", "u4", "u5"]
   const answered =
     (status: number, body: unknown, headers: Record<string, string> = { "polar-version": "2027-01" }) =>
     async () =>
@@ -215,21 +217,21 @@ onEachDatabase("hamur_polar_sync", (db) => {
       })
   const answers: Array<[string, PolarDeps["fetch"], number]> = [
     ["401", answered(401, { error: "invalid_token" }), 1],
-    ["403", answered(403, { error: "HostedPortalUnavailable" }), 3],
+    ["403", answered(403, { error: "HostedPortalUnavailable" }), 5],
     ["429", answered(429, { error: "RateLimitExceeded" }), 1],
-    ["500", answered(500, {}), 1],
-    ["503", answered(503, {}), 1],
+    ["500", answered(500, {}), 3],
+    ["503", answered(503, {}), 3],
     ["a 404 without the pinned version", answered(404, { error: "ResourceNotFound" }, {}), 1],
-    ["a 404 of another kind", answered(404, { error: "NotFound" }), 3],
-    ["a lost connection", () => Promise.reject(new Error("closed")), 1],
+    ["a 404 of another kind", answered(404, { error: "NotFound" }), 5],
+    ["a lost connection", () => Promise.reject(new Error("closed")), 3],
   ]
 
   test.each(answers)(
-    "%s changes no state, and only what one customer is refused lets a run go on",
+    "%s changes no state, and a run goes on only while Polar may answer the next one",
     async (_, fetch, read) => {
       setEnvValues({ POLAR_ACCESS_TOKEN: "polar_oat_s3cret" })
       try {
-        for (const id of ["u1", "u2", "u3"]) await act("pay", id, "handbook")
+        for (const id of IDS) await act("pay", id, "handbook")
         const rows = () => db().sql`select id, polar_id, state, as_of from polar_customers order by id`
         const before = await rows()
         const deps = { fetch, sleep: async () => {}, timeout: () => new AbortController().signal, now: () => 0 }
@@ -242,7 +244,7 @@ onEachDatabase("hamur_polar_sync", (db) => {
         expect(await rows()).toEqual(before)
         app.state.answerState = undefined
         await runFor(65)
-        expect(new Set(statesRead())).toEqual(new Set(["u1", "u2", "u3"]))
+        expect(new Set(statesRead())).toEqual(new Set(IDS))
       } finally {
         setEnvValues({})
       }
@@ -262,6 +264,142 @@ onEachDatabase("hamur_polar_sync", (db) => {
     await app.act("fail", null)
     await app.sync()
     expect(app.synced.length).toBeGreaterThan(5)
+  })
+
+  const isDue = async (id: string) => {
+    const row = await db().first<{ check_at: Date | string }>`select check_at from polar_customers where id = ${id}`
+    return (new Date(row!.check_at).getTime() - app.state.now) / 60_000
+  }
+
+  test("one customer whose state Polar never answers is left for an hour, and the run does all else", async () => {
+    await due(5)
+    await db().run`update polar_sync set due_at = ${new Date(app.state.now)} where name = ${"daily"}`
+    app.state.answerState = (id) => (id === "c001" ? Promise.reject(createError({ status: 503 })) : app.readAt(id))
+    await app.sync()
+    expect(statesRead()).toEqual(["c000", "c001", "c002", "c003", "c004"])
+    expect(await isDue("c001")).toBe(60)
+    expect(app.synced).toContain("GET /v1/products/")
+    await runFor(55)
+    expect(statesRead()).toHaveLength(5)
+    await app.sync()
+    expect(statesRead().slice(5)).toEqual(["c001"])
+  })
+
+  test("a Polar that is down is asked three times, and what needs no answer is done", async () => {
+    await due(5)
+    await act("pay", "u9", "handbook")
+    app.state.answerState = () => Promise.reject(createError({ status: 503 }))
+    await db()
+      .run`update polar_customers set deleted_at = ${new Date(app.state.now - 101 * DAY * 60_000)} where id = ${"c004"}`
+    await db().run`update polar_sync set due_at = ${new Date(app.state.now)} where name = ${"daily"}`
+    await app.sync()
+    expect(statesRead()).toEqual(["c000", "c001", "c002"])
+    expect(app.synced).not.toContain("GET /v1/products/")
+    expect(await db().first`select id from polar_customers where id = ${"c004"}`).toBeUndefined()
+    expect(await isDue("c000")).toBe(10)
+    app.state.answerState = undefined
+    await app.sync()
+    expect(statesRead().slice(3)).toEqual(["c003"])
+    await app.sync()
+    expect(statesRead().slice(4)).toEqual(["c000", "c001", "c002"])
+  })
+
+  test("paid checkouts of which many buyers cannot be read keep no other buyer waiting", async () => {
+    for (let index = 0; index < 100; index++)
+      await db()
+        .run`insert into polar_checkouts (server, customer_id, product, checkout_id, url, to_path, back_path, expires_at, paid_at, order_id, check_at) values ('fake', ${`x${index}`}, 'handbook', ${`checkout ${index}`}, 'http://a.test/', '/', '/', ${new Date(app.state.now)}, ${new Date(app.state.now)}, ${`order ${index}`}, ${new Date(app.state.now - 60_000)})`
+    app.state.answerState = (id) =>
+      id.startsWith("x") && Number(id.slice(1)) % 4 === 0
+        ? Promise.reject(createError({ status: 503 }))
+        : app.readAt(id)
+    await unheard(() => buy("pro-monthly"))
+    await runFor(25)
+    expect(await app.benefits()).toEqual(["pro"])
+  })
+
+  test("buyers who wait are read before the customers who are only due, in the same run", async () => {
+    await unheard(() => buy("pro-monthly"))
+    app.state.now += 15 * 60_000
+    await due(130)
+    await app.sync(0)
+    expect(statesRead()[0]).toBe("u1")
+    expect(statesRead()).toHaveLength(101)
+    expect(await app.benefits()).toEqual(["pro"])
+  })
+
+  /** Makes the copy hold another customer of Polar for `id`, so whose order it is has to be asked. */
+  const renamed = (id: string) =>
+    db().run`insert into polar_customers (server, id, polar_id) values ('fake', ${id}, 'another')`
+
+  test("an order whose buyer cannot be read is told later, holds up no other, and its buyer is due", async () => {
+    await renamed("u1")
+    await unheard(async () => {
+      await app.act("pay", "u1", "handbook")
+      await app.act("pay", "u2", "handbook")
+    })
+    app.state.silent = (path) => path === "/v1/customers/external/u1"
+    await app.sync(60)
+    expect(lines().filter((line) => line.startsWith("order"))).toEqual(["order.paid u2 handbook purchase"])
+    expect(statesRead().toSorted()).toEqual(["u1", "u2"])
+    expect(await app.benefits()).toEqual(["handbook"])
+    app.state.silent = undefined
+    await app.sync(60)
+    expect(lines().filter((line) => line.startsWith("order"))).toEqual([
+      "order.paid u2 handbook purchase",
+      "order.paid u1 handbook purchase",
+    ])
+  })
+
+  const orderReads = () => app.synced.filter((call) => /^GET \/v1\/orders\/./.test(call))
+
+  test("a refund of an old order no webhook told of is told within an hour, and frees the checkout", async () => {
+    await buy("handbook")
+    await app.settle()
+    await runFor(10 * DAY, DAY / 2)
+    await unheard(() => app.act("refund", "u1", "handbook"))
+    await runFor(65)
+    expect(lines().at(-1)).toBe("order.refunded u1 handbook")
+    const row = await db().first<{ url: string | null }>`select url from polar_checkouts where customer_id = ${"u1"}`
+    expect(row).toEqual({ url: null })
+    await runFor(DAY, 60)
+    expect(orderReads()).toHaveLength(1)
+    expect(lines().filter((line) => line.startsWith("order.refunded"))).toHaveLength(1)
+  })
+
+  test("a refund whose order cannot be read holds up no other and is told later", async () => {
+    for (const id of ["u1", "u2"]) await act("pay", id, "handbook")
+    await runFor(4 * DAY, DAY / 2)
+    await unheard(async () => {
+      await app.act("refund", "u1", "handbook")
+      await app.act("refund", "u2", "handbook")
+    })
+    const { orders } = (await Bun.file(app.file).json()) as { orders: Array<{ id: string }> }
+    app.state.silent = (path) => path === `/v1/orders/${orders[0]!.id}`
+    const refunds = () => lines().filter((line) => line.startsWith("order.refunded"))
+    await app.sync(60)
+    expect(refunds()).toEqual(["order.refunded u2 handbook"])
+    app.state.silent = undefined
+    await app.sync(60)
+    expect(refunds()).toEqual(["order.refunded u2 handbook", "order.refunded u1 handbook"])
+  })
+
+  test("a refund that is not done yet is looked at until it is", async () => {
+    await act("pay", "u1", "handbook")
+    await runFor(4 * DAY, DAY / 2)
+    await unheard(() => app.act("refund", "u1", "handbook"))
+    const write = async (status: string, refunded: number) => {
+      const data = await Bun.file(app.file).json()
+      data.refunds[0].status = status
+      data.orders[0].refunded = refunded
+      await Bun.write(app.file, JSON.stringify(data))
+    }
+    await write("pending", 0)
+    await runFor(5 * 60, 60)
+    expect(lines()).not.toContain("order.refunded u1 handbook")
+    await write("succeeded", 1000)
+    await app.sync(60)
+    expect(lines()).toContain("order.refunded u1 handbook")
+    expect(await db().sql`select name from polar_sync where name like 'pending:%'`).toEqual([])
   })
 
   /** Polar never grants anything, for a product without its benefits. */

@@ -17,7 +17,18 @@ const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
 const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   polar_customers: {
-    columns: ["server", "id", "polar_id", "state", "as_of", "check_at", "delete_at", "deleted_at", "version"],
+    columns: [
+      "server",
+      "id",
+      "polar_id",
+      "state",
+      "as_of",
+      "check_at",
+      "delete_at",
+      "deleted_at",
+      "version",
+      "waiting",
+    ],
     primaryKey: ["server", "id"],
   },
   polar_products: {

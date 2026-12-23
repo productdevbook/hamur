@@ -196,6 +196,11 @@ function visitorEvent(): HamurEvent | undefined {
   }
 }
 
+const limited = new WeakSet<object>()
+
+/** Whether `error` is of a call that Polar answered 429: it has too many of them now, whatever is asked. */
+export const isRateLimited = (error: unknown): boolean => isObject(error) && limited.has(error)
+
 /** The 503 of a call without an answer. The visitor reads no more than its status; the log has `problem` and Polar's error type. */
 export function unavailable(problem: string, fields: { status?: number; error?: string }, wait?: number): Error {
   const cause = new DiagnosticError(HAMUR_E7218, { problem })
@@ -203,7 +208,9 @@ export function unavailable(problem: string, fields: { status?: number; error?: 
   useLogger(event).child({ name: "polar" }).error(cause.message, fields)
   const seconds = wait === undefined ? VISITOR_WAIT : Math.max(1, Math.ceil(wait / 1000))
   event?.response.headers.set("retry-after", String(seconds))
-  return createError({ status: 503, cause })
+  const error = createError({ status: 503, cause })
+  if (fields.status === 429) limited.add(error)
+  return error
 }
 
 /**

@@ -24,6 +24,13 @@ export const jsonValue = (text: string) =>
     values: [text],
   }))
 
+/** The values of an `in (…)`, at least one. */
+export const listValues = (values: string[]) =>
+  createSqlFragment((dialect, index) => ({
+    text: values.map((_, at) => (dialect === "postgres" ? `$${index + at}` : "?")).join(", "),
+    values,
+  }))
+
 /** The statement that writes an event that is due at `due`, unless its row is there; with `state` only where that state of the customer was stored. */
 export const insertEvent = (
   server: PolarServer,

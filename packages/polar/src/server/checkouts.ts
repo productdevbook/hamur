@@ -34,6 +34,7 @@ export interface DueCheckout {
   product: string
   /** Polar's ID of the order that paid it, once an order said so. */
   order: string | undefined
+  paidAt: Date | undefined
   checkAt: Date
   /** `check_at` as the database gave it, which the one who takes it compares. */
   read: Date | string
@@ -135,19 +136,31 @@ export async function noteOrder(
   await db.run`update polar_checkouts set order_id = ${order}, check_at = ${checkAt} where server = ${server} and checkout_id = ${checkoutId} and order_id is null and url is not null`
 }
 
-export async function dueCheckouts(db: Database, server: PolarServer, at: Date, limit: number): Promise<DueCheckout[]> {
-  const rows = await db.sql<{
+/** The checkouts to look at, the longest due first: those an order paid, or all others. */
+export async function dueCheckouts(
+  db: Database,
+  server: PolarServer,
+  paid: boolean,
+  at: Date,
+  limit: number,
+): Promise<DueCheckout[]> {
+  interface Row {
     checkout_id: string
     customer_id: string
     product: string
     order_id: string | null
+    paid_at: Date | string | null
     check_at: Date | string
-  }>`select checkout_id, customer_id, product, order_id, check_at from polar_checkouts where server = ${server} and check_at <= ${at} order by check_at limit ${limit}`
+  }
+  const rows = paid
+    ? await db.sql<Row>`select checkout_id, customer_id, product, order_id, paid_at, check_at from polar_checkouts where server = ${server} and check_at <= ${at} and order_id is not null order by check_at limit ${limit}`
+    : await db.sql<Row>`select checkout_id, customer_id, product, order_id, paid_at, check_at from polar_checkouts where server = ${server} and check_at <= ${at} and order_id is null order by check_at limit ${limit}`
   return rows.map((row) => ({
     id: row.checkout_id,
     customer: row.customer_id,
     product: row.product,
     order: row.order_id ?? undefined,
+    paidAt: row.paid_at === null ? undefined : new Date(row.paid_at),
     checkAt: new Date(row.check_at),
     read: row.check_at,
   }))
@@ -158,6 +171,11 @@ export async function takeCheck(db: Database, server: PolarServer, { id, read }:
   const { changes } =
     await db.run`update polar_checkouts set check_at = null where server = ${server} and checkout_id = ${id} and check_at = ${read}`
   return changes > 0
+}
+
+/** Has the checkout looked at again at `at`, unless another call has done so. */
+export async function moveCheck(db: Database, server: PolarServer, { id, read }: DueCheckout, at: Date): Promise<void> {
+  await db.run`update polar_checkouts set check_at = ${at} where server = ${server} and checkout_id = ${id} and check_at = ${read}`
 }
 
 /** Frees the row of a checkout whose whole payment was given back. Its ID stays, for the way back and for a webhook that comes late. */
