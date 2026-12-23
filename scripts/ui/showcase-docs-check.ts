@@ -1,13 +1,13 @@
 /**
  * `bun scripts/ui/showcase-check.ts --docs [--only dialog] [--shots <dir>]`: the docs site (07 ·
  * Checks), against its built, prerendered pages (`apps/ui`, built with `hamur build --preset bun`
- * and served with `hamur preview` by `showcase-check.ts --docs`). Every page is in the docs shell (`DocsLayout`, Home and
- * Main3 boards of 2026-11-05): the sidebar from 820px, the right rail from 1060px, a top bar under
- * 820px whose menu button opens the sidebar as a dialog.
+ * and served with `hamur preview` by `showcase-check.ts --docs`). Every page is in the site's shell (`components/Shell.tsx`):
+ * the header, the sidebar and the rail beside the text from 1121px, and under that a menu button that opens the
+ * navigation as a dialog.
  *
- * The shell, on every page checked (`shellProblems`): the sidebar, rail and top bar for the width;
+ * The shell, on every page checked (`shellProblems`): the sidebar, the rail and the menu button for the width;
  * the theme on `html[data-theme]`; the search (⌘K) and the framework menu in reach; the
- * footer's Privacy link; nothing scrolls sideways; under 820px the navigation
+ * footer's Privacy link; nothing scrolls sideways; under 1121px the navigation
  * dialog lists every component and Esc closes it.
  *
  * Each component page, for each framework, at 1440 dark and 390 light (`--all`: 1440, 1024 and 390 in both themes): the preview
@@ -118,9 +118,8 @@ const COVERED_TRIGGER = new Set(['tour', 'spotlight'])
 const WIDTHS = [1440, 1024, 390]
 const THEMES = ['dark', 'light'] as const
 const combos = (widths: number[]) => docsCombos(widths, process.argv.includes('--all'))
-/** The shell's breakpoints (shell.css): the rail from 1060px, the sidebar from 820px, the top bar under it. */
-const RAIL_FROM = 1060
-const SIDE_FROM = 820
+/** The shell's breakpoint (shell.css): the sidebar and the rail from 1121px. */
+const SIDE_FROM = 1121
 const FRAMEWORKS: Fw[] = ['react', 'vue', 'svelte', 'angular', 'solid']
 const EXT: Record<Fw, string> = {
   react: 'tsx',
@@ -214,8 +213,9 @@ export async function runDocs(o: {
 }) {
   const { browser, base, root, only, shots } = o
   const json = (p: string) => JSON.parse(readFileSync(resolve(root, p), 'utf8'))
-  const index: { id: string; component: string; parts: number; props: number }[] =
-    json('scripts/ui/reports/docs/index.json').components
+  const index: { id: string; component: string; parts: number; props: number }[] = json(
+    'scripts/ui/reports/docs/index.json',
+  ).components
   const sizes = json('scripts/ui/reports/size-baseline.json')
   const perf = json('scripts/ui/reports/perf.json')
   const tbc = json('scripts/ui/reports/tests-by-component.json').components
@@ -297,12 +297,7 @@ export async function runDocs(o: {
   await yieldIfWanted()
   report(
     'home',
-    await homeProblems(
-      browser,
-      base,
-      axePath,
-      shots,
-    ),
+    await homeProblems(browser, base, axePath, shots),
     (what) => HOME_OK[what] ?? 'the language, the blocks in order, no sideways scroll, axe',
   )
 
@@ -336,7 +331,9 @@ export async function runDocs(o: {
   for (const id of ids) {
     const row = index.find((r) => r.id === id)
     const dataPath = resolve(root, `scripts/ui/reports/docs/${id}.json`)
-    const data: Data | null = existsSync(dataPath) ? json(`scripts/ui/reports/docs/${id}.json`) : null
+    const data: Data | null = existsSync(dataPath)
+      ? json(`scripts/ui/reports/docs/${id}.json`)
+      : null
     if (!row || !data) {
       fail(id, 'no scripts/ui/reports/docs data for this component')
       continue
@@ -403,10 +400,7 @@ export async function runDocs(o: {
      * `'present'` when only its presence is known, `'absent'` for a metric no framework measures
      * (the card shows no cell for it), `undefined` for a metric this check does not know.
      */
-    const expected = (
-      metric: string,
-      fw: Fw,
-    ): number | null | undefined | 'present' | 'absent' => {
+    const expected = (metric: string, fw: Fw): number | null | undefined | 'present' | 'absent' => {
       const timing = perf.runtime.timing?.[runKey(fw)]?.[id] as Record<string, number>[] | undefined
       switch (metric) {
         case 'size':
@@ -459,7 +453,12 @@ export async function runDocs(o: {
             if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
             if (width === 1440 && theme === 'dark') {
               notes.push(...(await counts(page, row, expectedRows(fw))))
-              notes.push(...(await structure(page, data, label, hasComing(root, id))))
+              notes.push(
+                ...(await structure(page, data, label, [
+                  ...(hasSection(root, id, 'Or something else') ? ['other'] : []),
+                  ...(hasSection(root, id, COMING) ? ['coming'] : []),
+                ])),
+              )
               notes.push(...(await neighbours(page, id)))
               if (file) notes.push(...(await readout(page, data, fw, id)))
               notes.push(...(await metrics(page, expected, label, siteLabels, history)))
@@ -537,15 +536,14 @@ export async function runDocs(o: {
   return failed
 }
 
-/* The shell (components/DocsLayout.tsx). */
+/* The shell (components/Shell.tsx). */
 
 /**
- * The shell at a width: the sidebar from 820px, the rail from 1060px and the top bar under 820px, the rail's
- * controls in the sidebar between; the
- * search and the framework menu in reach (the menu lists the five frameworks, Esc closes it); the
- * footer's Privacy link; the controls' row inside the window; no sideways
- * scroll. Under 820px the top bar's menu button opens the sidebar as a dialog named Navigation,
- * listing every component, and Esc closes it.
+ * The shell at a width: the header with the search, the framework menu (it lists the five
+ * frameworks and Web, Esc closes it) and every control inside the window; from `SIDE_FROM` the
+ * sidebar, on the areas that have one, and the rail beside the text, under it on a narrower window;
+ * the footer's Privacy link; no sideways scroll. Under `SIDE_FROM` the menu button opens a dialog
+ * named Navigation, which lists every component of an area with a sidebar, and Esc closes it.
  */
 async function shellProblems(
   page: Page,
@@ -554,51 +552,47 @@ async function shellProblems(
   menuCount = FRAMEWORKS.length + 1,
 ) {
   const notes: string[] = []
-  // The narrow layout is chosen after hydration: the top bar's search is not there on the first frame.
-  if (width < SIDE_FROM)
-    await page
-      .locator('.ds-topbar [data-picker]')
-      .waitFor({ timeout: 5000 })
-      .catch(() => {})
+  const wide = width >= SIDE_FROM
   const seen = await page.evaluate(() => {
     const shown = (sel: string) =>
       [...document.querySelectorAll(sel)].some((el) => {
         const r = el.getBoundingClientRect()
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
       })
-    // The row of controls in view: the rail's, the sidebar's, or the top bar's.
-    const rows = [
-      ...document.querySelectorAll('.ds-rail-row, .ds-side-controls, .ds-topbar'),
-    ].filter((r) => r.getBoundingClientRect().width > 0)
-    const cut = rows.flatMap((row) =>
-      [...row.children]
-        .filter((c) => {
-          const b = c.getBoundingClientRect()
-          return b.width > 0 && b.right > innerWidth + 1
-        })
-        .map((c) => (c.textContent ?? '').trim().slice(0, 20) || c.tagName.toLowerCase()),
-    )
+    const text = document.querySelector('.u-prose')?.getBoundingClientRect()
+    const rail = document.querySelector('.ds-rail')?.getBoundingClientRect()
+    const cut = [...document.querySelector('.ds-head')!.children]
+      .filter((c) => {
+        const b = c.getBoundingClientRect()
+        return b.width > 0 && b.right > innerWidth + 1
+      })
+      .map((c) => (c.textContent ?? '').trim().slice(0, 20) || c.tagName.toLowerCase())
     return {
+      hasSide: !!document.querySelector('.ds-frame[data-side]'),
       side: shown('.ds-side'),
-      rail: shown('.ds-rail'),
-      topbar: shown('.ds-topbar'),
-      sideControls: shown('.ds-side-controls'),
+      rail:
+        text && rail
+          ? rail.left >= text.right
+            ? 'beside'
+            : rail.top >= text.bottom
+              ? 'under'
+              : 'over'
+          : null,
+      menu: shown('[data-k="menu"]'),
       main: !!document.querySelector('.ds main#main'),
       search: shown('[data-picker]'),
       framework: shown('.ds-fw'),
-      privacy: !!document.querySelector('.ds-footer a[href="/privacy"]'),
+      privacy: !!document.querySelector('.ds-foot a[href="/privacy"]'),
       cut: cut.join(', '),
       scroll: document.documentElement.scrollWidth - innerWidth,
     }
   })
-  if (seen.side !== width >= SIDE_FROM)
+  if (seen.side !== (wide && seen.hasSide))
     notes.push(`the sidebar ${seen.side ? 'shows' : 'is hidden'} at ${width}px`)
-  if (seen.rail !== width >= RAIL_FROM)
-    notes.push(`the rail ${seen.rail ? 'shows' : 'is hidden'} at ${width}px`)
-  if (seen.topbar !== width < SIDE_FROM)
-    notes.push(`the top bar ${seen.topbar ? 'shows' : 'is hidden'} at ${width}px`)
-  if (seen.sideControls !== (width >= SIDE_FROM && width < RAIL_FROM))
-    notes.push(`the sidebar's controls ${seen.sideControls ? 'show' : 'are hidden'} at ${width}px`)
+  if (seen.rail && seen.rail !== (wide ? 'beside' : 'under'))
+    notes.push(`the rail is ${seen.rail} the text at ${width}px`)
+  if (seen.menu !== !wide)
+    notes.push(`the menu button ${seen.menu ? 'shows' : 'is hidden'} at ${width}px`)
   if (!seen.main) notes.push('no main')
   if (!seen.search) notes.push('no search button in view')
   if (!seen.framework) notes.push('no framework menu in view')
@@ -606,7 +600,6 @@ async function shellProblems(
   if (seen.cut) notes.push(`the controls run past the window: ${seen.cut}`)
   if (seen.scroll > 0) notes.push(`scrolls sideways by ${seen.scroll}px`)
 
-  // The framework menu: the five frameworks and Web, on every page; Esc closes it.
   if (seen.framework) {
     await page.locator('.ds-fw:visible').first().click()
     const items = page.getByRole('menuitemradio')
@@ -623,15 +616,14 @@ async function shellProblems(
       .catch(() => notes.push('Escape does not close the framework menu'))
   }
 
-  // Under 820px: the sidebar as a dialog.
-  if (width < SIDE_FROM) {
+  if (!wide) {
     await page.getByRole('button', { name: 'Open navigation' }).click()
     const dialog = page.getByRole('dialog', { name: 'Navigation' })
     await dialog
       .waitFor({ timeout: 3000 })
       .catch(() => notes.push('the menu button opens no Navigation dialog'))
     const listed = await dialog.locator('.ds-nav a[href^="/docs/"]').count()
-    if (listed !== pageCount)
+    if (seen.hasSide && listed !== pageCount)
       notes.push(`the navigation dialog lists ${listed} components, the site has ${pageCount}`)
     await page.keyboard.press('Escape')
     await dialog
@@ -666,7 +658,10 @@ async function tocFollows(page: Page, ids: string[]) {
     for (let pass = 0; pass < 3; pass++) {
       reaches = await page.evaluate((s) => {
         const el = document.getElementById(s)!
-        const margin = Number.parseFloat(getComputedStyle(el).scrollMarginTop)
+        const px = (value: string) => Number.parseFloat(value) || 0
+        const margin =
+          px(getComputedStyle(el).scrollMarginTop) +
+          px(getComputedStyle(document.documentElement).scrollPaddingTop)
         const to = el.getBoundingClientRect().top + scrollY - margin
         scrollTo(0, to)
         return to <= document.documentElement.scrollHeight - innerHeight
@@ -696,11 +691,14 @@ async function tocFollows(page: Page, ids: string[]) {
 const HOME_OK: Record<string, string> = {
   site: 'the theme holds between / and /docs/dialog; its links into the site resolve; no upstream, no release date',
   shift: `the scroll brings each of the ${STATIONS} stations into view, in order, and bakes the loaf; a focused link brings its station; reduced motion stacks them`,
-  languages: 'every language links the others, as hreflang too; the menu changes the page and its lang',
+  languages:
+    'every language links the others, as hreflang too; the menu changes the page and its lang',
   blog: 'the list and the post open in a language, with the English post as the canonical one; the slices follow the scroll',
-  changelog: 'every release of both products is on the roll; the filter and its hash keep one product',
-  benchmarks: 'each app and each measurement has its chart, with the page changes and the p99 beside the rates, in a language too; the menu of a narrow header leads to the page',
-  winter: 'it snows in winter only, the button stops it for good, and reduced motion has neither',
+  changelog:
+    'every release of both products is on the roll; the filter and its hash keep one product',
+  benchmarks:
+    'each app and each measurement has its chart, with the page changes and the p99 beside the rates, in a language too; the menu of a narrow header leads to the page',
+  snow: 'it snows once the footer switch is on, on the next page too, until it is off',
   prompt: 'the prompt follows the framework and the goal, and the copy button copies it',
 }
 interface History {
@@ -724,12 +722,7 @@ const stationInView = (page: Page) =>
     return off.indexOf(Math.min(...off)) + 1
   })
 
-async function homeProblems(
-  browser: Browser,
-  base: string,
-  axePath: string,
-  shots: string,
-) {
+async function homeProblems(browser: Browser, base: string, axePath: string, shots: string) {
   const results: [string, string[]][] = []
   for (const [lang, path] of Object.entries(HOME_PAGES))
     for (const [width, theme] of combos(WIDTHS)) {
@@ -756,7 +749,10 @@ async function homeProblems(
         if (shots && width !== 1024) {
           mkdirSync(shots, { recursive: true })
           await page.evaluate(() => scrollTo(0, 0))
-          await page.screenshot({ path: `${shots}/home-${lang}-${width}-${theme}.png`, fullPage: true })
+          await page.screenshot({
+            path: `${shots}/home-${lang}-${width}-${theme}.png`,
+            fullPage: true,
+          })
         }
       } catch (e) {
         notes.push(firstLine(e))
@@ -784,7 +780,7 @@ async function homeProblems(
     await page.locator('.cp-page').waitFor()
     await page.waitForLoadState('networkidle')
     if ((await themeOf(page)) !== 'light') notes.push('dark before the toggle (no stored theme)')
-    await page.locator('.ds-rail [aria-label="Dark mode"]').click()
+    await page.locator('.ds-head [aria-label="Dark mode"]').click()
     if ((await page.evaluate(() => localStorage.getItem('docs-theme'))) !== 'dark')
       notes.push('the docs toggle does not store dark')
     await page.goto(`${base}/`)
@@ -831,7 +827,8 @@ async function homeProblems(
     await page.locator('[data-st]:nth-child(3) a').first().focus()
     await page.waitForTimeout(900)
     const focused = await stationInView(page)
-    if (focused !== 3) notes.push(`a link of station 3 has the focus, station ${focused} is in view`)
+    if (focused !== 3)
+      notes.push(`a link of station 3 has the focus, station ${focused} is in view`)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.waitForTimeout(300)
     const tops = await page
@@ -857,15 +854,27 @@ async function homeProblems(
     await trigger.click()
     await items.first().waitFor()
     const names = await items.allInnerTexts()
-    if (names.join() !== LANGS.map(({ name }) => name).join()) notes.push(`the menu lists ${names.join()}`)
+    if (names.join() !== LANGS.map(({ name }) => name).join())
+      notes.push(`the menu lists ${names.join()}`)
     await page.keyboard.press('Escape')
     await items.first().waitFor({ state: 'detached' })
     for (const width of [1440, 900, 640, 360]) {
       await page.setViewportSize({ width, height: 900 })
+      if (!(await trigger.isVisible())) {
+        await page.locator('[data-k="menu"]').click()
+        const sheet = page.locator('.ds-sheet a[hreflang]')
+        await sheet.first().waitFor()
+        if ((await sheet.count()) !== LANGS.length)
+          notes.push(`the phone menu does not list the languages at ${width}px`)
+        await page.keyboard.press('Escape')
+        await sheet.first().waitFor({ state: 'detached' })
+        continue
+      }
       await trigger.click()
       await items.first().waitFor()
       const box = (await page.getByRole('menu').boundingBox())!
-      if (box.x < 0 || box.x + box.width > width) notes.push(`the menu leaves the window at ${width}px`)
+      if (box.x < 0 || box.x + box.width > width)
+        notes.push(`the menu leaves the window at ${width}px`)
       await page.keyboard.press('Escape')
       await items.first().waitFor({ state: 'detached' })
     }
@@ -886,14 +895,17 @@ async function homeProblems(
     await page.locator('.bl-prose').waitFor()
     const canonical = await page.locator('link[rel="canonical"]').getAttribute('href')
     const slug = new URL(page.url()).pathname.replace('/de', '').replace(/\/$/, '')
-    if (canonical !== `https://hamur.dev${slug}`) notes.push(`the canonical address is ${canonical}`)
-    if (await page.locator('[data-slice="eaten"]').count()) notes.push('a slice is eaten at the top')
+    if (canonical !== `https://hamur.dev${slug}`)
+      notes.push(`the canonical address is ${canonical}`)
+    if (await page.locator('[data-slice="eaten"]').count())
+      notes.push('a slice is eaten at the top')
     await page.locator('[data-k="end"]').scrollIntoViewIfNeeded()
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
     await page.waitForTimeout(400)
     const slices = await page.locator('[aria-labelledby="slices-left"] li').count()
     const eaten = await page.locator('[data-slice="eaten"]').count()
-    if (!slices || eaten < slices - 1) notes.push(`${eaten} of ${slices} slices are eaten at the end`)
+    if (!slices || eaten < slices - 1)
+      notes.push(`${eaten} of ${slices} slices are eaten at the end`)
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
   })
@@ -901,14 +913,17 @@ async function homeProblems(
   await check('changelog', async (notes) => {
     await page.goto(`${base}/changelog`)
     await page.waitForLoadState('networkidle')
-    const shown = () => page.locator('[data-release]:visible').evaluateAll((els) => els.map((el) => el.id))
+    const shown = () =>
+      page.locator('[data-release]:visible').evaluateAll((els) => els.map((el) => el.id))
     const all = await shown()
     const ui = all.filter((id) => id.startsWith('ui-'))
     if (!ui.length || ui.length === all.length) notes.push(`the roll holds ${all.join()}`)
     await page.locator('[data-k="pick"]').getByRole('button', { name: 'UI', exact: true }).click()
     if ((await shown()).join() !== ui.join()) notes.push('the UI filter keeps other releases')
     await page.goto(`${base}/tr/changelog#server`)
-    await page.locator('[data-k="pick"] [aria-pressed="true"]', { hasText: 'Server' }).waitFor({ timeout: 5000 })
+    await page
+      .locator('[data-k="pick"] [aria-pressed="true"]', { hasText: 'Server' })
+      .waitFor({ timeout: 5000 })
     if ((await shown()).some((id) => id.startsWith('ui-'))) notes.push('#server shows UI releases')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
@@ -918,10 +933,14 @@ async function homeProblems(
     await page.goto(`${base}/benchmarks`)
     await page.waitForLoadState('networkidle')
     const main = page.locator('main')
-    for (const [app, framework, other] of [['React', 'Next.js', 'Nuxt'], ['Vue', 'Nuxt', 'Next.js']]) {
+    for (const [app, framework, other] of [
+      ['React', 'Next.js', 'Nuxt'],
+      ['Vue', 'Nuxt', 'Next.js'],
+    ]) {
       await page.locator('[data-k="app"]').getByRole('button', { name: app, exact: true }).click()
       const names = (await main.locator('ol').allInnerTexts()).join()
-      if (!names.includes(framework) || names.includes(other)) notes.push(`the ${app} bars are ${names}`)
+      if (!names.includes(framework) || names.includes(other))
+        notes.push(`the ${app} bars are ${names}`)
     }
     const charts = new Set<string>()
     const picks = page.locator('[data-k="trend"] button')
@@ -938,7 +957,8 @@ async function homeProblems(
     }
     if ((await phone.count()) !== 0 && phoneBars.size !== (await phone.count()))
       notes.push(`${phoneBars.size} different page change charts`)
-    if (!(await main.locator('small', { hasText: /^p99 / }).count())) notes.push('no p99 beside the rates')
+    if (!(await main.locator('small', { hasText: /^p99 / }).count()))
+      notes.push('no p99 beside the rates')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
     await page.setViewportSize({ width: 340, height: 800 })
@@ -951,7 +971,9 @@ async function homeProblems(
     await page.waitForLoadState('networkidle')
     await page.locator('[data-k="menu"]').click()
     await page.getByRole('dialog').getByRole('link', { name: 'Benchmarks' }).click()
-    await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/de/benchmarks', { timeout: 10000 })
+    await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/de/benchmarks', {
+      timeout: 10000,
+    })
     await page.locator('[data-k="past"]').waitFor()
     if (await page.getByRole('dialog').count()) notes.push('the menu stays open')
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
@@ -959,33 +981,35 @@ async function homeProblems(
     await page.setViewportSize({ width: 1440, height: 900 })
   })
 
-  await check('winter', async (notes) => {
+  await check('snow', async (notes) => {
     const snow = page.locator('[data-k="snow"]')
-    const at = async (day: string) => {
-      await page.clock.setFixedTime(new Date(day))
+    const sky = page.locator('.ds-snow-sky')
+    const reads = async (want: string) => {
       await page.goto(`${base}/`)
       await page.waitForLoadState('networkidle')
-      return snow.isVisible()
+      if ((await snow.getAttribute('aria-pressed')) !== want)
+        notes.push(`the snow is not ${want} on load`)
+      if ((await sky.count()) !== (want === 'true' ? 1 : 0))
+        notes.push(`${await sky.count()} skies`)
     }
-    if (await at('2027-07-01T12:00:00')) notes.push('it snows in July')
-    if (!(await at('2027-01-10T12:00:00'))) notes.push('it does not snow in January')
+    await reads('false')
     await snow.click()
-    if (!(await at('2027-01-10T12:00:00'))) notes.push('the button is gone after a reload')
-    if ((await snow.getAttribute('aria-pressed')) !== 'false') notes.push('the snow is back after a reload')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    if (await snow.isVisible()) notes.push('reduced motion shows the snow button')
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await reads('true')
+    await snow.click()
+    await reads('false')
   })
 
   await check('prompt', async (notes) => {
     await page.goto(`${base}/`)
     await page.waitForLoadState('networkidle')
     const prompt = page.locator('#move pre')
-    const pick = (name: string) => page.locator('#move').getByRole('button', { name, exact: true }).click()
+    const pick = (name: string) =>
+      page.locator('#move').getByRole('button', { name, exact: true }).click()
     await pick('Astro')
     await pick('Move the app')
     const text = await prompt.innerText()
-    if (!text.startsWith('Move this project from Astro')) notes.push(`it reads "${text.slice(0, 60)}"`)
+    if (!text.startsWith('Move this project from Astro'))
+      notes.push(`it reads "${text.slice(0, 60)}"`)
     if (!text.includes('/migrating-from-astro.md')) notes.push("it does not name Astro's guide")
     await pick('Copy the prompt')
     if ((await page.evaluate('navigator.clipboard.readText()')) !== (await prompt.textContent()))
@@ -1040,7 +1064,7 @@ async function webProblems(page: Page, source: string, data: Data) {
     )
     .catch(() => {})
   const seen = await page.evaluate((prefix) => {
-    const tabs = [...document.querySelectorAll('.cp-preview .u-tabs [role=tab]')].map((e) => [
+    const tabs = [...document.querySelectorAll('.cp-code .u-tabs [role=tab]')].map((e) => [
       e.getAttribute('data-framework'),
       e.getAttribute('aria-selected'),
     ])
@@ -1056,7 +1080,7 @@ async function webProblems(page: Page, source: string, data: Data) {
       names,
       undefinedNames: names.filter((n) => !customElements.get(n)),
       line: document.querySelector('.cp-preview .u-rendered')?.textContent ?? '',
-      code: document.querySelector('.cp-codebar')?.textContent ?? '',
+      code: document.querySelector('.cp-code')?.textContent ?? '',
       install: document.querySelector('#installation')?.parentElement?.textContent ?? '',
       anatomy: !!document.querySelector('#anatomy'),
       status: !!document.querySelector('#status'),
@@ -1068,7 +1092,8 @@ async function webProblems(page: Page, source: string, data: Data) {
   if (selected.join() !== 'web')
     notes.push(`the preview's tabs mark ${selected.join(', ') || 'none'}`)
   if (!seen.tabs.some(([f]) => f === 'web')) notes.push('no Web tab')
-  if (!seen.line.includes('custom elements')) notes.push(`the preview line reads "${seen.line}"`)
+  if (!seen.line.toLowerCase().includes('custom elements'))
+    notes.push(`the preview line reads "${seen.line}"`)
   // An entry with no elements (`@hamur/ui-web/hotkeys`) has an example with none.
   if (!seen.names.length && source.includes(`<${ELEMENT_PREFIX}-`))
     notes.push(`the preview holds no ${ELEMENT_PREFIX}-* element`)
@@ -1098,9 +1123,9 @@ async function webApiProblems(page: Page, data: Data) {
         part.getAttribute('data-api-part'),
         {
           title: part.querySelector('h3 code')?.textContent ?? '',
-          names: [...part.querySelectorAll('[data-api-table] [data-prop] td:first-child > code')].map(
-            (code) => code.textContent ?? '',
-          ),
+          names: [
+            ...part.querySelectorAll('[data-api-table] [data-prop] td:first-child > code'),
+          ].map((code) => code.textContent ?? ''),
         },
       ]),
     ),
@@ -1115,9 +1140,15 @@ async function webApiProblems(page: Page, data: Data) {
       notes.push(`API ${part.name} is titled "${row.title}", want <${part.element}>`)
     const want = part.props
       .filter((p) => !SHARED.includes(p.name) && p.frameworks.web)
-      .map((p) => (p.frameworks.web!.via === 'property' ? `.${p.frameworks.web!.name}` : p.frameworks.web!.name))
+      .map((p) =>
+        p.frameworks.web!.via === 'property'
+          ? `.${p.frameworks.web!.name}`
+          : p.frameworks.web!.name,
+      )
     if (row.names.join() !== want.join())
-      notes.push(`API ${part.name} names ${row.names.slice(0, 3).join(', ')}, want ${want.slice(0, 3).join(', ')}`)
+      notes.push(
+        `API ${part.name} names ${row.names.slice(0, 3).join(', ')}, want ${want.slice(0, 3).join(', ')}`,
+      )
   }
   return notes
 }
@@ -1146,7 +1177,7 @@ async function layout(page: Page, fw: Fw, web: boolean) {
   else if (!head.inOrder)
     notes.push('the head, preview and status card are not before Installation')
   const tabs = await page
-    .locator('.cp-preview .u-tabs [role=tab]')
+    .locator('.cp-code .u-tabs [role=tab]')
     .evaluateAll((els) =>
       els.map((e) => [e.getAttribute('data-framework'), e.getAttribute('aria-selected')]),
     )
@@ -1165,6 +1196,7 @@ const CONTROL = 'button, input, select, textarea, a[href], [role=button], [tabin
  * server's page and in the hydrated one.
  */
 async function previewContent(page: Page) {
+  if (await page.locator('.cp-stage-note', { hasText: 'nothing to look at' }).count()) return []
   const live = await page.evaluate((control) => {
     const mount = document.querySelector('.cp-preview .cp-mount')
     return {
@@ -1185,13 +1217,18 @@ async function previewContent(page: Page) {
       const mount = new DOMParser()
         .parseFromString(text, 'text/html')
         .querySelector('.cp-preview .cp-mount')
-      return { found: !!mount && mount.children.length > 0, control: !!mount?.querySelector(control) }
+      return {
+        found: !!mount && mount.children.length > 0,
+        control: !!mount?.querySelector(control),
+      }
     },
     [html, CONTROL],
   )
   if (!served.found) notes.push('the server rendered an empty preview')
   else if (served.control !== live.control)
-    notes.push(`the preview's first control is ${served.control ? 'on the server only' : 'in the browser only'}`)
+    notes.push(
+      `the preview's first control is ${served.control ? 'on the server only' : 'in the browser only'}`,
+    )
   return notes
 }
 
@@ -1414,10 +1451,10 @@ async function infoProblems(
         notes.push(...(await shellProblems(page, width, pages.length)))
         const axe = await runAxe(page, axePath)
         if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
-        const cards = await page.locator('.ip-card[data-component]').evaluateAll((els) =>
+        const cards = await page.locator('.ip-part[data-component]').evaluateAll((els) =>
           els.map((e) => ({
             id: e.getAttribute('data-component')!,
-            label: e.querySelector('.ip-card-name')?.textContent ?? '',
+            label: e.querySelector('b')?.textContent ?? '',
             parts: e.querySelector('[data-parts]')?.getAttribute('data-parts') ?? null,
           })),
         )
@@ -1463,7 +1500,7 @@ async function infoProblems(
       await page.goto(`${base}/privacy/`)
       await page.waitForLoadState('networkidle')
       const h = await page
-        .locator('#main h1, #main h2')
+        .locator('#main h1, [data-section-id] h2')
         .evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()))
       const want = [
         'What we keep.',
@@ -1474,8 +1511,8 @@ async function infoProblems(
       ]
       if (JSON.stringify(h) !== JSON.stringify(want)) notes.push(`headings ${JSON.stringify(h)}`)
       const sections = await page
-        .locator('[data-ip-section]')
-        .evaluateAll((els) => els.map((e) => e.getAttribute('data-ip-section')))
+        .locator('[data-section-id]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-section-id')))
       if (sections.join() !== 'stored,use,delete,terms')
         notes.push(`sections ${sections.join(', ')}`)
       notes.push(...(await tocProblems(page, ['stored', 'use', 'delete', 'terms'])))
@@ -1558,12 +1595,12 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         if ((await themeOf(page)) !== theme) notes.push('theme not applied')
         notes.push(...(await shellProblems(page, width, pageCount)))
         const sections = await Promise.all(
-          (await page.locator('[data-ip-section]').all()).map((l) =>
-            l.getAttribute('data-ip-section'),
+          (await page.locator('[data-section-id]').all()).map((l) =>
+            l.getAttribute('data-section-id'),
           ),
         )
         if (sections.join() !== BRAND_SECTIONS.join()) notes.push(`sections ${sections.join(', ')}`)
-        if (width >= RAIL_FROM) notes.push(...(await tocProblems(page, BRAND_SECTIONS)))
+        if (width >= SIDE_FROM) notes.push(...(await tocProblems(page, BRAND_SECTIONS)))
         if ((await page.locator('.ip-tile').count()) !== 4) notes.push('not four logo tiles')
         const broken: string[] = await page.evaluate(`(async () => {
           const images = [...document.querySelectorAll('#main img')]
@@ -1590,7 +1627,16 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         ['svg', 'png'].map((ext) => `/brand/hamur-${asset}-${ground}.${ext}`),
       ),
     )
-    for (const file of [...files, '/brand/readme-dark.png', '/brand/github.png', '/og.png', '/og/home-tr.png', '/og/changelog.png', '/og/benchmarks.png', '/og/dialog.png']) {
+    for (const file of [
+      ...files,
+      '/brand/readme-dark.png',
+      '/brand/github.png',
+      '/og.png',
+      '/og/home-tr.png',
+      '/og/changelog.png',
+      '/og/benchmarks.png',
+      '/og/dialog.png',
+    ]) {
       const res = await fetch(`${base}${file}`).catch(() => null)
       const type = res?.headers.get('content-type') ?? ''
       const want = file.endsWith('.svg') ? 'image/svg+xml' : 'image/png'
@@ -1608,7 +1654,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
       await page.goto(`${base}/docs/dialog/`)
       await page.waitForLoadState('networkidle')
-      const logo = page.locator('.ds-side .ds-logo')
+      const logo = page.locator('.ds-head .ds-logo')
       const open = async () => {
         await logo.click({ button: 'right' })
         await page.getByRole('menu').waitFor({ timeout: 3000 })
@@ -1623,7 +1669,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         notes.push('no separator before Brand assets')
       await page.getByRole('menuitem', { name: 'Copy logo as SVG' }).click()
       await page
-        .locator('.ds-side .ds-logo-status')
+        .locator('.ds-head .ds-logo-status')
         .filter({ hasText: /copied/i })
         .waitFor({ timeout: 3000 })
         .catch(() => notes.push('no copied status after Copy logo as SVG'))
@@ -1632,7 +1678,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         notes.push(`the copied logo is not the dark-theme SVG: ${text.slice(0, 60)}`)
       await open()
       await page.getByRole('menuitem', { name: 'Copy logo as PNG' }).click()
-      const status = page.locator('.ds-side .ds-logo-status')
+      const status = page.locator('.ds-head .ds-logo-status')
       await status
         .filter({ hasText: /as PNG|could not/i })
         .waitFor({ timeout: 5000 })
@@ -1670,13 +1716,13 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
  * One `h2` per section, the head's title and framework, On this page in the page's order and
  * following the scroll, every example's code clamped on load.
  */
-/** Whether the component's content file has its migration section, which the page then shows. */
-const hasComing = (root: string, id: string) => {
+/** Whether the component's content file has this section, which the page then shows. */
+const hasSection = (root: string, id: string, section: string) => {
   const path = resolve(root, `apps/ui-showcase/src/content/${id}.md`)
-  return existsSync(path) && readFileSync(path, 'utf8').split('\n').includes(`## ${COMING}`)
+  return existsSync(path) && readFileSync(path, 'utf8').split('\n').includes(`## ${section}`)
 }
 
-async function structure(page: Page, data: Data, label: string, coming: boolean) {
+async function structure(page: Page, data: Data, label: string, last: string[]) {
   const notes: string[] = []
   const heads = await page.evaluate((ids) => {
     const out: string[] = []
@@ -1693,7 +1739,7 @@ async function structure(page: Page, data: Data, label: string, coming: boolean)
   const fw = new URL(page.url()).searchParams.get('framework') as Fw
   const head = await page.evaluate(() => ({
     h1: document.querySelector('.cp-head h1')?.textContent?.trim() ?? '',
-    eyebrow: document.querySelector('.cp-head .u-eyebrow b')?.textContent?.trim() ?? '',
+    eyebrow: document.querySelector('.cp-head .u-crumb b')?.textContent?.trim() ?? '',
   }))
   if (head.h1 !== label) notes.push(`the head says "${head.h1}", not "${label}"`)
   if (head.eyebrow !== LABEL[fw]) notes.push(`the eyebrow names ${head.eyebrow}, not ${LABEL[fw]}`)
@@ -1709,7 +1755,7 @@ async function structure(page: Page, data: Data, label: string, coming: boolean)
     'api',
     ...data.parts.map((p) => `api-${p.name}`),
     'keyboard',
-    ...(coming ? ['coming'] : []),
+    ...last,
   ]
   notes.push(...(await tocProblems(page, toc)))
   notes.push(...(await tocFollows(page, ['examples', 'api'])))
@@ -1876,6 +1922,7 @@ async function siteProblems(
   const strays = sideIds.filter((id) => !ids.includes(id))
   if (strays.length) notes.push(`the sidebar lists ${strays.join(', ')}, which have no page`)
   // The search (⌘K) finds every page by its label and marks the new ones.
+  await page.waitForLoadState('networkidle')
   await page.keyboard.press('ControlOrMeta+k')
   const input = page.locator('.ds-pick input')
   await input.waitFor({ timeout: 5000 })
@@ -1892,13 +1939,13 @@ async function siteProblems(
       groupOf.set(
         id,
         (await option.evaluate(
-          (e) => e.closest('[role=group]')?.querySelector('.ds-pick-glabel span')?.textContent,
+          (e) => e.closest('[role=group]')?.querySelector('.ds-pick-label span')?.textContent,
         )) ?? '',
       )
   }
   await input.fill('')
   const tagged = await page
-    .locator('.ds-pick [role=option]:has(.u-meta)')
+    .locator('.ds-pick [role=option]:has(.u-tag)')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-component')!))
   const newIds = newComponents.filter((id) => ids.includes(id))
   if (tagged.toSorted().join() !== newIds.toSorted().join())
@@ -2093,7 +2140,7 @@ async function tabReach(page: Page) {
         el.closest('dialog:not([open]), [inert], [hidden]')
       )
         continue
-      if (!el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue
+      if (!el.getClientRects().length || !el.checkVisibility({ visibilityProperty: true })) continue
       el.dataset.tabId = String(n++)
     }
     // Start the sequential focus at the top of the page, not after the last control used.
@@ -2294,7 +2341,9 @@ export async function runCompare(o: {
   const ids = index
     .map((r) => r.id)
     .filter(
-      (id) => (!only.length || only.includes(id)) && isComparable(json(`scripts/ui/reports/docs/${id}.json`)),
+      (id) =>
+        (!only.length || only.includes(id)) &&
+        isComparable(json(`scripts/ui/reports/docs/${id}.json`)),
     )
   let failed = 0
   const fail = (what: string, why: string) => {
@@ -2340,7 +2389,10 @@ export async function runCompare(o: {
           for (const tile of await page.locator('[data-cmp-tile]').all()) {
             await tile.scrollIntoViewIfNeeded()
             await page.evaluate(
-              () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+              () =>
+                new Promise((resolve) =>
+                  requestAnimationFrame(() => requestAnimationFrame(resolve)),
+                ),
             )
           }
           await page.evaluate(() => scrollTo(0, 0))

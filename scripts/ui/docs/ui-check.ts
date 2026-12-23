@@ -33,13 +33,15 @@
  * Exits 1 on a failure. Starts no server and leaves no browser open.
  */
 import { chromium, type Locator, type Page } from '@playwright/test'
-import { apps, CREATE_VITE, SHADCN, SHADCN_SVELTE_PKG } from '../../../packages/ui/docs/installation.ts'
+import {
+  apps,
+  CREATE_VITE,
+  SHADCN,
+  SHADCN_SVELTE_PKG,
+} from '../../../packages/ui/docs/installation.ts'
 import { registry, frameworks } from '../../../packages/ui/registry.ts'
 import { soonOf } from '../../../apps/ui/app/lib/ui-plan.ts'
-import {
-  baseTokens,
-  registryLayout,
-} from '../../../apps/ui/app/lib/ui-registry.server.ts'
+import { baseTokens, registryLayout } from '../../../apps/ui/app/lib/ui-registry.server.ts'
 
 const args = process.argv.slice(2)
 const arg = (name: string) => {
@@ -188,9 +190,27 @@ try {
 
   // Typography: a page of class examples, no registry item.
   const typography = await page.goto(at('/ui/components/typography'))
-  check(typography?.status() === 200, '/ui/components/typography is served', `status ${typography?.status()}`)
+  check(
+    typography?.status() === 200,
+    '/ui/components/typography is served',
+    `status ${typography?.status()}`,
+  )
   const samples = await attrs(page.locator('[data-ui-typography]'), 'data-ui-typography')
-  const wantSamples = ['h1', 'h2', 'h3', 'h4', 'p', 'blockquote', 'inline-code', 'lead', 'large', 'small', 'muted', 'list', 'table']
+  const wantSamples = [
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'p',
+    'blockquote',
+    'inline-code',
+    'lead',
+    'large',
+    'small',
+    'muted',
+    'list',
+    'table',
+  ]
   check(
     wantSamples.every((id) => samples.includes(id)),
     '/ui/components/typography shows its class examples',
@@ -198,9 +218,15 @@ try {
   )
   const styled = await page
     .locator('[data-ui-typography="h1"] h1')
-    .evaluate((el) => Number.parseFloat((globalThis as unknown as PageGlobals).getComputedStyle(el).fontSize))
+    .evaluate((el) =>
+      Number.parseFloat((globalThis as unknown as PageGlobals).getComputedStyle(el).fontSize),
+    )
     .catch(() => 0)
-  check(styled >= 32, '/ui/components/typography: the h1 example is styled by its classes', `${styled}px`)
+  check(
+    styled >= 32,
+    '/ui/components/typography: the h1 example is styled by its classes',
+    `${styled}px`,
+  )
   check(
     (await page.locator('.ds-side a[href="/ui/components/typography"]').count()) > 0,
     'the UI sidebar links /ui/components/typography',
@@ -306,10 +332,10 @@ try {
   // The framework menu is remembered across navigation and a reload.
   await choose('react')
   await page.goto(at(`/ui/components/button`))
-  await page.locator('.ds-rail [aria-label^="Framework:"]').click()
+  await page.locator('.ds-head [aria-label^="Framework:"]').click()
   await page.getByRole('menuitemradio', { name: 'Svelte' }).click()
   await main(page).getByText('Rendered by Svelte').waitFor({ timeout: 15_000 })
-  await page.locator('.ds-side a[href="/ui/components"]').click()
+  await page.locator('.ds-side a[href="/ui/components"]').first().click()
   await page.locator('a[data-ui-item="dialog"]').click()
   await page.waitForURL('**/ui/components/dialog')
   const after = await page.locator('[data-ui-framework]').getAttribute('data-ui-framework')
@@ -512,7 +538,11 @@ async function checkSearch(page: Page) {
   )
   await input.fill('dialog')
   for (let i = 0; i < 8; i++) {
-    if ((await popup.locator('[data-highlighted]').getAttribute('data-href')) === '/ui/components/dialog') break
+    if (
+      (await popup.locator('[data-highlighted]').getAttribute('data-href')) ===
+      '/ui/components/dialog'
+    )
+      break
     await page.keyboard.press('ArrowDown')
   }
   await page.keyboard.press('Enter')
@@ -689,7 +719,10 @@ async function checkCreate(page: Page) {
   })
   await page.goto(`${at('/ui/create')}?c=${CREATED}`)
   const root = page.locator('[data-ui-create]')
-  await page.locator('[data-ui-create-preview] [data-slot=card]').first().waitFor({ timeout: 15_000 })
+  await page
+    .locator('[data-ui-create-preview] [data-slot=card]')
+    .first()
+    .waitFor({ timeout: 15_000 })
   check(
     (await root.getAttribute('data-ui-create')) === CREATED,
     '/ui/create opens the theme in the address',
