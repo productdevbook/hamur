@@ -89,6 +89,24 @@ describe("docsEntries", () => {
     }
   })
 
+  test("a migration guide shows each file that its samples import", async () => {
+    const missing: string[] = []
+    for await (const page of new Bun.Glob("15*.md").scan(join(docsSite, "content"))) {
+      const text = await Bun.file(join(docsSite, "content", page)).text()
+      const shown = [...text.matchAll(/^@include (samples\/\S+)/gm)].map((match) => match[1]!)
+      for (const sample of shown.filter((path) => /\.tsx?$/.test(path))) {
+        const code = await Bun.file(join(docsSite, sample)).text()
+        for (const [, target] of code.matchAll(/from "(\.[^"]+)"/g)) {
+          if (target!.endsWith("/hamur.config.ts")) continue
+          const file = join(sample, "..", target!.replace(/\?.*$/, ""))
+          if (!shown.some((path) => path === file || path.replace(/\.\w+$/, "") === file))
+            missing.push(`${page}: ${sample} imports ${target}`)
+        }
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
   test("an include that does not exist is an error", async () => {
     const root = await fixtureRoot({ "content/01-a.md": "# A\n\n@include samples/none.ts\n" })
     try {
