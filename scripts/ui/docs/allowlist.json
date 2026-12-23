@@ -2,6 +2,12 @@
   "agent-avatar": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
+  "animated-image": {
+    "angular:Image:id:extra": "The Image is the target of the PlayControl's `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "angular:Image:srcset:extra": "An Angular template writes the attribute `srcset`; the directive takes it as an input, so it is written only while the animation is shown. The other adapters read it from the props they spread.",
+    "angular:Picture:extra": "A directive cannot wrap its element, so with `stillSrc` the template writes the `<picture>` itself.",
+    "angular:Source:extra": "A directive cannot wrap its element, so with `stillSrc` the template writes the `<source>` itself."
+  },
   "autocomplete": {
     "svelte:Root:autoComplete:extra": "The generated Autocomplete Root reads every option of the primitive, and its prop type declares the two it has no use for (typed `undefined`): the input value is its value, and it has no selection to compare.",
     "svelte:Root:isItemEqualToValue:extra": "The generated Autocomplete Root reads every option of the primitive, and its prop type declares the two it has no use for (typed `undefined`): the input value is its value, and it has no selection to compare.",

@@ -2,7 +2,7 @@
   import { BROWSER } from 'esm-env'
   import type { PartModel } from './primitive.svelte'
 
-  const VOID = new Set(['input', 'hr', 'br', 'img'])
+  const VOID = new Set(['input', 'hr', 'br', 'img', 'source'])
   let { part, tag }: { part: PartModel; tag: string } = $props()
   // A part that starts present stays rendered until the attachments of its first render have run,
   // so a part the binding hides at once (an item a query excludes) still renders its children once.

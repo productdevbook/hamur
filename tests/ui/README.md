@@ -79,6 +79,10 @@ helpers for a slow drag; in jsdom the widths are the fixtures') and its cases in
 in the page or in a scroller, the fixtures' own CSS that pins them, a reveal bar, a back-to-top link,
 nested scrollers, a popup portaled out of a layer and a shadow host) and its cases in
 `src/sticky/Sticky.test.tsx`; what a position or a scroll decides runs in the browsers only.
+`animated-image` has its fixture in `src/animated-image/fixtures.tsx` (a Root with the PlayControl, the Image and the
+Still, a controlled variant, stand-ins for a loaded `img` and for the canvas, and the animated files of
+`packages/ui-dom/test/fixtures/animated-image/`) and its cases in `src/animated-image/AnimatedImage.test.tsx`; what
+is drawn on the canvas is read in the browsers only.
 `color-mode` is state, not a component: `src/color-mode/fixtures.tsx` has a Reader of the store's state, the three
 recipe controls (SegmentGroup, Menu radio items, Toggle) and stand-ins for the system's scheme and another tab,
 and its cases are in `src/color-mode/ColorMode.test.tsx`. Each adapter's `test/neutral` has a `ColorModeHost`

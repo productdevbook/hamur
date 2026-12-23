@@ -855,3 +855,11 @@ Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
   inset-inline-end: 0;
 }
 ```
+
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `AnimatedImage` (`Root`, `PlayControl`, `Image`, `Still`) is the generic
+renderer's parts of dom's `animatedImagePrimitive` (`src/animated-image/`). The Image renders a
+`<picture>` with the `<source>` around the `<img>` when it has a `stillSrc`; `className`, `ref` and
+`render` stay on the `<img>`. Its tests are the neutral suite in `tests/ui/src/animated-image/`.

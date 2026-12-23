@@ -3300,3 +3300,25 @@ Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
   inset-inline-end: 0;
 }
 ```
+
+
+### Animated Image
+
+Not in upstream. `AnimatedImage` is the array of Root, PlayControl, Picture, Source, Image and
+Still, generated over dom's `animatedImagePrimitive`. A directive cannot wrap its element, so with
+`stillSrc` the template writes the `<picture>` and its `<source>`; the Source leaves the DOM once
+the image plays. Bind `src` (`[src]`): a static attribute makes the browser fetch the animation
+before the directive runs.
+
+```html
+<div hamurAnimatedImageRoot (playingChange)="onPlayingChange($event)">
+  <button hamurAnimatedImagePlayControl></button>
+  <picture hamurAnimatedImagePicture>
+    <source hamurAnimatedImageSource stillSrc="cat.png" />
+    <img hamurAnimatedImageImage alt="A cat" [src]="'cat.gif'" stillSrc="cat.png" />
+  </picture>
+</div>
+```
+
+Without `stillSrc`, write the `<img hamurAnimatedImageImage>` and after it a
+`<canvas hamurAnimatedImageStill>`.

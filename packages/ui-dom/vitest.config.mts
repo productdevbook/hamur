@@ -1,5 +1,6 @@
 import { playwright } from '@vitest/browser-playwright'
 import { defineProject } from 'vitest/config'
+import { browserCommands } from '../../tests/ui/browser-commands.mts'
 
 const browsers = ['chromium', 'webkit', 'firefox'] as const
 const environment = process.env.VITEST_ENV
@@ -26,6 +27,7 @@ export default defineProject({
             headless: true,
             screenshotFailures: false,
             instances,
+            commands: browserCommands,
           }
         : undefined,
   },

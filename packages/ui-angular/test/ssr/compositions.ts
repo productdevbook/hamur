@@ -96,6 +96,7 @@ import { Log } from '../../src/log'
 import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
+import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
 import { WeekPicker } from '../../src/week-picker'
@@ -2403,6 +2404,23 @@ export const compositions: Record<string, Type<unknown>> = {
     <div hamurLoadingOverlayRoot [loading]="true" [delay]="0">
       <div hamurLoadingOverlayContent>Saved addresses</div>
       <div hamurLoadingOverlayOverlay>Saving</div>
+    </div>
+    <p>after</p>`,
+  ),
+  'animated-image': root(
+    [AnimatedImage],
+    `
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <picture hamurAnimatedImagePicture>
+        <source hamurAnimatedImageSource stillSrc="/cat.png" />
+        <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" stillSrc="/cat.png" />
+      </picture>
+    </div>
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" />
+      <canvas hamurAnimatedImageStill></canvas>
     </div>
     <p>after</p>`,
   ),

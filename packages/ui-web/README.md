@@ -1140,3 +1140,11 @@ Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
   inset-inline-end: 0;
 }
 ```
+
+
+- **Animated Image.** `<hamur-animated-image-image>` wraps your `<img>` and takes `src`, `still-src`,
+  `src-set` and `sizes`; leave `src` off the `<img>`, so nothing loads before the element upgrades.
+  With `still-src` it wraps the `<img>` in a native `<picture>` with its `<source>`: a custom element
+  between them would take the `<img>` out of the picture's source selection.
+  `<hamur-animated-image-still>` adds its own `<canvas>`, which your CSS places over the image.
+  `loadingstatuschange` reports the loading of the shown image.

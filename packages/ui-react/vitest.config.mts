@@ -206,6 +206,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'prompt-input',
   'image-compare',
   'bottom-navigation',
+  'animated-image',
   'log',
   'link-card',
   'swipe-actions',

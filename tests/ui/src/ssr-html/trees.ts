@@ -117,6 +117,7 @@ import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { logTree } from '../../../../packages/ui-dom/src/log'
+import { animatedImageTree } from '../../../../packages/ui-dom/src/animated-image'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
@@ -235,6 +236,7 @@ export const trees: Record<string, PartTree> = {
   sticky: stickyTree,
   header: headerTree,
   'link-card': linkCardTree,
+  'animated-image': animatedImageTree,
   'phone-input': phoneInputTree,
   log: logTree,
   'time-picker': timePickerTree,

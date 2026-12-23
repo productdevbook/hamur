@@ -112,6 +112,7 @@ import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { SwipeActions } from '../../src/swipe-actions'
 import { PhoneInput } from '../../src/phone-input'
+import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
 import { TimeField } from '../../src/time-field'
@@ -1627,6 +1628,22 @@ export const compositions: Record<string, Composition> = {
           <SwipeActions.Action fullSwipe>Delete</SwipeActions.Action>
         </SwipeActions.Actions>
       </SwipeActions.Root>
+    ),
+  },
+  AnimatedImage: {
+    covers: ['animated-image'],
+    render: () => (
+      <>
+        <AnimatedImage.Root>
+          <AnimatedImage.PlayControl />
+          <AnimatedImage.Image alt="A cat" src="/cat.gif" stillSrc="/cat.png" />
+        </AnimatedImage.Root>
+        <AnimatedImage.Root>
+          <AnimatedImage.PlayControl />
+          <AnimatedImage.Image alt="A cat" src="/cat.gif" />
+          <AnimatedImage.Still />
+        </AnimatedImage.Root>
+      </>
     ),
   },
   Marquee: {

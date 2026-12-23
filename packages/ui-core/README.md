@@ -1124,6 +1124,18 @@ back gesture and the development warnings. `test/swipe-actions.test.ts` covers t
 `getSwipeAxisLock` (the axis a drag belongs to), `SWIPE_FLICK_VELOCITY` and `SWIPE_FLICK_DISTANCE`.
 Drawer's and Lightbox's constants are aliases of them.
 
+## Animated Image
+
+`animated-image.ts` holds the decisions of Animated Image, an animated GIF, WebP, APNG or AVIF with a
+button that stops it: the change an event asks for (`getAnimatedImagePlaybackChange`: a press, the
+actions, reduced motion at the start and later; nothing starts it but the user or the app), the
+PlayControl's `aria-label` (`getAnimatedImagePlayControlLabel`), what the `img` loads
+(`getAnimatedImageSource`: `stillSrc` in place of the whole source set while stopped,
+`getAnimatedImageSrcSet` for the reduced-motion `source`), when the canvas shows and the `img` is
+transparent (`isAnimatedImageStillVisible`, `isAnimatedImageHidden`: stopped, it never shows the
+animation), the canvas size (`getAnimatedImageStillSize`, with `getAnimatedImageDensity` for a `srcset`) and the
+development warnings. `test/animated-image.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

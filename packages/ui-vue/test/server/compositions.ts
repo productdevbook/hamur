@@ -115,6 +115,7 @@ import { BottomNavigation } from '../../src/bottom-navigation'
 import { SwipeActions } from '../../src/swipe-actions'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
+import { AnimatedImage } from '../../src/animated-image'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -780,6 +781,20 @@ const bottomNavigationItem = (href: string, label: string, active: boolean, badg
   ])
 
 export const compositions: Composition[] = [
+  {
+    name: 'AnimatedImage',
+    render: () => [
+      h(AnimatedImage.Root, null, () => [
+        h(AnimatedImage.PlayControl),
+        h(AnimatedImage.Image, { alt: 'A cat', src: '/cat.gif', stillSrc: '/cat.png' }),
+      ]),
+      h(AnimatedImage.Root, null, () => [
+        h(AnimatedImage.PlayControl),
+        h(AnimatedImage.Image, { alt: 'A cat', src: '/cat.gif' }),
+        h(AnimatedImage.Still),
+      ]),
+    ],
+  },
   {
     name: 'Accordion',
     render: () =>

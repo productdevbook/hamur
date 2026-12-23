@@ -303,6 +303,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'phone-input': /^(PhoneInput|phone-input\.)/,
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
   'swipe-actions': /^(SwipeActions|swipe-actions\.)/,
+  'animated-image': /^(AnimatedImage|animated-image\.)/,
   log: /^(Log|log\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
@@ -506,6 +507,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'loading-overlay': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'animated-image': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1246,6 +1251,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     splitter: VUE_PRIMITIVE_ROOT,
     breadcrumb: VUE_PRIMITIVE_ROOT,
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
+    'animated-image': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
     log: VUE_PRIMITIVE_ROOT,
@@ -1658,6 +1664,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'loading-overlay': {
       file: 'packages/ui-svelte/src/loading-overlay/parts/LoadingOverlayRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'animated-image': {
+      file: 'packages/ui-svelte/src/animated-image/parts/AnimatedImageRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'bottom-navigation': {
