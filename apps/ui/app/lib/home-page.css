@@ -959,15 +959,6 @@
   border: 2px dashed var(--muted);
   font-weight: 600;
 }
-.hm-ci {
-  display: inline-block;
-  margin-top: 24px;
-  color: var(--fg);
-}
-.hm-ci svg {
-  display: block;
-  height: auto;
-}
 .hm .hm-close {
   padding: 84px 0 0;
   overflow: clip;

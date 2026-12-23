@@ -44,6 +44,16 @@ export const tr: Copy = {
     fonts: 'Yazı tipleri',
     snow: 'Kar yağsın',
   },
+  ci: {
+    label: 'Bu sitenin CI koşusu',
+    run: 'CI’ı yeniden oynat',
+    playing: 'Yeniden oynuyor',
+    passed: 'test geçti',
+    result: 'test geçti, {failed} test kaldı',
+    jobs: '{minutes} dk, {jobs} iş,',
+    minute: 'Dakika {at} / {minutes}',
+    on: 'makine:',
+  },
   hero: {
     title: 'Tuşlar zaten\nçalışıyor',
     lead: `React, Vue, Svelte, Angular, Solid ve düz HTML için ${FACTS.components} bileşen. Klavyeye cevap verir, odağı korur, ARIA’yı yazar. Görünüm sana kalır.`,

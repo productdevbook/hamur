@@ -44,6 +44,16 @@ export const ja: Copy = {
     fonts: 'フォント',
     snow: '雪を降らせる',
   },
+  ci: {
+    label: 'このサイトの CI 実行',
+    run: 'CI をもう一度',
+    playing: '再生中',
+    passed: '件のテストが成功',
+    result: '件のテストが成功、失敗 {failed} 件',
+    jobs: '{jobs} ジョブ、{minutes} 分',
+    minute: '{minutes} 分中 {at} 分',
+    on: '基盤:',
+  },
   hero: {
     title: 'キーはもう\n動きます',
     lead: `React、Vue、Svelte、Angular、Solid、普通の HTML のためのコンポーネント ${FACTS.components} 個。キーボードに応え、フォーカスを保ち、ARIA を付けます。見た目はあなたのものです。`,

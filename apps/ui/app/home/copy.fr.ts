@@ -44,6 +44,16 @@ export const fr: Copy = {
     fonts: 'Polices',
     snow: 'Faire neiger',
   },
+  ci: {
+    label: 'L’exécution de la CI de ce site',
+    run: 'Relancer la CI',
+    playing: 'On la rejoue',
+    passed: 'tests réussis',
+    result: 'tests réussis, {failed} en échec',
+    jobs: '{jobs} jobs en {minutes} min',
+    minute: 'Minute {at} sur {minutes}',
+    on: 'sur',
+  },
   hero: {
     title: 'Les touches\nmarchent déjà',
     lead: `${FACTS.components} composants pour React, Vue, Svelte, Angular, Solid et du simple HTML. Ils répondent au clavier, gardent le focus et posent l’ARIA. Le style est à vous.`,

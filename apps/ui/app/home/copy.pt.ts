@@ -44,6 +44,16 @@ export const pt: Copy = {
     fonts: 'Fontes',
     snow: 'Fazer nevar',
   },
+  ci: {
+    label: 'A execução de CI deste site',
+    run: 'Rodar a CI de novo',
+    playing: 'Rodando de novo',
+    passed: 'testes passaram',
+    result: 'testes passaram, {failed} falharam',
+    jobs: '{jobs} jobs em {minutes} min',
+    minute: 'Minuto {at} de {minutes}',
+    on: 'na',
+  },
   hero: {
     title: 'As teclas já\nfuncionam',
     lead: `${FACTS.components} componentes para React, Vue, Svelte, Angular, Solid e HTML puro. Eles respondem ao teclado, cuidam do foco e definem o ARIA. O visual é seu.`,
