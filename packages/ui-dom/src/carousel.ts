@@ -56,7 +56,6 @@ import {
   ScrollDrag,
   prefersReducedMotion,
 } from './scroll-drag'
-import { SCROLL_SETTLE_TIMEOUT, ScrollSettleDetector } from './scroll-settle'
 
 /**
  * The DOM glue of Carousel, on core's `carousel` model: the Viewport is a native scroll-snap
@@ -72,7 +71,7 @@ export type CarouselSnapType = 'mandatory' | 'proximity'
 export type CarouselScrollBehavior = 'smooth' | 'instant'
 
 /** Where `scrollend` is missing, a scroll has settled this long after its last `scroll` event. */
-export const CAROUSEL_SCROLL_END_TIMEOUT = SCROLL_SETTLE_TIMEOUT
+export const CAROUSEL_SCROLL_END_TIMEOUT = 100
 
 /** A mouse drag longer than this cancels the `click` that follows it. */
 export const CAROUSEL_DRAG_CLICK_THRESHOLD_PX = SCROLL_DRAG_CLICK_THRESHOLD_PX
@@ -206,13 +205,7 @@ export class CarouselController {
   private scrolling = false
   /** Where an instant scroll the component made landed, so its late `scroll` event is ignored. */
   private instantRaw: number | null = null
-  private readonly settling = new ScrollSettleDetector({
-    onScroll: () => this.handleScroll(),
-    isScrolling: () =>
-      !this.drag.active && (this.scrolling || this.programmatic !== null || this.gesture !== null),
-    onSettle: () => this.settle(),
-    isForced: () => this.programmatic !== null,
-  })
+  private settleTimeout = new Timeout()
   private alignFrame = new Frame()
 
   private readonly drag = new ScrollDrag(() => {
@@ -272,6 +265,7 @@ export class CarouselController {
     if (element === this.viewport) {
       return
     }
+    this.dropScroll()
     this.listenToViewport(this.viewport, false)
     this.viewport = element
     this.alignedValue = undefined
@@ -310,7 +304,8 @@ export class CarouselController {
       return
     }
     const method = on ? 'addEventListener' : 'removeEventListener'
-    this.settling.observe(on ? element : null)
+    element[method]('scroll', this.handleScroll)
+    element[method]('scrollend', this.handleScrollEnd)
     this.drag.observe(on ? element : null)
     element[method]('focusin', this.handleViewportFocusIn as EventListener)
     element[method]('focusout', this.handleViewportFocusOut as EventListener)
@@ -497,13 +492,13 @@ export class CarouselController {
       }
       this.programmatic = { value }
       this.setScrolling(true)
-      this.settling.wait(this.programmatic !== null)
+      this.startSettleFallback()
       return
     }
     this.programmatic = { value }
     this.setScrolling(true)
     this.writeScroll(raw, behavior)
-    this.settling.wait(this.programmatic !== null)
+    this.startSettleFallback()
   }
 
   private writeScroll(raw: number, behavior: CarouselScrollBehavior) {
@@ -534,15 +529,44 @@ export class CarouselController {
     }
   }
 
-  private handleScroll() {
+  private supportsScrollEnd() {
+    return this.viewport != null && 'onscrollend' in this.viewport
+  }
+
+  /**
+   * Where `scrollend` is missing, settles 100 ms after the last `scroll` event. A scroll the
+   * component started gets the timer too, in case the browser fires no `scrollend` for it.
+   */
+  private startSettleFallback() {
+    if (!this.supportsScrollEnd() || this.programmatic) {
+      this.settleTimeout.start(CAROUSEL_SCROLL_END_TIMEOUT, this.settle)
+    }
+  }
+
+  /** A scroll or a drag in progress goes with the Viewport it was in. */
+  private dropScroll() {
+    const dragging = this.drag.active
+    if (dragging) {
+      this.getParams().setDragging(false)
+    }
+    if (dragging || this.gesture) {
+      this.dispatchRotation({ type: 'drag-end' })
+    }
+    this.settleTimeout.clear()
+    this.programmatic = null
+    this.gesture = null
+    this.setScrolling(false)
+  }
+
+  private handleScroll = () => {
     if (this.drag.active) {
-      return false
+      return
     }
     if (this.instantRaw !== null && !this.programmatic && !this.gesture) {
       const atInstant = Math.abs(this.readRawScroll() - this.instantRaw) < 1
       this.instantRaw = null
       if (atInstant) {
-        return false
+        return
       }
     }
     this.setScrolling(true)
@@ -550,12 +574,19 @@ export class CarouselController {
       this.gesture = REASONS.scroll
       this.dispatchRotation({ type: 'drag-start' })
     }
-    return true
+    this.startSettleFallback()
+  }
+
+  private handleScrollEnd = () => {
+    if (this.drag.active || (!this.scrolling && !this.programmatic && !this.gesture)) {
+      return
+    }
+    this.settle()
   }
 
   /** The scroll has settled: the view is published, and a user's scroll becomes one change. */
-  private settle() {
-    this.settling.clear()
+  private settle = () => {
+    this.settleTimeout.clear()
     if (this.programmatic) {
       const { value } = this.programmatic
       this.programmatic = null
@@ -702,7 +733,7 @@ export class CarouselController {
   // -------------------------------------------------------------------------------------------
 
   private handleDragStart = () => {
-    this.settling.clear()
+    this.settleTimeout.clear()
     this.programmatic = null
     this.gesture = null
     this.getParams().setDragging(true)
@@ -742,7 +773,7 @@ export class CarouselController {
       this.settle()
       return
     }
-    this.settling.wait()
+    this.startSettleFallback()
   }
 
   // -------------------------------------------------------------------------------------------
@@ -910,6 +941,7 @@ export class CarouselController {
     this.listenToRoot(this.root, false)
     this.listenToViewport(this.viewport, false)
     this.resizeObserver?.disconnect()
+    this.settleTimeout.clear()
     this.alignFrame.cancel()
     this.rotationTimeout.clear()
     this.rotationRemaining = null

@@ -1186,7 +1186,7 @@ a touch, a scrolling key or a press on the scrollbar releases it at once; a whee
 scroll container takes `held` away, since it can end the jump. It never scrolls. A `scroll` with 300
 headings takes about half a millisecond, so nothing is cached. `test/active-section.test.ts` covers it.
 
-`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
+`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: with its
 `scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles
 after the 100ms too. `test/scroll-settled.test.ts` covers it.
 
@@ -2532,14 +2532,12 @@ its own `index`.
 `items`, and the hidden input after the Column. A Column is a native scroll-snap container: a scroll or a
 mouse drag changes the value once, when it has settled; a key, a typed match and a press change it at once
 and the column scrolls after. `api.settle()`, a press outside and the form's `submit` settle a moving
-column synchronously; the position is then held against the frames of the scroll it cut short.
-`WheelPicker.ColumnLabel` names a Column once both are bound, so server HTML has no `aria-labelledby`.
+column synchronously; the position is then held against the frames of the scroll it cut short. The hidden
+input holds what a controlled owner renders, never what it was asked. Without a value the first enabled item
+becomes the value of the instance, with no change event. `WheelPicker.ColumnLabel` names a Column once both
+are bound, so server HTML has no `aria-labelledby` but the app's own.
 `wheelPickerPrehydrationScript` is the script of `renderBeforeHydration`, rendered right after the Column.
 
-Two modules are shared with Carousel. `scroll-settle.ts` has `ScrollSettleDetector`, which tells when a
-scroller has settled: at `scrollend`, or `SCROLL_SETTLE_TIMEOUT` after the last `scroll` event where the
-browser has no `scrollend` (`isForced` runs that timer beside it, `waitsForTouch` keeps it waiting under a
-finger). `observe(target)` takes an element or the document. `scroll-drag.ts` has `ScrollDrag`, the mouse
-drag of a snapping scroller with its release velocity, and `prefersReducedMotion`. Tests:
-`test/scroll-settle.test.ts`, `test/primitive/wheel-picker.test.ts` and
-`test/wheel-picker-layout.test.ts` (in a browser).
+`watchScrollSettled` tells it when a scroll has ended. `scroll-drag`, shared with Carousel, has `ScrollDrag`,
+the mouse drag of a snapping scroller with its release velocity, and `prefersReducedMotion`. Tests:
+`test/primitive/wheel-picker.test.ts` and `test/wheel-picker-layout.test.ts` (in a browser).

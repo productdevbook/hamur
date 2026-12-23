@@ -25,7 +25,11 @@ function wheelPicker(): WebBuilder {
   return {
     tags,
     nameOf: names,
-    authored: optionNames(ROOT),
+    authored: [...optionNames(ROOT), 'read-only', 'default-value', 'value'],
+    rootOptions: ({ rootDisabled, rootReadOnly }) => ({
+      disabled: rootDisabled,
+      readOnly: rootReadOnly,
+    }),
     properties: () => ({}),
     markup({ rootDisabled, rootReadOnly, ...props }) {
       const root = serverInstance(ROOT, { disabled: rootDisabled, readOnly: rootReadOnly })

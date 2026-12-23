@@ -45,8 +45,8 @@
       "gzip": 26985
     },
     "carousel": {
-      "min": 87573,
-      "gzip": 26902
+      "min": 88850,
+      "gzip": 26946
     },
     "cascader": {
       "min": 284594,
@@ -540,6 +540,10 @@
       "min": 306617,
       "gzip": 87962
     },
+    "wheel-picker": {
+      "min": 71588,
+      "gzip": 22970
+    },
     "year-calendar": {
       "min": 128637,
       "gzip": 38054
@@ -611,8 +615,8 @@
       "gzip": 44343
     },
     "carousel": {
-      "min": 89346,
-      "gzip": 27643
+      "min": 90616,
+      "gzip": 27723
     },
     "cascader": {
       "min": 380713,
@@ -1102,6 +1106,10 @@
       "min": 431698,
       "gzip": 119832
     },
+    "wheel-picker": {
+      "min": 72670,
+      "gzip": 23492
+    },
     "year-calendar": {
       "min": 133937,
       "gzip": 39907
@@ -1173,8 +1181,8 @@
       "gzip": 28453
     },
     "carousel": {
-      "min": 94882,
-      "gzip": 27780
+      "min": 96154,
+      "gzip": 27882
     },
     "cascader": {
       "min": 310163,
@@ -1664,6 +1672,10 @@
       "min": 320872,
       "gzip": 89730
     },
+    "wheel-picker": {
+      "min": 76841,
+      "gzip": 23762
+    },
     "year-calendar": {
       "min": 143282,
       "gzip": 40999
@@ -1735,8 +1747,8 @@
       "gzip": 31148
     },
     "carousel": {
-      "min": 108679,
-      "gzip": 30878
+      "min": 109987,
+      "gzip": 30924
     },
     "cascader": {
       "min": 345605,
@@ -2230,6 +2242,10 @@
       "min": 383538,
       "gzip": 102120
     },
+    "wheel-picker": {
+      "min": 84252,
+      "gzip": 25749
+    },
     "year-calendar": {
       "min": 192491,
       "gzip": 50378
@@ -2301,8 +2317,8 @@
       "gzip": 27462
     },
     "carousel": {
-      "min": 89243,
-      "gzip": 27248
+      "min": 90635,
+      "gzip": 27368
     },
     "cascader": {
       "min": 307181,
@@ -2796,6 +2812,10 @@
       "min": 312191,
       "gzip": 89483
     },
+    "wheel-picker": {
+      "min": 73249,
+      "gzip": 23383
+    },
     "year-calendar": {
       "min": 133893,
       "gzip": 39761
@@ -2867,8 +2887,8 @@
       "gzip": 35759
     },
     "carousel": {
-      "min": 91276,
-      "gzip": 27613
+      "min": 92616,
+      "gzip": 27707
     },
     "cascader": {
       "min": 312628,
@@ -3345,6 +3365,10 @@
     "week-picker": {
       "min": 340523,
       "gzip": 97336
+    },
+    "wheel-picker": {
+      "min": 79893,
+      "gzip": 24985
     },
     "year-calendar": {
       "min": 152229,

@@ -1,4 +1,4 @@
-import { Fragment, h } from 'vue'
+import { Fragment, h, useId } from 'vue'
 import type { VNode } from 'vue'
 import { stringifyAsValue } from '@hamur/ui-core'
 import type { ChangeEventDetails, WheelPickerChangeReason } from '@hamur/ui-core'
@@ -10,7 +10,7 @@ import {
 } from '@hamur/ui-dom/wheel-picker'
 import type { WheelPickerActions } from '@hamur/ui-dom/wheel-picker'
 import { wheelPickerPrehydrationScript } from '@hamur/ui-dom/wheel-picker-prehydration'
-import { keyed } from '../calendar-primitive'
+import { withProps } from '../listbox/lives'
 import { usePrehydrationScript } from '../prehydration'
 import { createParts, injectInstance, usePart } from '../primitive'
 import type { PartLife, Parts, RootCapability } from '../primitive'
@@ -85,7 +85,10 @@ const columnCapability: RootCapability<{}, ColumnSlots> = {
   },
 }
 
-const keyedLife: PartLife = (_instance, props) => ({ props: keyed(props) })
+const keyedLife: PartLife = (_instance, props) => {
+  const key = useId()
+  return { props: withProps(props, { partKey: () => key }) }
+}
 const rootLives = { columnLabel: keyedLife }
 const columnLives = { item: keyedLife }
 

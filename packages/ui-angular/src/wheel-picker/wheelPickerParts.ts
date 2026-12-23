@@ -68,8 +68,16 @@ function injectColumnInput(root: Root, host: HTMLElement) {
   inject(DestroyRef).onDestroy(remove)
 }
 
-/** The Column is given its Root's instance; its script and hidden input are its next siblings. */
-export function injectWheelPickerColumn(owner: { renderBeforeHydration(): unknown }): PartHooks {
+interface ColumnOwner {
+  renderBeforeHydration(): unknown
+  isItemDisabled(): unknown
+  isItemEqualToValue(): unknown
+  itemToStringLabel(): unknown
+  itemToStringValue(): unknown
+}
+
+/** The Column is given its Root's instance and the functions that are inputs; its script and hidden input are its next siblings. */
+export function injectWheelPickerColumn(owner: ColumnOwner): PartHooks {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
   const picker = injectRoot(wheelPickerPrimitive)
   const root = injectRoot(wheelPickerColumnPrimitive)
@@ -86,5 +94,13 @@ export function injectWheelPickerColumn(owner: { renderBeforeHydration(): unknow
     })
   }
   injectColumnInput(root, host)
-  return { options: () => ({ root: instanceOf(picker) }) }
+  return {
+    options: () => ({
+      root: instanceOf(picker),
+      isItemDisabled: owner.isItemDisabled(),
+      isItemEqualToValue: owner.isItemEqualToValue(),
+      itemToStringLabel: owner.itemToStringLabel(),
+      itemToStringValue: owner.itemToStringValue(),
+    }),
+  }
 }

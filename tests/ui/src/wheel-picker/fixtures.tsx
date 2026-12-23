@@ -67,11 +67,16 @@ export interface Scroll {
 
 /**
  * jsdom has no layout: a column is five rows high, its rows follow two rows of padding, an instant
- * `scrollTo` moves and a smooth one is only recorded. A browser lays the parts out itself.
+ * `scrollTo` moves and a smooth one is only recorded. A browser lays the parts out itself, given the
+ * `display` that a custom element has only from the app.
  */
 export function useLayout() {
   const scrolls: Scroll[] = []
   if (!isJSDOM) {
+    const sheet = document.createElement('style')
+    sheet.textContent = '[role="listbox"], [role="option"] { display: block }'
+    beforeEach(() => document.head.append(sheet))
+    afterEach(() => sheet.remove())
     return scrolls
   }
   const isColumn = (element: Element) => element.getAttribute('role') === 'listbox'
@@ -187,6 +192,7 @@ export const pointer = (target: Element, type: string, init: PointerEventInit = 
       pointerType: 'mouse',
       pointerId: 1,
       button: 0,
+      buttons: type === 'pointermove' ? 1 : 0,
       ...init,
     }),
   )

@@ -47,16 +47,25 @@
 
   const chosen = { hour: '09', minute: '30' }
   const readout = document.querySelector('#wheel-picker-alarm')
-  for (const [name, items] of [
-    ['hour', HOURS],
-    ['minute', MINUTES],
-  ]) {
-    const column = document.querySelector(`#wheel-picker-${name}`)
-    column.items = items
-    column.defaultValue = chosen[name]
-    column.addEventListener('valuechange', (event) => {
-      chosen[name] = event.detail.value
-      readout.textContent = `${chosen.hour}:${chosen.minute}`
-    })
+  const prepared = new WeakSet()
+
+  // The columns are in the document only while it is open: they are prepared as they mount.
+  const prepare = () => {
+    for (const [name, items] of [
+      ['hour', HOURS],
+      ['minute', MINUTES],
+    ]) {
+      const column = document.querySelector(`#wheel-picker-${name}`)
+      if (!column || prepared.has(column)) continue
+      prepared.add(column)
+      column.items = items
+      column.value = chosen[name]
+      column.addEventListener('valuechange', (event) => {
+        chosen[name] = event.detail.value
+        readout.textContent = `${chosen.hour}:${chosen.minute}`
+      })
+    }
   }
+  new MutationObserver(prepare).observe(document.body, { subtree: true, childList: true })
+  prepare()
 </script>

@@ -17568,6 +17568,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(trigger, 'Alarm at 09:30', 'on mount')
     await trigger.click()
     await sheet.waitFor({ timeout: 3000 })
+    await settled(page, '.wheel-picker-popup')
     await sheet.getByRole('option', { name: '10', exact: true }).first().click()
     await sheet.locator('button', { hasText: 'Done' }).click()
     await sheet.waitFor({ state: 'detached', timeout: 3000 })

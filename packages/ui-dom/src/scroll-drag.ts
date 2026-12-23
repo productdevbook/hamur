@@ -103,7 +103,7 @@ export class ScrollDrag {
       !enabled ||
       event.pointerType !== 'mouse' ||
       event.button !== 0 ||
-      this.session ||
+      this.active ||
       taken.has(event)
     ) {
       return
@@ -127,6 +127,11 @@ export class ScrollDrag {
   private handlePointerMove = (event: PointerEvent) => {
     const { session, element } = this
     if (!session || !element || event.pointerId !== session.pointerId) return
+    // The release was missed: outside the element, or over a native menu.
+    if ((event.buttons & 1) === 0) {
+      this.end(event, false)
+      return
+    }
     const point = this.axisPoint(event)
     const delta = session.start - point
     if (!session.dragging) {

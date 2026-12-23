@@ -134,6 +134,7 @@ describe.skipIf(isJSDOM)('WheelPicker layout', () => {
           pointerType: 'mouse',
           pointerId: 1,
           button: 0,
+          buttons: 1,
           clientY,
         }),
       )
@@ -148,6 +149,69 @@ describe.skipIf(isJSDOM)('WheelPicker layout', () => {
     await wait(600)
     expect(changes).toEqual([['32', 'drag']])
     expectCentred(column, '32')
+  })
+
+  it('ends a flick on the row its speed carries it to', async () => {
+    const { column, changes } = await render()
+    const target = column.items()[30]
+    const move = (type: string, clientY: number) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerType: 'mouse',
+          pointerId: 1,
+          button: 0,
+          buttons: 1,
+          clientY,
+        }),
+      )
+    const goals: number[] = []
+    const { scrollTo } = column.element
+    column.element.scrollTo = ((to: ScrollToOptions) => {
+      goals.push(to.top!)
+      scrollTo.call(column.element, to)
+    }) as never
+    move('pointerdown', 300)
+    for (const clientY of [270, 240, 210, 180]) {
+      await new Promise(requestAnimationFrame)
+      move('pointermove', clientY)
+    }
+    move('pointerup', 180)
+    expect(goals).toHaveLength(1)
+    expect(goals[0]).toBeGreaterThan(34 * 40)
+    await wait(1500)
+    expect(changes).toEqual([[MINUTES[Math.round(goals[0] / 40)], 'drag']])
+    expect(column.element.scrollTop).toBeCloseTo(goals[0], 0)
+  })
+
+  it.each([
+    { style: 'display:none', direction: 'ltr', next: 'ArrowRight', previous: 'ArrowLeft' },
+    { style: 'visibility:hidden', direction: 'rtl', next: 'ArrowLeft', previous: 'ArrowRight' },
+  ])('$next passes over a column with $style in $direction', async (given) => {
+    const container = document.createElement('div')
+    container.dir = given.direction
+    document.body.append(container)
+    const { columns, unmount } = renderWheelPicker(
+      k,
+      module,
+      ['Hour', 'Minute', 'Second'].map((label) => ({ label, options: { items: MINUTES } })),
+      { container },
+    )
+    cleanups.push(unmount)
+    await wait(50)
+    columns[1].element.style.cssText += `;${given.style}`
+    const [first, , last] = columns.map((column) => column.items()[0])
+    const press = (key: string) =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      )
+    first.focus()
+    press(given.next)
+    expect(document.activeElement).toBe(last)
+    press(given.next)
+    expect(document.activeElement).toBe(last)
+    press(given.previous)
+    expect(document.activeElement).toBe(first)
   })
 
   it('measures rows an effect scales and turns', async () => {

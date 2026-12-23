@@ -211,6 +211,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'the Indicator measures the active Link once it binds, which the five do in their effects after hydrating',
     },
   ],
+  'wheel-picker': [
+    {
+      match: /^hamur-wheel-picker-column-label: the upgrade wrote id again$/,
+      states: () => true,
+      reason: "a ColumnLabel's id is its element's generated key, as a Carousel Slide's is",
+    },
+  ],
   'loading-overlay': [
     {
       match: /^hamur-loading-overlay-overlay: the upgrade wrote hidden again$/,
@@ -661,6 +668,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       states: (state) => state.props.snapType === 'proximity',
       reason:
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and the jsdom stand-in leaves `proximity` out of `scroll-snap-type: x proximity`, where the other frameworks keep the string the primitive gives",
+    },
+  ],
+  'wheel-picker': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM writes `overflow-x` with `overflow-y` as one `overflow`, where the other frameworks keep the strings the primitive gives",
     },
   ],
   marquee: [

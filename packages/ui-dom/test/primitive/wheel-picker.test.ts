@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { loadKernel } from '../../../ui-core/test/primitive/kernel'
 import { wheelPickerPrehydrationScript } from '../../src/wheel-picker-prehydration'
 import { ROW, renderWheelPicker } from '../wheel-picker-fixture'
@@ -83,6 +83,17 @@ describe.skipIf(!isJSDOM)('wheelPickerPrimitive', () => {
   }
   const pointerdown = (target: Element, pointerType = 'mouse') =>
     target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType, button: 0 }))
+  const drag = (target: Element, type: string, clientY: number, buttons = 1) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        pointerType: 'mouse',
+        pointerId: 1,
+        button: 0,
+        buttons,
+        clientY,
+      }),
+    )
   const click = (target: Element) =>
     target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
   const focusSelected = (column: RenderedColumn) =>
@@ -256,6 +267,31 @@ describe.skipIf(!isJSDOM)('wheelPickerPrimitive', () => {
     })
   })
 
+  it('waits for the finger where no scrollend tells of the end', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'onscrollend')!
+    Reflect.deleteProperty(HTMLElement.prototype, 'onscrollend')
+    onTestFinished(() => Object.defineProperty(HTMLElement.prototype, 'onscrollend', descriptor))
+    const { column, changes } = await render({}, { scrollEnd: false })
+    expect('onscrollend' in column.element).toBe(false)
+    const touch = (type: string, identifier: number) =>
+      column
+        .items()[2]
+        .dispatchEvent(
+          Object.assign(new Event(type, { bubbles: true }), { changedTouches: [{ identifier }] }),
+        )
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 200))
+    touch('touchstart', 1)
+    touch('touchstart', 2)
+    scroll(column, 4)
+    await pause()
+    touch('touchend', 1)
+    await pause()
+    expect(changes).toEqual([])
+    touch('touchcancel', 2)
+    await pause()
+    expect(changes).toEqual([['11', 'scroll']])
+  })
+
   describe('a scroll cut short', () => {
     it('stays at its row while the last frames of the scroll come in', async () => {
       const { api, column, changes } = await render()
@@ -285,16 +321,7 @@ describe.skipIf(!isJSDOM)('wheelPickerPrimitive', () => {
   describe('dragging', () => {
     it('selects the row the mouse leaves at the centre, and its click selects nothing', async () => {
       const { column, changes } = await render()
-      const move = (type: string, clientY: number) => {
-        const event = new PointerEvent(type, {
-          bubbles: true,
-          pointerType: 'mouse',
-          pointerId: 1,
-          button: 0,
-          clientY,
-        })
-        column.items()[2].dispatchEvent(event)
-      }
+      const move = (type: string, clientY: number) => drag(column.items()[2], type, clientY)
       move('pointerdown', 100)
       move('pointermove', 40)
       expect(column.element.hasAttribute('data-dragging')).toBe(true)
@@ -307,6 +334,21 @@ describe.skipIf(!isJSDOM)('wheelPickerPrimitive', () => {
       expect(changes).toEqual([])
       arrive(column)
       expect(changes).toEqual([[HOURS[column.element.scrollTop / ROW], 'drag']])
+    })
+
+    it('forgets a press whose release it missed', async () => {
+      const { column } = await render()
+      const [, , row] = column.items()
+      drag(row, 'pointerdown', 100)
+      drag(row, 'pointermove', 100)
+      drag(row, 'pointermove', 40, 0)
+      expect(column.element.hasAttribute('data-dragging')).toBe(false)
+      expect(column.element.scrollTop).toBe(2 * ROW)
+      drag(row, 'pointerdown', 100)
+      drag(row, 'pointerdown', 80)
+      drag(row, 'pointermove', 60)
+      expect(column.element.hasAttribute('data-dragging')).toBe(true)
+      expect(column.element.scrollTop).toBe(2 * ROW + 20)
     })
   })
 
@@ -345,6 +387,24 @@ describe.skipIf(!isJSDOM)('wheelPickerPrimitive', () => {
         { top: 4 * ROW, behavior: 'smooth' },
       ])
     })
+
+    it.each([
+      { key: 'ArrowDown', row: 4, expected: ['11', '12'] },
+      { key: 'ArrowUp', row: 3, expected: ['10', '09'] },
+      { key: '1', row: 3, expected: ['10', '11'] },
+    ])(
+      '$key goes on from the row it settles before the owner renders it',
+      async ({ key, row, expected }) => {
+        const { column, changes } = await render({ defaultValue: undefined, value: '09' })
+        focusSelected(column)
+        scroll(column, row)
+        press(key)
+        expect(changes).toEqual([
+          [expected[0], 'scroll'],
+          [expected[1], 'keyboard'],
+        ])
+      },
+    )
 
     it('leaves Enter and modified keys, and keeps Space from scrolling', async () => {
       const { column, changes } = await render()
@@ -435,6 +495,21 @@ describe.skipIf(!isJSDOM)('wheelPickerPrimitive', () => {
       click(column.items()[4])
       expect(changes.at(-1)).toEqual(['11', 'item-press'])
     })
+
+    it('only stops the scroll a key started', async () => {
+      const { column, changes } = await render()
+      focusSelected(column)
+      press('End')
+      expect(column.scrolls.at(-1)).toEqual({ top: 5 * ROW, behavior: 'smooth' })
+      pointerdown(column.items()[3])
+      click(column.items()[3])
+      expect(changes).toEqual([['12', 'keyboard']])
+      expect(column.element.scrollTop).toBe(5 * ROW)
+      await flush()
+      pointerdown(column.items()[3])
+      click(column.items()[3])
+      expect(changes.at(-1)).toEqual(['10', 'item-press'])
+    })
   })
 
   describe('changed items', () => {
@@ -461,6 +536,56 @@ describe.skipIf(!isJSDOM)('wheelPickerPrimitive', () => {
       await flush()
       expect(changes).toEqual([[28, 'none']])
     })
+
+    it('keeps the item it chose itself when the items change, and repairs it', async () => {
+      const { column, changes } = await render({ defaultValue: undefined })
+      expect(column.selected()).toBe('07')
+      column.update({ items: ['06', ...HOURS] })
+      await flush()
+      expect(column.selected()).toBe('07')
+      expect(changes).toEqual([])
+      column.update({ items: ['06', ...HOURS.slice(1)] })
+      await flush()
+      expect(changes).toEqual([['08', 'none']])
+    })
+
+    it('chooses once the items arrive', async () => {
+      const { column, changes } = await render({ items: [], defaultValue: undefined })
+      column.update({ items: HOURS })
+      await flush()
+      column.update({ items: ['06', ...HOURS] })
+      await flush()
+      expect(column.selected()).toBe('07')
+      expect(changes).toEqual([])
+    })
+
+    it('keeps focus in the column when the focused item goes', async () => {
+      const { column } = await render({ items: days(31), defaultValue: 31 })
+      focusSelected(column)
+      column.update({ items: days(28) })
+      await flush()
+      expect(document.activeElement).toBe(column.items()[27])
+      press('ArrowUp')
+      expect(column.selected()).toBe('27')
+    })
+
+    it.each([{ to: 'another control' }, { to: 'nothing' }])(
+      'leaves focus that moved to $to before the item went',
+      async ({ to }) => {
+        const { column } = await render({ items: days(31), defaultValue: 31 })
+        const button = document.createElement('button')
+        document.body.append(button)
+        focusSelected(column)
+        if (to === 'nothing') (document.activeElement as HTMLElement).blur()
+        else button.focus()
+        await flush()
+        const before = document.activeElement
+        column.update({ items: days(28) })
+        await flush()
+        expect(document.activeElement).toBe(before)
+        expect(column.selected()).toBe('28')
+      },
+    )
 
     it('keeps the value and its place when the items move', async () => {
       const { column, changes } = await render()
@@ -491,6 +616,24 @@ describe.skipIf(!isJSDOM)('wheelPickerPrimitive', () => {
       column.update({ disabled: true })
       expect(read()).toBe(null)
     })
+  })
+
+  it('submits the value a controlled owner keeps while the column moves', async () => {
+    const form = document.createElement('form')
+    document.body.append(form)
+    const { column, changes } = await render(
+      { name: 'hour', defaultValue: undefined, value: '09' },
+      { container: form },
+    )
+    let submitted: unknown
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      submitted = new FormData(form).get('hour')
+    })
+    scroll(column, 5)
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    expect(changes).toEqual([['12', 'scroll']])
+    expect(submitted).toBe('09')
   })
 
   it('submits the value a controlled owner keeps', async () => {

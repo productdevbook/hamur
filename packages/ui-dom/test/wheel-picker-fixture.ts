@@ -38,6 +38,7 @@ export function renderWheelPicker(
     container = document.body as HTMLElement,
     layout = true,
     headers = false,
+    scrollEnd = true,
   } = {},
 ) {
   const cleanups: (() => void)[] = []
@@ -93,7 +94,9 @@ export function renderWheelPicker(
     const scrolls: RenderedColumn['scrolls'] = []
     if (!layout) {
       Object.defineProperty(element, 'clientHeight', { configurable: true, value: ROW * 5 })
-      Object.defineProperty(element, 'onscrollend', { configurable: true, value: null })
+      if (scrollEnd) {
+        Object.defineProperty(element, 'onscrollend', { configurable: true, value: null })
+      }
       element.scrollTo = ((to: { top: number; behavior: string }) => {
         scrolls.push(to)
         if (to.behavior === 'instant') element.scrollTop = to.top

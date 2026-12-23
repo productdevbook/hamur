@@ -249,8 +249,8 @@ describe('<WheelPicker />', () => {
 
     it.skipIf(!isJSDOM)('settles without a scrollend event', async () => {
       const onValueChange = vi.fn()
-      await mount(<Picker hour={{ onValueChange }} />)
       delete (HTMLElement.prototype as any).onscrollend
+      await mount(<Picker hour={{ onValueChange }} />)
 
       await scrollOn(hours(), 4)
       expect(onValueChange).not.toHaveBeenCalled()
@@ -341,6 +341,31 @@ describe('<WheelPicker />', () => {
       }
     })
 
+    it.skipIf(!isJSDOM)(
+      'submits what a controlled owner keeps, not what it was asked',
+      async () => {
+        let submitted: unknown
+        const onValueChange = vi.fn()
+        await mount(
+          <form
+            data-testid="form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              submitted = new FormData(event.target as HTMLFormElement).get('hour')
+            }}
+          >
+            <Picker hour={{ name: 'hour', defaultValue: undefined, value: '09', onValueChange }} />
+          </form>,
+        )
+
+        await scrollOn(hours(), 5)
+        await dispatch(byTestId('form'), new Event('submit', { bubbles: true, cancelable: true }))
+
+        expect(values(onValueChange)).toEqual(['12'])
+        expect(submitted).toBe('09')
+      },
+    )
+
     it.skipIf(!isJSDOM)('waits for the rest before it shows an outside value', async () => {
       const { setProps } = await mount(<Picker hour={{ defaultValue: undefined, value: '09' }} />)
 
@@ -395,6 +420,19 @@ describe('<WheelPicker />', () => {
 
       expect(values(onValueChange)).toEqual(['10', '11'])
     })
+
+    it.skipIf(!isJSDOM)('only stops the scroll a key started', async () => {
+      const onValueChange = vi.fn()
+      await mount(<Picker hour={{ onValueChange }} />)
+      await focusSelected(hours())
+
+      await keydown('End')
+      await pointer(option(hours(), '10'), 'pointerdown')
+      await click(option(hours(), '10'))
+
+      expect(values(onValueChange)).toEqual(['12'])
+      expect(hours().scrollTop).toBe(5 * ROW)
+    })
   })
 
   describe('dragging with the mouse', () => {
@@ -442,6 +480,35 @@ describe('<WheelPicker />', () => {
       expect(values(onValueChange)).toEqual([expected])
       expect(reasons(onValueChange)).toEqual(['keyboard'])
       expect(option(hours(), expected)).toHaveFocus()
+    })
+
+    it.skipIf(!isJSDOM)('goes on from the row it settles in a controlled column', async () => {
+      const onValueChange = vi.fn()
+      function Controlled() {
+        const [value, setValue] = React.useState('09')
+        return (
+          <Picker
+            hour={{
+              defaultValue: undefined,
+              value,
+              onValueChange: (next: string, details: unknown) => {
+                onValueChange(next, details)
+                setValue(next)
+              },
+            }}
+          />
+        )
+      }
+      await mount(<Controlled />)
+      await focusSelected(hours())
+
+      await scrollOn(hours(), 3)
+      await keydown('ArrowDown')
+      await flush()
+
+      expect(values(onValueChange)).toEqual(['10', '11'])
+      expect(selected(hours())).toBe('11')
+      expect(option(hours(), '11')).toHaveFocus()
     })
 
     it('passes over a disabled item and stops at the ends', async () => {
@@ -543,6 +610,23 @@ describe('<WheelPicker />', () => {
       expect(option(minutes(), '00')).toHaveFocus()
     })
 
+    it.skipIf(isJSDOM)('passes over a hidden column', async () => {
+      await mount(
+        <WheelPicker.Root>
+          <Column data-testid="hour" aria-label="Hour" items={HOURS} />
+          <div style={{ display: 'none' }}>
+            <Column aria-label="Hidden" items={['x']} />
+          </div>
+          <Column data-testid="minute" aria-label="Minute" items={MINUTES} />
+        </WheelPicker.Root>,
+      )
+      await focusSelected(hours())
+
+      await keydown('ArrowRight')
+
+      expect(option(minutes(), '00')).toHaveFocus()
+    })
+
     it.skipIf(!isJSDOM)('scrolls instantly under reduced motion', async () => {
       vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
       try {
@@ -594,6 +678,30 @@ describe('<WheelPicker />', () => {
       expect(values(onValueChange)).toEqual([28])
       expect(reasons(onValueChange)).toEqual(['none'])
       expect(hours().scrollTop).toBe(27 * ROW)
+    })
+
+    it('keeps focus in the column when the focused option goes', async () => {
+      const { setProps } = await mount(<Picker hour={items(31)} />)
+      await focusSelected(hours())
+      expect(option(hours(), '31')).toHaveFocus()
+
+      await setProps({ hour: items(28) })
+      await flush()
+
+      expect(option(hours(), '28')).toHaveFocus()
+    })
+
+    it('keeps the first item it chose itself when others come before it', async () => {
+      const onValueChange = vi.fn()
+      const hour = { defaultValue: undefined, onValueChange }
+      const { setProps } = await mount(<Picker hour={{ ...hour, items: HOURS }} />)
+      expect(selected(hours())).toBe('07')
+
+      await setProps({ hour: { ...hour, items: ['05', '06', ...HOURS] } })
+      await flush()
+
+      expect(selected(hours())).toBe('07')
+      expect(onValueChange).not.toHaveBeenCalled()
     })
 
     it('keeps the value when the items still hold it', async () => {
@@ -684,6 +792,21 @@ describe('<WheelPicker />', () => {
       expect(column.getAttribute('style')).toContain('--wheel-picker-item-height')
       expect(container.querySelector('input[name="hour"]')).toHaveValue('09')
       expect(container.querySelector('script')).toBe(null)
+    })
+
+    it('names a column by a label the app linked, before it hydrates', async () => {
+      const { container } = await renderToString(
+        <WheelPicker.Root aria-label="Time">
+          <WheelPicker.ColumnLabel id="hour-name">Hour</WheelPicker.ColumnLabel>
+          <Column aria-labelledby="hour-name" items={HOURS} />
+        </WheelPicker.Root>,
+      )
+
+      expect(container.querySelector('#hour-name')).toHaveTextContent('Hour')
+      expect(container.querySelector('[role="listbox"]')).toHaveAttribute(
+        'aria-labelledby',
+        'hour-name',
+      )
     })
 
     it('renders the script of renderBeforeHydration right after the column', async () => {

@@ -104,8 +104,8 @@ const RESTORE_KEY = makeStateKey<Restore[]>(RESTORE_NAME)
 
 /** What applying the restores of a transfer state took out of the server DOM. */
 interface Taken {
-  /** The pre-hydration scripts, by the node they were in. */
-  scripts: Map<Node, HTMLScriptElement>
+  /** The pre-hydration scripts, in document order, by the node they were in. */
+  scripts: Map<Node, HTMLScriptElement[]>
   /** The elements parts added, in document order, by the node they were in: a part puts one back with `adopt`. */
   elements: Map<Node, Element[]>
   /** The comment that followed an element in the server DOM (the anchor of a view container on it). */
@@ -135,18 +135,24 @@ function restoreOnce(doc: Document, state: Element | null, restores: Restore[]) 
     hosts: new Set(),
   }
   appliedRestores.set(key, taken)
-  applyRestores(doc, state, restores, (node, parent) => {
-    if (node.nodeName === 'SCRIPT') {
-      taken.scripts.set(parent, node as HTMLScriptElement)
-    } else if (node.nodeType === 8) {
-      const before = node.previousSibling
-      if (before?.nodeType === 1) taken.anchors.set(before as Element, node as Comment)
-    } else if (node.nodeType === 1) {
-      const list = taken.elements.get(parent)
-      if (list) list.unshift(node as Element)
-      else taken.elements.set(parent, [node as Element])
-    }
-  }, (host) => taken.hosts.add(host))
+  applyRestores(
+    doc,
+    state,
+    restores,
+    (node, parent) => {
+      if (node.nodeName === 'SCRIPT') {
+        taken.scripts.set(parent, [node as HTMLScriptElement, ...(taken.scripts.get(parent) ?? [])])
+      } else if (node.nodeType === 8) {
+        const before = node.previousSibling
+        if (before?.nodeType === 1) taken.anchors.set(before as Element, node as Comment)
+      } else if (node.nodeType === 1) {
+        const list = taken.elements.get(parent)
+        if (list) list.unshift(node as Element)
+        else taken.elements.set(parent, [node as Element])
+      }
+    },
+    (host) => taken.hosts.add(host),
+  )
   return taken
 }
 
@@ -214,7 +220,7 @@ export interface SsrState {
    */
   registerPart(element: Element, applied: AppliedProps): TemplateAttributes
   /**
-   * While hydrating, the server's pre-hydration script that was taken out of `parent` before
+   * While hydrating, the server's next pre-hydration script that was taken out of `parent` before
    * hydration (it has run). A part puts it back, so the render that hydrates keeps it as upstream's
    * does, and it is removed once that render is done. Else null.
    */
@@ -258,7 +264,7 @@ function createSsrState(): SsrState {
   let count = 0
   const serverParts: { attributes: TemplateAttributes; applied: AppliedProps }[] = []
   let clientParts: Record<number, PartRecord> = {}
-  let serverScripts = new Map<Node, HTMLScriptElement>()
+  let serverScripts = new Map<Node, HTMLScriptElement[]>()
   let serverElements = new Map<Node, Element[]>()
   let serverAnchors = new WeakMap<Element, Comment>()
   let unclaimedHosts = new Set<Element>()
@@ -338,15 +344,18 @@ function createSsrState(): SsrState {
       return { names: record.n ?? [], bound: record.b ?? [] }
     },
     takeServerScript(parent) {
-      const script = untracked(hydrating) ? serverScripts.get(parent) : undefined
+      const script = untracked(hydrating) ? serverScripts.get(parent)?.shift() : undefined
       if (!script) {
         return null
       }
-      serverScripts.delete(parent)
       restoredScripts.push(script)
       return script
     },
-    adopt<T extends Element>(parent: Node | null, tag: string, match?: (element: Element) => boolean) {
+    adopt<T extends Element>(
+      parent: Node | null,
+      tag: string,
+      match?: (element: Element) => boolean,
+    ) {
       if (!parent || !untracked(hydrating)) {
         return null
       }

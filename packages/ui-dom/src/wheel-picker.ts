@@ -45,7 +45,9 @@ import { Frame, Timeout } from './popups/timeout'
 import { Typeahead } from './popups/typeahead'
 import { getOrCreate } from './root-input'
 import { SCROLL_DRAG_PROJECTION_MS, ScrollDrag, prefersReducedMotion } from './scroll-drag'
-import { ScrollSettleDetector } from './scroll-settle'
+import { watchScroll } from './scroll-direction'
+import { SCROLL_SETTLED_TIMEOUT, watchScrollSettled } from './scroll-settled'
+import type { ScrollSettledWatch } from './scroll-settled'
 
 export interface WheelPickerActions {
   /** Ends the scroll of every moving column at the row nearest its centre and selects it now. */
@@ -100,7 +102,8 @@ interface ColumnHandle {
   isDisabled(): boolean
   /** Whether the app names the column itself, other than by the id its label gave. */
   isNamed(labelId: string | undefined): boolean
-  focus(): void
+  /** Returns whether focus arrived: a hidden Column takes none. */
+  focus(): boolean
   settle(): void
 }
 
@@ -113,7 +116,7 @@ export interface WheelPickerApi {
   /** Reads the names again: a Column's own name changed. */
   syncLabels(): void
   setColumnScrolling(column: ColumnHandle, scrolling: boolean): void
-  /** Moves focus to the next or the previous Column that is not disabled. */
+  /** Moves focus to the next or the previous Column that takes it. */
   focusColumn(from: ColumnHandle, step: 1 | -1): void
   settle(): void
 }
@@ -215,8 +218,9 @@ function createRootApi(context: Context<any, any>): WheelPickerApi {
       }
     },
     focusColumn(from, step) {
-      const enabled = inOrder().filter((column) => column === from || !column.isDisabled())
-      enabled[enabled.indexOf(from) + step]?.focus()
+      const ordered = inOrder()
+      let at = ordered.indexOf(from) + step
+      while (ordered[at] && (ordered[at].isDisabled() || !ordered[at].focus())) at += step
     },
     settle,
   }
@@ -427,6 +431,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   }
   const root = () => state.root?.instance.api as WheelPickerApi | undefined
   const index = () => getWheelPickerColumnIndex(state, options)
+  const current = () => proposed ?? index()
   const canChange = () =>
     !isWheelPickerColumnDisabled(state, options) && !isReadOnly(state, options)
 
@@ -441,6 +446,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   let target: number | null = null
   /** Whether `target` is where a scroll was cut short, which its last frames may still leave. */
   let holding = false
+  const hold = new Timeout()
   let interrupted = false
   let lastTop: number | null = null
   /** Where the column rests: a `scroll` event there is a late one, or a new layout's. */
@@ -448,6 +454,13 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   /** Whether the column has shown its value since it last got a size. */
   let positioned = false
   let pressedMoving = false
+  /** The index a change asked for, until the owner has rendered it or kept its own. */
+  let proposed: number | null = null
+  let focusedItem: Element | null = null
+  const touches = new Set<number>()
+  /** Whether the scroll went quiet under a finger. */
+  let quiet = false
+  let settled: ScrollSettledWatch | null = null
   let repaired: { from: unknown; to: unknown } | null = null
   let scheduled: 'smooth' | 'instant' | null = null
   let gestureStops: (() => void)[] = []
@@ -495,7 +508,8 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   const rest = () => {
     target = null
     holding = false
-    settling.clear()
+    hold.clear()
+    quiet = false
     setScrolling(false)
     restTop = column?.scrollTop ?? null
   }
@@ -510,7 +524,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
       if (!cut) return
       target = top
       holding = true
-      settling.wait(true)
+      hold.start(SCROLL_SETTLED_TIMEOUT, rest)
       return
     }
     target = top
@@ -519,7 +533,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
     restTop = null
     setScrolling(true)
     column.scrollTo({ top, behavior: 'smooth' })
-    settling.wait(true)
+    settled?.expect()
   }
 
   const show = (element: HTMLElement, instant: boolean) => {
@@ -549,20 +563,22 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
     event?: Event,
     trigger?: Element,
   ) => {
-    if (at === index() || !canChange()) return
+    if (at === current() || !canChange()) return
     const kept = context.change(
       'value' as never,
       options.items[at] as never,
       { reason, event, trigger } as never,
     )
-    // A form read in this event finds the new value before the framework renders it.
-    if (kept) writeInput(at)
+    if (kept) proposed = at
     if (index() === at) sync()
     // A canceled change, or a controlled value that does not follow, scrolls back.
     frame.request(() => sync())
   }
 
   const repair = () => {
+    if (state.value === undefined && index() !== -1) {
+      context.set('value' as never, options.items[index()] as never)
+    }
     const { value } = state
     if (value === undefined) return
     const at = findItemIndex(options.items, value, comparerOf(options))
@@ -592,13 +608,20 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
 
   const moveFocus = (element: HTMLElement) => {
     const focused = activeElement(ownerDocument(column))
-    if (focused && focused !== element && contains(column, focused)) {
+    const lost = focusedItem !== null && !contains(column, focusedItem)
+    if (lost) focusedItem = null
+    if (
+      lost
+        ? !focused || contains(focused, column)
+        : focused && focused !== element && contains(column, focused)
+    ) {
       element.focus({ preventScroll: true })
     }
   }
 
   /** Shows the value: repairs it, then the input, the focus and the position follow it. */
   function sync(instant = false) {
+    proposed = null
     if (!column || gesture) return
     repair()
     const at = index()
@@ -666,7 +689,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   const takeOver = () => {
     if (target === null) return
     startGesture(REASONS.scroll)
-    settling.wait(true)
+    settled?.expect()
   }
 
   const finishGesture = (event: Event | undefined, instant: boolean) => {
@@ -694,46 +717,58 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
     else if (target !== null && !holding) sync(true)
   }
 
-  const settling: ScrollSettleDetector = new ScrollSettleDetector({
-    waitsForTouch: true,
-    isForced: () => target !== null,
-    isScrolling: () => !drag.active && (gesture !== null || (target !== null && !holding)),
-    onScroll() {
-      if (!column || drag.active || column.clientHeight === 0) return false
-      if (gesture === null && target === null) {
-        if (restTop !== null && Math.abs(column.scrollTop - restTop) < 1) return false
-        startGesture(REASONS.scroll)
-      }
-      if (holding && Math.abs(column.scrollTop - target!) >= 1) {
-        scrollToInstantly(column, target!)
-      }
-      return true
-    },
-    onSettle(event) {
-      if (target === null) {
-        finishGesture(event, false)
-        return
-      }
-      const top = column!.scrollTop
-      if (Math.abs(top - target) < 1) {
-        rest()
-      } else if (top !== lastTop) {
-        // An earlier scroll's end, or the timer before a slow start.
-        lastTop = top
-        settling.wait(true)
-      } else {
-        rest()
-        sync(true)
-      }
-    },
-  })
+  const isMoving = () => !drag.active && (gesture !== null || (target !== null && !holding))
+
+  const onScroll = () => {
+    if (!column || drag.active || column.clientHeight === 0) return
+    if (holding) {
+      if (Math.abs(column.scrollTop - target!) >= 1) scrollToInstantly(column, target!)
+      hold.start(SCROLL_SETTLED_TIMEOUT, rest)
+    } else if (gesture === null && target === null) {
+      if (restTop !== null && Math.abs(column.scrollTop - restTop) < 1) return
+      startGesture(REASONS.scroll)
+    }
+  }
+
+  const onSettled = (event?: Event) => {
+    if (!column || !isMoving()) return
+    if (!event && touches.size > 0) {
+      quiet = true
+      return
+    }
+    const top = column.scrollTop
+    const arrived = target === null || Math.abs(top - target) < 1
+    if (!arrived && top !== lastTop) {
+      // An earlier scroll's end, or the timer before a slow start.
+      lastTop = top
+      settled?.expect()
+    } else if (gesture) {
+      finishGesture(event, false)
+    } else {
+      rest()
+      if (!arrived) sync(true)
+    }
+  }
+
+  const onTouch = (event: TouchEvent) => {
+    const starts = event.type === 'touchstart'
+    for (const { identifier } of Array.from(event.changedTouches)) {
+      if (starts) touches.add(identifier)
+      else touches.delete(identifier)
+    }
+    if (starts) {
+      takeOver()
+    } else if (quiet && touches.size === 0) {
+      quiet = false
+      settled?.expect()
+    }
+  }
 
   const drag: ScrollDrag = new ScrollDrag(() => ({
     enabled: !isWheelPickerColumnDisabled(state, options),
     vertical: true,
     snapType: WHEEL_PICKER_SNAP_TYPE,
     onStart() {
-      settling.clear()
       startGesture(REASONS.drag)
       set('dragging', true)
     },
@@ -748,8 +783,10 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
         finishGesture(event, false)
         return
       }
+      target = top
+      lastTop = null
       column!.scrollTo({ top, behavior: 'smooth' })
-      settling.wait(true)
+      settled?.expect()
     },
   }))
 
@@ -759,6 +796,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   const focus = () => {
     const element = elementAt(index()) ?? column
     element?.focus({ preventScroll: true })
+    return contains(column, activeElement(ownerDocument(column)))
   }
 
   const typeahead = new Typeahead(
@@ -769,8 +807,8 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
         current: options.items.map((item) => getWheelPickerItemLabel(options, item)),
       },
       elementsRef: undefined,
-      activeIndex: index(),
-      selectedIndex: index(),
+      activeIndex: current(),
+      selectedIndex: current(),
       disabledIndices: isDisabledAt(options),
       onMatch: (at, event) => commit(at, REASONS.keyboard, event),
       onTyping: undefined,
@@ -827,7 +865,9 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
       }
       handle = own
       const release = root()?.registerColumn(own)
-      settling.observe(column)
+      const stopScroll = watchScroll(column, onScroll)
+      const watch = watchScrollSettled(column, onSettled)
+      settled = watch
       drag.observe(column)
       let { items } = options
       const stopWatch = instance.watch((tracker) => {
@@ -847,7 +887,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
           column,
           'pointerdown',
           (event) => {
-            pressedMoving = gesture !== null && !drag.active
+            pressedMoving = isMoving()
             // The scrollbar, or the space beside the rows.
             if (getTarget(event) === column) takeOver()
             // A finger stops the native scroll itself.
@@ -855,7 +895,9 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
           },
           true,
         ),
-        addEventListener(column, 'touchstart', takeOver, { passive: true }),
+        addEventListener(column, 'touchstart', onTouch, { passive: true }),
+        addEventListener(column, 'touchend', onTouch),
+        addEventListener(column, 'touchcancel', onTouch),
         addEventListener(
           column,
           'wheel',
@@ -864,7 +906,14 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
           },
           { passive: true },
         ),
-        addEventListener(column, 'focusout', (event) => typeahead.onBlur(event)),
+        addEventListener(column, 'focusout', (event) => {
+          typeahead.onBlur(event)
+          const item = focusedItem
+          // A browser may tell of a removed Item too, before it is gone.
+          queueMicrotask(() => {
+            if (item === focusedItem && contains(column, item)) focusedItem = null
+          })
+        }),
       ]
       let height = column.clientHeight
       const Observer = (ownerWindow(column) as Window & typeof globalThis).ResizeObserver
@@ -885,7 +934,11 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
         for (const stop of stops) stop()
         stopWatch()
         stopProps?.()
-        settling.observe(null)
+        stopScroll()
+        watch.dispose()
+        settled = null
+        touches.clear()
+        focusedItem = null
         drag.observe(null)
         frame.cancel()
         typeahead.dispose()
@@ -940,7 +993,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
         if (gesture) settle(event)
         const at = getWheelPickerKeyTarget({
           key,
-          from: index(),
+          from: current(),
           count: options.items.length,
           pageSize: pageSize(),
           isDisabled: isDisabledAt(options),
@@ -966,7 +1019,9 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
       typeahead.onKeyDown(event)
     },
     columnFocusIn(event) {
-      if (getTarget(event) === column) focus()
+      const item = getTarget(event) as Element
+      if (item === column) focus()
+      else focusedItem = item
     },
     itemMouseDown(event) {
       if (event.button !== 0 || isWheelPickerColumnDisabled(state, options)) return
@@ -997,7 +1052,7 @@ const columnState = (state: WheelPickerColumnView, options: WheelPickerColumnOpt
 /**
  * A WheelPicker.Column as a primitive: a `listbox` that is a native scroll-snap container, whose
  * centred `option` is the value. A scroll is taken over once, when it has settled
- * (`ScrollSettleDetector`); a key, a typed match and a press select at once and the column scrolls
+ * (`watchScrollSettled`); a key, a typed match and a press select at once and the column scrolls
  * after. Focus is roving and follows the value. While `items` do not hold the value the column shows
  * the repaired one and asks for it. The renderer gives the column its root's instance (`root`),
  * renders an Item for each of `items`, and the hidden input after the Column.

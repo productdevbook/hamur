@@ -49,7 +49,7 @@
   const lists = { month: MONTHS, day: daysIn(chosen.year, chosen.month), year: YEARS }
   for (const [name, column] of Object.entries(columns)) {
     column.items = lists[name]
-    column.defaultValue = chosen[name]
+    column.value = chosen[name]
     column.addEventListener('valuechange', (event) => {
       chosen[name] = event.detail.value
       if (name !== 'day') columns.day.items = daysIn(chosen.year, chosen.month)

@@ -5,7 +5,23 @@ import {
   WheelPickerItem,
   WheelPickerRoot,
 } from '../../../../src/wheel-picker'
-import type { PartDef } from '../../renderer'
+import { converter } from '../../adapter'
+import type { HostDef, PartDef } from '../../renderer'
+
+const COLUMN = {
+  kind: 'part',
+  directive: WheelPickerColumn,
+  tag: 'div',
+  outputs: { onValueChange: ['valueChange', (event) => [event.value, event.details]] },
+} satisfies PartDef
+
+/** `Column` with a function child renders it for each of its `items`, as the template's `@for` does. */
+const Column: HostDef = {
+  kind: 'host',
+  fn({ children, ...rest }: Record<string, any>) {
+    return converter.build(COLUMN, rest, rest.items.map(children), null)
+  },
+}
 
 export const WheelPicker = {
   Root: {
@@ -20,12 +36,7 @@ export const WheelPicker = {
     tag: 'div',
     outputs: {},
   } satisfies PartDef,
-  Column: {
-    kind: 'part',
-    directive: WheelPickerColumn,
-    tag: 'div',
-    outputs: { onValueChange: ['valueChange', (event) => [event.value, event.details]] },
-  } satisfies PartDef,
+  Column,
   Item: {
     kind: 'part',
     directive: WheelPickerItem,
