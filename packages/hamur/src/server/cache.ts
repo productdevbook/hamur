@@ -491,9 +491,24 @@ export function providerMount(provider: CacheProvider): string {
 /** The tag index is one place for every entry, whatever its `base`. */
 const tagIndex = () => useStorage(providerMount("cache:tags"))
 
-const counterKey = async (tag: string, stale: boolean) => `tags:${await sha256(tag)}${stale ? ":stale" : ""}`
+// Keep only the storage key, never a request's pending digest or the counters another instance can change.
+const tagKeys = new Map<string, string>()
+const MAX_TAG_KEYS = 1024
+
+async function tagKey(tag: string): Promise<string> {
+  let key = tagKeys.get(tag)
+  if (!key) {
+    key = `tags:${await sha256(tag)}`
+    tagKeys.set(tag, key)
+    if (tagKeys.size > MAX_TAG_KEYS) tagKeys.delete(tagKeys.keys().next().value!)
+  }
+  return key
+}
+
+const counterKey = async (tag: string, stale: boolean) => `${await tagKey(tag)}${stale ? ":stale" : ""}`
+
 /** When a tag was last revalidated, in ms, which a seed built before it must not answer for. */
-const revalidatedAtKey = async (tag: string) => `tags:${await sha256(tag)}:at`
+const revalidatedAtKey = async (tag: string) => `${await tagKey(tag)}:at`
 
 /** Whether one of `tags` was revalidated after `time`. */
 async function revalidatedSince(tags: string[], time: number): Promise<boolean> {
