@@ -1,0 +1,558 @@
+import { POLAR_FIELDS, POLAR_VERSION } from "../polar-fields.ts"
+import { isObject } from "../server/state.ts"
+import { isBillable, type Actions } from "./actions.ts"
+import type { Bodies } from "./bodies.ts"
+import { idOf, ORGANIZATION, type Catalog, type CatalogProduct } from "./catalog.ts"
+import type { Change, FakeCustomer, FakeStore } from "./data.ts"
+
+interface Call {
+  change: Change
+  /** The segment of the path in the place of `{id}` or `{external_id}`. */
+  key: string
+  query: URLSearchParams
+  body: Record<string, unknown>
+}
+
+interface Answer {
+  status: number
+  body?: unknown
+}
+
+interface Issue {
+  type: string
+  loc: Array<string | number>
+  msg: string
+  input: unknown
+  ctx?: Record<string, unknown>
+}
+
+const HOUR = 3_600_000
+const LONGEST_PAGE = 100
+/** How far the clock of who sends usage may be ahead. */
+const AHEAD = 5000
+
+/** Polar's no, thrown by an operation before it changes anything. */
+class Refusal extends Error {
+  readonly answer: Answer
+
+  constructor(status: number, error: string, detail: unknown) {
+    super(error)
+    this.answer = { status, body: { error, detail } }
+  }
+}
+
+/** Thrown for a field or a filter the fake does not know: an answer that left it out would be a wrong one. */
+class Unanswered extends Error {}
+
+const notFound = () => new Refusal(404, "ResourceNotFound", "Not found")
+/** A body, a query or a path that is not as the OpenAPI file says; the file leaves the `error` of a 422 out. */
+const invalid = (...issues: Issue[]) => new Refusal(422, "RequestValidationError", issues)
+/** A value of the right type that Polar does not take. */
+const refused = (field: string | Array<string | number>, msg: string, input: unknown) =>
+  new Refusal(422, "PolarRequestValidationError", [
+    { type: "value_error", loc: ["body", ...(Array.isArray(field) ? field : [field])], msg, input },
+  ])
+const wrong = (field: string | Array<string | number>, msg: string, input: unknown, type = "value_error") =>
+  invalid({ type, loc: ["body", ...(Array.isArray(field) ? field : [field])], msg, input })
+
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
+
+/** What a call that is made to fail says; the statuses with a name are those of the operations. */
+const FAILURES: Record<number, string> = {
+  401: "invalid_token",
+  402: "PaymentFailed",
+  403: "HostedPortalUnavailable",
+  409: "SubscriptionLocked",
+  429: "RateLimitExceeded",
+}
+
+function known(body: Record<string, unknown>, fields: readonly string[]): void {
+  for (const field of Object.keys(body)) if (!fields.includes(field)) throw new Unanswered()
+}
+
+/** The text of `field`, or `null` where Polar takes one that is left out. */
+function text(body: Record<string, unknown>, field: string, kind: string[] = []): string | null {
+  const value = body[field]
+  if (value === undefined || value === null) return null
+  if (typeof value !== "string") throw wrong([...kind, field], "Input should be a valid string", value, "string_type")
+  return value
+}
+
+function email(body: Record<string, unknown>, field: string, kind: string[] = []): string | null {
+  const value = text(body, field, kind)
+  if (value !== null && !isEmail(value)) throw wrong([...kind, field], "value is not a valid email address", value)
+  return value
+}
+
+export const isEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@.]+$/.test(value)
+
+function address(body: Record<string, unknown>, field: string, kind: string[] = []): string | null {
+  const value = text(body, field, kind)
+  if (value !== null && !(URL.canParse(value) && /^https?:$/.test(new URL(value).protocol)))
+    throw wrong([...kind, field], "Input should be a valid URL", value, "url_parsing")
+  return value
+}
+
+function metadata(body: Record<string, unknown>, field: string | Array<string | number> = "metadata") {
+  const value = body.metadata
+  if (value === undefined) return {}
+  if (!isObject(value) || Array.isArray(value))
+    throw wrong(field, "Input should be a valid dictionary", value, "dict_type")
+  return value
+}
+
+function whole(query: URLSearchParams, name: string, otherwise: number): number {
+  const value = query.get(name)
+  if (value === null) return otherwise
+  if (/^\d+$/.test(value) && Number(value) > 0) return Number(value)
+  throw invalid({
+    type: "greater_than",
+    loc: ["query", name],
+    msg: "Input should be greater than 0",
+    input: value,
+    ctx: { gt: 0 },
+  })
+}
+
+type Filters<T> = Record<string, (row: T, values: string[]) => boolean>
+
+/** One page of `rows`, after the filters the query names and in its order. */
+function page<T extends object>(query: URLSearchParams, rows: T[], filters: Filters<T>, sorting: string): Answer {
+  for (const name of new Set(query.keys())) {
+    if (name === "page" || name === "limit" || name === "sorting") continue
+    const filter = filters[name]
+    if (!filter) throw new Unanswered()
+    rows = rows.filter((row) => filter(row, query.getAll(name)))
+  }
+  const criteria = query.has("sorting") ? query.getAll("sorting") : [sorting]
+  for (const criterion of criteria.toReversed()) {
+    const down = criterion.startsWith("-")
+    const field = (row: T) => String((row as Record<string, unknown>)[criterion.slice(down ? 1 : 0)])
+    const order = down ? -1 : 1
+    rows = rows.toSorted((a, b) => (field(a) === field(b) ? 0 : field(a) < field(b) ? -order : order))
+  }
+  const limit = Math.min(LONGEST_PAGE, whole(query, "limit", 10))
+  const start = (whole(query, "page", 1) - 1) * limit
+  return {
+    status: 200,
+    body: {
+      items: rows.slice(start, start + limit),
+      pagination: { total_count: rows.length, max_page: Math.ceil(rows.length / limit) },
+    },
+  }
+}
+
+/** Every product and meter of the fake is on sale. */
+const onSale = (_row: unknown, values: string[]) => values.includes("live")
+
+export interface ApiOptions {
+  store: FakeStore
+  catalog: Catalog
+  bodies: Bodies
+  actions: Actions
+  /** The address of the app's webhook step. */
+  webhookUrl(): string
+  now(): number
+}
+
+/** Polar's API over the data of the store: the calls that `POLAR_FIELDS` lists, each answered as version 2027-01 does. */
+export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: ApiOptions) {
+  const byExternalId = ({ data }: Change, id: string) => data.customers.find((customer) => customer.externalId === id)
+
+  function customerWith(change: Change, id: string): FakeCustomer {
+    const customer = byExternalId(change, id)
+    if (!customer) throw notFound()
+    return customer
+  }
+
+  function product(found: CatalogProduct | undefined, field: Array<string | number>, input: unknown): CatalogProduct {
+    if (!found) throw refused(field, "Product does not exist.", input)
+    return found
+  }
+
+  /** The kind of checkout Polar takes a body for, which it names before each field that is wrong. */
+  const kindOf = (body: Record<string, unknown>) => (body.external_products === undefined ? "products" : "external")
+
+  /** The products a checkout is asked for, by the app's IDs or by Polar's. */
+  function productsOf(body: Record<string, unknown>): CatalogProduct[] {
+    const kind = kindOf(body)
+    const field = kind === "products" ? "products" : "external_products"
+    const value = body[field]
+    if (value === undefined) throw wrong(["products", "products"], "Field required", body, "missing")
+    const place = [kind, field]
+    if (!Array.isArray(value)) throw wrong(place, "Input should be a valid list", value, "list_type")
+    if (value.length === 0)
+      throw wrong(place, "List should have at least 1 item after validation, not 0", value, "too_short")
+    return value.map((name: unknown, at) =>
+      product(field === "products" ? catalog.byId(String(name)) : catalog.sold(String(name)), [field, at], name),
+    )
+  }
+
+  /** What is wrong with an event. Polar tries it as each of its two kinds, and answers what either misses. */
+  function eventIssues(event: unknown, at: number): Issue[] {
+    const issue = (kind: string, field: string, msg: string, input: unknown, type: string): Issue => ({
+      type,
+      loc: ["body", "events", at, kind, field],
+      msg,
+      input,
+    })
+    if (!isObject(event))
+      return [
+        { type: "dict_type", loc: ["body", "events", at], msg: "Input should be a valid dictionary", input: event },
+      ]
+    known(event, POLAR_FIELDS.schemas.EventCreateExternalCustomer)
+    const { name, timestamp, metadata: about, external_customer_id: customer } = event
+    const missing = (kind: string, field: string) => issue(kind, field, "Field required", event, "missing")
+    const shared = (kind: string): Issue[] => {
+      const found: Issue[] = []
+      const time = timestamp === undefined ? now() : Date.parse(String(timestamp))
+      if (Number.isNaN(time))
+        found.push(issue(kind, "timestamp", "Input should be a valid datetime", timestamp, "datetime_parsing"))
+      else if (time > now() + AHEAD)
+        found.push(issue(kind, "timestamp", "Value error, Timestamp must be in the past.", timestamp, "value_error"))
+      if (name === undefined) found.push(missing(kind, "name"))
+      else if (typeof name !== "string")
+        found.push(issue(kind, "name", "Input should be a valid string", name, "string_type"))
+      if (about !== undefined && (!isObject(about) || Array.isArray(about)))
+        found.push(issue(kind, "metadata", "Input should be a valid dictionary", about, "dict_type"))
+      return found
+    }
+    const external = shared("EventCreateExternalCustomer")
+    if (customer === undefined) external.push(missing("EventCreateExternalCustomer", "external_customer_id"))
+    else if (typeof customer !== "string")
+      external.push(
+        issue(
+          "EventCreateExternalCustomer",
+          "external_customer_id",
+          "Input should be a valid string",
+          customer,
+          "string_type",
+        ),
+      )
+    if (!external.length) return []
+    return [...shared("EventCreateCustomer"), missing("EventCreateCustomer", "customer_id"), ...external]
+  }
+
+  const operations: Record<keyof typeof POLAR_FIELDS.operations, (call: Call) => Answer> = {
+    "POST /v1/checkouts/"({ change, body }) {
+      known(body, [...POLAR_FIELDS.schemas.CheckoutProductsExternalCreate, "products"])
+      const products = productsOf(body)
+      const kind = [kindOf(body)]
+      const externalCustomerId = text(body, "external_customer_id", kind)
+      const customer = externalCustomerId === null ? undefined : byExternalId(change, externalCustomerId)
+      if (body.discount_id !== undefined && body.discount_id !== null)
+        throw refused("discount_id", "Discount does not exist.", body.discount_id)
+      const createdAt = change.now()
+      const id = crypto.randomUUID()
+      const row = {
+        id,
+        secret: `polar_c_${crypto.randomUUID().replaceAll("-", "")}`,
+        createdAt,
+        expiresAt: new Date(Date.parse(createdAt) + 24 * HOUR).toISOString(),
+        paid: false,
+        declined: false,
+        products: products.map(({ name }) => name),
+        customer: customer?.id ?? null,
+        externalCustomerId,
+        email: email(body, "customer_email", kind) ?? customer?.email ?? null,
+        name: text(body, "customer_name", kind) ?? customer?.name ?? null,
+        ip: text(body, "customer_ip_address", kind),
+        successUrl: address(body, "success_url", kind)?.replaceAll("{CHECKOUT_ID}", id) ?? null,
+        returnUrl: address(body, "return_url", kind),
+        allowTrial: body.allow_trial !== false,
+        metadata: metadata(body, [...kind, "metadata"]),
+      }
+      change.data.checkouts.push(row)
+      return { status: 201, body: bodies.checkout(change.data, row, createdAt) }
+    },
+
+    "GET /v1/checkouts/{id}"({ change, key }) {
+      const row = change.data.checkouts.find(({ id }) => id === key)
+      if (!row) throw notFound()
+      return { status: 200, body: bodies.checkout(change.data, row, change.now()) }
+    },
+
+    "POST /v1/customer-sessions/"({ change, body }) {
+      known(body, POLAR_FIELDS.schemas.CustomerSessionCustomerExternalIDCreate)
+      const id = text(body, "external_customer_id")
+      if (id === null) throw wrong("external_customer_id", "Field required", body, "missing")
+      const customer = byExternalId(change, id)
+      if (!customer) throw refused("external_customer_id", "Customer does not exist.", id)
+      const createdAt = change.now()
+      const row = {
+        id: crypto.randomUUID(),
+        token: `polar_cst_${crypto.randomUUID().replaceAll("-", "")}`,
+        createdAt,
+        expiresAt: new Date(Date.parse(createdAt) + HOUR).toISOString(),
+        customer: customer.id,
+        returnUrl: address(body, "return_url"),
+      }
+      change.data.sessions.push(row)
+      return { status: 201, body: bodies.session(change.data, row) }
+    },
+
+    "GET /v1/customers/"({ change: { data }, query }) {
+      const billed = new Set(data.subscriptions.filter(isBillable).map(({ customer }) => customer))
+      const rows = data.customers.filter(({ deletedAt }) => deletedAt === null).map(bodies.customer)
+      return page(
+        query,
+        rows,
+        {
+          email: (row, [value]) => row.email.toLowerCase() === value!.toLowerCase(),
+          active: (row, [value]) => billed.has(row.id) === (value === "true"),
+        },
+        "-created_at",
+      )
+    },
+
+    "PATCH /v1/customers/{id}"({ change, key, body }) {
+      const customer = change.data.customers.find(({ id, deletedAt }) => id === key && deletedAt === null)
+      if (!customer) throw notFound()
+      known(body, [...POLAR_FIELDS.schemas.CustomerUpdate, "email", "name", "metadata"])
+      const others = change.data.customers.filter((other) => other !== customer && other.deletedAt === null)
+      const mail = email(body, "email")
+      if (mail !== null && others.some((other) => other.email.toLowerCase() === mail.toLowerCase()))
+        throw refused("email", "A customer with this email address already exists.", mail)
+      const externalId = text(body, "external_id")
+      if (body.external_id !== undefined && !externalId)
+        throw wrong("external_id", "Input should be a valid string", null, "string_type")
+      if (externalId !== null && externalId !== customer.externalId) {
+        if (customer.externalId !== null)
+          throw refused("external_id", "Customer external ID cannot be updated.", externalId)
+        if (byExternalId(change, externalId))
+          throw refused("external_id", "A customer with this external ID already exists.", externalId)
+      }
+      const name = body.name === undefined ? customer.name : text(body, "name")
+      const kept = body.metadata === undefined ? customer.metadata : metadata(body)
+      Object.assign(customer, {
+        externalId: externalId ?? customer.externalId,
+        email: mail ?? customer.email,
+        name,
+        metadata: kept,
+      })
+      actions.sendState(change, customer)
+      return { status: 200, body: bodies.customer(customer) }
+    },
+
+    "GET /v1/customers/external/{external_id}/state"({ change, key }) {
+      return { status: 200, body: bodies.state(change.data, customerWith(change, key)) }
+    },
+
+    "DELETE /v1/customers/external/{external_id}"({ change, key, query }) {
+      actions.remove(change, customerWith(change, key), query.get("anonymize") === "true")
+      return { status: 204 }
+    },
+
+    "GET /v1/subscriptions/"({ change: { data }, query }) {
+      const rows = data.subscriptions.map((row) => bodies.subscription(data, row))
+      return page(
+        query,
+        rows,
+        {
+          external_customer_id: ({ customer }, values) => values.some((value) => value === customer.external_id),
+          customer_id: (row, values) => values.includes(row.customer_id),
+          product_id: (row, values) => values.includes(row.product_id),
+          status: (row, values) => values.includes(row.status),
+          active: (row, [value]) => (row.status === "active") === (value === "true"),
+        },
+        "-started_at",
+      )
+    },
+
+    "PATCH /v1/subscriptions/{id}"({ change, key, body }) {
+      const row = change.data.subscriptions.find(({ id }) => id === key)
+      if (!row) throw notFound()
+      known(body, ["external_product_id", "product_id", "cancel_at_period_end", "revoke"])
+      if (Object.keys(body).length !== 1) throw new Unanswered()
+      const cancelled = () =>
+        new Refusal(
+          403,
+          "AlreadyCanceledSubscription",
+          "This subscription is already canceled or will be at the end of the period.",
+        )
+      if (body.revoke === true) {
+        if (!isBillable(row)) throw cancelled()
+        actions.cancelNow(change, row)
+      } else if (body.cancel_at_period_end === true) {
+        if (!isBillable(row) || row.endsAt !== null) throw cancelled()
+        actions.cancelAtEnd(change, row)
+      } else if (body.cancel_at_period_end === false) {
+        if (row.endedAt !== null) throw new Refusal(410, "ResourceUnavailable", "Unavailable")
+        if (!row.cancelAtPeriodEnd)
+          throw new Refusal(
+            409,
+            "SubscriptionNotScheduledToCancel",
+            "This subscription is not scheduled to be canceled, so it cannot be uncanceled.",
+          )
+        actions.resume(change, row)
+      } else {
+        const field = body.product_id === undefined ? "external_product_id" : "product_id"
+        const name = text(body, field)
+        if (name === null) throw new Unanswered()
+        if (!isBillable(row) || row.cancelAtPeriodEnd) throw cancelled()
+        const next = product(field === "product_id" ? catalog.byId(name) : catalog.sold(name), [field], name)
+        if (next.interval === null) throw refused(field, "Product is not recurring.", name)
+        actions.changeProduct(change, row, next)
+      }
+      return { status: 200, body: bodies.subscription(change.data, row) }
+    },
+
+    "GET /v1/orders/"({ change: { data }, query }) {
+      const rows = data.orders.map((row) => bodies.order(data, row))
+      return page(
+        query,
+        rows,
+        {
+          created_after: (row, [value]) => Date.parse(row.created_at) > Date.parse(value!),
+          created_before: (row, [value]) => Date.parse(row.created_at) < Date.parse(value!),
+          external_customer_id: ({ customer }, values) => values.some((value) => value === customer.external_id),
+          customer_id: (row, values) => values.includes(row.customer_id),
+          product_id: (row, values) => values.includes(row.product_id),
+          status: (row, values) => values.includes(row.status),
+        },
+        "-created_at",
+      )
+    },
+
+    "GET /v1/orders/{id}"({ change: { data }, key }) {
+      const row = data.orders.find(({ id }) => id === key)
+      if (!row) throw notFound()
+      return { status: 200, body: bodies.order(data, row) }
+    },
+
+    "GET /v1/products/"({ change: { data }, query }) {
+      const rows = catalog.names.map((name) => catalog.product(catalog.sold(name)!, data.createdAt))
+      return page(
+        query,
+        rows,
+        { external_id: (row, values) => values.includes(row.external_id), catalog_status: onSale },
+        "-created_at",
+      )
+    },
+
+    "GET /v1/products/{id}"({ change: { data }, key }) {
+      const found = catalog.byId(key)
+      if (!found) throw notFound()
+      return { status: 200, body: catalog.product(found, data.createdAt) }
+    },
+
+    "GET /v1/meters/"({ change: { data }, query }) {
+      const rows = catalog.meters.map((name) => catalog.meter(name, data.createdAt))
+      return page(
+        query,
+        rows,
+        { external_id: (row, values) => values.includes(row.external_id), catalog_status: onSale },
+        "name",
+      )
+    },
+
+    "GET /v1/webhooks/endpoints"({ change: { data }, query }) {
+      const endpoint = {
+        external_id: null,
+        created_at: data.createdAt,
+        modified_at: null,
+        id: idOf("webhook-endpoint"),
+        url: webhookUrl(),
+        name: null,
+        api_version: POLAR_VERSION,
+        format: "raw",
+        organization_id: ORGANIZATION,
+        events: POLAR_FIELDS.values.WebhookEventType,
+        enabled: true,
+        uses_standard_webhook_signature: true,
+      }
+      return page(query, [endpoint], {}, "-created_at")
+    },
+
+    "POST /v1/events/ingest"({ change, body }) {
+      known(body, POLAR_FIELDS.schemas.EventsIngest)
+      const { events } = body
+      if (!Array.isArray(events)) throw wrong("events", "Input should be a valid list", events, "list_type")
+      const { data } = change
+      const issues = events.flatMap((event: unknown, at) => eventIssues(event, at))
+      if (issues.length) throw invalid(...issues)
+      const ids = new Set(data.usage.map(({ id }) => id))
+      const added = (events as Array<Record<string, unknown>>).flatMap((event) => {
+        const id = event.external_id == null ? null : String(event.external_id)
+        if (id !== null && ids.has(id)) return []
+        if (id !== null) ids.add(id)
+        const amount = Number((event.metadata as { amount?: unknown } | undefined)?.amount ?? 0)
+        return [
+          {
+            id,
+            externalCustomerId: String(event.external_customer_id),
+            name: String(event.name),
+            at: new Date(event.timestamp === undefined ? now() : String(event.timestamp)).toISOString(),
+            amount: Number.isFinite(amount) ? amount : 0,
+          },
+        ]
+      })
+      data.usage.push(...added)
+      const counted = new Set(
+        added.filter(({ name }) => catalog.meters.includes(name)).map(({ externalCustomerId }) => externalCustomerId),
+      )
+      for (const id of counted) {
+        const customer = byExternalId(change, id)
+        if (customer) actions.sendState(change, customer)
+      }
+      return { status: 200, body: { inserted: added.length, duplicates: events.length - added.length } }
+    },
+  }
+
+  const routes = Object.entries(operations).map(([operation, run]) => {
+    const [method, pattern] = operation.split(" ") as [string, string]
+    const names = pattern.split("/")
+    return { method, names, at: names.findIndex((name) => name.startsWith("{")), run }
+  })
+
+  const matches = (names: string[], segments: string[]) =>
+    names.length === segments.length &&
+    names.every((name, at) => (name.startsWith("{") ? segments[at] !== "" : name === segments[at]))
+
+  function run(change: Change, request: Request, body: unknown): Answer {
+    const { data } = change
+    if (data.failure !== null)
+      return {
+        status: data.failure,
+        body: { error: FAILURES[data.failure] ?? "FakeFailure", detail: "fakePolar.fail makes this call fail" },
+      }
+    const { pathname, searchParams } = new URL(request.url)
+    const segments = pathname.split("/")
+    const route = routes.find(({ method, names }) => method === request.method && matches(names, segments))
+    if (!route) throw new Unanswered()
+    let key = route.at === -1 ? "" : decodeURIComponent(segments[route.at]!)
+    if (route.names[route.at] === "{id}") {
+      if (!UUID.test(key))
+        throw invalid({ type: "uuid_parsing", loc: ["path", "id"], msg: "Input should be a valid UUID", input: key })
+      key = key.toLowerCase()
+    }
+    if (body !== undefined && !isObject(body))
+      throw invalid({ type: "dict_type", loc: ["body"], msg: "Input should be a valid dictionary", input: body })
+    return route.run({ change, key, query: searchParams, body: body ?? {} })
+  }
+
+  /** The answer to a request of the module, or `undefined` for one the fake has none for. */
+  return async (request: Request): Promise<Response | undefined> => {
+    const sent = await request.text()
+    const body: unknown = sent === "" ? undefined : JSON.parse(sent)
+    return store.change((change) => {
+      let answer: Answer
+      try {
+        answer = run(change, request, body)
+      } catch (error) {
+        if (error instanceof Unanswered) return undefined
+        if (!(error instanceof Refusal)) throw error
+        answer = error.answer
+      }
+      return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {
+        status: answer.status,
+        headers: {
+          "content-type": "application/json",
+          "polar-version": POLAR_VERSION,
+          // Polar's has whole seconds; with the milliseconds a state that is read orders with a webhook of the same second.
+          date: change.now(),
+        },
+      })
+    })
+  }
+}
