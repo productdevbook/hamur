@@ -304,7 +304,8 @@ browserDescribe("back before the app started on prerendered pages", () => {
   })
 })
 
-const slowLoader = `export const load = async () => { await new Promise((r) => setTimeout(r, 1500)); return { slow: true }; };
+const slowReads = `const wait = async () => { await new Promise((r) => setTimeout(r, 1500)); return true; };
+export const reads = { slow: read(wait) };
 `
 
 const racePages: Record<string, Record<string, string>> = {
@@ -321,13 +322,12 @@ export default function ScrollLink(): string {
   return \`<main><h1>Scroll link</h1>\${Link({ to: "/long", scroll: false, style: "position:fixed;top:0;left:0", children: "Stay" })}\${Link({ to: "/long", style: "position:fixed;top:40px;left:0", children: "Top" })}<div style="height:5000px"></div></main>\`;
 }
 `,
-    "app/pages/slow.ts": `import { Link, useHead } from "@hamur/adapter-html";
-export default function Slow(): string {
+    "app/pages/slow.ts": `import { Link, read, useHead } from "@hamur/adapter-html";
+${slowReads}export default function Slow(): string {
   useHead({ title: "Slow" });
   return \`<main><h1>Slow</h1>\${Link({ to: "/about", children: "About" })}</main>\`;
 }
 `,
-    "app/pages/slow.load.ts": slowLoader,
     "app/pages/many.ts": `import { Link } from "@hamur/adapter-html";
 export default function Many(): string {
   let links = "";
@@ -356,13 +356,12 @@ export default function ScrollLink() {
   return (<main><h1>Scroll link</h1><Link to="/long" scroll={false} style={{ position: "fixed", top: 0, left: 0 }}>Stay</Link><Link to="/long" style={{ position: "fixed", top: 40, left: 0 }}>Top</Link><div style={{ height: 5000 }} /></main>);
 }
 `,
-    "app/pages/slow.tsx": `import { Link, useHead } from "@hamur/adapter-react";
-export default function Slow() {
+    "app/pages/slow.tsx": `import { Link, read, useHead } from "@hamur/adapter-react";
+${slowReads}export default function Slow() {
   useHead({ title: "Slow" });
   return (<main><h1>Slow</h1><Link to="/about">About</Link></main>);
 }
 `,
-    "app/pages/slow.load.ts": slowLoader,
     "app/pages/many.tsx": `import { Link } from "@hamur/adapter-react";
 export default function Many() {
   return (<main><h1>Many</h1>{Array.from({ length: 100 }, (_, i) => <Link key={i} to={"/blog/p" + i} prefetchOn="visibility">{"p" + i}</Link>)}</main>);
@@ -389,7 +388,7 @@ browserDescribe("navigation races, history keys and prefetch", () => {
       const target = { label: `c155-${library}`, origin: () => server.origin, output: () => server?.output() ?? "" }
       const near = (expected: number) => (y: number) => Math.abs(y - expected) <= 2
 
-      browserTest("back then forward during a slow load shows the page at the URL", target, async (page) => {
+      browserTest("back then forward during a slow read shows the page at the URL", target, async (page) => {
         await page.goto("/slow")
         await page.click("About")
         await page.waitForPage("About", "/about")
@@ -1153,18 +1152,22 @@ export default function Unheld() {
   )
 }
 `,
-  "app/pages/late.jsx": `export default function Late() {
+  "app/pages/late.jsx": `import { read } from "@hamur/adapter-react"
+
+async function wait() {
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  if (typeof window !== "undefined") window.__lateLoaded = performance.now()
+  return true
+}
+
+export const reads = { waited: read(wait) }
+
+export default function Late() {
   return (
     <main>
       <h1>Late</h1>
     </main>
   )
-}
-`,
-  "app/pages/late.load.ts": `export const load = async () => {
-  await new Promise((resolve) => setTimeout(resolve, 600))
-  if (typeof window !== "undefined") (window as { __lateLoaded?: number }).__lateLoaded = performance.now()
-  return {}
 }
 `,
   "app/plugins/rendered.client.ts": `import { definePlugin } from "hamur/app"
@@ -1177,7 +1180,7 @@ export default definePlugin((app) => {
 `,
 }
 
-browserDescribe("a pending navigation that nothing shows commits when its load ends", () => {
+browserDescribe("a pending navigation that nothing shows commits when its read ends", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     server = await previewFixture("basic-react", "unheld", async (root) => {
@@ -1188,7 +1191,7 @@ browserDescribe("a pending navigation that nothing shows commits when its load e
   const target = { label: "unheld-react", origin: () => server!.origin, output: () => server?.output() ?? "" }
 
   browserTest(
-    "basic-react · /unheld → /late · with no pending component and no read of pending, page:rendered follows the 600 ms load by less than 1500 ms though pendingMinMs is 3000",
+    "basic-react · /unheld → /late · with no pending component and no read of pending, page:rendered follows the 600 ms read by less than 1500 ms though pendingMinMs is 3000",
     target,
     async (page) => {
       await page.goto("/unheld")
@@ -1203,7 +1206,9 @@ browserDescribe("a pending navigation that nothing shows commits when its load e
         (value) => value !== null,
         "window.__lateLoaded and window.__lateRendered",
       )
-      expect(gap, "ms from the end of the /late load to page:rendered (the hold would make it 2700)").toBeLessThan(1500)
+      expect(gap, "ms from the end of the read of /late to page:rendered (the hold would make it 2700)").toBeLessThan(
+        1500,
+      )
       expect(page.problems()).toEqual([])
     },
   )
@@ -1345,38 +1350,34 @@ export const urlReadsPage = defineHandler({
   handler: (input: { slug: string }) => ({ slug: input.slug }),
 })
 `,
-  "app/layouts/url-reads.load.ts": `import type { Load } from "hamur/app"
+  "app/layouts/url-reads.tsx": `import { param, read, useData } from "@hamur/adapter-react"
+import type { ReactNode } from "react"
 import { urlReadsTree } from "#server"
 
-export const load = (({ params }) => urlReadsTree({ lang: String(params.lang) })) satisfies Load
-`,
-  "app/layouts/url-reads.tsx": `import { useData } from "@hamur/adapter-react"
-import type { ReactNode } from "react"
+export const reads = { tree: read(urlReadsTree, { lang: param("lang") }) }
 
 export default function UrlReadsLayout({ children }: { children?: ReactNode }) {
-  const layout = useData<{ tree: string }>()
+  const { tree } = useData(reads)
   return (
     <div>
-      <p>{\`Tree: \${layout?.tree ?? "none"}\`}</p>
+      <p>{\`Tree: \${tree.tree}\`}</p>
       {children}
     </div>
   )
 }
 `,
-  "app/pages/url-reads/[lang]/[slug].load.ts": `import type { Load } from "hamur/app"
+  "app/pages/url-reads/[lang]/[slug].tsx": `import { Link, param, read, useData } from "@hamur/adapter-react"
 import { urlReadsPage } from "#server"
-
-export const load = (({ params }) => urlReadsPage({ slug: String(params.slug) })) satisfies Load
-`,
-  "app/pages/url-reads/[lang]/[slug].tsx": `import { Link, useData } from "@hamur/adapter-react"
 
 export const meta = { layout: "url-reads" }
 
+export const reads = { doc: read(urlReadsPage, { slug: param("slug") }) }
+
 export default function UrlReadsPage() {
-  const page = useData<{ slug: string }>()
+  const { doc } = useData(reads)
   return (
     <main>
-      <h1>{\`Doc \${page?.slug ?? "none"}\`}</h1>
+      <h1>{\`Doc \${doc.slug}\`}</h1>
       <Link to="/url-reads/en/a">Doc a</Link> <Link to="/url-reads/en/b">Doc b</Link>
     </main>
   )
@@ -1384,7 +1385,7 @@ export default function UrlReadsPage() {
 `,
 }
 
-browserDescribe("a layout load runs again only when the URL parts it read change", () => {
+browserDescribe("a layout's read runs again only when its input changes", () => {
   let server: Awaited<ReturnType<typeof previewChanged>>
   beforeAll(async () => {
     server = await previewChanged("react", "url-reads", async (root) => {
@@ -1402,7 +1403,7 @@ browserDescribe("a layout load runs again only when the URL parts it read change
     page.requests.filter((url) => new URL(url).pathname === `/_hamur/fn/${doorId(name)}`).length
 
   browserTest(
-    "a click between two pages under a layout that reads lang calls only the page's handler",
+    "a click between two pages under a layout whose read takes lang calls only the page's handler",
     target,
     async (page) => {
       await page.goto("/url-reads/en/a")
@@ -1420,9 +1421,11 @@ browserDescribe("a layout load runs again only when the URL parts it read change
   )
 })
 
-const restorePage = (name: string, other: string) => `import { Link, useData } from "@hamur/adapter-react";
+const restorePage = (name: string, other: string) => `import { Link, read, useData } from "@hamur/adapter-react";
+const ownName = async () => "${name}";
+export const reads = { name: read(ownName) };
 export default function Restore() {
-  return (<main><h1>{"Restore " + useData<{ name: string }>().name}</h1><Link to="/restore-${other}">to restore ${other}</Link></main>);
+  return (<main><h1>{"Restore " + useData(reads).name}</h1><Link to="/restore-${other}">to restore ${other}</Link></main>);
 }
 `
 
@@ -1433,19 +1436,14 @@ browserDescribe("back and forward show what the entry showed", () => {
       for (const [name, other] of [
         ["a", "b"],
         ["b", "a"],
-      ] as const) {
+      ] as const)
         await Bun.write(join(root, `app/pages/restore-${name}.tsx`), restorePage(name, other))
-        await Bun.write(
-          join(root, `app/pages/restore-${name}.load.ts`),
-          `export const load = () => ({ name: "${name}" });\n`,
-        )
-      }
     })
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())
   const target = { label: "restore-react", origin: () => server.origin, output: () => server?.output() ?? "" }
 
-  browserTest("back and forward between two pages with a load send no request", target, async (page) => {
+  browserTest("back and forward between two pages with a read send no request", target, async (page) => {
     await page.goto("/restore-a")
     await page.waitForPage("Restore a", "/restore-a")
     await page.click("to restore b")

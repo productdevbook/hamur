@@ -191,6 +191,7 @@ function textareaAutosize(): WebBuilder {
   const names = nameOf(target.name)
   return {
     tags: textareaAutosizeTags,
+    properties: (props) => ({ [names('root')]: authoredOf(target, props).properties }),
     nameOf: names,
     authored: optionNames(target),
     markup(props) {

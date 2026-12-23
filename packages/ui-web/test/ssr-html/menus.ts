@@ -130,7 +130,9 @@ function menuLike(
       const positioned = placed(at, popupContent)
       const portal = inPlace
         ? positioned
-        : at('portal', positioned, `${keepMounted ? 'keep-mounted ' : ''}data-base-ui-portal`)
+        : at('portal', positioned, `${keepMounted ? 'keep-mounted ' : ''}data-base-ui-portal`, {
+            keepMounted,
+          })
       const root = names('root')
       const trigger = at('trigger', kind === 'menu' ? 'Actions' : 'Area', '', {
         key: 'menu-trigger',
@@ -143,13 +145,18 @@ function menuLike(
 }
 
 function menubar(): WebBuilder {
-  const bar = nameOf(menubarPrimitive.name)
+  const target = menubarPrimitive as unknown as Primitive
+  const bar = nameOf(target.name)
   const menu = menuLike(menuPrimitive, menuTags, 'menu')
   return {
     tags: { ...menu.tags, root: '', menubar: menubarTags.root },
     nameOf: (slot) => (slot === 'menubar' ? bar('root') : menu.nameOf(slot)),
-    authored: menu.authored,
+    authored: [...optionNames(target), ...(menu.authored ?? [])],
     transparent: menu.transparent,
+    properties: ({ defaultOpen, ...props }) => ({
+      [bar('root')]: authoredOf(target, props).properties,
+      [menu.nameOf('root') + ':first-of-type']: defaultOpen ? { open: true } : {},
+    }),
     markup({ menuDisabled, defaultOpen, inPlace, ...props }) {
       const menus = ['File', 'Edit']
         .map((name) => {
@@ -176,6 +183,7 @@ function menubar(): WebBuilder {
         menubarTags.root,
         renderAttributes(menubarPrimitive, 'root' as never, props as never),
         menus,
+        authoredOf(target, props).attributes,
       )
     },
   }
@@ -236,7 +244,13 @@ function navigationMenu(): WebBuilder {
       const positioned = at('positioner', at('popup', at('arrow') + at('viewport')))
       const portal = inPlace
         ? positioned
-        : at('portal', positioned, `${keepMounted ? 'keep-mounted ' : ''}data-base-ui-portal`)
+        : at(
+            'portal',
+            positioned,
+            `${keepMounted ? 'keep-mounted ' : ''}data-base-ui-portal`,
+            undefined,
+            { keepMounted },
+          )
       const rootAttributes = renderAttributes(primitive, 'root' as never, props as never)
       return `<${names('root')} ${authoredOf(primitive, props).attributes} ${rootAttributes}>${list}${portal}</${names('root')}>`
     },

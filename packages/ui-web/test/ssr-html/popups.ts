@@ -54,10 +54,12 @@ function popup(
     markup({ keepMounted, inPlace, ...props }) {
       // An empty `style` is no attribute in the five.
       const attributes = (slot: string) =>
-        renderAttributes(target, slot as never, props as never).replace(
-          /(?:^| )style(?:="")?(?= |$)/,
-          '',
-        )
+        renderAttributes(
+          target,
+          slot as never,
+          props as never,
+          (slot === 'portal' ? { keepMounted } : undefined) as never,
+        ).replace(/(?:^| )style(?:="")?(?= |$)/, '')
       const at: At = (slot, inner = '', own = '') =>
         element(names(slot), tags[slot], attributes(slot), inner, own)
       const positioner = () => at('positioner', at('popup', tree.popup?.(at) ?? ''))
