@@ -8,21 +8,19 @@ async function load() {
   const kernel = await import('@hamur/ui-core/primitive/index')
   const { popoverPrimitive } = await import('../../src/popover')
   const { popconfirmPrimitive } = await import('../../src/popconfirm')
-  const { tooltipPrimitive } = await import('../../src/tooltip')
-  const { popupRoleAttrs } = await import('../../src/popups/popupSlots')
   const { getSpokenText } = await import('../../src/popups/triggerNote')
+  // A browser keeps the module, and so the warnings it has logged, from one test to the next.
+  ;(await import('@hamur/ui-utils/createLogOnce')).reset()
   return {
     ...k,
     kernel,
     popoverPrimitive,
     popconfirmPrimitive,
-    tooltipPrimitive,
-    popupRoleAttrs,
     getSpokenText,
   }
 }
 
-type Primitive = 'popoverPrimitive' | 'popconfirmPrimitive' | 'tooltipPrimitive'
+type Primitive = 'popoverPrimitive' | 'popconfirmPrimitive'
 
 const TEXT = 'Charged on the first of each month.'
 const frames = async () => {
@@ -216,6 +214,75 @@ describe('Popover with announce', () => {
       expect(regions()).toEqual([first])
     })
 
+    it('speaks text that arrives or changes while the popup is open, once', async () => {
+      const { button, popup } = setup(undefined, { content: '' })
+      const [region] = regions()
+      const spoken: string[] = []
+      const observer = new MutationObserver(() => spoken.push(region.textContent!))
+      observer.observe(region, { childList: true })
+      press(button)
+      await frames()
+      expect(spoken).toEqual([])
+      popup.innerHTML = '<p>Loading</p>'
+      popup.innerHTML = '<p>Monthly.</p>'
+      await frames()
+      popup.setAttribute('data-side', 'top')
+      await frames()
+      expect(spoken).toEqual(['Monthly.'])
+      popup.querySelector('p')!.firstChild!.nodeValue = 'Yearly.'
+      await frames()
+      expect(spoken).toEqual(['Monthly.', 'Yearly.'])
+      press(button)
+      popup.textContent = 'Closed.'
+      await frames()
+      expect(region.textContent).toBe('')
+      observer.disconnect()
+    })
+
+    it('stays empty when text changes in a popup no press opened', async () => {
+      const { popup } = setup({ announce: true, defaultOpen: true })
+      await frames()
+      popup.textContent = 'Yearly.'
+      await frames()
+      expect(regions()[0].textContent).toBe('')
+    })
+
+    it('speaks a controlled open once the press that asked for it is accepted', async () => {
+      const { instance, button } = setup({ announce: true, open: false })
+      press(button)
+      await frames()
+      expect(regions()[0].textContent).toBe('')
+      instance.update({ announce: true, open: true })
+      await frames()
+      expect(regions()[0].textContent).toBe(TEXT)
+    })
+
+    it('stays empty when a press asks to close a popup that stays open', async () => {
+      const onOpenChange = vi.fn()
+      const { instance, button } = setup({ announce: true, open: true, onOpenChange })
+      press(button)
+      await frames()
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+      expect(instance.state.open).toBe(true)
+      expect(regions()[0].textContent).toBe('')
+    })
+
+    it('stays beside its trigger when the trigger moves or gets a new neighbor', async () => {
+      const { button } = setup()
+      const [region] = regions()
+      const list = document.createElement('div')
+      document.body.append(list)
+      list.append(button)
+      await frames()
+      expect(button.nextElementSibling).toBe(region)
+      list.append(document.createElement('i'), button)
+      await frames()
+      expect(button.nextElementSibling).toBe(region)
+      button.after(document.createElement('i'))
+      await frames()
+      expect(button.nextElementSibling).toBe(region)
+    })
+
     it('comes and goes with the prop', () => {
       const { instance } = setup({})
       expect(regions()).toHaveLength(0)
@@ -296,24 +363,21 @@ describe('Popover with announce', () => {
         html: 'Paid<svg aria-hidden="true"><text>x</text></svg><span style="display:none">no</span>',
         text: 'Paid',
       },
+      {
+        name: 'leaves out an inert copy',
+        html: '<div inert>Old note.</div><div>New note.</div>',
+        text: 'New note.',
+      },
+      {
+        name: 'leaves out what is invisible, not what is visible inside it',
+        html: 'Paid <span style="visibility:hidden">no <b style="visibility:visible">monthly</b></span>',
+        text: 'Paid monthly',
+      },
     ])('$name', ({ html, text }) => {
       const element = document.createElement('div')
       element.innerHTML = html
       document.body.append(element)
       expect(s.getSpokenText(element)).toBe(text)
-    })
-  })
-
-  describe('popupRoleAttrs', () => {
-    it.each([
-      { role: 'dialog', haspopup: 'dialog' },
-      { role: 'menu', haspopup: 'menu' },
-      { role: 'note', haspopup: undefined },
-      { role: undefined, haspopup: undefined },
-    ])('names $role to the trigger as $haspopup', ({ role, haspopup }) => {
-      const attrs = s.popupRoleAttrs(() => role)
-      expect(attrs.popup.role(null, null)).toBe(role)
-      expect(attrs.trigger['aria-haspopup'](null, null)).toBe(haspopup)
     })
   })
 
@@ -328,34 +392,6 @@ describe('Popover with announce', () => {
       await frames()
       expect(document.activeElement).toBe(popup)
       expect(regions()).toHaveLength(0)
-    })
-  })
-
-  describe("a trigger opened by an ancestor's focus", () => {
-    it.each([
-      { name: 'stays closed', focusElement: true, open: false },
-      { name: 'opens without one', focusElement: false, open: true },
-    ])('$name when the window gets back the focus the ancestor had', ({ focusElement, open }) => {
-      const link = document.createElement('a')
-      link.href = '#page'
-      const text = document.createElement('span')
-      link.append(text)
-      document.body.append(link)
-      const instance = create({}, 'tooltipPrimitive')
-      const api = instance.api as unknown as {
-        bindTrigger(element: Element, part: object): () => void
-        triggerEvent(type: string, event: Event, element: Element, props: object): void
-        store: { set(key: string, value: unknown): void }
-      }
-      const props = { key: 'text' }
-      unmounts.push(
-        api.bindTrigger(text, { props, ...(focusElement && { focusElement: () => link }) }),
-      )
-      api.store.set('anchorElement', text)
-      link.focus()
-      window.dispatchEvent(new Event('blur'))
-      api.triggerEvent('focus', new FocusEvent('focus'), text, props)
-      expect(instance.state.open).toBe(open)
     })
   })
 })

@@ -4,12 +4,24 @@ import { Popover } from '@base-ui/react/popover'
 import {
   createRenderer,
   enterWithMouse,
+  isJSDOM,
   pressWithScreenReader,
   pressWithTouch,
   waitSingleFrame,
 } from '#test-utils'
 import { reset as resetLoggedWarnings } from '../../../../packages/ui-utils/src/createLogOnce'
-import { InDialog, Note, Scene, TEXT, popup, regions, spoken, trigger } from './announceFixtures'
+import {
+  InDialog,
+  Note,
+  Scene,
+  Several,
+  Switching,
+  TEXT,
+  popup,
+  regions,
+  spoken,
+  trigger,
+} from './announceFixtures'
 
 const CONTROL_WARNING = 'focusable element inside'
 const MODAL_WARNING = 'both `announce` and `modal`'
@@ -87,7 +99,6 @@ describe('<Popover.Root announce />', () => {
         expect(popup()).toHaveAttribute('aria-labelledby', screen.getByText('Billing').id)
       })
       expect(popup()).toHaveAttribute('aria-describedby', screen.getByText('Monthly.').id)
-      await waitForSpoken(['Billing Monthly.'])
     })
   })
 
@@ -116,6 +127,19 @@ describe('<Popover.Root announce />', () => {
       }
     })
 
+    it('puts a space between the Title and the Description', async () => {
+      const { user } = await render(
+        <Scene>
+          <Popover.Title>Billing</Popover.Title>
+          <Popover.Description>Monthly.</Popover.Description>
+        </Scene>,
+      )
+
+      await user.click(trigger())
+
+      await waitForSpoken(['Billing Monthly.'])
+    })
+
     it('stays empty with defaultOpen', async () => {
       await render(<Scene rootProps={{ defaultOpen: true }} />)
       await frames()
@@ -132,6 +156,57 @@ describe('<Popover.Root announce />', () => {
 
       expect(popup()).not.toBe(null)
       expect(spoken()).toEqual([''])
+    })
+
+    it('stays empty when a press asks to close a popup that stays open', async () => {
+      const onOpenChange = vi.fn()
+      const { user } = await render(<Scene rootProps={{ open: true, onOpenChange }} />)
+
+      await user.click(trigger())
+      await frames()
+
+      expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([false])
+      expect(popup()).not.toBe(null)
+      expect(spoken()).toEqual([''])
+    })
+
+    it('speaks the text that replaces a placeholder', async () => {
+      const { user, setProps } = await render(<Scene>Loading</Scene>)
+      await user.click(trigger())
+      await waitForSpoken(['Loading'])
+
+      await setProps({ children: 'Charged monthly.' })
+
+      await waitForSpoken(['Charged monthly.'])
+    })
+
+    it('stays beside its trigger when the triggers are reordered', async () => {
+      const { user, setProps } = await render(<Several order={['a', 'b', 'c']} />)
+
+      await setProps({ order: ['c', 'b', 'a'] })
+      expect(screen.getAllByRole('button').map((each) => each.id)).toEqual(['c', 'b', 'a'])
+
+      await user.click(screen.getByTestId('c'))
+      await waitForSpoken([TEXT, '', ''])
+      await user.click(screen.getByTestId('a'))
+      await waitForSpoken(['', '', TEXT])
+    })
+
+    it.skipIf(isJSDOM)('leaves out the previous note while the Viewport morphs', async () => {
+      const animations = globalThis.BASE_UI_ANIMATIONS_DISABLED
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false
+      const { user } = await render(<Switching />)
+      await user.click(screen.getByTestId('one'))
+      await waitForSpoken(['First note.', ''])
+
+      await user.click(screen.getByTestId('two'))
+
+      await waitFor(() => {
+        expect(spoken()[1]).not.toBe('')
+      })
+      expect(document.querySelector('[data-previous]')).toHaveTextContent('First note.')
+      expect(spoken()).toEqual(['', 'Second note.'])
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = animations
     })
 
     it('stays empty on hover, and speaks the press that keeps the popup open', async () => {
@@ -268,6 +343,30 @@ describe('<Popover.Root announce />', () => {
 
       expect(screen.getByTestId('after')).toHaveFocus()
       expect(spoken()).toEqual([''])
+    })
+  })
+
+  describe('a note with a control, whose trigger moved', () => {
+    it.each([
+      { name: 'Tab enters the note', shift: false, to: 'inside', expanded: 'true' },
+      { name: 'Shift+Tab leaves it', shift: true, to: 'b', expanded: 'false' },
+    ])('$name', async ({ shift, to, expanded }) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const inside = <button data-testid="inside">Terms</button>
+      const { user, setProps } = await render(<Several order={['a', 'b', 'c']}>{inside}</Several>)
+      await user.click(screen.getByTestId('a'))
+      await waitForSpoken(['Terms', '', ''])
+
+      await setProps({ order: ['b', 'a', 'c'] })
+      await act(async () => screen.getByTestId('a').focus())
+      expect(screen.getByTestId('a')).toHaveAttribute('aria-expanded', 'true')
+      await user.tab({ shift })
+
+      await waitFor(() => {
+        expect(screen.getByTestId(to)).toHaveFocus()
+      })
+      expect(screen.getByTestId('a')).toHaveAttribute('aria-expanded', expanded)
+      warn.mockRestore()
     })
   })
 

@@ -309,12 +309,12 @@
       "gzip": 106168
     },
     "popconfirm": {
-      "min": 211248,
-      "gzip": 61538
+      "min": 215667,
+      "gzip": 62356
     },
     "popover": {
-      "min": 206596,
-      "gzip": 60224
+      "min": 210855,
+      "gzip": 60994
     },
     "presence": {
       "min": 35835,
@@ -851,12 +851,12 @@
       "gzip": 110620
     },
     "popconfirm": {
-      "min": 220432,
-      "gzip": 64530
+      "min": 224341,
+      "gzip": 65175
     },
     "popover": {
-      "min": 216068,
-      "gzip": 63320
+      "min": 219818,
+      "gzip": 63927
     },
     "presence": {
       "min": 32539,
@@ -1393,12 +1393,12 @@
       "gzip": 106529
     },
     "popconfirm": {
-      "min": 220480,
-      "gzip": 63098
+      "min": 224391,
+      "gzip": 63795
     },
     "popover": {
-      "min": 216542,
-      "gzip": 61916
+      "min": 220315,
+      "gzip": 62608
     },
     "presence": {
       "min": 40464,
@@ -1935,12 +1935,12 @@
       "gzip": 119715
     },
     "popconfirm": {
-      "min": 235424,
-      "gzip": 66528
+      "min": 239871,
+      "gzip": 67306
     },
     "popover": {
-      "min": 231239,
-      "gzip": 65268
+      "min": 235594,
+      "gzip": 66001
     },
     "presence": {
       "min": 44359,
@@ -2481,12 +2481,12 @@
       "gzip": 108094
     },
     "popconfirm": {
-      "min": 216281,
-      "gzip": 62931
+      "min": 220309,
+      "gzip": 63627
     },
     "popover": {
-      "min": 211441,
-      "gzip": 61580
+      "min": 215306,
+      "gzip": 62213
     },
     "presence": {
       "min": 37711,
@@ -3027,12 +3027,12 @@
       "gzip": 102505
     },
     "popconfirm": {
-      "min": 216021,
-      "gzip": 62527
+      "min": 220752,
+      "gzip": 63539
     },
     "popover": {
-      "min": 211090,
-      "gzip": 61197
+      "min": 215681,
+      "gzip": 62123
     },
     "presence": {
       "min": 44251,

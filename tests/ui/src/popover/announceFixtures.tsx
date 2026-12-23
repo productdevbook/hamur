@@ -62,6 +62,57 @@ export function InDialog(props: { onOpenChange?: (open: boolean) => void }) {
   )
 }
 
+/** Sibling triggers in the order of `order`, each with a payload the Viewport shows. */
+export function Several(props: { order: string[]; children?: React.ReactNode }) {
+  return (
+    <div>
+      <Popover.Root announce>
+        {props.order.map((name) => (
+          <Popover.Trigger key={name} id={name} data-testid={name}>
+            {name}
+          </Popover.Trigger>
+        ))}
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">{props.children ?? TEXT}</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    </div>
+  )
+}
+
+export const SWITCH_STYLE = `
+.note-current > [data-current] { transition: opacity 3s; }
+.note-current > [data-current][data-starting-style] { opacity: 0; }`
+
+export function Switching() {
+  return (
+    <div>
+      <style>{SWITCH_STYLE}</style>
+      <Popover.Root announce>
+        {({ payload }: { payload: unknown }) => (
+          <React.Fragment>
+            <Popover.Trigger data-testid="one" payload="First note.">
+              One
+            </Popover.Trigger>
+            <Popover.Trigger data-testid="two" payload="Second note.">
+              Two
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popup">
+                  <Popover.Viewport className="note-current">{payload as string}</Popover.Viewport>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </React.Fragment>
+        )}
+      </Popover.Root>
+    </div>
+  )
+}
+
 export const trigger = () => screen.getByTestId('trigger')
 export const popup = () => screen.queryByTestId('popup')
 

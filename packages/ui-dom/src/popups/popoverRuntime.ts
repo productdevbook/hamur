@@ -1,5 +1,4 @@
 import { createChangeEventDetails, REASONS } from '@hamur/ui-core'
-import type { AdaptiveOriginMiddleware } from './adaptiveOriginConstants'
 import { getBackdropClipPath, shouldTouchOpenLockScroll } from './anchoredScrollLock'
 import { createAnimationsFinished } from './animations'
 import { Dismiss, DISMISS_CAPTURE_KEYS } from './dismiss'
@@ -41,7 +40,7 @@ import { SCROLL_LOCKER } from './scrollLock'
 import { tabbable } from './tabbable'
 import { Frame, Timeout } from './timeout'
 import { createTriggerFocusGuards } from './triggerFocusGuards'
-import { createTriggerNotes, warnModalNote } from './triggerNote'
+import { createTriggerNotes, keepBeside, warnModalNote } from './triggerNote'
 import { TriggerSwitchTransition } from './triggerSwitchTransition'
 
 type State = PopoverState<unknown>
@@ -61,8 +60,6 @@ export interface PopoverRuntimeConfig {
    * a status region beside it. Never by default.
    */
   announce?: ((options: Props) => boolean) | undefined
-  /** Anchors the popup to a line of an anchor with several (`createInlineMiddleware`). */
-  inline?: AdaptiveOriginMiddleware | undefined
 }
 
 const COMPOSITE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
@@ -267,7 +264,7 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
         },
       )
       add(
-        () => [store.select('hasTriggerFocusGuards', id())],
+        () => [store.select('hasTriggerFocusGuards', id()), store.state.announce],
         () => {
           if (!store.select('hasTriggerFocusGuards', id())) return undefined
           const doc = element.ownerDocument
@@ -275,12 +272,18 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
             guards.handlePreFocusGuardFocus(at(event, before)),
           )
           const after = createGuard(doc, (event) => guards.handleFocusTargetFocus(at(event, after)))
-          element.before(before)
-          element.after(after)
-          placeTriggerGuardAfterPortalNode(after, store.state.positionerElement)
+          const kept = store.state.announce
+            ? [keepBeside(element, before, 'before'), keepBeside(element, after, 'after')]
+            : []
+          if (!store.state.announce) {
+            element.before(before)
+            element.after(after)
+            placeTriggerGuardAfterPortalNode(after, store.state.positionerElement)
+          }
           store.context.beforeTriggerFocusGuardRef.current = before
           store.context.triggerFocusTargetRef.current = after
           return () => {
+            for (const { stop } of kept) stop()
             before.remove()
             after.remove()
             if (store.context.beforeTriggerFocusGuardRef.current === before) {
@@ -332,7 +335,6 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
   // Positioner: `usePopupPositioner`, the trigger switch, the scroll lock, the internal backdrop.
   function bindPositioner(element: HTMLElement, part: PopoverPart) {
     return positioner.bindPositioner(element, part, {
-      inline: config.inline,
       extend(add) {
         const transition = new TriggerSwitchTransition(() => ({
           store: store as never,
@@ -450,8 +452,9 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
       }),
     )
     const noted = () => store.state.announce && store.select('open')
+    // A controlled popup stays open after a press that asks to close it: `state.open` is the request.
     const pressed = () =>
-      noted() && store.state.openChangeReason === REASONS.triggerPress
+      noted() && store.state.open && store.state.openChangeReason === REASONS.triggerPress
         ? store.state.activeTriggerElement
         : null
     add(

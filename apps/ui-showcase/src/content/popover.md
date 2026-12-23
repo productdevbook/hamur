@@ -9,12 +9,14 @@ An accessible popup anchored to a button. It holds any content, such as a form o
 Try the plain Popover first. It moves focus into the popup, so the note is read as part of the focus change, with no prop. Set `announce` when focus should stay on the button. The parts are the same; the `toggletip` example writes them without a Portal.
 
 - Trigger has no `aria-haspopup`, Popup is a note, and an unset `initialFocus` acts as `false`.
-- A status region is added right after Trigger, empty until a press. A press writes the popup's text into it, and closing empties it. A selector such as `:last-child` or `+` next to Trigger sees this extra element.
+- A status region is added right after Trigger, empty until a press. A press writes the popup's text into it, text that changes while the note is open is written again, and closing empties it. A selector such as `:last-child` or `+` next to Trigger sees this extra element.
 - Only a press speaks. Opening on hover, with `defaultOpen`, or by setting `open` or calling a handle shows the note without reading it.
 - The text is read as one plain string, so keep it short and leave links, buttons and fields out. A development warning says so, as it does when `modal` is set together with `announce`.
 - Without a Portal, as above, the note also follows its button in the reading order.
 - The platform alone is enough when the note only has to be seen: `<button popovertarget="billing">` with `<div id="billing" popover>` opens on a press and closes on `Escape` or an outside press with no script. It announces nothing when it opens.
 - Screen readers: how VoiceOver, NVDA, JAWS and TalkBack read the note has not been tested by hand.
+
+
 
 ## Pattern
 

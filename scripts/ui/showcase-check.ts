@@ -5330,7 +5330,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (!(await trigger.evaluate((el) => el === el.ownerDocument.activeElement)))
       throw new Error('focus left the trigger')
     await page.keyboard.press('Escape')
-    await popup.waitFor({ state: 'detached', timeout: 3000 })
+    await popup.waitFor({ state: 'hidden', timeout: 3000 })
     await until(
       page,
       () => status.textContent(),

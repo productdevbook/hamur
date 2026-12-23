@@ -11,7 +11,6 @@ import {
   on,
   openAttrs,
   placedAttrs,
-  popupRoleAttrs,
   popupRuntimeState,
   positionerProps,
   starting,
@@ -53,9 +52,6 @@ type View = StateView<ReturnType<typeof popoverState>>
 // again when the popup opens and closes.
 const owns = (state: View, key: unknown) => state.activeTrigger.is(key) && state.open
 const runtimeOf = (api: unknown) => api as PopoverRuntime
-const role = /* @__PURE__ */ popupRoleAttrs((options: Options) =>
-  options.announce ? 'note' : 'dialog',
-)
 
 /**
  * Popover as a primitive on the popup layer (01 · The primitive, Popup layer; BN-442). The
@@ -94,7 +90,7 @@ export const popoverPrimitive = /* @__PURE__ */ definePrimitive({
       attrs: {
         id: (_, __, props) => props.key,
         'data-base-ui-click-trigger': '',
-        ...role.trigger,
+        'aria-haspopup': (_, options) => (options.announce ? undefined : 'dialog'),
         'aria-expanded': (state, _, props) => String(owns(state, props.key)),
         'aria-controls': /* @__PURE__ */ ref(
           'popup',
@@ -164,7 +160,7 @@ export const popoverPrimitive = /* @__PURE__ */ definePrimitive({
         finalFocus: /* @__PURE__ */ opt.value(),
       },
       attrs: {
-        ...role.popup,
+        role: (_, options) => (options.announce ? 'note' : 'dialog'),
         'aria-modal': (state) => (state.modal ? 'true' : undefined),
         tabindex: '-1',
         'data-base-ui-focusable': '',

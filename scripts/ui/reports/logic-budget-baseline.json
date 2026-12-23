@@ -3745,7 +3745,7 @@
   },
   "popconfirm": {
     "core": 34,
-    "dom": 370,
+    "dom": 376,
     "packages": {
       "react-next": {
         "lines": 689,
@@ -3792,11 +3792,11 @@
     }
   },
   "popover": {
-    "core": 0,
-    "dom": 1388,
+    "core": 16,
+    "dom": 1448,
     "packages": {
       "react-next": {
-        "lines": 795,
+        "lines": 803,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -3810,21 +3810,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 371,
+        "lines": 379,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
         "eventKey": 0
       },
       "angular": {
-        "lines": 350,
+        "lines": 351,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
         "eventKey": 0
       },
       "solid": {
-        "lines": 373,
+        "lines": 381,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
