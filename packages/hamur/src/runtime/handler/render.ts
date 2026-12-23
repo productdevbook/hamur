@@ -366,10 +366,14 @@ function routeAssetTags(
   const { manifest, importMap, subresources, assetTagCache } = context
   const leaf = chain.at(-1)
   const tagsOf = (): RouteTags => {
-    const assets = routeAssets(manifest, chain, layout, lost, slots, components)
+    const assets = {
+      ...routeAssets(manifest, chain, layout, lost, slots, components),
+      islandCss,
+      held: manifest.islands?.held,
+    }
     return {
       styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
-      assets: assetTags({ ...assets, islandCss }, nonce, bare, subresources),
+      assets: assetTags(assets, nonce, bare, subresources),
     }
   }
   if (nonce || !leaf) return tagsOf()

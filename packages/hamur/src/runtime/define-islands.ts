@@ -38,7 +38,10 @@ function linkStyles(key: string): Promise<void> {
   return cssURL(key).then((url) => {
     if (
       !url ||
-      [...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.getAttribute("href") === url)
+      [...document.querySelectorAll('link[rel="stylesheet"], [data-hamur-holds]')].some(
+        (sheet) =>
+          sheet.getAttribute("href") === url || sheet.getAttribute("data-hamur-holds")?.split(" ").includes(url),
+      )
     )
       return
     const link = document.createElement("link")

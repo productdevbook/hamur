@@ -325,6 +325,7 @@ export async function standaloneResponse(
         )
       : undefined
   const unscripted = !scripted && !shipped
+  const styles = { ...assets, islandCss: shipped?.css, held: manifest.islands?.held }
   const pageChunks = scripted ? chunkTable(manifest, roots, [], appId) : undefined
   const policy =
     mode &&
@@ -343,11 +344,11 @@ export async function standaloneResponse(
   const head = [
     ...withImportMap(
       documentTags(event, documentHead.head, nonce, unscripted),
-      ...(scripted && importMap ? stylePreloads(assets, nonce, subresources) : []),
+      ...(!unscripted && importMap ? stylePreloads(styles, nonce, subresources) : []),
       ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
     ),
     ...(result.head ? [result.head] : []),
-    ...assetTags({ ...assets, islandCss: shipped?.css }, nonce, !scripted, subresources),
+    ...assetTags(styles, nonce, !scripted, subresources),
     ...(islands?.head ?? []),
     ...(shipped ? assetTags({ ...shipped, css: [] }, nonce, false, subresources) : []),
   ]
