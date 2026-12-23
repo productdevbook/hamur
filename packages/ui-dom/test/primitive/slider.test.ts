@@ -10,6 +10,8 @@ async function loadSlider() {
   return { ...k, kernel, ...module }
 }
 
+const isJSDOM = /jsdom/.test(navigator.userAgent)
+
 const key = (name: string) =>
   new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
 
@@ -208,15 +210,19 @@ describe('sliderPrimitive', () => {
     expect(onValueChange.mock.calls[0][1].reason).toBe('input-change')
   })
 
-  it('evaluates each part once per key step, and each but the input once per focus', () => {
-    const instance = create({ defaultValue: 10 })
-    const { all, thumbs } = dom(instance)
-    const counts = () => all.map((part) => part.renders)
-    const before = counts()
-    thumbs[0].input.element.dispatchEvent(key('ArrowRight'))
-    expect(counts()).toEqual(before.map((n) => n + 1))
-    thumbs[0].input.element.dispatchEvent(new FocusEvent('focus'))
-    expect(instance.state.active).toBe(0)
-    expect(counts()).toEqual(before.map((n, at) => n + (at === all.length - 1 ? 1 : 2)))
-  })
+  // In a browser the key step focuses the input, and the focus after it changes nothing.
+  it.skipIf(!isJSDOM)(
+    'evaluates each part once per key step, and each but the input once per focus',
+    () => {
+      const instance = create({ defaultValue: 10 })
+      const { all, thumbs } = dom(instance)
+      const counts = () => all.map((part) => part.renders)
+      const before = counts()
+      thumbs[0].input.element.dispatchEvent(key('ArrowRight'))
+      expect(counts()).toEqual(before.map((n) => n + 1))
+      thumbs[0].input.element.dispatchEvent(new FocusEvent('focus'))
+      expect(instance.state.active).toBe(0)
+      expect(counts()).toEqual(before.map((n, at) => n + (at === all.length - 1 ? 1 : 2)))
+    },
+  )
 })

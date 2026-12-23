@@ -7,6 +7,9 @@ import type { MaskedInputControllerParams } from '../src/masked-input'
 
 const PHONE = '(999) 999-9999'
 
+// The platform is a module namespace, which a browser lets nobody spy on.
+const isJSDOM = /jsdom/.test(navigator.userAgent)
+
 let warnSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
@@ -216,7 +219,7 @@ describe('MaskedInputController', () => {
     expect(input.selectionStart).toBe(1)
   })
 
-  it('on Android, writes its own text back when Backspace deleted again', () => {
+  it.skipIf(!isJSDOM)('on Android, writes its own text back when Backspace deleted again', () => {
     vi.spyOn(platform.os, 'android', 'get').mockReturnValue(true)
     const { input, state, typeText, beforeInput } = setup()
     typeText('5551')
@@ -228,18 +231,21 @@ describe('MaskedInputController', () => {
     expect(state.value).toBe('555')
   })
 
-  it('undoes and redoes with Ctrl+Z and Ctrl+Shift+Z outside Apple platforms', () => {
-    vi.spyOn(platform.os, 'mac', 'get').mockReturnValue(false)
-    const { input, typeText, key } = setup()
-    typeText('555')
-    expect(key({ code: 'KeyZ', key: 'z', ctrlKey: true })).toBe(true)
-    expect(input.value).toBe('(55')
-    expect(key({ code: 'KeyZ', key: 'Z', ctrlKey: true, shiftKey: true })).toBe(true)
-    expect(input.value).toBe('(555')
-    expect(key({ code: 'KeyZ', key: 'z', metaKey: true })).toBe(false)
-  })
+  it.skipIf(!isJSDOM)(
+    'undoes and redoes with Ctrl+Z and Ctrl+Shift+Z outside Apple platforms',
+    () => {
+      vi.spyOn(platform.os, 'mac', 'get').mockReturnValue(false)
+      const { input, typeText, key } = setup()
+      typeText('555')
+      expect(key({ code: 'KeyZ', key: 'z', ctrlKey: true })).toBe(true)
+      expect(input.value).toBe('(55')
+      expect(key({ code: 'KeyZ', key: 'Z', ctrlKey: true, shiftKey: true })).toBe(true)
+      expect(input.value).toBe('(555')
+      expect(key({ code: 'KeyZ', key: 'z', metaKey: true })).toBe(false)
+    },
+  )
 
-  it('uses Meta on macOS', () => {
+  it.skipIf(!isJSDOM)('uses Meta on macOS', () => {
     vi.spyOn(platform.os, 'mac', 'get').mockReturnValue(true)
     const { input, typeText, key } = setup()
     typeText('55')

@@ -342,8 +342,8 @@ export async function runDev(
   const devHandlers = await loadDevHandlers(hamur)
 
   const clientLoads = createClientLoads(() => virtual.tick())
-  const expectLoads = (files: string[]): Promise<void> =>
-    hamur.options.devServer.hmr ? clientLoads.expect(files).catch(report) : Promise.resolve()
+  const expectLoads = (files: string[], eager = false): Promise<void> =>
+    hamur.options.devServer.hmr ? clientLoads.expect(files, eager).catch(report) : Promise.resolve()
   const virtual = createDevVirtual(
     hamur,
     devDir,
@@ -1428,7 +1428,8 @@ export async function runDev(
         .changed(files)
         .then((written) => expectLoads(written))
         .catch(report)
-      const loads = poll === false ? expectLoads(files) : undefined
+      // Until the store fills, each save starts a whole build. Keep the polling delay so bursts of edits can reach the browser first.
+      const loads = poll === false ? expectLoads(files, ssr.unitsReady()) : undefined
       // A server rebuild runs its plugins on this thread, where Bun's dev bundler runs its own: an open page's update goes first, for up to CLIENT_FIRST_MS.
       const client = loads && virtual.clientPages() > 0 ? Promise.race([loads, Bun.sleep(CLIENT_FIRST_MS)]) : undefined
       const upTo = seen

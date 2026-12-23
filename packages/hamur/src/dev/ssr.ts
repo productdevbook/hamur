@@ -185,6 +185,7 @@ export type DevUpgrade = (data: DevSocketData, headers: [string, string][]) => b
 export interface SsrWorkers {
   /** Files in the last server bundle's graph. */
   inputs: Set<string>
+  unitsReady(): boolean
   /** See `UnitStore.lazyRoots`. */
   lazyRoots(files: string[]): Set<string> | undefined
   /**
@@ -926,6 +927,7 @@ export function createSsrWorkers(
 
   return {
     inputs,
+    unitsReady: () => units?.ready() ?? false,
     lazyRoots: (files) => units?.lazyRoots(files),
     rebuild: (files) => rebuild(false, files),
     hooks() {
