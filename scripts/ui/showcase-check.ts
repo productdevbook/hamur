@@ -111,6 +111,7 @@ const components = [
   'AlertDialogOpenFromMenu',
   'Popover',
   'PopoverOpenOnHover',
+  'PopoverToggletip',
   'PopoverDetachedTriggersSimple',
   'PopoverDetachedTriggersControlled',
   'PopoverDetachedTriggersFull',
@@ -186,6 +187,7 @@ const components = [
   'NumberFieldSteps',
   'Slider',
   'SliderRangeSlider',
+  'SliderRangeSliderHistogram',
   'SliderSteps',
   'SliderMarks',
   'SliderEdgeAlignment',
@@ -337,6 +339,9 @@ const components = [
   'DateFieldAutoAdvanceOff',
   'TimeField',
   'TimeField24hSeconds',
+  'DurationField',
+  'DurationFieldUnits',
+  'DurationFieldForm',
   'TimePicker',
   'TimePickerColumns',
   'TimeRangePicker',
@@ -471,6 +476,10 @@ const components = [
   'StickySmall',
   'StickyBackToTop',
   'StickyBackToTopButton',
+  'TableOfContents',
+  'TableOfContentsScroller',
+  'TableOfContentsCompact',
+  'TableOfContentsHash',
   'ColorMode',
   'ColorModeSegment',
   'ColorModeToggle',
@@ -489,6 +498,9 @@ const components = [
   'BottomNavigationMore',
   'BottomNavigationFloating',
   'BottomNavigationChat',
+  'DrillDownMenu',
+  'DrillDownMenuDrawer',
+  'DrillDownMenuResponsive',
   'Log',
   'LogChat',
   'LogSearch',
@@ -496,6 +508,9 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'TruncatedText',
+  'TruncatedTextTable',
+  'TruncatedTextPopover',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -3369,6 +3384,20 @@ const attributeIs = (el: Scope, name: string, want: string | null, step: string)
     want,
     (got) => `${step}: ${name} is ${got}, expected ${want}`,
   )
+const focusedReads = (page: Page, want: string, step: string) =>
+  until(
+    page,
+    () => page.evaluate('document.activeElement?.textContent?.trim()') as Promise<string>,
+    want,
+    (got) => `${step}: focus is on "${got}", expected "${want}"`,
+  )
+const textIncludes = (el: Scope, want: string, step: string) =>
+  until(
+    el.page(),
+    async () => ((await el.textContent()) ?? '').includes(want),
+    true,
+    () => `${step}: the text does not include "${want}"`,
+  )
 const panelWidthNear = (panel: Scope, want: number, step: string) =>
   until(
     panel.page(),
@@ -5315,6 +5344,31 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.mouse.move(5, 5)
     await popup.waitFor({ state: 'detached', timeout: 3000 })
     return 'opened on hover without a click, closed when the pointer left'
+  },
+  async PopoverToggletip(page) {
+    const trigger = page.locator('.host button.toggletip-button')
+    const popup = page.locator('[role=note]', { hasText: 'Charged on the first' })
+    const status = page.locator('.host [role=status]')
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await popup.waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => status.textContent(),
+      'Charged on the first of each month.',
+      (got) => `the status region holds "${got}" after the press`,
+    )
+    if (!(await trigger.evaluate((el) => el === el.ownerDocument.activeElement)))
+      throw new Error('focus left the trigger')
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'hidden', timeout: 3000 })
+    await until(
+      page,
+      () => status.textContent(),
+      '',
+      (got) => `the status region keeps "${got}" after Escape`,
+    )
+    return 'Enter opens the note and speaks it, focus stays on the button, Escape closes it'
   },
   async PopoverDetachedTriggersSimple(page) {
     const trigger = page.locator('.host button.button', { hasText: 'Notifications' })
@@ -7629,6 +7683,93 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     })
     if (span.some((d) => d > 1.5)) throw new Error(`the indicator is off the thumbs by ${span}`)
     return 'starts at 25 and 45, each thumb steps on its own, the indicator spans them'
+  },
+  async SliderRangeSliderHistogram(page) {
+    await rangeValue(page, 0, '80')
+    await rangeValue(page, 1, '260')
+    const status = page.locator('.host .price-status')
+    const summary = page.locator('.host .price-summary')
+    const said = async () => (await status.textContent())?.trim() ?? ''
+    if ((await said()) !== '') throw new Error(`the status says "${await said()}" before a change`)
+    await textIs(summary, '167 stays from $80 to $260', 'the summary')
+    if ((await page.locator('.host [aria-hidden="true"] .price-bar').count()) !== 50)
+      throw new Error('the bars are not two hidden layers of 25')
+    // A clipped part of an element takes no hit, so hit testing reads the painted edges.
+    const painted = () =>
+      page.evaluate(() => {
+        const layer = document.querySelector('.host .price-bars-selected')!
+        layer.scrollIntoView({ block: 'center' })
+        const box = layer.getBoundingClientRect()
+        const hit = (x: number) =>
+          layer.contains(document.elementFromPoint(x, box.top + box.height - 1))
+        return [...document.querySelectorAll('.host .slider-thumb')].map((thumb) => {
+          const r = thumb.getBoundingClientRect()
+          const centre = r.left + r.width / 2
+          return [hit(centre - 3), hit(centre + 3)]
+        })
+      })
+    const edges = await painted()
+    if (JSON.stringify(edges) !== '[[false,true],[true,false]]')
+      throw new Error(`the colored bars do not end at the thumbs: ${JSON.stringify(edges)}`)
+    // Before the script runs, what is visible says what the slider shows.
+    const plain = await page.context().browser()!.newContext({ javaScriptEnabled: false })
+    try {
+      const served = await plain.newPage()
+      await served.goto(page.url())
+      const style = await served.locator('.price-slider').getAttribute('style')
+      if (
+        (await served.locator('.price-summary').isVisible()) &&
+        !/--slider-range-start: ?16%; ?--slider-range-end: ?52%/.test(style ?? '')
+      )
+        throw new Error(`the server's summary is visible over a slider with the style "${style}"`)
+    } finally {
+      await plain.close()
+    }
+    // While dragging nothing is announced; the release says the count once.
+    const control = page.locator('.host .slider-control')
+    await control.scrollIntoViewIfNeeded()
+    const box = (await control.boundingBox())!
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.52, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.8, y, { steps: 4 })
+    const dragged = Number(
+      await page.locator('.host input[type=range]').nth(1).getAttribute('aria-valuenow'),
+    )
+    if (Math.abs(dragged - 400) > 2) throw new Error(`the drag to 400 gave ${dragged}`)
+    await textIs(summary, `209 stays from $80 to $${dragged}`, 'the summary while dragging')
+    if ((await said()) !== '') throw new Error(`the status says "${await said()}" while dragging`)
+    await page.mouse.up()
+    await textIs(status, `209 stays from $80 to $${dragged}`, 'the status after the release')
+    await page.locator('.host input[type=range]').nth(1).focus()
+    await page.keyboard.press('End')
+    await rangeValue(page, 1, '500')
+    await textIs(status, '221 stays from $80 to $500 or more', 'the status at the open top')
+    // Any amount a field takes is one the thumb holds and steps from.
+    const lowest = page.getByRole('textbox', { name: 'Minimum price' })
+    await lowest.fill('83.4')
+    await lowest.press('Tab')
+    const thumb = page.locator('.host input[type=range]').first()
+    await rangeValue(page, 0, '83')
+    if ((await thumb.inputValue()) !== '83' || (await lowest.inputValue()) !== '$83')
+      throw new Error(
+        `83 in the field is ${await thumb.inputValue()} on the thumb and ${await lowest.inputValue()} in the field`,
+      )
+    await thumb.focus()
+    await page.keyboard.press('ArrowRight')
+    await rangeValue(page, 0, '84')
+    await lowest.fill('80')
+    await lowest.press('Tab')
+    const highest = page.getByRole('textbox', { name: 'Maximum price' })
+    await highest.fill('200')
+    await highest.press('Tab')
+    await rangeValue(page, 1, '200')
+    await textIs(status, '129 stays from $80 to $200', 'the status after the field')
+    // A part of a bar counts the stays in that part.
+    await highest.fill('85')
+    await highest.press('Tab')
+    await textIs(status, '5 stays from $80 to $85', 'the status of a part of a bar')
+    return 'the bars are hidden and colored between the thumb centres; the summary follows a drag and the status says the count of the prices once on release; the fields and the thumbs hold the same amounts'
   },
   async SliderSteps(page) {
     const thumb = page.locator('.host input[type=range]')
@@ -11711,6 +11852,72 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('PageUp')
     await readoutShows(page, 'Value: 14:30:30', 'PageUp on the second')
     return 'hour, minute and second in 24 hours, 14:30:15 commits, PageUp adds 15 seconds'
+  },
+  async DurationField(page) {
+    const root = page.locator('.host .duration-box')
+    const segment = (type: string) => root.locator(`input[data-type="${type}"]`)
+    const shows = (want: string, step: string) =>
+      until(
+        page,
+        async () =>
+          `${await segment('hour').inputValue()}:${await segment('minute').inputValue()}`,
+        want,
+        (got) => `${step}: the segments read "${got}", expected "${want}"`,
+      )
+    await shows('1:30', 'on mount')
+    await segment('hour').click()
+    await page.keyboard.type('2:45')
+    await shows('2:45', 'typing 2:45')
+    await page.keyboard.press('ArrowUp')
+    await shows('2:46', 'ArrowUp on the minute')
+    await root.locator('.duration-box-clear').click()
+    await shows(':', 'Clear')
+    return 'hour and minute, 2:45 is typed, ArrowUp adds a minute, Clear empties'
+  },
+  async DurationFieldUnits(page) {
+    const roots = page.locator('.host .duration-box')
+    const want = ['day,hour,minute', 'minute,second,millisecond', 'hour,minute,second']
+    const values = ['2 03 00', '1 42 500', '1 04 30']
+    for (const [index, types] of want.entries()) {
+      const got = await roots
+        .nth(index)
+        .locator('input[data-type]')
+        .evaluateAll((els) =>
+          (els as unknown as SegmentNode[]).map((el) => el.getAttribute('data-type')).join(),
+        )
+      if (got !== types) throw new Error(`field ${index + 1} has ${got}, expected ${types}`)
+      await until(
+        page,
+        () =>
+          roots
+            .nth(index)
+            .locator('input[data-type]')
+            .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value).join(' ')),
+        values[index],
+        (shown) => `field ${index + 1} shows "${shown}", expected "${values[index]}"`,
+      )
+    }
+    const separators = await roots.nth(2).locator('[data-type="literal"]').allTextContents()
+    if (separators.join('') !== '::') throw new Error(`the separators are "${separators.join('')}"`)
+    return 'days, minutes down to milliseconds, and hours to seconds with colons'
+  },
+  async DurationFieldForm(page) {
+    const submit = page.locator('.host button[type=submit]')
+    const result = page.locator('.host .duration-result')
+    await submit.click()
+    await page.locator('.host .duration-error').filter({ hasText: /\S/ }).waitFor({ timeout: 3000 })
+    if (await result.count()) throw new Error('submitted without a duration')
+    await page.locator('.host input[data-type="hour"]').click()
+    await page.keyboard.type('13')
+    await submit.click()
+    if (await result.count()) throw new Error('submitted 13 hours with max PT12H')
+    await page.locator('.host input[data-type="hour"]').click()
+    await page.keyboard.type('8:30')
+    await submit.click()
+    await result.waitFor({ timeout: 3000 })
+    const text = await result.textContent()
+    if (text !== 'shift=PT8H30M') throw new Error(`submitted "${text}"`)
+    return 'empty and 13 hours are refused, 8:30 submits shift=PT8H30M'
   },
   async TimePicker(page) {
     await fieldNamedBy(page, 'Start time')
@@ -17052,6 +17259,55 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(list, 'data-overflow-x-end', '', 'at the start')
     return 'Security current and in view on mount with links out of view before it; Home then Enter scrolls to Code and only the end side overflows'
   },
+  async TruncatedText(page) {
+    const texts = page.locator('.host .truncated-text-line')
+    const popup = page.locator('.truncated-text-popup')
+    await countIs(texts, 4, 'the texts')
+    for (let index = 0; index < 3; index++) {
+      await attributeIs(texts.nth(index), 'data-truncated', '', `text ${index} on mount`)
+      await attributeIs(texts.nth(index), 'tabindex', '0', `text ${index} on mount`)
+    }
+    await attributeIs(texts.nth(3), 'data-truncated', null, 'a text that fits')
+    await attributeIs(texts.nth(3), 'tabindex', null, 'a text that fits')
+    const wide = page.locator('.host .truncated-text-toggle')
+    await wide.selectOption('box-wide')
+    await attributeIs(texts.nth(0), 'data-truncated', null, 'a box wide enough')
+    await wide.selectOption('box-narrow')
+    await attributeIs(texts.nth(0), 'data-truncated', '', 'a narrow box again')
+    await texts.nth(0).focus()
+    await page.keyboard.press('Tab')
+    await popup.filter({ hasText: 'keeps the basket' }).waitFor({ timeout: 3000 })
+    await popup.filter({ hasText: 'Quarterly revenue report' }).waitFor({ state: 'detached', timeout: 3000 })
+    await attributeIs(popup, 'aria-hidden', 'true', 'the open popup')
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'detached', timeout: 3000 })
+    return 'three texts are cut and are tab stops, the one that fits is neither; Tab to the second shows its whole string and Escape hides it'
+  },
+  async TruncatedTextTable(page) {
+    const links = page.locator('.host .truncated-text-link')
+    const keys = page.locator('.host .truncated-text-line')
+    const popup = page.locator('.truncated-text-popup')
+    await countIs(links, 3, 'the links')
+    await attributeIs(keys.nth(0), 'data-truncated', '', 'a long key')
+    if ((await links.locator('[tabindex="0"]').count()) !== 0)
+      throw new Error('a text inside a link took a tab stop')
+    await links.nth(0).focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await popup.filter({ hasText: 'Quarterly revenue report' }).waitFor({ timeout: 3000 })
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'detached', timeout: 3000 })
+    return 'the long key is cut, no text inside a link is a tab stop, and focus on the first link shows the whole file name'
+  },
+  async TruncatedTextPopover(page) {
+    const details = page.locator('.host button').first()
+    await details.click()
+    const card = page.locator('.truncated-text-record-popup')
+    await card.filter({ hasText: 'Annual report of the cooperative' }).waitFor({ timeout: 3000 })
+    await page.keyboard.press('Escape')
+    await card.waitFor({ state: 'detached', timeout: 3000 })
+    return 'Details opens a popover with the whole name and Escape closes it'
+  },
   async BottomNavigation(page) {
     const nav = page.locator('.host .bottom-navigation')
     const links = page.locator('.host .bottom-navigation-link')
@@ -17401,6 +17657,79 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(rows.nth(0), 'data-compact', null, 'back at the top')
     return 'the row gets smaller once scrolled past and the scroll height does not change'
   },
+  async DrillDownMenu(page) {
+    const host = page.locator('.host')
+    const levels = host.locator('.drill-down-level')
+    const men = host.getByRole('button', { name: 'Men', exact: true })
+    await attributeIs(levels.nth(0), 'data-active', '', 'on mount')
+    await attributeIs(levels.nth(1), 'data-ahead', '', 'on mount')
+    await attributeIs(levels.nth(1), 'inert', '', 'on mount')
+    await men.click()
+    await attributeIs(levels.nth(0), 'data-behind', '', 'a press on Men')
+    await focusedReads(page, 'Men', 'a press on Men')
+    await page.keyboard.press('ArrowDown')
+    await focusedReads(page, 'All Men', 'ArrowDown from the Title')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowRight')
+    await focusedReads(page, 'Shoes', 'ArrowRight on Shoes')
+    await attributeIs(levels.nth(2), 'data-active', '', 'ArrowRight on Shoes')
+    await page.keyboard.press('Escape')
+    await attributeIs(levels.nth(1), 'data-active', '', 'Escape')
+    await focusedReads(page, 'Shoes', 'Escape')
+    await page.keyboard.press('ArrowLeft')
+    await focusedReads(page, 'Men', 'ArrowLeft')
+    await attributeIs(levels.nth(0), 'data-active', '', 'ArrowLeft')
+    await page.keyboard.press('Enter')
+    await attributeIs(levels.nth(1), 'data-active', '', 'Enter on Men')
+    await host.getByRole('button', { name: 'All departments', exact: true }).click()
+    await focusedReads(page, 'Men', 'Back')
+    const sideways = await host.locator('.drill-down-viewport').evaluate((el) => el.scrollLeft)
+    if (sideways !== 0) throw new Error(`the Viewport scrolled sideways by ${sideways}px`)
+    return 'a Trigger, ArrowRight and Enter focus the Title; Escape, ArrowLeft and Back focus the opening Trigger; the other Levels are inert'
+  },
+  async DrillDownMenuDrawer(page) {
+    const host = page.locator('.host')
+    const open = () => host.getByRole('button', { name: 'Menu', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Shop' })
+    await open()
+    await dialog.waitFor()
+    await attributeIs(dialog.getByRole('link', { name: 'Boots' }), 'aria-current', 'page', 'open')
+    await dialog.getByRole('link', { name: 'Boots' }).focus()
+    await page.keyboard.press('Escape')
+    await focusedReads(page, 'Shoes', 'Escape at depth two')
+    await page.keyboard.press('Escape')
+    await focusedReads(page, 'Men', 'Escape at depth one')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await open()
+    await dialog.getByRole('link', { name: 'Sneakers' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    await textIncludes(host.locator('.drill-down-current'), 'Sneakers', 'a followed link')
+    return 'the panel opens at the current page; Escape goes back twice before it closes; a followed link changes the page and closes it'
+  },
+  async DrillDownMenuResponsive(page) {
+    const host = page.locator('.host')
+    const section = host.getByRole('button', { name: 'Men', exact: true })
+    const menu = host.getByRole('button', { name: 'Menu', exact: true })
+    const wide = await section.isVisible()
+    if (wide !== page.viewportSize()!.width > 520) {
+      const width = await host.locator('.drill-down-page').evaluate((el) => el.clientWidth)
+      throw new Error(`the wrong navigation is displayed: the header is ${width}px wide`)
+    }
+    if (wide) {
+      if (await menu.isVisible()) throw new Error('both navigations are displayed')
+      await section.click()
+      await page.getByRole('link', { name: 'Shirts' }).click()
+      await textIncludes(host.locator('.drill-down-current'), 'Shirts', 'a NavigationMenu link')
+      return 'the wide header shows the NavigationMenu alone, and its link changes the page'
+    }
+    await menu.click()
+    const dialog = page.getByRole('dialog', { name: 'Shop' })
+    await dialog.getByRole('link', { name: 'Sneakers' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    await textIncludes(host.locator('.drill-down-current'), 'Sneakers', 'a followed link')
+    return 'the narrow header shows the menu button alone, and a link in its panel changes the page'
+  },
   async HeaderPhone(page) {
     const host = page.locator('.host')
     await host.getByRole('button', { name: 'Menu' }).click()
@@ -17556,6 +17885,53 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   },
   async StickyBackToTopButton(page) {
     return stickyBackToTop(page, 'button')
+  },
+  async TableOfContents(page) {
+    const links = page.locator('.host .toc-link')
+    await attributeIs(page.locator('.host .toc'), 'aria-label', 'On this page', 'on mount')
+    await attributeIs(links.nth(0), 'aria-current', 'location', 'on mount')
+    await scrollFrame(page.locator('.host .toc-frame'), 10000)
+    await attributeIs(links.last(), 'aria-current', 'location', 'at the end')
+    await attributeIs(links.nth(0), 'aria-current', null, 'at the end')
+    await links.filter({ hasText: 'Water' }).click()
+    await attributeIs(links.filter({ hasText: 'Water' }), 'aria-current', 'location', 'a press')
+    await countIs(page.locator('.host .toc-link[aria-current]'), 1, 'the current links')
+    return 'the first section is current, the short last one at the end, and a pressed one after its press'
+  },
+  async TableOfContentsScroller(page) {
+    const links = page.locator('.host .toc-link')
+    const list = page.locator('.host .toc-scrolling')
+    await attributeIs(links.nth(0), 'aria-current', 'location', 'on mount')
+    await scrollFrame(page.locator('.host .toc-box'), 10000)
+    await attributeIs(links.last(), 'aria-current', 'location', 'at the end')
+    await until(
+      page,
+      () => list.evaluate((el) => el.scrollTop > 0),
+      true,
+      () => 'the list did not scroll to the current link',
+    )
+    return 'the box scrolls, the last section becomes current and the list scrolls to its link'
+  },
+  async TableOfContentsCompact(page) {
+    const trigger = page.locator('.host .toc-trigger')
+    const link = page.locator('.host .toc-link').filter({ hasText: 'Loaf' })
+    await textIs(trigger, 'On this page: Starter', 'on mount')
+    await trigger.click()
+    await link.click()
+    await textIs(trigger, 'On this page: Loaf', 'a press')
+    await attributeIs(trigger, 'aria-expanded', 'false', 'a press')
+    return 'the trigger names the current section and a press on a link closes the list'
+  },
+  async TableOfContentsHash(page) {
+    await attributeIs(page.locator('.host .toc-link').nth(0), 'aria-current', 'location', 'on mount')
+    await scrollFrame(page.locator('.host .toc-box'), 10000)
+    await until(
+      page,
+      () => page.evaluate('location.hash') as Promise<string>,
+      '#toc-hash-keeping',
+      (got) => `the fragment is "${got}"`,
+    )
+    return 'the fragment follows the section once the scroll pauses'
   },
   async ImageCropper(page) {
     const host = page.locator('.host')
@@ -19356,9 +19732,14 @@ const INTERACTIVE = 'button, input, select, textarea, a[href], [role=button], [t
 /**
  * Web examples whose only controls are the cells their Grid renders in the browser: the HTML parser
  * moves custom elements out of a `<table>`, so no server HTML can hold the rows (as with the
- * calendars' grids), and the first control appears when the Grid upgrades.
+ * calendars' grids), and the first control appears when the Grid upgrades. A segment field with no
+ * Clear is the same: its Input renders the segments in the browser.
  */
-const CLIENT_ROWS = new Set(['html/CalendarHeatmap', 'html/CalendarHeatmapRange'])
+const CLIENT_ROWS = new Set([
+  'html/CalendarHeatmap',
+  'html/CalendarHeatmapRange',
+  'html/DurationFieldUnits',
+])
 
 /**
  * Marks the page's island `.host`, which the interactions find the example in, and, before any

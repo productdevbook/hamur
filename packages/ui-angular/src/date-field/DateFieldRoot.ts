@@ -123,7 +123,7 @@ export abstract class DateFieldRootBase<
   protected readonly opts: DateFieldRootSource<Value> = this.createSource()
 
   /** The Root the parts inside read: an instance of the kind's primitive. */
-  readonly fieldRoot = createRoot(PRIMITIVES[this.readKind()])
+  readonly fieldRoot = createRoot(PRIMITIVES[this.readKind() as Exclude<DateFieldKind, 'duration'>])
 
   // The template's, not the DOM's: a hydrated host carries the server's computed names.
   private readonly label =

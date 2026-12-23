@@ -199,7 +199,7 @@ describe("errors", () => {
   })
 
   test("router syntax in a file name is a build error, not a param, read from the name with no file on disk", () => {
-    const page = (rel: string) => () => buildPage(rel, ".tsx", join(tmpdir(), "app", "pages"), undefined)
+    const page = (rel: string) => () => buildPage(rel, ".tsx", join(tmpdir(), "app", "pages"))
     expect(page("a:b.tsx")).toThrow('Reserved character ":"')
     expect(page("**:x.tsx")).toThrow("Reserved character")
     expect(page("x/[id]:y.tsx")).toThrow("Reserved character")
@@ -325,18 +325,6 @@ describe("slots", () => {
     expect(shape(routes[0]!.slots!.team!.routes)).toEqual([{ name: "dash@team", path: "/dash", children: [] }])
   })
 
-  test("a slot page takes its load file", async () => {
-    const { dir, routes } = await scan({
-      "app/pages/dash.tsx": "",
-      "app/pages/dash/[id].tsx": "",
-      "app/pages/dash/@team/[id].tsx": "",
-      "app/pages/dash/@team/[id].load.ts": "export const load = () => 1;",
-    })
-    const [page] = routes[0]!.slots!.team!.routes
-    expect(page!.loader).toBe(join(dir, "app/pages/dash/@team/[id].load.ts"))
-    expect(page!.hasLoader).toBe(true)
-  })
-
   test("a slot page nests and is covered by its slot's boundary, then its owner's", async () => {
     const { dir, routes } = await scan({
       "app/pages/dash.tsx": "",
@@ -454,18 +442,6 @@ describe("intercepting routes", () => {
         .map((route) => route.name)
         .sort(),
     ).toEqual(["feed", "photo-id"])
-  })
-
-  test("an intercepting page takes its load file", async () => {
-    const { dir, routes } = await scan({
-      "app/pages/feed.tsx": "",
-      "app/pages/photo/[id].tsx": "",
-      "app/pages/feed/@modal/(..)photo/[id].tsx": "",
-      "app/pages/feed/@modal/(..)photo/[id].load.ts": "export const load = () => 1;",
-    })
-    const [record] = routes.find((route) => route.name === "feed")!.slots!.modal!.intercepts
-    expect(record!.loader).toBe(join(dir, "app/pages/feed/@modal/(..)photo/[id].load.ts"))
-    expect(record!.hasLoader).toBe(true)
   })
 
   test("(.) starts from the owner's path and (...) from /, dropping the owner's params", async () => {
@@ -786,16 +762,6 @@ describe("pathless layouts", () => {
     ])
   })
 
-  test("(group).load.ts is the group's load", async () => {
-    const { dir, routes } = await scan({
-      "app/pages/(app).tsx": "",
-      "app/pages/(app).load.ts": "export const load = () => 1;",
-      "app/pages/(app)/settings.tsx": "",
-    })
-    expect(routes[0]!.loader).toBe(join(dir, "app/pages/(app).load.ts"))
-    expect(routes[0]!.hasLoader).toBe(true)
-  })
-
   test("(group).error.tsx is the group's boundary", async () => {
     const { dir, routes } = await scan({
       "app/pages/(app).tsx": "",
@@ -1037,10 +1003,11 @@ describe("server code in the wrong page file", () => {
 
   test("x.server.ts, x.client.ts and x.shared.ts fail with what replaces each, on react and on html, with or without a page", async () => {
     const server =
-      "app/pages/x.server.ts: HAMUR_E1067 app/ holds no server code; put it in a handler and call it from app/pages/x.load.ts"
+      "app/pages/x.server.ts: HAMUR_E1067 app/ holds no server code; put it in a handler in server/ and name it in the page's reads"
     const client =
       "app/pages/x.client.ts: HAMUR_E1068 a page has no client file; read browser-only data with useAsyncData(key, handler, { server: false })"
-    const shared = "app/pages/x.shared.ts: HAMUR_E1069 rename it app/pages/x.load.ts"
+    const shared =
+      "app/pages/x.shared.ts: HAMUR_E1069 a page has no .shared file; put the code in a file of app/lib/ and import it"
     for (const [extensions, page] of [
       [react, { "app/pages/x.tsx": "" }],
       [html, { "app/pages/x.ts": "export default {};" }],
@@ -1057,17 +1024,46 @@ describe("server code in the wrong page file", () => {
       ).rejects.toThrow(shared)
     }
     await expect(scan({ "app/pages/x.tsx": "", "app/pages/x.shared.mjs": "" }, react)).rejects.toThrow(
-      "app/pages/x.shared.mjs: HAMUR_E1069 rename it app/pages/x.load.mjs",
+      "app/pages/x.shared.mjs: HAMUR_E1069 a page has no .shared file",
     )
     await expect(scan({ "app/pages/x.tsx": "", "app/pages/x.server.tsx": "" }, react)).rejects.toThrow(
-      "app/pages/x.server.tsx: HAMUR_E1067 app/ holds no server code; put it in a handler and call it from app/pages/x.load.ts",
+      "app/pages/x.server.tsx: HAMUR_E1067 app/ holds no server code",
     )
   })
 
-  test("a page exporting load, head, action or actions fails, on react and on html", async () => {
+  test("a load file fails with the command that writes the reads, or by hand where that reads none, for each extension, beside a page, a slot page or a group layout, or alone", async () => {
+    const gone = "HAMUR_E1507 load files are gone; the page names its data in export const reads."
+    const message = `${gone} Run: hamur upgrade --fix`
+    for (const [extensions, page] of [
+      [react, { "app/pages/x.tsx": "" }],
+      [html, { "app/pages/x.ts": "export default {};" }],
+      [react, {}],
+    ] as const)
+      for (const suffix of ["ts", "mts", "js", "mjs", "tsx", "jsx"]) {
+        const file = `app/pages/x.load.${suffix}`
+        await expect(scan({ ...page, [file]: "export const load = () => 1;" }, [...extensions])).rejects.toThrow(
+          `${file}: ${suffix.endsWith("x") ? `${gone} Write them by hand and delete the file` : message}`,
+        )
+      }
+    for (const page of ["(app)", "dash/@team/[id]", "feed/@modal/(..)photo/[id]"]) {
+      const file = `app/pages/${page}.load.ts`
+      await expect(scan({ [`app/pages/${page}.tsx`]: "", [file]: "" }, react)).rejects.toThrow(`${file}: ${message}`)
+    }
+  })
+
+  test("a file named load.ts in a page's folder is a plain file", async () => {
+    const routes = await scan(
+      { "app/pages/secret.jsx": "", "app/pages/secret/load.ts": "export const load = 1;" },
+      react,
+    )
+    expect(routes.map((route) => route.path)).toEqual(["/secret"])
+  })
+
+  test("a page exporting load, head, headers, action or actions fails, on react and on html", async () => {
     const tails = {
-      load: "load goes in app/pages/secret.load.ts",
-      head: "head goes in app/pages/secret.load.ts",
+      load: "name what it calls in export const reads = { … }",
+      head: "call useHead in the component",
+      headers: "call useResponseHeader in the component",
       action: "a form calls a handler: Form action={fn}",
       actions: "a form calls a handler: Form action={fn}",
     }
@@ -1114,90 +1110,17 @@ describe("server code in the wrong page file", () => {
     expect(await scan({ "app/pages/ok.tsx": page }, react)).toHaveLength(1)
   })
 
-  test("a load file beside a page is the way to export load", async () => {
-    const routes = await scan(
-      {
-        "app/pages/ok.tsx": "export const meta = {};\nexport default () => <div />;",
-        "app/pages/ok.load.ts": "export const load = () => 1;",
-      },
-      react,
-    )
-    expect(routes.map((route) => route.hasLoader)).toEqual([true])
-  })
-
-  test("a misspelled load suffix beside a page fails, with any case, on react and on html, and the html file is no route", async () => {
-    await expect(
-      scan({ "app/pages/secret.jsx": "", "app/pages/secret.laod.ts": "export const load = () => 1;" }, react),
-    ).rejects.toThrow("Page file app/pages/secret.laod.ts looks like a misspelled app/pages/secret.load.ts: rename it")
-    await expect(
-      scan({ "app/pages/secret.jsx": "", "app/pages/secret.Load.ts": "export const load = () => 1;" }, react),
-    ).rejects.toThrow("Page file app/pages/secret.Load.ts looks like a misspelled app/pages/secret.load.ts: rename it")
-    await expect(
-      scan(
-        { "app/pages/secret.ts": "export default {};", "app/pages/secret.laod.mts": "export const load = () => 1;" },
-        html,
-      ),
-    ).rejects.toThrow(
-      "Page file app/pages/secret.laod.mts looks like a misspelled app/pages/secret.load.mts: rename it",
-    )
-  })
-
-  test("the exact suffix, a far suffix and a suffix without a sibling page are not near misses", async () => {
+  test("the exact pending suffix, a far suffix and a suffix without a sibling page are not near misses", async () => {
     const routes = await scan(
       {
         "app/pages/a.jsx": "",
-        "app/pages/a.load.ts": "export const load = () => 1;",
+        "app/pages/a.pending.tsx": "",
         "app/pages/a.preview.tsx": "",
-        "app/pages/b.laod.tsx": "",
+        "app/pages/b.pednign.tsx": "",
       },
       react,
     )
-    expect(routes.map((route) => route.path).sort()).toEqual(["/a", "/a.preview", "/b.laod"])
-  })
-
-  test("<page>/load.ts and <page>.loader.ts exporting load fail, on react and on html", async () => {
-    const message = (file: string) =>
-      `${file} exports load, which nothing reads: load goes in a <page>.load.ts file beside its page`
-    await expect(
-      scan({ "app/pages/secret.jsx": "", "app/pages/secret/load.ts": "export const load = () => 1;" }, react),
-    ).rejects.toThrow(message("app/pages/secret/load.ts"))
-    await expect(
-      scan({ "app/pages/secret.jsx": "", "app/pages/secret.loader.ts": "export const load = () => 1;" }, react),
-    ).rejects.toThrow(message("app/pages/secret.loader.ts"))
-    await expect(
-      scan(
-        { "app/pages/secret.ts": "export default {};", "app/pages/secret/load.ts": "export const load = () => 1;" },
-        html,
-      ),
-    ).rejects.toThrow(message("app/pages/secret/load.ts"))
-    await expect(
-      scan(
-        { "app/pages/secret.ts": "export default {};", "app/pages/secret.loader.mts": "export const load = () => 1;" },
-        html,
-      ),
-    ).rejects.toThrow(message("app/pages/secret.loader.mts"))
-  })
-
-  test("a helper in app/pages that exports no load stays a plain file", async () => {
-    const routes = await scan(
-      {
-        "app/pages/secret.jsx": "",
-        "app/pages/secret.loader.ts": "export const helper = 1;",
-        "app/pages/secret/load.ts": "export const x = 1;",
-      },
-      react,
-    )
-    expect(routes.map((route) => route.path)).toEqual(["/secret"])
-  })
-
-  test(".load.tsx and .load.jsx fail with the load extensions, on react and on html", async () => {
-    const message = "a load file ends in .ts, .mts, .js or .mjs"
-    await expect(
-      scan({ "app/pages/x.tsx": "", "app/pages/x.load.tsx": "export const load = () => 1;" }, react),
-    ).rejects.toThrow(`app/pages/x.load.tsx: HAMUR_E1029 ${message}`)
-    await expect(scan({ "app/pages/x.ts": "", "app/pages/x.load.jsx": "" }, html)).rejects.toThrow(
-      `app/pages/x.load.jsx: HAMUR_E1029 ${message}`,
-    )
+    expect(routes.map((route) => route.path).sort()).toEqual(["/a", "/a.preview", "/b.pednign"])
   })
 
   test("a vue file's script block is read", async () => {
@@ -1214,112 +1137,6 @@ describe("server code in the wrong page file", () => {
       [".vue"],
     )
     expect(routes).toHaveLength(1)
-  })
-})
-
-describe("x.load.ts", () => {
-  async function scan(files: Record<string, string>, extensions: string[]): Promise<RouteRecord[]> {
-    const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
-    dirs.push(dir)
-    for (const [file, text] of Object.entries(files)) {
-      await mkdir(join(dir, file, ".."), { recursive: true })
-      await writeFile(join(dir, file), text)
-    }
-    return scanPages({ pagesDir: join(dir, "app/pages"), extensions, rootDir: dir })
-  }
-
-  const react = [".tsx", ".jsx"]
-  const html = [".ts", ".js"]
-
-  test("is the page's load, for each extension, on react and on html", async () => {
-    for (const extensions of [react, html]) {
-      for (const suffix of ["ts", "mts", "js", "mjs"]) {
-        const page = extensions === react ? "x.tsx" : "x.ts"
-        const records = await scan(
-          {
-            [`app/pages/${page}`]: "export default {};",
-            [`app/pages/x.load.${suffix}`]: 'export const load = () => 1;\nexport const searchKeys = ["q"];',
-          },
-          extensions,
-        )
-        expect(records).toHaveLength(1)
-        expect(records[0]).toEqual(
-          expect.objectContaining({
-            path: "/x",
-            hasLoader: true,
-            sharedLoader: true,
-            searchKeys: ["q"],
-            loader: expect.stringMatching(new RegExp(`x\\.load\\.${suffix}$`)),
-          }),
-        )
-      }
-    }
-  })
-
-  test("a load file may export head without load", async () => {
-    const routes = await scan(
-      { "app/pages/x.tsx": "export default {};", "app/pages/x.load.ts": "export const head = () => ({ title: 'X' });" },
-      react,
-    )
-    expect(routes[0]).toEqual(expect.objectContaining({ path: "/x", hasLoader: true, sharedLoader: true }))
-  })
-
-  test("its build errors", async () => {
-    const page = { "app/pages/x.tsx": "export default {};" }
-    await expect(scan({ "app/pages/x.load.ts": "export const load = () => 1;" }, react)).rejects.toThrow(
-      "Load file app/pages/x.load.ts has no page with the same base name",
-    )
-    await expect(scan({ ...page, "app/pages/x.load.ts": "export const other = 1;" }, react)).rejects.toThrow(
-      "app/pages/x.load.ts exports no load",
-    )
-    await expect(
-      scan({ ...page, "app/pages/x.load.ts": "export const load = () => 1;\nexport const action = () => 1;" }, react),
-    ).rejects.toThrow("app/pages/x.load.ts exports action; a form calls a handler: Form action={fn}")
-    await expect(
-      scan(
-        {
-          ...page,
-          "app/pages/x.load.mts": "export const load = () => 1;",
-          "app/pages/x.load.ts": "export const load = () => 1;",
-        },
-        react,
-      ),
-    ).rejects.toThrow("Two load files for page x: x.load.ts and x.load.mts")
-  })
-
-  test("blocking is read from the source and must be the literal false", async () => {
-    const page = { "app/pages/dash.tsx": "export default {};" }
-    const load = "export async function load() { return { stats: 1 }; }"
-    for (const text of [
-      "export const blocking = false;",
-      "export const blocking = false as const",
-      "// export const blocking = true;\nexport const blocking: boolean = false;",
-    ]) {
-      const [record] = await scan({ ...page, "app/pages/dash.load.ts": `${load}\n${text}` }, react)
-      expect(record!.blocking).toBe(false)
-    }
-    expect((await scan({ ...page, "app/pages/dash.load.ts": load }, react))[0]!.blocking).toBeUndefined()
-    for (const text of [
-      "export const blocking = true;",
-      "export const blocking = !1;",
-      "export let blocking = false;",
-      "export const blocking = process.env.X === '1';",
-    ]) {
-      await expect(scan({ ...page, "app/pages/dash.load.ts": `${load}\n${text}` }, react)).rejects.toThrow(
-        "blocking in app/pages/dash.load.ts must be the literal false",
-      )
-    }
-    await expect(
-      scan(
-        {
-          ...page,
-          "app/pages/dash.load.ts": `${load}\nexport const blocking = false;\nexport const headers = () => ({});`,
-        },
-        react,
-      ),
-    ).rejects.toThrow(
-      "app/pages/dash.load.ts exports headers and blocking = false; the answer's headers are sent before such a load's data exists",
-    )
   })
 })
 
@@ -2112,7 +1929,7 @@ describe("what a dynamicParams = false page adds to the 404 of an unlisted param
     dirs.push(dir)
     const file = join(dir, `[id]${ext}`)
     await writeFile(file, page)
-    return refusalNeedsOf(file, undefined)
+    return refusalNeedsOf(file)
   }
   const component = "export default function Item() { return <p>item</p> }\n"
 
@@ -2137,35 +1954,6 @@ describe("what a dynamicParams = false page adds to the 404 of an unlisted param
     expect(await needsOf(`${component}export * from "./shared.ts";\n`)).toEqual([
       "its page file re-exports everything of another module",
     ])
-  })
-
-  test("what the load file of the page adds", async () => {
-    const FIXED = `export const entries = () => [{ id: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`
-    const needsWith = async (load: string, page = component) => {
-      const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
-      dirs.push(dir)
-      await mkdir(join(dir, "app/pages/item"), { recursive: true })
-      await writeFile(join(dir, "app/pages/item/[id].tsx"), page)
-      await writeFile(join(dir, "app/pages/item/[id].load.ts"), load)
-      const routes = await scanPages({ pagesDir: join(dir, "app/pages"), extensions: [".tsx"], rootDir: dir })
-      return routes[0]!.refusalNeeds
-    }
-    expect(await needsWith("export const load = () => ({});\n")).toBeUndefined()
-    expect(await needsWith(FIXED)).toEqual([])
-    expect(
-      await needsWith(
-        `${FIXED}export const head = () => ({});\nexport const blocking = false;\nexport const searchKeys = ["q"];\n`,
-      ),
-    ).toEqual([])
-    expect(await needsWith(`${FIXED}export const headers = () => ({ "x-item": "1" });\n`)).toEqual([
-      "its load file exports headers",
-    ])
-    expect(await needsWith(`${FIXED}export * from "./more.ts";\n`)).toEqual([
-      "its load file re-exports everything of another module",
-    ])
-    expect(
-      await needsWith(`${FIXED}export const headers = () => ({});\n`, `export const meta = {};\n${component}`),
-    ).toEqual(["its page file exports meta", "its load file exports headers"])
   })
 
   test("reads, entries and a meta that sets dynamicParams alone are none", async () => {

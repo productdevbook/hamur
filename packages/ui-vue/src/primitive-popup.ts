@@ -532,91 +532,93 @@ export function createPopupParts(
     }
     return instance
   }
-  const { partKey: _key, ...triggerProps } = base.Trigger.props
-  const Trigger = defineComponent({
-    name: `${component}Trigger`,
-    inheritAttrs: false,
-    props: { ...triggerProps, id: { type: String, default: undefined } },
-    setup(props: UsePartProps, { attrs, slots }) {
-      const root = injectInstance(primitive)
-      const handle = () => props.handle as Handle | undefined
-      if (!root && !handle()) {
-        throw new Error(
-          rootOwn?.triggerOutside ??
-            rootOwn?.outside ??
-            (capability?.nest != null
-              ? `Base UI: <${component}.Trigger> must be used within <${component}.Root> or provided with a handle.`
-              : `Base UI: <${component}.Trigger> must be either used within a <${component}.Root> ` +
-                'component or provided with a handle.'),
-        )
-      }
-      const instances = Object.entries(provided).map(([name, of]) => [name, injectInstance(of)])
-      // While hydrating it starts on the standby instance, as the server rendered it.
-      const attached = shallowRef<AnyInstance | null>(
-        isHydrating() ? null : (handle()?.instance ?? null),
-      )
-      let standby: AnyInstance | undefined
-      const instance = () => attached.value ?? root ?? (standby ??= detachedInstance(primitive))
-      let stop: (() => void) | undefined
-      const follow = () => {
-        stop?.()
-        const sync = () => {
-          attached.value = handle()?.instance ?? null
+  const { partKey: _key, ...triggerProps } = base.Trigger?.props ?? {}
+  const Trigger =
+    base.Trigger &&
+    defineComponent({
+      name: `${component}Trigger`,
+      inheritAttrs: false,
+      props: { ...triggerProps, id: { type: String, default: undefined } },
+      setup(props: UsePartProps, { attrs, slots }) {
+        const root = injectInstance(primitive)
+        const handle = () => props.handle as Handle | undefined
+        if (!root && !handle()) {
+          throw new Error(
+            rootOwn?.triggerOutside ??
+              rootOwn?.outside ??
+              (capability?.nest != null
+                ? `Base UI: <${component}.Trigger> must be used within <${component}.Root> or provided with a handle.`
+                : `Base UI: <${component}.Trigger> must be either used within a <${component}.Root> ` +
+                  'component or provided with a handle.'),
+          )
         }
-        sync()
-        stop = handle()?.subscribeStore(sync)
-      }
-      onMounted(follow)
-      watch(handle, follow, { flush: 'sync' })
-      onBeforeUnmount(() => stop?.())
-      const generated = `base-ui-${useId()}`
-      // A detached trigger's element under its id, for an open by id before it binds to the root.
-      let element: Element | undefined
-      let registered: { handle: Handle; key: string; element: Element } | undefined
-      let release: (() => void) | undefined
-      let key = generated
-      const register = () => {
-        const next = element && handle() ? { handle: handle()!, key, element } : undefined
-        if (
-          registered?.handle === next?.handle &&
-          registered?.key === next?.key &&
-          registered?.element === next?.element
-        ) {
-          return
-        }
-        release?.()
-        registered = next
-        release = next?.handle.registerTrigger(next.key, next.element)
-      }
-      const part = use(
-        instance,
-        'trigger',
-        tags.trigger,
-        (value) => {
-          element = value
-          register()
-          life?.ref?.(value)
-        },
-        !bindFirst,
-      )
-      onUpdated(register)
-      onBeforeUnmount(() => release?.())
-      const life: ReturnType<PartLife> = lives.trigger?.(instance(), props, attrs, () => element)
-      return () => {
-        const inner = (props.render as { props?: Props } | undefined)?.props
-        const given = life?.props
-        const partKey = (key =
-          given?.partKey ?? (props.id as string | undefined) ?? inner?.id ?? generated)
-        return part(
-          { ...(given ?? props), ...Object.fromEntries(instances), partKey },
-          isServerRendering()
-            ? (life?.attrs ?? attrs)
-            : before(life?.attrs ?? attrs, 'click', prime),
-          withSlotState(slots.default as Children),
+        const instances = Object.entries(provided).map(([name, of]) => [name, injectInstance(of)])
+        // While hydrating it starts on the standby instance, as the server rendered it.
+        const attached = shallowRef<AnyInstance | null>(
+          isHydrating() ? null : (handle()?.instance ?? null),
         )
-      }
-    },
-  })
+        let standby: AnyInstance | undefined
+        const instance = () => attached.value ?? root ?? (standby ??= detachedInstance(primitive))
+        let stop: (() => void) | undefined
+        const follow = () => {
+          stop?.()
+          const sync = () => {
+            attached.value = handle()?.instance ?? null
+          }
+          sync()
+          stop = handle()?.subscribeStore(sync)
+        }
+        onMounted(follow)
+        watch(handle, follow, { flush: 'sync' })
+        onBeforeUnmount(() => stop?.())
+        const generated = `base-ui-${useId()}`
+        // A detached trigger's element under its id, for an open by id before it binds to the root.
+        let element: Element | undefined
+        let registered: { handle: Handle; key: string; element: Element } | undefined
+        let release: (() => void) | undefined
+        let key = generated
+        const register = () => {
+          const next = element && handle() ? { handle: handle()!, key, element } : undefined
+          if (
+            registered?.handle === next?.handle &&
+            registered?.key === next?.key &&
+            registered?.element === next?.element
+          ) {
+            return
+          }
+          release?.()
+          registered = next
+          release = next?.handle.registerTrigger(next.key, next.element)
+        }
+        const part = use(
+          instance,
+          'trigger',
+          tags.trigger,
+          (value) => {
+            element = value
+            register()
+            life?.ref?.(value)
+          },
+          !bindFirst,
+        )
+        onUpdated(register)
+        onBeforeUnmount(() => release?.())
+        const life: ReturnType<PartLife> = lives.trigger?.(instance(), props, attrs, () => element)
+        return () => {
+          const inner = (props.render as { props?: Props } | undefined)?.props
+          const given = life?.props
+          const partKey = (key =
+            given?.partKey ?? (props.id as string | undefined) ?? inner?.id ?? generated)
+          return part(
+            { ...(given ?? props), ...Object.fromEntries(instances), partKey },
+            isServerRendering()
+              ? (life?.attrs ?? attrs)
+              : before(life?.attrs ?? attrs, 'click', prime),
+            withSlotState(slots.default as Children),
+          )
+        }
+      },
+    })
 
   const Portal = createPortalPart(
     tags,
@@ -743,7 +745,7 @@ export function createPopupParts(
     ...base,
     ...(Title && { Title }),
     ...(Description && { Description }),
-    Trigger,
+    ...(Trigger && { Trigger }),
     Portal,
     ...(Positioner && { Positioner }),
     Popup,

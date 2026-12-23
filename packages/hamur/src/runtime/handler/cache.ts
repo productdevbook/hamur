@@ -101,7 +101,7 @@ function seedOf(
 
 /**
  * The prerender of an `isr` seed, and an `isr` answer only Netlify's CDN keeps, render on a fill that only
- * gathers tags, so the seed and the answer's tag header carry the tags its loads and cached reads added; `implicit` gives the
+ * gathers tags, so the seed and the answer's tag header carry the tags its reads added; `implicit` gives the
  * answer's `path:`, `route:` and `layout:` tags.
  */
 export function withSeedTags(

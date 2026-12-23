@@ -247,6 +247,17 @@ closed popovers with no document listener) and `test/popups/popup.test.ts`. For 
 exports `popoverState`, `buttonProps`, `buttonAttrs` and `ButtonProps`, and `PopoverHandle`'s
 constructor takes an optional component name for its development messages (default `'Popover'`).
 
+With `announce` the popup is a note that is read out: the Popup's role is `note`, the Trigger has no
+`aria-haspopup`, an unset `initialFocus` is `false`, and `src/popups/triggerNote.ts` puts an empty
+`role="status"` span after each Trigger as it binds, so such a Popover is never asleep. A frame
+after a press opens the popup its text (`getSpokenText`) is written there, and again whenever it
+changes while open; a hover, `defaultOpen`, a controlled `open`, `setOpen` and a press that asks a
+controlled popup to close write nothing, and a close empties it. The span and the focus guards
+follow a Trigger that the renderer moves (`keepBeside`). Tab from the Trigger leaves the note
+instead of entering it, unless it holds a tabbable element, which warns in development, as `modal`
+does. Tests: `test/primitive/popover-announce.test.ts` and, in Chromium,
+`test/popover-announce-browser.test.ts`.
+
 A Positioner bound with no Portal of its instance bound by the end of that task (decision 91,
 BN-547) is in place. For every runtime on it (BN-549: Popover, Tooltip, PreviewCard, Menu with its
 submenus, ContextMenu and Menubar, NavigationMenu, Select, Combobox with Autocomplete and
@@ -399,7 +410,7 @@ Popover's default to the bound Cancel, else the Popup, and warns once per root (
 when it opens with no Cancel or no name. A pending confirm's `AbortController` is aborted when the
 store's `open` turns false and when the instance is destroyed; a settlement after that is ignored,
 and a rejection is passed on through the promise it chains. `PopconfirmHandle` is `PopoverHandle`
-named `'Popconfirm'`. No line of `src/popups/` changes. Tests: `test/popconfirm.test.ts` in Node;
+named `'Popconfirm'`. Its `announce` is `internal`, so no prop, and its runtime ignores it. No line of `src/popups/` changes. Tests: `test/popconfirm.test.ts` in Node;
 the behaviour is the neutral suite in `tests/ui/src/popconfirm/`. The index also
 exports `popoverPrimitive` and `popoverTags`, which that test compares against.
 
@@ -575,8 +586,11 @@ touched state through `api.fieldScope()`. Parts read the clamped, sorted values 
 `getSliderViewValues(state, options)`; `getSliderThumbIndex` and `getSliderValueText` serve a
 renderer's Thumb and Value. The Label's `id` and the input's `aria-labelledby` come from
 `src/own-label.ts`: an input rendered after its Label is named by it in the server HTML, while the
-root, which renders first, is named once the Label has mounted. Tests:
-`test/primitive/slider.test.ts`.
+root, which renders first, is named once the Label has mounted. The root's style is
+`--slider-range-start` and `--slider-range-end` (`getSliderRootStyle`): the first and the last value
+as percentages of `min` to `max`, both measured from `min`, so what is drawn over the same scale
+can show the range from CSS. They are places on the value scale, not of the thumbs, so they need no
+measurement with any `thumbAlignment`. Tests: `test/primitive/slider.test.ts`.
 
 ## Field primitive
 
@@ -931,6 +945,32 @@ Items' Links, or the first tabbable element of an Item without one, right to lef
 computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
 covers it.
 
+## Drill-down Menu
+
+`drill-down-menu` exports `drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (a
+Level's own instance: the Level, its Back, Title, List, Items, Links and Triggers), their tags,
+`drillDownMenuDocs`, `drillDownMenuSamples` and `drillDownMenuTree`. The renderer gives a Level its Root's
+instance as the `menu` option. The Levels are siblings; each reads its place from the Root's `path`, on
+the server too: `inert` unless it is the last, and `data-active`, `data-behind` or `data-ahead`. A Trigger
+names its Level's id (`aria-controls`), a List its Title and an empty Back the label once they bind.
+
+A change of path is followed once the renderer wrote it: the Level is there and no longer `inert`. Then
+a Level that was ahead starts at the top, focus goes to the first that takes it of the Trigger that opened
+the Level left (after a way back), its Titles, its Backs and its tabbable elements, and
+`onPathChangeComplete` runs when the animations of both Levels ended. What takes focus is scrolled into
+view at once and again after the slide, when the Viewport has its new height; nothing is scrolled
+sideways. A path the app changes moves focus only out of a Level that becomes `inert` or is removed.
+Focus owed to a Level that is empty or not rendered is held by the Root (`temporary-focus`), a
+`MutationObserver` tries again with each change in it, and it is dropped once the user moves focus
+elsewhere, counted from the press that asked for the change. The browser moves focus off an `inert` element only when it renders next, so the order in which a renderer
+writes the two Levels does not matter; the CSS must make the active Level `visible` with no delay, or it
+takes no focus. `--drill-down-menu-height` on the Viewport is the active Level's `offsetHeight`, through a
+`ResizeObserver`; a menu that is not displayed keeps the last one.
+
+The keys are handled on the Root and stopped there, so a popup around it dismisses on Escape only at the
+root level. Up, Down, Home and End move from a row, or from the Title, where focus lands.
+`test/primitive/drill-down-menu.test.ts` covers it.
+
 ## Scroll direction
 
 `scroll-direction` exports `watchScroll` (one passive listener per scroller, on the window for the
@@ -1130,6 +1170,73 @@ hydrating: the overlay is then rendered shown, with no enter and no minimum time
 `temporary-focus` exports `focusWithTabIndex`, which focuses an element that takes no focus through a
 `tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link and Loading Overlay use
 it. `test/temporary-focus.test.ts` covers it.
+
+## Active section
+
+`trackActiveSection(owner, { getTargets, onChange, onPinSettled })` from `active-section` tells which of
+the targets the reader is at, by core's rules, in the nearest scroll container of the first target in the
+page. It reads at each `scroll`, and in a frame after a resize of the container or its children, a
+change of the container's `style` or `class`, which is how Sticky's padding changes, an element or an
+`id` that comes or goes anywhere in the document, or `refreshSoon()`. Content that is not rendered is
+left out. A target its own mark pushed back, in a list above the sections in one flow, stays current until
+the reader scrolls the other way. `pin(id, change, held)` holds the target of a jump until the next scroll
+after it; without `held` only if the scroll ends where a jump to it does, since the back button and a reload
+restore a scroll position after the fragment changed. One that is not in the page yet is awaited. The wheel,
+a touch, a scrolling key or a press on the scrollbar releases it at once; a wheel or a touch over a nested
+scroll container takes `held` away, since it can end the jump. It never scrolls. A `scroll` with 300
+headings takes about half a millisecond, so nothing is cached. `test/active-section.test.ts` covers it.
+
+`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
+`scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles
+after the 100ms too. `test/scroll-settled.test.ts` covers it.
+
+`temporary-focus` lets an element that cannot take focus have it until it loses it: `focusWithTabIndex`,
+which Skip Nav Link calls, and `addTemporaryTabIndex` for a focus the browser moves.
+`test/temporary-focus.test.ts` covers it.
+
+## Table of Contents
+
+`table-of-contents` exports `tableOfContentsPrimitive` (Root, List) and `tableOfContentsItemPrimitive` (an
+Item's own instance, given its Root's as `root`: the Item and its Link), their tags,
+`tableOfContentsDocs`, `tableOfContentsSamples` and `tableOfContentsTree`. The Link is
+`aria-current="location"` and `data-active` while the Root's `value` is the `id` it points to, on the
+server too; the Item has `data-active` once its Link is bound. The Root tracks the sections of the Links
+bound in it, looked up by `id` in their shadow root and then the document; a URL counts while it is the
+current page's. A press pins its section and, with `focusTarget`, gives a section that cannot take focus a
+temporary `tabindex`, with which the browser's own jump moves focus there; it never prevents the click.
+`hashchange`, `popstate` and the fragment the page opens with pin theirs. The Root keeps the current Link in
+view in its own scroll box by its `scrollTop`, within its `scroll-padding`, and not while a mouse or
+the focus is inside. The warnings wait a second for headings that mount late.
+`test/primitive/table-of-contents.test.ts` covers it.
+
+## Overflow measurer
+
+`overflow-measurer` exports `observeOverflow(element, read)`, one measurer per document for every
+element whose content may be cut: one `ResizeObserver`, one `MutationObserver` for the text inside
+and the fonts' `loadingdone`. `read(reason)` reads the layout and returns what to write; all the
+reads of a report run before the first write, and the writes of a resize wait for the next frame,
+outside the observer's loop. `measure()` runs at once, `schedule()` in the next frame, `stop()`
+leaves, and the last one to leave disconnects the observers.
+
+## Truncated Text
+
+`truncated-text` exports `truncatedTextPrimitive` (Text, and Tooltip's Portal, Positioner, Popup and
+Arrow), `truncatedTextTags`, `truncatedTextDocs` and `truncatedTextTree`, and what a renderer needs
+beside the slots: `getTruncatedTextRuns` (the spans a Text renders with `truncate="middle"`, from its
+`text` prop: the whole string for assistive technology, the start and end that are seen and copied,
+and an invisible copy of the end that keeps its room; `writeTruncatedTextRuns` writes them to
+elements) and `getTruncatedTextPopupText` (what a Popup without children shows). The Text is
+measured through `observeOverflow`, and again before a `pointerenter` or a `focus` opens anything.
+While it is cut it has `data-truncated`, is a tab stop (`focusable`) and opens the tooltip;
+`createTooltipRuntime` is made on the first such event, so a Text that fits, or that nobody points
+at, has no tooltip, no floating element and no document listener. A Text that is a control, or sits
+in one, in a focusable cell or row, or in a Link Card, adds no tab stop; the focus of that control
+opens the tooltip instead (`focusElement` of the popup part). When a control holds several cut Texts,
+its focus opens the first in document order, whose text is every string joined by " · "; while focus
+stays, that text follows the strings, and the tooltip moves to the next cut Text once the first fits
+or leaves. A tab stop that has focus stays until the blur. The Popup is `aria-hidden` and nothing names it, because the Text already holds the whole
+string. Copying a middle cut gives the selected part of the original string.
+`test/primitive/truncated-text.test.ts` covers both modules.
 
 ## Calendar Heatmap
 
@@ -2177,6 +2284,16 @@ controller writes the hidden input's value and validity after each render (`flus
 the Root validates on blur (`syncHidden()`), so a renderer that renders later needs no listener.
 `docs/design/log/as-built/494-core.md` says how a renderer wires each part;
 `test/primitive/segment-field.test.ts` covers the five kinds.
+
+`duration-field` exports `durationFieldPrimitive` and its tags, samples and tree: the same slots for
+a length of time. It passes `defineSegmentField` its own `resolveConfig` and the shared options
+without `onIncompleteChange`, `forceLeadingZeros`, `placeholderValue`, `today` and `timeZone`. The
+hidden input is a `text` input with the duration string, a custom message outside `min` and `max`,
+and a form reset reports the default value with the reason `none`. A literal's text follows the
+number before it, so a renderer reads it from the model's segment of the same `index`. A pasted
+duration keeps the units its segments do not show, and a `step` no segment can move by is a
+development warning.
+`test/primitive/duration-field.test.ts` covers it.
 
 ## Calendars
 

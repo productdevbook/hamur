@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "../../utils/app.ts"
 import { restoreFixtureAfterEach } from "../../utils/restore.ts"
-import { addLoadFile, INCREMENTAL, typedPathsTest, useFetchInputTest } from "../../utils/typegen.ts"
+import { INCREMENTAL, typedPathsTest, useFetchInputTest } from "../../utils/typegen.ts"
 import { metaNamesTest } from "../../utils/typegen-meta.ts"
 import { routeErrorTest, routeNameTest } from "../../utils/typegen-route.ts"
 import { posix } from "../../utils/paths.ts"
@@ -62,7 +62,6 @@ test("hamur typegen writes the tsconfig and the type files as committed", async 
     "fetch-routes.d.ts",
     "functions.d.ts",
     "hamur.d.ts",
-    "loaders.d.ts",
     "markdown.d.ts",
     "pages",
     "plugins.d.ts",
@@ -431,66 +430,6 @@ test("the config shapes, a cached route and an unknown $fetch URL are typed; a m
   await rm(join(root, "app/shapes.ts"))
 }, 120_000)
 
-test("the runtime config of a load is typed, and a misspelt key fails tsc", async () => {
-  const load = [
-    `import type { Load } from "hamur/app";`,
-    `export const load = ((ctx) => {`,
-    `  const secret: string = ctx.runtimeConfig.apiSecret;`,
-    `  // @ts-expect-error`,
-    `  ctx.runtimeConfig.nope;`,
-    `  return { secret };`,
-    `}) satisfies Load;`,
-    "",
-  ]
-  await Bun.write(join(root, "app/load-config.ts"), load.join("\n"))
-  const result = await tsc()
-  expect(result.stdout).toBe("")
-  expect(result.code).toBe(0)
-  await rm(join(root, "app/load-config.ts"))
-}, 120_000)
-
-test("useData takes a route name of a load file, a type of its own or none, and an unknown name fails tsc", async () => {
-  await addLoadFile({ root: () => root, run })
-  const header = [
-    `import { useData } from "@hamur/adapter-react";`,
-    `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
-    `const same = <_T extends true>() => {};`,
-  ]
-  await Bun.write(
-    join(root, "app/use-data.ts"),
-    [
-      ...header,
-      `export function check() {`,
-      `  const slug: string = useData<"blog-slug">().slug;`,
-      `  const words: number = useData<"blog-slug">().words;`,
-      `  const free = useData<{ a: 1 }>();`,
-      `  same<Equal<typeof free, { a: 1 }>>();`,
-      `  const unnamed = useData();`,
-      `  same<Equal<typeof unnamed, unknown>>();`,
-      `  return [slug, words, free];`,
-      `}`,
-      "",
-    ].join("\n"),
-  )
-  const ok = await tsc()
-  expect(ok.stdout).toBe("")
-  expect(ok.code).toBe(0)
-  await Bun.write(
-    join(root, "app/use-data.ts"),
-    [
-      ...header,
-      `export const nope = useData<"nope">();`,
-      `export const wrongField: number = useData<"blog-slug">().slug;`,
-      "",
-    ].join("\n"),
-  )
-  const wrong = await tsc()
-  expect(wrong.code).not.toBe(0)
-  expect(wrong.stdout).toContain("app/use-data.ts(4,")
-  expect(wrong.stdout).toContain("app/use-data.ts(5,")
-  await rm(join(root, "app/use-data.ts"))
-}, 120_000)
-
 test("useData takes the reads of a page, useRoute().name is the union of route names and params follow a narrowed name, an unknown name fails tsc", async () => {
   const header = [
     `import { useData, useRoute } from "@hamur/adapter-react";`,
@@ -579,40 +518,6 @@ test("useMatches gives data and params, and a wrong field of an entry fails tsc"
   await rm(join(root, "app/matches.ts"))
 }, 120_000)
 
-test("useRouteData takes a route name of the loaders and gives its data or undefined, useMatches gives data and params, an unknown name fails tsc", async () => {
-  await addLoadFile({ root: () => root, run })
-  const header = [
-    `import { useMatches, useRouteData } from "@hamur/adapter-react";`,
-    `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
-    `const same = <_T extends true>() => {};`,
-  ]
-  await Bun.write(
-    join(root, "app/route-data.ts"),
-    [
-      ...header,
-      `export function check() {`,
-      `  const post = useRouteData("blog-slug");`,
-      `  same<Equal<typeof post, { slug: string; words: number } | undefined>>();`,
-      `  const titles: unknown[] = useMatches().map((entry) => entry.data?.slug);`,
-      `  const params: Record<string, string | string[]> = useMatches()[0]!.params;`,
-      `  return [post, titles, params];`,
-      `}`,
-      "",
-    ].join("\n"),
-  )
-  const ok = await tsc()
-  expect(ok.stdout).toBe("")
-  expect(ok.code).toBe(0)
-  await Bun.write(
-    join(root, "app/route-data.ts"),
-    [...header, `export const nope = useRouteData("nope");`, ""].join("\n"),
-  )
-  const wrong = await tsc()
-  expect(wrong.code).not.toBe(0)
-  expect(wrong.stdout).toContain("app/route-data.ts(4,")
-  await rm(join(root, "app/route-data.ts"))
-}, 120_000)
-
 test("a plugin's provide is typed on useApp(): its parameters, a typo fails tsc, a plugin providing nothing adds nothing", async () => {
   const header = [
     `import { useApp } from "@hamur/adapter-react";`,
@@ -688,28 +593,6 @@ test("typegen fails naming the plugin and the key for a plugin that provides hoo
   await rm(join(root, "app/plugins/bad.ts"))
 }, 120_000)
 
-test("useData and LoaderData give the value a load file returns", async () => {
-  await addLoadFile({ root: () => root, run })
-  const lines = [
-    `import { useData } from "@hamur/adapter-react";`,
-    `import type { LoaderData } from "hamur/app";`,
-    `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
-    `const same = <_T extends true>() => {};`,
-    `export function check() {`,
-    `  const data = useData<"blog-slug">();`,
-    `  same<Equal<typeof data, { slug: string; words: number }>>();`,
-    `  same<Equal<LoaderData<"blog-slug">, { slug: string; words: number }>>();`,
-    `  return data;`,
-    `}`,
-    "",
-  ]
-  await Bun.write(join(root, "app/action-data.ts"), lines.join("\n"))
-  const result = await tsc()
-  expect(result.stdout).toBe("")
-  expect(result.code).toBe(0)
-  await rm(join(root, "app/action-data.ts"))
-}, 120_000)
-
 test("a page's search schema types useRoute().search: the output for a page with one, the string record for a page without", async () => {
   await Bun.write(
     join(root, "app/search-types.ts"),
@@ -764,6 +647,7 @@ test("a route types file types the page's name, its params, a catch-all and Matc
       `same<Equal<Route.Params, { slug: string }>>();`,
       `same<Equal<Docs.Params["path"], string[]>>();`,
       `same<Equal<Route.Matches[0]["params"], { slug: string }>>();`,
+      `same<Equal<NonNullable<Route.Matches[0]["data"]>["post"], { slug: string; words: number }>>();`,
       "",
     ].join("\n"),
   )
@@ -786,68 +670,6 @@ test("a route types file types the page's name, its params, a catch-all and Matc
     errors.map((line) => line.replace(/^app\/pages\/blog\/route-types\.ts\((\d+),\d+\): error (TS\d+).*$/, "$1 $2")),
   ).toEqual(["5 TS2339", "6 TS2322"])
   await rm(file)
-}, 120_000)
-
-test("a route types file types the page's load: params, LoadData, a catch-all, Matches; a wrong param fails tsc", async () => {
-  await addLoadFile({ root: () => root, run })
-  const header = [
-    `import type { Route } from "./+types/[slug]";`,
-    `import type { Route as Docs } from "../docs/+types/[...path]";`,
-    `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
-    `const same = <_T extends true>() => {};`,
-  ]
-  const file = join(root, "app/pages/blog/route-types.ts")
-  await Bun.write(
-    file,
-    [
-      ...header,
-      `export const load = ((ctx: Route.LoadContext) => ctx.params.slug.toUpperCase()) satisfies Route.Load;`,
-      `same<Equal<Route.LoadData, { slug: string; words: number }>>();`,
-      `same<Equal<Route.Name, "blog-slug">>();`,
-      `same<Equal<Docs.Params["path"], string[]>>();`,
-      `same<Equal<Route.Matches[0]["params"], { slug: string }>>();`,
-      `same<Equal<Route.ParentData, undefined>>();`,
-      `export const search = (ctx: Route.LoadContext): Record<string, string | string[]> => ctx.search;`,
-      `export const nope = (ctx: Route.LoadContext) => {`,
-      `  // @ts-expect-error`,
-      `  return ctx.params.nope;`,
-      `};`,
-      "",
-    ].join("\n"),
-  )
-  const ok = await tsc()
-  expect(ok.stdout).toBe("")
-  expect(ok.code).toBe(0)
-  await Bun.write(
-    file,
-    [
-      ...header,
-      `export const load = ((ctx: Route.LoadContext) => ctx.params.nope) satisfies Route.Load;`,
-      `export const n: number = ({} as Docs.Params).path;`,
-      "",
-    ].join("\n"),
-  )
-  const wrong = await tsc()
-  expect(wrong.code).not.toBe(0)
-  const errors = wrong.stdout.split("\n").filter((line) => line.startsWith("app/pages/blog/route-types.ts("))
-  expect(
-    errors.map((line) => line.replace(/^app\/pages\/blog\/route-types\.ts\((\d+),\d+\): error (TS\d+).*$/, "$1 $2")),
-  ).toEqual(["5 TS2339", "6 TS2322"])
-  await rm(file)
-}, 120_000)
-
-test("Route.LoadContext.search is the page's search output", async () => {
-  const source = (type: string) =>
-    `import type { Route } from "./pages/+types/search";\nexport const page = (ctx: Route.LoadContext): ${type} => ctx.search.page;\n`
-  await Bun.write(join(root, "app/load-search.ts"), source("number"))
-  const ok = await tsc()
-  expect(ok.stdout).toBe("")
-  expect(ok.code).toBe(0)
-  await Bun.write(join(root, "app/load-search.ts"), source("string"))
-  const wrong = await tsc()
-  expect(wrong.code).not.toBe(0)
-  expect(wrong.stdout).toContain("app/load-search.ts(2,")
-  await rm(join(root, "app/load-search.ts"))
 }, 120_000)
 
 test("a page's export type Errors enters HamurErrors, read by useError()", async () => {
@@ -1170,64 +992,3 @@ test("the route context is typed in route middleware, and a wrong value or readi
   for (const line of [4, 5]) expect(wrong.stdout).toContain(`app/route-context.ts(${line},`)
   await rm(file)
 }, 120_000)
-
-test("parent() in parent/child.load.ts is typed from parent.load.ts; the route context is typed in middleware and load", async () => {
-  const hamur = join(REPO, "packages/hamur/bin/hamur.ts")
-  const files: Record<string, string[]> = {
-    "app/context.ts": [
-      `import { createRouteContext } from "hamur/app";`,
-      `export const userContext = createRouteContext<{ name: string } | null>("user", null);`,
-    ],
-    "app/middleware/auth.ts": [
-      `import { defineRouteMiddleware } from "hamur/app";`,
-      `import { userContext } from "../context.ts";`,
-      `export default defineRouteMiddleware((to, from, ctx) => { ctx.context.set(userContext, { name: "ada" }); });`,
-    ],
-    "app/pages/parent.tsx": [`export default function Parent() { return null; }`],
-    "app/pages/parent.load.ts": [
-      `import type { Route } from "./+types/parent";`,
-      `export const load = (() => ({ user: { name: "ada", age: 36 } })) satisfies Route.Load;`,
-    ],
-    "app/pages/parent/child.tsx": [`export default function Child() { return null; }`],
-    "app/pages/parent/child.load.ts": [
-      `import type { Route } from "./+types/child";`,
-      `import { userContext } from "../../context.ts";`,
-      `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
-      `const same = <_T extends true>() => {};`,
-      `export const load = (async (ctx) => {`,
-      `  const user = (await ctx.parent())?.user;`,
-      `  same<Equal<typeof user, { name: string; age: number } | undefined>>();`,
-      `  const viewer = ctx.context.get(userContext);`,
-      `  same<Equal<typeof viewer, { name: string } | null>>();`,
-      `  return { age: user?.age, viewer: viewer?.name };`,
-      `}) satisfies Route.Load;`,
-    ],
-  }
-  try {
-    for (const [file, lines] of Object.entries(files)) await Bun.write(join(root, file), [...lines, ""].join("\n"))
-    expect((await run([process.execPath, hamur, "typegen", root])).code).toBe(0)
-    const ok = await tsc()
-    expect(ok.stdout).toBe("")
-    expect(ok.code).toBe(0)
-    await Bun.write(
-      join(root, "app/route-context-wrong.ts"),
-      [
-        `import type { Route } from "./pages/parent/+types/child";`,
-        `import { userContext } from "./context.ts";`,
-        `export const a = async (ctx: Route.LoadContext): Promise<string> => (await ctx.parent())!.user.age;`,
-        `export const b = (ctx: Route.LoadContext) => ctx.context.set(userContext, { name: 1 });`,
-        `export const c = (ctx: Route.LoadContext): string => ctx.context.get(userContext);`,
-        "",
-      ].join("\n"),
-    )
-    const wrong = await tsc()
-    expect(wrong.code).not.toBe(0)
-    for (const line of [3, 4, 5]) expect(wrong.stdout).toContain(`app/route-context-wrong.ts(${line},`)
-  } finally {
-    for (const file of [...Object.keys(files), "app/route-context-wrong.ts"])
-      await rm(join(root, file), { force: true })
-    await rm(join(root, "app/pages/parent"), { recursive: true, force: true })
-    await rm(join(root, "app/middleware"), { recursive: true, force: true })
-    await run([process.execPath, hamur, "typegen", root])
-  }
-}, 240_000)

@@ -13,7 +13,7 @@ Status: the renderer, its server entry and its checks (BN-552), and these compon
 wave 1 (BN-554): `separator`, `button`, `toggle`, `progress`, `meter`, `direction-provider`,
 `csp-provider`, `input`, `avatar`, `switch`, `checkbox`, `checkbox-group`, `radio`, `radio-group`,
 `field`, `fieldset`, `form`, `number-field`, `slider`, `collapsible` and `otp-field`; of wave 2
-(BN-555), the popups `popover`, `popconfirm`, `tooltip` (with `tooltip/provider`),
+(BN-555), the popups `popover`, `popconfirm`, `truncated-text`, `tooltip` (with `tooltip/provider`),
 `preview-card`, `dialog`, `alert-dialog`, `drawer` (with `drawer/provider`) and `toast`; and of wave 3 (BN-556): `toggle-group`, `toolbar`, `tabs`, `accordion` and
 `scroll-area`; and of wave 4 (BN-557), the lists `listbox`, `select`, `combobox` and
 `autocomplete`, and the menus `menu`, `context-menu`, `menubar`, `navigation-menu` and `spotlight`;
@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `link-card`; `log`; `drill-down-menu`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -136,6 +136,8 @@ what the input would.
   takes the `<input>` you write inside it, with your attributes on it (`aria-label`, `tabindex`).
   `<hamur-slider>` is form-associated with no value of its own, for reset, a disabled fieldset and
   the form owner. A thumb is keyed by its `key` property, else its `index`, else its element.
+  `<hamur-slider>` sets `--slider-range-start` and `--slider-range-end` in its style: the first and
+  the last value as percentages of `min` to `max`, both measured from `min`.
 - **Submit buttons.** A Button wraps your `<button>`, so `type="submit"`, `name` and `value` are
   the button's own: only the pressed one submits its value. A wrapped control's `type` is the one
   attribute your markup keeps over the part's.
@@ -580,6 +582,9 @@ what the input would.
   editable segment, a `<span>` for a literal. A server template's segments are kept, each given its
   segment from the model by its place. DateTimeField, TimeField, MonthField and YearField have the
   same parts under their own names (`hamur-time-field-input`, ...).
+- **DurationField.** `<hamur-duration-field>` has the same parts; its `value` is an ISO 8601
+  duration such as `PT1H30M`, and `largest-unit`, `granularity`, `unit-display`, `step`, `min` and
+  `max` are attributes.
 - **Form controls.** The roots are form-associated: `name` submits the complete value (`''` while
   there is none) with no hidden input, a partial value is invalid with the incomplete message,
   `required`, `min`, `max` and `step` give the native validity, a form reset puts the default back
@@ -774,11 +779,21 @@ what the input would.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.
+
+- **Truncated Text.** `<hamur-truncated-text>` around `<hamur-truncated-text-text>`, whose string is
+  its content or its `text` attribute, and the portal, positioner, popup and arrow of a Tooltip. An
+  empty popup shows the whole string.
 - **Bottom Navigation.** `<hamur-bottom-navigation>` (`role="navigation"`) with
   `<hamur-bottom-navigation-list>` and one `<hamur-bottom-navigation-item>` per destination, holding
   `<hamur-bottom-navigation-link>`, which wraps your `<a>`, and its `-icon`, `-label` and `-badge`.
   Each Item is an instance of its own; the Root finds them in the page. `scrollContainer` is a
   property; `collapse-on-scroll` and `navigation-keys` are attributes.
+- **Drill-down Menu.** `<hamur-drill-down-menu>` (`role="navigation"`) around
+  `<hamur-drill-down-menu-viewport>` and its `<hamur-drill-down-menu-level>`s, each an instance of
+  its own, with `-back`, `-title` (a level 2 heading), `-list`, `-item`, `-link` and `-trigger`.
+  A Link wraps your `<a>`, a Back and a Trigger your `<button>`; `value` is an attribute of a
+  Level and a Trigger, `active` of a Link. `path`, `labels` and `onPathChangeComplete` are
+  properties of the Root, and `pathchange` reports a change.
 - **TransferList.** `items` is a property of the Root. Each side's List renders its `<template>`
   once per item the side shows and gives every `<hamur-transfer-list-item>` in a copy the item as
   its `value`; an ItemText with no children shows the item's label, and a server template's copies
@@ -1014,6 +1029,25 @@ in the app's stylesheet:
   --sticky-focus-scroll-padding: 0px;
 }
 ```
+
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-web/table-of-contents'`: a Link wraps your `<a>`; `value` (the starting value) and `focus-target` are attributes, `labels` a property, and a change dispatches `valuechange`.
+
+```html
+<hamur-table-of-contents>
+  <hamur-table-of-contents-list>
+    <hamur-table-of-contents-item>
+      <hamur-table-of-contents-link><a href="#install">Install</a></hamur-table-of-contents-link>
+    </hamur-table-of-contents-item>
+  </hamur-table-of-contents-list>
+</hamur-table-of-contents>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
 
 ## Header
 

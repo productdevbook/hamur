@@ -3,7 +3,8 @@
  * attributes they stand for. The showcase drops them (`withoutPlay`); the docs page puts the props
  * the reader changed in their place. A mark sits at the end of a part's opening tag, inline
  * (` {...play('Root')}`, ` v-bind="play('Root')"`) or on a line of its own once the formatter
- * breaks the tag; its second argument holds the part's own handlers (`{ onCheckedChange: setX }`).
+ * breaks the tag; its second argument holds the part's own handlers (`{ onCheckedChange: setX }`), or
+ * which one of a repeated part is the page's (`item === ITEMS[0]`), which is not shown.
  */
 
 export interface Mark {
@@ -16,6 +17,7 @@ const IMPORT = /^[ \t]*import \{ play \} from '(?:\.\.\/play|\.\/_play)'\n/m
 /** An Angular example's marks: each binding to `play` (`[open]="play.value('Root', 'open')"`) and the class's `play` field. */
 const ANGULAR = /(?:\n[ \t]*| )[[(][\w.-]+[\])]="play\.\w+\([^"]*"(?=[\s>])/g
 const ANGULAR_FIELD = /\{\n[ \t]*protected readonly play = play\n\}/
+const ANGULAR_FIELD_LINE = /^[ \t]*protected readonly play = play\n/m
 /** A tag the marks left with one attribute on lines of its own: `<ng-container\n  hamurDialogRoot\n>`. */
 const ANGULAR_TAG = /<([\w-]+)\n[ \t]*([\w-]+)\n[ \t]*>/g
 const VUE = `v-bind="play('`
@@ -82,7 +84,7 @@ function entries(object: string): [string, string][] {
  * drops the `play` import. A mark on a line of its own gives one attribute per line.
  */
 export function rewriteMarks(code: string, attrs: (mark: Mark) => string[]) {
-  let out = code.replace(IMPORT, '').replace(ANGULAR, '').replace(ANGULAR_FIELD, '{}').replace(ANGULAR_TAG, '<$1 $2>')
+  let out = code.replace(IMPORT, '').replace(ANGULAR, '').replace(ANGULAR_FIELD, '{}').replace(ANGULAR_FIELD_LINE, '').replace(ANGULAR_TAG, '<$1 $2>')
   const next = (from: number) => {
     const v = out.indexOf(VUE, from)
     const j = out.indexOf(JSX, from)
@@ -92,21 +94,15 @@ export function rewriteMarks(code: string, attrs: (mark: Mark) => string[]) {
   while (at >= 0) {
     const vue = out.startsWith(VUE, at)
     const head = vue ? VUE : JSX
-    let end: number
-    let mark: Mark
-    if (vue) {
-      end = out.indexOf(`')"`, at) + 3
-      mark = { part: out.slice(at + head.length, end - 3), own: [] }
-    } else {
-      const call = at + head.length - 2
-      const close = closing(out, call)
-      end = close + 1
-      const args = out.slice(call + 1, close - 1)
-      const comma = args.indexOf(',')
-      mark = {
-        part: args.slice(1, comma < 0 ? -1 : comma - 1),
-        own: comma < 0 ? [] : entries(args.slice(comma + 1)),
-      }
+    const call = at + head.length - 2
+    const close = closing(out, call)
+    const end = close + 1
+    const args = out.slice(call + 1, close - 1)
+    const comma = args.indexOf(',')
+    const second = comma < 0 ? '' : args.slice(comma + 1).trim()
+    const mark: Mark = {
+      part: args.slice(1, comma < 0 ? -1 : comma - 1),
+      own: second.startsWith('{') ? entries(second) : [],
     }
     const lineStart = out.lastIndexOf('\n', at - 1) + 1
     const alone = !out.slice(lineStart, at).trim() && /^[ \t]*(\n|$)/.test(out.slice(end))

@@ -114,7 +114,7 @@ export interface DevVirtual {
   broadcast(text: string, to?: DevChannelTarget): void
   /** Handles a message a page sent on the reload socket: a `custom` one goes to the handlers of `useDevChannel().on`, a `console` one of at most `CONSOLE_MAX_BYTES` to `onConsole`, a `bundle` one is answered `stale` when the page runs an older client bundle, a `hydration` one of at most `HYDRATION_MAX_BYTES` to `onHydration` unless `devServer.hydrationMismatch` is `false`. */
   message(socket: ReloadSocket, raw: string | Uint8Array): void
-  /** Makes the browser re-run the current route's loaders and update the page without a reload. */
+  /** Makes the browser send the reads of the current page again and update the page without a reload. */
   refreshData(): Promise<void>
   /** Rewrites `#hamur/webmcp` so the page registers the current tool list again, with no reload. */
   refreshTools(): Promise<void>
@@ -405,7 +405,7 @@ export function createDevVirtual(
       // Bun's dev loader gives an importer no exports of a module that still runs, so a `Prose<Tag>` file that extends a default of the content entry must not be reached from that entry first.
       ...((await proseImportsContent(hamur)) ? [`import "#hamur/markdown-prose";`] : []),
       `import routes, { notFound } from "#hamur/routes";`,
-      `import layouts, { loaders as layoutLoaders, searchKeys as layoutSearchKeys, sharedLoaders as layoutSharedLoaders } from "#hamur/layouts";`,
+      `import layouts from "#hamur/layouts";`,
       ...appRootImport(hamur),
       ...devGlobalImports(hamur),
       `import "#hamur/transport";`,
@@ -459,9 +459,6 @@ export function createDevVirtual(
         [
           "routes",
           "layouts",
-          "layoutLoaders",
-          "layoutSearchKeys",
-          "layoutSharedLoaders",
           "data: app.data",
           ...appRootOption(hamur),
           "notFound",

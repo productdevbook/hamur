@@ -148,17 +148,11 @@ test("with app.cdnURL the preload names the CDN URL, and app.crossOrigin use-cre
   )
 })
 
-test("a page with a deferred value, a page of islands, a page the prerender did not hand over and a value of one page or under 1024 bytes keep their document byte for byte", async () => {
+test("a page with a lazy read, a page of islands, a page the prerender did not hand over and a value of one page or under 1024 bytes keep their document byte for byte", async () => {
   const out = await output()
   const shared = (page: string) => ({ "layout:default": { nav: tree }, [page]: { n: 1 } })
   await out.page("a", documentOf(documentPayload("a", shared("a"))), filePayload("a", shared("a")))
   const later = new Promise(() => {})
-  const deferred = documentOf(
-    documentPayload("deferred", shared("deferred"), { data: { deferred: { later } } }),
-    HEAD,
-    new Map([[later, 0]]),
-  )
-  await out.page("deferred", deferred, filePayload("deferred", shared("deferred")))
   const lazy = documentOf(documentPayload("lazy", { ...shared("lazy"), lazy: { later } }), HEAD, new Map([[later, 0]]))
   await out.page("lazy", lazy, filePayload("lazy", shared("lazy")))
   const islands = documentOf(documentPayload("islands", shared("islands"), { islands: true }))
@@ -174,15 +168,12 @@ test("a page with a deferred value, a page of islands, a page the prerender did 
     tinyDocs[page] = documentOf(documentPayload(page, tiny(page)))
     await out.page(page, tinyDocs[page], filePayload(page, tiny(page)))
   }
-  await out.write(
-    ["a", "deferred", "lazy", "islands", "shell", "solo", "t1", "t2"].map((page) => `${page}/_payload.json`),
-  )
+  await out.write(["a", "lazy", "islands", "shell", "solo", "t1", "t2"].map((page) => `${page}/_payload.json`))
   const [hash] = await out.hashes()
   const parts = { "layout:default": { nav: hash! } }
-  for (const page of ["deferred", "lazy", "islands", "shell"])
+  for (const page of ["lazy", "islands", "shell"])
     expect([page, (parse(await out.file(`${page}/_payload.json`).text()) as PagePayload).parts]).toEqual([page, parts])
   expect(scriptOf(await out.file("a/index.html").text()).parts).toEqual(parts)
-  expect(await out.file("deferred/index.html").text()).toBe(deferred)
   expect(await out.file("lazy/index.html").text()).toBe(lazy)
   expect(await out.file("islands/index.html").text()).toBe(islands)
   expect(await out.file("shell/index.html").text()).toBe(shell)
@@ -229,18 +220,6 @@ test("a level and a read named as a member of Object.prototype keep their values
     ] as never)
     expect(Object.entries(payload.parts!)).toEqual([["constructor", { nav: hash!, constructor: hash! }]] as never)
   }
-})
-
-test("the data of a load is no part, however large and shared it is", async () => {
-  const out = await output()
-  for (const page of ["a", "b"]) {
-    const data = { "layout:default": tree }
-    await out.page(page, documentOf(documentPayload(page, {}, { data })), filePayload(page, {}, data))
-  }
-  const before = await out.file("a/_payload.json").text()
-  await out.write(["a/_payload.json", "b/_payload.json"])
-  expect(await out.file("a/_payload.json").text()).toBe(before)
-  expect(await out.file("a/index.html").text()).not.toContain('"parts"')
 })
 
 test("a build links the part of the layout's read two prerendered pages share, in the document the prerender wrote", async () => {
@@ -300,7 +279,7 @@ test("holdsNothing is true only for a file of route, empty data and state, modul
   expect(holdsNothing(file())).toBe(true)
   expect(holdsNothing(file({ modules: { theme: "dark" } }))).toBe(true)
   for (const [label, extra] of [
-    ["loader data", { data: { about: { a: 1 } } }],
+    ["other data", { data: { about: { a: 1 } } }],
     ["the data of reads", { reads: { about: { post: 1 } } }],
     ["useAsyncData", { data: { $async: { k: { data: 1 } } } }],
     ["useState", { state: { s: 1 } }],
@@ -308,8 +287,6 @@ test("holdsNothing is true only for a file of route, empty data and state, modul
     ["islandKeys", { islandKeys: ["islands/Counter"] }],
     ["documentComponents", { documentComponents: ["alert"] }],
     ["parts", { parts: { about: { nav: "0123456789abcdef" } } }],
-    ["deps", { deps: { about: ["x"] } }],
-    ["urlReads", { urlReads: { about: { params: [], search: [] } } }],
     ["a key a later build adds", { later: true }],
   ] as const)
     expect([label, holdsNothing(file(extra))]).toEqual([label, false])

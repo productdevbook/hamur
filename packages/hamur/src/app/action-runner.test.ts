@@ -70,7 +70,7 @@ test("a call whose refresh is true starts loading the navigator's refresh as it 
   }
 })
 
-test("state starts as initial; pending is true from run until the value arrived and the loaders refreshed", async () => {
+test("state starts as initial; pending is true from run until the value arrived and the reads refreshed", async () => {
   const { fn, calls } = control<string, number>()
   const { runner, refreshes, onRefresh } = runnerOf(fn, { initial: 7 })
   let release!: () => void
@@ -323,7 +323,7 @@ test("two form posts of one function reach it one after another", async () => {
   expect(await two).toBe(true)
 })
 
-test("refresh: false and a failed call leave the loaders alone", async () => {
+test("refresh: false and a failed call leave the reads alone", async () => {
   const { fn, calls } = control<void, number>()
   const { runner, refreshes } = runnerOf(fn, { refresh: false })
   const first = runner.run()

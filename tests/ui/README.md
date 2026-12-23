@@ -66,11 +66,21 @@ and helpers to type, press a key and place the caret) and its cases in
 `image-compare` has its fixture in `src/image-compare/fixtures.tsx` (a 200 by 100 Root with both
 layers, the Divider and a named Handle, a controlled variant, and pointer helpers that compute
 each point from the Root's box) and its cases in `src/image-compare/ImageCompare.test.tsx`.
+`truncated-text` has its fixture in `src/truncated-text/fixtures.tsx` (a Text and a Popup in a box of a
+set width between two buttons, and a stand-in for layout and `ResizeObserver` in jsdom) and its cases in
+`src/truncated-text/TruncatedText.test.tsx`; the real layout, pointer and clipboard cases run in the
+browsers only.
 `bottom-navigation` has its fixture in `src/bottom-navigation/fixtures.tsx` (a named Root of three Items, each a
 Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger and no Link, an Extra Item, a
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
 the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
 `src/bottom-navigation/BottomNavigation.test.tsx`.
+`drill-down-menu` has its fixture in `src/drill-down-menu/fixtures.tsx` (a named Root with the root
+Level, `men` with `shoes` below it and `sale` beside it, the fixtures' own CSS that slides the Levels, and a
+stand-in for `offsetHeight` and `ResizeObserver` in jsdom) and its cases in
+`src/drill-down-menu/DrillDownMenu.test.tsx`; focus under the slide, Tab, scroll and the measured height run in
+the browsers only.
+
 `section-nav` has its fixture in `src/section-nav/fixtures.tsx` (a named Root of Links with an
 Indicator, plain or as a sideways scrolling strip, an entry with a trigger and no Link, the More
 composition with Overflow List and Popover, and the stylesheet every case reads) and its cases in
@@ -80,6 +90,10 @@ the browsers only.
 in the page or in a scroller, the fixtures' own CSS that pins them, a reveal bar, a back-to-top link,
 nested scrollers, a popup portaled out of a layer and a shadow host) and its cases in
 `src/sticky/Sticky.test.tsx`; what a position or a scroll decides runs in the browsers only.
+`table-of-contents` has its fixture in `src/table-of-contents/fixtures.tsx` (the list above a 400 px scroll
+container of sections, one with three short sections at the end, a shadow host, and the sizes and
+places jsdom cannot lay out) and its cases in `src/table-of-contents/TableOfContents.test.tsx`; real
+jumps, keys and scroll insets run in the browsers only.
 `color-mode` is state, not a component: `src/color-mode/fixtures.tsx` has a Reader of the store's state, the three
 recipe controls (SegmentGroup, Menu radio items, Toggle) and stand-ins for the system's scheme and another tab,
 and its cases are in `src/color-mode/ColorMode.test.tsx`. Each adapter's `test/neutral` has a `ColorModeHost`
@@ -101,6 +115,9 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`duration-field` has its fixtures in `src/duration-field/fixtures.tsx` (a named Root with its Input and
+Clear) and its cases in `src/duration-field/DurationField.test.tsx`; the segment keys it shares are in
+`DateField.test.tsx`.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

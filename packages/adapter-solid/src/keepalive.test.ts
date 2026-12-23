@@ -89,7 +89,7 @@ test("a kept page keeps its state in a hidden div across /a → /b → /a and re
   expect(JSON.parse(out)).toEqual({
     kept: { a: 3 },
     keptLog: ["+a", "-a", "+b", "-b", "+a"],
-    keptSeen: ["a /a a read a", "b /b b read b"],
+    keptSeen: ["a /a read a", "b /b read b"],
     unkept: { a: 0 },
     unkeptLog: ["+a", "-a", "+b", "-b", "+a"],
     eleventh: { p1: 0, p2: 3 },

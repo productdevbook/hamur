@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -437,7 +437,7 @@ test("app/reroute.ts that exports neither input nor output, or exports load, fai
   )
 })
 
-test("the client entry imports a client feature and hands it to start in features only when the config turns it on; dev always has the route-rule app options, intercepting routes, pending components, loads and server-only pages", async () => {
+test("the client entry imports a client feature and hands it to start in features only when the config turns it on; dev always has the route-rule app options, intercepting routes, pending components, reads and server-only pages", async () => {
   app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
   const files = [
     "app/transition.ts",
@@ -450,8 +450,6 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/navigator/intercept.ts",
     "app/navigator/pending.ts",
     "app/page-scripts.ts",
-    "app/navigator/loaders.ts",
-    "app/navigator/loads.ts",
     "app/navigator/reads-chunk.ts",
     "app/navigator/reads.ts",
     "app/server-component.ts",
@@ -465,7 +463,7 @@ test("the client entry imports a client feature and hands it to start in feature
     `import { matchAppRule as routeRulesFeature } from ${JSON.stringify(join(import.meta.dir, "../shared/route-rules.ts"))};`,
   )
   expect(dev).toContain(
-    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, loads: loadsFeature, readsChunk: readsChunkFeature, reads: readsFeature, serverHTML: serverHTMLFeature, documentRoutes: documentRoutesFeature },\n",
+    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, readsChunk: readsChunkFeature, reads: readsFeature, serverHTML: serverHTMLFeature, documentRoutes: documentRoutesFeature },\n",
   )
   const on = await (
     await createContext({
@@ -546,107 +544,6 @@ test("the client entry imports the navigator's refresh with each config switch t
     `import * as pendingComponentsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/pending.ts"))};`,
   )
   expect(pending).toContain("  features: { pendingComponents: pendingComponentsFeature },\n")
-})
-
-test("the client entry imports what runs the loads where no server renders the first page", async () => {
-  app = await createApp({
-    "app/pages/index.ts": "export default () => 'home';\n",
-    "app/pages/index.load.ts": "export const load = () => 1;\n",
-  })
-  for (const [overrides, features] of [
-    [{}, "{ loaders: loadersFeature }"],
-    [{ app: { data: { refreshOnReconnect: true } } }, "{ refresh: refreshFeature, loaders: loadersFeature }"],
-    [{ preset: "static" }, "{ loaders: loadersFeature }"],
-    [{ preset: "static", ssr: false, app: { history: "hash" } }, "{ loaders: loadersFeature, loads: loadsFeature }"],
-  ] as const) {
-    const hamur = await createContext({ rootDir: app.root, overrides })
-    const entry = await hamur.vfs.source("#hamur/client-entry", "client")
-    expect({ overrides, features: entry.match(/ {2}features: (.*),\n/)?.[1] }).toEqual({ overrides, features })
-  }
-})
-
-describe("the client entry imports the code that runs a load", () => {
-  const HOME = { "app/pages/index.ts": "export default () => 'home';\n" }
-  const LOAD = "export const load = () => 1;\n"
-  const LAYER = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({}));`
-  const withUse = (imported: string, use: string) =>
-    `import ${use} from "${imported}";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [${use}()] }));`
-  const cases: Array<[string, Record<string, string>, string?]> = [
-    ["a page's load file", { ...HOME, "app/pages/index.load.ts": LOAD }],
-    [
-      "the load file of a child page",
-      {
-        ...HOME,
-        "app/pages/docs.ts": "export default () => 'docs';\n",
-        "app/pages/docs/a.ts": "export default () => 'a';\n",
-        "app/pages/docs/a.load.ts": LOAD,
-      },
-    ],
-    [
-      "the load file of a page in a slot",
-      {
-        ...HOME,
-        "app/pages/dash.ts": "export default () => 'dash';\n",
-        "app/pages/dash/@team/index.ts": "export default () => 'team';\n",
-        "app/pages/dash/@team/index.load.ts": LOAD,
-      },
-    ],
-    [
-      "a layout's load file",
-      { ...HOME, "app/layouts/default.ts": "export default () => '';\n", "app/layouts/default.load.ts": LOAD },
-    ],
-    [
-      "the load file of a layer's page",
-      {
-        ...HOME,
-        "layers/base/hamur.config.ts": LAYER,
-        "layers/base/app/pages/feed.ts": "export default () => 'feed';\n",
-        "layers/base/app/pages/feed.load.ts": LOAD,
-      },
-      withUse("./layers/base/hamur.config.ts", "base"),
-    ],
-    [
-      "the loader of a page a module adds",
-      {
-        ...HOME,
-        "modules/extra/page.ts": "export default () => 'extra';\n",
-        "modules/extra/data.ts": LOAD,
-        "modules/extra.ts": `import { addPage, createResolver, defineModule } from ${JSON.stringify(KIT)};
-const { resolve } = createResolver(import.meta.url);
-export default defineModule({ meta: { name: "extra" }, setup() { addPage({ name: "extra", path: "/extra", file: resolve("./extra/page.ts"), loader: resolve("./extra/data.ts"), hasLoader: true, sharedLoader: true }); } });\n`,
-      },
-      withUse("./modules/extra.ts", "extra"),
-    ],
-  ]
-  for (const [name, files, config] of cases)
-    test(`for ${name}`, async () => {
-      app = await createApp(files, config)
-      const entry = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
-      expect(entry).toContain(
-        `import * as loadersFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/loaders.ts"))};`,
-      )
-      expect(entry).toContain(
-        "app/pages/dash/@team/index.load.ts" in files
-          ? "  features: { slots: slotsFeature, loaders: loadersFeature },\n"
-          : "  features: { loaders: loadersFeature },\n",
-      )
-    })
-
-  for (const [name, source, loads] of [
-    ["a head beside its load", `${LOAD}export const head = () => ({ title: "Home" });\n`, true],
-    ["a head it exports from another file", `${LOAD}export { head } from "../head.ts";\n`, true],
-    ["everything of another file", `${LOAD}export * from "../head.ts";\n`, true],
-    ["a load that only names head", 'export const load = () => ({ head: "Home" });\n', false],
-  ] as const)
-    test(`and ${loads ? "what runs it" : "not what runs it"} for a load file with ${name}`, async () => {
-      app = await createApp({
-        ...HOME,
-        "app/pages/index.load.ts": source,
-        "app/head.ts": `${LOAD}export const head = () => ({ title: "Home" });\n`,
-      })
-      const entry = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
-      expect(entry).toContain(`  features: { loaders: loadersFeature${loads ? ", loads: loadsFeature" : ""} },\n`)
-    })
 })
 
 test("the client entry can fetch what runs the reads when a page or a layout has some the browser runs, and holds it where no server renders", async () => {

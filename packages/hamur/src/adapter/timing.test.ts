@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
 import { createAppContext } from "../app/app.ts"
-import { runLoaders } from "../app/loader.ts"
 import { param, read, type Reads } from "../app/read.ts"
 import { createPageReads } from "../app/reads.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
@@ -11,7 +10,6 @@ import { createState } from "../app/state.ts"
 import { createRouteContextValues } from "../app/route-context.ts"
 import { setTiming } from "../app/timing.ts"
 import type { ResolvedRoute } from "./types.ts"
-import type { $Fetch, FetchOptions } from "../shared/fetch.ts"
 import { createHead } from "../app/head.ts"
 import type { ReadRecord } from "../shared/page-reads.ts"
 import { stringify } from "../shared/serialize.ts"
@@ -80,31 +78,6 @@ test("a middleware step is measured by its name, also when it throws", async () 
   expect(names()).toEqual(["hamur:middleware:@acme/auth/src/guard.ts", "hamur:middleware:bad"])
 })
 
-test("a loader is measured with its trace id, and its fetch sends traceparent to this origin only", async () => {
-  installTiming()
-  const sent: Array<{ input: string; headers: Record<string, string> }> = []
-  const base = (async (input: string, options?: FetchOptions) =>
-    void sent.push({ input, headers: Object.fromEntries(new Headers(options?.headers)) })) as unknown as $Fetch
-  base.raw = base as never
-  base.stream = base as never
-  const load = async ({ fetch }: { fetch: $Fetch }) => {
-    await fetch("/api/greet")
-    await fetch("https://elsewhere.test/api")
-    await fetch("/api/own", { headers: { traceparent: "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01" } })
-    return "ok"
-  }
-  const outcomes = await runLoaders([{ name: "home", loader: async () => ({ load }) as never }], {
-    fetch: base,
-  } as never)
-  expect(outcomes).toMatchObject([{ name: "home", type: "data", data: "ok" }])
-  expect(names()).toEqual(["hamur:loader:home"])
-  const { trace, span } = (marks()[0] as PerformanceMeasure).detail.hamur as { trace: string; span: string }
-  expect(trace).toMatch(/^[0-9a-f]{32}$/)
-  expect(sent[0]!.headers.traceparent).toBe(`00-${trace}-${span}-01`)
-  expect(sent[1]!.headers.traceparent).toBeUndefined()
-  expect(sent[2]!.headers.traceparent).toBe("00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01")
-})
-
 test("onMark hears each measure and stops when asked", async () => {
   installTiming()
   const heard: string[] = []
@@ -147,7 +120,7 @@ test("each read the browser sends is one measure, and the request of a handler c
           shown: url,
           signal: new AbortController().signal,
         })!
-        .join({ type: "data", data: {} })
+        .join({ type: "data" })
     }
     expect(await visit("1")).toMatchObject({
       reads: { above: { post: "post" }, page: { post: "post", stock: "stock" } },

@@ -170,6 +170,8 @@ export async function mountOnClient(
 // with any repeated prefix (`base-ui-base-ui-s1-2`), as whole tokens, so `docs1` is left as it is.
 // A Slider thumb's id ends in its part's `$props.id()` (`base-ui-s1-thumb-s2`).
 const GENERATED_ID = /(?:(?<![\w-])|(?<=-thumb-))((?:base-ui-)*)[cs]\d+(?=$|[\s-])/g
+// A Drill-down Menu Level without an id of its own gets one from `generateId` when it mounts.
+const MOUNTED_ID = /(?<![\w-])(drill-down-menu-level-)\w*-\d+(?=$|\s)/g
 
 function describeNode(node: Node): string {
   if (node.nodeType === 3) {
@@ -196,7 +198,8 @@ function describeNode(node: Node): string {
       (name !== 'value' && name !== 'checked') ||
       (tag !== 'input' && tag !== 'textarea')
     ) {
-      attributes.push(`${name}="${value.replace(GENERATED_ID, '$1<id>')}"`)
+      const text = value.replace(GENERATED_ID, '$1<id>').replace(MOUNTED_ID, '$1<id>')
+      attributes.push(`${name}="${text}"`)
     }
   }
   if (tag === 'input' || tag === 'textarea') {

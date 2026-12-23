@@ -34,7 +34,7 @@ test("a collection under basicAuth throws at queryCollection in the browser, in 
     const guarded = config(mode)
     guarded.collections.blog!.basicAuth = true
     expect(() => createClientQuery(guarded)("blog")).toThrow(
-      'queryCollection("blog"): pages of the collection are under basicAuth, whose credentials a browser does not send to /_hamur/content/query; query it in a load, which runs on the server for the page\'s own request',
+      'queryCollection("blog"): pages of the collection are under basicAuth, whose credentials a browser does not send to /_hamur/content/query; query it in a handler that a read of the page calls, which runs on the server',
     )
   }
 })

@@ -113,8 +113,8 @@ function moduleDirs(hamur: HamurContext): string[] {
     ...hamur.plugins.map(({ src }) => src),
     ...hamur.middleware.map(({ path }) => path),
     ...hamur.tools.map(({ path }) => path),
-    ...hamur.layouts.flatMap(({ file, loader }) => [file, ...(loader ? [loader] : [])]),
-    ...hamur.routes.flatMap(({ file, loader }) => [file, ...(loader ? [loader] : [])]),
+    ...hamur.layouts.map(({ file }) => file),
+    ...hamur.routes.map(({ file }) => file),
     ...hamur.serverRoutes.map(({ file }) => file),
     ...state.modules.flatMap(({ file }) => (file ? [file] : [])),
     ...state.serverDoors.map(({ file }) => file),
@@ -206,20 +206,9 @@ function buildConfig(hamur: HamurContext, target: LoaderTarget): Bun.BuildConfig
   }
 }
 
-/** The page route table wraps each lazy `load`; the app plugins and the server doors each start with the one that applies a render's overrides. */
+/** The app plugins and the server doors each start with the one that applies a render's overrides. */
 async function wrapAppModules(hamur: HamurContext, target: LoaderTarget): Promise<void> {
   const { vfs } = hamur
-  vfs.set("#hamur/test-app-routes", await vfs.source("#hamur/routes", target))
-  vfs.set(
-    "#hamur/routes",
-    [
-      `import routes, { notFound, notFoundHydrate } from "#hamur/test-app-routes";`,
-      `import { pageRoutes } from ${q(RENDER_APP)};`,
-      "export default pageRoutes(routes);",
-      "export { notFound, notFoundHydrate };",
-      "",
-    ].join("\n"),
-  )
   vfs.set("#hamur/test-app-plugins", await vfs.source("#hamur/plugins", target))
   vfs.set(
     "#hamur/plugins",

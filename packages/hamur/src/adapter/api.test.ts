@@ -9,10 +9,8 @@ import type {
   NavigateOptions,
   NavigationFailure,
   NavigationState,
-  RouteLoaderData,
   RouteValue,
   RouterApi,
-  UseDataArgs,
 } from "./index.ts"
 
 test("RouterApi methods return what the navigator returns", () => {
@@ -53,20 +51,7 @@ test("the nine adapter API types are exported from hamur/adapter", () => {
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
-test("without typegen output RouteValue.name is string and useData<T> gives T", () => {
-  const check = (
-    route: RouteValue,
-    args: UseDataArgs<"anything">,
-    data: RouteLoaderData<{ a: 1 }>,
-    unnamed: RouteLoaderData<unknown>,
-  ) => {
-    const same: [
-      Equal<typeof route.name, string>,
-      Equal<typeof args, []>,
-      Equal<typeof data, { a: 1 }>,
-      Equal<typeof unnamed, unknown>,
-    ] = [true, true, true, true]
-    return same
-  }
+test("without typegen output RouteValue.name is string", () => {
+  const check = (route: RouteValue): Equal<typeof route.name, string> => true
   expect(typeof check).toBe("function")
 })

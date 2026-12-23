@@ -5,15 +5,6 @@ import type { LayoutLoader } from "../app/routes.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "./handler.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { defineHandler, nameServerFunction } from "./function.ts"
-
-const slowPage: LazyRoute = {
-  name: "slow",
-  path: "/slow",
-  hasLoader: true,
-  children: [],
-  component: async () => ({ default: "slow" }),
-  loader: async () => ({ load: async () => (await Bun.sleep(90), {}) }),
-}
 const nested = (parent: string): LazyRoute => ({
   name: parent,
   path: `/${parent}`,
@@ -43,28 +34,6 @@ function start(
 }
 
 const html = (response: Response) => response.text()
-
-test("with devSlowWarning a loader still running logs one line, and a production handler logs none", async () => {
-  const dev = start([slowPage], { dev: true, devSlowWarning: 20 })
-  await html(await dev.get("/slow"))
-  await Bun.sleep(40)
-  expect(dev.lines.filter((line) => line.includes("is still running"))).toEqual([
-    "[hamur] " + diagnostic("HAMUR_W1239", "loader of slow is still running after 0.02 s (/slow)"),
-  ])
-
-  const production = start([slowPage], { devSlowWarning: 20 })
-  await html(await production.get("/slow"))
-  await Bun.sleep(40)
-  expect(production.lines.filter((line) => line.includes("is still running"))).toEqual([])
-  setDevWarnings(undefined)
-})
-
-test("devSlowWarning false turns the warning off in dev", async () => {
-  const off = start([slowPage], { dev: true, devSlowWarning: false })
-  await html(await off.get("/slow"))
-  await Bun.sleep(40)
-  expect(off.lines.filter((line) => line.includes("is still running"))).toEqual([])
-})
 
 test("a parent that rendered no Outlet logs one line per pair however often the child is requested; one that rendered it logs none", async () => {
   const missing = start([nested("omiss")], { dev: true })

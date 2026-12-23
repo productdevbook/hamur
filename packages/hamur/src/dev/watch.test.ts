@@ -7,7 +7,69 @@ import { createIgnore } from "../scan/ignore.ts"
 import { parseRules } from "../shared/glob.ts"
 import { validateConfig } from "../config/validate.ts"
 import { namedDirs, type WatchDir } from "./named-dirs.ts"
-import { changedBetween, FileSet, isIgnored, snapshotFiles, watchFiles, wslPollNotice, type Watcher } from "./watch.ts"
+import {
+  batchScans,
+  changedBetween,
+  FileSet,
+  isIgnored,
+  snapshotFiles,
+  watchFiles,
+  wslPollNotice,
+  type Watcher,
+} from "./watch.ts"
+
+describe("batchScans", () => {
+  test("with the watcher late, requests after each save wait for a fresh scan", async () => {
+    let version = 1
+    let observed = 0
+    const scans: PromiseWithResolvers<void>[] = []
+    const check = batchScans(async () => {
+      const current = version
+      const gate = Promise.withResolvers<void>()
+      scans.push(gate)
+      await gate.promise
+      observed = current
+    })
+    const request = async () => {
+      await check()
+      return observed
+    }
+
+    const first = request()
+    expect(scans).toHaveLength(1)
+    version++
+    const burst = Array.from({ length: 8 }, request)
+    expect(scans).toHaveLength(1)
+    scans[0]!.resolve()
+    expect(await first).toBe(1)
+    expect(scans).toHaveLength(2)
+    version++
+    const last = request()
+    expect(scans).toHaveLength(2)
+    scans[1]!.resolve()
+    expect(await Promise.all(burst)).toEqual(Array(8).fill(2))
+    expect(scans).toHaveLength(3)
+    scans[2]!.resolve()
+    expect(await last).toBe(3)
+    expect(scans).toHaveLength(3)
+  })
+
+  test("a failed scan releases its own callers and the queue recovers", async () => {
+    const gate = Promise.withResolvers<void>()
+    let scans = 0
+    const check = batchScans(async () => {
+      if (++scans === 1) await gate.promise
+      if (scans === 2) throw new Error("scan failed")
+    })
+    const first = check()
+    const waiting = Promise.allSettled([check(), check()])
+    gate.resolve()
+    await first
+    expect((await waiting).map((result) => result.status)).toEqual(["rejected", "rejected"])
+    await check()
+    expect(scans).toBe(3)
+  })
+})
 
 describe("isIgnored", () => {
   test.each([

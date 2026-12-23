@@ -57,9 +57,9 @@ A page and a layout with the `html` library:
 
 @include samples/layout.ts
 
-A page that needs a value before it renders has a `load` file next to it, with the same name and a `.load.ts` ending. `blog/[slug].load.ts` loads the data for `blog/[slug].ts`. It runs on the server for the first render and in the browser for every navigation, and it calls handlers for anything that lives on the server. See [Data](/data#xloadts).
+A page that needs data names it in `reads`, with the handlers of `server/` that give it. This is `blog/[slug].ts`. See [Data](/data).
 
-@include samples/loader.ts
+@include samples/page-reads.ts
 
 ## Server
 

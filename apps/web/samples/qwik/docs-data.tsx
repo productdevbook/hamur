@@ -3,6 +3,7 @@ import {
   ErrorBoundary,
   type ErrorBoundaryFallbackProps,
   HeadTitle,
+  read,
   useAsyncData,
   useCookie,
   useData,
@@ -10,6 +11,9 @@ import {
   useSeoMeta,
   useState,
 } from "@hamur/adapter-qwik"
+import { getGreeting } from "#server"
+
+export const reads = { greeting: read(getGreeting) }
 
 const Fallback = component$((props: ErrorBoundaryFallbackProps) => (
   <p>
@@ -18,7 +22,7 @@ const Fallback = component$((props: ErrorBoundaryFallbackProps) => (
 ))
 
 export default component$(() => {
-  const data = useData<{ greeting: string }>()
+  const data = useData(reads)
   const stats = useAsyncData(
     "stats",
     $(async () => ({ visits: 42 })),
@@ -30,7 +34,7 @@ export default component$(() => {
   return (
     <main>
       <HeadTitle title="Dashboard" />
-      <p>{data.value?.greeting}</p>
+      <p>{data.value.greeting.text}</p>
       <p>Visits: {stats.data?.visits}</p>
       <button onClick$={() => posts.refresh()}>Reload {posts.data?.length ?? 0} posts</button>
       <button onClick$={() => count.value++}>{count.value}</button>

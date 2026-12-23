@@ -68,8 +68,6 @@ declare module "@hamur/adapter-svelte" {
   export { ReadSource } from "hamur/app"
   export { Reads } from "hamur/app"
   export { default as RouteAnnouncer } from "./src/RouteAnnouncer.svelte"
-  export { RouteDataName } from "hamur/adapter"
-  export { RouteDataOf } from "hamur/adapter"
   export { RouteValue } from "hamur/adapter"
   export { RouterApi } from "hamur/adapter"
   type ServerHeadInput = Omit<HeadInput, "title" | "titleTemplate">
@@ -261,11 +259,6 @@ declare module "@hamur/adapter-svelte" {
   ): {
     readonly value: DataOf<R>
   }
-  export function useData<T = unknown>(
-    ...unknownRoute: UseDataArgs<T>
-  ): {
-    readonly value: RouteLoaderData<T>
-  }
   export function useDeferred<T>(promise: T): Deferred<Awaited<T>>
   export function useError(): {
     readonly value: RouteError | undefined
@@ -388,11 +381,6 @@ declare module "@hamur/adapter-svelte" {
   export function useRoute<N extends RouteName = never>(): RouteFor<N>
   export function useRoute(): RouteValue
   export function useRouteAnnouncer(): RouteAnnouncerState & RouteAnnouncerActions
-  export function useRouteData<N extends RouteDataName>(
-    name: N,
-  ): {
-    readonly value: RouteDataOf<N>
-  }
   export function useRouter(): RouterApi
   export function useRuntimeConfig(): ClientRuntimeConfig
   export function useRuntimeHook<K extends keyof AppHooks>(name: K, fn: AppHooks[K]): void

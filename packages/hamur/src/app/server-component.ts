@@ -170,8 +170,8 @@ export function takeServerHTML(app: AppContext, uid: string, name?: string): str
 }
 
 /**
- * The markup of server-only page `route` in the document at `url`, fetched as a load would (server middleware, route
- * rules and middleware, the page's `load`, the caches of its URL): the `hamur-component[data-hamur-page]` of that name outside
+ * The markup of server-only page `route` in the document at `url`, fetched as a visit would (server middleware, route
+ * rules and middleware, the page's `reads`, the caches of its URL): the `hamur-component[data-hamur-page]` of that name outside
  * `noscript` and any other page element. `undefined` when the answer is not that page's document (a redirect, which is not
  * followed, an error status, another page), so the navigator loads the document instead.
  */

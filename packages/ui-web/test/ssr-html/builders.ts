@@ -73,10 +73,12 @@ import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
 import { headerBuilders } from './header'
+import { drillDownMenuBuilders } from './drill-down-menu'
 import { sectionNavBuilders } from './section-nav'
 import { logBuilders } from './log'
 import { linkCardBuilders } from './link-card'
 import { loadingOverlayBuilders } from './loading-overlay'
+import { tableOfContentsBuilders } from './table-of-contents'
 import { phoneInputBuilders } from './phone-input'
 import { treegridBuilders } from './treegrid'
 import { emojiPickerBuilders } from './emoji-picker'
@@ -770,9 +772,11 @@ export const builders: Record<string, WebBuilder> = {
   ...bottomNavigationBuilders(),
   ...sectionNavBuilders(),
   ...headerBuilders(),
+  ...drillDownMenuBuilders(),
   ...logBuilders(),
   ...linkCardBuilders(),
   ...loadingOverlayBuilders(),
+  ...tableOfContentsBuilders(),
   ...phoneInputBuilders(),
   ...treegridBuilders(),
   ...emojiPickerBuilders(),

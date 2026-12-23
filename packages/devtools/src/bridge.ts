@@ -67,7 +67,6 @@ export function serveBridge(page: DevtoolsPage): void {
           ...snapshot,
           payload: {
             ...snapshot.payload,
-            data: {},
             reads: snapshot.payload.reads.map(({ data: _data, input: _input, ...read }) => read),
             state: {},
           },

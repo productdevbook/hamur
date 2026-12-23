@@ -35,11 +35,11 @@ export default function Member({ children }) {
   const [state] = useState("member", from);
   return <><p id="member">{[useData(reads).from, data, state].join(" ")}</p><a href="/dashboard">to /dashboard</a>{children}</>;
 }`,
-  "app/pages/lang.tsx": `import { useData } from "@hamur/adapter-react";
-export default function Lang() { const data = useData<{ lang: string; from: string }>(); return <h1>{"lang " + data.lang + " " + data.from}</h1>; }`,
-  "app/pages/lang.load.ts": `export const searchKeys = ["lang"];
-export const load = ({ query }) => ({ lang: query.lang ?? "none", from: typeof document === "undefined" ? "build" : "browser" });
-export const entries = () => [{ lang: "en" }, { lang: "de" }];`,
+  "app/pages/lang.tsx": `import { read, searchParam, useData } from "@hamur/adapter-react";
+const find = async ({ lang }) => (lang ?? "none") + " " + (typeof document === "undefined" ? "build" : "browser");
+export const reads = { found: read(find, { lang: searchParam("lang") }) };
+export const entries = [{ lang: "en" }, { lang: "de" }];
+export default function Lang() { return <h1>{"lang " + useData(reads).found}</h1>; }`,
   ...Object.fromEntries(
     ["welcome", "dashboard"].map((name) => [
       `app/pages/${name}.tsx`,

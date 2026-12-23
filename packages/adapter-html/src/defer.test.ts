@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import { currentState } from "./context.ts"
-import { Await, ErrorBoundary, onPrehydrate, useData } from "./index.ts"
+import { Await, ErrorBoundary, onPrehydrate, read, useData } from "./index.ts"
 import { render } from "./runtime/server.ts"
 import { FakeElement, parseHTML } from "../../../tests/utils/fake-dom.ts"
+import { readHandler } from "../../../tests/utils/server-reads.ts"
 
 type Handler = (options: Record<string, unknown>) => {
   fetch(request: Request): Promise<Response>
@@ -24,16 +25,28 @@ const delay = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeou
 const MANIFEST = { entry: "/_hamur/e.js", css: [], routes: {} }
 const ENTRY = '<script type="module" src="/_hamur/e.js"'
 
-const pageRoute = (page: () => string, load: () => Record<string, unknown>) => ({
+/** The lazy read `run`, as the page declares it and as the build writes it. */
+function lazyRead(run: () => Promise<string>) {
+  const handler = readHandler(run)
+  return {
+    declared: read(handler as unknown as () => Promise<string>, undefined, { lazy: true }),
+    record: { h: handler.id, lazy: true },
+    handler: async () => handler,
+  }
+}
+
+const pageRoute = (page: () => string, reads: Record<string, ReturnType<typeof lazyRead>> = {}) => ({
   name: "page",
   path: "/",
   children: [],
   component: async () => ({ default: page }),
-  loader: async () => ({ load }),
+  reads: Object.fromEntries(Object.entries(reads).map(([name, { record }]) => [name, record])),
+  readHandlers: Object.fromEntries(Object.entries(reads).map(([name, { handler }]) => [name, handler])),
 })
 
+const REVIEWS = { slow: lazyRead(() => delay(60, "ready")), later: lazyRead(() => delay(120, "done")) }
 function Reviews(): string {
-  const { slow, later } = useData() as unknown as { slow: Promise<string>; later: Promise<string> }
+  const { slow, later } = useData({ slow: REVIEWS.slow.declared, later: REVIEWS.later.declared })
   return `<main>${Await(slow, { fallback: "<p>Loading reviews</p>", then: (text) => `<p>${text}</p>` })}${Await(later, { fallback: "<p>Loading more</p>", then: (text) => `<p>${text}</p>` })}</main>`
 }
 
@@ -76,7 +89,7 @@ function swapped(html: string, rootId: string): FakeElement {
 
 test("a streamed html page sends each fallback in <hamur-defer> first, then each value in a template with one nonce swap script; the swap leaves the value once", async () => {
   const handler = createAppHandler({
-    routes: [pageRoute(Reviews, () => ({ slow: delay(60, "ready"), later: delay(120, "done") }))],
+    routes: [pageRoute(Reviews, REVIEWS)],
     adapter: { render },
     rootId: "app",
     manifest: MANIFEST,
@@ -130,7 +143,7 @@ describe("a document in a deferred part whose component is not loaded yet", () =
       })}</main>`
     const logged: string[] = []
     const handler = createAppHandler({
-      routes: [pageRoute(Page, () => ({}))],
+      routes: [pageRoute(Page)],
       adapter: { render },
       rootId: "app",
       manifest: MANIFEST,
@@ -191,12 +204,13 @@ describe("a document in a deferred part whose component is not loaded yet", () =
 })
 
 test("an onPrehydrate in a streamed deferred part writes its nonce script after its element inside the part's template", async () => {
+  const reads = { slow: lazyRead(() => delay(40, "ready")) }
   const Page = () => {
-    const { slow } = useData() as unknown as { slow: Promise<string> }
+    const { slow } = useData({ slow: reads.slow.declared })
     return `<main>${Await(slow, { fallback: "<p>Loading</p>", then: (text) => `<p ${onPrehydrate((el) => void (el.textContent += "!"))}>${text}</p>` })}</main>`
   }
   const handler = createAppHandler({
-    routes: [pageRoute(Page, () => ({ slow: delay(40, "ready") }))],
+    routes: [pageRoute(Page, reads)],
     adapter: { render },
     rootId: "app",
     manifest: MANIFEST,
@@ -215,11 +229,11 @@ test("an onPrehydrate in a streamed deferred part writes its nonce script after 
   expect(script).toEndWith(`)(e)})(document.querySelector("[data-hamur-p=p0]"))`)
 })
 
-test("an answer sent whole (a bot, the prerender) renders each value in place, a load's and the page's own, with no placeholder or swap", async () => {
+test("an answer sent whole (a bot, the prerender) renders each value in place, a read's and the page's own, with no placeholder or swap", async () => {
   const Page = () =>
     `<main>${Reviews()}${Await(delay(30, "own"), { fallback: "<p>Loading own</p>", then: (text) => `<p>${text}</p>` })}</main>`
   const handler = createAppHandler({
-    routes: [pageRoute(Page, () => ({ slow: delay(20, "ready"), later: delay(40, "done") }))],
+    routes: [pageRoute(Page, REVIEWS)],
     adapter: { render },
     rootId: "app",
     manifest: MANIFEST,
@@ -240,14 +254,16 @@ test("an answer sent whole (a bot, the prerender) renders each value in place, a
 
 test("a late rejection with no error keeps the fallback and is logged masked; a value past app.streamTimeout renders error with the 504; the stream then ends", async () => {
   const lines: string[] = []
+  const reads = {
+    bad: lazyRead(() => new Promise<string>((_, reject) => setTimeout(() => reject(new Error("secret detail")), 30))),
+  }
   const Page = () => {
-    const { bad } = useData() as unknown as { bad: Promise<string> }
+    const { bad } = useData({ bad: reads.bad.declared })
     const never = new Promise<string>(() => {})
     return `<main>${Await(bad, { fallback: "<p>Loading bad</p>", then: (text) => `<p>${text}</p>` })}${Await(never, { fallback: "<p>Loading never</p>", then: (text) => text, error: (error) => `<p>${error.message}</p>` })}</main>`
   }
-  const load = () => ({ bad: new Promise((_, reject) => setTimeout(() => reject(new Error("secret detail")), 30)) })
   const handler = createAppHandler({
-    routes: [pageRoute(Page, load)],
+    routes: [pageRoute(Page, reads)],
     adapter: { render },
     rootId: "app",
     manifest: MANIFEST,
@@ -274,7 +290,7 @@ const own = (ms: number) =>
 test("the placeholder id is reserved, so an app element with id d0 is left alone by the swap", async () => {
   const Page = () => `<main><section id="d0">app</section>${own(20)}</main>`
   const handler = createAppHandler({
-    routes: [pageRoute(Page, () => ({}))],
+    routes: [pageRoute(Page)],
     adapter: { render },
     rootId: "app",
     manifest: MANIFEST,
@@ -292,12 +308,7 @@ test("the placeholder id is reserved, so an app element with id d0 is left alone
 test("the html render stays a string: a page with nothing deferred keeps content-length and render:html sees its body; a deferred page's body is a string too", async () => {
   const seen: string[] = []
   const handler = createAppHandler({
-    routes: [
-      pageRoute(
-        () => "<main>plain</main>",
-        () => ({}),
-      ),
-    ],
+    routes: [pageRoute(() => "<main>plain</main>")],
     adapter: { render },
     rootId: "app",
     manifest: MANIFEST,
@@ -344,7 +355,7 @@ test("an ErrorBoundary that catches drops the parts of its children, so no templ
       fallback: () => "<p>caught</p>",
     })}${own(30)}</main>`
   const handler = createAppHandler({
-    routes: [pageRoute(Page, () => ({}))],
+    routes: [pageRoute(Page)],
     adapter: { render },
     rootId: "app",
     manifest: MANIFEST,
@@ -361,7 +372,7 @@ test("an ErrorBoundary that catches drops the parts of its children, so no templ
 test("a render with stream false (a stream: false rule, a restoring form answer, a script-free page) waits for each value and writes it in place", async () => {
   const Page = () => `<main>${own(20)}</main>`
   const handler = createAppHandler({
-    routes: [pageRoute(Page, () => ({}))],
+    routes: [pageRoute(Page)],
     adapter: { render },
     rootId: "app",
     manifest: MANIFEST,

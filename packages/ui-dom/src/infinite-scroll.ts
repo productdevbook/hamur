@@ -49,7 +49,7 @@ import { LiveStatus } from './live-status'
 import { getTabbableNearElement } from './popups/tabbable'
 import { Frame, Timeout } from './popups/timeout'
 import { correctScrollAnchor, recordScrollAnchor, refreshScrollAnchor } from './scroll-anchor'
-import type { ScrollAnchorRecord, ScrollAnchorSpace } from './scroll-anchor'
+import { suspendScrollAnchoring } from './scroll-anchoring'
 import { findScrollableAncestor } from './scrollable'
 import { findVirtualizerHandle } from './virtualizer-host'
 import type { VirtualizerHandle } from './virtualizer-host'
@@ -204,7 +204,7 @@ export class InfiniteScrollController {
   private focusedArticle: HTMLElement | null = null
   private lastCount = -1
   private pendingTriggerFocus: InfiniteScrollSide | null = null
-  private startRecord: ScrollAnchorRecord | null = null
+  private correctStart: (() => void) | null = null
   private startScrollCleanup: (() => void) | null = null
   private snapshot: InfiniteScrollSnapshot
 
@@ -264,7 +264,6 @@ export class InfiniteScrollController {
     })
     this.checkTimeout.clear()
     this.focusFrame.cancel()
-    this.startFrame.cancel()
     this.clearStartRecord()
     this.status.clear()
   }
@@ -356,9 +355,16 @@ export class InfiniteScrollController {
       signal: abort.signal,
     }) as InfiniteScrollLoadDetails
     const articlesBefore = new Set(this.articles.keys())
-    const startRecord = side === 'start' ? this.recordStart() : null
-    const result = params.onLoadMore?.(details)
+    if (side === 'start') this.recordStart()
+    let result
+    try {
+      result = params.onLoadMore?.(details)
+    } catch (error) {
+      if (side === 'start') this.clearStartRecord()
+      throw error
+    }
     if (details.isCanceled) {
+      if (side === 'start') this.clearStartRecord()
       return false
     }
     runtime.abort?.abort()
@@ -374,9 +380,6 @@ export class InfiniteScrollController {
     }
     runtime.pressed =
       reason === 'trigger-press' && trigger ? { trigger, articles: articlesBefore } : null
-    if (startRecord) {
-      this.setStartRecord(startRecord)
-    }
     if (isThenable(result)) {
       runtime.pending = true
       const settle = (failed: boolean) => {
@@ -827,58 +830,39 @@ export class InfiniteScrollController {
   // -------------------------------------------------------------------------------------------
   // The start side: the reading position across a prepend (row 31)
 
-  private getStartScroller() {
-    const sentinel = this.sides.start.sentinel
-    return sentinel ? this.getObserverRoot(sentinel) : null
-  }
-
-  private getStartSpace(): ScrollAnchorSpace {
-    return {
-      scroller: this.getStartScroller(),
-      vertical: this.getParams().orientation === 'vertical',
-    }
-  }
-
-  private recordStart(): ScrollAnchorRecord | null {
+  private recordStart() {
+    this.clearStartRecord()
     const feed = this.feed
     const ordered = this.getOrdered()
     const first = ordered[0]
-    if (!feed || !first || findVirtualizerHandle(first, feed)) {
-      return null
-    }
-    const space = this.getStartSpace()
-    const rtl = !space.vertical && this.isRtl(space.scroller ?? first)
-    return recordScrollAnchor(
-      ordered,
-      { ...space, rtl },
-      this.getScrollerRect(space.scroller, first),
-    )
-  }
+    if (!feed || !first || findVirtualizerHandle(first, feed)) return
 
-  private setStartRecord(record: ScrollAnchorRecord) {
-    this.clearStartRecord()
-    this.startRecord = record
-    const target: EventTarget = this.getStartScroller() ?? ownerWindow(record.element)
-    const onScroll = () => {
-      if (this.startRecord) {
-        refreshScrollAnchor(this.startRecord, this.getStartSpace())
-      }
-    }
+    const sentinel = this.sides.start.sentinel
+    const scroller = sentinel ? this.getObserverRoot(sentinel) : null
+    const vertical = this.getParams().orientation === 'vertical'
+    const space = { scroller, vertical, rtl: !vertical && this.isRtl(scroller ?? first) }
+    const record = recordScrollAnchor(ordered, space, this.getScrollerRect(scroller, first))
+    if (!record) return
+
+    // A render can reapply the scroller's authored style. Exclude the feed as well.
+    const restore = vertical && scroller ? suspendScrollAnchoring(scroller) : undefined
+    const restoreFeed = restore && suspendScrollAnchoring(feed)
+    const target: EventTarget = scroller ?? ownerWindow(first)
+    const onScroll = () => refreshScrollAnchor(record, space)
     target.addEventListener('scroll', onScroll, { passive: true })
-    this.startScrollCleanup = () => target.removeEventListener('scroll', onScroll)
+    this.correctStart = () => correctScrollAnchor(record, space)
+    this.startScrollCleanup = () => {
+      target.removeEventListener('scroll', onScroll)
+      restoreFeed?.()
+      restore?.()
+    }
   }
 
   private clearStartRecord() {
+    this.startFrame.cancel()
     this.startScrollCleanup?.()
     this.startScrollCleanup = null
-    this.startRecord = null
-  }
-
-  /** Moves the scroller by whatever distance the recorded Article moved. */
-  private correctStart() {
-    if (this.startRecord) {
-      correctScrollAnchor(this.startRecord, this.getStartSpace())
-    }
+    this.correctStart = null
   }
 
   // -------------------------------------------------------------------------------------------
@@ -898,7 +882,7 @@ export class InfiniteScrollController {
       }
       this.observe(side)
     })
-    this.correctStart()
+    this.correctStart?.()
     INFINITE_SCROLL_SIDES.forEach((side) => this.afterSideRender(side, count))
     if (this.pendingTriggerFocus) {
       const side = this.pendingTriggerFocus
@@ -924,6 +908,8 @@ export class InfiniteScrollController {
     }
     const labels = this.getLabels()
     if (status === 'loading') {
+      // A controlled loading flag can arrive one render after the request, before the frame.
+      if (side === 'start') this.startFrame.cancel()
       if (previous !== 'loading') {
         if (!runtime.started) {
           runtime.countAtLoad = count
@@ -953,7 +939,7 @@ export class InfiniteScrollController {
     }
     if (side === 'start') {
       this.startFrame.request(() => {
-        this.correctStart()
+        this.correctStart?.()
         this.clearStartRecord()
       })
     }

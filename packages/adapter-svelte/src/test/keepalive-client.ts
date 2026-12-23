@@ -64,7 +64,7 @@ async function run(
       meta: {},
       matched: [{ name, path: `/${name}`, meta: {} }],
     }
-    const payload = { data: { [name]: name }, reads: { [name]: { own: `read ${name}` } } }
+    const payload = { reads: { [name]: { own: `read ${name}` } } }
     const tree = keep.paint(
       {
         components: [

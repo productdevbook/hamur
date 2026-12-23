@@ -534,6 +534,18 @@ const unsorted: ComponentInfo[] = [
     keys: [['Esc', 'Closes the popover']],
   },
   {
+    id: 'popover-toggletip',
+    label: 'Popover Toggletip',
+    group: 'Overlays',
+    blurb: 'A short note behind an info button, read out while focus stays on the button.',
+    more: 'The announce prop of the popover’s Root.',
+    parts: ['Root', 'Trigger', 'Positioner', 'Popup', 'Arrow'],
+    keys: [
+      ['Enter Space', 'Opens and closes the note'],
+      ['Esc', 'Closes the note'],
+    ],
+  },
+  {
     id: 'popover-detached-triggers-simple',
     label: 'Popover Detached Triggers Simple',
     group: 'Overlays',
@@ -867,6 +879,39 @@ const unsorted: ComponentInfo[] = [
     keys: [
       ['Tab', 'Focus shows the tooltip'],
       ['Esc', 'Hides it'],
+    ],
+  },
+  {
+    id: 'truncated-text',
+    label: 'Truncated Text',
+    group: 'Overlays',
+    blurb: 'Text cut to its box, with the whole string in a tooltip only while it is cut.',
+    more: 'At the end, after some lines or in the middle. A cut text is reachable by keyboard, and copying a middle cut gives the whole string.',
+    parts: ['Root', 'Text', 'Portal', 'Positioner', 'Popup', 'Arrow'],
+    keys: [
+      ['Tab', 'Focuses a cut text and shows the whole string'],
+      ['Esc', 'Hides it'],
+    ],
+  },
+  {
+    id: 'truncated-text-table',
+    label: 'Truncated Text Table',
+    group: 'Overlays',
+    blurb: 'File names inside links and keys cut in the middle, in a table.',
+    more: 'A text inside a link adds no tab stop of its own: focus on the link shows the whole name.',
+    parts: ['Root', 'Text', 'Portal', 'Positioner', 'Popup'],
+    keys: [['Tab', 'Moves through the links and the cut keys; each shows its whole string']],
+  },
+  {
+    id: 'truncated-text-popover',
+    label: 'Truncated Text Popover',
+    group: 'Overlays',
+    blurb: 'A button in each row that shows the whole name in a popover, for touch.',
+    more: 'A touch opens no tooltip, so the app offers the whole string on activation.',
+    parts: ['Root', 'Text', 'Portal', 'Positioner', 'Popup', 'Popover.Root', 'Popover.Trigger'],
+    keys: [
+      ['Enter Space', 'Opens the popover from Details'],
+      ['Esc', 'Closes it and returns to Details'],
     ],
   },
   {
@@ -1259,6 +1304,18 @@ const unsorted: ComponentInfo[] = [
     more: 'The indicator fills the space between them.',
     parts: ['Root', 'Control', 'Track', 'Indicator', 'Thumb'],
     keys: [['← →', 'Steps the focused thumb']],
+  },
+  {
+    id: 'slider-range-slider-histogram',
+    label: 'Slider Range Slider Histogram',
+    group: 'Inputs',
+    blurb: 'A price range over bars that show how many stays there are at each price.',
+    more: 'CSS colors the bars in range from the Root’s two range variables; a released thumb announces the count.',
+    parts: ['Root', 'Label', 'Value', 'Control', 'Track', 'Indicator', 'Thumb'],
+    keys: [
+      ['← →', 'Steps the focused thumb by 1'],
+      ['PageUp PageDown', 'Steps it by 50'],
+    ],
   },
   {
     id: 'slider-steps',
@@ -2470,6 +2527,51 @@ const unsorted: ComponentInfo[] = [
       'MenuLabel',
     ],
     keys: [['Ctrl+B ⌘B', 'Collapses or expands the sidebar']],
+  },
+  {
+    id: 'table-of-contents',
+    label: 'Table Of Contents',
+    group: 'Layout',
+    blurb: 'The “On this page” list of links that marks the section being read.',
+    more: 'Real links the browser follows, under a sticky header; one of them is current while the page scrolls.',
+    parts: ['Root', 'List', 'Item', 'Link'],
+    keys: [
+      ['Tab', 'Moves to the next link'],
+      ['Enter', 'Follows the link; focus goes to the section'],
+    ],
+  },
+  {
+    id: 'table-of-contents-scroller',
+    label: 'Table Of Contents Scroller',
+    group: 'Layout',
+    blurb: 'A list beside a box that scrolls on its own.',
+    more: 'The box is the scroll container; the list keeps its current link in view by scrolling itself.',
+    parts: ['Root', 'List', 'Item', 'Link'],
+    keys: [
+      ['Enter', 'Follows the link; the box scrolls to the section'],
+    ],
+  },
+  {
+    id: 'table-of-contents-compact',
+    label: 'Table Of Contents Compact',
+    group: 'Layout',
+    blurb: 'The list in a collapsible whose trigger names the current section.',
+    more: 'The panel stays mounted, so the value is followed while it is closed.',
+    parts: ['Root', 'List', 'Item', 'Link', 'Collapsible.Root', 'Collapsible.Trigger', 'Collapsible.Panel'],
+    keys: [
+      ['Enter Space', 'Opens or closes the list'],
+    ],
+  },
+  {
+    id: 'table-of-contents-hash',
+    label: 'Table Of Contents Hash',
+    group: 'Layout',
+    blurb: 'The address follows the section while the reader scrolls.',
+    more: 'onValueChange writes the fragment with history.replaceState, after the scroll pauses.',
+    parts: ['Root', 'List', 'Item', 'Link'],
+    keys: [
+      ['Enter', 'Follows the link and adds a history entry'],
+    ],
   },
   {
     id: 'bottom-navigation',
@@ -4364,6 +4466,38 @@ const unsorted: ComponentInfo[] = [
       ['0-9', 'Types into the segment; focus stays'],
       ['Tab', 'Moves to the next segment'],
     ],
+  },
+  {
+    id: 'duration-field',
+    label: 'Duration Field',
+    group: 'Inputs',
+    blurb: 'A length of time typed in hour and minute segments.',
+    more: 'Values are ISO 8601 durations such as PT1H30M; an empty segment counts as 0.',
+    parts: ['Root', 'Input', 'Segment', 'Clear'],
+    keys: [
+      ['0-9', 'Types into the focused segment and moves on when no further digit fits'],
+      ['↑ ↓', 'Steps the focused segment; the first one stops at its ends, the others wrap'],
+      ['← →', 'Moves to the previous or next segment'],
+      ['Backspace', 'Deletes a digit; on an empty segment moves back'],
+    ],
+  },
+  {
+    id: 'duration-field-units',
+    label: 'Duration Field Units',
+    group: 'Inputs',
+    blurb: 'Duration fields in days, in minutes with milliseconds, and without unit words.',
+    more: 'largestUnit sets the first segment, granularity the finest one.',
+    parts: ['Root', 'Input', 'Segment'],
+    keys: [['PageUp PageDown', 'Steps days by 7, hours by 6, minutes and seconds by 15']],
+  },
+  {
+    id: 'duration-field-form',
+    label: 'Duration Field Form',
+    group: 'Inputs',
+    blurb: 'A required duration with a maximum inside Field and Form.',
+    more: 'The duration submits under the Field name from one hidden text input.',
+    parts: ['Root', 'Input', 'Segment'],
+    keys: [['Enter', 'Submits the form, as in any text input']],
   },
   {
     id: 'time-field',
@@ -6700,6 +6834,38 @@ const unsorted: ComponentInfo[] = [
     keys: [['Tab', 'Moves on as through any content']],
   },
   {
+    id: 'drill-down-menu',
+    label: 'Drill Down Menu',
+    group: 'Layout',
+    blurb: 'A multi-level list of links shown one level at a time, with a back button.',
+    more: 'Links and disclosure buttons, not an ARIA menu: focus follows the level and Escape goes back.',
+    parts: ['Root', 'Viewport', 'Level', 'Back', 'Title', 'List', 'Item', 'Link', 'Trigger'],
+    keys: [
+      ['Tab', 'Moves through the rows of the level shown'],
+      ['↑ ↓ Home End', 'Moves between the rows'],
+      ['← →', 'Goes back or opens a level, mirrored right to left'],
+      ['Esc', 'Goes back a level'],
+    ],
+  },
+  {
+    id: 'drill-down-menu-drawer',
+    label: 'Drill Down Menu Drawer',
+    group: 'Layout',
+    blurb: 'A menu button that opens the levels in a panel, at the current page.',
+    more: 'A followed link closes the Drawer; Escape goes back a level before it closes it.',
+    parts: ['Root', 'Viewport', 'Level', 'Back', 'Title', 'List', 'Item', 'Link', 'Trigger'],
+    keys: [['Esc', 'Goes back a level, at the root closes the panel']],
+  },
+  {
+    id: 'drill-down-menu-responsive',
+    label: 'Drill Down Menu Responsive',
+    group: 'Layout',
+    blurb: 'A wide header with a Navigation Menu, a drill-down in a panel when it is narrow.',
+    more: 'One tree of links, two navigations, one of them displayed.',
+    parts: ['Root', 'Viewport', 'Level', 'Back', 'Title', 'List', 'Item', 'Link', 'Trigger'],
+    keys: [['Esc', 'Goes back a level, at the root closes the panel']],
+  },
+  {
     id: 'loading-overlay',
     label: 'Loading Overlay',
     group: 'Feedback',
@@ -6735,16 +6901,16 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'drill-down-menu',
+  'duration-field',
+  'table-of-contents',
+  'truncated-text',
   'section-nav',
   'log',
   'loading-overlay',
   'header',
   'color-mode',
   'sticky',
-  'link-card',
-  'bottom-navigation',
-  'treegrid',
-  'phone-input',
 ])
 
 /** `0` -> `01` */

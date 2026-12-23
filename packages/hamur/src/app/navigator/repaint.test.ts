@@ -4,15 +4,12 @@ import { holdChunks } from "../chunk.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import { emptyClientPaths } from "../client-paths.ts"
 import { setBuildId } from "../data.ts"
-import type { LazyRoute } from "../routes.ts"
-import type { PageMeta } from "../../adapter/types.ts"
 import {
   bindNavigator,
   documentListeners,
   entry,
   install,
   jsonResponse,
-  loadPage,
   makeNavigator,
   page,
   pop,
@@ -235,24 +232,6 @@ describe("the repaint before a click navigation", () => {
       }
     })
 
-    test("a click to a page whose kept data is old starts in the task after the click; with staleReload blocking it waits for the frame", async () => {
-      for (const staleReload of ["background", "blocking"] as const) {
-        const { started, navigator } = await heldSetup(undefined, {
-          routes: [page("index", "/"), loadPage("fast", "/fast")],
-          fetch: async () => routesAnswer({ fast: 1 }),
-          data: { staleReload },
-        })
-        const frameCount = frames.length
-        click("/fast")
-        await Bun.sleep(20)
-        expect(started).toEqual(staleReload === "background" ? [{ path: "/fast", frames: frameCount }] : [])
-        await settle()
-        expect(started.map((entry) => entry.path)).toEqual(["/fast"])
-        navigator.destroy()
-        history.replaceState(null, "", "/")
-      }
-    })
-
     test("two quick clicks start only the second", async () => {
       const { started } = await heldSetup()
       click("/fast")
@@ -357,144 +336,10 @@ describe("the repaint before a click navigation", () => {
       expect(frames.length).toBe(frameCount)
       expect(location.href).toBe("http://localhost/")
     })
-
-    test("a click on a page whose data a prefetch holds starts in the next task and sends no request", async () => {
-      const requests: string[] = []
-      const app = testApp()
-      const started: Array<{ path: string; frames: number }> = []
-      app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push({ path: to!.path, frames: frames.length }))
-      navigator = makeNavigator({
-        app,
-        root,
-        routes: [page("index", "/"), loadPage("docs", "/docs")],
-        baseURL: "/",
-        payload: {},
-        adapter: { update() {} },
-        fetch: async (input) => (requests.push(input), routesAnswer({ docs: { title: "Docs" } })),
-      })
-      const result = await navigator.prefetch("/docs")
-      expect(result).toEqual({ type: "loaded", data: { docs: { title: "Docs" } } })
-      expect(requests).toEqual(["/docs"])
-      const frameCount = frames.length
-      click("/docs")
-      await microtasks()
-      expect(started).toEqual([])
-      await until(() => started.length > 0)
-      expect(started).toEqual([{ path: "/docs", frames: frameCount }])
-      await settle()
-      await until(() => navigator!.get().state === "idle" && location.href === "http://localhost/docs")
-      expect(requests).toEqual(["/docs"])
-      expect(navigator.get().state).toBe("idle")
-    })
-
-    const prefetchedDocs = async () => {
-      const requests: string[] = []
-      const app = testApp()
-      const started: string[] = []
-      app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push(to!.path))
-      navigator = makeNavigator({
-        app,
-        root,
-        routes: [page("index", "/"), loadPage("docs", "/docs"), page("other", "/other")],
-        baseURL: "/",
-        payload: {},
-        adapter: { update() {} },
-        fetch: async (input) => (requests.push(input), routesAnswer({ docs: { title: "Docs" } })),
-      })
-      await navigator.prefetch("/docs")
-      requests.length = 0
-      return { requests, started, navigator }
-    }
-
-    test("two quick clicks on the page a prefetch holds keep it: the loader runs once and the page starts once", async () => {
-      const { requests, started } = await prefetchedDocs()
-      click("/docs")
-      click("/docs")
-      await settle()
-      await until(() => location.href === "http://localhost/docs")
-      expect(started).toEqual(["/docs"])
-      expect(requests).toEqual([])
-    })
-
-    test("a click on another page after a held click drops the held page's prefetch", async () => {
-      const { requests, started, navigator } = await prefetchedDocs()
-      click("/docs")
-      click("/other")
-      await settle()
-      await until(() => location.href === "http://localhost/other")
-      expect(started).toEqual(["/other"])
-      const shown = navigator.navigate("/docs")
-      await settle()
-      await shown
-      expect(requests).toEqual(["/docs"])
-    })
   })
 })
 
-test("a folder config's middleware keeps the whole query in the key of a shared load, as a page's own does", async () => {
-  const pass = () => undefined
-  const cases: Array<[string, LazyRoute["folderConfig"], PageMeta | undefined, number]> = [
-    ["folder middleware", [async () => ({ meta: { middleware: [pass] } })], undefined, 2],
-    ["page middleware", undefined, { middleware: [pass] }, 2],
-    ["no middleware", [async () => ({ meta: { layout: false } })], undefined, 1],
-  ]
-  for (const [label, folderConfig, meta, expected] of cases) {
-    let runs = 0
-    navigator = makeNavigator({
-      root,
-      routes: [
-        page("index", "/"),
-        {
-          ...loadPage("posts", "/posts"),
-          searchKeys: ["page"],
-          sharedLoader: async () => ({ load: () => (runs++, {}) }),
-          component: async () => ({ default: "posts", ...(meta ? { meta } : {}) }),
-          ...(folderConfig ? { folderConfig } : {}),
-        },
-      ],
-      baseURL: "/",
-      payload: {},
-      adapter: { update() {} },
-    })
-    await navigator.navigate("/")
-    await navigator.prefetch("/posts?page=2&other=x")
-    await navigator.navigate("/posts?page=2&other=y")
-    expect(runs, label).toBe(expected)
-    navigator.destroy()
-  }
-})
-
-test("a module's middleware keeps the whole query in the key of a shared load", async () => {
-  for (const [label, middleware, expected] of [
-    ["module middleware", [{ name: "pass", load: async () => ({ default: () => undefined }) }], 2],
-    ["none", [], 1],
-  ] as const) {
-    let runs = 0
-    navigator = makeNavigator({
-      root,
-      routes: [
-        page("index", "/"),
-        {
-          ...loadPage("posts", "/posts"),
-          searchKeys: ["page"],
-          sharedLoader: async () => ({ load: () => (runs++, {}) }),
-          component: async () => ({ default: "posts" }),
-        },
-      ],
-      middleware: [...middleware],
-      baseURL: "/",
-      payload: {},
-      adapter: { update() {} },
-    })
-    await navigator.navigate("/")
-    await navigator.prefetch("/posts?page=2&other=x")
-    await navigator.navigate("/posts?page=2&other=y")
-    expect(runs, label).toBe(expected)
-    navigator.destroy()
-  }
-})
-
-test("a page with no load file: a route middleware that awaits a check redirects on a client navigation, and the page never commits", async () => {
+test("a route middleware that awaits a check redirects on a client navigation, and the page never commits", async () => {
   const updates: string[] = []
   let checks = 0
   navigator = makeNavigator({

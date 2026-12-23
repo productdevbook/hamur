@@ -110,31 +110,10 @@ export function typegenFixture(
   return { root: () => root, run, tsc }
 }
 
-/** Gives `blog/[slug]` of the copy a load file, whose types nothing else in the fixture has; the restore after the test takes it away. */
-export async function addLoadFile({ root, run }: Pick<TypegenFixture, "root" | "run">): Promise<void> {
-  await Bun.write(
-    join(root(), "app/pages/blog/[slug].load.ts"),
-    [
-      `import type { LoadHead } from "hamur/app";`,
-      `import type { Route } from "./+types/[slug]";`,
-      `export const load = (({ params }) => ({ slug: params.slug, words: 3 })) satisfies Route.Load;`,
-      `export const head = (({ data, params }) => {`,
-      `  const slug: string = params.slug;`,
-      `  // @ts-expect-error the load does not return \`nope\``,
-      `  data.nope;`,
-      `  return { title: \`\${data.slug} \${data.words} \${slug}\` };`,
-      `}) satisfies LoadHead<typeof load>;`,
-      "",
-    ].join("\n"),
-  )
-  const { code, stdout } = await run([process.execPath, join(REPO, "packages/hamur/bin/hamur.ts"), "typegen", root()])
-  if (code !== 0) throw new Error(stdout)
-}
-
 /**
  * `app/pages/blog/route-types.ts` beside `blog/[slug]` reads its route types file: `Route.Params` is typed, `docs/[...path]`'s
  * param is a `string[]`, and `useData(reads)` gives the data of its handler (`read` turns the adapter's return into the value).
- * A wrong param and a wrong data field fail `tsc`. A second test has `ctx.params`, `Route.LoadData` and `useData<Route.Name>()` of a load file.
+ * A wrong param and a wrong data field fail `tsc`.
  */
 export function routeTypesTest(fixture: TypegenFixture, library: string, read: (expression: string) => string): void {
   const header = [
@@ -186,27 +165,6 @@ export function routeTypesTest(fixture: TypegenFixture, library: string, read: (
       ],
     )
     expect(errors).toEqual(["6 TS2339", "7 TS2322", "11 TS2322"])
-  }, 120_000)
-
-  test(`the route types file types ${library}'s load and useData of a load file; a wrong param or field fails tsc`, async () => {
-    await addLoadFile(fixture)
-    const errors = await check(
-      [
-        `export const load = ((ctx: Route.LoadContext) => ctx.params.slug.toUpperCase()) satisfies Route.Load;`,
-        `same<Equal<Route.LoadData, { slug: string; words: number }>>();`,
-        `export function check() {`,
-        `  const data = ${read("useData<Route.Name>()")};`,
-        `  same<Equal<typeof data, { slug: string; words: number }>>();`,
-        `  // @ts-expect-error`,
-        `  return ${read("useData<Route.Name>()")}.nope;`,
-        `}`,
-      ],
-      [
-        `export const load = ((ctx: Route.LoadContext) => ctx.params.nope) satisfies Route.Load;`,
-        `export const words: string = ${read("useData<Route.Name>()")}.words;`,
-      ],
-    )
-    expect(errors).toEqual(["6 TS2339", "7 TS2322"])
   }, 120_000)
 }
 

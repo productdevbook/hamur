@@ -120,7 +120,7 @@ function rawSearch(route: SearchRoute): Record<string, unknown> {
   }
 }
 
-/** The raw search keys of `route` that no search schema outputs (a layout's `searchKeys`, `utm_*`): an updater over `search` cannot see them, so a write carries them over. */
+/** The raw search keys of `route` that no search schema outputs (a layout's `searchParam()`, `utm_*`): an updater over `search` cannot see them, so a write carries them over. */
 export function uncoveredQuery(route: SearchRoute): Record<string, unknown> {
   return Object.fromEntries(Object.entries(rawSearch(route)).filter(([key]) => !Object.hasOwn(route.search, key)))
 }

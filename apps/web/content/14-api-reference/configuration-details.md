@@ -5,7 +5,7 @@ Every rule behind the [Configuration](/configuration) guide, and the keys that n
 ## Runtime config
 
 - Read `runtimeConfig` on the server with `useRuntimeConfig(event)` from `hamur/server`, or without the event (also at module scope, and as `server.runtimeConfig` in a server plugin). It returns the whole object, private keys and `public`.
-- A `load` gets the client part as `ctx.runtimeConfig`.
+- A function of `app/` that a [read](/data#data-without-a-server) calls gets the client part as `ctx.runtimeConfig`.
 - In a page, a layout or a component call `useRuntimeConfig()` from the adapter, with no event. It returns `{ public, app }` on the server and in the browser: `public` is the public part, and `app` is `{ baseURL, buildAssetsDir }`.
 - The private keys are never in it.
 - An app plugin runs outside a component, where `useRuntimeConfig()` throws. Read the same values from the plugin's argument: `app.config.public`, and `app.config.runtimeApp?.baseURL` for the base URL.
@@ -72,7 +72,7 @@ Default: `[]`.
 
 Default: `false`.
 
-- In `hamur dev`, `Link` with `prefetchOn="visibility"` prefetches nothing, and hover and focus prefetch load the page chunks only and run no `load`, since each `load` would run on a server that recompiles.
+- In `hamur dev`, `Link` with `prefetchOn="visibility"` prefetches nothing, and hover and focus prefetch load the page chunks only and call no handler, since each call would run on a server that recompiles.
 - `true` keeps the data prefetch of a build on hover and focus.
 - A built app is not affected.
 
@@ -139,7 +139,7 @@ Default: `true`.
 
 Default: `true`.
 
-- Each server-side `$fetch` and `ctx.fetch` of a request prints one indented line under that request's log line in `hamur dev`: `  ↳ GET /api/me 200 4ms (in-process)`, with `, cache hit`, `, cache miss` or `, cache stale` when a cached handler, a route-rule cache or a `serverCache` answered it.
+- Each server-side `$fetch` of a request prints one indented line under that request's log line in `hamur dev`: `  ↳ GET /api/me 200 4ms (in-process)`, with `, cache hit`, `, cache miss` or `, cache stale` when a cached handler, a route-rule cache or a `serverCache` answered it.
 - A call to another server prints `(network)`.
 - An in-process call prints no request line of its own.
 - The URL is the path without its query; `{ fullUrl: true }` prints the whole URL, the origin and query included.
@@ -393,7 +393,7 @@ Default: `"warn"`.
 
 Default: `false`.
 
-- `true` makes a server-preset build (bun, node, vercel, netlify, cloudflare) also write every page without params whose layouts, parents and page have no `load` and no `reads` and whose rules do not set `ssr: false`.
+- `true` makes a server-preset build (bun, node, vercel, netlify, cloudflare) also write every page without params whose layouts, parents and page have no `reads` and whose rules do not set `ssr: false`.
 - A page that marks itself with `meta.rules: { prerender: true }` is written without it; one that fetches per request sets `prerender: false`.
 - The static preset writes every page anyway.
 
@@ -418,7 +418,7 @@ Default: `true`.
 - A `useAsyncData` key and a `useFetch` `key` option you chose are never shared.
 - A call is not kept, and so runs for each page, when it fails, calls `taint()`, changes the status, a header or a cookie of the response, or returns a value that would not come back as it was (an `Error` inside it).
 - A `GET` handler that reads the request URL to answer shares the first page's answer; set `false` for it.
-- The loads of an `ensureStatic` page take only a value another such page's load made, so another page's call never hides a read of the request from the check; a call both kinds of page make can run once for each kind.
+- The calls of an `ensureStatic` page take only a value another such page's call made, so another page's call never hides a read of the request from the check; a call both kinds of page make can run once for each kind.
 
 ### `prerender.errorPages`
 
@@ -786,7 +786,7 @@ Default: `HTML_LIMITED_BOTS`.
 
 Default: `10000`.
 
-- Milliseconds a deferred value (a promise at the top level of what `load` returns) may stay pending.
+- Milliseconds a deferred value (the promise of a [lazy read](/data#data-the-page-does-not-wait-for)) may stay pending.
 - After that it is rejected with a 504 `Deferred value timed out`, and the streamed document ends once nothing else is pending; a page sent whole waits for its deferred values no longer than this.
 - Anything but a positive integer fails at load with `app.streamTimeout must be a positive integer of milliseconds (got 0)`.
 
@@ -800,12 +800,6 @@ Default: `["http", "https", "mailto", "tel", "sms"]`.
 - A path, `?query` or `#hash` target has no scheme and is not checked.
 - See [Routing](/routing).
 
-### `app.prefetchPreloadTags`
-
-Default: `false`.
-
-A prefetch that ran the target page's loads also runs their `head` exports and adds each `link rel="preload"` to the document as `rel="prefetch"`; the next navigation removes them.
-
 ### `app.cookieStore`
 
 Default: `true`.
@@ -816,7 +810,7 @@ The browser jar follows the `cookieStore` `change` event where the browser has i
 
 Default: `0`.
 
-Milliseconds the browser keeps the data of a `load` fresh; `meta.staleTime` of a page overrides it. See [Data](/data).
+Milliseconds the browser keeps the value of a read fresh; `meta.staleTime` of a page overrides it. See [Data](/data).
 
 ### `app.data.gcTime`
 
@@ -828,7 +822,7 @@ Milliseconds after a page stops showing its data before the browser deletes it; 
 
 Default: `"background"`.
 
-`"background"` shows stale data at once and runs the `load` after the navigation; `"blocking"` runs the `load` first and shows the page with its answer. See [the client data cache](/api-reference/data-details#the-client-data-cache).
+`"background"` shows stale data at once and reads it again after the navigation; `"blocking"` reads it first and shows the page with its answer. See [the client data cache](/api-reference/data-details#the-client-data-cache).
 
 ### `app.data.refreshOnFocus`
 
@@ -889,7 +883,7 @@ Default: `1000`, `500`.
 
 - Milliseconds, `0` or more.
 - `useNavigation().pending` turns `true` `pendingMs` after a client navigation started, which is also when its pending component (`*.pending.*`) shows.
-- Once `true`, and while the pending state is shown, the navigation's commit (the history write and the update of the page) waits until `pendingMinMs` have passed since it turned `true`, so a spinner or pending component never flashes. It is shown when the pending component is on screen at the commit, or when `useNavigation().pending` was read since the document loaded; a Qwik app always counts, as its navigation store copies `pending` on every change. With neither, the commit follows the loaders at once and `pendingMinMs` has no effect.
+- Once `true`, and while the pending state is shown, the navigation's commit (the history write and the update of the page) waits until `pendingMinMs` have passed since it turned `true`, so a spinner or pending component never flashes. It is shown when the pending component is on screen at the commit, or when `useNavigation().pending` was read since the document loaded; a Qwik app always counts, as its navigation store copies `pending` on every change. With neither, the commit follows the reads at once and `pendingMinMs` has no effect.
 - A navigation that ends before `pendingMs` never sets it and is never held.
 - `meta.pendingMs` and `meta.pendingMinMs` of the target page override both, read once its chunks loaded; a `meta.pendingMs` that has already passed turns `pending` `true` at once.
 - A value that is not a finite number of 0 or more fails at load with `app.navigation.pendingMs must be a finite number of milliseconds, 0 or more (got -1)`.
@@ -915,7 +909,7 @@ Default: `"entry"`.
 Default: `true`.
 
 - Whether a click on a link whose page, data or chunks are not all held waits one animation frame and the task after it before the navigation starts (before `page:beforeNavigate` and the middleware), so the click's own styles, such as `:active` and the pending class, paint before the fetch starts.
-- A click on a link whose page chunks, loader modules and data are all held (loaded or prefetched in this document) starts in the next task, with no frame wait, since it has nothing to fetch; it does not start inside the click event, so the render does not run in the click's own task.
+- A click on a link whose page chunks and data are all held (loaded or prefetched in this document) starts in the next task, with no frame wait, since it has nothing to fetch; it does not start inside the click event, so the render does not run in the click's own task.
 - `false` starts every navigation at once.
 - A hash-only click on the page on screen, `navigate()` and `useRouter()` calls from code never wait.
 - A value that is not a boolean fails at load with `app.navigation.repaint must be a boolean (got "yes")`.

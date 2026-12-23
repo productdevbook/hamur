@@ -56,13 +56,3 @@ test("an i18n copy is a page of its own named <name>___<locale>, with the base p
     ],
   })
 })
-
-test("the manifest names the load file of a page and of its i18n copies", () => {
-  const page = { name: "about", path: "/about", file: "app/pages/about.ts", loader: "app/pages/about.load.ts" }
-  const table: DevRouteTable = {
-    pages: [{ ...page, middleware: [], rules: {}, copies: [{ locale: "fr", path: "/fr/a-propos" }] }],
-    serverRoutes: [],
-    routeRules: {},
-  }
-  expect(routesManifest(table).pages).toEqual([page, { ...page, name: "about___fr", path: "/fr/a-propos" }])
-})

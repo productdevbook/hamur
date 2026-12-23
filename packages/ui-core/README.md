@@ -394,6 +394,32 @@ delays (`getTimerNextChangeDelay`, `getTimerCompletionDelay`, `getTimerOverdue`,
 `isTimerTriggerNamed`, `getTimerLabels` and `timerStateAttributesMapping`. The defaults are in
 `spec/timer.ts`.
 
+## Duration
+
+`duration.ts` is the text of a length of time, shared by Timer, Media Player and Duration Field. The
+converters of an ISO 8601 duration of days, hours, minutes and seconds are
+`durationToMilliseconds(value)` (any balance; `null` for weeks, months, years, a sign or anything
+else) and `durationFromMilliseconds(ms, largestUnit = 'hours')` (`PT48H`, or `P2D` with `'days'`;
+`null` for a negative or non-finite number, or past `Number.MAX_SAFE_INTEGER`, which neither reads
+nor writes). `balanceDuration` splits milliseconds over the units,
+`formatDurationLong` says them ("1 hour, 30 minutes") and `formatDurationUnit`,
+`getDurationUnitParts`, `getDurationSeparator` and `getDurationDecimalSeparator` give the words and
+separators of a locale. `test/duration.test.ts` covers it.
+
+## Duration Field
+
+`duration-field.ts` is Duration Field as a kind of the segment engine in `dateField.ts`:
+`resolveDurationFieldConfig` makes a `FieldConfig` whose `rules` (`FieldRules`) replace the value
+string, the limits, the layout, the paste and the texts of a date or a time, so the date fields do
+not load them. The segments go from `largestUnit` down to `granularity`; the first ends at `max`, or
+`DURATION_FIELD_TOP_MAX`, and stops there, while the others wrap without carry. A typed number past
+`max` is kept for the range check to report (`typingMax`), and `step` is `null` when no segment can
+move by it. An empty segment
+counts as 0 once another is filled (`fillFieldParts` writes the zeros when focus leaves the field),
+and numbers finer than the segments stay in the value until an edit (`dropHiddenParts`). A literal is
+the unit's word for the current number, or for a number the locale writes in digits when the
+current one has none, so the segments never change place. `test/duration-field.test.ts` covers it.
+
 ## Floating Panel
 
 `floating-panel.ts` holds Floating Panel, a component upstream does not have
@@ -644,6 +670,12 @@ element. `spec/presence.ts` holds `PRESENCE_DEFAULTS` (`Presence: { keepMounted:
 `getPopconfirmCancelWarning()` (a Popup opened with no Cancel) and `getPopconfirmNameWarning()` (a
 Popup opened with no Title, `aria-label` or `aria-labelledby`). `events.ts` has
 `REASONS.confirmPress` (`'confirm-press'`). The primitive is dom's `popconfirm.ts`.
+
+## Popover
+
+`popover.ts` holds the two development warnings of a Popover with `announce`:
+`getPopoverAnnounceControlWarning()` (a focusable element inside the popup) and
+`getPopoverAnnounceModalWarning()` (`modal` as well). The primitive is dom's `popover.ts`.
 
 ## Spotlight
 
@@ -1023,6 +1055,28 @@ pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`, which is `getLink
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
+## List keys
+
+`list-keys.ts` holds the arrow keys of a list whose items are all tab stops, one function for Sidebar's
+Nav (`getSidebarNavIndex`), Bottom Navigation (`getBottomNavigationKeyTarget`) and Drill-down Menu:
+`getListKeyTarget(key, index, count, axis, rtl)` gives the next and the previous index on
+`VERTICAL_LIST_KEYS` or `HORIZONTAL_LIST_KEYS` (Left and Right swapped right to left), Home and End, with no wrap;
+`isListKey` tells the keys of an axis. `test/list-keys.test.ts` covers them.
+
+## Drill-down Menu
+
+`drill-down-menu.ts` holds the decisions of Drill-down Menu, a component upstream does not have. Its one
+state is the path, the values of the open levels below the root: `pushDrillDownMenuPath` opens a level
+from the level its Trigger is in, `popDrillDownMenuPath` and `truncateDrillDownMenuPath` go back,
+`getDrillDownMenuPosition` says where a level sits (`active`, `behind`, `ahead`) from the path alone, so
+a server renders any depth, `getDrillDownMenuDirection` which way a change slides and
+`getDrillDownMenuLeft` whose Trigger takes focus after it. `getDrillDownMenuKeyAction` maps a key to
+opening, going back, Escape or a move, right to left included; `getDrillDownMenuLabels` fills the texts
+and `getDrillDownMenuWarnings` gives the development warnings (two roots, a value given twice, a Level
+in a Level, an unknown value in the path or on a Trigger, a value twice in the path, a Level with no Back).
+A path with a value twice is read from its end, so Back and Escape agree.
+`test/drill-down-menu.test.ts` covers them.
+
 ## Scroll direction
 
 `scroll-direction.ts` holds the rules of a bar that hides while the reader scrolls away from the start,
@@ -1119,6 +1173,41 @@ keeps the overlay and its clock, and while the overlay exits shows it at once; o
 is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingOverlayBlocked`, the
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
+
+## Active section
+
+`active-section.ts` holds the rules of a list that marks the section the reader is in, for the
+components that have one. `getActiveSectionPosition` is the scroll position a jump to a target ends at,
+and `getActiveSection` picks the current target at a scroll position as CSS Overflow 5 does for scroll
+markers: the last one reached, a next one early once its own is over half a scrollport behind, and the
+targets too near an end of the range to be reached spread over the last eighth of a scrollport. Chrome's
+`:target-current` differs in two places: it takes the nearer target where the next is within half a
+scrollport, and the last where nothing scrolls. The pin holds the target of a jump:
+`createActiveSectionPin`, `settleActiveSectionPin` once the scroll is quiet and
+`scrollActiveSectionPin`, which releases it at the next scroll that is not scroll anchoring.
+`isActiveSectionPushed` tells a section that only its own mark in the list moved.
+`resolveScrollInset` reads a computed `scroll-padding` or `scroll-margin`.
+`test/active-section.test.ts` covers them.
+
+## Table of Contents
+
+`table-of-contents.ts` holds the rest of Table of Contents, a component upstream does not have:
+`TABLE_OF_CONTENTS_DEFAULTS`, the texts (`getTableOfContentsLabels`), the `id` a link points to
+(`getTableOfContentsValue`: its fragment, decoded) and the development warnings (a missing section, two
+Links to one). `test/table-of-contents.test.ts` covers them.
+
+## Truncated Text
+
+`truncated-text.ts` holds the decisions of Truncated Text, a component upstream does not have:
+`TRUNCATED_TEXT_DEFAULTS`, whether a text is cut (`isInlineOverflowing`: the width of the text
+against the width of its box, with `TRUNCATED_TEXT_TOLERANCE`, because `scrollWidth` and
+`clientWidth` are rounded and hide a cut under a pixel; `isBlockOverflowing`: for more than one
+line, at least half a line is hidden), the two runs of a middle cut (`splitTruncatedText`: the last
+`endLength` graphemes and the rest, each tab or line break shown as one space so an offset in the
+runs is an offset in the text), the inline styles (`getTruncatedTextStyle`,
+`truncatedTextRunStyles`) and the development warnings
+(`canTruncateText`: a computed style that cannot cut; a middle cut without a string; `lines` with a
+middle cut). `test/truncated-text.test.ts` covers them.
 
 ## Calendar Heatmap
 
