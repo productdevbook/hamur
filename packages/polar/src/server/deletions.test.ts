@@ -1,13 +1,23 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { onEachDatabase } from "../../test/databases.ts"
 import { fakeApp, type FakeApp } from "../../test/fake-app.ts"
 
 const DAY = 24 * 60
 
+/** What the fake keeps in its file. */
+interface Polar {
+  customers: Array<{ id: string; externalId: string | null }>
+  checkouts: Array<{ customer: string | null }>
+  subscriptions: Array<{ customer: string }>
+  grants: Array<{ customer: string }>
+  orders: unknown[]
+}
+
 onEachDatabase("hamur_polar_deletions", (db) => {
   let app: FakeApp
   beforeEach(async () => {
-    for (const table of ["customers", "checkouts", "events", "sync"]) await db().exec(`delete from polar_${table}`)
+    for (const table of ["customers", "checkouts", "events", "usage", "sync"])
+      await db().exec(`delete from polar_${table}`)
     app = await fakeApp({ db: db() })
   })
   afterEach(async () => {
@@ -32,6 +42,8 @@ onEachDatabase("hamur_polar_deletions", (db) => {
       select state, delete_at, deleted_at from polar_customers where id = ${id}`
     return found && { state: found.state, due: found.delete_at !== null, deleted: found.deleted_at !== null }
   }
+  const usedBy = async (): Promise<number[]> =>
+    ((await data()) as unknown as { usage: Array<{ amount: number }> }).usage.map(({ amount }) => amount)
   const warnings = () => app.logs.filter(({ msg }) => msg?.includes("W7222")).map(({ msg }) => msg)
   const deletes = () => app.synced.filter((call) => call.startsWith("DELETE"))
   const DONE = { due: false, deleted: true }
@@ -204,6 +216,175 @@ onEachDatabase("hamur_polar_deletions", (db) => {
     expect(await left()).toEqual([])
     await app.sync(DAY)
     expect(await row()).toBeUndefined()
+  })
+
+  describe("usage that is not sent yet", () => {
+    const track = (amount: number) => app.usage.trackUsage({ customer: "u1" }, "api-calls" as never, { amount })
+    const refuse = async () => ({ ok: false, status: 403, type: "Forbidden", detail: "no", at: undefined }) as const
+
+    test("is sent before Polar deletes the customer, in the same request", async () => {
+      await act("pay", "u1", "pro-monthly")
+      await track(3)
+      app.stop()
+      await app.deleteCustomer("u1")
+      app.state.ingest = async (_events, send) => {
+        expect(await left()).toEqual(["u1"])
+        return send()
+      }
+      await app.settle()
+      expect([await usedBy(), await left()]).toEqual([[3], []])
+    })
+
+    test("holds the deletion until polar:sync has sent it", async () => {
+      await act("pay", "u1", "pro-monthly")
+      await track(3)
+      app.state.ingest = refuse
+      await app.settle()
+      await app.deleteCustomer("u1")
+      await app.settle()
+      await app.sync()
+      expect([await left(), deletes(), await app.benefits()]).toEqual([["u1"], [], undefined])
+      app.state.ingest = undefined
+      await app.sync()
+      expect([await usedBy(), await left()]).toEqual([[3], []])
+      // The state with the usage comes after the deletion, which has Polar asked once more.
+      await app.settle()
+      await app.sync()
+      expect([await usedBy(), await left(), await row()]).toEqual([[3], [], expect.objectContaining(DONE)])
+    })
+
+    test("holds it for two hours at most", async () => {
+      await act("pay", "u1", "pro-monthly")
+      await track(3)
+      app.state.ingest = refuse
+      await app.deleteCustomer("u1")
+      await app.settle()
+      await app.sync(119)
+      expect(await left()).toEqual(["u1"])
+      await app.sync(2)
+      expect([await left(), await row()]).toEqual([[], expect.objectContaining(DONE)])
+    })
+
+    test("does not hold it once Polar has refused the row for good", async () => {
+      await act("pay", "u1", "pro-monthly")
+      await track(3)
+      app.state.ingest = async (events, send) => {
+        events[0]!.metadata = "3"
+        return send()
+      }
+      await app.deleteCustomer("u1")
+      await app.settle()
+      expect(await left()).toEqual([])
+    })
+  })
+
+  describe("a checkout that was open at the deletion", () => {
+    const start = async () => {
+      const answer = await app.checkout.startCheckout(app.visit("u1"), "pro-monthly" as never)
+      const url = String((answer as { to: unknown }).to)
+      return url.slice(url.lastIndexOf("/") + 1)
+    }
+    const looks = () => app.synced.filter((call) => call.startsWith("GET /v1/checkouts/")).length
+    const change = async (work: (polar: Polar) => void) => {
+      // What the app does after its answers has webhooks of its own, and each writes the file.
+      for (let n = 0; n < 2; n++) await app.settle()
+      const polar = (await data()) as unknown as Polar
+      work(polar)
+      await Bun.write(app.file, JSON.stringify(polar))
+    }
+    /** A trial begins on the checkout: Polar makes no order for it, and its webhooks are lost. */
+    const beginTrial = async (key: string) => {
+      await change(({ checkouts }) => (checkouts[0]!.customer = null))
+      await app.act("holdWebhooks")
+      const response = await app.page("checkout", key, { action: "pay", email: "u1@buyer.test" })
+      expect(response.status).toBe(303)
+      await app.act("releaseWebhooks", { drop: true })
+      await change((polar) => (polar.orders = []))
+      await app.settle()
+    }
+    const statuses = async () => (await data()).subscriptions.map(({ status }) => status)
+
+    test("is looked at until it is paid, and the trial it began is cancelled", async () => {
+      const key = await start()
+      await app.sync(60)
+      await app.deleteCustomer("u1")
+      await app.settle()
+      expect(await left()).toEqual([])
+      await app.sync(60)
+      await app.sync(60)
+      await beginTrial(key)
+      expect([await left(), await statuses()]).toEqual([["u1"], ["active"]])
+      await app.sync(60)
+      expect([await left(), await statuses(), await app.benefits()]).toEqual([[], ["canceled"], undefined])
+      const asked = looks()
+      await app.sync(60)
+      expect(looks()).toBe(asked)
+    })
+
+    test("so is one that was being made", async () => {
+      app.state.afterCheckout = async () => {
+        await app.deleteCustomer("u1")
+        await app.settle()
+      }
+      const key = await start()
+      await beginTrial(key)
+      await app.sync(60)
+      expect([await left(), await statuses()]).toEqual([[], ["canceled"]])
+    })
+
+    test("has its trial cancelled that Polar gave to the customer it had deleted", async () => {
+      const key = await start()
+      await app.deleteCustomer("u1")
+      await app.settle()
+      await beginTrial(key)
+      await change((polar) => {
+        const [gone, bought] = polar.customers
+        polar.customers = [gone!]
+        polar.checkouts[0]!.customer = polar.subscriptions[0]!.customer = gone!.id
+        for (const grant of polar.grants) if (grant.customer === bought!.id) grant.customer = gone!.id
+      })
+      await app.sync(60)
+      expect(await statuses()).toEqual(["canceled"])
+    })
+
+    test("leaves another account what Polar sold to it", async () => {
+      const key = await start()
+      await app.deleteCustomer("u1")
+      await app.settle()
+      await beginTrial(key)
+      await change(({ customers }) => (customers.at(-1)!.externalId = "u2"))
+      await app.sync(60)
+      expect([await left(), await statuses()]).toEqual([["u2"], ["active"]])
+    })
+
+    test("is given up once it would have expired when Polar does not have it any more", async () => {
+      await start()
+      await app.deleteCustomer("u1")
+      await app.settle()
+      await change((polar) => (polar.checkouts = []))
+      const due = async () => (await db().sql`select product from polar_checkouts where check_at is not null`).length
+      await app.sync(60)
+      expect(await due()).toBe(1)
+      await app.sync(24 * 60)
+      expect(await due()).toBe(0)
+    })
+
+    test("is looked at no more once it has expired, and is asked for again when Polar did not answer", async () => {
+      await start()
+      await app.deleteCustomer("u1")
+      await app.settle()
+      app.state.silent = (path) => path.startsWith("/v1/checkouts/")
+      await app.sync(60)
+      app.state.silent = undefined
+      const asked = looks()
+      await app.sync(15)
+      expect(looks()).toBe(asked + 1)
+      await app.sync(24 * 60)
+      const last = looks()
+      for (let n = 0; n < 3; n++) await app.sync(120)
+      expect([looks(), await left()]).toEqual([last, []])
+      expect(await db().sql`select check_at from polar_checkouts where check_at is not null`).toEqual([])
+    })
   })
 
   test("takes a number, and no ID that cannot stand in an address", async () => {

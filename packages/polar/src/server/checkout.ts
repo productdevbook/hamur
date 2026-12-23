@@ -4,6 +4,7 @@ import { DiagnosticError, privateAddress } from "hamur/server/internal"
 import { isAppPath } from "../app-path.ts"
 import type { ProductName } from "../index.ts"
 import type { PolarProduct } from "../types.ts"
+import { CHECKOUTS as PATH, readCheckoutState, type CheckoutState } from "./checkout-state.ts"
 import {
   addGuestCheckout,
   checkoutById,
@@ -15,7 +16,7 @@ import {
   type CheckoutKey,
 } from "./checkouts.ts"
 import type { Customer } from "./customer.ts"
-import { isAbout, isMissing, refused, unavailable, type PolarRefusal } from "./request.ts"
+import { isAbout, refused, unavailable, type PolarRefusal } from "./request.ts"
 import { holds, isRunning, noteFailure, sendTo, type Shop } from "./shop.ts"
 import { isObject, polarIdOf } from "./state.ts"
 import { HAMUR_E7213 } from "../diagnostics/HAMUR_E7213.ts"
@@ -53,7 +54,6 @@ const MOST_ROUNDS = 40
 const LONGEST_NAME = 256
 /** The waits before each question on the way back: at 0, 1, 2 and 4 seconds. */
 const PAUSES = [0, 1_000, 1_000, 2_000]
-const PATH = "/v1/checkouts/"
 const CUSTOMERS = "/v1/customers/"
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 
@@ -75,12 +75,6 @@ function pathOf(subject: string, value: unknown, otherwise: string): string {
   })
 }
 
-interface CheckoutState {
-  status: string
-  /** Polar's own ID of the customer. */
-  customer: unknown
-}
-
 interface GuestSale {
   event: HamurEvent
   name: ProductName
@@ -98,17 +92,7 @@ interface Sale extends GuestSale {
 export function createCheckout(shop: Shop) {
   const { server, redirect: targets, database, call, sleep, now } = shop
 
-  async function read(id: string): Promise<CheckoutState> {
-    const path = `${PATH}${encodeURIComponent(id)}`
-    const answer = await call("GET", path)
-    if (!answer.ok) {
-      if (isMissing(answer)) return { status: "failed", customer: undefined }
-      throw refused("GET", path, answer)
-    }
-    const { status, customer_id: customer }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
-    if (typeof status !== "string") throw unavailable(`answered GET ${PATH}<id> without a status`, {})
-    return { status, customer }
-  }
+  const read = (id: string) => readCheckoutState(call, id)
 
   /** Whether the paid checkout `id` is the customer's own. Polar can sell to another one, who has the same email address. */
   async function isOwn(event: HamurEvent, id: string, { customer }: CheckoutState, buyer: string): Promise<boolean> {

@@ -2,6 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
+import { checkOpen } from "./checkouts.ts"
 import { checkAfter, insertEvent, jsonValue, type NewEvent } from "./event-rows.ts"
 import {
   accessChange,
@@ -200,6 +201,7 @@ export async function markDeleted(db: Database, server: PolarServer, id: string,
   await db.batch([
     newRow(db, server, id),
     db.run`update polar_customers set state = null, as_of = coalesce(as_of, ${at}), check_at = null, waiting = 0, version = ${crypto.randomUUID()}, deleted_at = coalesce(deleted_at, ${at}), delete_at = ${at} where server = ${server} and id = ${id}`,
+    checkOpen(db, server, id, at),
   ])
 }
 
@@ -222,6 +224,8 @@ export interface DueDeletion {
   id: string
   /** `delete_at` as the database gave it, or as it was set since. */
   read: Date | string
+  /** When the app deleted the account. */
+  deletedAt: Date
 }
 
 /** The customers to delete at Polar, the longest due first; with `id` only that one. */
@@ -237,19 +241,21 @@ export async function dueDeletions(
       ? await db.sql<{
           id: string
           delete_at: Date | string
-        }>`select id, delete_at from polar_customers where server = ${server} and delete_at <= ${at} order by delete_at limit ${limit}`
+          deleted_at: Date | string
+        }>`select id, delete_at, deleted_at from polar_customers where server = ${server} and delete_at <= ${at} order by delete_at limit ${limit}`
       : await db.sql<{
           id: string
           delete_at: Date | string
-        }>`select id, delete_at from polar_customers where server = ${server} and delete_at <= ${at} and id = ${id}`
-  return rows.map((row) => ({ id: row.id, read: row.delete_at }))
+          deleted_at: Date | string
+        }>`select id, delete_at, deleted_at from polar_customers where server = ${server} and delete_at <= ${at} and id = ${id}`
+  return rows.map((row) => ({ id: row.id, read: row.delete_at, deletedAt: new Date(row.deleted_at) }))
 }
 
 /** Sets when a deletion is due next, `null` once it is done; `false` when another call has set it since it was read. */
 export async function moveDeletion(
   db: Database,
   server: PolarServer,
-  { id, read }: DueDeletion,
+  { id, read }: Pick<DueDeletion, "id" | "read">,
   next: Date | null,
 ): Promise<boolean> {
   const { changes } =

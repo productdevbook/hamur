@@ -57,7 +57,7 @@ export interface PolarCustomer {
 const MINUTE = 60_000
 
 /** All but those that are over: a payment that failed can still go through, and a paused one can go on. */
-const OPEN = ["active", "trialing", "past_due", "unpaid", "paused"]
+export const OPEN = ["active", "trialing", "past_due", "unpaid", "paused"]
 
 /** What else can wait for the next period, or say that the seller planned it. */
 const PLANNED = ["seats", "units", "discount_id", "catalog_migration_id"]

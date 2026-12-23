@@ -266,7 +266,7 @@ export async function fakeApp({
     }),
     products: createProducts(syncing),
     usage,
-    deletions: createDeletions({ ...syncing, later: () => {}, log: () => log }),
+    deletions: createDeletions({ ...syncing, usage, later: () => {}, log: () => log }),
   })
   const limitGuest = createGuestLimit({ ...base, key: () => "key" })
   const shop = createShop({
@@ -325,6 +325,7 @@ export async function fakeApp({
     limitGuest,
     deleteCustomer: createDeletions({
       ...base,
+      usage,
       later: (work) => void afterwards.push(work),
       log: () => log,
     }).deleteCustomer,

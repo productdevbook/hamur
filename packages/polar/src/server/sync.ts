@@ -30,7 +30,7 @@ export interface SyncOptions {
   orders: Orders
   products: Pick<Products, "refreshAll">
   usage: Pick<Usage, "sendDue">
-  deletions: Pick<Deletions, "sendDue">
+  deletions: Pick<Deletions, "sendDue" | "followCheckouts">
   now(): number
 }
 
@@ -374,6 +374,7 @@ export function createSync({
         // Before a deletion, after which Polar has nobody to count it for.
         { asks: true, work: ({ goesOn, asking }) => usage.sendDue({ goesOn, heard: () => asking.heard() }) },
         { asks: false, work: runDaily },
+        { asks: true, work: (run) => deletions.followCheckouts(run) },
         // After the daily work, so that the row outlives the last webhook of a customer who is deleted at Polar only now.
         { asks: true, work: (run) => deletions.sendDue(run) },
       ]

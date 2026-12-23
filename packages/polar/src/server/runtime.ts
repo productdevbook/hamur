@@ -64,7 +64,7 @@ export const access = createAccess({ ...shared, customerFile, sessionUser })
 
 export const usage = createUsage({ ...telling, call, asked: access.asked, later, sleep })
 
-export const deletions = createDeletions({ ...telling, call, later })
+export const deletions = createDeletions({ ...telling, call, usage, later })
 
 export const products = createProducts({ ...shared, call })
 

@@ -23,6 +23,7 @@ onEachDatabase("hamur_polar_usage", (db) => {
   beforeEach(async () => {
     await db().run`delete from polar_usage`
     await db().run`delete from polar_sync`
+    await db().run`delete from polar_customers`
     app = await fakeApp({ db: db() })
   })
   afterEach(async () => {
@@ -174,24 +175,26 @@ onEachDatabase("hamur_polar_usage", (db) => {
 
   test("a refused row keeps its error and is logged once, and the others are sent without it", async () => {
     for (const id of ["a", "b", "c", "d"]) await track("u1", { id })
+    const mine = "ada@buyer.test"
     const bad = app.usage
     app.state.ingest = async (events, send) => {
       for (const event of events)
         if (event.metadata && (event.metadata as { amount: number }).amount === 7) event.metadata = "7"
       return send()
     }
-    await bad.trackUsage({ customer: "u1" }, METER, { id: "e", amount: 7 })
+    await bad.trackUsage({ customer: "u1" }, METER, { id: mine, amount: 7 })
     await app.settle()
     await app.sync()
     await app.sync()
     expect(sizes()).toEqual([5, 4])
     expect(await amounts()).toEqual([1, 1, 1, 1])
     const detail = "metadata: Input should be a valid dictionary"
-    expect(await rows()).toMatchObject([{ call_id: "e", due_at: null, claim: null, error: detail }])
+    expect(await rows()).toMatchObject([{ call_id: mine, due_at: null, claim: null, error: detail }])
     const warnings = app.logs.filter(({ msg }) => msg?.includes("W7223"))
     expect(warnings).toHaveLength(1)
+    const [kept] = await db().sql<{ id: string }>`select id from polar_usage`
     expect(warnings[0]!.msg).toContain(
-      `Polar refused usage "e" of "api-calls": ${detail}; it is kept in polar_usage and not sent again`,
+      `Polar refused usage ${kept!.id} of "api-calls": ${detail}; it is kept in polar_usage and not sent again`,
     )
   })
 
@@ -262,6 +265,26 @@ onEachDatabase("hamur_polar_usage", (db) => {
   test("a visitor nobody knows is a 401 and not usage that is lost", async () => {
     await expect(app.usage.trackUsage(app.visit(undefined), METER)).rejects.toMatchObject({ status: 401 })
     expect(await rows()).toEqual([])
+  })
+
+  test("of a deleted account it is a 401 too, also when the account is deleted while the row is written", async () => {
+    await app.deleteCustomer("u1")
+    await expect(app.usage.trackUsage(app.visit("u1"), METER)).rejects.toMatchObject({ status: 401 })
+    await expect(track("u1")).rejects.toMatchObject({ status: 401 })
+    expect(await rows()).toEqual([])
+    const during = new Proxy(db(), {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key)
+        if (key !== "run") return typeof value === "function" ? value.bind(target) : value
+        return async (...query: Parameters<typeof target.run>) => {
+          await app.deleteCustomer("u2")
+          return target.run(...query)
+        }
+      },
+    })
+    await expect(app.usageOf(undefined, () => during).trackUsage({ customer: "u2" }, METER)).rejects.toMatchObject({
+      status: 401,
+    })
   })
 
   test("a wrong meter, amount, id or time is an error, and no row", async () => {

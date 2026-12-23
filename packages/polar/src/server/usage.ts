@@ -5,6 +5,7 @@ import type { MeterName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import type { Access, Who } from "./access.ts"
 import type { Names } from "./billing.ts"
+import { deletedAt } from "./copy.ts"
 import { listValues } from "./event-rows.ts"
 import { refused, type PolarCall, type PolarRefusal } from "./request.ts"
 import { isObject } from "./state.ts"
@@ -39,14 +40,16 @@ export interface Usage {
   trackUsage(who: Who, meter: MeterName, options?: TrackOptions): Promise<void>
   /** Sends the rows that are due, for as long as `goesOn`; `heard` is called for each answer of Polar. */
   sendDue(run: { goesOn(): boolean; heard(): void }): Promise<void>
+  /** Sends what is due once the answer is sent, unless a call before does; a failure is logged. */
+  sendSoon(): Promise<void>
+  /** Whether Polar still has to be sent usage of the customer. */
+  isUnsent(customer: string): Promise<boolean>
 }
 
 /** A row that this call sends. */
 interface UsageRow {
   /** What Polar counts once. */
   id: string
-  /** The `id` the app gave. */
-  call_id: string | null
   customer_id: string
   meter: string
   amount: number
@@ -136,7 +139,7 @@ export function createUsage({ server, names, database, call, asked, later, log, 
       await db.run`update polar_usage set due_at = ${until}, claim = ${claim} where server = ${server} and due_at <= ${at()} and id in (${listValues(ids)})`
     }
     const rows =
-      await db.sql<UsageRow>`select id, call_id, customer_id, meter, amount, used_at from polar_usage where server = ${server} and due_at = ${until} and claim = ${claim}`
+      await db.sql<UsageRow>`select id, customer_id, meter, amount, used_at from polar_usage where server = ${server} and due_at = ${until} and claim = ${claim}`
     return { claim, until, rows, more: due.length === PAGE }
   }
 
@@ -153,11 +156,10 @@ export function createUsage({ server, names, database, call, asked, later, log, 
       .run`update polar_usage set due_at = ${at()}, claim = null where server = ${server} and due_at = ${until} and claim = ${claim}`
   }
 
-  async function refuse({ id, call_id, meter }: UsageRow, claim: string, detail: string): Promise<void> {
+  async function refuse({ id, meter }: UsageRow, claim: string, detail: string): Promise<void> {
     const { changes } = await database()
       .run`update polar_usage set due_at = null, claim = null, error = ${detail} where server = ${server} and id = ${id} and claim = ${claim}`
-    if (changes > 0)
-      log().warn(diagnostic(HAMUR_W7223, { id: JSON.stringify(call_id ?? id), meter: JSON.stringify(meter), detail }))
+    if (changes > 0) log().warn(diagnostic(HAMUR_W7223, { id, meter: JSON.stringify(meter), detail }))
   }
 
   /**
@@ -233,7 +235,18 @@ export function createUsage({ server, names, database, call, asked, later, log, 
     }
   }
 
+  const unauthorized = () => createError({ status: 401, message: "Unauthorized" })
+
   return {
+    sendSoon,
+
+    async isUnsent(customer) {
+      const row = await database().first<{
+        id: string
+      }>`select id from polar_usage where server = ${server} and customer_id = ${customer} and due_at is not null limit 1`
+      return row !== undefined
+    },
+
     async trackUsage(who, meter, options = {}) {
       if (typeof meter !== "string" || !names.meters.includes(meter))
         throw new DiagnosticError(HAMUR_E7212, {
@@ -255,15 +268,18 @@ export function createUsage({ server, names, database, call, asked, later, log, 
         throw wrong("at", "a Date", usedAt instanceof Date ? "an invalid Date" : typeof usedAt)
       if (usedAt.getTime() > now() + AHEAD) throw wrong("at", "a time that has been", usedAt.toISOString())
       const customer = (await asked("trackUsage", who))?.id
-      if (customer === undefined) throw createError({ status: 401, message: "Unauthorized" })
+      const db = database()
+      const isDeleted = async (id: string) => (await deletedAt(db, server, id)) !== undefined
+      if (customer === undefined || (await isDeleted(customer))) throw unauthorized()
       // Of a text of its own for each customer, meter and `id`, however long they are and whatever stands in them.
       const id = callId === undefined ? crypto.randomUUID() : await sha256Hex(JSON.stringify([customer, meter, callId]))
       const due = new Date(Math.max(now(), usedAt.getTime()))
-      const db = database()
       if (db.dialect === "mysql")
         await db.run`insert into polar_usage (server, id, call_id, customer_id, meter, amount, used_at, due_at) values (${server}, ${id}, ${callId ?? null}, ${customer}, ${meter}, ${amount}, ${usedAt}, ${due}) on duplicate key update id = values(id)`
       else
         await db.run`insert into polar_usage (server, id, call_id, customer_id, meter, amount, used_at, due_at) values (${server}, ${id}, ${callId ?? null}, ${customer}, ${meter}, ${amount}, ${usedAt}, ${due}) on conflict do nothing`
+      // Of an account that was deleted meanwhile the row may have come too late to be counted.
+      if (await isDeleted(customer)) throw unauthorized()
       void later(sendSoon)
     },
 
