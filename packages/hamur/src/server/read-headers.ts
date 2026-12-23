@@ -137,11 +137,12 @@ const guarded = new WeakSet<HamurEvent>()
 
 /** The events an object was given to as `event.response` or its headers. */
 interface Place {
-  events: WeakSet<HamurEvent>
+  /** Only needed once a different event receives the same object. */
+  events?: WeakSet<HamurEvent>
   /** The one it was given to last. */
   last: HamurEvent
   /** Those whose calls still run, noted where nothing says whose code runs. */
-  open: Set<HamurEvent>
+  open?: Set<HamurEvent>
 }
 
 interface HeadersPlace extends Place {
@@ -152,18 +153,22 @@ interface HeadersPlace extends Place {
 const places = new WeakMap<Headers, HeadersPlace>()
 const responsePlaces = new WeakMap<HamurEvent["response"], Place>()
 
-const newPlace = (event: HamurEvent): Place => given({ events: new WeakSet(), last: event, open: new Set() }, event)
+const newPlace = (event: HamurEvent): Place => given({ last: event }, event)
 
 function given(place: Place, event: HamurEvent): Place {
-  place.events.add(event)
-  place.last = event
-  for (const other of place.open) if (!currentRuns(other).length) place.open.delete(other)
-  if (!requestStore()) place.open.add(event)
+  if (place.last !== event) {
+    place.events ??= new WeakSet([place.last])
+    place.events.add(event)
+    place.last = event
+  }
+  if (place.open) for (const other of place.open) if (!currentRuns(other).length) place.open.delete(other)
+  if (!requestStore()) (place.open ??= new Set()).add(event)
   return place
 }
 
 /** The event a write on the object at `place` is for: the one whose code runs, else the last it was given to. */
 function writtenFor({ events, last }: Place): HamurEvent {
+  if (!events) return last
   const store = requestStore()
   if (!store) return last
   for (const { event } of withCallers(store.run ? [store.run] : [])) if (events.has(event)) return event
@@ -280,7 +285,7 @@ function guardHeaders(event: HamurEvent, headers: Headers): void {
     const key = String(name).toLowerCase()
     const life = kind !== "delete" && isLife(on, key) && keptByNone(key, String(value))
     // nothing says whose code runs, so each request that shares the object may have written it
-    if (life && !requestStore()) for (const other of place.open) if (other !== on) noteCallNoStore(other)
+    if (life && place.open && !requestStore()) for (const other of place.open) if (other !== on) noteCallNoStore(other)
     const document = on.response.headers
     if (document !== headers) {
       put(kind, name, value)
@@ -317,7 +322,10 @@ function guardHeaders(event: HamurEvent, headers: Headers): void {
   const define = (key: PropertyKey, value: unknown) =>
     Object.defineProperty(headers, key, { configurable: true, value })
   define(HEADER_WRITES, writes(say))
-  for (const [key, value] of Object.entries(writes(write))) define(key, value)
+  const methods = writes(write)
+  define("set", methods.set)
+  define("append", methods.append)
+  define("delete", methods.delete)
 }
 
 /** The headers a read put in place, by the copy its page has of them. */
