@@ -18,6 +18,7 @@ import type {
   NavigationType,
   RouteGuardKind,
 } from "../navigation.ts"
+import type { PlacedStyle } from "../../runtime/lazy-styles.ts"
 import type { ViewTransitionCall, ViewTransitionOption } from "../view-transition-option.ts"
 import type {
   AppRootLoader,
@@ -210,8 +211,10 @@ export interface NavigatorOptions {
   scrollBehavior?: RouterOptions["scrollBehavior"]
   /** The CSS URL of `root`, `layout/<name>` or `route/<name>`, once the chunk graph that names it loaded; without it a navigation leaves stylesheets alone. */
   cssURL?: (key: string) => Promise<string | undefined>
-  /** The URLs of the stylesheets of the chunks this document loaded with `import()` that a page of those CSS keys can reach, but what its own stylesheets hold; read once `cssURL` answered. */
-  lazyCSS?: (keys: readonly string[], own: readonly string[]) => string[]
+  /** The stylesheets of a page of those CSS keys in cascade order, its own and those of the chunks this document loaded with `import()`; read once `cssURL` answered. */
+  pageStyles?: (keys: readonly string[]) => PlacedStyle[] | undefined
+  /** Says which page is on screen or on its way, by its CSS keys, so an `import()` links its CSS for both. */
+  setStyledPage?: (page: "shown" | "next", keys: readonly string[] | undefined) => void
   /** The `integrity` and `crossorigin` of a stylesheet link to one of those URLs. */
   subresource?: (url: string) => AssetAttributes
   /** The prefix of the build's files, `<app.cdnURL or baseURL><app.buildAssetsDir>`, where payload parts are read; `<baseURL>_hamur/` without it. */

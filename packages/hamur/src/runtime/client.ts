@@ -26,7 +26,7 @@ import { setLazyChunkReport } from "../app/lazy-chunk.ts"
 import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
 import { setOfflineRetry } from "../app/online.ts"
-import { cssURL, integrityOf, lazyCSS } from "./preload.ts"
+import { cssURL, integrityOf, pageStyles, setStyledPage } from "./preload.ts"
 import { setChunkTable } from "./chunk-table.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
@@ -88,7 +88,7 @@ import {
   type DataCacheOptions,
   type Navigator,
 } from "../app/navigator/index.ts"
-import { createAssets } from "../app/navigator/assets.ts"
+import { createAssets, pageCssKeys } from "../app/navigator/assets.ts"
 import { linkHref, linkOf } from "../app/anchor.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { setFilesHead, setRouteHeads } from "../app/route-heads.ts"
@@ -760,7 +760,8 @@ async function startApp(
     paths,
     trailingSlash,
     cssURL,
-    lazyCSS,
+    pageStyles,
+    setStyledPage,
     subresource,
     publicPath,
     readPart,
@@ -1019,6 +1020,11 @@ async function startApp(
         )
       : undefined
   sentEarly?.catch(() => {})
+  const missed = lost && (chain.length ? `outlet-not-found/${chain.at(-1)!.name}` : `not-found/${ROOT_NOT_FOUND_ID}`)
+  const showStyles = (layout?: string) =>
+    setStyledPage("shown", pageCssKeys(chain, layout, slotEntryNames(match), missed))
+  // A module of the page may call import() before the module that names the layout ran.
+  showStyles()
   let modules
   try {
     modules = resumed ? [] : await loadModules(match.chain)
@@ -1039,7 +1045,8 @@ async function startApp(
       baseURL,
       trailingSlash: trailingSlash ?? "ignore",
       cssURL,
-      lazyCSS,
+      pageStyles,
+      setStyledPage,
       subresource,
       appPathname: (shown) => stripBase(shown.pathname, baseURL) ?? shown.pathname,
       appRule,
@@ -1047,11 +1054,7 @@ async function startApp(
     let urls: string[]
     try {
       const layout = layoutName(route.meta, layouts)
-      urls = await assets.targetCss(chain, layout, slotEntryNames(match))
-      const missed =
-        lost &&
-        (await cssURL(chain.length ? `outlet-not-found/${chain.at(-1)!.name}` : `not-found/${ROOT_NOT_FOUND_ID}`))
-      if (missed && !urls.includes(missed)) urls.push(missed)
+      urls = await assets.targetCss(chain, layout, slotEntryNames(match), missed)
       await assets.addStyles(0, urls, layout)
     } catch (error) {
       return logError(error)
@@ -1064,6 +1067,7 @@ async function startApp(
     if (page && (!hydrating || served)) await refuseUnlisted(page, fixedParams, caught)
     route = resumed ? resumedRoute(route, payload.route) : await resolveSearch(route, modules, caught)
     if (hydrating && payload.layout !== undefined) route.meta.layout = payload.layout as typeof route.meta.layout
+    if (hydrating) showStyles(layoutName(route.meta, layouts))
     let shownTo = served ? servedAt : match.chain.length
     let unread: UnreadPart[] = []
     if (payload.parts !== undefined) {
@@ -1136,6 +1140,7 @@ async function startApp(
       if (payload.route !== route.name) styles = linkStyles()
       if (caught.failure) shownTo = caught.failure.index
       const layout = layoutName(route.meta, layouts)
+      showStyles(layout)
       const shownChain = match.chain.slice(0, shownTo)
       const readingSlots = slotsWithReads(match, shownTo)
       const reads = [

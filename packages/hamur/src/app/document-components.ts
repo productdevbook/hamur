@@ -271,9 +271,8 @@ async function linkStyle(name: string): Promise<Element | undefined> {
   const { graph, folder, query } = await loadGraph()
   const pages = new Set<number>()
   const others = new Set<number>()
-  for (const [key, at] of Object.entries(graph.css))
-    if (PAGE_KEY.test(key)) pages.add(at)
-    else if (!key.startsWith("component/")) others.add(at)
+  for (const [key, at] of [...Object.entries(graph.css), ...Object.entries(graph.later ?? {})])
+    if (!key.startsWith("component/")) for (const style of [at].flat()) (PAGE_KEY.test(key) ? pages : others).add(style)
   const pageURLs = new Set(
     [...pages].filter((at) => !others.has(at)).map((at) => `${folder}${graph.styles[at]}.css${query}`),
   )

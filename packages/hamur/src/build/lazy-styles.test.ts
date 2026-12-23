@@ -49,6 +49,11 @@ test("two lists with one order each keep it: no part holds stylesheets another l
   ])
 })
 
+test("stylesheets a page has another between are parts of their own", () => {
+  expect(stylePartsOf([["a", "b"], ["n"]], [], [["a", "n", "b"]])).toEqual([[["a"], ["b"]], [["n"]]])
+  expect(stylePartsOf([["a", "b"], ["n"]], [], [["n", "a", "b"]])).toEqual([[["a", "b"]], [["n"]]])
+})
+
 test("markLazyImports notes the id of each listed import() as it runs, and leaves the others and what only looks like one", () => {
   const marks = new Map([["./Dialog.tsx", "id1"]])
   const note = '((globalThis.__hamur_lazy??=new Set).add("id1"),import("./Dialog.tsx"))'
@@ -167,4 +172,33 @@ test("a page keeps in its own stylesheet what its import() loads when that style
   const { held = [], keys = {} } = hamur.manifest!.lazyStyles!
   expect(keys["route/remote"]).toHaveLength(1)
   expect(held.some(({ by }) => by.includes(hamur.manifest!.routes["remote"]!.css[0]!))).toBe(true)
+}, 60_000)
+
+test("a page's own stylesheet ends with the last file it imports, and the rest follows in the order one file has them", async () => {
+  const app = await createApp(
+    {
+      "app/parts/early.css": sheet("early"),
+      "app/parts/early.ts": `import "./early.css"; export default 1`,
+      "app/parts/inner.css": sheet("inner"),
+      "app/parts/inner.ts": `import "./inner.css"; export default 1`,
+      "app/parts/last.css": sheet("last"),
+      "app/parts/late.css": sheet("late"),
+      "app/parts/late.ts": `import "./late.css"; import { step } from "./step.ts"; import "./last.css"; export default step`,
+      "app/parts/step.ts": `export const step = () => import("./inner.ts")`,
+      "app/parts/open.ts": `export const early = () => import("./early.ts")`,
+      "app/own/a.css": sheet("own-a"),
+      "app/pages/index.ts": `import { early } from "../parts/open.ts"; import "../own/a.css"; export default () => { void early(); void import("../parts/late.ts"); return "home" }`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root })
+  await build(hamur)
+  const read = async (urls: readonly string[]) =>
+    (await Promise.all(urls.map((url) => Bun.file(join(app.root, ".output/public", url)).text()))).map((text) =>
+      [...text.matchAll(/\.([\w-]+)\s*\{/g)].map(([, name]) => name).join(),
+    )
+  const { routes, lazyStyles } = hamur.manifest!
+  expect(await read(routes["index"]!.css)).toEqual(["early,own-a"])
+  expect(await read(lazyStyles!.order["route/index"]!)).toEqual(["late", "inner", "last"])
 }, 60_000)

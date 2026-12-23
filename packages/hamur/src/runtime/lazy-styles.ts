@@ -11,38 +11,70 @@ export interface LazyStylesTable {
   /** By id: the position in `chunks` of the chunk the `import()` loads. */
   marks: Record<string, number>
   chunks: LazyChunk[]
-  /** Each CSS file of a chunk whose rules another stylesheet has too, and the URLs of those: a document with one of them links the file no second time. */
+  /** By CSS key: the CSS files of everything its `import()`s reach that its own stylesheet does not hold, in the order that stylesheet would have them; each stands behind all it holds. */
+  order: Record<string, string[]>
+  /** Each CSS file of a chunk whose rules another stylesheet has too, and the URLs of those: a page with one of them behind the file's place links the file no second time. */
   held: Array<{ css: string; by: string[] }>
 }
 
-/** Adds each of `urls` that `list` lacks, in front of the first later one it has. */
-export function mergeInOrder(list: string[], urls: readonly string[]): string[] {
-  urls.forEach((url, at) => {
-    if (list.includes(url)) return
-    const next = urls.slice(at + 1).find((later) => list.includes(later))
-    if (next === undefined) list.push(url)
-    else list.splice(list.indexOf(next), 0, url)
-  })
-  return list
+/** What a CSS key brings to a page: its own stylesheets, then those of its `import()`s in `order`. */
+export interface KeyStyles<Sheet> {
+  key: string
+  own: readonly Sheet[]
+  later: readonly Sheet[]
 }
 
-/** The CSS files a page of the CSS keys `keys` links behind its own stylesheets `own`: those of the chunks its `import()`s `ran` says ran load. */
-export function lazyCss(
-  table: LazyStylesTable,
+/** A stylesheet at its place in a page: `zone` 0 with the app modules', 1 with the root's and the layout's, 2 with the routes'. */
+export interface PlacedStyle<Sheet = string> {
+  sheet: Sheet
+  zone: 0 | 1 | 2
+  /** One an `import()` loads. */
+  lazy: boolean
+}
+
+const zoneOf = (key: string): 0 | 1 | 2 => (key === "app" ? 0 : key === "root" || key.startsWith("layout/") ? 1 : 2)
+
+/**
+ * Every stylesheet a page of `keys`, outermost first, can link, in cascade order: that of a page whose keys hold in one stylesheet each what
+ * their `import()`s load. So one of an `import()` stands at the last key that has it, and not at all where a stylesheet behind that holds its rules.
+ */
+export function placeStyles<Sheet>(
+  keys: readonly KeyStyles<Sheet>[],
+  holders: (sheet: Sheet) => readonly Sheet[],
+): PlacedStyle<Sheet>[] {
+  const own = new Set<Sheet>()
+  const all: PlacedStyle<Sheet>[] = []
+  for (const { key, own: sheets, later } of keys) {
+    const zone = zoneOf(key)
+    for (const sheet of sheets) if (!own.has(sheet)) all.push({ sheet, zone, lazy: !own.add(sheet) })
+    for (const sheet of later) all.push({ sheet, zone, lazy: true })
+  }
+  const behind = new Set<Sheet>()
+  return all
+    .reverse()
+    .filter(({ sheet, lazy }) => {
+      if (lazy && (behind.has(sheet) || holders(sheet).some((holder) => behind.has(holder)))) return false
+      behind.add(sheet)
+      return true
+    })
+    .reverse()
+}
+
+/** The CSS files of the chunks a page of the CSS keys `keys` loaded: of its `import()`s, those `ran` says ran, and theirs in turn. */
+export function lazyReached(
+  { keys: imports, marks, chunks }: Pick<LazyStylesTable, "keys" | "marks" | "chunks">,
   keys: readonly string[],
-  own: readonly string[],
   ran: (id: string) => boolean,
-): string[] {
-  const list: string[] = []
-  const seen = new Set<string>(keys.flatMap((key) => (Object.hasOwn(table.keys, key) ? table.keys[key]! : [])))
+): Set<string> {
+  const files = new Set<string>()
+  const seen = new Set(keys.flatMap((key) => (Object.hasOwn(imports, key) ? imports[key]! : [])))
   for (const id of seen) {
     if (!ran(id)) continue
-    const { css, loads = [] } = table.chunks[table.marks[id]!]!
-    mergeInOrder(list, css)
+    const { css, loads = [] } = chunks[marks[id]!]!
+    for (const file of css) files.add(file)
     for (const next of loads) seen.add(next)
   }
-  const held = new Set(table.held.flatMap(({ css, by }) => (by.some((url) => own.includes(url)) ? css : [])))
-  return list.filter((url) => !held.has(url) && !own.includes(url))
+  return files
 }
 
 /** The global Set of the ids of the `import()`s the server ran, which the marks of the server build add to. */
@@ -58,44 +90,61 @@ export const forgetLazyRan = (): void => {
 
 const MARK = "<!--hamur-lazy:"
 const MARKED = /<!--hamur-lazy:(.*?)-->/g
-const START = ""
 
-/** Stands in a prerendered document for the links of `lazyCss`, which `fillLazyMark` writes: what the page can reach, with each file as its tag. */
+/** Stands in a prerendered document where the tag of a CSS file of `lazyMark` may go. */
+export const LAZY_PLACE = `${MARK}-->`
+
+/** What the first `LAZY_PLACE` of a document says of them all. */
+interface LazyPlaces extends Pick<LazyStylesTable, "keys" | "marks" | "chunks"> {
+  /** The tag of each place, in document order. */
+  tags: string[]
+}
+
+/** Takes the place of a document's first `LAZY_PLACE`: which `import()` of the page brings the file of each, `tags` being the files and their tags in document order. */
 export function lazyMark(
   table: LazyStylesTable,
   keys: readonly string[],
-  own: readonly string[],
-  tagOf: (url: string) => string,
+  tags: ReadonlyArray<readonly [url: string, tag: string]>,
 ): string {
-  const linked = new Set(lazyCss(table, keys, own, () => true))
-  if (!linked.size) return ""
-  const start = [...new Set(keys.flatMap((key) => (Object.hasOwn(table.keys, key) ? table.keys[key]! : [])))]
-  const reached: LazyStylesTable = { keys: { [START]: start }, marks: {}, chunks: [], held: [] }
-  const at = new Map<number, number>()
-  const ids = new Set(start)
+  const at = new Map(tags.map(([url], index) => [url, String(index)]))
+  const ids = new Set(keys.flatMap((key) => (Object.hasOwn(table.keys, key) ? table.keys[key]! : [])))
+  const places: LazyPlaces = { keys: { "": [...ids] }, marks: {}, chunks: [], tags: tags.map(([, tag]) => tag) }
+  const positions = new Map<number, number>()
   for (const id of ids) {
     const from = table.marks[id]!
-    if (!at.has(from)) {
+    if (!positions.has(from)) {
       const { css, loads } = table.chunks[from]!
-      at.set(from, reached.chunks.length)
-      reached.chunks.push({ css: css.filter((url) => linked.has(url)).map(tagOf), ...(loads ? { loads } : {}) })
+      positions.set(from, places.chunks.length)
+      places.chunks.push({ css: css.flatMap((url) => at.get(url) ?? []), ...(loads ? { loads } : {}) })
       for (const next of loads ?? []) ids.add(next)
     }
-    reached.marks[id] = at.get(from)!
+    places.marks[id] = positions.get(from)!
   }
-  const text = JSON.stringify(reached).replace(
+  const text = JSON.stringify(places).replace(
     /[<>-]/g,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
   )
   return `${MARK}${text}-->`
 }
 
-/** The first mark of `html` and where it stands. */
+/** The part of `html` from its first mark to its last, and where it stands. */
 export function lazyMarkIn(html: string): { at: number; mark: string } | undefined {
   const at = html.indexOf(MARK)
-  return at < 0 ? undefined : { at, mark: html.slice(at, html.indexOf("-->", at) + 3) }
+  return at < 0 ? undefined : { at, mark: html.slice(at, html.indexOf("-->", html.lastIndexOf(MARK)) + 3) }
 }
 
-/** `html` with the links of each `import()` `ran` says ran in place of its mark. */
-export const fillLazyMark = (html: string, ran: (id: string) => boolean): string =>
-  html.replace(MARKED, (_, text: string) => lazyCss(JSON.parse(text) as LazyStylesTable, [START], [], ran).join(""))
+/** `html` with the tag of each CSS file an `import()` `ran` says ran brings at its place, and nothing at the others. */
+export function fillLazyMark(html: string, ran: (id: string) => boolean): string {
+  let places: LazyPlaces | undefined
+  let files = new Set<string>()
+  let at = 0
+  return html.replace(MARKED, (_, text: string) => {
+    if (text) {
+      places = JSON.parse(text) as LazyPlaces
+      files = lazyReached(places, [""], ran)
+      at = 0
+    }
+    const index = at++
+    return files.has(String(index)) ? (places?.tags[index] ?? "") : ""
+  })
+}

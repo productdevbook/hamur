@@ -9,6 +9,7 @@ import { renderedServerIslands } from "../../app/server-island.ts"
 import type { AppContext } from "../../app/app.ts"
 import { importMapText } from "../document.ts"
 import { pluginsRan, type RanPlugin } from "../../app/plugin.ts"
+import { type LazyStylesTable, placeStyles, type PlacedStyle } from "../lazy-styles.ts"
 
 /**
  * The files a page's start imports: the app modules, the client plugins and the JS of each record its route chain, layout and slots
@@ -21,44 +22,75 @@ export function routeRoots(
   layout?: string,
   lost = false,
   slots: string[] = [],
-): { roots: string[]; css: string[]; layoutCss: number } {
-  const shown = lost
-    ? [chain.length ? manifest.outletNotFound?.[chain.at(-1)!.name] : manifest.notFound?.[ROOT_NOT_FOUND_ID]]
-    : []
-  const around = [...(manifest.root ? [manifest.root] : []), ...(layout ? [manifest.layouts?.[layout]] : [])]
-  const entries = [
+): { roots: string[]; css: string[]; layoutCss: number; styles: Array<{ key: string; own: string[] }> } {
+  type Shown = [key: string, entry: { js: string[]; css: string[] } | undefined]
+  const last = chain.at(-1)
+  const around: Shown[] = [
+    ["root", manifest.root],
+    ...(layout ? [[`layout/${layout}`, manifest.layouts?.[layout]] as Shown] : []),
+  ]
+  const entries: Shown[] = [
     ...around,
-    ...[...chain.map((route) => route.name), ...slots].flatMap((name) => [
-      manifest.routes[name],
-      manifest.boundaries?.[name],
-      manifest.notFound?.[name],
-      manifest.templates?.[name],
-      manifest.folderConfig?.[name],
-      manifest.pending?.[name],
+    ...[...chain.map((route) => route.name), ...slots].flatMap((name): Shown[] => [
+      [`route/${name}`, manifest.routes[name]],
+      [`error/${name}`, manifest.boundaries?.[name]],
+      [`not-found/${name}`, manifest.notFound?.[name]],
+      [`template/${name}`, manifest.templates?.[name]],
+      [`config/${name}`, manifest.folderConfig?.[name]],
+      [`pending/${name}`, manifest.pending?.[name]],
     ]),
-    ...shown,
+    ...(!lost
+      ? []
+      : last
+        ? [[`outlet-not-found/${last.name}`, manifest.outletNotFound?.[last.name]] as Shown]
+        : [[`not-found/${ROOT_NOT_FOUND_ID}`, manifest.notFound?.[ROOT_NOT_FOUND_ID]] as Shown]),
   ]
   return {
     roots: [
       ...(manifest.app?.js ?? []),
       ...(manifest.plugins?.js ?? []),
-      ...entries.flatMap((entry) => entry?.js ?? []),
+      ...entries.flatMap(([, entry]) => entry?.js ?? []),
     ],
-    css: entries.flatMap((entry) => entry?.css ?? []),
-    layoutCss: around.flatMap((entry) => entry?.css ?? []).length,
+    css: entries.flatMap(([, entry]) => entry?.css ?? []),
+    layoutCss: around.flatMap(([, entry]) => entry?.css ?? []).length,
+    styles: [{ key: "app", own: manifest.css }, ...entries.map(([key, entry]) => ({ key, own: entry?.css ?? [] }))],
   }
 }
 
-/** The CSS keys of what `routeRoots` lists, as `cssRecords` of the build names them. */
-export const pageCssKeys = (chain: LazyRoute[], layout?: string, lost = false, slots: string[] = []): string[] => [
-  "app",
-  "root",
-  ...(layout ? [`layout/${layout}`] : []),
-  ...[...chain.map((route) => route.name), ...slots].flatMap((name) =>
-    ["route", "error", "not-found", "template", "pending"].map((kind) => `${kind}/${name}`),
-  ),
-  ...(lost ? [chain.length ? `outlet-not-found/${chain.at(-1)!.name}` : `not-found/${ROOT_NOT_FOUND_ID}`] : []),
-]
+/** The stylesheets of a page some `import()` can add to: all it can link, in cascade order, and its CSS keys. */
+export interface LazyPage {
+  table: LazyStylesTable
+  keys: string[]
+  placed: PlacedStyle[]
+}
+
+const lazyPages = new WeakMap<LazyStylesTable, Map<string, LazyPage | undefined>>()
+
+/** The `LazyPage` of a page, made once for its `routeRoots` arguments; `undefined` when no `import()` of it brings CSS. */
+export function lazyPage(
+  manifest: Manifest,
+  chain: LazyRoute[],
+  layout: string | undefined,
+  lost: boolean,
+  slots: string[],
+): LazyPage | undefined {
+  const table = manifest.lazyStyles
+  if (!table) return undefined
+  let pages = lazyPages.get(table)
+  if (!pages) lazyPages.set(table, (pages = new Map()))
+  const { styles } = routeRoots(manifest, chain, layout, lost, slots)
+  const keys = styles.map(({ key }) => key)
+  const id = keys.join("\0")
+  if (pages.has(id)) return pages.get(id)
+  const holders = new Map(table.held.map(({ css, by }) => [css, by]))
+  const placed = placeStyles(
+    styles.map(({ key, own }) => ({ key, own, later: Object.hasOwn(table.order, key) ? table.order[key]! : [] })),
+    (url) => holders.get(url) ?? [],
+  )
+  const page = placed.some(({ lazy }) => lazy) ? { table, keys, placed } : undefined
+  pages.set(id, page)
+  return page
+}
 
 /** The assets of the components a page's documents took from files. */
 export interface DocumentComponentAssets {

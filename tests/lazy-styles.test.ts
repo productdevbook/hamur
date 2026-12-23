@@ -96,10 +96,14 @@ export default component$(() => <p class="late-part">late</p>)`,
   },
 }
 
-/** Where the document links the stylesheet with the part's rule, and its URL. */
-async function linkOf(app: Fixture, html: string): Promise<{ at: number; url: string } | undefined> {
+/** Where the document links the stylesheet with `rule`, and its URL. */
+async function linkOf(
+  app: Fixture,
+  html: string,
+  rule = PART.slice(0, 10),
+): Promise<{ at: number; url: string } | undefined> {
   for (const found of html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g))
-    if ((await Bun.file(join(app.root, ".output/public", found[1]!)).text()).includes(PART.slice(0, 10)))
+    if ((await Bun.file(join(app.root, ".output/public", found[1]!)).text()).includes(rule))
       return { at: found.index, url: found[1]! }
   return undefined
 }
@@ -125,6 +129,61 @@ describe.each(Object.keys(FILES))("the CSS of what a page loads with import(): %
       expect(link, request).toBeDefined()
       expect(link!.at, request).toBeLessThan(html.indexOf("</head>"))
       expect(html.split(`<link rel="stylesheet" href="${link!.url}"`), request).toHaveLength(2)
+    }
+  })
+})
+
+describe("the CSS of what a streamed page shows", () => {
+  let app: Fixture
+  beforeAll(async () => {
+    app = await buildFixture("page-reads-react", {
+      prepare: async (root) => {
+        const pick = (wait: string) => `import { lazy, Suspense, use } from "react"
+import { useRoute } from "@hamur/adapter-react"
+const Table = lazy(() => import("../../parts/Table.tsx"))
+const Chart = lazy(() => import("../../parts/Chart.tsx"))
+export const meta = { layout: false }
+function Picked({ kind }: { kind: Promise<string> | string }) {
+  const shown = typeof kind === "string" ? kind : use(kind)
+  return shown === "chart" ? <Chart /> : <Table />
+}
+export default function Pick() {
+  const id = String(useRoute().params.id)
+  return <main><h1>Pick</h1><Suspense fallback={<i>wait</i>}><Picked kind={${wait}} /></Suspense></main>
+}`
+        await Bun.write(
+          join(root, "app/pages/slow/[id].tsx"),
+          pick("new Promise<string>((done) => setTimeout(done, 80, id))"),
+        )
+        await Bun.write(join(root, "app/pages/quick/[id].tsx"), pick("id"))
+        for (const name of ["table", "chart"]) {
+          await Bun.write(join(root, `app/parts/${name}.css`), `.${name}-part{color:red}`)
+          await Bun.write(
+            join(root, `app/parts/${name === "table" ? "Table" : "Chart"}.tsx`),
+            `import "./${name}.css"
+export default function Part() { return <p className="${name}-part">${name}</p> }`,
+          )
+        }
+      },
+    })
+  }, 90_000)
+  afterAll(() => app?.close())
+  const page = async (path: string) => (await app.fetch(path, { headers: { accept: "text/html" } })).text()
+
+  test("is only that of the parts that ran when nothing on the page waits", async () => {
+    await page("/quick/table")
+    const html = await page("/quick/table")
+    expect(await linkOf(app, html, ".table-part")).toBeDefined()
+    expect(await linkOf(app, html, ".chart-part")).toBeUndefined()
+  })
+
+  test("is in its head when it was decided after the head was sent, also once the page answered with another part", async () => {
+    for (const path of ["/slow/table", "/slow/table", "/slow/chart", "/slow/chart"]) {
+      const html = await page(path)
+      const name = path.slice(6)
+      expect(html, path).toContain(`class="${name}-part"`)
+      const link = await linkOf(app, html, `.${name}-part`)
+      expect(link?.at ?? Infinity, path).toBeLessThan(html.indexOf("</head>"))
     }
   })
 })

@@ -1,9 +1,9 @@
 import { observeLazyImport } from "../app/lazy-chunk.ts"
-import { createSheet, sheetLoad, sheetURL, STYLESHEETS } from "../app/stylesheets.ts"
+import { createSheet, placeSheet, sheetLoad, stylesheet } from "../app/stylesheets.ts"
 import { cspNonce, setAssetAttributes, type CrossOrigin } from "../shared/csp.ts"
 import { appGlobal, chunkPrefix, graphPart, scopedApp } from "../shared/app-id.ts"
 import { tableURL } from "./chunk-table.ts"
-import { mergeInOrder } from "./lazy-styles.ts"
+import { type PlacedStyle, placeStyles } from "./lazy-styles.ts"
 import type { StartFunction } from "./start-trigger.ts"
 
 declare global {
@@ -239,67 +239,79 @@ export function cssURL(key: string): Promise<string | undefined> {
 
 const styleURL = (file: string): string => `${graphPlace().folder}${file}.css${graphPlace().query}`
 
-/** Of the CSS files `files`, those of which no stylesheet of `urls` holds the rules. */
-function unheld(graph: ChunkGraph, files: readonly string[], urls: ReadonlySet<string>): string[] {
-  return files.filter((file) => {
-    const by = graph.held?.[String(graph.styles.indexOf(file))] ?? []
-    return !by.some((at) => urls.has(styleURL(graph.styles[at]!)))
-  })
+/** The CSS keys of the page on screen, and of the one a navigation links the stylesheets of. */
+const styledPages: { shown?: readonly string[] | undefined; next?: readonly string[] | undefined } = {}
+
+/** Says which page is on screen or on its way, by its CSS keys: an `import()` links its CSS at the place each of them has for it. */
+export function setStyledPage(page: "shown" | "next", keys: readonly string[] | undefined): void {
+  styledPages[page] = keys
+}
+
+const holdersOf = (graph: ChunkGraph, style: number): readonly number[] => graph.held?.[String(style)] ?? []
+
+function placedStyles(graph: ChunkGraph, keys: readonly string[]): PlacedStyle[] {
+  const { css, later = {}, styles } = graph
+  return placeStyles(
+    ["app", ...keys].map((key) => ({
+      key,
+      own: Object.hasOwn(css, key) ? [css[key]!] : [],
+      later: Object.hasOwn(later, key) ? later[key]! : [],
+    })),
+    (style) => holdersOf(graph, style),
+  ).map((style) => ({ ...style, sheet: styleURL(styles[style.sheet]!) }))
 }
 
 /**
- * The URLs of the CSS files that a page of the CSS keys `keys` links behind its own stylesheets `own`: those of the chunks an `import()` of
- * this document loaded and the page can reach. Empty until the chunk graph is loaded, and `cssURL` waits for that.
+ * The stylesheets of a page of the CSS keys `keys` in cascade order: its own, and those of the chunks an `import()` of this document
+ * loaded and the page can reach. `undefined` until the chunk graph is loaded, and `cssURL` waits for that.
  */
-export function lazyCSS(keys: readonly string[], own: readonly string[]): string[] {
+export function pageStyles(keys: readonly string[]): PlacedStyle[] | undefined {
   const graph = source && reads.get(ENTRY)?.graph
-  if (!graph?.later) return []
-  const files: string[] = []
-  for (const key of ["app", ...keys])
-    if (Object.hasOwn(graph.later, key))
-      mergeInOrder(
-        files,
-        graph.later[key]!.map((at) => graph.styles[at]!),
-      )
-  const linked = new Set(Array.from(document.querySelectorAll(STYLESHEETS), sheetURL))
-  return unheld(graph, files, new Set(own))
-    .filter((file) => imported.has(file) || linked.has(styleURL(file)))
-    .map(styleURL)
-    .filter((url) => !own.includes(url))
+  if (!graph?.later) return undefined
+  return placedStyles(graph, keys).filter(({ sheet, lazy }) => !lazy || imported.has(sheet) || stylesheet(sheet))
 }
 
-/** Links the CSS files of the chunk an `import()` loads behind the page's own stylesheets, but one a stylesheet of the document holds; settles once each loaded or failed. */
+function lazyLink(url: string): HTMLLinkElement {
+  const link = createSheet(url)
+  const integrity = integrityOf(url)
+  const nonce = cspNonce()
+  setAssetAttributes(link, {
+    crossOrigin: source!.crossOrigin,
+    ...(integrity ? { integrity } : {}),
+    ...(nonce ? { nonce } : {}),
+  })
+  link.setAttribute("data-hamur-css", "")
+  return link
+}
+
+/** Links the CSS files of the chunk an `import()` loads where the page on screen and the next have them; settles once each loaded or failed. */
 async function linkSheets(specifier: string, from: string | undefined): Promise<void> {
   const key = keyOf(specifier)
   if (key === undefined) return
   if (!sheets.has(key)) await loadPart(partOf(key, from))
   const graph = await loadPart(ENTRY)
-  const files = sheets.get(key) ?? []
-  for (const file of files) imported.add(file)
-  const present = Array.from(document.querySelectorAll(STYLESHEETS))
-  const byURL = new Map(present.map((sheet) => [sheetURL(sheet), sheet]))
-  const urls = unheld(graph, files, new Set(byURL.keys())).map(styleURL)
-  const nonce = cspNonce()
-  urls.forEach((url, at) => {
-    const existing = byURL.get(url)
-    if (existing) return existing.setAttribute("data-hamur-lazy", "")
-    const link = createSheet(url)
-    const integrity = integrityOf(url)
-    setAssetAttributes(link, {
-      crossOrigin: source!.crossOrigin,
-      ...(integrity ? { integrity } : {}),
-      ...(nonce ? { nonce } : {}),
+  const orders = [styledPages.shown, styledPages.next].flatMap((keys) => (keys ? [placedStyles(graph, keys)] : []))
+  const links = (sheets.get(key) ?? []).flatMap((file): Element[] => {
+    const url = styleURL(file)
+    imported.add(url)
+    const places = orders.flatMap((order) => {
+      const style = order.find(({ sheet, lazy }) => lazy && sheet === url)
+      return style ? [{ order, style }] : []
     })
-    link.setAttribute("data-hamur-css", "")
-    link.setAttribute("data-hamur-lazy", "")
-    const next = urls.slice(at + 1).flatMap((later) => byURL.get(later) ?? [])[0]
+    // A link that is there may stand at the next page's place already.
+    if (places.length)
+      return places.slice(stylesheet(url) ? -1 : 0).map(({ order, style }) => placeSheet(order, style, lazyLink))
+    if (holdersOf(graph, graph.styles.indexOf(file)).some((at) => stylesheet(styleURL(graph.styles[at]!)))) return []
+    const existing = stylesheet(url)
+    if (existing) return [existing]
+    const link = lazyLink(url)
     const last = Array.from(document.querySelectorAll("[data-hamur-css]")).at(-1)
-    if (next) next.before(link)
-    else if (last) last.after(link)
+    if (last) last.after(link)
     else document.head.append(link)
-    byURL.set(url, link)
+    return [link]
   })
-  await Promise.all(urls.map((url) => sheetLoad(byURL.get(url)!)))
+  for (const link of links) link.setAttribute("data-hamur-lazy", "")
+  await Promise.all(links.map(sheetLoad))
 }
 
 /** The `integrity` the import map lists for `url`, one of the build's files; `undefined` for any other URL. */
@@ -331,7 +343,7 @@ export interface ChunkGraph {
   styles: string[]
   /** By position, as a string: the positions in `styles` of the CSS files a chunk links when an `import()` loads it; a chunk with none is left out. */
   sheets?: Record<string, number[]>
-  /** By CSS key: the positions of the CSS files of every chunk the page can load with `import()`, without those its own stylesheet holds; only in the entry's part. */
+  /** By CSS key: the positions of the CSS files of every chunk its `import()`s reach, without those its own stylesheet holds, in the order they have behind that; only in the entry's part. */
   later?: Record<string, number[]>
   /** By position of such a file, as a string: the positions of the stylesheets that hold its rules too; only in the entry's part. */
   held?: Record<string, number[]>

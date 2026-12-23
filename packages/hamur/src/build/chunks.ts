@@ -5,7 +5,7 @@ import { composeMappings, shiftMappings, type ColumnShift } from "../shared/sour
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
 import type { ChunkGraph } from "../runtime/preload.ts"
-import { lazyCss, type LazyStylesTable } from "../runtime/lazy-styles.ts"
+import type { LazyStylesTable } from "../runtime/lazy-styles.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
 import { CLIENT_ENTRY_INPUT, noVirtualOutput, ROUTE_CHUNKS_INPUT } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
@@ -1112,10 +1112,7 @@ export async function writeChunkGraph(
   const base = publicPath(hamur)
   const salt = hamur.options.build.hashSalt
   const fileOf = (url: string) => (url.startsWith(base) ? url.slice(base.length) : url).replace(/\.css$/, "")
-  const later = Object.entries(lazy?.keys ?? {}).flatMap(([key]) => {
-    const urls = lazyCss(lazy!, [key], css[key] === undefined ? [] : [css[key]!], () => true)
-    return urls.length ? [[key, urls.map(fileOf)] as const] : []
-  })
+  const later = Object.entries(lazy?.order ?? {}).map(([key, urls]) => [key, urls.map(fileOf)] as const)
   const linked = new Set([...Object.values(css), ...later.flatMap(([, files]) => files)].map(fileOf))
   const held = (lazy?.held ?? []).flatMap(({ css: url, by }) => {
     const files = by.map(fileOf).filter((file) => linked.has(file))

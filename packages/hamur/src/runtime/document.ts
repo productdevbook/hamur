@@ -98,7 +98,7 @@ const linkedIslandCss = ({ css, islandCss = [], routeCss = [], held = [] }: Omit
   )
 }
 
-/** The stylesheets of a document. */
+/** The stylesheets of a document, each tag as `placed` gives it back. */
 export function assetTags(
   {
     css,
@@ -111,6 +111,7 @@ export function assetTags(
   }: Omit<DocumentAssets, "entry" | "js">,
   nonce?: string,
   subresources: Subresources = {},
+  placed: (url: string, tag: string) => string = (_, tag) => tag,
 ): string[] {
   const seen = new Set<string>()
   const once = (urls: string[]) => urls.filter((url) => url && !seen.has(url) && seen.add(url))
@@ -123,9 +124,11 @@ export function assetTags(
     const kept = componentCss.includes(url) || (keepIslandCss && mark !== "" && islandCss.includes(url))
     const extra = kept ? `${own} data-hamur-component` : own
     const text = subresources.inline?.[url]
-    return text === undefined
-      ? link("stylesheet", url, extra)
-      : `<style data-hamur-href="${escapeHtml(url)}"${extra}${nonceAttr(nonce)}>${styleText(text)}</style>`
+    const tag =
+      text === undefined
+        ? link("stylesheet", url, extra)
+        : `<style data-hamur-href="${escapeHtml(url)}"${extra}${nonceAttr(nonce)}>${styleText(text)}</style>`
+    return placed(url, tag)
   }
   return [
     ...once(css).map((url) => sheet(url)),

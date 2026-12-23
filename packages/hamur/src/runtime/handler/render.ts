@@ -123,10 +123,10 @@ import { abortedError, type MiddlewareRecord, runMiddleware } from "../../app/mi
 import { type HamurRedirect, isRedirect, isRewrite } from "../../app/redirect.ts"
 import { limitSettled } from "../shells.ts"
 import { appendLinks, preloadLinks, sendEarlyHints } from "../../server/early-hints.ts"
-import { lazyCss, lazyMark, lazyRan } from "../lazy-styles.ts"
+import { LAZY_PLACE, lazyMark, lazyRan, lazyReached } from "../lazy-styles.ts"
 import { deferredEntries, heldPromise, settledOf } from "../../shared/deferred.ts"
 import { type DeferredValues, deferValues, settleWithin, type SettlingValues } from "../deferred.ts"
-import { wireStatusText } from "../../server/handler.ts"
+import { drainIfReady, wireStatusText } from "../../server/handler.ts"
 import { payloadTypesOf } from "../../app/payload.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { type KeepAliveOption, markKeepAlive } from "../../app/keepalive-key.ts"
@@ -168,8 +168,9 @@ import {
   islandPluginJs,
   islandPluginsOf,
   islandRoute,
+  lazyPage,
+  type LazyPage,
   registrationOf,
-  pageCssKeys,
   routeAssets,
   routeChunkTable,
   routeRoots,
@@ -203,8 +204,29 @@ const noRender = (): Promise<{ html: string }> => {
 
 /** How the page was rendered, for the stylesheets of what it loads with `import()`. */
 interface LazyRender {
-  streaming: boolean
+  page: LazyPage
+  /** A part of the page is rendered after its head is sent, so any `import()` of the page may still run. */
+  late: boolean
   prerender: boolean
+}
+
+const givesOf = (chunks: readonly Uint8Array[]) =>
+  new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk)
+      controller.close()
+    },
+  })
+
+/** `result` before its head is written, and whether a part of it is still to render: only then can an `import()` no one knows of run. */
+async function renderedNow(result: RenderResult): Promise<{ result: RenderResult; late: boolean }> {
+  if (result.deferred?.length) return { result, late: true }
+  if (typeof result.body === "string") return { result, late: false }
+  if (typeof setImmediate !== "function") return { result, late: true }
+  const read = await drainIfReady(result.body)
+  return "stream" in read
+    ? { result: { ...result, body: read.stream }, late: true }
+    : { result: { ...result, body: givesOf(read.chunks) }, late: false }
 }
 
 /** A page's stylesheet preloads, for before the import map, and its asset tags. */
@@ -277,8 +299,6 @@ export interface PageRenderContext {
   readonly serverTiming: boolean
   shellContext: ShellContext
   assetTagCache: WeakMap<LazyRoute, Map<string, RouteTags>>
-  /** The CSS keys of each page whose render reached its end: the `import()`s it runs are known from then on. */
-  lazyStreamed: Set<string>
   /** The empty-slot lines `hamur dev` logged, once per slot and URL. */
   warnedSlots: Set<string>
   warnedSsr: Set<string>
@@ -383,31 +403,32 @@ function routeAssetTags(
 ): RouteTags {
   const { manifest, importMap, subresources, assetTagCache } = context
   const leaf = chain.at(-1)
-  const table = lazy && manifest.lazyStyles
-  const page = table && routeAssets(manifest, chain, layout, lost, slots, components)
-  const own = page ? [...page.css, ...page.routeCss, ...page.componentCss, ...islandCss] : []
-  const keys = table ? pageCssKeys(chain, layout, lost, slots) : []
   // The build knows which import()s ran only once every page is rendered.
-  const mark =
-    table && lazy.prerender
-      ? lazyMark(table, keys, own, (url) => assetTags({ css: [], routeCss: [url] }, nonce, subresources)[0]!)
-      : ""
-  // A page streamed for the first time may start an import() after its head was sent.
-  const all = lazy?.streaming === true && !context.lazyStreamed.has(keys.join("\0"))
-  const ran = lazyRan()
-  const later = table && !lazy.prerender ? lazyCss(table, keys, own, (id) => all || ran.has(id)) : []
+  const known = lazy && !lazy.prerender && lazyRan()
+  const reached = known && lazyReached(lazy.page.table, lazy.page.keys, (id) => lazy.late || known.has(id))
+  const placed = lazy?.page.placed.filter((style) => !style.lazy || !reached || reached.has(style.sheet)) ?? []
+  const later = new Set(placed.flatMap((style) => (style.lazy ? style.sheet : [])))
   const tagsOf = (): RouteTags => {
-    const found = page ?? routeAssets(manifest, chain, layout, lost, slots, components)
+    const found = routeAssets(manifest, chain, layout, lost, slots, components)
+    const zone = (at: number) => placed.flatMap((style) => (style.zone === at ? style.sheet : []))
+    const around = zone(1)
     const assets = {
       ...found,
-      routeCss: [...found.routeCss, ...later],
+      ...(later.size ? { css: zone(0), routeCss: [...around, ...zone(2)], layoutCss: around.length } : {}),
       islandCss,
       ...(islandPage ? { held: manifest.islands?.held } : { keepIslandCss: true }),
     }
     const modules = bare ? [] : [assets.entry, ...assets.js]
+    const places: Array<[url: string, tag: string]> = []
+    const tags = assetTags(assets, nonce, subresources, (url, tag) => {
+      if (!lazy?.prerender || !later.has(url)) return tag
+      places.push([url, tag])
+      return LAZY_PLACE
+    })
+    if (places.length) tags[tags.indexOf(LAZY_PLACE)] = lazyMark(lazy!.page.table, lazy!.page.keys, places)
     return {
-      styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
-      assets: [...assetTags(assets, nonce, subresources), ...(mark ? [mark] : [])],
+      styles: importMap ? stylePreloads(lazy?.prerender ? found : assets, nonce, subresources) : [],
+      assets: tags,
       modules,
       preloads: modulePreloads(modules, nonce, subresources),
     }
@@ -415,7 +436,7 @@ function routeAssetTags(
   if (nonce || !leaf) return tagsOf()
   let byLayout = assetTagCache.get(leaf)
   if (!byLayout) assetTagCache.set(leaf, (byLayout = new Map()))
-  const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}${islandCss.length ? `\0css:${islandCss.join("\0")}` : ""}${components ? `\0components:${[...components.js, ...components.css].join("\0")}` : ""}${later.length ? `\0lazy:${later.join("\0")}` : ""}`
+  const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}${islandCss.length ? `\0css:${islandCss.join("\0")}` : ""}${components ? `\0components:${[...components.js, ...components.css].join("\0")}` : ""}${later.size ? `\0${lazy?.prerender ? "marks" : "lazy"}:${[...later].join("\0")}` : ""}`
   let tags = byLayout.get(key)
   if (!tags) byLayout.set(key, (tags = tagsOf()))
   return tags
@@ -1210,6 +1231,14 @@ export async function pageResponse(
         policyAssets(),
         !bare,
       ))
+    const imports = serverRendered ? lazyPage(manifest, chain, layout, outlet, slotAssets) : undefined
+    let lazy: LazyRender | undefined
+    if (imports) {
+      const prerender = isPrerender(inputOf(event))
+      let late = false
+      if (!prerender) ({ result, late } = await renderedNow(result))
+      lazy = { page: imports, late, prerender }
+    }
     const routeTags = routeAssetTags(
       pageContext,
       chain,
@@ -1221,9 +1250,7 @@ export async function pageResponse(
       (shipped ?? foreignAssets)?.css,
       components,
       islandPage !== undefined,
-      serverRendered
-        ? { streaming: typeof result.body !== "string", prerender: isPrerender(inputOf(event)) }
-        : undefined,
+      lazy,
     )
     const registration = bare ? undefined : registrationOf(manifest)
     let headTags = withImportMap(
@@ -1337,7 +1364,6 @@ export async function pageResponse(
         }
       }
       if (seen && !keptByHeaders(pageContext, event, rule)) writeDecisions(app!, event)
-      if (manifest.lazyStyles) pageContext.lazyStreamed.add(pageCssKeys(chain, layout, outlet, slotAssets).join("\0"))
       const late = seen && lateModules(app!.modulePayload, seen)
       return late
         ? payloadTag(event, url, late, nonce, app, (modules, tagNonce, tagApp, taint) =>

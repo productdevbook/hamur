@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect } from "bun:test"
+import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
@@ -48,7 +49,162 @@ const OWN_BUTTON = {
   body: '<Button id="own" className="page" />',
 }
 
+const card = (color: number, name = "card") => `.${name} {\n  color: rgb(${color}, 0, 0);\n}\n`
+const part = (id: string, name: string, css = id) => `import "./${css}.css"
+
+export default function Part() {
+  return (
+    <p id="${id}" className="${name}">
+      ${id}
+    </p>
+  )
+}
+`
+/** A page or a layout around `body` that opens each of `parts` with a button. */
+const opening = (
+  parts: Record<string, string>,
+  { imports = "", body = "", title = "", children = "" } = {},
+) => `import { lazy, Suspense, useState } from "react"
+import { Link } from "@hamur/adapter-react"
+${imports}
+${Object.entries(parts)
+  .map(([id, file]) => `const Part_${id} = lazy(() => import("../parts/${file}.tsx"))`)
+  .join("\n")}
+
+export default function Opening(${children && "{ children }: { children: React.ReactNode }"}) {
+  const [open, setOpen] = useState("")
+  return (
+    <main>
+      ${title && `<h1>${title}</h1>`}
+      <Link to="/other">Other</Link>
+      ${Object.keys(parts)
+        .map((id) => `<button type="button" id="open-${id}" onClick={() => setOpen((now) => now + " ${id}")} />`)
+        .join("\n      ")}
+      <Suspense fallback={<i>Loading</i>}>
+        ${Object.keys(parts)
+          .map((id) => `{open.includes("${id}") && <Part_${id} />}`)
+          .join("\n        ")}
+      </Suspense>
+      ${body}${children && "{children}"}
+    </main>
+  )
+}
+`
+
+const lazyShared = (shared: string) => `import { lazy, Suspense } from "react"
+${shared}
+
+export default function Lazy() {
+  return (
+    <main>
+      <h1>Lazy</h1>
+      <Suspense>
+        <Shared />
+      </Suspense>
+    </main>
+  )
+}
+`
+
+/** Each has rules of one specificity for one element, in files whose order a stylesheet of the whole page gives. */
+const ORDER: Record<string, string> = {
+  "app/parts/notice.css": card(20),
+  "app/parts/Notice.tsx": part("notice", "card"),
+  "app/parts/framed.css": card(21),
+  "app/layouts/framed.tsx": opening({ notice: "Notice" }, { children: "yes" }),
+  "app/pages/framed.tsx": `import { Link } from "@hamur/adapter-react"
+import "../parts/framed.css"
+
+export const meta = { layout: "framed" }
+
+export default function Framed() {
+  return (
+    <>
+      <h1>Framed</h1>
+      <Link to="/framed-again">Again</Link>
+      <p id="framed" className="card">
+        framed
+      </p>
+    </>
+  )
+}
+`,
+  "app/parts/again.css": card(27),
+  "app/pages/framed-again.tsx": opening(
+    { notice: "Notice" },
+    {
+      imports: 'import "../parts/again.css"\n\nexport const meta = { layout: "framed" }',
+      title: "Again",
+      body: '<p id="again" className="card">again</p>',
+    },
+  ).replaceAll("open-notice", "open-own"),
+  "app/parts/deep.css": card(22),
+  "app/parts/Deep.tsx": part("deep", "card"),
+  "app/parts/deeper.css": card(23),
+  "app/parts/Outer.tsx": `import { lazy, Suspense, useState } from "react"
+const Deep = lazy(() => import("./Deep.tsx"))
+
+export default function Outer() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" id="open-deep" onClick={() => setOpen(true)} />
+      <Suspense>{open && <Deep />}</Suspense>
+    </>
+  )
+}
+`,
+  "app/pages/nested.tsx": `import Outer from "../parts/Outer.tsx"
+import "../parts/deeper.css"
+
+export default function Nested() {
+  return (
+    <main>
+      <h1>Nested</h1>
+      <Outer />
+    </main>
+  )
+}
+`,
+  "app/parts/first.css": card(24, "panel"),
+  "app/parts/second.css": card(25, "panel"),
+  "app/parts/First.tsx": part("first", "panel"),
+  "app/parts/Second.tsx": part("second", "panel"),
+  "app/pages/panels.tsx": opening({ first: "First", second: "Second" }, { title: "Panels" }),
+  "app/parts/shared.css": card(26, "shared"),
+  "app/parts/Shared.tsx": part("shared", "shared"),
+  "app/pages/shared-static.tsx": `import { Link } from "@hamur/adapter-react"
+import "../parts/framed.css"
+import Shared from "../parts/Shared.tsx"
+
+export default function Static() {
+  return (
+    <main>
+      <h1>Static</h1>
+      <Link to="/shared-early" prefetch={false}>Early</Link>
+      <Link to="/shared-late" prefetch={false}>Late</Link>
+      <Shared />
+    </main>
+  )
+}
+`,
+  "app/pages/shared-early.tsx": lazyShared(
+    'const loading = import("../parts/Shared.tsx")\nconst Shared = lazy(() => loading)',
+  ),
+  "app/layouts/slow.tsx": `await new Promise((done) => setTimeout(done, 300))
+
+export default function Slow({ children }: { children: React.ReactNode }) {
+  return children
+}
+`,
+  // Its import() runs once the navigation asked for its stylesheets, while the page before still holds the part's.
+  "app/pages/shared-late.tsx": lazyShared(`export const meta = { layout: "slow" }
+const loading = new Promise((done) => setTimeout(done, 100)).then(() => import("../parts/Shared.tsx"))
+const Shared = lazy(() => loading)`),
+}
+
 const FILES: Record<string, string> = {
+  ...ORDER,
   "app/parts/button.css": rule("button", BUTTON),
   "app/parts/page.css": rule("page", PAGE),
   "app/parts/dialog.css": rule("dialog", DIALOG),
@@ -106,6 +262,18 @@ const WATCH = `void (window.__seen = {}, new MutationObserver(() => {
   }
 }).observe(document.body, { childList: true, subtree: true }))`
 const seen = (page: Page) => page.evaluate<Record<string, number[]>>("window.__seen")
+
+/** The URL path of the smallest built stylesheet with `selector`, the part's own. */
+async function sheetWith(root: string, selector: string): Promise<string> {
+  const dir = join(root, ".output/public")
+  const found: Array<{ name: string; size: number }> = []
+  for (const name of await readdir(dir, { recursive: true }))
+    if (name.endsWith(".css")) {
+      const text = await Bun.file(join(dir, name)).text()
+      if (text.includes(selector)) found.push({ name, size: text.length })
+    }
+  return `/${found.toSorted((a, b) => a.size - b.size)[0]!.name}`
+}
 
 async function open(page: Page, part: string): Promise<void> {
   await page.evaluate(`void document.getElementById("open-${part}").click()`)
@@ -204,18 +372,110 @@ for (const bundle of ["split", "single"] as const)
       },
     )
 
-    if (bundle === "split")
+    // One bundle has one stylesheet for the whole app, in an order of its own.
+    if (bundle === "single") return
+
+    browserTest("a rule of the page wins over one of what its layout loads with import()", target, async (page) => {
+      await page.goto("/framed")
+      await open(page, "notice")
+      expect([await red(page, "framed"), await red(page, "notice")]).toEqual([21, 21])
+    })
+
+    browserTest("a stylesheet has the place a direct load gives it also after a navigation", target, async (page) => {
+      await page.goto("/framed-again")
+      await open(page, "notice")
+      const direct = await red(page, "again")
+      expect(direct).toBe(20)
+      await page.goto("/framed")
+      await open(page, "notice")
+      await follow(page, "/framed-again", "Again")
+      expect(await red(page, "again")).toBe(direct)
+      expect((await sheets(page)).filter((text) => text === ".card")).toHaveLength(2)
+    })
+
+    browserTest(
+      "a stylesheet a page imports behind a module with an import() wins over what that loads",
+      target,
+      async (page) => {
+        await page.goto("/nested")
+        await open(page, "deep")
+        expect(await red(page, "deep")).toBe(23)
+      },
+    )
+
+    browserTest(
+      "two parts with a rule for one class have the page's order, whichever is loaded first",
+      target,
+      async (page) => {
+        for (const order of [
+          ["first", "second"],
+          ["second", "first"],
+        ]) {
+          await page.goto("/panels")
+          for (const id of order) await open(page, id)
+          expect([await red(page, "first"), await red(page, "second")], order.join()).toEqual([25, 25])
+        }
+      },
+    )
+
+    for (const next of ["early", "late"])
       browserTest(
-        "a page links the part's CSS only when the part is loaded, and what it holds itself never twice",
+        `a component one page imports and the next loads with import() keeps its styles through the navigation: ${next}`,
         target,
         async (page) => {
-          await page.goto("/with-button")
-          expect((await sheets(page)).join("")).not.toContain(".dialog")
-          await open(page, "dialog")
-          expect((await sheets(page)).filter((text) => /button|page|dialog/.test(text))).toEqual([
-            ".button.page",
-            ".dialog",
-          ])
+          await page.goto("/shared-static")
+          await page.evaluate(`void (window.__colors = new Set(), new MutationObserver(() => {
+            const element = document.getElementById("shared")
+            if (element) window.__colors.add(getComputedStyle(element).color)
+          }).observe(document, { childList: true, subtree: true }))`)
+          const held = await page.holdRequests(await sheetWith(server!.root, ".shared"))
+          await page.evaluate(`void document.querySelector('a[href="/shared-${next}"]').click()`)
+          await Bun.sleep(700)
+          await held.release()
+          await page.waitFor(
+            () =>
+              page.evaluate<string>(`document.querySelector("h1").textContent + document.getElementById("shared")?.id`),
+            (text) => text === "Lazyshared",
+            "the page Lazy with the part",
+          )
+          await Bun.sleep(300)
+          expect(await page.evaluate<string[]>("[...window.__colors]")).toEqual(["rgb(26, 0, 0)"])
+          expect(held.held()).toBe(1)
         },
       )
+
+    browserTest(
+      "a part whose stylesheet a navigation removed while it loaded still opens, with its styles",
+      target,
+      async (page) => {
+        await page.goto("/without-button")
+        await page.evaluate(WATCH)
+        const held = await page.holdRequests(await sheetWith(server!.root, ".dialog"))
+        await page.evaluate(`void document.getElementById("open-dialog").click()`)
+        await page.waitFor(
+          async () => held.held(),
+          (count) => count > 0,
+          "the stylesheet's request",
+        )
+        await follow(page, "/other", "Other")
+        await held.release()
+        await follow(page, "/without-button", "Without")
+        await open(page, "dialog")
+        expect(await seen(page)).toMatchObject({ dialog: [DIALOG] })
+      },
+    )
+
+    browserTest(
+      "a page links the part's CSS only when the part is loaded, and what it holds itself never twice",
+      target,
+      async (page) => {
+        await page.goto("/with-button")
+        expect((await sheets(page)).join("")).not.toContain(".dialog")
+        await open(page, "dialog")
+        expect((await sheets(page)).filter((text) => /button|page|dialog/.test(text))).toEqual([
+          ".button.page",
+          ".dialog",
+        ])
+      },
+    )
   })

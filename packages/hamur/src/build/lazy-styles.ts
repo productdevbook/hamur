@@ -26,14 +26,20 @@ export interface LazyStyles {
   imports: Map<string, LazyImport[]>
   /** The stylesheets of each chunk's own CSS file. */
   own: Map<string, ReadonlySet<string>>
+  /** By chunk: the names of the CSS files of everything its `import()`s reach that its own CSS file does not hold, in the order Bun's one file of both has them. */
+  later: Map<string, string[]>
   /** By real path of the importing module: the specifiers of those `import()`s and the id of each. */
   marks: Map<string, Map<string, string>>
 }
 
 const isVirtual = (input: string) => input.startsWith("hamur-virtual:")
 
-/** Of `lists`, the parts to write: stylesheets that stand together, in one order, in every list of `lists` and `held` that has one of them. */
-export function stylePartsOf(lists: readonly (readonly string[])[], held: Iterable<ReadonlySet<string>>): string[][][] {
+/** Of `lists`, the parts to write: stylesheets that stand together, in one order, in every list of `lists`, `held` and `later` that has one of them. */
+export function stylePartsOf(
+  lists: readonly (readonly string[])[],
+  held: Iterable<ReadonlySet<string>>,
+  later: Iterable<readonly string[]> = [],
+): string[][][] {
   const holders = new Map<string, number[]>()
   for (const list of lists) for (const file of list) holders.set(file, [])
   let holder = 0
@@ -45,7 +51,7 @@ export function stylePartsOf(lists: readonly (readonly string[])[], held: Iterab
   for (const files of held) note(files)
   const keys = new Map([...holders].map(([file, ids]) => [file, ids.join(",")]))
   const next = new Map<string, string | undefined>()
-  for (const list of lists)
+  for (const list of [...lists, ...later])
     list.forEach((file, at) => {
       const follower = list[at + 1]
       next.set(file, next.has(file) && next.get(file) !== follower ? undefined : follower)
@@ -103,6 +109,12 @@ export function lazyStylesOf(
     if (loads.length) keys[key] = loads
   }
   if (!Object.keys(keys).length) return undefined
+  const order = Object.fromEntries(
+    Object.entries(cssRecords(manifest)).flatMap(([key, { js }]) => {
+      const names = styles.later.get(pointOf.get(js[0] ?? "") ?? "")
+      return names?.length ? [[key, names.map(urlOf)] as const] : []
+    }),
+  )
   const held = new Map<string, Set<string>>()
   for (const { entryPoint, cssBundle } of Object.values(outputs)) {
     const own = entryPoint === undefined || cssBundle === undefined ? undefined : styles.own.get(entryPoint)
@@ -113,7 +125,7 @@ export function lazyStylesOf(
         held.set(urlOf(name), by.add(urlOf(cssBundle!)))
       }
   }
-  return { keys, marks, chunks, held: [...held].map(([css, by]) => ({ css, by: [...by].sort() })) }
+  return { keys, marks, chunks, order, held: [...held].map(([css, by]) => ({ css, by: [...by].sort() })) }
 }
 
 interface ReachedModules {
@@ -229,6 +241,7 @@ export async function splitLazyStyles(
   }
 
   const own = new Map<string, ReadonlySet<string>>()
+  const tails = new Map<string, string[]>()
   const written: Array<[path: string, text: string]> = []
   const replaced = new Set<string>()
   const byText = new Map<string, string>()
@@ -245,9 +258,15 @@ export async function splitLazyStyles(
     const kept = new Set(staticSheets(point))
     for (const target of everything(point).points)
       if (uncut.has(target)) for (const file of Object.keys(sheetOf(target)!.inputs)) kept.add(file)
-    const list = listed.filter((file) => kept.has(file))
+    // A stylesheet of an import() that one of the page's own follows stays in front of that one.
+    const end = listed.findLastIndex((file) => kept.has(file)) + 1
+    const list = listed.slice(0, end)
     own.set(point, new Set(list))
-    if (list.length === listed.length) continue
+    if (end === listed.length) continue
+    tails.set(
+      point,
+      listed.slice(end).filter((file) => pieces.get(file) !== ""),
+    )
     replaced.add(bundle)
     const css = list.map((file) => text.get(file)!).join("\n")
     if (!css.trim()) {
@@ -288,14 +307,23 @@ export async function splitLazyStyles(
     }
     return name
   }
-  const planned = stylePartsOf([...lists.values()], own.values())
+  const partOf = new Map<string, string>()
+  const planned = stylePartsOf([...lists.values()], own.values(), tails.values())
   for (const [at, target] of [...lists.keys()].entries())
     parts.set(
       target,
-      planned[at]!.map((list) =>
-        addPart(list.map((file) => pieces.get(file)!).join("\n"), list, (file) => inputOf.get(file)!),
-      ),
+      planned[at]!.map((list) => {
+        // The last line break keeps its name from being that of a page's own file with the same rules: one link cannot stand at both places.
+        const name = addPart(`${list.map((file) => pieces.get(file)!).join("\n")}\n`, list, (file) =>
+          inputOf.get(file)!,
+        )
+        for (const file of list) partOf.set(file, name)
+        return name
+      }),
     )
+  const later = new Map(
+    [...tails].map(([point, list]) => [point, [...new Set(list.flatMap((file) => partOf.get(file) ?? []))]]),
+  )
   for (const target of uncut) {
     const bundle = chunks.get(target)!.cssBundle!
     const { inputs: sheet } = outputs[bundle]!
@@ -345,5 +373,5 @@ export async function splitLazyStyles(
     }
     if (list.size) imports.set(point, [...list.values()])
   }
-  return { parts, files, imports, own, marks }
+  return { parts, files, imports, own, later, marks }
 }

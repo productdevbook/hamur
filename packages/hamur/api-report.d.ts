@@ -1584,6 +1584,7 @@ declare module "hamur" {
     keys: Record<string, string[]>
     marks: Record<string, number>
     chunks: LazyChunk[]
+    order: Record<string, string[]>
     held: Array<{
       css: string
       by: string[]
@@ -19907,6 +19908,7 @@ declare module "hamur/kit" {
     keys: Record<string, string[]>
     marks: Record<string, number>
     chunks: LazyChunk[]
+    order: Record<string, string[]>
     held: Array<{
       css: string
       by: string[]
@@ -33139,6 +33141,7 @@ declare module "hamur/adapter" {
     keys: Record<string, string[]>
     marks: Record<string, number>
     chunks: LazyChunk[]
+    order: Record<string, string[]>
     held: Array<{
       css: string
       by: string[]
@@ -40459,6 +40462,7 @@ declare module "hamur/test" {
     keys: Record<string, string[]>
     marks: Record<string, number>
     chunks: LazyChunk[]
+    order: Record<string, string[]>
     held: Array<{
       css: string
       by: string[]

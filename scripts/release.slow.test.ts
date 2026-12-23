@@ -233,6 +233,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "island-visible",
       "islands-start",
       "islands",
+      "lazy-styles",
       "module-code",
       "overlay",
       "prehydrate",
