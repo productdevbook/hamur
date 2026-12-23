@@ -247,7 +247,7 @@ export const AvailabilityGridLegend = parts.Legend
 /** A level of the legend, the counts it covers shown. Renders a `<span>` element. */
 export const AvailabilityGridLegendItem = parts.LegendItem
 
-export const AvailabilityGrid = {
+export const AvailabilityGrid: AvailabilityGridParts = {
   Root: AvailabilityGridRoot,
   Caption: AvailabilityGridCaption,
   Grid: AvailabilityGridGrid,

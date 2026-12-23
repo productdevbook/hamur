@@ -1156,7 +1156,7 @@ const partState = (state: VoiceRecorderView, options: VoiceRecorderOptions) => (
   disabled: isDisabled(state, options),
 })
 
-interface ButtonProps {
+export interface VoiceRecorderButtonProps {
   nativeButton?: boolean | undefined
   focusableWhenDisabled?: boolean | undefined
   'aria-label'?: string | undefined
@@ -1175,8 +1175,9 @@ const buttonPressable = (button: VoiceRecorderButton) =>
     slot: button,
     disabled: (state: VoiceRecorderView, options: VoiceRecorderOptions) =>
       isUnavailable(button, state, options),
-    native: (_: VoiceRecorderOptions, props: ButtonProps) => props.nativeButton ?? true,
-    focusableWhenDisabled: (_: VoiceRecorderOptions, props: ButtonProps) =>
+    native: (_: VoiceRecorderOptions, props: VoiceRecorderButtonProps) =>
+      props.nativeButton ?? true,
+    focusableWhenDisabled: (_: VoiceRecorderOptions, props: VoiceRecorderButtonProps) =>
       props.focusableWhenDisabled ?? true,
   })
 
@@ -1200,7 +1201,7 @@ function buttonSlot(button: VoiceRecorderButton) {
       'aria-label': (
         state: VoiceRecorderView,
         options: VoiceRecorderOptions,
-        props: ButtonProps,
+        props: VoiceRecorderButtonProps,
       ) => {
         if (props['aria-label'] !== undefined) return props['aria-label']
         if (props['aria-labelledby'] !== undefined || (props.text ?? '').trim() !== '') {
@@ -1212,13 +1213,16 @@ function buttonSlot(button: VoiceRecorderButton) {
           getVoiceRecorderOptionLabels(options.labels),
         )
       },
-      'aria-labelledby': (_: VoiceRecorderView, __: VoiceRecorderOptions, props: ButtonProps) =>
-        props['aria-labelledby'],
+      'aria-labelledby': (
+        _: VoiceRecorderView,
+        __: VoiceRecorderOptions,
+        props: VoiceRecorderButtonProps,
+      ) => props['aria-labelledby'],
       // `aria-disabled="false"` is left out.
       'aria-disabled': (
         state: VoiceRecorderView,
         options: VoiceRecorderOptions,
-        props: ButtonProps,
+        props: VoiceRecorderButtonProps,
       ) =>
         isUnavailable(button, state, options) &&
         ((props.focusableWhenDisabled ?? true) || !(props.nativeButton ?? true))

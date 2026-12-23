@@ -154,7 +154,10 @@ const parts: Elements<typeof voiceRecorderPrimitive, typeof voiceRecorderTags> =
  * Records and reviews one take: `<hamur-voice-recorder>` around its Trigger, Pause, Cancel, Time,
  * Waveform, Audio, Error and Status. The form gets the recording's file under its `name`.
  */
-export const VoiceRecorder = {
+export const VoiceRecorder: Pick<
+  Elements<typeof voiceRecorderPrimitive, typeof voiceRecorderTags>,
+  'Root' | 'Trigger' | 'Pause' | 'Cancel' | 'Time' | 'Waveform' | 'Audio' | 'Error' | 'Status'
+> = {
   Root: parts.Root,
   Trigger: parts.Trigger,
   Pause: parts.Pause,

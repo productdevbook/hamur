@@ -828,7 +828,7 @@ const availabilityGridOptions = /* @__PURE__ */ defineOptions({
 
 export type AvailabilityGridOptions = ResolvedOptions<typeof availabilityGridOptions>
 
-interface AvailabilityGridBox {
+export interface AvailabilityGridBox {
   controller?: AvailabilityGridController
   key?: unknown[]
   model?: AvailabilityGridModel
