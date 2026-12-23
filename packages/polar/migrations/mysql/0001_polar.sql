@@ -69,14 +69,18 @@ create index polar_events_due on polar_events (server, emitted_at, due_at);
 create table polar_usage (
   server varchar(16) not null check (server in ('production', 'sandbox', 'fake')),
   id varchar(191) not null,
+  call_id text,
   customer_id varchar(191) not null,
   meter varchar(191) not null,
   amount double not null,
   used_at datetime(3) not null,
-  claimed_until datetime(3),
+  due_at datetime(3),
+  claim varchar(64),
   error text,
   primary key (server, id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
+
+create index polar_usage_due on polar_usage (server, due_at);
 
 create table polar_sync (
   server varchar(16) not null check (server in ('production', 'sandbox', 'fake')),

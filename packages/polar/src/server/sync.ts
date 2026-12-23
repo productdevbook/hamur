@@ -13,6 +13,7 @@ import type { Products } from "./products.ts"
 import { PolarRefusedError, refused, unreadable, type PolarCall } from "./request.ts"
 import { dueRefunds, endRefund, moveRefund, noteRefunds, refundOf } from "./refunds.ts"
 import { isObject, type CustomerState, type DatedState } from "./state.ts"
+import type { Usage } from "./usage.ts"
 import { HAMUR_W7221 } from "../diagnostics/HAMUR_W7221.ts"
 
 export interface SyncOptions {
@@ -26,6 +27,7 @@ export interface SyncOptions {
   events: Events
   orders: Orders
   products: Pick<Products, "refreshAll">
+  usage: Pick<Usage, "sendDue">
   now(): number
 }
 
@@ -81,7 +83,18 @@ const inTurn = <T>(a: T[], b: T[]): T[] =>
   ]).flat()
 
 /** Puts right what a lost webhook left wrong, and tells the events that were not told. */
-export function createSync({ server, names, database, call, read, events, orders, products, now }: SyncOptions) {
+export function createSync({
+  server,
+  names,
+  database,
+  call,
+  read,
+  events,
+  orders,
+  products,
+  usage,
+  now,
+}: SyncOptions) {
   const at = (ms = 0) => new Date(now() + ms)
 
   /** Takes the turn of a job that is due; `undefined` when it is not, or when another run has it. */
@@ -352,6 +365,7 @@ export function createSync({ server, names, database, call, read, events, orders
         // Orders that cannot be read say nothing of the customers.
         { asks: true, again: true, work: readCustomers },
         { asks: false, work: checkPaid },
+        { asks: true, work: ({ goesOn, asking }) => usage.sendDue({ goesOn, heard: () => asking.heard() }) },
         { asks: false, work: runDaily },
       ]
       for (const { asks, again, work } of parts) {

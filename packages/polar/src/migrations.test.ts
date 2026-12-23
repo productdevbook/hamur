@@ -68,7 +68,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["server", "id"],
   },
   polar_usage: {
-    columns: ["server", "id", "customer_id", "meter", "amount", "used_at", "claimed_until", "error"],
+    columns: ["server", "id", "call_id", "customer_id", "meter", "amount", "used_at", "due_at", "claim", "error"],
     primaryKey: ["server", "id"],
   },
   polar_sync: { columns: ["server", "name", "due_at", "since", "seen_to"], primaryKey: ["server", "name"] },

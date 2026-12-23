@@ -69,14 +69,18 @@ create index polar_events_due on polar_events (server, emitted_at, due_at);
 create table polar_usage (
   server text not null check (server in ('production', 'sandbox', 'fake')),
   id text not null,
+  call_id text,
   customer_id text not null,
   meter text not null,
   amount real not null,
   used_at text not null,
-  claimed_until text,
+  due_at text,
+  claim text,
   error text,
   primary key (server, id)
 );
+
+create index polar_usage_due on polar_usage (server, due_at);
 
 create table polar_sync (
   server text not null check (server in ('production', 'sandbox', 'fake')),

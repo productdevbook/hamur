@@ -15,6 +15,7 @@ import { readState } from "./read-state.ts"
 import { callPolar, type PolarCall } from "./request.ts"
 import { createShop } from "./shop.ts"
 import { createSync } from "./sync.ts"
+import { createUsage } from "./usage.ts"
 import { HAMUR_E7207 } from "../diagnostics/HAMUR_E7207.ts"
 
 /** Never the `Host` of a request to a built server, which whoever sends it chooses; `hamur dev` has no other address. */
@@ -45,17 +46,20 @@ const telling = {
   log: () => useLogger(runningEvent()).child({ name: "polar" }),
 }
 
-export const events = createEvents({
-  ...telling,
-  later(work) {
-    const event = runningEvent()
-    return event ? after(event, work) : work()
-  },
-})
+function later(work: () => Promise<void>): Promise<void> | void {
+  const event = runningEvent()
+  return event ? after(event, work) : work()
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+export const events = createEvents({ ...telling, later })
 
 const shared = { ...base, store: events.store }
 
 export const access = createAccess({ ...shared, customerFile, sessionUser })
+
+export const usage = createUsage({ ...telling, call, asked: access.asked, later, sleep })
 
 export const products = createProducts({ ...shared, call })
 
@@ -72,6 +76,7 @@ export const sync = createSync({
   events: untold,
   orders: createOrders({ ...ordering, events: untold }),
   products,
+  usage,
 })
 
 const shop = createShop({
@@ -82,7 +87,7 @@ const shop = createShop({
   externalIdOf: products.externalIdOf,
   customer: access.customer,
   origin,
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep,
 })
 
 export const checkout = createCheckout(shop)

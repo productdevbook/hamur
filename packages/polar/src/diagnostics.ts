@@ -152,7 +152,6 @@ export const DIAGNOSTICS = {
     message: "Polar refused usage {id} of {meter}: {detail}; it is kept in polar_usage and not sent again",
     cause: "Polar did not accept the event that `trackUsage` wrote.",
     fix: "Correct what the message names, and count the usage again under another `id`.",
-    retired: true,
   },
   HAMUR_W7224: {
     title: "A polar.redirect path has no page",
