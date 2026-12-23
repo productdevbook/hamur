@@ -6682,6 +6682,37 @@ describe("kept imports", () => {
     expect(on.imports()).toBe(1)
   })
 
+  test("app plugin imports are kept only in production and setup always sees the new app", async () => {
+    for (const production of [false, true]) {
+      keepImports(production)
+      let imports = 0
+      const apps: AppContext[] = []
+      const handler = createAppHandler({
+        routes: [route("home", "/")],
+        adapter: stringAdapter,
+        rootId: "r",
+        plugins: [
+          { name: "browser" },
+          {
+            name: "service",
+            load: async () => {
+              imports++
+              return { default: (app: AppContext) => void apps.push(app) }
+            },
+          },
+        ],
+      })
+      for (let i = 0; i < 2; i++) {
+        const response = await handler.fetch(new Request("http://localhost/"))
+        expect(response.status).toBe(200)
+        await response.text()
+      }
+      expect(imports).toBe(production ? 1 : 2)
+      expect(apps).toHaveLength(2)
+      expect(apps[0]).not.toBe(apps[1])
+    }
+  })
+
   test("a route middleware import retries after rejection and the middleware still runs per request", async () => {
     keepImports(true)
     let imports = 0
