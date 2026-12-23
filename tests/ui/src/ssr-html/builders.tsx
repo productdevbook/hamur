@@ -12,6 +12,7 @@ import { Collapsible } from '@base-ui/react/collapsible'
 import { CurrencyInput } from '@base-ui/react/currency-input'
 import { DateField } from '@base-ui/react/date-field'
 import { DateTimeField } from '@base-ui/react/date-time-field'
+import { DurationField } from '@base-ui/react/duration-field'
 import { Combobox } from '@base-ui/react/combobox'
 import { Composite } from '@base-ui/react/composite'
 import { ContextMenu } from '@base-ui/react/context-menu'
@@ -349,6 +350,7 @@ const components: Record<string, unknown> = {
   CurrencyInput,
   DateField,
   DateTimeField,
+  DurationField,
   Combobox,
   Composite,
   ContextMenu,

@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -580,6 +580,9 @@ what the input would.
   editable segment, a `<span>` for a literal. A server template's segments are kept, each given its
   segment from the model by its place. DateTimeField, TimeField, MonthField and YearField have the
   same parts under their own names (`hamur-time-field-input`, ...).
+- **DurationField.** `<hamur-duration-field>` has the same parts; its `value` is an ISO 8601
+  duration such as `PT1H30M`, and `largest-unit`, `granularity`, `unit-display`, `step`, `min` and
+  `max` are attributes.
 - **Form controls.** The roots are form-associated: `name` submits the complete value (`''` while
   there is none) with no hidden input, a partial value is invalid with the incomplete message,
   `required`, `min`, `max` and `step` give the native validity, a form reset puts the default back

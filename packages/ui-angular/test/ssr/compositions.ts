@@ -74,6 +74,7 @@ import { RangeCalendar } from '../../src/range-calendar'
 import { DateField } from '../../src/date-field'
 import { DateTimeField } from '../../src/date-time-field'
 import { TimeField } from '../../src/time-field'
+import { DurationField } from '../../src/duration-field'
 import { Timer } from '../../src/timer'
 import { Marquee } from '../../src/marquee'
 import { Scheduler } from '../../src/scheduler'
@@ -1527,6 +1528,14 @@ export const compositions: Record<string, Type<unknown>> = {
     `
     <div hamurTimeFieldRoot aria-label="Time" name="time" [defaultValue]="'14:30'" [hourCycle]="12">
       <div hamurTimeFieldInput></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'duration-field': root(
+    [DurationField],
+    `
+    <div hamurDurationFieldRoot aria-label="Length" name="length" [defaultValue]="'PT1H30M'">
+      <div hamurDurationFieldInput></div>
     </div>
     <p>after</p>`,
   ),

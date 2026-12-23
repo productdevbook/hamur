@@ -92,6 +92,7 @@ import { treeTree } from '../../../../packages/ui-dom/src/tree'
 import { treeSelectTree } from '../../../../packages/ui-dom/src/tree-select'
 import { dateFieldTree } from '../../../../packages/ui-dom/src/date-field'
 import { timeFieldTree } from '../../../../packages/ui-dom/src/time-field'
+import { durationFieldTree } from '../../../../packages/ui-dom/src/duration-field'
 import { dateTimeFieldTree } from '../../../../packages/ui-dom/src/date-time-field'
 import { monthFieldTree } from '../../../../packages/ui-dom/src/month-field'
 import { yearFieldTree } from '../../../../packages/ui-dom/src/year-field'
@@ -227,6 +228,7 @@ export const trees: Record<string, PartTree> = {
   'visually-hidden': visuallyHiddenTree,
   'date-field': dateFieldTree,
   'time-field': timeFieldTree,
+  'duration-field': durationFieldTree,
   sidebar: sidebarTree,
   lightbox: lightboxTree,
   'calendar-heatmap': calendarHeatmapTree,

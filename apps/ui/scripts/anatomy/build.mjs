@@ -42,6 +42,7 @@ const anatomy = {
   'date-picker': [K.datePickerCover, K.datePickerDrawing],
   'date-range-picker': [K.dateRangePickerCover, K.dateRangePickerDrawing],
   'date-time-field': [K.dateTimeFieldCover, K.dateTimeFieldDrawing],
+  'duration-field': [K.durationFieldCover, K.durationFieldDrawing],
   dialog: [K.dialogCover, K.dialogDrawing],
   'direction-provider': [K.directionProviderCover, K.directionProviderDrawing],
   drawer: [K.drawerCover, K.drawerDrawing],

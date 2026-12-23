@@ -426,7 +426,8 @@ primitive (BN-744);
 `yearFieldPrimitive` (BN-494 to BN-496), one shared segment layer: each Root is
 `createSegmentFieldRoot(primitive)` (`src/internals/segment-field/segmentField.tsx`, the Field
 link, the value text and the hidden input after the Root), and DateField's `Input`, `Segment` and
-`Clear` are the five fields' parts, on dom's `DateFieldController` (which resets the month and year
+`Clear` are the five fields' parts (and those of `duration-field`, not upstream, the same
+`createSegmentFieldRoot` over dom's `durationFieldPrimitive`), on dom's `DateFieldController` (which resets the month and year
 kinds with their form). `DateFieldRootImpl` maps a picker's kind to its Root. `date-picker` and `date-range-picker` are the generic renderer's parts of dom's
 `datePickerPrimitive` and `dateRangePickerPrimitive` (BN-501), one shared picker layer: each Root
 is `createPickerRoot(primitive)` (`src/internals/picker/picker.tsx`, a `PopoverRoot` around the

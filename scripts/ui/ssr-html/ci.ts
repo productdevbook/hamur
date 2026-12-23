@@ -26,6 +26,7 @@ export const components = [
   'drawer',
   'editable',
   'emoji-picker',
+  'duration-field',
   'field',
   'fieldset',
   'floating-panel',

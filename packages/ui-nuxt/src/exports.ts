@@ -307,6 +307,12 @@ export const components: Record<string, string[]> = {
     'DrawerViewport',
     'DrawerVirtualKeyboardProvider',
   ],
+  'duration-field': [
+    'DurationFieldClear',
+    'DurationFieldInput',
+    'DurationFieldRoot',
+    'DurationFieldSegment',
+  ],
   editable: [
     'EditableCancelTrigger',
     'EditableEditTrigger',

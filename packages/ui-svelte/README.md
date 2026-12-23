@@ -327,6 +327,10 @@ Field link (`SegmentFieldLink`), the options the Root fills (the text direction,
 MonthField and YearField, the warning for a `value` without `onValueChange`. Every Root provides its
 instance under `date-field` as well as its own name, so a part of any kind finds it. The value text
 and the hidden input are rendered after the Root by `SegmentFieldAfter.svelte`.
+
+`duration-field` is not in upstream. It is a sixth kind of the same layer (`durationFieldPrimitive`):
+its Root is generated (`bun scripts/ui/gen-parts.ts duration-field --framework svelte`) and its Input,
+Segment and Clear are DateField's; the value is an ISO 8601 duration string.
 `DateField.Input` takes a `children` snippet of `{ segments }` (`{#snippet children({ segments })}`)
 instead of a function child; without one it renders every segment. `DateFieldRootImpl.svelte` is
 what a picker's Control and a range's Inputs render: it picks the kind's Root and maps the
