@@ -92,6 +92,17 @@ test("what a draft page shows keeps the other reads of the level, a lazy one as 
   try {
     actionSetup(async () => routesAnswer({}), {
       app,
+      route: {
+        name: "index",
+        path: "/",
+        fullPath: "/",
+        params: {},
+        query: {},
+        search: {},
+        hash: "",
+        meta: {},
+        matched: [],
+      },
       payload: { route: "index", data: {}, reads, state: {}, config: {}, serverRendered: true },
       adapter: { update: ({ payload }) => void (painted = payload.reads) },
     })

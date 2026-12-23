@@ -96,7 +96,7 @@ import {
 } from "../document.ts"
 import { createError, type HamurError } from "../../app/error.ts"
 import { stripBase } from "../../shared/url.ts"
-import { eventStage, type HamurEvent, runtimeInfo, type RuntimeInfo } from "../../server/event.ts"
+import { inputOf, eventStage, type HamurEvent, runtimeInfo, type RuntimeInfo } from "../../server/event.ts"
 import { servePublic, type StaticOptions } from "../../shared/static.ts"
 import { useRuntimeEnv } from "../../server/runtime-env.ts"
 import { withoutFormKey } from "../../app/form.ts"
@@ -529,7 +529,7 @@ export async function pageResponse(
     respond,
     noPage,
   } = pageContext
-  const url = withoutFormKey(new URL(event.request.url))
+  const url = withoutFormKey(new URL(inputOf(event).url))
   const href = hrefOf(event)
   const page = marked || lostOnly ? undefined : formPost ? matchRoute(url) : findRoute(url)
   const lost = page ? undefined : notFoundMatch(pageContext, url, marked)
@@ -538,8 +538,8 @@ export async function pageResponse(
   const { chain } = match
   const leaf = chain.at(-1)
   const island = leaf ? leaf.islands === true : notFoundHydrate === "islands"
-  const full = isFullPayload(event.request)
-  const base = rule.ssr ?? (ssr || isFullRender(event.request))
+  const full = isFullPayload(inputOf(event))
+  const base = rule.ssr ?? (ssr || isFullRender(inputOf(event)))
   const shell = island || full ? undefined : knownShell(base, chain)
   const modules = shell ?? (await loadModules(chain))
   if (metrics && leaf) eventStage(event).route = leaf.path
@@ -575,7 +575,7 @@ export async function pageResponse(
   if (rewritten) route.mask = rewritten.from
   const meta = route.meta
   const islandPage = island ? { file: typeof leaf?.file === "string" ? leaf.file : (leaf?.name ?? "") } : undefined
-  const building = shellBuildOf(event.request)
+  const building = shellBuildOf(inputOf(event))
   if (building && (!scripts || meta.scripts === false)) {
     building.refused = `${url.pathname} is script-free, and the holes of a shell are filled by scripts`
     return new Response(null, { status: 500 })
@@ -585,7 +585,7 @@ export async function pageResponse(
     cached ||
     formPost ||
     notesOf(event).pageAsk ||
-    isPrerender(event.request) ||
+    isPrerender(inputOf(event)) ||
     rule.prerender !== "shell" ||
     cachesAnswers(rule) ||
     event.context.htmlLimitedBot === true ||
@@ -646,7 +646,7 @@ export async function pageResponse(
     !building &&
     !formPost &&
     !islandPage &&
-    !isPrerender(event.request) &&
+    !isPrerender(inputOf(event)) &&
     event.method === "GET"
       ? preloadLinks(
           routeAssets(manifest, chain, layout, false, slotEntryNames(match)),
@@ -735,7 +735,8 @@ export async function pageResponse(
       if (outcome.type === "error") {
         const index = slot.match.chain.findIndex((entry) => entry.name === outcome.name)
         // A file or a cached answer would keep the failure until the next build or fill.
-        if (!serverRendered || isPrerender(event.request) || !slotCaught.take(index, outcome.error)) throw outcome.error
+        if (!serverRendered || isPrerender(inputOf(event)) || !slotCaught.take(index, outcome.error))
+          throw outcome.error
         markNoStore(event)
         failedSlots.push({ slot, failure: { index, error: outcome.error } })
         break
@@ -750,7 +751,7 @@ export async function pageResponse(
     promise.then(done, done)
   }
   const deferred = loading
-    ? deferValues(readData, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal })
+    ? deferValues(readData, { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal })
     : undefined
   let owned = false
   let unsettled: Set<number> | undefined
@@ -819,7 +820,7 @@ export async function pageResponse(
       config: configsOf(event).config,
       serverRendered,
       ...(Object.keys(readData).length ? { loadedAt } : {}),
-      ...(isPrerender(event.request) ? { prerendered: true } : {}),
+      ...(isPrerender(inputOf(event)) ? { prerendered: true } : {}),
       ...(isDraftRequest(event) ? { draft: true } : {}),
       ...(await buildIdField()),
       ...deploymentField,
@@ -863,9 +864,9 @@ export async function pageResponse(
       (restorable === undefined && !scriptHashes && !bare && !islandPage && !foreign && (rule.stream ?? stream))
     if (deferred && !building && !(app && serverRendered && streaming && !sentWhole(event, rule, cached))) {
       await deferred.all()
-      event.request.signal.throwIfAborted()
+      inputOf(event).signal.throwIfAborted()
       // A read cut off at `app.streamTimeout` never said whether its answer may be kept, so no cache keeps it.
-      if (runningReads.size && !isPrerender(event.request)) refuseReadPage(event)
+      if (runningReads.size && !isPrerender(inputOf(event))) refuseReadPage(event)
     }
     if (deferred && building?.settlesReads) await Promise.allSettled(deferred.promises)
     if (app && serverRendered) {
@@ -1045,7 +1046,7 @@ export async function pageResponse(
         await app.asyncData.settled()
         const redirected = app.asyncData.redirected()
         if (redirected) {
-          if (typeof result.body === "string" || shellRedirect || isPrerender(event.request)) {
+          if (typeof result.body === "string" || shellRedirect || isPrerender(inputOf(event))) {
             if (typeof result.body !== "string") void result.body.cancel().catch(() => {})
             return redirectResponse(redirected, event.response.headers)
           }
@@ -1359,7 +1360,7 @@ export async function pageResponse(
     const swaps = held.length
       ? settleWithin(
           held.map((part) => part.value),
-          { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal },
+          { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal },
         )
       : undefined
     const halted = new AbortController()
@@ -1380,7 +1381,7 @@ export async function pageResponse(
                 held,
                 swaps,
                 nonce,
-                AbortSignal.any([event.request.signal, halted.signal]),
+                AbortSignal.any([inputOf(event).signal, halted.signal]),
               ),
             ]
           : []),
@@ -1514,14 +1515,14 @@ async function inPlace(
   const { streamTimeout, maskRendered, appId } = context
   const waits = settleWithin(
     held.map((part) => part.value),
-    { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal },
+    { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal },
   )
   try {
     await waits.all()
   } finally {
     waits.stop()
   }
-  const { signal } = event.request
+  const { signal } = inputOf(event)
   signal.throwIfAborted()
   let html = body
   for (const [index, part] of held.entries()) {
@@ -1550,10 +1551,10 @@ function sentWhole(event: HamurEvent, rule: RouteRule, cached: boolean): boolean
   return (
     cached ||
     notesOf(event).pageAsk !== undefined ||
-    event.request.method === "HEAD" ||
+    inputOf(event).method === "HEAD" ||
     event.context.htmlLimitedBot === true ||
     rule.prerender === true ||
-    isPrerender(event.request) ||
+    isPrerender(inputOf(event)) ||
     cachesAnswers(rule)
   )
 }

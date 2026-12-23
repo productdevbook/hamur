@@ -1,5 +1,5 @@
 import { requestStore } from "../../server/context.ts"
-import { eventInternals, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, inputOf, type HamurEvent } from "../../server/event.ts"
 import { staticReadValues, watchRequest } from "../../server/static-guard.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { fill } from "../../shared/diagnostics/row.ts"
@@ -30,9 +30,9 @@ function staticWindow(context: ReadsContext, event: HamurEvent): StaticWindow | 
   const { dev, log, warnedStatic } = context
   const notes = notesOf(event)
   const state = eventInternals(event)
-  if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return undefined
+  if (state.routeRule?.ensureStatic !== true || !(isPrerender(inputOf(event)) || dev)) return undefined
   if (notes.staticWindow) return notes.staticWindow
-  const building = isPrerender(event.request)
+  const building = isPrerender(inputOf(event))
   const files = new Set<string>()
   const guard = (what: string, stack: string | undefined) => {
     const values = staticReadValues([...files], what, stack)

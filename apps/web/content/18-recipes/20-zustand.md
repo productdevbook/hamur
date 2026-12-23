@@ -16,6 +16,6 @@ Hydration sets the starting state of the store, not the store after it exists. z
 
 `servedAt` was set by the server and is in the store from the first render. `add` changes the store in the browser; a reload starts from the server's state again.
 
-3. Keep it small. A store that holds what a handler returns duplicates `useData` and `useAsyncData`, and then two copies can differ. Keep server data in `load` and handlers, and put in the store what only the browser decides, such as a cart in progress or a panel's state.
+3. Keep it small. A store that holds what a handler returns duplicates `useData` and `useAsyncData`, and then two copies can differ. Keep server data in the page's `reads` and handlers, and put in the store what only the browser decides, such as a cart in progress or a panel's state.
 
 See also: [State](/state), [Plugins and hooks](/plugins-and-hooks), [Hydration](/recipes/hydration), [TanStack Query](/recipes/tanstack-query).
