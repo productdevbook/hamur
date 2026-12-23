@@ -104,7 +104,12 @@ describe('getListDetailFocusMove', () => {
       given: { from: 'a', to: 'b', lost: true },
       move: 'list',
     },
-    { name: 'nowhere with no change', given: { lost: true }, move: null },
+    { name: 'nowhere with no change', given: {}, move: null },
+    {
+      name: 'into the detail once a wider layout took the focused Back',
+      given: { from: 'a', to: 'a', focus: 'detail', lost: true },
+      move: 'detail',
+    },
   ])('side by side, moves $name', ({ given, move }) => {
     expect(getListDetailFocusMove(input({ stacked: false, ...given }))).toBe(move)
   })

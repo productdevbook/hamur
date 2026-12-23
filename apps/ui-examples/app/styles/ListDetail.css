@@ -154,9 +154,11 @@
   background: var(--demo-ring);
 }
 @container (max-width: 30rem) {
-  .list-detail[data-view='list'] :is(.list-detail-detail, .list-detail-detail-panel),
-  .list-detail[data-view='detail'] :is(.list-detail-list, .list-detail-list-panel),
-  .list-detail .list-detail-separator {
+  .list-detail[data-view='list'] > .list-detail-detail,
+  .list-detail[data-view='list'] > .list-detail-splitter > .list-detail-detail-panel,
+  .list-detail[data-view='detail'] > .list-detail-list,
+  .list-detail[data-view='detail'] > .list-detail-splitter > .list-detail-list-panel,
+  .list-detail-splitter > .list-detail-separator {
     display: none;
   }
   .list-detail .list-detail-list {

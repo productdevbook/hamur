@@ -552,6 +552,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Indicator with no tab selected",
     },
   ],
+  'list-detail': [
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason:
+        'the Title takes its generated id when it binds; the server template has none, so an author who points at one writes its id',
+    },
+  ],
   'loading-overlay': [
     {
       framework: 'web',

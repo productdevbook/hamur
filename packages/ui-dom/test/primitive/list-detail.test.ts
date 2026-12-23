@@ -5,15 +5,19 @@ import { renderListDetail } from '../list-detail-fixture'
 import type { ListDetailFixtureOptions } from '../list-detail-fixture'
 
 /** jsdom has no layout: the panes are painted as the page's CSS would, by the Root's `data-view`. */
-const layout = { stacked: false }
+const layout = { stacked: false, hidden: false }
 
 class Resizes {
   static callbacks = new Set<() => void>()
+  static targets = new Set<Element>()
   constructor(private readonly callback: () => void) {}
-  observe() {
+  observe(target: Element) {
     Resizes.callbacks.add(this.callback)
+    Resizes.targets.add(target)
   }
-  unobserve() {}
+  unobserve(target: Element) {
+    Resizes.targets.delete(target)
+  }
   disconnect() {
     Resizes.callbacks.delete(this.callback)
   }
@@ -34,6 +38,7 @@ describe('listDetailPrimitive', () => {
   })
   beforeEach(() => {
     layout.stacked = false
+    layout.hidden = false
     vi.stubGlobal('ResizeObserver', Resizes)
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
       callback()
@@ -41,7 +46,7 @@ describe('listDetailPrimitive', () => {
     })
     vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
       const isPainted = () => {
-        if (!this.isConnected) return false
+        if (!this.isConnected || layout.hidden) return false
         if (!layout.stacked) return true
         const root = this.closest('[data-view]')
         const hidden = root?.children[root.getAttribute('data-view') === 'list' ? 1 : 0]
@@ -139,6 +144,21 @@ describe('listDetailPrimitive', () => {
       expect(section.detail.hasAttribute('aria-labelledby')).toBe(false)
       expect(render(false).detail.hasAttribute('aria-labelledby')).toBe(false)
     })
+
+    it('follows a name and a role the app gives the Detail later', async () => {
+      const { detail, title } = render(false, { detailTag: 'section' })
+      expect(detail.getAttribute('aria-labelledby')).toBe(title!.id)
+      detail.setAttribute('aria-label', 'Message')
+      await settle()
+      expect(detail.hasAttribute('aria-labelledby')).toBe(false)
+      detail.removeAttribute('aria-label')
+      await settle()
+      expect(detail.getAttribute('aria-labelledby')).toBe(title!.id)
+      const plain = render(false)
+      plain.detail.setAttribute('role', 'region')
+      await settle()
+      expect(plain.detail.getAttribute('aria-labelledby')).toBe(plain.title!.id)
+    })
   })
 
   describe('the layout', () => {
@@ -165,6 +185,26 @@ describe('listDetailPrimitive', () => {
       Resizes.run()
       expect(root.dataset.stacked).toBe('')
       expect(onStackedChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops observing a pane that is replaced', () => {
+      const { instance, list } = render(false)
+      const next = document.createElement('div')
+      list.after(next)
+      const unbind = bindPart(instance, 'list', next)
+      expect(Resizes.targets).toContain(next)
+      unbind()
+      expect(Resizes.targets).not.toContain(next)
+    })
+
+    it('leaves a frame that comes after the unmount alone', () => {
+      const frames: (() => void)[] = []
+      vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback))
+      vi.stubGlobal('cancelAnimationFrame', () => {})
+      const { unmount } = render(true)
+      expect(frames).toHaveLength(1)
+      unmount()
+      expect(frames[0]).not.toThrow()
     })
 
     it('warns about a missing pane', async () => {
@@ -457,6 +497,46 @@ describe('listDetailPrimitive', () => {
       closed.input.focus()
       resize(true)
       expect(document.activeElement).toBe(closed.item('c'))
+    })
+
+    it('leaves the Back a wider layout hides, for the Title', () => {
+      const { root, back, title } = render(true, { options: { defaultValue: 'a' } })
+      back.focus()
+      resize(false)
+      expect(root.hasAttribute('data-stacked')).toBe(false)
+      expect(document.activeElement).toBe(title)
+    })
+
+    it('moves nothing after the reader left the pane that hides', async () => {
+      const { root, item, note } = render(false, { options: { defaultValue: 'b' } })
+      item('a').focus()
+      item('a').blur()
+      await settle()
+      resize(true)
+      expect(root.dataset.stacked).toBe('')
+      expect(document.activeElement).toBe(document.body)
+      resize(false)
+      item('a').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await settle()
+      note.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      resize(true)
+      expect(root.dataset.view).toBe('detail')
+      expect(root.dataset.stacked).toBe('')
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it('waits for a layout when the value changes in a hidden Root', async () => {
+      const { root, item, title, update } = render(true, { options: { value: null } })
+      item('a').focus()
+      layout.hidden = true
+      Resizes.run()
+      update({ value: 'a' })
+      await settle()
+      expect(root.dataset.view).toBe('detail')
+      expect(document.activeElement).toBe(item('a'))
+      layout.hidden = false
+      Resizes.run()
+      expect(document.activeElement).toBe(title)
     })
 
     it('stays in the pane that is kept, and moves nothing when focus is elsewhere', () => {

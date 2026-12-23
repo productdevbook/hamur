@@ -5,6 +5,7 @@ import { act } from '@mui/internal-test-utils'
 import { realWait } from '../neutral/timing'
 import {
   ListDetail,
+  Nested,
   OwnRows,
   Routed,
   Scene,
@@ -104,8 +105,21 @@ describe.skipIf(!ported)('<ListDetail />', () => {
       expect(detail()).toHaveAttribute('aria-labelledby', title().id)
     })
 
+    it.skipIf(customElementParts)('gives way to a name the app adds to the Detail', async () => {
+      const { update } = await scene({ landmark: true })
+      expect(detail()).toHaveAttribute('aria-labelledby', title().id)
+
+      await update({ detailProps: { 'aria-label': 'Message' } })
+
+      expect(detail()).toHaveAttribute('aria-label', 'Message')
+      expect(detail()).not.toHaveAttribute('aria-labelledby')
+    })
+
     it.skipIf(customElementParts)('hands each part its state', async () => {
-      const name = (state: Record<string, unknown>) => Object.values(state).join(' ')
+      const name = (state: Record<string, unknown>) =>
+        Object.entries(state)
+          .map(([key, value]) => `${key}-${value}`)
+          .join(' ')
       await render(
         <ListDetail.Root data-testid="root" defaultValue="a" className={name}>
           <ListDetail.List data-testid="list" className={name} />
@@ -113,9 +127,9 @@ describe.skipIf(!ported)('<ListDetail />', () => {
         </ListDetail.Root>,
       )
 
-      expect(root().getAttribute('class')).toContain('a detail false')
-      expect(list()).toHaveAttribute('class', 'false')
-      expect(detail().getAttribute('class')).toBe('false false')
+      expect(root().getAttribute('class')).toContain('value-a view-detail stacked-false')
+      expect(list()).toHaveAttribute('class', 'stacked-false')
+      expect(detail()).toHaveAttribute('class', 'stacked-false empty-false')
     })
   })
 
@@ -347,7 +361,9 @@ describe.skipIf(!ported)('<ListDetail />', () => {
       await scene({ stacked: true, rootProps: { initialFocus: false, finalFocus: false } })
 
       await press(item('a'))
-      expect(focused()).toBe(item('a'))
+      expect(root()).toHaveAttribute('data-view', 'detail')
+      // A browser drops the focus of the list that hides.
+      expect(focused()).toBe(isJSDOM ? item('a') : document.body)
       await focus(field())
       await press(back())
       expect(focused()).not.toBe(item('a'))
@@ -403,6 +419,17 @@ describe.skipIf(!ported)('<ListDetail />', () => {
       expect(focused()).toBe(field())
       await setStacked(false)
       expect(focused()).toBe(field())
+    })
+
+    it('leaves the Back that hides for the Title', async () => {
+      await scene({ stacked: true, rootProps: { defaultValue: 'a' } })
+      await focus(back())
+      expect(focused()).toBe(back())
+
+      await setStacked(false)
+
+      expect(back()).toHaveAttribute('hidden')
+      expect(focused()).toBe(title())
     })
 
     it('moves nothing when the focus is elsewhere', async () => {
@@ -532,6 +559,18 @@ describe.skipIf(!ported)('<ListDetail />', () => {
       expect(focused()).toBe(item('row-16'))
     })
 
+    it("shows a List Detail inside a Detail with the example's CSS", async () => {
+      startStacked(true)
+      await render(<Nested />)
+      await observed()
+      const shown = (id: string) => byTestId(id).getClientRects().length > 0
+
+      expect(shown('list')).toBe(false)
+      expect(shown('detail')).toBe(true)
+      expect(shown('inner-list')).toBe(true)
+      expect(shown('inner-detail')).toBe(false)
+    })
+
     it('keeps the sizes of a Splitter through a stacked layout', async () => {
       const onValueChange = vi.fn()
       startStacked(false)
@@ -540,7 +579,7 @@ describe.skipIf(!ported)('<ListDetail />', () => {
       const panel = () => byTestId('list-panel')
       const { width } = panel().getBoundingClientRect()
       expect(width).toBeCloseTo(240, -1)
-      onValueChange.mockClear()
+      const initial = onValueChange.mock.lastCall?.[0] ?? { list: 30, detail: 70 }
 
       await setStacked(true)
       expect(root()).toHaveAttribute('data-stacked', '')
@@ -548,7 +587,7 @@ describe.skipIf(!ported)('<ListDetail />', () => {
       await setStacked(false)
 
       expect(panel().getBoundingClientRect().width).toBe(width)
-      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onValueChange.mock.lastCall?.[0]).toEqual(initial)
     })
   })
 })

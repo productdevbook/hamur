@@ -88,21 +88,20 @@ export interface ListDetailFocusInput {
 
 /**
  * The pane focus moves to, `null` to leave it. Stacked, it follows the pane that is shown, and a
- * change of item inside the detail starts at its Title. Side by side it moves only when a change
- * took the focused element away.
+ * change of item inside the detail starts at its Title. Side by side it moves only when the focused
+ * element went away.
  */
 export function getListDetailFocusMove(input: ListDetailFocusInput): ListDetailPane | null {
   const { focus, lost } = input
   if (focus === null) return null
   const view = getListDetailView(input.to)
-  const changed = input.from !== input.to
   if (!input.stacked) {
-    if (!changed || !lost) return null
+    if (!lost) return null
     return focus === 'list' ? 'list' : view
   }
   if (focus === 'root') return lost ? view : null
   if (focus !== view) return view
-  return changed && (lost || view === 'detail') ? view : null
+  return input.from !== input.to && (lost || view === 'detail') ? view : null
 }
 
 export const LIST_DETAIL_PANES_WARNING =

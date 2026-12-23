@@ -1,6 +1,6 @@
 /**
  * The divergences of ProgressGroup, MeterGroup, Breadcrumb, Pagination, SegmentGroup, Stepper,
- * Timer, OverflowList, Sidebar, BottomNavigation and LinkCard (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
+ * Timer, OverflowList, Sidebar, BottomNavigation, ListDetail and LinkCard (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
  * is a fragment of the full test name.
  */
 
@@ -306,6 +306,7 @@ const noChildrenFunction = [
 /** The adapter has no `renderToString` (`serverRendering` in `divergences.ts`): the server markup is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
   '<LinkCard /> > server rendering > ',
+  '<ListDetail /> > server rendering > ',
   '<BottomNavigation /> > server rendering > ',
   'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
   'Sidebar > stored collapsedTo and controlled values > applies the stored state before hydration, and hydration keeps it',
@@ -365,6 +366,7 @@ const noControlledMode = [
   'Sidebar > stored collapsedTo and controlled values > stores nothing while width is controlled',
   '<Pagination /> > PageSize > keeps a controlled pageSize until the prop changes',
   '<Stepper /> > value > follows a controlled value and asks onValueChange for every change',
+  '<ListDetail /> > value > follows a controlled value and nothing else',
 ]
 
 /** `disabled` is the root's option attribute (`disabledIsOption` in `divergences.ts`): jest-dom's `toBeDisabled` reads a custom element's `disabled` attribute as disabling the fields inside it. */

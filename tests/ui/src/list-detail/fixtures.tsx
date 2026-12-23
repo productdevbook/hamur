@@ -1,7 +1,7 @@
 import * as React from 'react'
 import * as ListDetailModule from '@base-ui/react/list-detail'
 import { Splitter } from '@base-ui/react/splitter'
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 import { screen } from '@mui/internal-test-utils'
 import { isJSDOM } from '#test-utils'
 import { frames, perform, settle } from '../neutral/timing'
@@ -68,18 +68,6 @@ class Resizes {
 
 export function useLayout() {
   let style: HTMLStyleElement | undefined
-  // The suites' jsdom frame cannot be canceled, so an unmounted part would still get its frame. It
-  // stays for the whole file: a test's parts unmount after its own hooks.
-  const { requestAnimationFrame: request, cancelAnimationFrame: cancel } = window
-  beforeAll(() => {
-    if (!isJSDOM) return
-    window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(0), 0)
-    window.cancelAnimationFrame = (id) => window.clearTimeout(id)
-  })
-  afterAll(() => {
-    window.requestAnimationFrame = request
-    window.cancelAnimationFrame = cancel
-  })
   beforeEach(() => {
     painted.stacked = false
     if (!isJSDOM) {
@@ -148,7 +136,8 @@ export async function follows(element: HTMLElement, init: MouseEventInit = {}) {
     followed = !event.defaultPrevented
     event.preventDefault()
   }
-  document.addEventListener('click', listener)
+  // Past the document, where the custom elements run their handlers.
+  window.addEventListener('click', listener)
   await perform(() => {
     element.dispatchEvent(
       new MouseEvent('click', {
@@ -160,7 +149,7 @@ export async function follows(element: HTMLElement, init: MouseEventInit = {}) {
       }),
     )
   })
-  document.removeEventListener('click', listener)
+  window.removeEventListener('click', listener)
   await observed()
   return followed
 }
@@ -170,6 +159,7 @@ export interface SceneProps {
   items?: string[]
   rootProps?: Record<string, any>
   itemProps?: Record<string, Record<string, any>>
+  detailProps?: Record<string, any>
   /** Items rendered as links, with `nativeButton={false}`. */
   links?: boolean
   target?: string
@@ -182,6 +172,7 @@ export function Scene({
   items = ['a', 'b', 'c'],
   rootProps = {},
   itemProps = {},
+  detailProps = {},
   links = false,
   target,
   withTitle = true,
@@ -205,7 +196,11 @@ export function Scene({
             </ListDetail.Item>
           ))}
         </ListDetail.List>
-        <ListDetail.Detail data-testid="detail" {...(landmark ? { render: <section /> } : {})}>
+        <ListDetail.Detail
+          data-testid="detail"
+          {...(landmark ? { render: <section /> } : {})}
+          {...detailProps}
+        >
           <ListDetail.Back data-testid="back">Back</ListDetail.Back>
           {withTitle ? <ListDetail.Title data-testid="title">Message</ListDetail.Title> : null}
           <input data-testid="field" aria-label="Reply" />
@@ -279,6 +274,34 @@ export function Routed() {
         <ListDetail.Detail data-testid="detail">
           <ListDetail.Back data-testid="back">Back</ListDetail.Back>
           <ListDetail.Title data-testid="title">Message</ListDetail.Title>
+        </ListDetail.Detail>
+      </ListDetail.Root>
+    </div>
+  )
+}
+
+const exampleCss = Object.values(
+  import.meta.glob<string>('../../../../apps/ui-examples/app/styles/ListDetail.css', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+)[0]
+
+/** A List Detail in the open Detail of another, laid out by the stylesheet of the examples. */
+export function Nested() {
+  return (
+    <div className="list-detail-box" style={{ width: boxWidth(true) }}>
+      <style>{exampleCss}</style>
+      <ListDetail.Root className="list-detail" data-testid="root" defaultValue="a">
+        <ListDetail.List className="list-detail-list" data-testid="list" />
+        <ListDetail.Detail className="list-detail-detail" data-testid="detail">
+          <ListDetail.Root className="list-detail" data-testid="inner-root">
+            <ListDetail.List className="list-detail-list" data-testid="inner-list">
+              <ListDetail.Item value="b">b</ListDetail.Item>
+            </ListDetail.List>
+            <ListDetail.Detail className="list-detail-detail" data-testid="inner-detail" />
+          </ListDetail.Root>
         </ListDetail.Detail>
       </ListDetail.Root>
     </div>

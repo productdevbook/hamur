@@ -12,6 +12,8 @@ const NARROW = `
   }
 `
 
+const isFirefox = /Firefox/.test(globalThis.navigator?.userAgent)
+
 describe.skipIf(typeof document === 'undefined')('ListDetail in a browser', () => {
   let k: Awaited<ReturnType<typeof loadKernel>>
   let module: typeof import('../src/list-detail')
@@ -110,6 +112,8 @@ describe.skipIf(typeof document === 'undefined')('ListDetail in a browser', () =
 
   it('goes to the Title by the keyboard and back to the Item, with the hidden pane out of reach', async () => {
     const { item, title, back } = await setup(300)
+    const outside = document.createElement('input')
+    document.body.append(outside)
     item('b').focus()
     await browser.userEvent.keyboard('{Enter}')
     await frames()
@@ -122,7 +126,7 @@ describe.skipIf(typeof document === 'undefined')('ListDetail in a browser', () =
     await browser.userEvent.keyboard('{Tab}')
     expect(document.activeElement).toBe(item('c'))
     await browser.userEvent.keyboard('{Tab}')
-    expect(document.activeElement!.closest('.pair')).toBe(null)
+    expect(document.activeElement).toBe(outside)
   })
 
   it('repairs the focus the browser drops when a pane hides', async () => {
@@ -154,12 +158,99 @@ describe.skipIf(typeof document === 'undefined')('ListDetail in a browser', () =
     item('a').click()
     await frames(2)
     // Firefox hides the pane at once: it has no transition of `display`.
-    expect(list.getClientRects()).toHaveLength(/Firefox/.test(navigator.userAgent) ? 0 : 1)
+    expect(list.getClientRects()).toHaveLength(isFirefox ? 0 : 1)
     expect(isStacked(root)).toBe(true)
     await vi.waitFor(() => expect(list.getClientRects()).toHaveLength(0))
     await frames()
     expect(isStacked(root)).toBe(true)
     expect(onStackedChange).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(title)
+  })
+
+  // Firefox hides the pane at once: it has no transition of `display`.
+  describe.skipIf(isFirefox)('a pane that plays its exit', () => {
+    const css =
+      '.list, .detail { transition: opacity 400ms, display 400ms allow-discrete } .pair[data-view=detail] > .list { opacity: 0 }'
+
+    it('is out of reach until it is hidden', async () => {
+      const { item, title, list } = await setup(300, { css })
+      item('a').click()
+      await frames(2)
+      expect(list.getClientRects()).toHaveLength(1)
+      expect(document.activeElement).toBe(title)
+      item('b').focus()
+      expect(document.activeElement).toBe(title)
+      await vi.waitFor(() => expect(list.getClientRects()).toHaveLength(0))
+      await frames()
+      expect(list.hasAttribute('inert')).toBe(false)
+    })
+
+    it('is back in reach when the exit is interrupted', async () => {
+      const { item, list, update } = await setup(300, { css, options: { value: null } })
+      item('a').focus()
+      update({ value: 'a' })
+      await frames(2)
+      expect(list.hasAttribute('inert')).toBe(true)
+      update({ value: null })
+      await frames(2)
+      expect(list.hasAttribute('inert')).toBe(false)
+      expect(document.activeElement).toBe(item('a'))
+    })
+
+    it('keeps the `inert` of the app', async () => {
+      const { list, update } = await setup(300, { css, options: { value: null } })
+      list.setAttribute('inert', '')
+      update({ value: 'a' })
+      await frames(2)
+      expect(list.getClientRects()).toHaveLength(1)
+      update({ value: null })
+      await frames(2)
+      expect(list.hasAttribute('inert')).toBe(true)
+    })
+  })
+
+  it('moves the focus once a hidden Root is shown again', async () => {
+    const { box, item, title, update } = await setup(300, { options: { value: null } })
+    item('a').focus()
+    box.style.display = 'none'
+    await frames()
+    update({ value: 'a' })
+    await frames()
+    expect(document.activeElement).not.toBe(title)
+    box.style.display = ''
+    await frames()
+    expect(document.activeElement).toBe(title)
+  })
+
+  it('leaves a field outside that has the focus when a hidden Root is shown again', async () => {
+    const { root, box, item, update } = await setup(300, { options: { value: null } })
+    const outside = document.createElement('input')
+    document.body.append(outside)
+    item('a').focus()
+    box.style.display = 'none'
+    outside.focus()
+    update({ value: 'a' })
+    await frames()
+    box.style.display = ''
+    await frames()
+    expect(root.dataset.view).toBe('detail')
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('moves nothing after a blur, and repairs the focus of a hidden Back', async () => {
+    const { root, item, back, title, setWidth } = await setup(800, {
+      options: { defaultValue: 'b' },
+    })
+    item('a').focus()
+    item('a').blur()
+    await frames()
+    await setWidth(300)
+    expect(isStacked(root)).toBe(true)
+    expect(document.activeElement).toBe(document.body)
+    back.focus()
+    expect(document.activeElement).toBe(back)
+    await setWidth(800)
+    expect(back.hidden).toBe(true)
     expect(document.activeElement).toBe(title)
   })
 
@@ -220,6 +311,31 @@ describe.skipIf(typeof document === 'undefined')('ListDetail in a browser', () =
       expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(0)
     })
   })
+
+  it.each([{ defaultSeen: true }, { defaultSeen: false }])(
+    'leaves the page under a reader outside alone, the list seen before $defaultSeen',
+    async ({ defaultSeen }) => {
+      const { note, update } = await setup(300, {
+        css: '.list { height: 3000px }',
+        options: { value: defaultSeen ? null : 'a' },
+      })
+      note.style.height = '3000px'
+      const outside = document.createElement('input')
+      outside.style.cssText = 'position: fixed; top: 0'
+      document.body.append(outside)
+      outside.focus()
+      window.scrollTo(0, 700)
+      await frames()
+      expect(window.scrollY).toBe(700)
+      update({ value: defaultSeen ? 'a' : null })
+      await frames()
+      expect(window.scrollY).toBe(700)
+      update({ value: defaultSeen ? null : 'a' })
+      await frames()
+      expect(window.scrollY).toBe(700)
+      expect(document.activeElement).toBe(outside)
+    },
+  )
 
   describe('with a Splitter', () => {
     it.each([

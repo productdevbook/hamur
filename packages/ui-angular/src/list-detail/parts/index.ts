@@ -39,7 +39,7 @@ default, else the last focused element of the List, else the List. Use it for a 
 virtualized list. `false` leaves the focus to you. */
   readonly finalFocus = input<NonNullable<Options['finalFocus']> | undefined>(undefined)
   readonly valueChange = output<{
-    value: NonNullable<Options['value']>
+    value: Exclude<Options['value'], undefined>
     details: ChangeDetailsOf<PrimitiveOptions<typeof PRIMITIVE>['value']>
   }>()
   readonly stackedChange = output<{

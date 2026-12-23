@@ -1106,14 +1106,16 @@ List Detail use it. `test/temporary-focus.test.ts` covers it.
 layout: it hides one pane by the Root's `data-view`. The runtime observes the sizes of the Root and of
 both panes, so it also sees a rule that changes with no change of size of the Root. A pane with no
 client rects is not shown, nor is one that plays its exit (a running transition of `display` to
-`none`). It writes `data-stacked` and calls `onStackedChange` last.
+`none`), which is `inert` until it ends. It writes `data-stacked` and calls `onStackedChange` last.
 
 A change of the value is handled a microtask after the Root's commit, when what the app renders for
 the item is in the page too. A pane that was shown again gets its scroll back, a stacked detail starts
 at its top, in a page that scrolls too, and focus moves by core's choice: `initialFocus`, the Title or
 the Detail; `finalFocus`, the Item of the value, the last focused element of the List or the List. Focus
 is read when the value changes, before a renderer patches it, and what the app or an `autofocus` moved
-since then is kept. A press counts as focus where the browser gives the pressed button none. A Title
+since then is kept. A press counts as focus where the browser gives the pressed button none, and a
+blur that leaves its element in reach ends it. While focus is outside the Root the page is not
+scrolled. A change in a hidden Root waits until its layout is known. A Title
 that comes later takes the focus from the Detail.
 
 An Item and a Back are native buttons, or links with `nativeButton: false`. A press on a link leaves
