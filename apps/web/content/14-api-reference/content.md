@@ -182,11 +182,11 @@ A `Hero.ts`, `Hero.tsx`, `Hero.js`, `Hero.jsx` or `Hero.mjs` exports `propsSchem
 
 ### `image`
 
-`image(): StandardSchemaV1<unknown, ContentImage>` is the schema of an image field: `defineCollection({ type: "page", source: "blog/*.md", schema: z.object({ cover: image() }) })`. A relative path in frontmatter or data, resolved against the entry's file, becomes the image written to the output with its size read from the file header. The path is relative (`./a.png`, `../img/a.png`, `a.png`); a URL or a path starting with `/` fails with `content/blog/x.md: cover: https://example.com/a.png is not a relative path; image() reads files next to the entry`, a missing file with `content/blog/x.md: cover: ./a.png not found`. `src` is `<app.baseURL><app.buildAssetsDir>content-images/<name>-<8 hex>.<ext>`, immutable. The output is an `ImageMeta`, so `getImage(entry.cover)` and `<Img src={entry.cover}>` of `@hamur/image` accept it. Outside the build (on the server of a live collection) `image()` fails with `image() runs at build only`.
+`image()` is the schema of an image field, a `StandardSchemaV1<unknown, ContentImage>` that Zod 4 also takes as an element: `defineCollection({ type: "page", source: "blog/*.md", schema: z.object({ cover: image() }) })`. It has no methods of Zod, so an optional image is `z.optional(image())` and a list is `z.array(image())`. A relative path in frontmatter or data, resolved against the entry's file, becomes the image written to the output with its size read from the file header. The path is relative (`./a.png`, `../img/a.png`, `a.png`); a URL or a path starting with `/` fails with `content/blog/x.md: cover: https://example.com/a.png is not a relative path; image() reads files next to the entry`, a missing file with `content/blog/x.md: cover: ./a.png not found`. `src` is `<app.baseURL><app.buildAssetsDir>content-images/<name>-<8 hex>.<ext>`, immutable. The output is an `ImageMeta`, so `getImage(entry.cover)` and `<Img src={entry.cover}>` of `@hamur/image` accept it. Outside the build (on the server of a live collection) `image()` fails with `image() runs at build only`.
 
 ### `ContentImage`
 
-`{ src: string; width: number; height: number; format: string }`: the output of `image()`.
+`{ src: string; width: number; height: number; format: ImageMeta["format"] }`: the output of `image()`.
 
 ### `PropsSchemaOf`
 
@@ -784,7 +784,7 @@ The root `@hamur/content` is the module and imports the build, while `@hamur/con
 
 ### `renderEntry`
 
-`renderEntry(entry: ContentEntry): Promise<RenderedEntry>`, with `RenderedEntry` = `{ html: string, headings: MdHeading[], ast: MdRoot }`. It renders a page entry's `body` with `renderMarkdownAst`, so it runs on the server, in the browser and on every preset. `headings` are the entry's `{ depth, id, text }` items and `ast` is its `body`. It is named `renderEntry` because the adapters' server entries already export `render`.
+`renderEntry(entry: DataFields | PageFields): Promise<RenderedEntry>`, with `RenderedEntry` = `{ html: string, headings: MdHeading[], ast: MdRoot }`. It renders a page entry's `body` with `renderMarkdownAst`, so it runs on the server, in the browser and on every preset. `headings` are the entry's `{ depth, id, text }` items and `ast` is its `body`. It is named `renderEntry` because the adapters' server entries already export `render`.
 
 A data entry throws `renderEntry needs a page collection entry (got data collection "authors")`.
 
