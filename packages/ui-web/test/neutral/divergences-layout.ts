@@ -420,8 +420,17 @@ const header = [
   '<Header /> > server rendering and hydration > ',
 ]
 
+/** Loading Overlay: no `className` of its state. */
+const loadingOverlay = ['<LoadingOverlay /> > on a clock > markup > hands each part its state']
+
+/** A custom element is `display: inline` without the app's stylesheet, so the Overlay has no box to cover. */
+const loadingOverlayBrowser = [
+  '<LoadingOverlay /> > in a browser > takes no layout but the app styles, and covers the region',
+]
+
 export const layoutDivergences: string[] = [
   ...header,
+  ...loadingOverlay,
   ...sticky,
   ...noRender,
   ...customElementRef,
@@ -440,6 +449,7 @@ export const layoutJsdomDivergences: string[] = [...noRenderJsdom]
 
 /** Failing in Chromium and passing in jsdom. */
 export const layoutBrowserDivergences: string[] = [
+  ...loadingOverlayBrowser,
   ...noRenderBrowser,
   ...serverRenderingBrowser,
   ...noChildrenFunctionBrowser,

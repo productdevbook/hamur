@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ref } from "vue"
-import { Link, LoadingIndicator, Outlet, useData, useHead, useNavigation, useRoute } from "@hamur/adapter-vue"
+import { Link, LoadingIndicator, Outlet, useHead, useNavigation, useRoute } from "@hamur/adapter-vue"
 
 useHead({ title: "Root", meta: [{ name: "x", content: "root" }] })
-const data = useData()
 const route = useRoute()
 const navigation = useNavigation()
 const count = ref(0)
@@ -12,7 +11,6 @@ const count = ref(0)
 <template>
   <div class="root">
     <p>App root</p>
-    <p>Root data: {{ JSON.stringify(data) }}</p>
     <p>Root route: {{ route.name }}</p>
     <button type="button" @click="count++">Root count: {{ count }}</button>
     <nav>

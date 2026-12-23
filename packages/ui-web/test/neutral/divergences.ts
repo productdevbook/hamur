@@ -60,6 +60,7 @@ import {
   listsWave5Divergences,
   listsWave5JsdomDivergences,
 } from './divergences-lists-wave5.ts'
+import { logBrowserDivergences, logDivergences } from './divergences-log.ts'
 import {
   treesBrowserDivergences,
   treesDivergences,
@@ -979,6 +980,7 @@ export const browserDivergences = [
   ...calendarsBrowserDivergences,
   ...pickersBrowserDivergences,
   ...listsWave5BrowserDivergences,
+  ...logBrowserDivergences,
   ...treesBrowserDivergences,
 ]
 
@@ -1023,6 +1025,7 @@ export const knownDivergences = [
   ...calendarsDivergences,
   ...pickersDivergences,
   ...listsWave5Divergences,
+  ...logDivergences,
   ...treesDivergences,
 ]
 

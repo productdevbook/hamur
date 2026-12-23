@@ -1,8 +1,17 @@
+<script lang="ts">
+import { loadTodos } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { todos: read(loadTodos) }
+</script>
+
 <script setup lang="ts">
 import { Form, useAction, useData, useForm } from "@hamur/adapter-vue"
 import { createTodo, removeTodo } from "#server"
+import { computed } from "vue"
 
-const data = useData<{ todos: string[] }>()
+const loaded = useData(reads)
+const data = computed(() => loaded.value.todos)
 const create = useAction(createTodo)
 const creating = useForm(createTodo)
 const remove = useAction(removeTodo)

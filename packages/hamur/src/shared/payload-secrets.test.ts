@@ -22,8 +22,8 @@ function run(payloads: Array<[path: string, payload: unknown]>): string[] {
 test("a payload holding a private string of 8 or more characters warns once per page and key", () => {
   expect(
     run([
-      ["/secret", { data: { secret: { token: "sk_live_abcdef" } } }],
-      ["/secret", { data: { again: "sk_live_abcdef" } }],
+      ["/secret", { data: {}, reads: { secret: { account: { token: "sk_live_abcdef" } } } }],
+      ["/secret", { data: {}, reads: { secret: { again: "sk_live_abcdef" } } }],
       ["/other", { x: "sk_live_abcdef" }],
     ]),
   ).toEqual([

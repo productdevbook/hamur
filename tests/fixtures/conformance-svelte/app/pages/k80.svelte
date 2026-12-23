@@ -1,14 +1,15 @@
-<script module>
-  import k80ctx from "../middleware/k80ctx.ts"
+<script module lang="ts">
+  import { read } from "@hamur/adapter-svelte"
+  import { loadK80 } from "#server"
 
-  export const meta = { middleware: [k80ctx] }
+  export const reads = { k80: read(loadK80) }
 </script>
 
 <script lang="ts">
   import { Link, useData } from "@hamur/adapter-svelte"
 
-  const data = useData()
-  const value = $derived(data.value as { user: string; greeting: string; side: string })
+  const data = useData(reads)
+  const value = $derived(data.value.k80)
 </script>
 
 <main>

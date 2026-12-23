@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { Log } from '@hamur/ui-react/log'
 import { Virtualizer } from '@hamur/ui-react/virtualizer'
 
 const TOTAL = 1000
@@ -22,27 +23,38 @@ export default function VirtualizerChatExample() {
         ? [...range(Math.max(1, current[0] - PAGE), current[0] - 1), ...current]
         : current,
     )
+  const [viewport, setViewport] = React.useState<HTMLDivElement | null>(null)
   return (
     <div className="stack">
-      <div role="log" aria-label="Messages" className="virtualizer-chat-log">
-        <Virtualizer
+      <Log.Root className="log-box">
+        <Log.Viewport
+          ref={setViewport}
           className="virtualizer-chat"
           style={{ height: 300 }}
-          anchor="end"
-          items={messages}
-          itemHeight={68}
-          onStartReached={loadOlder}
+          aria-label="Messages"
         >
-          {(id: number, _index: number, props) => (
-            <div {...props} className="virtualizer-message" data-author={people[id % 2]}>
-              <span className="virtualizer-row-meta">
-                {people[id % 2]} · #{id}
-              </span>
-              <span>{lines[id % lines.length]}</span>
-            </div>
-          )}
-        </Virtualizer>
-      </div>
+          <Log.Content>
+            <Virtualizer
+              anchor="end"
+              items={messages}
+              itemHeight={68}
+              scrollElement={viewport}
+              onStartReached={loadOlder}
+            >
+              {(id: number, _index: number, props) => (
+                <Log.Item {...props} className="virtualizer-message" data-author={people[id % 2]}>
+                  <span className="virtualizer-row-meta">
+                    {people[id % 2]} · #{id}
+                  </span>
+                  <span>{lines[id % lines.length]}</span>
+                </Log.Item>
+              )}
+            </Virtualizer>
+          </Log.Content>
+        </Log.Viewport>
+        <Log.JumpToEnd className="button log-jump" />
+        <Log.Status />
+      </Log.Root>
       <p className="muted">
         Loaded {messages.length} of {TOTAL.toLocaleString('en-US')} messages
       </p>

@@ -72,6 +72,7 @@ test("every page gets a payload file in the serializer's format, taken from its 
     expect(parse(await file(`public/${dir}_payload.json`).text())).toEqual({
       route: page.route,
       data: page.data,
+      reads: page.reads,
       state: page.state,
       buildId: page.buildId,
       urlReads: page.urlReads,
@@ -80,11 +81,11 @@ test("every page gets a payload file in the serializer's format, taken from its 
   }
   expect(parse(await file("public/_payload.json").text())).toMatchObject({
     route: "index",
-    data: { index: { greeting: "Home from the loader" } },
+    reads: { index: { index: { greeting: "Home from the loader" } } },
   })
   expect(parse(await file("public/blog/hello/_payload.json").text())).toMatchObject({
     route: "blog-slug",
-    data: { "blog-slug": { title: "Post hello" } },
+    reads: { "blog-slug": { post: { title: "Post hello" } } },
   })
   expect(await readdir(join(root, ".output/public/_hamur")).then((names) => names.includes("data"))).toBe(false)
 })

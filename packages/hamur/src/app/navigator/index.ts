@@ -96,7 +96,6 @@ import {
   slotInput,
   slotKey,
   slotLoads,
-  slotTree,
   layoutName,
   appRootOf,
   loadAppRoot,
@@ -110,7 +109,6 @@ import {
   renderTree,
   toResolvedRoute,
   resolveSearch,
-  loadSlots,
   loadPending,
   matchIntercept,
   localRoutes,
@@ -132,7 +130,7 @@ import { decided, deciding, isDeciding } from "../deciding.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import { isViewTransitionCall } from "../view-transition-option.ts"
-import { featureOf, FEATURE_CHUNKS, loadsOf, readsOf, type ClientFeatures } from "../features.ts"
+import { featureOf, FEATURE_CHUNKS, loadsOf, readsOf, slotsOf, type ClientFeatures } from "../features.ts"
 import { trustedHTML } from "../trusted.ts"
 import type { NavigatorHost } from "./host.ts"
 import type { AskedRefresh, Refresh } from "./refresh.ts"
@@ -169,8 +167,7 @@ import {
 import { publicPathOf } from "../../shared/public-url.ts"
 import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./attempts.ts"
 import type { EngineHost } from "./engine.ts"
-import { createNavigatorState } from "./state.ts"
-import { createSlots } from "./slots.ts"
+import { createNavigatorState, pagePayload } from "./state.ts"
 import type {
   Attempt,
   GoOptions,
@@ -1020,6 +1017,7 @@ export function createNavigator({
     if (matchPath(canonical)) url.pathname = canonical
   }
 
+  const { createSlots, loadSlots } = slotsOf(features)
   const { slotNames, outlets } = createSlots({ clearError: errorStore.clear, state })
   /** The slots of the page the entry painted, so the first navigation keeps a slot as later ones do. */
   state.seedingSlots =
@@ -1285,7 +1283,6 @@ export function createNavigator({
     slotInput,
     slotKey,
     slotFailure,
-    slotTree,
     ownsDocument,
     fetchServerPage: (...args) => features.serverHTML?.fetchServerPage(...args) ?? Promise.resolve(undefined),
     setServerPageHTML: (...args) => features.serverHTML?.setServerPageHTML(...args),
@@ -1844,18 +1841,23 @@ export function createNavigator({
   if (previewDraft(app)) {
     // What `show` paints with, so that the first edit of a live preview waits for no script.
     Promise.resolve(engineOf()).catch(() => {})
+    type ReadValues = Record<string, Record<string, unknown>>
+    const withEdits = (values: unknown, edits: ReadValues): ReadValues =>
+      Object.fromEntries(
+        Object.entries((values ?? {}) as ReadValues).map(([level, own]) => [level, { ...own, ...edits[level] }]),
+      )
     shareDraftPage({
       app,
-      data() {
-        const { $async: _, $deferred: __, ...loads } = (state.shownPayload.data ?? {}) as Record<string, unknown>
-        return loads
-      },
+      data: () =>
+        state.errorPageRendered
+          ? {}
+          : ({ ...(state.shownPayload.reads as object), ...state.interception?.reads } as ReadValues),
       async show(data) {
         if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
-        const next = (state.shownPayload = {
-          ...state.shownPayload,
-          data: { ...(state.shownPayload.data as Record<string, unknown> | undefined), ...data },
-        })
+        const page = pagePayload(state)
+        const over = state.interception
+        if (over?.reads) state.interception = { ...over, reads: withEdits(over.reads, data) }
+        const next = (state.shownPayload = { ...page, reads: withEdits(page.reads, data) })
         try {
           await repaint(() => next !== state.shownPayload || state.destroyed, next)
         } catch (error) {

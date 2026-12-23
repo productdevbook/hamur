@@ -1,4 +1,8 @@
 import { Component } from "@angular/core"
+import { loadK66Brief } from "#server"
+import { read } from "@hamur/adapter-angular"
+
+export const reads = { k66Brief: read(loadK66Brief) }
 
 @Component({
   template: `<main>

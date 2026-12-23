@@ -1,8 +1,20 @@
+<script module lang="ts">
+  import { loadTodos } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { todos: read(loadTodos) }
+</script>
+
 <script lang="ts">
   import { Form, useAction, useData, useForm } from "@hamur/adapter-svelte"
   import { createTodo, removeTodo } from "#server"
 
-  const data = useData<{ todos: string[] }>()
+  const loaded = useData(reads)
+  const data = {
+    get value() {
+      return loaded.value.todos
+    },
+  }
   const create = useAction(createTodo)
   const creating = useForm(createTodo)
   const remove = useAction(removeTodo)

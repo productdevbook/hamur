@@ -729,10 +729,10 @@ if (!findWorkerd()) {
         expect(visible(await app.html("/"))).toMatch(/<header[^>]*>Conformance<\/header>[\s\S]*Home/)
       })
 
-      test("K3 · /blog/hello has the loader data in markup and payload", async () => {
+      test("K3 · /blog/hello has the data of its read in markup and payload", async () => {
         const html = await app.html("/blog/hello")
         expect(visible(html)).toContain("Post: hello")
-        expect(Object.values(payload(html).data)).toContainEqual({ post: "hello" })
+        expect(payload(html).reads["blog-slug"]).toEqual({ blogSlug: { post: "hello" } })
       })
 
       test("K5 · /missing returns 404 with the app's error page", async () => {

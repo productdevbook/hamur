@@ -32,7 +32,9 @@ import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
   eventHandler,
+  holdBody,
   isBufferedBody,
+  markReadyBody,
   toEventHandler,
   toResponse,
   type EventHandler,
@@ -489,8 +491,8 @@ export async function recordPathInvalidation(path: string, remote: boolean): Pro
 
 async function tagVersions(tags: string[]): Promise<TagVersions[]> {
   if (!tags.length) return []
-  const keys = await Promise.all(tags.flatMap((tag) => [counterKey(tag, false), counterKey(tag, true)]))
-  const items = await tagIndex().getItems(keys)
+  const keys = await Promise.all(tags.map((tag) => counterKey(tag, false)))
+  const items = await tagIndex().getItems(keys.flatMap((key) => [key, `${key}:stale`]))
   // a stored version is at least 1, so a counter the driver lost never matches one
   const count = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : ABSENT)
   return tags.map((_, i): TagVersions => [count(items[2 * i]?.value), count(items[2 * i + 1]?.value)])
@@ -2526,7 +2528,8 @@ export function cachedHandler<T>(
     if (value.status === 200 && validatorsMatch(requestHeaders(event.request), new Headers(headers)))
       return answer(notModifiedResponse(new Headers(headers), event), "REVALIDATED")
     const init = { status: value.status, statusText: value.statusText, headers }
-    return answer(new Response(event.method === "HEAD" ? null : (value.body as BodyInit), init), status)
+    if (event.method === "HEAD") return answer(new Response(null, init), status)
+    return answer(holdBody(markReadyBody(new Response(value.body as BodyInit, init)), value.body), status)
   }
 
   /** The base keys of `input`'s `GET` and `HEAD` entries, with the tenants of `app`, else of the app whose request this handler served, else `runningAppTenants`. */

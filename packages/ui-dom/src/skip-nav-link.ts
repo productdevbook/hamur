@@ -11,8 +11,8 @@ import { visuallyHiddenCssText } from '@hamur/ui-core/visually-hidden'
 import { ownerDocument } from '@hamur/ui-utils/owner'
 import { activeElement } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
+import { focusWithTabIndex } from './temporary-focus'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
-import { focusTemporarily } from './temporary-focus'
 
 function findTarget(link: Element, targetId: string) {
   const root = link.getRootNode()
@@ -36,15 +36,19 @@ export function activateSkipNavTarget(link: Element, targetId: string) {
     return false
   }
 
-  if (!focusTemporarily(target)) {
-    if (process.env.NODE_ENV !== 'production') {
-      warn(getSkipNavLinkUnfocusableTargetWarning(targetId))
-    }
+  if (!focusWithTabIndex(target)) {
+    warnUnfocusable(targetId)
     return false
   }
 
   target.scrollIntoView?.({ block: 'start', inline: 'nearest' })
   return true
+}
+
+function warnUnfocusable(targetId: string) {
+  if (process.env.NODE_ENV !== 'production') {
+    warn(getSkipNavLinkUnfocusableTargetWarning(targetId))
+  }
 }
 
 /**

@@ -5,8 +5,11 @@ import { createApp, type FakeApp } from "../../../../../tests/utils/app.ts"
 import type { AppContext } from "../../app/app.ts"
 import type { HeadInput } from "../../config/types.ts"
 import { type LoaderContext } from "../../app/loader.ts"
+import { redirect } from "../../app/redirect.ts"
+import type { LayoutLoader } from "../../app/routes.ts"
 import { build } from "../../build/build.ts"
 import { createContext } from "../../build/context.ts"
+import { defineHandler, nameServerFunction } from "../../runtime/function.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "../../runtime/handler.ts"
 import { markPrerender } from "../../shared/prerender.ts"
 import { defineCachedFunction } from "../cache.ts"
@@ -99,7 +102,12 @@ const page = (path: string, headers: Record<string, string> = {}) =>
 
 function blogApp(seen: Array<string | null> = []) {
   return {
-    routes: [loaderRoute("blog-slug", "/blog/:slug", () => ({ title: "a" }))],
+    routes: [
+      {
+        ...loaderRoute("blog-slug", "/blog/:slug"),
+        ...readsTable({ post: readHandler("blogPost", () => ({ title: "a" })) }),
+      },
+    ],
     middleware: [{ name: "auth", load: async () => ({ default: () => undefined }) }],
     adapter: fetchingAdapter("/api/x?q=1"),
     adapterName: "fake",
@@ -148,7 +156,7 @@ test("one sampled page gives the spans of the table under one trace, without the
   expect(root.spanId).toMatch(/^[0-9a-f]{16}$/)
   const children = {
     "route middleware auth": { "hamur.middleware": "auth" },
-    "loader blog-slug": { "hamur.route.name": "blog-slug" },
+    "read post": { "hamur.route.name": "blog-slug", "hamur.function": "posts.ts#blogPost" },
     "render blog-slug": { "hamur.route.name": "blog-slug", "hamur.adapter": "fake", "hamur.render.stream": false },
   }
   for (const [name, attributes] of Object.entries(children)) {
@@ -173,6 +181,143 @@ test("one sampled page gives the spans of the table under one trace, without the
   const text = JSON.stringify(spans)
   expect(text).not.toContain("secret")
   expect(text).not.toContain("q=1")
+})
+
+type ReadHandler = ((input: unknown, init: { event: HamurEvent }) => Promise<unknown>) & { id: string }
+
+function readHandler(id: string, handler: () => unknown): ReadHandler {
+  const fn = defineHandler({ method: "GET", handler } as never)
+  nameServerFunction(fn, { id, label: `posts.ts#${id}`, url: `/_hamur/fn/${id}` })
+  return fn as unknown as ReadHandler
+}
+
+const readsTable = (declared: Record<string, ReadHandler>, lazy = false) => ({
+  reads: Object.fromEntries(
+    Object.entries(declared).map(([name, { id }]) => [name, { h: id, ...(lazy ? { lazy: true as const } : {}) }]),
+  ),
+  readHandlers: Object.fromEntries(Object.entries(declared).map(([name, fn]) => [name, async () => fn])),
+})
+
+const readsLayout = (declared: Record<string, ReadHandler>): LayoutLoader =>
+  Object.assign(async () => ({ default: "layout" }), readsTable(declared))
+
+test("each read of a page, its layout and a slot is a child of the request span, named by its key", async () => {
+  const post = readHandler("getPost", () => withSpan("inside", () => "post"))
+  const stock = () => "stock"
+  const own = readsTable({ post })
+  const { request, one, named } = traced({
+    routes: [
+      {
+        ...loaderRoute("index", "/", () => ({})),
+        component: async () => ({ default: "index", reads: { stock: { fn: stock } } as never }),
+        reads: { ...own.reads, stock: { code: true } },
+        readHandlers: own.readHandlers,
+        slots: {
+          side: {
+            routes: [{ ...loaderRoute("index@side", "/"), ...readsTable({ aside: readHandler("aside", () => 1) }) }],
+          },
+        },
+      },
+    ],
+    layouts: { default: readsLayout({ user: readHandler("getUser", () => "ada") }) },
+  })
+  expect((await request("/", page("/"))).response.status).toBe(200)
+  const root = one("GET /")
+  const expected = {
+    "read post": { "hamur.route.name": "index", "hamur.function": "posts.ts#getPost" },
+    "read stock": { "hamur.route.name": "index" },
+    "read aside": { "hamur.route.name": "index@side", "hamur.function": "posts.ts#aside" },
+    "read user": { "hamur.route.name": "layout:default", "hamur.function": "posts.ts#getUser" },
+  }
+  for (const [name, attributes] of Object.entries(expected)) {
+    const span = one(name)
+    expect([name, span.kind, span.parentSpanId, span.attributes, span.status]).toEqual([
+      name,
+      "internal",
+      root.spanId,
+      attributes,
+      { code: "unset" },
+    ])
+  }
+  expect(one("inside").parentSpanId).toBe(root.spanId)
+  expect(named("loader index")).toHaveLength(1)
+})
+
+test("a read answered without a run makes no span: one shared with the layout or a component, and one the request has a value of", async () => {
+  let runs = 0
+  const post = readHandler("sharedPost", () => ++runs)
+  const known = readHandler("knownPost", () => ++runs)
+  const { spans, request } = traced({
+    routes: [{ ...loaderRoute("index", "/"), ...readsTable({ post, known }) }],
+    layouts: { default: readsLayout({ post }) },
+    middleware: [
+      {
+        name: "warm",
+        load: async () => ({
+          default: async (_to: unknown, _from: unknown, { event }: { event: HamurEvent }) =>
+            void (await known(undefined, { event })),
+        }),
+      },
+    ],
+    adapter: {
+      render: async (ctx: { app?: unknown }) => {
+        const { asyncData, event } = ctx.app as AppContext
+        asyncData.fetch("component", () => post(undefined, { event: event! }))
+        await asyncData.settled()
+        return { body: "<p>page</p>" }
+      },
+    },
+  })
+  expect((await request("/", page("/"))).response.status).toBe(200)
+  expect(runs).toBe(2)
+  expect(spans.filter(({ name }) => name.startsWith("read ")).map(({ name }) => name)).toEqual(["read post"])
+})
+
+test("a read that redirects ends its span without an error; one that throws records the exception", async () => {
+  const away = readHandler("away", () => {
+    throw redirect("/login")
+  })
+  const broken = readHandler("broken", () => {
+    throw new Error("no stock")
+  })
+  const { request, one } = traced({
+    routes: [
+      { ...loaderRoute("moved", "/moved"), ...readsTable({ away }) },
+      { ...loaderRoute("broken", "/broken"), ...readsTable({ broken }) },
+    ],
+    server: { logLevel: "silent" },
+  })
+  expect((await request("/moved", page("/moved"))).response.status).toBe(302)
+  expect(one("read away")).toMatchObject({ status: { code: "unset" }, events: [] })
+  expect((await request("/broken", page("/broken"))).response.status).toBe(500)
+  expect(one("read broken").status.code).toBe("error")
+  expect(one("read broken").events.map(({ name }) => name)).toEqual(["exception"])
+})
+
+test("the span of a lazy read ends when its value settles", async () => {
+  let release!: (value: string) => void
+  const late = readHandler("late", () => new Promise<string>((resolve) => (release = resolve)))
+  const { handler, named, one } = traced({
+    routes: [{ ...loaderRoute("index", "/"), ...readsTable({ late }, true) }],
+  })
+  const response = await handler.fetch(new Request("http://localhost/", page("/")))
+  await handler.close()
+  expect(named("GET /")).toHaveLength(1)
+  expect(named("read late")).toEqual([])
+  const before = performance.timeOrigin + performance.now()
+  release("later")
+  expect(await response.text()).toContain("later")
+  await handler.close()
+  expect(one("read late").endTime).toBeGreaterThanOrEqual(before)
+})
+
+test("the reads of a request that is not sampled make no span", async () => {
+  let runs = 0
+  const { spans, request } = traced({
+    routes: [{ ...loaderRoute("index", "/"), ...readsTable({ post: readHandler("unsampled", () => ++runs) }) }],
+  })
+  await request("/", page("/", { traceparent: `00-${TRACE}-${PARENT}-00` }))
+  expect([runs, spans]).toEqual([1, []])
 })
 
 test("an incoming sampled traceparent is the parent of the request span", async () => {
@@ -494,11 +639,10 @@ test("a prerendered page of a build with tracing on has no traceparent meta", as
   )
 })
 
-test("a prerendered page whose loader fetches another page in process has no traceparent meta", async () => {
+test("a prerendered page whose read fetches another page in process has no traceparent meta", async () => {
   const app = await createApp(
     {
-      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-      "app/pages/index.load.ts": `import { readLive } from "#server"; export const load = async () => ({ inner: await readLive() });`,
+      "app/pages/index.ts": `import { read } from "hamur/app";\nimport { readLive } from "#server";\nexport const reads = { inner: read(readLive) };\nexport default () => "<h1>home</h1>";`,
       "server/index.ts": `export { readLive } from "./live.ts";`,
       "server/live.ts": `import { $fetch, defineHandler } from "hamur/server";\nexport const readLive = defineHandler({ method: "GET", handler: async () => $fetch("/live", { headers: { accept: "text/html" }, responseType: "text" }) });`,
       "app/pages/live.ts": `export default () => "<h1>live</h1>";`,

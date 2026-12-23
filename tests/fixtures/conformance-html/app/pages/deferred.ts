@@ -1,10 +1,16 @@
-import { Await, useData } from "@hamur/adapter-html"
+import { Await, useData, read } from "@hamur/adapter-html"
 import type { PageMeta } from "hamur/app"
+import { loadDeferred, loadDeferredSlow } from "#server"
+
+export const reads = { deferred: read(loadDeferred), slow: read(loadDeferredSlow, undefined, { lazy: true }) }
 
 export const meta = { rules: { stream: true } } satisfies PageMeta
 
 export default function K68Deferred(): string {
-  const { fast, slow } = useData<{ fast: number; slow: Promise<number> }>()
+  const {
+    deferred: { fast },
+    slow,
+  } = useData(reads)
   const shown = Await(slow, {
     fallback: '<p id="k68-waiting">K68 waiting</p>',
     then: (value) => `<p id="k68-slow">K68 slow: ${value}</p>`,

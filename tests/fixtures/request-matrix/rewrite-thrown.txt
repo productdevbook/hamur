@@ -44,7 +44,7 @@ GET /r/to-self {accept: text/html}
     x-from: r
     x-request-id: <uuid>
     body: 707 bytes, sha256 d8e7e528300dd597
-    calls: hook request > loader user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error loader: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > render error > hook render:html > hook beforeResponse 508 > waitUntil > hook afterResponse 508
+    calls: hook request > loader user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error read: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > render error > hook render:html > hook beforeResponse 508 > waitUntil > hook afterResponse 508
 
 GET /users/to-self {accept: text/html}
     508 Loop Detected
@@ -64,7 +64,7 @@ GET /r/to-self
     x-from: r
     x-request-id: <uuid>
     body: {"status":508,"message":"Rewrite loop: /r/to-self → /users/to-self → /r/to-self","statusText":"Loop Detected"}
-    calls: hook request > loader user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error loader: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook beforeResponse 508 > waitUntil > hook afterResponse 508
+    calls: hook request > loader user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error read: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook beforeResponse 508 > waitUntil > hook afterResponse 508
 
 GET /r/to-nothing {accept: text/html}
 GET /r/to-nothing

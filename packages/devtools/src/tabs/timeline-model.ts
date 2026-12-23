@@ -1,7 +1,7 @@
 import type { DevHook } from "hamur/kit"
 import type { SpanRow } from "../dev/timeline.ts"
 
-export type EventKind = "navigation" | "hydration" | "update" | "middleware" | "loader" | "fetch" | "chunk"
+export type EventKind = "navigation" | "hydration" | "update" | "middleware" | "loader" | "read" | "fetch" | "chunk"
 
 /** One client event on the Timeline; `start` and `end` are epoch milliseconds. */
 export interface TimelineEvent {
@@ -10,7 +10,7 @@ export interface TimelineEvent {
   name: string
   start: number
   end: number
-  /** A loader's trace id and the span id it sent as `traceparent`'s parent. */
+  /** The trace id of a loader or a read and the span id it sent as `traceparent`'s parent. */
   trace?: string
   span?: string
   detail: Record<string, string>
@@ -42,13 +42,25 @@ export interface TimelineRow {
 }
 
 const PANEL_PATHS = /\/_hamur\/(?:devtools|reload|logs|overlay)(?:[/?]|$)/
+/** The marks that name what ran, by the start of their name. */
+const NAMED: ReadonlyArray<[prefix: string, kind: EventKind]> = [
+  ["hamur:middleware:", "middleware"],
+  ["hamur:loader:", "loader"],
+  ["hamur:read:", "read"],
+]
 const CHUNK = /\.(?:m?js|css)(?:$|\?)/
 
-function hamurDetail(mark: MarkLike): { name?: string; phase?: string; trace?: string; span?: string } {
+function hamurDetail(mark: MarkLike) {
   const detail = mark.detail as { hamur?: Record<string, unknown> } | null | undefined
   const hamur = detail?.hamur ?? {}
   const text = (value: unknown) => (typeof value === "string" ? value : undefined)
-  return { name: text(hamur.name), phase: text(hamur.phase), trace: text(hamur.trace), span: text(hamur.span) }
+  return {
+    name: text(hamur.name),
+    phase: text(hamur.phase),
+    level: text(hamur.level),
+    trace: text(hamur.trace),
+    span: text(hamur.span),
+  }
 }
 
 /** The client events of the page: its `hamur:*` measures and the fetches and script and style loads Resource Timing recorded. */
@@ -63,22 +75,24 @@ export function clientEvents(
     end: timeOrigin + entry.startTime + entry.duration,
   })
   marks.forEach((mark, index) => {
-    const { name, phase, trace, span } = hamurDetail(mark)
+    const { name, phase, level, trace, span } = hamurDetail(mark)
     if (mark.name === "hamur:navigation") {
       const kind: EventKind = phase === "hydrate" ? "hydration" : phase === "update" ? "update" : "navigation"
       events.push({ id: `navigation:${index}`, kind, name: name ?? "", ...at(mark), detail: { phase: phase ?? "" } })
-    } else if (mark.name.startsWith("hamur:middleware:") || mark.name.startsWith("hamur:loader:")) {
-      const loader = mark.name.startsWith("hamur:loader:")
-      events.push({
-        id: `${loader ? "loader" : "middleware"}:${index}`,
-        kind: loader ? "loader" : "middleware",
-        name: mark.name.slice(loader ? "hamur:loader:".length : "hamur:middleware:".length),
-        ...at(mark),
-        ...(trace ? { trace } : {}),
-        ...(span ? { span } : {}),
-        detail: trace ? { trace, span: span ?? "" } : {},
-      })
+      return
     }
+    const named = NAMED.find(([prefix]) => mark.name.startsWith(prefix))
+    if (!named) return
+    const [prefix, kind] = named
+    events.push({
+      id: `${kind}:${index}`,
+      kind,
+      name: mark.name.slice(prefix.length),
+      ...at(mark),
+      ...(trace ? { trace } : {}),
+      ...(span ? { span } : {}),
+      detail: { ...(level === undefined ? {} : { level }), ...(trace ? { trace, span: span ?? "" } : {}) },
+    })
   })
   resources.forEach((resource, index) => {
     let path: string

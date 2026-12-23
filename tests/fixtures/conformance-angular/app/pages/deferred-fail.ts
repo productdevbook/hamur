@@ -1,5 +1,11 @@
-import { Component } from "@angular/core"
-import { injectData, injectDeferred } from "@hamur/adapter-angular"
+import { Component, computed } from "@angular/core"
+import { injectData, injectDeferred, read } from "@hamur/adapter-angular"
+import { loadDeferredFail, loadDeferredFailSlow } from "#server"
+
+export const reads = {
+  deferredFail: read(loadDeferredFail),
+  slow: read(loadDeferredFailSlow, undefined, { lazy: true }),
+}
 
 @Component({
   template: `<main>
@@ -14,6 +20,7 @@ import { injectData, injectDeferred } from "@hamur/adapter-angular"
   </main>`,
 })
 export default class DeferredFail {
-  readonly data = injectData<{ slow: Promise<number> }>()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => ({ ...this.loaded().deferredFail, slow: this.loaded().slow }))
   readonly slow = injectDeferred(this.data().slow)
 }

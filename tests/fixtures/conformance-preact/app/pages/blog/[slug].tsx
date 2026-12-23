@@ -1,7 +1,10 @@
-import { Link, useData, useFetch } from "@hamur/adapter-preact"
+import { Link, param, read, useData, useFetch } from "@hamur/adapter-preact"
+import { loadBlogSlug } from "#server"
+
+export const reads = { blogSlug: read(loadBlogSlug, { slug: param("slug") }) }
 
 export default function Post() {
-  const { post } = useData<{ post: string }>()
+  const { post } = useData(reads).blogSlug
   const { data } = useFetch<{ echo: string }>(() => `/api/echo/${post}`)
   return (
     <main>

@@ -29,7 +29,7 @@ export const contentNotes = defineHandler({
 
 /** The fixture's own `server/index.ts` with the route added, so its other routes stay. */
 const serverIndex = (library: ModuleLibrary): string =>
-  `${readFileSync(join(import.meta.dir, `../../fixtures/conformance-${library}/server/index.ts`), "utf8")}\nexport { contentNotes } from "./content-notes.ts";\nexport { contentDraft } from "./content-draft.ts";\n`
+  `${readFileSync(join(import.meta.dir, `../../fixtures/conformance-${library}/server/index.ts`), "utf8")}\nexport { contentNotes } from "./content-notes.ts";\nexport { contentDraft } from "./content-draft.ts";\nexport { lateDocument, laterDocument } from "./late-documents.ts";\n`
 
 const DRAFT = `import { defineHandler, sendRedirect, useDraftMode } from "hamur/server";
 
@@ -63,36 +63,39 @@ const lateComponent = (library: ModuleLibrary, name: Late): string => {
   }[library]
 }
 
-const LATE_LOAD = (name: Late): string => `import type { MdRoot } from "hamur/markdown"
+const LATE_DOCUMENTS = `import type { MdRoot } from "hamur/markdown"
+import { defineHandler } from "hamur/server"
 
-export const load = () => ({
-  doc: new Promise<MdRoot>((resolve) =>
-    setTimeout(() => resolve(["root", {}, ["${name}", {}, "Arrived"]]), 100),
-  ),
-})
+const arriving = (name: string) =>
+  new Promise<MdRoot>((resolve) => setTimeout(() => resolve(["root", {}, [name, {}, "Arrived"]]), 100))
+
+export const lateDocument = defineHandler({ method: "GET", handler: () => arriving("late") })
+export const laterDocument = defineHandler({ method: "GET", handler: () => arriving("later") })
 `
 
-/** A page whose document is a deferred value. The one html prerenders is no loader's, which the render would not wait for. */
+/** A page whose document is a deferred value. The one html prerenders is no read's, which the render would not wait for. */
 const latePage = (library: ModuleLibrary, name: Late): string => {
   const adapter = `@hamur/adapter-${library}`
   const meta = `export const meta = { rules: { ${name === "late" ? "stream" : "prerender"}: true } }`
   const types = 'import type { MdRoot } from "hamur/markdown"'
+  const door = `import { ${name}Document } from "#server"`
+  const reads = `export const reads = { doc: read(${name}Document, undefined, { lazy: true }) }`
   const imports = (names: string) =>
-    `import { ${names} } from "${adapter}"\nimport { MarkdownRenderer } from "${adapter}/markdown"\n${types}`
+    `import { ${names} } from "${adapter}"\nimport { MarkdownRenderer } from "${adapter}/markdown"`
   const jsx = (read: string) =>
-    `${imports("Await, useData")}\n\n${meta}\n\nexport default function Page() {\n  const data = useData<{ doc: Promise<MdRoot> }>()\n  return (\n    <main>\n      <h1>Deferred document</h1>\n      <Await resolve={${read}.doc} fallback={<p>Waiting</p>}>\n        {(value) => <MarkdownRenderer value={value} />}\n      </Await>\n    </main>\n  )\n}\n`
+    `${imports("Await, read, useData")}\n${door}\n\n${meta}\n\n${reads}\n\nexport default function Page() {\n  const data = useData(reads)\n  return (\n    <main>\n      <h1>Deferred document</h1>\n      <Await resolve={${read}.doc} fallback={<p>Waiting</p>}>\n        {(value) => <MarkdownRenderer value={value} />}\n      </Await>\n    </main>\n  )\n}\n`
   return {
     react: jsx("data"),
     preact: jsx("data"),
     solid: jsx("data()"),
-    vue: `<script lang="ts">\n${meta}\n</script>\n\n<script setup lang="ts">\n${imports("Await, useData")}\n\nconst data = useData<{ doc: Promise<MdRoot> }>()\n</script>\n\n<template>\n  <main>\n    <h1>Deferred document</h1>\n    <Await :resolve="data.doc">\n      <template #fallback><p>Waiting</p></template>\n      <template #default="{ value }"><MarkdownRenderer :value="value" /></template>\n    </Await>\n  </main>\n</template>\n`,
-    svelte: `<script module lang="ts">\n  ${meta}\n</script>\n\n<script lang="ts">\n${imports("Await, useData")}\n\n  const data = useData<{ doc: Promise<MdRoot> }>()\n</script>\n\n<main>\n  <h1>Deferred document</h1>\n  <Await resolve={data.value.doc}>\n    {#snippet fallback()}<p>Waiting</p>{/snippet}\n    {#snippet children(value)}<MarkdownRenderer {value} />{/snippet}\n  </Await>\n</main>\n`,
+    vue: `<script lang="ts">\nimport { read } from "${adapter}"\n${door}\n\n${meta}\n\n${reads}\n</script>\n\n<script setup lang="ts">\n${imports("Await, useData")}\n\nconst data = useData(reads)\n</script>\n\n<template>\n  <main>\n    <h1>Deferred document</h1>\n    <Await :resolve="data.doc">\n      <template #fallback><p>Waiting</p></template>\n      <template #default="{ value }"><MarkdownRenderer :value="value" /></template>\n    </Await>\n  </main>\n</template>\n`,
+    svelte: `<script module lang="ts">\n  import { read } from "${adapter}"\n  ${door}\n\n  ${meta}\n\n  ${reads}\n</script>\n\n<script lang="ts">\n${imports("Await, useData")}\n\n  const data = useData(reads)\n</script>\n\n<main>\n  <h1>Deferred document</h1>\n  <Await resolve={data.value.doc}>\n    {#snippet fallback()}<p>Waiting</p>{/snippet}\n    {#snippet children(value)}<MarkdownRenderer {value} />{/snippet}\n  </Await>\n</main>\n`,
     html:
       name === "late"
-        ? `${imports("Await, useData")}\n\n${meta}\n\nexport default function Page(): string {\n  const { doc } = useData<{ doc: Promise<MdRoot> }>()\n  return \`<main><h1>Deferred document</h1>\${Await(doc, { fallback: "<p>Waiting</p>", then: (value) => MarkdownRenderer({ value }) })}</main>\`\n}\n`
-        : `${imports("Await")}\n\n${meta}\n\nexport default function Page(): string {\n  const doc = new Promise<MdRoot>((resolve) => setTimeout(() => resolve(["root", {}, ["later", {}, "Arrived"]]), 50))\n  return \`<main><h1>Deferred document</h1>\${Await(doc, { fallback: "<p>Waiting</p>", then: (value) => MarkdownRenderer({ value }) })}</main>\`\n}\n`,
-    angular: `import { Component } from "@angular/core"\n${imports("injectData, injectDeferred")}\n\n${meta}\n\n@Component({\n  imports: [MarkdownRenderer],\n  template: \`<main><h1>Deferred document</h1>@if (doc.hasValue()) {<hamur-markdown [value]="doc.value()!" />} @else {<p>Waiting</p>}</main>\`,\n})\nexport default class Page {\n  readonly doc = injectDeferred(injectData<{ doc: Promise<MdRoot> }>()().doc)\n}\n`,
-    qwik: `import { component$ } from "@qwik.dev/core"\nimport { Await, useData } from "${adapter}"\n${types}\nimport DeferredDocument from "../components/DeferredDocument.tsx"\n\n${meta}\n\nexport default component$(() => {\n  const data = useData<{ doc: Promise<MdRoot> }>()\n  return (\n    <main>\n      <h1>Deferred document</h1>\n      <Await value={data.value.doc} fallback={<p>Waiting</p>}>\n        <DeferredDocument value={data.value.doc} />\n      </Await>\n    </main>\n  )\n})\n`,
+        ? `${imports("Await, read, useData")}\n${door}\n\n${meta}\n\n${reads}\n\nexport default function Page(): string {\n  const { doc } = useData(reads)\n  return \`<main><h1>Deferred document</h1>\${Await(doc, { fallback: "<p>Waiting</p>", then: (value) => MarkdownRenderer({ value }) })}</main>\`\n}\n`
+        : `${imports("Await")}\n${types}\n\n${meta}\n\nexport default function Page(): string {\n  const doc = new Promise<MdRoot>((resolve) => setTimeout(() => resolve(["root", {}, ["later", {}, "Arrived"]]), 50))\n  return \`<main><h1>Deferred document</h1>\${Await(doc, { fallback: "<p>Waiting</p>", then: (value) => MarkdownRenderer({ value }) })}</main>\`\n}\n`,
+    angular: `import { Component } from "@angular/core"\n${imports("injectData, injectDeferred, read")}\n${door}\n\n${meta}\n\n${reads}\n\n@Component({\n  imports: [MarkdownRenderer],\n  template: \`<main><h1>Deferred document</h1>@if (doc.hasValue()) {<hamur-markdown [value]="doc.value()!" />} @else {<p>Waiting</p>}</main>\`,\n})\nexport default class Page {\n  readonly doc = injectDeferred(injectData(reads)().doc)\n}\n`,
+    qwik: `import { component$ } from "@qwik.dev/core"\nimport { Await, read, useData } from "${adapter}"\n${door}\nimport DeferredDocument from "../components/DeferredDocument.tsx"\n\n${meta}\n\n${reads}\n\nexport default component$(() => {\n  const data = useData(reads)\n  return (\n    <main>\n      <h1>Deferred document</h1>\n      <Await value={data.value.doc} fallback={<p>Waiting</p>}>\n        <DeferredDocument value={data.value.doc} />\n      </Await>\n    </main>\n  )\n})\n`,
   }[library]
 }
 
@@ -115,7 +118,6 @@ const lateFiles = (library: ModuleLibrary): Record<string, string> => ({
         lateComponent(library, name),
       ],
       [pagePath(library, `${name}-document`), latePage(library, name)],
-      ...(library === "html" && name === "later" ? [] : [[`app/pages/${name}-document.load.ts`, LATE_LOAD(name)]]),
     ]),
   ),
   ...(library === "qwik" ? { "app/components/DeferredDocument.tsx": QWIK_DOCUMENT } : {}),
@@ -128,6 +130,7 @@ export const files = (library: ModuleLibrary): Record<string, string> => ({
   "content/notes/2.second.md": "# Second note\n\nTwo.\n",
   "server/content-notes.ts": ROUTE,
   "server/content-draft.ts": DRAFT,
+  "server/late-documents.ts": LATE_DOCUMENTS,
   "server/index.ts": serverIndex(library),
 })
 

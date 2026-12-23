@@ -14,17 +14,16 @@ const LOAD_TIMEOUT = 120_000
 
 const FILES: Record<string, string> = {
   "app/pages/index.ts": `export default () => "<h1>home page</h1>";`,
-  "app/pages/about.ts": `export default () => "<h1>about page</h1>";`,
-  "app/pages/about.load.ts": `export const load = ({ event }) => ({ who: event.context.who ?? "nobody" });`,
+  "app/pages/about.ts": `import { read } from "hamur/app";\nimport { who } from "#server";\nexport const reads = { who: read(who) };\nexport default () => "<h1>about page</h1>";`,
   "app/pages/login.ts": `export default () => "<h1>login</h1>";`,
-  "app/pages/moved.ts": `export default () => "<h1>moved</h1>";`,
-  "app/pages/moved.load.ts": `import { redirect } from "hamur/app"; export const load = () => redirect("/login");`,
+  "app/pages/moved.ts": `import { read } from "hamur/app";\nimport { moved } from "#server";\nexport const reads = { moved: read(moved) };\nexport default () => "<h1>moved</h1>";`,
   "app/pages/admin.ts": `export default () => "<h1>admin page</h1>";`,
   "app/pages/cached.ts": `export default () => "<h1>cached page</h1>";`,
   "public/open.txt": "open file",
   "GET /api/item": `export default () => ({ item: 1 });`,
   "server/chat.ts": `import { defineHandler } from "hamur/server";\nexport const chat = defineHandler({ route: "/ws", websocket: { message(peer, message) { peer.send(message); } } });\n`,
-  "server/index.ts": `export { chat } from "./chat.ts";\n`,
+  "server/pages.ts": `import { redirect } from "hamur/app";\nimport { defineHandler } from "hamur/server";\nexport const who = defineHandler({ method: "GET", handler: (_, { event }) => event.context.who ?? "nobody" });\nexport const moved = defineHandler({ method: "GET", handler: () => redirect("/login") });\n`,
+  "server/index.ts": `export { chat } from "./chat.ts";\nexport { moved, who } from "./pages.ts";\n`,
 }
 
 const RULES = `{ "/admin": { ipRestriction: { allow: ["127.0.0.1/32"] } }, "/cached": { cache: { maxAge: 60 } } }`
@@ -32,7 +31,7 @@ const RULES = `{ "/admin": { ipRestriction: { allow: ["127.0.0.1/32"] } }, "/cac
 /** What both drivers check of `renderPage`; `out` is printed as the last line. */
 const RENDER_CHECKS = `
 const about = await entry.renderPage(new Request("http://x/about"), { context: { who: "from-context" } });
-out.about = { status: about.status, text: about.html.includes("about page"), html: about.headers.get("content-type"), data: JSON.stringify(about.payload.data).includes('"who":"from-context"'), redirect: about.redirect ?? null };
+out.about = { status: about.status, text: about.html.includes("about page"), html: about.headers.get("content-type"), data: JSON.stringify(about.payload.reads).includes('"who":"from-context"'), redirect: about.redirect ?? null };
 const moved = await entry.renderPage(new Request("http://x/moved"));
 out.moved = { status: moved.status, html: moved.html, redirect: moved.redirect, payload: moved.payload ?? null };
 const missing = await entry.renderPage(new Request("http://x/nowhere"));

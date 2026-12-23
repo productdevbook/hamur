@@ -517,6 +517,14 @@ export const infiniteScrollDivergences = [
   '<InfiniteScroll /> in a layout > the start side > keeps the first visible Article within 1 px of where it was after a prepend, without it',
 ]
 
+export const logDivergences = [
+  // The same unkeyed `{#each}`: with lines added above or the oldest gone, each Item shows another
+  // line in place of moving. `log-idioms.svelte.test.ts` checks these cases with a keyed one.
+  '<Log /> > unread > counts only the new Items when the oldest go in the same update',
+  '<Log /> > the place while released, overflow-anchor auto > keeps ',
+  '<Log /> > the place while released, overflow-anchor none > keeps ',
+]
+
 /**
  * Decision 91: a Positioner written without its Portal renders in place in the top layer, so the
  * "Portal is missing" throw these tests assert is gone (`BREAKING.md`).
@@ -542,6 +550,7 @@ export const knownDivergences = [
   ...sliderServerLabel,
   ...decision91TopLayer,
   ...infiniteScrollDivergences,
+  ...logDivergences,
   ...compositeDivergences,
   ...splitterDivergences,
   ...clipboardDivergences,

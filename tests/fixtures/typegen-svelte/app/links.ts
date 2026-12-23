@@ -4,7 +4,6 @@ import {
   type FetchData,
   type HamurPublicRuntimeConfig,
   type HamurRuntimeConfig,
-  type LoaderData,
   type RouteLocation,
 } from "hamur/app"
 
@@ -21,7 +20,6 @@ export async function create(): Promise<boolean> {
   return (await $fetch("/api/posts", { method: "POST", body: { title: "new" } })).created
 }
 
-export const words = (data: LoaderData<"blog-slug">): number => data.words
 export const apiBase = (config: HamurPublicRuntimeConfig): string => `${config.apiBase} ${config.features.join()}`
 export const retries = (config: HamurRuntimeConfig): number => config.retries + config.public.features.length
 export const label = (config: HamurPublicRuntimeConfig): string => `${config.theme.color} ${config.title}`

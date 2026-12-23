@@ -1,12 +1,15 @@
 import { For } from "solid-js"
-import { Form, useAction, useData } from "@hamur/adapter-solid"
-import { addTodo, getTime } from "#server"
+import { Form, useAction, useData, read } from "@hamur/adapter-solid"
+import { addTodo, getTime, loadUseaction } from "#server"
 import FnPending from "../components/FnPending"
+
+export const reads = { useaction: read(loadUseaction) }
 
 const stamp = (value: unknown) => (value instanceof Date ? `Date ${value.toISOString()}` : "none")
 
 export default function UseActionPage() {
-  const data = useData<{ todos: string[] }>()
+  const loaded = useData(reads)
+  const data = () => loaded().useaction
   const add = useAction(addTodo)
   const time = useAction(getTime)
   return (

@@ -1,5 +1,8 @@
 import { component$ } from "@qwik.dev/core"
-import { useRoute } from "@hamur/adapter-qwik"
+import { useRoute, read } from "@hamur/adapter-qwik"
+import { loadNestedChild } from "#server"
+
+export const reads = { nestedChild: read(loadNestedChild) }
 
 export default component$(() => {
   const route = useRoute()

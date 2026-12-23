@@ -1,5 +1,8 @@
 import { Component } from "@angular/core"
-import { Link, Outlet, injectData } from "@hamur/adapter-angular"
+import { Link, Outlet, injectData, read } from "@hamur/adapter-angular"
+import { k77Read } from "#server"
+
+export const reads = { value: read(k77Read, { from: "k77" }) }
 
 @Component({
   imports: [Link, Outlet],
@@ -12,7 +15,7 @@ import { Link, Outlet, injectData } from "@hamur/adapter-angular"
   </main>`,
 })
 export default class K77 {
-  readonly data = injectData()
+  readonly data = injectData(reads)
 
   json(value: unknown): string {
     return JSON.stringify(value)

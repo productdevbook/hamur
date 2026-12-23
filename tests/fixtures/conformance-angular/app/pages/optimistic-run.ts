@@ -1,7 +1,9 @@
 import { Component, computed } from "@angular/core"
-import { Form, injectData, injectForm, injectOptimistic } from "@hamur/adapter-angular"
+import { Form, injectData, injectForm, injectOptimistic, read } from "@hamur/adapter-angular"
 import type { PendingRun } from "hamur/app"
-import { addRow } from "#server"
+import { addRow, loadOptimisticRun } from "#server"
+
+export const reads = { optimisticRun: read(loadOptimisticRun) }
 
 @Component({
   imports: [Form],
@@ -28,7 +30,8 @@ import { addRow } from "#server"
 })
 export default class OptimisticRun {
   readonly addRow = addRow
-  readonly data = injectData<{ rows: string[] }>()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().optimisticRun)
   readonly form = injectForm(addRow)
   readonly shown = injectOptimistic<string[], PendingRun>(
     () => this.data().rows,

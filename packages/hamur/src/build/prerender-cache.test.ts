@@ -24,13 +24,19 @@ afterEach(async () => {
 
 const files = {
   "app/pages/index.ts": `export default () => '<h1>home</h1><a href="/about">about</a>';`,
-  "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
-  "app/pages/about.load.ts": `export const load = () => { globalThis.__loads.push("about"); return { at: "about" }; };`,
-  "app/pages/blog/[slug].ts": `export default (params) => "<h1>post " + params.slug + "</h1>";`,
-  "app/pages/blog/[slug].load.ts": [
-    `export const entries = () => globalThis.__slugs.map((slug) => ({ params: { slug }, cacheKey: globalThis.__cacheKeys[slug] }));`,
-    `export const load = ({ params }) => { globalThis.__loads.push(params.slug); return { slug: params.slug }; };`,
-  ].join("\n"),
+  "app/pages/about.ts": `import { read } from "hamur/app";
+const loadAbout = () => { globalThis.__loads.push("about"); return { at: "about" }; };
+export const reads = { about: read(loadAbout) };
+export default () => "<h1>about</h1>";`,
+  "app/pages/blog/[slug].ts": `import { param, read } from "hamur/app";
+import { listPosts } from "#server";
+const loadPost = ({ slug }) => { globalThis.__loads.push(slug); return { slug }; };
+export const entries = listPosts;
+export const reads = { post: read(loadPost, { slug: param("slug") }) };
+export default (params) => "<h1>post " + params.slug + "</h1>";`,
+  "server/index.ts": `export { listPosts } from "./posts.ts";\n`,
+  "server/posts.ts": `import { defineHandler } from "hamur/server";
+export const listPosts = defineHandler({ method: "GET", handler: () => globalThis.__slugs.map((slug) => ({ params: { slug }, cacheKey: globalThis.__cacheKeys[slug] })) });`,
 }
 
 const config = (prerender = `{ cache: true, cacheKey: () => "v1" }`, extra = "") =>
@@ -120,7 +126,9 @@ test("the paths prerenderRoutes named while a reused page rendered are written a
   reset()
   const { root } = await app({
     ...files,
-    "app/pages/about.load.ts": `import { prerenderRoutes } from "hamur/app";\nexport const load = ({ event }) => { globalThis.__loads.push("about"); prerenderRoutes(event, "/_hamur/x/a.jpg"); return { at: "about" }; };`,
+    "app/pages/about.ts": files["app/pages/about.ts"]
+      .replace("{ read }", "{ prerenderRoutes, read }")
+      .replace("return { at", 'prerenderRoutes("/_hamur/x/a.jpg"); return { at'),
     "/_hamur/x/a.jpg": `export default () => new Response("picture", { headers: { "content-type": "image/jpeg" } });`,
   })
   await generate(root)
@@ -136,7 +144,7 @@ test("a changed server bundle re-renders every page", async () => {
   const created = await app()
   await generate(created.root)
   const before = (await readPrerenderIndex(join(created.root, ".hamur/cache/prerender")))?.bundle
-  await created.write("app/pages/blog/[slug].ts", `export default (params) => "<h2>post " + params.slug + "</h2>";`)
+  await created.write("app/pages/blog/[slug].ts", files["app/pages/blog/[slug].ts"].replaceAll("h1>", "h2>"))
   const second = await generate(created.root)
   expect(second.loads).toEqual(["a", "about", "b", "c"])
   expect(second.count).toBe("Prerender: 5 rendered, 0 reused")
@@ -258,7 +266,8 @@ test("an entry's cacheKey must be a string, and an entry with params has no othe
   const failure = async (entries: string) => {
     const { root } = await app({
       ...files,
-      "app/pages/blog/[slug].load.ts": `export const entries = () => ${entries};`,
+      "server/posts.ts": `import { defineHandler } from "hamur/server";
+export const listPosts = defineHandler({ method: "GET", handler: () => ${entries} });`,
     })
     try {
       await build(await createContext({ rootDir: root }))
@@ -268,12 +277,12 @@ test("an entry's cacheKey must be a string, and an entry with params has no othe
     }
   }
   expect(await failure(`[{ params: { slug: "a" }, cacheKey: 1 }]`)).toBe(
-    diagnostic("HAMUR_E1400", `entries of app/pages/blog/[slug].load.ts returned cacheKey: 1; a cacheKey is a string`),
+    diagnostic("HAMUR_E1400", `entries of app/pages/blog/[slug].ts returned cacheKey: 1; a cacheKey is a string`),
   )
   expect(await failure(`[{ params: { slug: "a" }, extra: "x" }]`)).toBe(
     diagnostic(
       "HAMUR_E1399",
-      `entries of app/pages/blog/[slug].load.ts returned "extra" next to params; an entry is { params, cacheKey }`,
+      `entries of app/pages/blog/[slug].ts returned "extra" next to params; an entry is { params, cacheKey }`,
     ),
   )
 })
@@ -311,12 +320,15 @@ test("a page's query files are keyed by their own entries' cacheKey: a changed k
   const { root } = await app(
     {
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-      "app/pages/blog/[slug].ts": `export default (params) => "<h1>post " + params.slug + "</h1>";`,
-      "app/pages/blog/[slug].load.ts": [
-        `export const searchKeys = ["lang"];`,
-        `export const entries = () => globalThis.__queryEntries.map(({ lang, cacheKey }) => ({ params: lang ? { slug: "a", lang } : { slug: "a" }, cacheKey }));`,
-        `export const load = ({ params, query }) => ({ slug: params.slug, lang: query.lang ?? null });`,
-      ].join("\n"),
+      "app/pages/blog/[slug].ts": `import { param, read, searchParam } from "hamur/app";
+import { getPost, listPosts } from "#server";
+export const entries = listPosts;
+export const reads = { post: read(getPost, { slug: param("slug"), lang: searchParam("lang") }) };
+export default (params) => "<h1>post " + params.slug + "</h1>";`,
+      "server/index.ts": `export { getPost, listPosts } from "./posts.ts";\n`,
+      "server/posts.ts": `import { defineHandler } from "hamur/server";
+export const getPost = defineHandler({ method: "GET", handler: ({ slug, lang }) => ({ slug, lang: lang ?? null }) });
+export const listPosts = defineHandler({ method: "GET", handler: () => globalThis.__queryEntries.map(({ lang, cacheKey }) => ({ params: lang ? { slug: "a", lang } : { slug: "a" }, cacheKey })) });`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/"], cache: true, cacheKey: () => "v1" } }));`,
   )

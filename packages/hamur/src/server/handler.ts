@@ -1,3 +1,4 @@
+import type { RequestInput } from "../shared/request-input.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2433, HAMUR_E2434 } from "../shared/diagnostics/texts/server.ts"
 import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
@@ -140,19 +141,27 @@ export async function drainIfReady(
 ): Promise<{ chunks: Uint8Array[] } | { stream: ReadableStream<Uint8Array> }> {
   const reader = stream.getReader()
   const chunks: Uint8Array[] = []
-  const turn = new Promise<undefined>((resolve) => setImmediate(() => resolve(undefined)))
   let next: ReturnType<typeof reader.read> | undefined = reader.read()
-  try {
-    for (;;) {
-      const read = await Promise.race([next, turn])
-      if (read === undefined) break
-      if (read.done) return { chunks }
+  const ended = await new Promise<boolean>((resolve) => {
+    let over = false
+    const settle = (whole: boolean) => {
+      over = true
+      clearImmediate(turn)
+      resolve(whole)
+    }
+    const turn = setImmediate(settle, false)
+    const step = (read: Awaited<ReturnType<typeof reader.read>>) => {
+      if (over) return
+      if (read.done) return settle(true)
       chunks.push(read.value)
       next = reader.read()
+      next.then(step, failed)
     }
-  } catch {
     // `next` holds the rejection; the stream below gives it after the chunks read so far
-  }
+    const failed = () => settle(false)
+    next!.then(step, failed)
+  })
+  if (ended) return { chunks }
   let at = 0
   return {
     stream: new ReadableStream<Uint8Array>({
@@ -320,7 +329,7 @@ export function prefersHtml(request: Request): boolean {
  * True when a page may answer the request: `Accept` is absent, or ranks no other type above HTML, and as high only when
  * it names HTML (`text/html` or `text/*`) itself. `*\/*` alone means HTML; `image/webp,*\/*` and `application/json` do not.
  */
-export function acceptsPage(request: Request): boolean {
+export function acceptsPage(request: RequestInput): boolean {
   const accept = request.headers.get("accept")
   if (!accept) return true
   const html = mediaMatch(accept, "text/html")
@@ -337,7 +346,7 @@ export function acceptsPage(request: Request): boolean {
 }
 
 /** True when `Accept` names `text/html` with a non-zero quality. */
-export function acceptsHtml(request: Request): boolean {
+export function acceptsHtml(request: RequestInput): boolean {
   const accept = request.headers.get("accept")
   return accept
     ? accept.split(",").some((part) => {

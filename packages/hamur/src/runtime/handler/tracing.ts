@@ -1,3 +1,4 @@
+import { type RequestInput } from "../../shared/request-input.ts"
 import type { LoaderContext, LoaderRoute } from "../../app/loader.ts"
 import type { MiddlewareRecord } from "../../app/middleware.ts"
 import type { HamurEvent, RuntimeInfo } from "../../server/event.ts"
@@ -11,6 +12,7 @@ import {
   inSpan,
   isStreamBody,
   type RecordingSpan,
+  type SpanAttributes,
   type TraceState,
   type Tracer,
 } from "../../server/telemetry/trace.ts"
@@ -24,7 +26,7 @@ export interface TracingContext {
   runtime: RuntimeInfo
   lifetime: "process" | "request"
   readonly tracer: Tracer | undefined
-  routeOf: (request: Request) => string | undefined
+  routeOf: (request: RequestInput) => string | undefined
 }
 
 export async function timed<T>(event: HamurEvent, name: string, work: () => MaybePromise<T>): Promise<T> {
@@ -107,6 +109,21 @@ export function tracedLoaders(trace: TraceState | undefined, chain: LoaderRoute[
   })
 }
 
+/** `read <name>` span around one run of a read of the page; `owner` is its route or layout, `handler` the label of what it calls. */
+export function tracedRead<T>(
+  event: HamurEvent,
+  { name, owner, handler }: { name: string; owner: string; handler: string | undefined },
+  work: () => MaybePromise<T>,
+): MaybePromise<T> {
+  const trace = sampledTrace(event)
+  if (!trace) return work()
+  const attributes: SpanAttributes = {
+    "hamur.route.name": owner,
+    ...(handler === undefined ? {} : { "hamur.function": handler }),
+  }
+  return inSpan(trace, `read ${name}`, attributes, (span) => notFailedByRedirect(span, work))
+}
+
 /**
  * The request span's name and attributes. It ends now, when the answer's headers are ready; on node when the
  * preset has sent it; with `bodyTiming` when a streamed body is done. On cloudflare, vercel and netlify the queue is
@@ -116,7 +133,7 @@ export function endRequestSpan(
   context: TracingContext,
   span: RecordingSpan,
   event: HamurEvent,
-  request: Request,
+  request: RequestInput,
   response: Response,
   platform: Platform,
 ): Response {

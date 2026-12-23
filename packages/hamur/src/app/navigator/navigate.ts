@@ -640,6 +640,13 @@ export function createNavigate(context: NavigateState) {
     }
 
     let early: EarlyReads | undefined
+    // A slot that waits and the old values read again outlive the commit: the next one ends them, or an error in the page's place.
+    const slotLoading = new AbortController()
+    const endUncommitted = () => {
+      if (state.committedId !== id) slotLoading.abort()
+    }
+    current.signal.addEventListener("abort", endUncommitted)
+    run.ended.signal.addEventListener("abort", endUncommitted, { once: true })
     const commitHistory = () => {
       // The page is about to show, and code of the app may run from here on: a slot that still waits sends its own reads.
       pageReads()?.leave(early)
@@ -647,7 +654,7 @@ export function createNavigate(context: NavigateState) {
       state.visibleFiles = 0
       state.committedId = id
       state.slotLoading?.abort()
-      state.slotLoading = undefined
+      state.slotLoading = slotLoading
       state.slotWaits = new Map()
       committing = true
       state.navigated = true
@@ -1109,11 +1116,6 @@ export function createNavigate(context: NavigateState) {
     let boundaries: (Covering | undefined)[] = []
     let templates: unknown[] = []
     let slots: LoadedSlot[] = []
-    // The page commits without a slot that waits, so only the next commit ends that slot's load.
-    const slotLoading = new AbortController()
-    current.signal.addEventListener("abort", () => {
-      if (state.committedId !== id) slotLoading.abort()
-    })
     /** What the static build wrote for the page. */
     const readStatic = async (): Promise<DataResult> => {
       const source = await staticSource(match, loaders)
@@ -1139,6 +1141,7 @@ export function createNavigate(context: NavigateState) {
         url,
         shown: addressURL,
         signal,
+        renews: slotLoading.signal,
         file: answer,
         covered: pageFile !== undefined,
         reuse,
@@ -1476,16 +1479,21 @@ export function createNavigate(context: NavigateState) {
       if (id === state.counter) setState({ state: "idle" })
       return
     }
-    if (route.meta.instant === true && !pending && !prefetchedData) {
-      const loading = loaders.findLast((entry) => entry.hasLoader)
-      noteBlocked({
-        path: url.pathname,
-        ms: now() - waitStart,
-        file: loading?.loadFile ?? loading?.file ?? match.chain.at(-1)?.file,
-      })
+    if (import.meta.dev !== false && route.meta.instant === true && !pending) {
+      const parts = [mainReads, ...shownRuns.filter((run) => !waits.has(run)).map((run) => run.reads)]
+      const waited = parts.flatMap((part) => part?.wanted.flatMap(({ lazy, run }) => (lazy || !run ? [] : run)) ?? [])
+      const loadsReady = prefetchedData || (waited.length > 0 && sent === undefined)
+      if (!loadsReady || !waited.every((run) => run.ahead)) {
+        const loading = loaders.findLast((entry) => entry.hasLoader)
+        const holding = match.chain.findLast((entry) => Object.values(entry.reads ?? {}).some(({ lazy }) => !lazy))
+        noteBlocked({
+          path: url.pathname,
+          ms: now() - waitStart,
+          file: holding?.file ?? loading?.loadFile ?? loading?.file ?? match.chain.at(-1)?.file,
+        })
+      }
     }
     commitHistory()
-    if (waits.size) state.slotLoading = slotLoading
     for (const [{ slot }, wait] of waits) state.slotWaits.set(slotKey(match, slot), wait)
     for (const error of slotFailures) slotFailed(error, target)
     state.currentRoute = route = withEntry(route)
@@ -1541,7 +1549,6 @@ export function createNavigate(context: NavigateState) {
       slotErrors: slotFailures.length ? slotErrors : undefined,
     })
     const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], false, match.chain.at(-1)?.files)
-    void app.hooks?.callHook("page:data", { route, data: merged }).catch((error) => logClient("error", error))
     const renderStart = now()
     const view = viewTransitionFor(route, from, options)
     const plan = view || options.uaTransition ? undefined : transitionFor(route, from)
@@ -1566,6 +1573,13 @@ export function createNavigate(context: NavigateState) {
       root,
       setRootHTML,
     }
+    // After `outlets`, which puts the reads of a slot the page keeps in the payload.
+    void app.hooks
+      ?.callHook("page:data", {
+        route,
+        data: (state.shownPayload.reads ?? {}) as Record<string, Record<string, unknown>>,
+      })
+      .catch((error) => logClient("error", error))
     const shownNow = (groups: Array<PageReads | undefined>) =>
       reading?.show(
         groups.flatMap((group) => group ?? []),
@@ -1617,7 +1631,6 @@ export function createNavigate(context: NavigateState) {
     /** Reads the old values of `group`, which show, again. */
     function renewReads(slot: SlotLoad | undefined, group: PageReads | undefined) {
       if (!group || state.committedId !== id) return
-      state.slotLoading = slotLoading
       group.renew(slotLoading.signal, (again) => landLater(slot, again.join(NO_DATA), () => ({ reads: again })))
     }
     for (const run of waits.keys())

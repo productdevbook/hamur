@@ -869,6 +869,23 @@
       "issues": []
     },
     {
+      "id": "link-card",
+      "component": "LinkCard",
+      "parts": 2,
+      "props": 6,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "listbox",
       "component": "Listbox",
       "parts": 8,
@@ -890,6 +907,40 @@
       "component": "LiveAnnouncer",
       "parts": 1,
       "props": 3,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "loading-overlay",
+      "component": "LoadingOverlay",
+      "parts": 3,
+      "props": 16,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "log",
+      "component": "Log",
+      "parts": 6,
+      "props": 32,
       "ported": [
         "vue",
         "svelte",
@@ -1502,6 +1553,23 @@
       "component": "SearchField",
       "parts": 4,
       "props": 31,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "section-nav",
+      "component": "SectionNav",
+      "parts": 5,
+      "props": 19,
       "ported": [
         "vue",
         "svelte",

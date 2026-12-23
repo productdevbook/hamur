@@ -22,7 +22,7 @@ import { useAppKey } from "./crypto/app-key.ts"
 import { toBase64Url } from "./crypto/base64url.ts"
 import { aesKey, openText, sealText } from "./crypto/seal.ts"
 import { ask } from "./answer-mask.ts"
-import { eventInternals, useLogger, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, useLogger, type HamurEvent } from "./event.ts"
 import { keyedLock } from "./in-flight.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
@@ -311,7 +311,7 @@ function transport(event: HamurEvent, name: string, cookie: CookieOptions, heade
   return {
     aad: header === undefined ? name : `${name}\nheader:${header}`,
     read: (): string | undefined =>
-      header === undefined ? getChunkedCookie(event, name) : (requestHeaders(event.request).get(header) ?? undefined),
+      header === undefined ? getChunkedCookie(event, name) : (requestHeaders(inputOf(event)).get(header) ?? undefined),
     put: (value: string, maxAge: number | undefined): SessionHeader =>
       header === undefined
         ? ["set-cookie", serializeCookie(name, value, maxAge === undefined ? cookie : { ...cookie, maxAge })]
@@ -346,7 +346,7 @@ interface Cached {
   maxAge: number | undefined
   idleTimeout: number | undefined
   header: string | undefined
-  cookie: string
+  cookie: CookieOptions
   storage: string | undefined
   session: Promise<Session<any, any>>
 }
@@ -542,7 +542,7 @@ export function useOwnedSession<
       cached.maxAge !== maxAge ||
       cached.idleTimeout !== idleTimeout ||
       cached.header !== header ||
-      cached.cookie !== cookieKey(cookie) ||
+      cookieKey(cached.cookie) !== cookieKey(cookie) ||
       cached.storage !== storage
     ) {
       throw new DiagnosticError(HAMUR_E2285, { cookie: name })
@@ -554,7 +554,7 @@ export function useOwnedSession<
     storage === undefined
       ? load<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, owns)
       : loadStored<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, storage, owns)
-  byName.set(name, { passwords: listKey, maxAge, idleTimeout, header, cookie: cookieKey(cookie), storage, session })
+  byName.set(name, { passwords: listKey, maxAge, idleTimeout, header, cookie, storage, session })
   if (storage !== undefined && !renewed.has(event)) {
     let writes = pendingWrites.get(event)
     if (!writes) {

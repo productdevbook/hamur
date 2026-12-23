@@ -1,3 +1,4 @@
+import { watchSlowRead } from "../../app/dev-warn.ts"
 import { createError } from "../../app/error.ts"
 import type { LoaderOutcome } from "../../app/loader.ts"
 import type { ReadContext, Reads } from "../../app/read.ts"
@@ -6,6 +7,7 @@ import type { LazyRoute, LayoutMap } from "../../app/routes.ts"
 import { endRun, startRun, withinPageRead } from "../../server/context.ts"
 import { eventInternals, type HamurEvent } from "../../server/event.ts"
 import { guardReadHeaders } from "../../server/read-headers.ts"
+import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../../shared/diagnostics/client/HAMUR_E3084.ts"
 import { missingParam, readInput, type ReadPlace, type ReadRecord } from "../../shared/page-reads.ts"
@@ -48,7 +50,7 @@ export interface ReadRun {
 /** The runs of one request by what a read calls and its input, so equal reads of a page, its layout and its slots are one. */
 export type ReadRuns = Map<string, Promise<unknown>>
 
-type InProcess = (input: unknown, init: { event: HamurEvent } | ReadContext) => unknown
+type InProcess = ((input: unknown, init: { event: HamurEvent } | ReadContext) => unknown) & { label?: string }
 
 function pageFileOf(route: LazyRoute): string {
   if (route.file === undefined) return route.name
@@ -103,6 +105,31 @@ export const pickReads = (
     calls: Object.fromEntries(Object.entries(owner.calls).filter(([name]) => picks(owner, name, owner.reads[name]!))),
   }))
 
+/** The names of the reads of `owners` a page waits for. */
+const holdingNames = (owners: ReadOwner[]): string[] =>
+  owners.flatMap(({ calls, reads }) => Object.keys(calls).filter((name) => !reads[name]!.lazy))
+
+/** With `server.serverTiming`: how long one document waits for its reads, those of its slots too. */
+export function createReadClock() {
+  let start: number | undefined
+  let end = 0
+  return {
+    async wait<T>(owners: ReadOwner[], work: () => Promise<T>): Promise<T> {
+      if (!holdingNames(owners).length) return work()
+      start ??= performance.now()
+      try {
+        return await work()
+      } finally {
+        end = performance.now()
+      }
+    },
+    /** The `read` entry, once each `wait` ended; none for a document that waited for no read. */
+    add(event: HamurEvent, owners: ReadOwner[]): void {
+      if (start !== undefined) addServerTiming(event, "read", end - start, holdingNames(owners).join(","))
+    },
+  }
+}
+
 /** Dev only: starts the clock of a read, and reports it once its run ended. */
 function watchRead(report: (run: ReadRun) => void, level: string, name: string, input: unknown) {
   const start = performance.now()
@@ -143,11 +170,17 @@ export async function readsOf(
     const key = `${record.h ?? `${owner.file}#${name}`}\0${called}`
     let pending = runs.get(key)
     const watch = context.devReads && watchRead(context.devReads, owner.name, name, input)
-    const memoized = record.h !== undefined && internals.memo?.get(record.h)?.has(called)
-    const cache = pending || memoized ? "hit" : "miss"
+    const memoized = () => record.h !== undefined && internals.memo?.get(record.h)?.has(called) === true
+    const cache = pending || memoized() ? "hit" : "miss"
     if (!pending) {
       const init = record.h === undefined ? context.readContext(event) : { event }
-      pending = owner.calls[name]!().then((fn) => (fn as InProcess)(input, init))
+      pending = watchSlowRead(name, owner.name, place.path, () =>
+        owner.calls[name]!().then((fn) => {
+          const call = () => (fn as InProcess)(input, init)
+          if (memoized()) return call()
+          return context.tracedRead(event, { name, owner: owner.name, handler: (fn as InProcess).label }, call)
+        }),
+      )
       runs.set(key, pending)
     }
     watch?.(cache, pending)

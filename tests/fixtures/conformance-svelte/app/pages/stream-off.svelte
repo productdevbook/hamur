@@ -1,8 +1,15 @@
+<script module lang="ts">
+  import { loadStreamOffChild } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { child: read(loadStreamOffChild, undefined, { lazy: true }) }
+</script>
+
 <script lang="ts">
   import { Await, useData } from "@hamur/adapter-svelte"
   import K67Child from "../components/K67Child.svelte"
 
-  const data = useData<{ child: Promise<string> }>()
+  const data = useData(reads)
 </script>
 
 <main>

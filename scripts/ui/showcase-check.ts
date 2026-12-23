@@ -483,10 +483,23 @@ const components = [
   'HeaderCompact',
   'HeaderPhone',
   'HeaderSmall',
+  'SectionNav',
+  'SectionNavMore',
+  'SectionNavScroll',
+  'LoadingOverlay',
+  'LoadingOverlayRefresh',
+  'LoadingOverlayProgress',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
   'BottomNavigationChat',
+  'Log',
+  'LogChat',
+  'LogSearch',
+  'LogGroups',
+  'LinkCard',
+  'LinkCardTable',
+  'LinkCardRouter',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -3948,6 +3961,16 @@ const scrollFrame = (frame: ReturnType<Page['locator']>, top: number) =>
     ;(el as unknown as { scrollTop: number }).scrollTop = to
   }, top)
 
+const loadingOverlayOf = (page: Page) => {
+  const root = page.locator('.host .loading-overlay')
+  return {
+    root,
+    content: root.locator('.loading-overlay-content'),
+    overlay: root.locator('.loading-overlay-veil, .loading-overlay-veil-tall'),
+    status: root.locator('[role=status]'),
+    note: page.locator('.host .loading-overlay-note').last(),
+  }
+}
 const headerOf = (page: Page) => ({
   frame: page.locator('.host .header-frame'),
   rows: page.locator('.host .header-row'),
@@ -16952,6 +16975,87 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
     return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
   },
+  async SectionNav(page) {
+    const host = page.locator('.host')
+    const links = host.locator('a.section-nav-link')
+    const bar = host.locator('.section-nav-indicator')
+    const showing = host.locator('.muted')
+    const url = page.url()
+    const barIsUnder = async (index: number, step: string) => {
+      const link = links.nth(index)
+      await until(
+        page,
+        async () => {
+          const [a, b] = await Promise.all([bar.boundingBox(), link.boundingBox()])
+          return !!a && !!b && Math.abs(a.x - b.x) < 1 && Math.abs(a.width - b.width) < 1
+        },
+        true,
+        () => `${step}: the bar is not under link ${index}`,
+      )
+    }
+    await countIs(links, 4, 'the Links')
+    await attributeIs(links.nth(0), 'aria-current', 'page', 'on mount')
+    await barIsUnder(0, 'on mount')
+    await links.nth(1).click()
+    await textIs(showing, 'Showing: Issues', 'a click on Issues')
+    await attributeIs(links.nth(1), 'aria-current', 'page', 'a click on Issues')
+    await attributeIs(links.nth(0), 'aria-current', null, 'a click on Issues')
+    await barIsUnder(1, 'a click on Issues')
+    await links.nth(1).focus()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await textIs(showing, 'Showing: Settings', 'End then Enter')
+    await barIsUnder(3, 'End then Enter')
+    if (page.url() !== url) throw new Error(`a Link navigated the page to ${page.url()}`)
+    return 'Code current with the bar under it; a click on Issues, and End then Enter on Settings, move aria-current and the bar while the page URL stays'
+  },
+  async SectionNavMore(page) {
+    const host = page.locator('.host')
+    const links = host.locator('a.section-nav-link')
+    const showing = host.locator('.muted')
+    const more = host.getByRole('button', { name: 'More items' })
+    const hidden = page.locator('.section-nav-more-link')
+    await countIs(links, 8, 'the Links')
+    await more.click()
+    await hidden.first().waitFor()
+    const before = await hidden.count()
+    if (before < 1) throw new Error('More lists nothing in a narrow frame')
+    await hidden.last().click()
+    await countIs(hidden, 0, 'the popup after a choice')
+    await textIs(showing, 'Showing: Settings', 'Settings chosen from More')
+    await attributeIs(links.nth(7), 'aria-current', 'page', 'Settings chosen from More')
+    await links.nth(7).waitFor({ state: 'visible' })
+    await more.click()
+    await hidden.first().waitFor()
+    return `More lists ${before} sections; choosing Settings closes it, marks Settings, keeps it in the row, and More opens again`
+  },
+  async SectionNavScroll(page) {
+    const host = page.locator('.host')
+    const list = host.locator('.section-nav-strip')
+    const links = host.locator('a.section-nav-link')
+    const inView = async (index: number, step: string) => {
+      const link = links.nth(index)
+      await until(
+        page,
+        async () => {
+          const [a, b] = await Promise.all([list.boundingBox(), link.boundingBox()])
+          return !!a && !!b && b.x >= a.x - 1 && b.x + b.width <= a.x + a.width + 1
+        },
+        true,
+        () => `${step}: link ${index} is out of view`,
+      )
+    }
+    await attributeIs(links.nth(6), 'aria-current', 'page', 'on mount')
+    await inView(6, 'on mount')
+    await attributeIs(list, 'data-overflow-x-start', '', 'on mount')
+    await links.nth(6).focus()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Enter')
+    await inView(0, 'Home then Enter')
+    await attributeIs(list, 'data-overflow-x-start', null, 'at the start')
+    await attributeIs(list, 'data-overflow-x-end', '', 'at the start')
+    return 'Security current and in view on mount with links out of view before it; Home then Enter scrolls to Code and only the end side overflows'
+  },
   async BottomNavigation(page) {
     const nav = page.locator('.host .bottom-navigation')
     const links = page.locator('.host .bottom-navigation-link')
@@ -17142,6 +17246,68 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return 'a rounded bar 12px from both sides and the bottom; a scroll down fades the labels to icons and keeps the gap, the four Links and the end of the page clears the bar by the height plus the gap'
   },
+  async LinkCard(page) {
+    const host = page.locator('.host')
+    const cards = host.locator('.link-card')
+    const texts = host.locator('.link-card-text')
+    const save = host.getByRole('button', { name: 'Save' })
+    const hash = () => Promise.resolve(new URL(page.url()).hash)
+    const hashIs = (want: string, step: string) =>
+      until(page, hash, want, (got) => `${step}: the hash is "${got}", expected "${want}"`)
+    await countIs(cards, 2, 'the Roots')
+    await attributeIs(cards.nth(0), 'data-linked', '', 'on mount')
+    await texts.nth(1).click()
+    await hashIs('#sourdough', 'a click on the text of the second card')
+    await save.nth(0).click()
+    await attributeIs(save.nth(0), 'aria-pressed', 'true', 'a click on Save')
+    await host.locator('.link-card-chart').nth(0).click()
+    const box = (await texts.nth(0).boundingBox())!
+    await page.mouse.move(box.x + 2, box.y + 8)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + 8, { steps: 5 })
+    await page.mouse.up()
+    await page.waitForTimeout(200)
+    await hashIs('#sourdough', 'Save, the chart and a text selection on the first card')
+    await page.evaluate('getSelection().removeAllRanges()')
+    await texts.nth(0).click()
+    await hashIs('#tides', 'a click on the text of the first card')
+    await host.locator('.link-card-author').nth(1).click()
+    await hashIs('#sourdough-author', 'a click on the author link')
+    return 'a press on the text follows the card; Save, the chart and a dragged selection do not, and the author link goes to its own address'
+  },
+  async LinkCardTable(page) {
+    const host = page.locator('.host')
+    const rows = host.locator('.link-card-row')
+    const remind = host.getByRole('button', { name: 'Remind Nordlicht Studio' })
+    const hash = () => Promise.resolve(new URL(page.url()).hash)
+    const hashIs = (want: string, step: string) =>
+      until(page, hash, want, (got) => `${step}: the hash is "${got}", expected "${want}"`)
+    await countIs(rows, 3, 'the rows')
+    await attributeIs(rows.nth(0), 'data-linked', '', 'on mount')
+    await remind.click()
+    await attributeIs(remind, 'aria-pressed', 'true', 'a click on Remind')
+    await page.waitForTimeout(200)
+    await hashIs('', 'a click on Remind')
+    await rows.nth(1).locator('td').nth(0).click()
+    await hashIs('#inv-1042', 'a click on a cell of the second row')
+    return 'a press on a cell follows the row and the Remind button does not'
+  },
+  async LinkCardRouter(page) {
+    const host = page.locator('.host')
+    const cards = host.locator('.link-card')
+    const texts = host.locator('.link-card-text')
+    const route = host.locator('.muted')
+    const url = page.url()
+    await countIs(cards, 2, 'the Roots')
+    await attributeIs(cards.nth(1), 'data-linked', '', 'on mount')
+    await textIs(route, 'Route /posts', 'on mount')
+    await texts.nth(1).click()
+    await textIs(route, 'Route /posts/knots', 'a click on the text of the second card')
+    await host.locator('a.link-card-link').nth(0).click()
+    await textIs(route, 'Route /posts/tides', 'a click on the first Link')
+    if (page.url() !== url) throw new Error(`the page left for ${page.url()}`)
+    return 'a press on the surface runs the router handler of the Link and the page stays'
+  },
   async BottomNavigationChat(page) {
     const host = page.locator('.host')
     const nav = host.locator('.bottom-navigation')
@@ -17255,6 +17421,91 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await scrollFrame(frame, 150)
     await attributeIs(rows.nth(1), 'data-hidden', null, 'a scroll up')
     return 'in a view taller than the media query the header hides and returns'
+  },
+  async LoadingOverlay(page) {
+    const { root, content, overlay, status, note } = loadingOverlayOf(page)
+    const name = root.locator('input[name=name]')
+    await overlay.waitFor({ state: 'hidden' })
+    await inertIs(content, false, 'on mount')
+    await textIs(note, '', 'on mount')
+    await name.focus()
+    await page.keyboard.press('Enter')
+    await overlay.waitFor()
+    await inertIs(content, true, 'while saving')
+    await attributeIs(content, 'aria-busy', 'true', 'while saving')
+    await inertIs(status, false, 'the status region while saving')
+    await focusIs(root, true, 'while saving')
+    await textIs(status, 'Loading', 'while saving')
+    await textIs(note, 'Address saved.', 'after the save')
+    await inertIs(content, false, 'after the save')
+    await attributeIs(content, 'aria-busy', null, 'after the save')
+    await focusIs(name, true, 'after the save')
+    await attributeIs(root, 'tabindex', null, 'after the save')
+    await textIs(status, 'Loading finished', 'after the save')
+    await overlay.waitFor({ state: 'hidden' })
+    return 'Enter in the form shows the overlay, makes the Content inert and moves focus to the Root; the end gives the region and the focus back, and both are announced'
+  },
+  async LoadingOverlayRefresh(page) {
+    const { root, content, overlay, status, note } = loadingOverlayOf(page)
+    const scroller = page.locator('.host .loading-overlay-scroller')
+    const quick = root.getByRole('button', { name: 'Quick refresh' })
+    // The buttons are not in the accessibility tree while the Content is inert.
+    const slow = root.locator('button').nth(1)
+    await quick.click()
+    await textIs(note, 'Refreshes finished: 1', 'a quick refresh')
+    await focusIs(quick, true, 'a quick refresh')
+    await textIs(status, '', 'a quick refresh')
+    await overlay.waitFor({ state: 'hidden' })
+    await slow.click()
+    await overlay.waitFor()
+    await inertIs(content, true, 'a slow refresh')
+    await focusIs(root, true, 'a slow refresh')
+    await scrollFrame(scroller, 120)
+    const [frame, spinner] = [
+      await scroller.boundingBox(),
+      await root.locator('.loading-overlay-pinned').boundingBox(),
+    ]
+    if (
+      !frame ||
+      !spinner ||
+      spinner.y < frame.y ||
+      spinner.y + spinner.height > frame.y + frame.height
+    )
+      throw new Error('the spinner left the view of the scrolled list')
+    await textIs(note, 'Refreshes finished: 2', 'a slow refresh')
+    await focusIs(slow, true, 'after a slow refresh')
+    await inertIs(content, false, 'after a slow refresh')
+    await textIs(status, 'Loading finished', 'after a slow refresh')
+    return 'a 100 ms refresh shows and announces nothing and leaves focus alone; a slow one covers the list with the spinner in view while it scrolls, and focus returns to the button'
+  },
+  async LoadingOverlayProgress(page) {
+    const { root, content, overlay, status, note } = loadingOverlayOf(page)
+    const start = content.locator('button')
+    const cancel = overlay.locator('button')
+    const bar = overlay.locator('[role=progressbar]')
+    await start.focus()
+    await page.keyboard.press('Enter')
+    await overlay.waitFor()
+    await focusIs(root, true, 'an import')
+    await textIs(status, 'Importing contacts', 'an import')
+    await page.keyboard.press('Tab')
+    await focusIs(cancel, true, 'Tab from the Root')
+    await page.keyboard.press('Enter')
+    await textIs(note, 'Import cancelled.', 'Cancel')
+    await inertIs(content, false, 'Cancel')
+    await focusIs(start, true, 'Cancel')
+    await overlay.waitFor({ state: 'hidden' })
+    await page.keyboard.press('Enter')
+    await overlay.waitFor()
+    await until(
+      page,
+      async () => Number(await bar.getAttribute('aria-valuenow')) >= 50,
+      true,
+      () => 'the progress bar did not reach 50',
+    )
+    await textIs(note, 'Imported 120 contacts.', 'a whole import')
+    await focusIs(start, true, 'a whole import')
+    return 'Tab goes from the blocked region to Cancel, which ends the import and returns focus to its button; a second import moves the progress bar and finishes'
   },
   async Sticky(page) {
     const header = page.locator('.host .sticky-bar')
@@ -17893,10 +18144,141 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'of 1,000', 'the scroll')
     return `${rendered} of 1,000 rows and ${cells} of 40 cells a row rendered; a click, Ctrl+End to row 1001 column 40 and Ctrl+Home; the horizontal wheel windows the columns, each cell under its header; the vertical wheel windows the rows`
   },
+  async Log(page) {
+    const log = page.locator('.host [role=log][aria-label="Build output"]')
+    const jump = page.locator('.host .log-jump')
+    const add = page.locator('.host .button', { hasText: 'Add 5 lines' })
+    const pause = page.locator('.host .button', { hasText: /Pause|Follow/ })
+    const scroll = () =>
+      log.evaluate((el) => {
+        const box = el as unknown as {
+          scrollTop: number
+          scrollHeight: number
+          clientHeight: number
+        }
+        return { top: box.scrollTop, bottom: box.scrollHeight - box.clientHeight - box.scrollTop }
+      })
+    const atEnd = (step: string) =>
+      until(
+        page,
+        async () => (await scroll()).bottom <= 1,
+        true,
+        () => `${step}: the log is not at its end`,
+      )
+    await log.waitFor({ timeout: 5000 })
+    await attributeIs(log, 'aria-live', 'off', 'on mount')
+    await attributeIs(log, 'tabindex', '0', 'on mount')
+    await atEnd('on mount')
+    if (await jump.isVisible()) throw new Error('JumpToEnd is there while following')
+    await add.click()
+    await readoutShows(page, '29 lines, following the end', 'adding lines')
+    await atEnd('adding lines')
+    await pause.click()
+    await readoutShows(page, '29 lines, paused', 'Pause')
+    const held = (await scroll()).top
+    await add.click()
+    await readoutShows(page, '34 lines, paused', 'adding while paused')
+    if ((await scroll()).top !== held) throw new Error('a paused log scrolled')
+    await until(
+      page,
+      async () => (await jump.textContent())?.trim(),
+      '5 new',
+      (now) => `JumpToEnd says ${now}`,
+    )
+    await jump.click()
+    await atEnd('JumpToEnd')
+    await readoutShows(page, '34 lines, following the end', 'JumpToEnd')
+    if (!(await log.evaluate((el) => el === el.ownerDocument.activeElement)))
+      throw new Error('focus did not move to the Viewport')
+    await page.keyboard.press('Home')
+    await readoutShows(page, '34 lines, paused', 'Home')
+    await page.keyboard.press('End')
+    await readoutShows(page, '34 lines, following the end', 'End')
+    return 'named "Build output" with aria-live off, opens and stays at its end; paused it holds its place and JumpToEnd says "5 new", which follows again and moves focus to the Viewport; Home releases it and End follows'
+  },
+  async LogChat(page) {
+    const log = page.locator('.host [role=log][aria-label="Conversation"]')
+    const items = log.locator('.log-message')
+    const earlier = page.locator('.host .button', { hasText: 'Load earlier messages' })
+    const input = page.locator('.host .log-input')
+    await log.waitFor({ timeout: 5000 })
+    await until(
+      page,
+      () => items.count(),
+      2,
+      (now) => `${now} messages on mount`,
+    )
+    await input.fill('Ship it?')
+    await input.press('Enter')
+    await until(
+      page,
+      () => items.count(),
+      4,
+      (now) => `${now} messages after sending`,
+    )
+    await attributeIs(items.nth(3), 'aria-busy', 'true', 'while the reply streams')
+    await attributeIs(items.nth(3), 'aria-busy', null, 'when the reply is done')
+    const status = page.locator('.host [aria-live=polite]')
+    await until(
+      page,
+      async () => (await status.textContent())?.includes('two small comments'),
+      true,
+      () => 'the finished reply was not announced',
+    )
+    if ((await status.textContent())!.includes('Ship it?'))
+      throw new Error('the own message was announced')
+    for (let press = 0; press < 4; press += 1) await earlier.click()
+    await until(
+      page,
+      () => items.count(),
+      24,
+      (now) => `${now} messages after loading all of them`,
+    )
+    await attributeIs(earlier, 'aria-disabled', 'true', 'at the start of the history')
+    return 'two messages, Enter sends one and the reply streams as a busy Item, is announced once when done without the own message, and Load earlier brings 20 older ones and is then disabled'
+  },
+  async LogSearch(page) {
+    const log = page.locator('.host [role=log][aria-label="Server requests"]')
+    await log.waitFor({ timeout: 5000 })
+    await page.locator('.host .log-input').fill('500')
+    await readoutShows(page, '5 matches', 'highlighting 500')
+    const marked = await log.evaluate(
+      () =>
+        (
+          globalThis as unknown as {
+            CSS: { highlights: { get(name: string): { size: number } | undefined } }
+          }
+        ).CSS.highlights.get('log-search')?.size,
+    )
+    if (marked !== 5) throw new Error(`${marked} ranges are highlighted`)
+    return '60 numbered lines; typing 500 marks its 5 matches with a custom highlight'
+  },
+  async LogGroups(page) {
+    const log = page.locator('.host [role=log][aria-label="Job output"]')
+    const trigger = page.locator('.host .log-group', { hasText: 'Test' })
+    const add = page.locator('.host .button', { hasText: 'Add a test line' })
+    const jump = page.locator('.host .log-jump')
+    await log.waitFor({ timeout: 5000 })
+    await attributeIs(trigger, 'aria-expanded', 'true', 'on mount')
+    await trigger.click()
+    await attributeIs(trigger, 'aria-expanded', 'false', 'closing the group')
+    await log.evaluate((el) => {
+      ;(el as unknown as { scrollTop: number }).scrollTop = 0
+    })
+    await jump.waitFor({ timeout: 3000 })
+    await add.click()
+    await until(
+      page,
+      async () => (await jump.textContent())?.trim(),
+      '1 new',
+      (now) => `JumpToEnd says ${now}`,
+    )
+    return 'released by a scroll to the top, a line added to the closed last group is counted as "1 new"'
+  },
   async VirtualizerChat(page) {
     const log = page.locator('.host [role=log][aria-label="Messages"]')
     await log.waitFor({ timeout: 5000 })
-    const scroller = log.locator('.virtualizer-chat')
+    const scroller = log
     await readoutShows(page, 'Loaded 30 of 1,000 messages', 'on mount')
     await until(
       page,

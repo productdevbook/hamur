@@ -377,7 +377,10 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - Prompt Input (new, not in upstream; spec: the decision of the prompt input research note): `createParts` over dom's `promptInputPrimitive` and `promptInputInputPrimitive` (`src/prompt-input/`). The Root renders the status region after its children, the Input the key description after the textarea, and the Submit drops an authored `type`.
 - Image Compare (new, not in upstream; spec: the decision of the image compare research note): `createParts` over dom's `imageComparePrimitive` with the text direction as an extra option (`src/image-compare/`). The Handle renders its `<input type="range">` after its children and moves its `aria-*` names, `getAriaValueText`, `inputRef` and `tabIndex` onto it.
 - Bottom Navigation (new, not in upstream; spec: the neutral suite `tests/ui/src/bottom-navigation/`): `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance) (`src/bottom-navigation/`). Nothing is added in the adapter: the Item finds its Root through the DOM, and the arrow keys read the computed direction.
+- Loading Overlay (new, not in upstream): `createParts` over dom's `loadingOverlayPrimitive` (`src/loading-overlay/`). The Root renders the status region after its children.
 - Header (new, not in upstream): `createParts` over dom's `headerPrimitive` (Root) and `headerRowPrimitive` (Row: each its own instance) (`src/header/`). The Root renders `HEADER_CSS` before its element; the Root finds its Rows through the DOM.
+- Log (new, not in upstream): `createParts` over dom's `logPrimitive` (`src/log/`). The Viewport renders the prehydration script after itself with `renderBeforeHydration`, each Item has a key of its own, JumpToEnd without children renders `logJumpLabel`, and the Status takes no children, since the primitive writes them.
+- Link Card (new, not in upstream; spec: the primitive of `@hamur/ui-dom/link-card`): `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`). The deferral of a slot's held events knows `auxclick`, and runs a held press in the Root's own delegated handler (`replaces`), before the ancestors'.
 - Phone Input (new, not in upstream; spec: the decision of the phone input research note): `anchoredPopupParts` over dom's `phoneInputPrimitive`, with the Root's group element and the Field side (`insideControl('valueInput')`) rendered inside the popup root (`src/phone-input/`). The picker's parts are the Combobox's.
 - DataTable (new, not in upstream; spec `docs/design/log/data-table.md`; on the primitive since BN-522, `docs/design/log/as-built/522-solid.md`): the Root is `createParts(dataTablePrimitive, dataTableTags, dataTableRoot, direction)` and every other part is `usePart`. `dataTableRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from `rows`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the revision and the options. A section provides its section; a Row makes a key and provides a memo of its `DataTableRowPart` (value, `disabled`, `selectable`, index and a Virtualizer row's column range) to its cells, joins a Virtualizer row's element props (a live `merge` source, its measuring ref and style) with its own, and the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator. A RowCheckbox and the SelectAllCheckbox provide a `DataTableCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Ids of the Caption and the RowHeader are set on the server. `test/data-table-idioms.test.tsx` is the idiom audit.
 - Treegrid (new, not in upstream; spec `docs/design/log/treegrid-research.md`): the Root is `createParts(treegridPrimitive, treegridTags, treegridRoot, direction)` and every other part is `usePart`, as DataTable's. `treegridRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from the visible rows `useTreegridRows` reads through `useDerived`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the expanded rows, the revision and the options. The Body calls a function child `(row, index)` once per visible row through a keyed `For` (the key is `itemToStringValue` of the item, else the value or index); the row it passes is a live view of the current `TreeRow`. A Row makes a key and provides a memo of its `TreegridRowPart` (the `row` prop, index and a Virtualizer row's column range) to its cells; the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator; a RowCheckbox and the SelectAllCheckbox provide a `TreegridCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Its tests are the neutral suite in `tests/ui/src/treegrid/`.
@@ -507,5 +510,65 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-solid/section-nav'
+```
+
+```tsx
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>
+        Code
+      </SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
+## Loading Overlay
+
+`import { LoadingOverlay } from '@hamur/ui-solid/loading-overlay'`: `LoadingOverlay.Root`, `.Content`
+and `.Overlay`, each a `<div>`; `render` gives another element.
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  position: relative;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
 }
 ```

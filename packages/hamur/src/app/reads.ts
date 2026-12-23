@@ -3,6 +3,7 @@ import { loadChunk } from "./chunk.ts"
 import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { decided } from "./deciding.ts"
 import { devReadTime, setDevReads, timeDevRead } from "./dev-reads.ts"
+import { watchSlowRead } from "./dev-warn.ts"
 import { createError } from "./error.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import { pastCache } from "./function-page.ts"
@@ -18,6 +19,7 @@ import {
 } from "./redirect.ts"
 import type { LayoutMap, LazyRoute, PageModule } from "./routes.ts"
 import { serverFunctionStub } from "./server-function-call.ts"
+import { timedRead } from "./timing.ts"
 import { markSettled, settledOf, type Settled } from "../shared/deferred.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../shared/diagnostics/client/HAMUR_E3084.ts"
@@ -113,18 +115,22 @@ interface Run {
   answered?: true
   /** It gave no value: it failed, or it leaves the page. */
   ended?: "failed" | "left"
+  /** It gave its value. */
+  given?: true
   redirect?: string
   status?: number
   held?: Held
 }
 
-type Call = (input: unknown, init: { signal: AbortSignal } | ReadContext) => unknown
+type Call = (input: unknown, init: { signal: AbortSignal; headers?: Record<string, string> } | ReadContext) => unknown
 
 interface Wanted {
   level: string
   name: string
   key: string
   input: unknown
+  /** The path of its page, for messages. */
+  path: string
   module(): Promise<unknown>
   /** Calls the handler by its id, without the module. */
   call?: Call
@@ -138,13 +144,18 @@ interface Wanted {
   /** Shows a deferred value, which holds no page. */
   lazy?: true
   run?: Run
+  /** The prefetch's run still on its way, which reads the old value of `held` again; `release` lets it go. */
+  renewal?: { run: Run; release: () => void }
   failure?: { error: unknown }
   /** Its page no longer reads the pending value itself: the screen does. */
   release?: () => void
 }
 
 /** A read on screen, with what sends it again; `instance` names the page it is on when that stays in memory once it is left. */
-type Shown = Pick<Wanted, "level" | "name" | "key" | "input" | "module" | "lazy"> & { held: Held; instance?: string }
+type Shown = Pick<Wanted, "level" | "name" | "key" | "input" | "path" | "module" | "lazy"> & {
+  held: Held
+  instance?: string
+}
 
 type Place = Pick<Shown, "level" | "name" | "instance">
 
@@ -173,6 +184,8 @@ export interface ReadsRequest extends ReadsTarget {
   /** The URL the browser shows when `url` is a rewrite of it. */
   shown: URL
   signal: AbortSignal
+  /** Ends what `renew` sends, and before that the run it will take; `signal` when not given. */
+  renews?: AbortSignal | undefined
   /** The answer of the page's payload file, with the reads that are the page's own at `url` (`ownReads`). */
   file?: DataResult | undefined
   /** The page has a payload file, also when `file` was not asked for: the build's values on screen are its own. */
@@ -183,6 +196,8 @@ export interface ReadsRequest extends ReadsTarget {
   ahead?: true
   /** Every request goes past the browser's HTTP cache. */
   fresh?: boolean
+  /** Whether the reads of a level are among those it opens; every level without it. */
+  covers?(level: string): boolean
   /** What may be taken from the screen and the cache; without it every read is sent. */
   reuse?: {
     /** Whether the values on screen may be kept; not when an error page covers them. */
@@ -322,6 +337,7 @@ function wantedOf(level: Level, name: string, record: ReadRecord, place: ReadsTa
   const wanted = {
     level: level.id,
     name,
+    path: place.path,
     module: level.module,
     ...(record.lazy ? { lazy: true as const } : {}),
   }
@@ -355,7 +371,7 @@ const functionOf = async ({ module, name }: Pick<Wanted, "module" | "name">): Pr
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
 /** A failure of the network or a 5xx, which says nothing of the value the read gave before. */
-const passing = (error: unknown): boolean =>
+export const passing = (error: unknown): boolean =>
   !isRedirect(error) &&
   !isRewrite(error) &&
   !(isRecord(error) && typeof error.status === "number" && error.status < 500)
@@ -487,11 +503,22 @@ export function createPageReads({
   /** The keys whose last run was let go because code that may change who asks came after it: the browser's HTTP cache may hold its answer. */
   const superseded = new Set<string>()
 
-  function send({ key, name, input, module, call, ahead, ...wanted }: Wanted): Run {
+  function send({ key, level, name, path, input, module, call, ahead, ...wanted }: Wanted): Run {
     const past = superseded.delete(key)
     const fresh = wanted.fresh || past || isPastDue(key)
     const controller = new AbortController()
     const { signal } = controller
+    const ofApp = isFunctionKey(key)
+    const ask = async (traceparent?: string) => {
+      // The await comes first also with `call`: the call looks its run up by the signal.
+      const fn = await (call ?? functionOf({ module, name }))
+      signal.throwIfAborted()
+      if (ofApp) note(fn, key)
+      const context = ofApp
+        ? ({ signal, runtimeConfig: runtimeConfig?.() } as ReadContext)
+        : { signal, ...(traceparent === undefined ? {} : { headers: { traceparent } }) }
+      return fresh ? pastCache(() => fn(input, context)) : fn(input, context)
+    }
     const run: Run = {
       key,
       controller,
@@ -502,15 +529,7 @@ export function createPageReads({
       order: ++sends,
       ...(fresh ? { fresh } : {}),
       ...(ahead ? { ahead } : {}),
-      value: (async () => {
-        // The await comes first also with `call`: the call looks its run up by the signal.
-        const fn = await (call ?? functionOf({ module, name }))
-        signal.throwIfAborted()
-        const ofApp = isFunctionKey(key)
-        if (ofApp) note(fn, key)
-        const context = ofApp ? ({ signal, runtimeConfig: runtimeConfig?.() } as ReadContext) : { signal }
-        return fresh ? pastCache(() => fn(input, context)) : fn(input, context)
-      })(),
+      value: watchSlowRead(name, level, path, () => timedRead(name, level, !ofApp, ask)),
     }
     runs.set(signal, run)
     running.set(key, run)
@@ -523,6 +542,7 @@ export function createPageReads({
       (data) => {
         if (run.answered && (answered.get(key)?.order ?? 0) < run.order)
           answered.set(key, { key, drops: run.drops, order: run.order })
+        if (!leaves(data)) run.given = true
         ended(leaves(data) ? "left" : undefined)
       },
       (error: unknown) => ended(leaves(error) ? "left" : "failed"),
@@ -534,28 +554,45 @@ export function createPageReads({
   const isShared = (run: Run): boolean =>
     run.readers > 0 && run.drops === epoch() && run.decided === decided() && !isPassed(run)
 
-  function take(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
-    const { key } = wanted
-    const joins = (under: Run | undefined) =>
-      under !== undefined &&
-      isShared(under) &&
-      (!wanted.fresh || under.fresh) &&
-      (!(under.ahead && under.ended) || wanted.ahead)
-    const under = [early?.get(key), running.get(key)]
-    const past = under.some((run) => run !== undefined && run.decided !== decided())
-    const run = under.find(joins) ?? send(past ? { ...wanted, fresh: true } : wanted)
+  const joins = (wanted: Wanted, run: Run | undefined): boolean =>
+    run !== undefined &&
+    isShared(run) &&
+    (!wanted.fresh || run.fresh === true) &&
+    (!(run.ahead && run.ended) || wanted.ahead === true)
+
+  /** Reads `run` until it ends, `signal` ends or what this returns is called; the last reader that lets go of a run on its way aborts it. */
+  function readRun(run: Run, signal: AbortSignal): () => void {
+    let reads = true
+    const ended = () => {
+      reads = false
+      signal.removeEventListener("abort", letGo)
+    }
     const letGo = () => {
+      if (!reads) return
+      ended()
       if (--run.readers > 0) return
       if (running.get(run.key) === run) running.delete(run.key)
       run.controller.abort(signal.reason)
     }
-    const ended = () => signal.removeEventListener("abort", letGo)
     run.readers++
+    if (signal.aborted) letGo()
+    else {
+      signal.addEventListener("abort", letGo, { once: true })
+      run.value.then(ended, ended)
+    }
+    return letGo
+  }
+
+  function take(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
+    const { key, renewal } = wanted
+    const under = [early?.get(key), renewal?.run, running.get(key)]
+    const past = under.some((run) => run !== undefined && run.decided !== decided())
+    const run = under.find((each) => joins(wanted, each)) ?? send(past ? { ...wanted, fresh: true } : wanted)
     wanted.run = run
     delete wanted.held
-    if (signal.aborted) return letGo()
-    signal.addEventListener("abort", letGo, { once: true })
-    run.value.then(ended, ended)
+    delete wanted.renewal
+    readRun(run, signal)
+    renewal?.release()
   }
 
   /** The lazy reads on their way or ended, by the promise the page shows. */
@@ -911,7 +948,10 @@ export function createPageReads({
         return result.type === "error" && load.data ? { ...result, data: load.data } : result
       },
       renew(next, renewed) {
-        if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) return
+        if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) {
+          for (const { renewal } of wanted) renewal?.release()
+          return
+        }
         const again = (old: Wanted[]) => {
           if (!old.length || next.aborted) return
           const sent = old.map(({ run: _, ...each }): Wanted => each)
@@ -947,7 +987,7 @@ export function createPageReads({
   /** Takes each read of the page from the screen, the history entry, the cache, its file or a run of the same key, and sends the others; `undefined` when the page has none. */
   function open(request: ReadsRequest): PageReads | undefined {
     const { chain, place, shown, signal, reuse } = request
-    const levels = levelsOf(request, reuse?.modules)
+    const levels = levelsOf(request, reuse?.modules).filter(({ id }) => request.covers?.(id) ?? true)
     if (!levels.length) return undefined
     const onScreen = reuse?.screen ? screen : new Map<string, Map<string, Shown>>()
     /** A value of the build is no other page's: there the visitor's own is read. */
@@ -997,6 +1037,9 @@ export function createPageReads({
             : own && usable(own) && stands(own, each.lazy)
               ? own
               : (kept(each) ?? (entry && now() - entry.loadedAt < reuse.staleTime ? heldOf(entry) : undefined))
+        const old = entry && reuse!.background ? entry : undefined
+        const ahead = request.early?.get(key)
+        const newer = old && ahead && ahead.sent >= old.loadedAt && joins(each, ahead) ? ahead : undefined
         const built = held && !held.file ? undefined : fromFile(each, request)
         if (built) {
           each.held = built
@@ -1004,8 +1047,10 @@ export function createPageReads({
         } else if (held) {
           each.held = held
           if (isPending(held)) share(each, signal)
-        } else if (entry && reuse!.background) each.held = { ...heldOf(entry), old: true }
-        else (each.lazy && !request.ahead ? defer : take)(each, signal, request.early)
+        } else if (old && !newer?.given) {
+          each.held = { ...heldOf(old), old: true }
+          if (newer) each.renewal = { run: newer, release: readRun(newer, request.renews ?? signal) }
+        } else (each.lazy && !request.ahead ? defer : take)(each, signal, request.early)
       }
       return list
     })
@@ -1123,7 +1168,7 @@ export function createPageReads({
 
   /** `value` of `run` for a component, which reads on until `signal` ends it; `undefined` for one of before. */
   async function joined(run: Run, signal: AbortSignal): Promise<{ sent: number; data: unknown } | undefined> {
-    const wanted: Wanted = { level: "", name: "", key: run.key, input: undefined, module: async () => ({}) }
+    const wanted: Wanted = { level: "", name: "", path: "", key: run.key, input: undefined, module: async () => ({}) }
     take(wanted, signal, new Map([[run.key, run]]))
     const data = await run.value
     return isBefore(run) || run.decided !== decided() || leaves(data) ? undefined : { sent: run.sent, data }
@@ -1234,14 +1279,14 @@ export function createPageReads({
     const opened = new Set<string>()
     const values = groups.flatMap((group) => group.given().map((each) => ({ ...each, over: group.over })))
     const released: Array<Wanted["release"]> = []
-    for (const { level, name, key, input, module, lazy, held: given, release, over } of values) {
+    for (const { level, name, key, input, path, module, lazy, held: given, release, over } of values) {
       if (!given || !has(level)) continue
       const held = current(given)
       if (!opened.has(level)) next.set(level, new Map(over ? next.get(level) : undefined))
       opened.add(level)
       if (!held.file && !isPending(held) && held.sent < (refused.get(held.key) ?? Number.NEGATIVE_INFINITY)) continue
       const instance = over ? screen.get(level)?.get(name)?.instance : instances?.get(level)
-      const shown: Shown = { level, name, key, input, module, ...(lazy ? { lazy } : {}), held }
+      const shown: Shown = { level, name, key, input, path, module, ...(lazy ? { lazy } : {}), held }
       if (instance !== undefined) shown.instance = instance
       next.get(level)!.set(name, shown)
       noteShown(shown)

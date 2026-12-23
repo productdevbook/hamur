@@ -14,15 +14,18 @@ import {
   flaky,
   hoverAnchor,
   install,
+  loadPage,
   makeNavigator,
   page,
   pop,
   prefetchSetup,
   quiet,
+  readPage,
   root,
   routesAnswer,
   scrolled,
   settle,
+  shownData,
   testApp,
   uninstall,
   until,
@@ -48,8 +51,13 @@ interface Run {
   fail(error: unknown): void
 }
 
-/** `/post` has a `load` each test answers itself, `/item/:id` one that reads only its param, and the pages of `/shop` sit below a parent with one; `heads` gives a route its `head`. */
-function staleSetup(options: Partial<NavigatorOptions> = {}) {
+/** `/post` has a read each test answers itself, `/item/:id` one that takes its param, and the pages of `/shop` sit below a parent with one. */
+const staleSetup = (options: Partial<NavigatorOptions> = {}) => visitSetup(options, "reads")
+
+/** The same pages with a `load` instead; `heads` gives a route its `head`. */
+const loadSetup = (options: Partial<NavigatorOptions> = {}) => visitSetup(options, "load")
+
+function visitSetup(options: Partial<NavigatorOptions>, by: "reads" | "load") {
   const runs: Record<string, Run[]> = {
     post: [],
     item: [],
@@ -63,19 +71,24 @@ function staleSetup(options: Partial<NavigatorOptions> = {}) {
   const heads: Record<string, () => never> = {}
   const updates: Array<{ route: string; data: unknown; error?: unknown }> = []
   const states: NavigationState[] = []
-  const loaded = (name: string, path: string, read?: (params: LoaderContext["params"]) => unknown): LazyRoute => ({
-    ...page(name, path, true),
-    sharedLoader: async () => ({
-      get head() {
-        return heads[name]
-      },
-      load: (context: LoaderContext) => {
-        const { params, signal } = context as LoaderContext & { signal: AbortSignal }
-        read?.(params)
-        return new Promise((resolve, reject) => void runs[name]!.push({ signal, answer: resolve, fail: reject }))
-      },
-    }),
-  })
+  const asked = (name: string, signal: AbortSignal) =>
+    new Promise((resolve, reject) => void runs[name]!.push({ signal, answer: resolve, fail: reject }))
+  const loaded = (name: string, path: string, read?: (params: LoaderContext["params"]) => unknown): LazyRoute =>
+    by === "reads"
+      ? readPage(name, path, (_input, { signal }) => asked(name, signal))
+      : {
+          ...loadPage(name, path),
+          sharedLoader: async () => ({
+            get head() {
+              return heads[name]
+            },
+            load: (context: LoaderContext) => {
+              const { params, signal } = context as LoaderContext & { signal: AbortSignal }
+              read?.(params)
+              return asked(name, signal)
+            },
+          }),
+        }
   const made = (navigator = makeNavigator({
     root,
     routes: [
@@ -117,7 +130,7 @@ function staleSetup(options: Partial<NavigatorOptions> = {}) {
       update: (ctx) =>
         void updates.push({
           route: ctx.route.name,
-          data: ctx.payload.data,
+          data: shownData(ctx.payload),
           ...(ctx.payload.error ? { error: ctx.payload.error } : {}),
         }),
     },
@@ -141,12 +154,36 @@ function staleSetup(options: Partial<NavigatorOptions> = {}) {
   return { runs, runOf, heads, updates, states, navigator: made, visited }
 }
 
-test("a second visit shows the kept data at once and loads the new data after the navigation, with no loading state, scroll or history entry of its own", async () => {
+test("a second visit shows the kept value at once and reads the new one after the navigation, with no loading state, scroll or history entry of its own", async () => {
   const hooks: string[] = []
   const app = testApp()
   app.hooks!.hook("page:loading:start", () => void hooks.push("loading"))
   app.hooks!.hook("page:finish", (_route, info) => void hooks.push(String(info?.action)))
   const { runs, runOf, updates, states, navigator, visited } = staleSetup({ app })
+  await visited()
+  hooks.length = 0
+  await navigator.navigate("/post")
+  expect(updates).toEqual([{ route: "post", data: { post: "old" } }])
+  const scrolls = scrolled.length
+  const { hamurKey } = entry()
+  const background = await runOf("post", 1)
+  background.answer("new")
+  await until(() => updates.length === 2)
+  await settle()
+  expect(updates[1]).toEqual({ route: "post", data: { post: "new" } })
+  expect(states.filter((state) => state.state === "loading")).toHaveLength(1)
+  expect(hooks).toEqual(["loading", "push"])
+  expect(scrolled).toHaveLength(scrolls)
+  expect(entry().hamurKey).toBe(hamurKey)
+  expect(runs.post).toHaveLength(2)
+})
+
+test("a second visit of a page with a load shows the kept data at once and loads the new data after the navigation, with no loading state, scroll or history entry of its own", async () => {
+  const hooks: string[] = []
+  const app = testApp()
+  app.hooks!.hook("page:loading:start", () => void hooks.push("loading"))
+  app.hooks!.hook("page:finish", (_route, info) => void hooks.push(String(info?.action)))
+  const { runs, runOf, updates, states, navigator, visited } = loadSetup({ app })
   await visited()
   hooks.length = 0
   await navigator.navigate("/post")
@@ -176,7 +213,7 @@ describe("without the refresh code in the entry", () => {
 
   test("the background load fetches it once the kept data is shown", async () => {
     const shown: number[] = []
-    const { runOf, updates, navigator, visited } = staleSetup(LAZY)
+    const { runOf, updates, navigator, visited } = loadSetup(LAZY)
     FEATURE_CHUNKS.refresh = (() => (shown.push(updates.length), original())) as typeof original
     await visited()
     expect(shown).toEqual([])
@@ -189,7 +226,7 @@ describe("without the refresh code in the entry", () => {
 
   test("a chunk that fails keeps the page and its data, and the next visit loads again", () =>
     quiet(async () => {
-      const { runs, runOf, updates, navigator, visited } = staleSetup(LAZY)
+      const { runs, runOf, updates, navigator, visited } = loadSetup(LAZY)
       const failing = flaky(await original(), 2)
       FEATURE_CHUNKS.refresh = failing as typeof original
       await visited()
@@ -227,7 +264,7 @@ test('staleReload "blocking" keeps the page before until the load answers, and l
 
 describe("a prefetched answer and kept data that is old", () => {
   test("an answer that arrived is shown, and nothing loads after it", async () => {
-    const { runs, runOf, updates, navigator, visited } = staleSetup()
+    const { runs, runOf, updates, navigator, visited } = loadSetup()
     await visited()
     const prefetched = navigator.prefetch("/post")
     ;(await runOf("post", 1)).answer("prefetched")
@@ -239,7 +276,7 @@ describe("a prefetched answer and kept data that is old", () => {
   })
 
   test("a prefetch still on its way does not hold the kept data back, and its answer is the background load", async () => {
-    const { runs, runOf, updates, navigator, visited } = staleSetup()
+    const { runs, runOf, updates, navigator, visited } = loadSetup()
     await visited()
     void navigator.prefetch("/post")
     const prefetch = await runOf("post", 1)
@@ -255,7 +292,7 @@ describe("a prefetched answer and kept data that is old", () => {
   })
 
   test("a prefetch still on its way that fails is followed by a load", async () => {
-    const { runOf, updates, navigator, visited } = staleSetup()
+    const { runOf, updates, navigator, visited } = loadSetup()
     await visited()
     const prefetched = navigator.prefetch("/post")
     const prefetch = await runOf("post", 1)
@@ -274,7 +311,7 @@ describe("a prefetched answer and kept data that is old", () => {
 
   test("a refresh(key) asked while the navigation runs leaves the prefetch's older answer out", async () => {
     let release = () => {}
-    const { runOf, updates, navigator, visited } = staleSetup()
+    const { runOf, updates, navigator, visited } = loadSetup()
     await visited()
     void navigator.prefetch("/post")
     const prefetch = await runOf("post", 1)
@@ -292,7 +329,7 @@ describe("a prefetched answer and kept data that is old", () => {
 
   test("an answer that came before a drop during the background load's middleware is left out", async () => {
     let release: (() => void) | undefined
-    const { runOf, updates, navigator, visited } = staleSetup({
+    const { runOf, updates, navigator, visited } = loadSetup({
       middleware: [
         {
           name: "slow",
@@ -320,7 +357,7 @@ describe("a prefetched answer and kept data that is old", () => {
 
   test("a page that fails after it took a prefetch still on its way ends that request", () =>
     quiet(async () => {
-      const { runOf, heads, updates, navigator, visited } = staleSetup()
+      const { runOf, heads, updates, navigator, visited } = loadSetup()
       await visited()
       void navigator.prefetch("/post")
       const prefetch = await runOf("post", 1)
@@ -336,7 +373,7 @@ describe("a prefetched answer and kept data that is old", () => {
     let time = 1000
     const clock = spyOn(performance, "now").mockImplementation(() => time)
     try {
-      const { runOf, updates, navigator } = staleSetup()
+      const { runOf, updates, navigator } = loadSetup()
       const prefetched = navigator.prefetch("/item/1?from=list")
       ;(await runOf("item", 0)).answer("older")
       await prefetched
@@ -357,11 +394,11 @@ describe("a prefetched answer and kept data that is old", () => {
   })
 
   /** Shows `/shop/a` at 0 s and `/shop/b` at 50 s, so at 80 s only the parent's data is past a `staleTime` of 60 s. */
-  const shop = async (run: (setup: ReturnType<typeof staleSetup>) => Promise<void>) => {
+  const shop = async (run: (setup: ReturnType<typeof loadSetup>) => Promise<void>) => {
     let time = 0
     const clock = spyOn(performance, "now").mockImplementation(() => time)
     try {
-      const made = staleSetup({ data: { staleTime: 60_000 } })
+      const made = loadSetup({ data: { staleTime: 60_000 } })
       const { runOf, updates, navigator } = made
       const a = navigator.navigate("/shop/a")
       ;(await runOf("shop", 0)).answer("shop old")
@@ -408,7 +445,7 @@ describe("a prefetched answer and kept data that is old", () => {
     let time = 0
     const clock = spyOn(performance, "now").mockImplementation(() => time)
     try {
-      const { runOf, updates, navigator } = staleSetup({ data: { staleTime: 60_000 } })
+      const { runOf, updates, navigator } = loadSetup({ data: { staleTime: 60_000 } })
       const a = navigator.navigate("/shop/a")
       ;(await runOf("shop", 0)).answer("shop old")
       ;(await runOf("shop-a", 0)).answer("a")
@@ -463,7 +500,7 @@ describe("what the background load answers", () => {
   for (const status of [500, 404])
     test(`a ${status} shows its error page at the same URL`, () =>
       quiet(async () => {
-        const { runOf, updates, navigator, visited } = staleSetup()
+        const { runOf, updates, navigator, visited } = loadSetup()
         await visited()
         await navigator.navigate("/post")
         ;(await runOf("post", 1)).fail(createError({ status, message: "gone" }))
@@ -489,7 +526,7 @@ describe("what the background load answers", () => {
 
 test("a page whose middleware fails shows its boundary under data loaded again, not under old data", () =>
   quiet(async () => {
-    const { runOf, updates, navigator } = staleSetup()
+    const { runOf, updates, navigator } = loadSetup()
     const first = navigator.navigate("/shop/a")
     ;(await runOf("shop", 0)).answer("shop old")
     ;(await runOf("shop-a", 0)).answer("a")
@@ -503,7 +540,7 @@ test("a page whose middleware fails shows its boundary under data loaded again, 
   }))
 
 describe("a navigation an afterEach hook starts, its reroute still on its way", () => {
-  const started = async (before?: (made: ReturnType<typeof staleSetup>) => Promise<void>) => {
+  const started = async (before?: (made: ReturnType<typeof loadSetup>) => Promise<void>) => {
     let release: (() => void) | undefined
     setReroute({
       input: (url) =>
@@ -511,7 +548,7 @@ describe("a navigation an afterEach hook starts, its reroute still on its way", 
           ? new Promise<undefined>((resolve) => (release = () => resolve(undefined)))
           : undefined,
     })
-    const made = staleSetup()
+    const made = loadSetup()
     await made.visited()
     await before?.(made)
     let next: Promise<unknown> | undefined

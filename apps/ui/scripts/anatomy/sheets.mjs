@@ -9401,6 +9401,63 @@ export function stickyCover() {
   ])
 }
 
+// ════ Section Nav ════════════════════════════════════════════════════════════════════════════
+// Root around the List, four Items each holding a Link; the first is current, with the Indicator
+// under it on the List's line, and the second carries a counter
+export function sectionNavDrawing() {
+  const x0 = 84,
+    w = 336,
+    top = 112,
+    h = 56,
+    iw = 80,
+    line = top + h - 10,
+    ix = (k) => x0 + 8 + iw * k,
+    cy = top + h / 2 - 3
+  const items = [0, 1, 2, 3].flatMap((k) => [
+    rect(ix(k) + 2, top + 10, iw - 4, h - 26, 4, 'thin dashed'),
+    bar(ix(k) + 14, cy, k === 1 ? 34 : 46, 4),
+  ])
+  return frame({
+    name: 'Section Nav',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'nav · named'],
+      ['List', 'ul · scrolls'],
+      ['Item', 'li · data-active'],
+      ['Link', 'a · aria-current'],
+      ['Indicator', 'li · --active-link-*'],
+    ],
+    body: [
+      rect(x0, top, w, h, 6, 'part'),
+      path(`M${x0 + 8} ${line}H${x0 + w - 8}`, 'thin'),
+      ...items,
+      circle(ix(1) + 62, cy, 7, 'part tintp'),
+      rect(ix(0) + 2, line - 3, iw - 4, 3, 1.5, 'part fw'),
+      text(x0, top - 28, '--active-link-left · --active-link-width', 'dim start'),
+      text(x0, top - 14, '[data-overflow-x-start] · [data-overflow-x-end]', 'dim start'),
+      dimH(ix(0) + 2, ix(1) - 2, top + h + 24, top + h + 4, '76'),
+    ],
+    bals: [
+      [1, x0 + w, top + 6, 76],
+      [2, x0 + w - 8, line, 196],
+      [3, ix(3) + iw - 2, top + 16, 116],
+      [4, ix(3) + 60, cy, 156],
+      [5, ix(0) + iw - 2, line - 1.5, 236],
+    ],
+  })
+}
+export function sectionNavCover() {
+  const x0 = 40,
+    iw = 50,
+    line = 62
+  return cover('Section Nav', [
+    path(`M${x0} ${line}H${x0 + iw * 4}`, 'thin'),
+    ...[0, 1, 2, 3].map((k) => bar(x0 + iw * k + 10, 46, 30, 3)),
+    rect(x0 + 2, line - 3, iw - 4, 3, 1.5, 'part fw'),
+  ])
+}
+
 // ════ Header ═════════════════════════════════════════════════════════════════════════════════
 // A scroll frame with the Root at its top edge holding three Rows: a thin one that scrolls away,
 // the one that stays and one that hides
@@ -9449,6 +9506,160 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+  ])
+}
+
+// ════ Log ════════════════════════════════════════════════════════════════════════════════════
+// Root around the Viewport, which holds the Content and its Items, the last one still pending;
+// JumpToEnd floats over the end and the Status follows, out of sight
+export function logDrawing() {
+  const x0 = 70,
+    w = 270,
+    x1 = x0 + w,
+    iy = (k) => 62 + 30 * k,
+    lines = [190, 140, 214, 120, 168]
+  const items = lines.flatMap((length, k) => [
+    rect(x0 + 8, iy(k), w - 30, 24, 3, k === 4 ? 'thin dashed' : 'part'),
+    bar(x0 + 18, iy(k) + 12, length, 5),
+  ])
+  return frame({
+    name: 'Log',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-following'],
+      ['Viewport', 'role log · scroller'],
+      ['Content', 'div · grows'],
+      ['Item', 'counted · announced'],
+      ['JumpToEnd', 'button · data-count'],
+      ['Status', 'polite, hidden'],
+    ],
+    body: [
+      rect(x0 - 10, 30, w + 20, 262, 8, 'thin dashed'),
+      rect(x0, 46, w, 206, 8, 'part'),
+      rect(x0 + 4, 56, w - 22, 188, 5, 'thin dashed'),
+      rect(x1 - 10, 150, 5, 90, 2.5, 'thin'),
+      ...items,
+      rect(x0 + 80, 214, 110, 26, 13, 'part tintp'),
+      bar(x0 + 105, 227, 60, 5, 'bar dk'),
+      rect(x0, 262, w, 22, 4, 'thin dashed'),
+      text(x0 - 10, 22, 'data-unread', 'dim start', 6.5),
+      text(x0, 304, 'aria-live="off" · tabindex 0', 'dim start', 6.5),
+    ],
+    bals: [
+      [1, x1 + 10, 34, 40],
+      [2, x1, 50, 72],
+      [3, x1 - 18, 100, 104],
+      [4, x1 - 22, 134, 136],
+      [5, x0 + 190, 227, 168],
+      [6, x1, 273, 200],
+    ],
+  })
+}
+export function logCover() {
+  const x0 = 70,
+    w = 140
+  return cover('Log', [
+    rect(x0, 8, w, 84, 6, 'part'),
+    ...[110, 80, 120, 66].flatMap((length, k) => [bar(x0 + 10, 20 + 14 * k, length, 4)]),
+    rect(x0 + 38, 70, 64, 15, 7.5, 'part tintp'),
+    bar(x0 + 54, 77.5, 32, 3.5, 'bar dk'),
+  ])
+}
+
+// ════ Link Card ══════════════════════════════════════════════════════════════════════════════
+// Root a card whose whole surface follows the Link in its title; the text stays selectable and
+// the button in its footer is its own target
+export function linkCardDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 120 * S,
+    x0 = 84,
+    x1 = x0 + w,
+    top = 72,
+    pad = 16 * S,
+    ly = top + pad + 8
+  return frame({
+    name: 'Link Card',
+    total: 2,
+    scale: S,
+    parts: [
+      ['Root', 'div · data-linked'],
+      ['Link', 'a · one per Root'],
+    ],
+    body: [
+      rect(x0, top, w, h, 0, 'part'),
+      rect(x0 + 6, top + 6, w - 12, h - 12, 0, 'thin dashed'),
+      rect(x0 + pad - 4, ly - 10, 150, 20, 2, 'part tintp'),
+      bar(x0 + pad, ly, 136, 7, 'bar dk'),
+      bar(x0 + pad, ly + 34, w - pad * 2, 5),
+      bar(x0 + pad, ly + 50, w - pad * 2 - 60, 5),
+      rect(x1 - pad - 70, top + h - pad - 30, 70, 30, 0, 'part'),
+      bar(x1 - pad - 52, top + h - pad - 15, 34, 4),
+      text(x0, top - 14, '[data-linked]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + 90, 150],
+      [2, x0 + pad + 146, ly, 74],
+    ],
+  })
+}
+export function linkCardCover() {
+  const x0 = 70,
+    top = 14
+  return cover('Link Card', [
+    rect(x0, top, 140, 72, 0, 'part'),
+    rect(x0 + 8, top + 8, 86, 14, 2, 'part tintp'),
+    bar(x0 + 12, top + 15, 76, 5, 'bar dk'),
+    bar(x0 + 12, top + 34, 116, 4),
+    rect(x0 + 90, top + 48, 40, 16, 0, 'part'),
+    bar(x0 + 100, top + 56, 20, 3),
+  ])
+}
+
+// ════ Loading Overlay ════════════════════════════════════════════════════════════════════════
+// Root the region, the Content's fields inside it, the Overlay lifted off above with its spinner
+export function loadingOverlayDrawing() {
+  const x0 = 110,
+    w = 240,
+    top = 164
+  return frame({
+    name: 'Loading Overlay',
+    total: 3,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-visible'],
+      ['Content', 'inert · aria-busy'],
+      ['Overlay', 'div · data-open'],
+    ],
+    body: [
+      rect(x0, top, w, 110, 6, 'part'),
+      rect(x0 + 10, top + 10, w - 20, 90, 4, 'thin dashed'),
+      ...[0, 1].map((k) => rect(x0 + 22, top + 24 + k * 26, w - 44, 16, 3, 'ink')),
+      bar(x0 + 22, top + 84, 60, 6),
+      rect(x0, 44, w, 78, 6, 'part tintp'),
+      circle(x0 + w / 2, 76, 11, 'part fw'),
+      bar(x0 + w / 2 - 24, 102, 48, 4),
+      vline(x0, 122, top, 'axis'),
+      vline(x0 + w, 122, top, 'axis'),
+      text(x0, 26, '[data-loading] · [data-visible]', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w, top + 4],
+      [2, x0 + w - 10, top + 56],
+      [3, x0 + w, 70],
+    ],
+  })
+}
+export function loadingOverlayCover() {
+  return cover('Loading Overlay', [
+    rect(70, 16, 140, 68, 6, 'part'),
+    bar(84, 32, 70, 4),
+    bar(84, 46, 112, 4),
+    bar(84, 60, 90, 4),
+    rect(70, 16, 140, 68, 6, 'part tintp'),
+    circle(140, 50, 10, 'part fw'),
   ])
 }
 

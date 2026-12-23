@@ -77,8 +77,5 @@
     "../apps/playground/solid/.hamur/types/routes.d.ts",
     "../tests/utils/any-path.d.ts"
   ],
-  "exclude": [
-    "../tests/fixtures/head-loader-solid/app/pages/blog/*.load.ts",
-    "../tests/fixtures/i18n-solid/app/pages/posts/*.load.ts"
-  ]
+  "exclude": ["../tests/fixtures/i18n-solid/app/pages/posts/[id].tsx"]
 }

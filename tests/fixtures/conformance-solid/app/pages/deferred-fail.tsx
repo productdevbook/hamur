@@ -1,7 +1,14 @@
-import { Await, useData } from "@hamur/adapter-solid"
+import { Await, useData, read } from "@hamur/adapter-solid"
+import { loadDeferredFail, loadDeferredFailSlow } from "#server"
+
+export const reads = {
+  deferredFail: read(loadDeferredFail),
+  slow: read(loadDeferredFailSlow, undefined, { lazy: true }),
+}
 
 export default function K68DeferredFail() {
-  const data = useData<{ slow: Promise<number> }>()
+  const loaded = useData(reads)
+  const data = () => ({ ...loaded().deferredFail, slow: loaded().slow })
   return (
     <main>
       <h1>K68 deferred fail</h1>

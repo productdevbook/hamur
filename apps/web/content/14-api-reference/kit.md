@@ -1206,7 +1206,7 @@ function useDevHooks(): Promise<DevHook[]>
 
 ### `useDevSpans`, `DevSpan`
 
-The server spans of one trace among the newest 1000 that the SSR processes of `hamur dev` recorded, oldest start first. While `devServer.timing` is on and `server.tracing` is not set to `false`, the dev server traces every request with no exporter and no outgoing `traceparent`; a request that arrives with a `traceparent` keeps its trace id, which is how the Timeline finds a loader's request. It returns `[]` in a build and for an unknown trace. It needs an active context. `DevSpan` is the `ReadonlySpan` of `hamur/server`.
+The server spans of one trace among the newest 1000 that the SSR processes of `hamur dev` recorded, oldest start first. While `devServer.timing` is on and `server.tracing` is not set to `false`, the dev server traces every request with no exporter and no outgoing `traceparent`; a request that arrives with a `traceparent` keeps its trace id, which is how the Timeline finds a read's request. It returns `[]` in a build and for an unknown trace. It needs an active context. `DevSpan` is the `ReadonlySpan` of `hamur/server`.
 
 ```ts
 type DevSpan = ReadonlySpan

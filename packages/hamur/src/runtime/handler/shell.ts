@@ -2,7 +2,7 @@ import type { AppContext } from "../../app/app.ts"
 import type { HamurError } from "../../app/error.ts"
 import type { BaseLoaderContext, LoaderRoute, runLoaders, RunLoadersOptions } from "../../app/loader.ts"
 import type { LayoutMap, LazyRoute, TableMatch } from "../../app/routes.ts"
-import type { HamurEvent } from "../../server/event.ts"
+import { inputOf, type HamurEvent } from "../../server/event.ts"
 import type { DeferredValues } from "../deferred.ts"
 import type { Manifest } from "../../build/context.ts"
 import type { ServerComponentModule } from "../server-components.ts"
@@ -160,7 +160,7 @@ export function shellStep(
     const settling = settleWithin(raws, {
       timeout: streamTimeout,
       mask: maskRendered(event),
-      signal: event.request.signal,
+      signal: inputOf(event).signal,
     })
     stops.push(settling.stop)
     if (halted) settling.stop()
@@ -207,7 +207,7 @@ export function shellStep(
     const islands = settleWithin(renders, {
       timeout: streamTimeout,
       mask: maskRendered(event),
-      signal: event.request.signal,
+      signal: inputOf(event).signal,
     })
     stops.push(islands.stop)
     const next = islands.settling(islandHoles.map((_, index) => index))

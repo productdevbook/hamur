@@ -1,0 +1,58 @@
+<div class="loading-overlay-demo">
+  <hamur-loading-overlay class="loading-overlay" id="import">
+    <hamur-loading-overlay-content class="loading-overlay-content">
+      <div class="loading-overlay-form">
+        <p class="loading-overlay-note">contacts.csv holds 120 contacts.</p>
+        <button type="button" class="button" id="import-start">Import contacts</button>
+      </div>
+    </hamur-loading-overlay-content>
+    <hamur-loading-overlay-overlay class="loading-overlay-veil" keep-mounted>
+      <hamur-progress class="loading-overlay-progress" id="import-progress">
+        <hamur-progress-label>Importing</hamur-progress-label>
+        <hamur-progress-track class="loading-overlay-track">
+          <hamur-progress-indicator class="loading-overlay-fill"></hamur-progress-indicator>
+        </hamur-progress-track>
+      </hamur-progress>
+      <button type="button" class="button" id="import-cancel">Cancel</button>
+    </hamur-loading-overlay-overlay>
+  </hamur-loading-overlay>
+  <p class="loading-overlay-note" id="import-note"></p>
+</div>
+
+<style>
+  hamur-loading-overlay,
+  hamur-loading-overlay-content,
+  hamur-progress,
+  hamur-progress-track,
+  hamur-progress-indicator {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/loading-overlay'
+  import '@hamur/ui-web/progress'
+
+  const region = document.querySelector('#import')
+  const progress = document.querySelector('#import-progress')
+  const note = document.querySelector('#import-note')
+  region.labels = { loading: 'Importing contacts' }
+  let timer
+  const finish = (text) => {
+    clearInterval(timer)
+    region.loading = false
+    note.textContent = text
+  }
+  document.querySelector('#import-start').addEventListener('click', () => {
+    let done = 0
+    progress.value = 0
+    note.textContent = ''
+    region.loading = true
+    timer = setInterval(() => {
+      done += 10
+      progress.value = done
+      if (done >= 100) finish('Imported 120 contacts.')
+    }, 300)
+  })
+  document.querySelector('#import-cancel').addEventListener('click', () => finish('Import cancelled.'))
+</script>

@@ -1,8 +1,8 @@
 import { Component, computed } from "@angular/core"
-import { Link, injectData } from "@hamur/adapter-angular"
-import k80ctx from "../middleware/k80ctx.ts"
+import { Link, injectData, read } from "@hamur/adapter-angular"
+import { loadK80 } from "#server"
 
-export const meta = { middleware: [k80ctx] }
+export const reads = { k80: read(loadK80) }
 
 @Component({
   imports: [Link],
@@ -13,9 +13,9 @@ export const meta = { middleware: [k80ctx] }
   </main>`,
 })
 export default class K80 {
-  readonly data = injectData<{ user: string; greeting: string; side: string }>()
+  readonly data = injectData(reads)
   readonly line = computed(() => {
-    const value = this.data()
+    const value = this.data().k80
     return `K80 user: ${value.user} · ${value.greeting} · set on ${value.side}`
   })
 }

@@ -245,7 +245,7 @@ test("a page whose data holds a value Qwik cannot serialize answers with the err
   expect(result!.response.status).toBe(500)
   expect(result!.html).toContain("App error page 500")
   expect(result!.html).not.toContain("Money page")
-  expect(log).toContain("the data of /money holds an instance of Money at data.money.price")
+  expect(log).toContain("the data of /money holds an instance of Money at reads.money.money.price")
 })
 
 test("a component rendered alone passes with a Catch that caught nothing, and is refused when its Catch caught", async () => {

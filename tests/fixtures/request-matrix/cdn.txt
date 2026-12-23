@@ -126,7 +126,7 @@ GET /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: 574 bytes, sha256 c024caec99b64c67
-    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error loader: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
     500 Internal Server Error
@@ -135,7 +135,7 @@ GET /broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     body: 596 bytes, sha256 8c9556276ebd1a75
-    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500
+    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500
 
 GET /hello.txt
     200

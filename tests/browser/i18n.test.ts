@@ -183,7 +183,7 @@ browserDescribe("K54 · i18n", () => {
       if (library !== "vue") return
 
       browserTest(
-        "a load reads the locale through useTranslation(ctx) in the server HTML and after a client navigation to /fr",
+        "a read has the locale through useTranslation(event) in the server HTML and after a client navigation to /fr",
         target,
         async (page) => {
           const served = async (path: string) =>
@@ -209,7 +209,7 @@ browserDescribe("K54 · i18n", () => {
       )
 
       browserTest(
-        'a serialization: "never" load reads the locale through useTranslation(ctx) at hydration',
+        "a localized page hydrates with the locale its read got through useTranslation(event)",
         target,
         async (page) => {
           await page.goto("/fr/hydrate-locale")

@@ -1,7 +1,19 @@
+<script module lang="ts">
+  import { param, read } from "@hamur/adapter-svelte"
+  import { loadBlogSlug } from "#server"
+
+  export const reads = { blogSlug: read(loadBlogSlug, { slug: param("slug") }) }
+</script>
+
 <script lang="ts">
   import { Link, useData, useFetch } from "@hamur/adapter-svelte"
 
-  const data = useData<{ post: string }>()
+  const loaded = useData(reads)
+  const data = {
+    get value() {
+      return loaded.value.blogSlug
+    },
+  }
   const echo = useFetch<{ echo: string }>(() => `/api/echo/${data.value.post}`)
 </script>
 

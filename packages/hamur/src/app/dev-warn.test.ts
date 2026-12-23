@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 test("without a sink a watched call runs as it is and nothing else happens", async () => {
-  expect(watchSlow("loader", "a", "/", () => 5)).toBe(5)
+  expect(watchSlow("middleware", "a", "/", () => 5)).toBe(5)
   noteBlocked({ path: "/", ms: 1, file: undefined })
   expect(warnings).toEqual([])
 })

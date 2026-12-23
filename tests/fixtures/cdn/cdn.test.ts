@@ -54,7 +54,7 @@ describe('app.cdnURL "https://cdn.test/"', () => {
 
   test("public files and routes stay on app.baseURL", async () => {
     expect(await (await fixture.fetch("/robots.txt")).text()).toBe("User-agent: *\n")
-    expect(await fixture.html("/about")).toContain("Hello from the load")
+    expect(await fixture.html("/about")).toContain("Hello from the read")
     expect(await fixture.html("/")).toContain('href="/about"')
   })
 
@@ -159,7 +159,7 @@ describe("experimental.runtimeBaseURL", () => {
     const served = await serveOutput(fixture.root, "bun", { HAMUR_APP_BASE_URL: "/docs/" })
     try {
       const html = await (await fetch(`${served.origin}/docs/about`, { headers: { accept: "text/html" } })).text()
-      expect(html).toContain("Hello from the load")
+      expect(html).toContain("Hello from the read")
       expect(html).toContain('href="/docs/"')
       expect(/<script[^>]*id="__hamur_payload"[^>]*>(.*?)<\/script>/s.exec(html)![1]!).toContain("/docs/")
     } finally {

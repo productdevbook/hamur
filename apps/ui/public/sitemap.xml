@@ -73,8 +73,11 @@
   <url><loc>https://hamur.dev/docs/input</loc></url>
   <url><loc>https://hamur.dev/docs/json-tree-view</loc></url>
   <url><loc>https://hamur.dev/docs/lightbox</loc></url>
+  <url><loc>https://hamur.dev/docs/link-card</loc></url>
   <url><loc>https://hamur.dev/docs/listbox</loc></url>
   <url><loc>https://hamur.dev/docs/live-announcer</loc></url>
+  <url><loc>https://hamur.dev/docs/loading-overlay</loc></url>
+  <url><loc>https://hamur.dev/docs/log</loc></url>
   <url><loc>https://hamur.dev/docs/marquee</loc></url>
   <url><loc>https://hamur.dev/docs/masked-input</loc></url>
   <url><loc>https://hamur.dev/docs/media-player</loc></url>
@@ -111,6 +114,7 @@
   <url><loc>https://hamur.dev/docs/scheduler</loc></url>
   <url><loc>https://hamur.dev/docs/scroll-area</loc></url>
   <url><loc>https://hamur.dev/docs/search-field</loc></url>
+  <url><loc>https://hamur.dev/docs/section-nav</loc></url>
   <url><loc>https://hamur.dev/docs/segment-group</loc></url>
   <url><loc>https://hamur.dev/docs/select</loc></url>
   <url><loc>https://hamur.dev/docs/separator</loc></url>

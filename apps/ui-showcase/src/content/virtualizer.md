@@ -34,7 +34,7 @@ Windowing for a long list, grid or table; the list's own pattern (listbox, grid,
 - Set sizes: a list row carries `aria-setsize` and `aria-posinset` from one snapshot of the collection; a row in a table or grid carries `aria-rowindex` instead, and the table carries `aria-rowcount`. Inside a Data Table, Tree or Grid List the host writes its own row indices (`itemAria` `none`); an app table with header rows does the same and writes `aria-rowindex` from the index. Pass `totalItems` of `-1` only when the total is unknown. JAWS ignores author set sizes on lists, and NVDA in browse mode reports the rendered count; the values are right in focus mode.
 - Find in page and browse mode: rows outside the window are not in the DOM, so the browser's find in page cannot find them and a screen reader's virtual cursor stops at the last rendered row. NVDA scrolls the list as its cursor moves and rows mount ahead of it; JAWS does not. Nothing in the markup fixes that. Offer "show every row" as a user setting and pass it as `enabled`: with `enabled={false}` every row renders in flow, and `content-visibility: auto; contain-intrinsic-size: auto 32px` on the rows keeps the cost to rendering. Browsers do not tell a page that a screen reader runs, so the Virtualizer cannot switch by itself.
 - The scroller is not a tab stop: the Virtualizer writes no `tabindex`, since focusable rows are the tab stops. A list of plain content takes `tabindex="0"`, a role and an `aria-label` through its props, so the keyboard can scroll it (the `hero` example).
-- Loading: the Virtualizer never sets `aria-busy`, since windowing is not a change of content. An app that loads more sets it on the feed or the list while it loads; a chat uses `role="log"` around the list (the `chat` example).
+- Loading: the Virtualizer never sets `aria-busy`, since windowing is not a change of content. An app that loads more sets it on the feed or the list while it loads; a chat puts the Virtualizer inside a [Log](log) (the `chat` example).
 - Under 1,000 rows, render them all and memoize the rows instead: windowing costs measurement and makes the rows outside the window unfindable.
 - Menu has no collection a Virtualizer could host, so it is not a host.
 - Screen readers: how VoiceOver, NVDA, JAWS and TalkBack read the examples has not been tested by hand.
@@ -62,7 +62,7 @@ Windowing for a long list, grid or table; the list's own pattern (listbox, grid,
 | `hero`            | A build log of 10,000 entries of different heights; the scroller is the tab stop, and the readout shows the rendered range from `onRangeChange`. |
 | `listbox`         | A Listbox of 5,000 options; End, Home, Page Down and typeahead reach options that are not mounted.                                               |
 | `data-table`      | A Data Table grid of 1,000 rows and 40 columns with `layout="table"` and `columnCount`; cells are placed by `--column-offset`.                   |
-| `chat`            | A `role="log"` chat with `anchor="end"`; `onStartReached` prepends 30 older messages and the first visible message stays in place.               |
+| `chat`            | A chat inside a Log with `anchor="end"`; `onStartReached` prepends 30 older messages and the first visible message stays in place.               |
 | `scroll-to-index` | A row number and an alignment; the button scrolls through `actionsRef` to rows that were never measured.                                         |
 
 ## Animation

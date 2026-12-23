@@ -322,3 +322,22 @@ test("defineMiddleware kept without a call, with a server part the build cannot 
     ),
   ).toThrow("pkg/m.ts:2: HAMUR_E1420 a package module that client code imports")
 })
+
+test("call sites ask for the displayed path only when reporting a diagnostic", () => {
+  let reads = 0
+  const file = () => {
+    reads++
+    return "app/sides.ts"
+  }
+  rewriteCallSites(
+    'import { serverOnly } from "hamur/app"; export const a = serverOnly(() => 1)',
+    "client",
+    false,
+    file,
+  )
+  expect(reads).toBe(0)
+  expect(() => rewriteCallSites('export { serverOnly } from "hamur/app"', "client", false, file)).toThrow(
+    "app/sides.ts",
+  )
+  expect(reads).toBe(1)
+})
