@@ -170,6 +170,15 @@ export async function checkBy(db: Database, server: PolarServer, id: string, at:
   ])
 }
 
+/** Has a buyer read from Polar at `at` and no sooner, since a state from before then may lack what they paid for; a later read that a buyer waits for stays. */
+export async function checkFrom(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
+  await db.batch([
+    newRow(db, server, id),
+    // MySQL sets them in this order, and the first needs `waiting` as it was.
+    db.run`update polar_customers set check_at = case when waiting = 1 and check_at > ${at} then check_at else ${at} end, waiting = 1 where server = ${server} and id = ${id}`,
+  ])
+}
+
 /** What `server` last said the customer has. A customer who is deleted, or is about to be, has nothing. */
 export async function readCopy(db: Database, server: PolarServer, id: string): Promise<CustomerCopy> {
   const row = await db.first<

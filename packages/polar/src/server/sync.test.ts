@@ -416,6 +416,27 @@ onEachDatabase("hamur_polar_sync", (db) => {
     },
   )
 
+  test.each([-60, 1])(
+    "a buyer whose check was due in %i minutes is read 2 minutes after the order, whatever empty state comes before",
+    async (minutes) => {
+      await app.close()
+      app = await fakeApp({ db: db(), settle: 120_000 })
+      const order = await orderOfUnheard(() => app.act("pay", "u1", "pro-monthly"))
+      const { polarId } = await app.readAt("u1")
+      const empty = () => app.events.store("u1", { state: emptyState(), polarId, asOf: new Date(app.state.now) })
+      await empty()
+      await db()
+        .run`update polar_customers set check_at = ${new Date(app.state.now + minutes * 60_000)} where id = ${"u1"}`
+      const at = new Date(app.state.now)
+      await app.orders.apply(order, { at, paidAt: at })
+      app.state.now += 90_000
+      await empty()
+      await app.settle()
+      await app.sync()
+      expect(await app.benefits()).toEqual(["pro"])
+    },
+  )
+
   test("a refund that ends access is seen soon though the state is lost", async () => {
     await app.close()
     app = await fakeApp({ db: db(), settle: 120_000 })

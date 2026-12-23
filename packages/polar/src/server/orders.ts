@@ -3,7 +3,7 @@ import type { ProductName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
 import { checkoutById, markPaid, markRefunded, noteOrder } from "./checkouts.ts"
-import { checkBy } from "./copy.ts"
+import { checkBy, checkFrom } from "./copy.ts"
 import type { NewEvent } from "./event-rows.ts"
 import type { Events } from "./events.ts"
 import { customerPath } from "./read-state.ts"
@@ -119,8 +119,11 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     if (product === undefined) return []
     const { id, currency, customer } = order
     // First, since the order is not looked at again once its events are written, and whose it is may have to be asked.
-    if (customer.externalId !== null && !customer.deleted)
-      await checkBy(database(), server, customer.externalId, new Date(Math.max(now(), at.getTime() + settle)))
+    if (customer.externalId !== null && !customer.deleted) {
+      const settled = new Date(at.getTime() + settle)
+      if (settled.getTime() > now()) await checkFrom(database(), server, customer.externalId, settled)
+      else await checkBy(database(), server, customer.externalId, new Date(now()))
+    }
     const shared = { customer: await buyerOf(customer), order: id, product, currency }
     const news: NewEvent[] = []
     if (paid)
