@@ -649,6 +649,12 @@ body {
   .ds-head > .ds-ext {
     display: none;
   }
+  .ds-foot-cols {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ds-foot-cols > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 @media (max-width: 720px) {
   .ds-head {
@@ -669,12 +675,6 @@ body {
   }
   .ds-search > :not(svg) {
     display: none;
-  }
-  .ds-foot-cols {
-    grid-template-columns: 1fr 1fr;
-  }
-  .ds-foot-cols > :first-child {
-    grid-column: 1 / -1;
   }
   .ds-pick-foot {
     display: none;

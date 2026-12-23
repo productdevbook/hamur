@@ -826,7 +826,7 @@ kbd.u-cap {
 /* The system draws no background colors: a cap shows its edge, and a lit or a pressed one its
    thicker one. */
 @media (forced-colors: active) {
-  :is(.u-act, .u-btn, .u-copy, .ip-chips button, .ip-field, .u-stage, .cp-stage) {
+  :is(.u-act, .u-btn, .u-copy, .ip-chips button, .ip-field, .cp-stage) {
     border: 1px solid ButtonText;
   }
   .ip-chips [aria-pressed='true'] {
@@ -851,31 +851,15 @@ kbd.u-cap {
   }
 }
 
-/* Pages that still draw their own head, boxes and fields. */
+/* Rows, notes and fields. */
 .u-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.u-meta {
-  color: var(--muted);
-  font-size: 15px;
-}
 .u-actions {
   flex-wrap: wrap;
   gap: 10px;
-}
-:is(.u-card, .u-box) {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.u-box > li + li {
-  border-top: 1px solid var(--line);
-}
-.u-card .u-tbl :is(th, td),
-.u-box .u-tbl :is(th, td) {
-  padding-left: 16px;
 }
 .u-callout {
   display: flex;
@@ -932,10 +916,4 @@ kbd.u-cap {
 .u-input[aria-invalid='true'],
 .u-field:has([aria-invalid='true']) {
   border-color: var(--danger);
-}
-.u-stage {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
