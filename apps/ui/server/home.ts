@@ -269,8 +269,19 @@ export const getHome = defineHandler({
     return {
       t: {
         ...chrome(t),
-        ...{ title, description, hero, lanes, proof, caps, find, dressed, server, move },
-        ...{ copy, copied, closing },
+        title,
+        description,
+        hero,
+        lanes,
+        proof,
+        caps,
+        find,
+        dressed,
+        server,
+        move,
+        copy,
+        copied,
+        closing,
         fresh: { ...t.fresh, notes: {} },
         ask: {
           ...ask,

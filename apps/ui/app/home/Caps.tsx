@@ -1,7 +1,8 @@
 /** The drawing of a key whose cap the reader changes, and the same parts wearing each look. */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNear } from '../components/near'
-import { CAPS, SwitchDrawing, type CapId } from '../components/SwitchDrawing'
+import { SwitchDrawing } from '../components/SwitchDrawing'
+import { CAPS, type CapId } from '../lib/caps'
 import { UI_ON } from '../lib/nav'
 import { useShortcuts } from '../lib/shortcuts'
 import type { Copy } from './copy'

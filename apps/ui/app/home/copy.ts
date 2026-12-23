@@ -1,7 +1,7 @@
 import type { Metric } from './metrics'
 import type { ReceiptGroup } from './receipts'
 import type { Chrome } from './chrome'
-import type { CapId } from '../components/SwitchDrawing'
+import type { CapId } from '../lib/caps'
 import type { Demo } from './demos'
 
 /** What the translated pages say in one language. `\n` breaks a title's line, `**` makes text strong. */

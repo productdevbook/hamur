@@ -97,7 +97,7 @@ export function Finder({ t, fw }: { t: Pick<Copy, 'find'>; fw: string }) {
 /** The arrow keys go to the cap on that side. */
 function moveFocus(e: KeyboardEvent<HTMLElement>) {
   const from = (e.target as Element).closest<HTMLElement>('li > a[data-component]')
-  if (!from || !/^Arrow/.test(e.key)) return
+  if (!from || !e.key.startsWith('Arrow')) return
   const all = [...e.currentTarget.querySelectorAll<HTMLElement>('li:not([hidden]) > a')]
   const at = all.indexOf(from)
   const box = from.getBoundingClientRect()

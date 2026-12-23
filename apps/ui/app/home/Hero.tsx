@@ -4,7 +4,7 @@
  * order and hidden from a screen reader; what the last one did is said in text.
  */
 import { Tabs } from '@hamur/ui-react/tabs'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { DemoData } from '../../server/home'
 import { Cap } from '../components/Cap'
 import { Icon, type IconName } from '../components/icons'
