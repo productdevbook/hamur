@@ -162,3 +162,13 @@ export function createNavigatorState(
     dirty: new Map(),
   }
 }
+
+/** The payload on screen without the reads of the intercepting page, which the page that paints it puts in; the payload an adapter holds stays as it is. */
+export function pagePayload({ shownPayload, interception }: NavigatorState): Payload {
+  const over = interception?.reads
+  if (!over || !shownPayload.reads) return shownPayload
+  const own = Object.entries(shownPayload.reads as Record<string, unknown>).filter(
+    ([level]) => !Object.hasOwn(over, level),
+  )
+  return { ...shownPayload, reads: Object.fromEntries(own) }
+}

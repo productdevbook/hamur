@@ -10,12 +10,13 @@ import { queryGuard } from "../build/query.ts"
 import { defines, plugins, runBuild } from "../build/shared.ts"
 import { createDevAssets } from "../dev/assets.ts"
 import { appGlobal } from "../shared/app-id.ts"
-import { stringify } from "../shared/serialize.ts"
+import { deferredIds } from "../shared/deferred.ts"
+import { parse, stringify } from "../shared/serialize.ts"
 import { underBase } from "./app.ts"
 import { componentMocks } from "./component-mocks.ts"
 import type { MountDocument, MountServer } from "./mount.ts"
 import { onInterrupt } from "./processes.ts"
-import { stubClientSource, stubComponents, type RouteStub } from "./route-stub.ts"
+import { runStubRead, stubClientSource, stubComponents, type RouteStub, type StubReadCall } from "./route-stub.ts"
 
 interface ServerEntry {
   fetch(request: Request): Response | Promise<Response>
@@ -31,6 +32,7 @@ interface Bundle {
 }
 
 const PREFIX = "/_hamur/test/mount/"
+const READ_PATH = `${PREFIX}read`
 const MOUNT_CLIENT = join(import.meta.dir, "mount-client.ts")
 const RUNTIME_CLIENT = join(import.meta.dir, "../runtime/client.ts")
 const ROUTES_IMPORT = `import routes, { notFound } from "#hamur/routes";`
@@ -214,18 +216,27 @@ export async function startMountServer(rootDir: string): Promise<MountServer> {
       const { payload } = await server.renderPage(
         new Request(new URL(url.pathname.slice(0, -PAYLOAD_FILE.length) || "/", url.origin)),
       )
-      const { route, data, deps, state, status } = (payload ?? {}) as Record<string, unknown>
+      const { route, data, reads, deps, state, status } = (payload ?? {}) as Record<string, unknown>
+      const values = {
+        data: (data ?? {}) as Record<string, unknown>,
+        reads: reads as Record<string, unknown> | undefined,
+      }
       return new Response(
         stringify(
           {
             route,
-            data: data ?? {},
+            data: values.data,
+            ...(values.reads ? { reads: values.reads } : {}),
             ...(deps ? { deps } : {}),
             state: state ?? {},
             ...(status === undefined ? {} : { status }),
             ...(url.searchParams.has("_b") ? { buildId: url.searchParams.get("_b") } : {}),
           },
           "payload",
+          undefined,
+          undefined,
+          undefined,
+          { ids: deferredIds(values.data, values.reads) },
         ),
         { headers: { "content-type": "application/json", "cache-control": "no-store" } },
       )
@@ -258,6 +269,13 @@ export async function startMountServer(rootDir: string): Promise<MountServer> {
     }
     const file = files.get(url.pathname)
     if (file) return new Response(file, { headers: { "cache-control": "no-store" } })
+    const stub = url.pathname === READ_PATH ? stubOf(request) : undefined
+    if (stub !== undefined) {
+      const call = parse(await request.text()) as StubReadCall
+      return new Response(stringify(await runStubRead(stub, call, request.signal), "answer"), {
+        headers: { "content-type": "application/json", "cache-control": "no-store" },
+      })
+    }
     if (url.pathname.startsWith(PREFIX)) return new Response("Not found", { status: 404 })
     return (await assets.serve(request)) ?? app(request)
   }

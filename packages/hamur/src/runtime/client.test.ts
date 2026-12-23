@@ -182,6 +182,33 @@ test("client plugins run in order on the app context before the route hydrates, 
   expect(typeof hydrated?.error?.show).toBe("function")
 })
 
+test.each([
+  ["the reads of the document by route and name", { index: { post: { title: "Home" } } }],
+  ["an empty object where the page has none", undefined],
+])("the first page:data gives %s, without what useAsyncData read", async (_, reads) => {
+  install({
+    route: "index",
+    data: { $async: { list: { data: [1] } } },
+    ...(reads ? { reads } : {}),
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+  })
+  const seen: unknown[] = []
+  await start({
+    routes,
+    rootId: "__hamur",
+    plugins: [
+      record(
+        "watcher",
+        (app) => void app.hooks.hook("page:data", ({ route, data }) => void seen.push([route.name, data])),
+      ),
+    ],
+    adapter: { hydrate() {}, mount() {}, update() {} },
+  })
+  expect(seen).toEqual([["index", reads ?? {}]])
+})
+
 test("start settles the deferred values queued before the entry ran, marks them before hydrate, and settles each later one as its script runs", async () => {
   const resolveQueue = globalThis as { __hamur_resolve?: Array<[number, 0 | 1, string]> }
   resolveQueue.__hamur_resolve = [
