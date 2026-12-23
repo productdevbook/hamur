@@ -37,7 +37,7 @@ const payloadOf = (html: string) => /<script\b[^>]*id="__hamur_payload"[^>]*>([\
 test("useData gives a page its read, useAsyncData and useFetch the value the server awaited", async () => {
   const { response, html } = await page("/")
   expect(response.status).toBe(200)
-  expect(textOf(html, "data")).toBe("Data: Hello from the loader")
+  expect(textOf(html, "data")).toBe("Data: Hello from the server")
   expect(textOf(html, "answer")).toBe("Answer: 42 success")
   expect(textOf(html, "counted")).toMatch(/^Counted: \d+$/)
   expect(payloadOf(html)).toContain("answer")
@@ -46,9 +46,9 @@ test("useData gives a page its read, useAsyncData and useFetch the value the ser
 test("useData(reads) gives a page and its slot their own data, the slot the page's too, and throws HAMUR_E3083 in the page's boundary", async () => {
   const { response, html } = await page("/reads")
   expect(response.status).toBe(200)
-  expect(textOf(html, "own")).toBe("Hello from the loader")
+  expect(textOf(html, "own")).toBe("Hello from the server")
   expect(textOf(html, "side")).toBe("Beside the page")
-  expect(textOf(html, "side-above")).toBe("Hello from the loader")
+  expect(textOf(html, "side-above")).toBe("Hello from the server")
   const caught = await page("/reads-throws")
   expect(caught.response.status).toBe(500)
   expect(textOf(caught.html, "covering")).toBe("HAMUR_E3083")

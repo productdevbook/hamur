@@ -1478,13 +1478,13 @@ GET /lost {accept: text/html}
     cache-control: no-store
     content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
     content-type: text/html; charset=utf-8
-    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="lost", total;dur=<ms>
+    server-timing: mw;dur=<ms>, read;dur=<ms>;desc="lost", total;dur=<ms>
     vary: accept
     x-request-id: <uuid>
     x-rule: all
     body: 790 bytes, sha256 9ad9c9c9e16dc749
-    calls: hook request > file lost > file lost/index.html > file lost.html > outer before > render handler > loader lost > hook error loader: No such thing > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /lost 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
-    after: spans loader lost, middleware server/index.ts (middleware[0]), GET /lost
+    calls: hook request > file lost > file lost/index.html > file lost.html > outer before > render handler > read lost > hook error read: No such thing > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /lost 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans read lost, middleware server/index.ts (middleware[0]), GET /lost
 
 GET /broken {accept: text/html}
     500 Internal Server Error
@@ -1492,13 +1492,13 @@ GET /broken {accept: text/html}
     cache-control: no-store
     content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
     content-type: text/html; charset=utf-8
-    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="broken", total;dur=<ms>
+    server-timing: mw;dur=<ms>, read;dur=<ms>;desc="broken", total;dur=<ms>
     vary: accept
     x-request-id: <uuid>
     x-rule: all
     body: 812 bytes, sha256 b914148028fe78a4
-    calls: hook request > file broken > file broken/index.html > file broken.html > outer before > render handler > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > error handler 500 > render handler > render error > hook render:html > hook beforeResponse 500 > log error GET /broken 500 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 500
-    after: spans loader broken, middleware server/index.ts (middleware[0]), GET /broken
+    calls: hook request > file broken > file broken/index.html > file broken.html > outer before > render handler > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > error handler 500 > render handler > render error > hook render:html > hook beforeResponse 500 > log error GET /broken 500 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 500
+    after: spans read broken, middleware server/index.ts (middleware[0]), GET /broken
 
 POST /_hamur/fn/add {content-type: application/json} body "pen"
     200
@@ -1581,12 +1581,12 @@ GET /r/7 {accept: text/html}
     cache-control: no-store
     content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
     content-type: text/html; charset=utf-8
-    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="user", render;dur=<ms>, total;dur=<ms>
+    server-timing: mw;dur=<ms>, read;dur=<ms>;desc="user", render;dur=<ms>, total;dur=<ms>
     x-request-id: <uuid>
     x-rule: all
     body: 1755 bytes, sha256 71016d153293ec55
-    calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > outer before > render handler > loader user > render user > hook render:html > outer after > hook beforeResponse 200 > log info GET /users/7 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
-    after: spans loader user, render user, middleware server/index.ts (middleware[0]), GET
+    calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > outer before > render handler > read user > render user > hook render:html > outer after > hook beforeResponse 200 > log info GET /users/7 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans read user, render user, middleware server/index.ts (middleware[0]), GET
 
 GET /listed
     301

@@ -359,12 +359,6 @@ export const rpc = defineHandler({ route: "/rpc", jsonRpc: { methods: { getPost,
     ).toBe(form('listed, imported from "../../params.ts"'))
   }, 60_000)
 
-  test("entries in the page and in its load file", async () => {
-    expect(
-      await failure({ [POST]: page("[]"), "app/pages/posts/[id].load.ts": "export const entries = () => [];" }),
-    ).toBe(`HAMUR_E1506 ${POST}:3: entries is also an export of app/pages/posts/[id].load.ts. Keep one of the two`)
-  }, 60_000)
-
   test("entries in a slot page or a group layout", async () => {
     const board = { "app/pages/board.ts": 'export default () => "board";' }
     const side = "app/pages/board/@side/[id].ts"
@@ -546,7 +540,7 @@ describe("an .mdx page", () => {
     expect(code).toContain("[{ version: 'alpha-param' }, { version: 'beta-param' }]")
   }, 60_000)
 
-  test("with nothing to list, or a load file whose key has the name of a param, fails the scan", async () => {
+  test("with nothing to list fails the scan", async () => {
     const failed = async (files: Record<string, string>) =>
       createContext({ rootDir: (await mdxApp(files)).root }).then(
         () => "",
@@ -554,12 +548,6 @@ describe("an .mdx page", () => {
       )
     expect(await failed({ "app/pages/about.mdx": `${LISTED}\n` })).toContain(
       "HAMUR_E1048 app/pages/about.mdx exports entries, but /about has no params and none of its reads takes a searchParam",
-    )
-    const load = GUIDE.replace(".mdx", ".load.ts")
-    const keyed =
-      'export const searchKeys = ["version"];\nexport const load = () => 1;\nexport const entries = () => [];\n'
-    expect(await failed({ [GUIDE]: "# Guide\n", [load]: keyed })).toContain(
-      `HAMUR_E1361 ${load}: "version" is a param of /guide/:version and a key of searchKeys`,
     )
   }, 60_000)
 

@@ -1,5 +1,4 @@
 import { setTiming, type TimingKind, type TimingSink } from "../app/timing.ts"
-import type { $Fetch, FetchOptions } from "../shared/fetch.ts"
 
 /** The track of Chrome's Performance panel the marks go on. */
 export const TRACK = "Hamur"
@@ -8,7 +7,6 @@ const PREFIX: Record<TimingKind, string> = {
   plugin: "hamur:plugin:",
   hook: "hamur:hook:",
   middleware: "hamur:middleware:",
-  loader: "hamur:loader:",
   read: "hamur:read:",
   navigation: "hamur:navigation",
 }
@@ -17,7 +15,6 @@ const COLOR: Record<TimingKind, string> = {
   plugin: "tertiary",
   hook: "secondary",
   middleware: "primary-light",
-  loader: "primary",
   read: "primary",
   navigation: "primary-dark",
 }
@@ -83,27 +80,6 @@ function settle<T>(work: () => T, finish: () => void): T {
   return result
 }
 
-const sameOrigin = (input: string): boolean => {
-  try {
-    return new URL(input, location.href).origin === location.origin
-  } catch {
-    return false
-  }
-}
-
-function traced(fetch: $Fetch, traceparent: string): $Fetch {
-  const withTrace = (input: string, options?: FetchOptions): FetchOptions | undefined => {
-    if (!sameOrigin(input)) return options
-    const headers: Record<string, string> = Object.fromEntries(new Headers(options?.headers))
-    headers.traceparent ??= traceparent
-    return { ...options, headers }
-  }
-  const call = (input: string, options?: FetchOptions) => fetch(input, withTrace(input, options))
-  const raw = (input: string, options?: FetchOptions) => fetch.raw(input, withTrace(input, options))
-  const stream = (input: string, options?: FetchOptions) => fetch.stream(input, withTrace(input, options))
-  return Object.assign(call, fetch, { raw, stream }) as $Fetch
-}
-
 export function createTiming(): TimingSink {
   /** What the measure of each running read names, by the `traceparent` it was given. */
   const reading = new Map<string, { trace: string; span: string }>()
@@ -114,14 +90,6 @@ export function createTiming(): TimingSink {
     },
     ended(kind, name, start, detail) {
       write(kind, name, start, detail)
-    },
-    loader(name, fetch, work) {
-      const { trace, span, traceparent } = newTrace()
-      const start = performance.now()
-      return settle(
-        () => work(traced(fetch, traceparent)),
-        () => write("loader", name, start, { trace, span }),
-      )
     },
     read(name, level, sends, work) {
       const { traceparent, ...ids }: Partial<ReturnType<typeof newTrace>> = sends ? newTrace() : {}

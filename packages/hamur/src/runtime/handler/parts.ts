@@ -27,7 +27,6 @@ import type { DocumentContext } from "./document.ts"
 import type { ErrorPageContext } from "./error-page.ts"
 import type { ErrorsContext } from "./errors.ts"
 import type { FormContext } from "./form.ts"
-import type { LoadersContext } from "./loaders.ts"
 import type { MatchContext } from "./match.ts"
 import type { AppHandlerOptions, GraphQLEndpoint } from "./options.ts"
 import type { FormPost } from "./render.ts"
@@ -94,7 +93,6 @@ export interface HandlerParts {
   responseContext: ResponseContext
   tracingContext: TracingContext
   documentContext: DocumentContext
-  loadersContext: LoadersContext
   errorPageContext: ErrorPageContext
   standaloneContext: StandaloneContext
   serverFunctionContext: ServerFunctionContext

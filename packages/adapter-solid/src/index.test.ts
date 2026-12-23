@@ -729,7 +729,7 @@ describe("useAction and useFormStatus", () => {
     expect(await html([{ id: "p", component: ActionCase, props: { fn: add } }])).toBe("<p>none false undefined</p>")
   })
 
-  test("run calls the function with the input and an abort signal, then refreshes the route's loaders unless refresh is false", async () => {
+  test("run calls the function with the input and an abort signal, then refreshes the route's data unless refresh is false", async () => {
     const calls: string[] = []
     const navigator = {
       get: () => ({ state: "idle" }) as NavigationState,
@@ -1527,27 +1527,27 @@ describe("createUseFetch, lazy variants and pending", () => {
 
 const matchesCase = await import("./test/MatchesCase.tsx")
 
-describe("useRouteData and useMatches", () => {
+describe("useMatches", () => {
   const matched = [
     { name: "parent", path: "/p", meta: {} },
     { name: "child", path: "/p/:id", meta: {} },
   ]
-  const data = { parent: { title: "Parent" }, child: { title: "Child" }, other: { title: "Other" } }
+  const reads = { parent: { title: "Parent" }, child: { title: "Child" }, other: { title: "Other" } }
 
-  test("a layout shows the titles of the matched routes, the data of a route in the chain, nothing for a route that is not matched, and its own useData stays scoped", async () => {
+  test("a layout shows the reads of the matched routes and nothing of a route that is not matched", async () => {
     const body = await html([{ id: "layout:default", component: matchesCase.default as never }], {
       route: route({ matched, params: { id: "7" } }),
-      payload: { data },
+      payload: { reads },
     })
-    expect(body).toBe("<p>Parent,Child|undefined|undefined|Child|null|;id=7</p>")
+    expect(body).toBe("<p>Parent,Child|;id=7</p>")
   })
 
-  test("a matched route without data has data undefined and keeps its params", async () => {
+  test("a matched route without reads has data undefined and keeps its params", async () => {
     const body = await html([{ id: "layout:default", component: matchesCase.default as never }], {
       route: route({ matched, params: { id: "1" } }),
-      payload: { data: { child: { title: "Child" } } },
+      payload: { reads: { child: { title: "Child" } } },
     })
-    expect(body).toBe("<p>,Child|undefined|undefined|Child|null|;id=1</p>")
+    expect(body).toBe("<p>,Child|;id=1</p>")
   })
 })
 
@@ -1669,7 +1669,7 @@ describe("useRoute status, error and renderMode", () => {
     })
   }
 
-  test("a loader's status, the page's render mode and no error on an ordinary page", async () => {
+  test("a read's status, the page's render mode and no error on an ordinary page", async () => {
     expect(await show({ serverRendered: true, status: 203 })).toBe("<p>203|ssr|none</p>")
     expect(await show({ serverRendered: true })).toBe("<p>200|ssr|none</p>")
   })

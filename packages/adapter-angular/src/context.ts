@@ -86,9 +86,6 @@ export function levelEntryOf(name: string): () => RenderEntry | undefined {
   return () => tree().components[level]
 }
 
-export const dataOf = (payload: Signal<{ data?: unknown }>) =>
-  (payload().data as Record<string, unknown> | undefined) ?? {}
-
 export function routeValue({ route, app, payload, tree }: Source): RouteValue {
   return {
     path: route.path,

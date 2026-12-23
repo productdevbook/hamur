@@ -218,7 +218,6 @@ export function withTransforms(
     ...group("pre"),
     ...group(),
     ...(hamur.options.dev && client ? [featuresStep(hamur), islandHotStep(hamur)] : []),
-    ...(guard.loadHeaders ? [guard.loadHeaders] : []),
     dynamicImportStep(hamur, target),
     globStep(hamur),
     ...(client ? [workerStep(hamur)] : []),

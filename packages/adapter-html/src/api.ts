@@ -146,8 +146,6 @@ import type {
 } from "hamur/app"
 import { markWaiting } from "hamur/adapter"
 import type {
-  RouteLoaderData,
-  UseDataArgs,
   AsyncDataHandler,
   ErrorBoundaryFallbackProps,
   FetchRequest,
@@ -206,13 +204,13 @@ export {
   showError,
   unauthorized,
 }
-import { dataOfLevel, layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, layoutOf, layoutSegments, matchesOf } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import { isOnline, isQueryLocation, pollInterval, searchTarget, startPoll } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
-import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
+import type { MatchedRoute, RouteError, RouteFor, RouteName } from "hamur/adapter"
 import { HAMUR_E4501 } from "./diagnostics/HAMUR_E4501.ts"
 export type { HtmlChildren, HtmlProps }
 
@@ -747,14 +745,10 @@ export function useRouter(): RouterApi {
   return routerOf(state.navigator, state.baseURL, state)
 }
 
-export function useData<R extends Reads>(reads: R): DataOf<R>
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T>
-export function useData(...args: unknown[]): unknown {
+export function useData<R extends Reads>(reads: R): DataOf<R> {
   const state = currentState()
   if (!state) requireApp("useData", HAMUR_E4501)
-  if (args.length > 0) return dataOfLevel("useData", args[0] as Reads, { ...state, id: state.id, reads: state.reads })
-  const id = state.id
-  return id === undefined ? null : (state.data[id] ?? null)
+  return dataOfLevel("useData", reads, { ...state, id: state.id, reads: state.reads })
 }
 
 export function useError(): RouteError | undefined
@@ -764,16 +758,10 @@ export function useError(): ErrorPageProps | undefined {
   return state.boundaryError ?? state.route.error
 }
 
-export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
-  const state = currentState()
-  if (!state) requireApp("useRouteData", HAMUR_E4501)
-  return routeDataOf(state.route, state.data, name) as RouteDataOf<N>
-}
-
 export function useMatches(): MatchedRoute[] {
   const state = currentState()
   if (!state) requireApp("useMatches", HAMUR_E4501)
-  return matchesOf(state.route, state.data, state.reads)
+  return matchesOf(state.route, state.reads)
 }
 
 const isDev = (import.meta as { dev?: boolean }).dev === true

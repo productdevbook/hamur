@@ -175,23 +175,17 @@ test("the netlify function reads the shell from its bundle and streams the holes
   }
 }, 120_000)
 
-test("a shell with a read the page waits for whose handler calls one with authorize fails the build; a lazy read or a load file that does is let through", async () => {
+test("a shell with a read the page waits for whose handler calls one with authorize fails the build; a lazy read that does is let through", async () => {
   const shell = (from: string, value: string) =>
     `${from}\nexport const meta = { rules: { prerender: "shell" } }\n${value}\nexport default () => <p>Page</p>\n`
   const prepare = async (root: string) => {
     await addCheckedHandler(root)
     const page = (name: string, text: string) => Bun.write(join(root, "app/pages", name), text)
-    const load = (value: string) =>
-      `import { getSummary } from "#server"\n\nexport const load = async () => ({ document: ${value} })\n`
     const read = 'import { read } from "@hamur/adapter-react"\nimport { getFetched, getSummary } from "#server"'
     await Promise.all([
       page("holding.tsx", shell(read, "export const reads = { document: read(getSummary) }")),
       page("fetched.tsx", shell(read, "export const reads = { document: read(getFetched) }")),
       page("lazy.tsx", shell(read, "export const reads = { document: read(getSummary, undefined, { lazy: true }) }")),
-      page("awaited.tsx", shell("", "")),
-      page("awaited.load.ts", load("await getSummary()")),
-      page("deferred.tsx", shell("", "")),
-      page("deferred.load.ts", load("getSummary()")),
     ])
   }
   const error = await buildFixture("shells-react", { prepare }).then(
@@ -200,7 +194,7 @@ test("a shell with a read the page waits for whose handler calls one with author
   )
   expect(error?.message).toMatch(refusedCheck("/holding"))
   expect(error?.message).toMatch(refusedCheck("/fetched"))
-  for (const path of ["/lazy", "/awaited", "/deferred"]) expect(error?.message).not.toContain(path)
+  expect(error?.message).not.toContain("/lazy")
 }, 120_000)
 
 test("a server island on a static shell fails the build as on any static page", async () => {

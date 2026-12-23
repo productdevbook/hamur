@@ -95,7 +95,7 @@ const FULL_PAYLOAD_KEY = Symbol.for("hamur.prerender.full-payload")
 
 type FullPayloadRegistry = { [FULL_PAYLOAD_KEY]?: WeakSet<Request> }
 
-/** The page's payload holds every route's `load` data, of a shell and of a `serialization: "never"` route too; the crawl writes it into `_payload.json`. */
+/** The page's payload holds the values of its reads, of a page the browser renders too; the crawl writes them into `_payload.json`. */
 export function markFullPayload(request: Request): Request {
   ;((globalThis as FullPayloadRegistry)[FULL_PAYLOAD_KEY] ??= new WeakSet()).add(request)
   return request
@@ -288,7 +288,7 @@ const STATIC_KEY = Symbol.for("hamur.prerender.static-reads")
 
 type StaticRegistry = { [STATIC_KEY]?: WeakMap<Request, string[]> }
 
-/** Marks a prerender request of an `ensureStatic` page; the handler lists each read of the request its loads made. */
+/** Marks a prerender request of an `ensureStatic` page; the handler lists each part of the request its reads read. */
 export function collectStaticReads(request: Request): string[] {
   const reads: string[] = []
   ;((globalThis as StaticRegistry)[STATIC_KEY] ??= new WeakMap()).set(request, reads)

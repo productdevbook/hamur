@@ -8,6 +8,10 @@ import {
   type ImportStatement,
 } from "../../build/source-scan.ts"
 
+const LOAD_FILE = /\.load\.(?:ts|mts|js|mjs)$/
+
+export const isLoadFile = (path: string): boolean => LOAD_FILE.test(path)
+
 export interface Span {
   start: number
   end: number

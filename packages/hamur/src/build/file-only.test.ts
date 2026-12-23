@@ -240,34 +240,6 @@ test("a page with dynamicParams = false whose file adds to the 404 of an unliste
   expect(await decideGuide(notFound, (slug) => delete slug.refusalNeeds)).toEqual({ paths: [], kept: keptBy("") })
 })
 
-const GUIDE_LOAD = `export const entries = () => [{ slug: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`
-
-test("a load file that adds to the 404 of an unlisted param keeps its page, and the page above it with it", async () => {
-  const cases: Array<[files: Record<string, string>, reason: string]> = [
-    [
-      { "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export const headers = () => ({ "x-guide": "1" });\n` },
-      ": its load file exports headers",
-    ],
-    [
-      { "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export * from "../../shared.ts";\n` },
-      ": its load file re-exports everything of another module",
-    ],
-    [
-      {
-        "app/pages/guide/[slug].ts": `export const meta = {};\nexport default () => "post";`,
-        "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export const headers = () => ({});\n`,
-      },
-      ": its page file exports meta; its load file exports headers",
-    ],
-  ]
-  const page = { "app/pages/guide/[slug].ts": `export default () => "post";` }
-  for (const [files, reason] of cases)
-    expect(await decideGuide({ ...notFound, "app/shared.ts": "export const shared = 1;", ...page, ...files })).toEqual({
-      paths: [],
-      kept: keptBy(reason),
-    })
-})
-
 test("a page file that re-exports everything of another module is refused before the decision", async () => {
   const files = { "app/pages/guide/[slug].ts": `${guidePage()}\nexport * from "../../shared.ts";` }
   await expect(decideGuide({ ...notFound, "app/shared.ts": "export const shared = 1;", ...files })).rejects.toThrow(

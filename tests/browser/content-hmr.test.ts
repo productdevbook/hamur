@@ -52,25 +52,32 @@ const count = ref(0);
   },
 }
 
-const LOAD = `import { queryCollection } from "@hamur/content/query";
+const HANDLER = `import { defineHandler } from "hamur/server";
+import { queryCollection } from "@hamur/content/query";
 
-export const load = async () => ({ title: (await queryCollection<{ title: string }>("blog").path("/blog/hello").first())?.title ?? "none" });
+export const getHello = defineHandler({
+  method: "GET",
+  handler: async () => ({ title: (await queryCollection<{ title: string }>("blog").path("/blog/hello").first())?.title ?? "none" }),
+});
 `
 
-/** A page whose load file queries the collection: the update re-runs that load. */
-const LOADED: Record<string, { file: string; source: string }> = {
+/** A page with a read of a handler that queries the collection: the update asks for it again. */
+const READING: Record<string, { file: string; source: string }> = {
   react: {
-    file: "app/pages/content-load.tsx",
+    file: "app/pages/content-read.tsx",
     source: `import { useState } from "react";
-import { useData } from "@hamur/adapter-react";
+import { read, useData } from "@hamur/adapter-react";
+import { getHello } from "#server";
 
-export default function ContentLoad() {
-  const data = useData<{ title: string }>();
+export const reads = { hello: read(getHello) };
+
+export default function ContentRead() {
+  const { hello } = useData(reads);
   const [count, setCount] = useState(0);
   return (
     <main>
-      <h1>Content load</h1>
-      <p>{\`Loaded: \${data.title}\`}</p>
+      <h1>Content read</h1>
+      <p>{\`Read: \${hello.title}\`}</p>
       <button onClick={() => setCount(count + 1)}>{\`Count \${count}\`}</button>
     </main>
   );
@@ -78,19 +85,26 @@ export default function ContentLoad() {
 `,
   },
   vue: {
-    file: "app/pages/content-load.vue",
-    source: `<script setup lang="ts">
+    file: "app/pages/content-read.vue",
+    source: `<script lang="ts">
+import { read } from "@hamur/adapter-vue";
+import { getHello } from "#server";
+
+export const reads = { hello: read(getHello) };
+</script>
+
+<script setup lang="ts">
 import { ref } from "vue";
 import { useData } from "@hamur/adapter-vue";
 
-const data = useData<{ title: string }>();
+const data = useData(reads);
 const count = ref(0);
 </script>
 
 <template>
   <main>
-    <h1>Content load</h1>
-    <p>Loaded: {{ data.title }}</p>
+    <h1>Content read</h1>
+    <p>Read: {{ data.hello.title }}</p>
     <button type="button" @click="count++">Count {{ count }}</button>
   </main>
 </template>
@@ -126,8 +140,10 @@ const prepare = (library: string) => async (root: string) => {
   await Bun.write(join(root, "content.config.ts"), CONTENT_CONFIG)
   await Bun.write(join(root, POST), post("One", "Body one."))
   await Bun.write(join(root, PAGES[library]!.file), PAGES[library]!.source)
-  await Bun.write(join(root, LOADED[library]!.file), LOADED[library]!.source)
-  await Bun.write(join(root, "app/pages/content-load.load.ts"), LOAD)
+  await Bun.write(join(root, READING[library]!.file), READING[library]!.source)
+  await Bun.write(join(root, "server/content-hmr.ts"), HANDLER)
+  const door = await Bun.file(join(root, "server/index.ts")).text()
+  await Bun.write(join(root, "server/index.ts"), `${door}export { getHello } from "./content-hmr.ts";\n`)
 }
 
 /** A saved content file reaches the page that reads it without a reload. */
@@ -171,19 +187,19 @@ browserDescribe("content reload in hamur dev", () => {
       )
 
       browserTest(
-        "editing a Markdown title re-runs the load that queried it, with the counter kept and no reload",
+        "editing a Markdown title asks again for the read whose handler queried it, with the counter kept and no reload",
         target,
         async (page) => {
           try {
-            await page.goto("/content-load")
-            await page.waitForText("Loaded: One")
+            await page.goto("/content-read")
+            await page.waitForText("Read: One")
             for (let n = 0; n < 2; n++) {
               await page.click(`Count ${n}`)
               await page.waitForText(`Count ${n + 1}`)
             }
             await page.evaluate("window.__hamurMarker = 1")
             await write(server.root, POST, post("Three", "Body three."))
-            await page.waitForText("Loaded: Three", UPDATED_MS)
+            await page.waitForText("Read: Three", UPDATED_MS)
             expect((await page.text()).split("\n")).toContain("Count 2")
             expect(await page.evaluate("window.__hamurMarker")).toBe(1)
             expect(page.documents).toHaveLength(1)

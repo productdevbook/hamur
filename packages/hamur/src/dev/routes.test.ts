@@ -77,11 +77,6 @@ test("the JSON table lists pages depth-first in match order, folds i18n copies a
   expect(JSON.parse(JSON.stringify(table))).toEqual(table)
 })
 
-test("the JSON table names the load file of a page", () => {
-  const { pages } = devRouteTable(context([record("blog", "/blog", { loader: "/app/app/pages/blog.load.ts" })]))
-  expect(pages).toMatchObject([{ name: "blog", loader: "app/pages/blog.load.ts" }])
-})
-
 test("pages of one shape that differ only in param names are listed together", () => {
   const table = devRouteTable(
     context([

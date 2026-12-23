@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { Accessor } from "solid-js"
-import { clearError, useRouter, useFetch, useData } from "./index.ts"
+import { clearError, useRouter, useFetch } from "./index.ts"
 import type {
   UseAsyncDataResult,
   ErrorBoundaryFallbackProps,
@@ -81,16 +81,6 @@ test("data is T | D when default is given", () => {
       Equal<typeof withoutDefault.data, Accessor<Post[] | undefined>>,
       Equal<typeof nullable.data, Accessor<Post[] | null>>,
     ] = [true, true, true]
-    return same
-  }
-  expect(typeof typed).toBe("function")
-})
-
-test("useData<T> still gives T and useData() gives unknown", () => {
-  const typed = () => {
-    const data = useData<{ a: 1 }>()
-    const unnamed = useData()
-    const same: [Equal<typeof data, Accessor<{ a: 1 }>>, Equal<typeof unnamed, Accessor<unknown>>] = [true, true]
     return same
   }
   expect(typeof typed).toBe("function")

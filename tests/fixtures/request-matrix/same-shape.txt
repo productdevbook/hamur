@@ -14,7 +14,7 @@ GET /items/1 {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: 1298 bytes, sha256 c15eb3d2ac12c180
-    calls: hook request > loader item > render item > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > read item > render item > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /items/1
     200
@@ -30,7 +30,7 @@ HEAD /items/1 {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: none
-    calls: hook request > loader item > render item > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > read item > render item > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 OPTIONS /items/1
 OPTIONS /items/1 {accept: text/html}

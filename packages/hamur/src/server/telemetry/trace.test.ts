@@ -4,7 +4,6 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../../tests/utils/app.ts"
 import type { AppContext } from "../../app/app.ts"
 import type { HeadInput } from "../../config/types.ts"
-import { type LoaderContext } from "../../app/loader.ts"
 import { redirect } from "../../app/redirect.ts"
 import type { LayoutLoader } from "../../app/routes.ts"
 import { build } from "../../build/build.ts"
@@ -42,12 +41,11 @@ const serverRoute = (name: string, path: string, run: (event: HamurEvent) => unk
   handler: async () => ({ default: eventHandler(run) }),
 })
 
-const loaderRoute = (name: string, path: string, load?: (ctx: LoaderContext) => unknown): LazyRoute => ({
+const pageRoute = (name: string, path: string): LazyRoute => ({
   name,
   path,
   children: [],
   component: async () => ({ default: name }),
-  ...(load ? { loader: async () => ({ load }), sharedLoader: async () => ({ load }) } : {}),
 })
 
 const fetchingAdapter = (url: string) => ({
@@ -104,7 +102,7 @@ function blogApp(seen: Array<string | null> = []) {
   return {
     routes: [
       {
-        ...loaderRoute("blog-slug", "/blog/:slug"),
+        ...pageRoute("blog-slug", "/blog/:slug"),
         ...readsTable({ post: readHandler("blogPost", () => ({ title: "a" })) }),
       },
     ],
@@ -205,16 +203,16 @@ test("each read of a page, its layout and a slot is a child of the request span,
   const post = readHandler("getPost", () => withSpan("inside", () => "post"))
   const stock = () => "stock"
   const own = readsTable({ post })
-  const { request, one, named } = traced({
+  const { request, one } = traced({
     routes: [
       {
-        ...loaderRoute("index", "/", () => ({})),
+        ...pageRoute("index", "/"),
         component: async () => ({ default: "index", reads: { stock: { fn: stock } } as never }),
         reads: { ...own.reads, stock: { code: true } },
         readHandlers: own.readHandlers,
         slots: {
           side: {
-            routes: [{ ...loaderRoute("index@side", "/"), ...readsTable({ aside: readHandler("aside", () => 1) }) }],
+            routes: [{ ...pageRoute("index@side", "/"), ...readsTable({ aside: readHandler("aside", () => 1) }) }],
           },
         },
       },
@@ -240,7 +238,6 @@ test("each read of a page, its layout and a slot is a child of the request span,
     ])
   }
   expect(one("inside").parentSpanId).toBe(root.spanId)
-  expect(named("loader index")).toHaveLength(1)
 })
 
 test("a read answered without a run makes no span: one shared with the layout or a component, and one the request has a value of", async () => {
@@ -248,7 +245,7 @@ test("a read answered without a run makes no span: one shared with the layout or
   const post = readHandler("sharedPost", () => ++runs)
   const known = readHandler("knownPost", () => ++runs)
   const { spans, request } = traced({
-    routes: [{ ...loaderRoute("index", "/"), ...readsTable({ post, known }) }],
+    routes: [{ ...pageRoute("index", "/"), ...readsTable({ post, known }) }],
     layouts: { default: readsLayout({ post }) },
     middleware: [
       {
@@ -282,8 +279,8 @@ test("a read that redirects ends its span without an error; one that throws reco
   })
   const { request, one } = traced({
     routes: [
-      { ...loaderRoute("moved", "/moved"), ...readsTable({ away }) },
-      { ...loaderRoute("broken", "/broken"), ...readsTable({ broken }) },
+      { ...pageRoute("moved", "/moved"), ...readsTable({ away }) },
+      { ...pageRoute("broken", "/broken"), ...readsTable({ broken }) },
     ],
     server: { logLevel: "silent" },
   })
@@ -298,7 +295,7 @@ test("the span of a lazy read ends when its value settles", async () => {
   let release!: (value: string) => void
   const late = readHandler("late", () => new Promise<string>((resolve) => (release = resolve)))
   const { handler, named, one } = traced({
-    routes: [{ ...loaderRoute("index", "/"), ...readsTable({ late }, true) }],
+    routes: [{ ...pageRoute("index", "/"), ...readsTable({ late }, true) }],
   })
   const response = await handler.fetch(new Request("http://localhost/", page("/")))
   await handler.close()
@@ -314,7 +311,7 @@ test("the span of a lazy read ends when its value settles", async () => {
 test("the reads of a request that is not sampled make no span", async () => {
   let runs = 0
   const { spans, request } = traced({
-    routes: [{ ...loaderRoute("index", "/"), ...readsTable({ post: readHandler("unsampled", () => ++runs) }) }],
+    routes: [{ ...pageRoute("index", "/"), ...readsTable({ post: readHandler("unsampled", () => ++runs) }) }],
   })
   await request("/", page("/", { traceparent: `00-${TRACE}-${PARENT}-00` }))
   expect([runs, spans]).toEqual([1, []])
@@ -510,7 +507,7 @@ test("by default the request span ends when the answer is returned: the body is 
   const answers: Response[] = []
   const page = gatedStream("<p>a</p>", "<p>b</p>")
   const { handler, one } = traced({
-    routes: [loaderRoute("index", "/")],
+    routes: [pageRoute("index", "/")],
     adapter: { render: async () => ({ body: page.body }) },
     serverRoutes: rawRoutes([
       serverRoute("own", "/api/own", () => {
@@ -545,7 +542,7 @@ test("with bodyTiming the request span of a streamed page ends after the last ch
   const fixed: Response[] = []
   const { handler, named, one } = traced(
     {
-      routes: [loaderRoute("index", "/")],
+      routes: [pageRoute("index", "/")],
       adapter: { render: async () => ({ body: page.body }) },
       serverRoutes: rawRoutes([
         serverRoute("fixed", "/api/fixed", () => {
@@ -594,7 +591,7 @@ test("a preset that sends the answer itself ends the request span through afterS
 
 test("a sampled page carries the traceparent meta after the charset and viewport metas; an swr page and a prerendered one do not", async () => {
   const { handler, spans, request, one } = traced({
-    routes: [loaderRoute("index", "/"), loaderRoute("swr", "/swr")],
+    routes: [pageRoute("index", "/"), pageRoute("swr", "/swr")],
     routeRules: { "/swr": { swr: 60 } },
   })
   const { body } = await request("/", page("/"))
@@ -608,7 +605,7 @@ test("a sampled page carries the traceparent meta after the charset and viewport
   expect(swr.body).toContain("<p>page</p>")
   expect(swr.body).not.toContain('name="traceparent"')
 
-  const bare = await traced({ routes: [loaderRoute("bare", "/bare")], scripts: false }).request("/bare", page("/bare"))
+  const bare = await traced({ routes: [pageRoute("bare", "/bare")], scripts: false }).request("/bare", page("/bare"))
   expect(bare.body).toContain("<p>page</p>")
   expect(bare.body).not.toContain('name="traceparent"')
 

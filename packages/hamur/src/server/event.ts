@@ -173,7 +173,7 @@ export interface EventInternals {
   frozenRouteRule?: Readonly<RouteRule>
   /** In dev, the pattern of the route rule that caches this request's answer; its cache fork warns about the reads it drops. */
   cachePattern?: string
-  /** Set while the loads of an `ensureStatic` page run; a read of the request calls it, and it throws at build. */
+  /** Set while the reads of an `ensureStatic` page run; a read of the request calls it, and it throws at build. */
   staticGuard?: (what: string, stack: string | undefined) => void
   /** What `getCallContext` answers, set by the app handler. */
   actionCall?: () => { name: string; calledFrom: "fetch" | "form" | "route" } | undefined

@@ -6,7 +6,6 @@ import {
   fetchData,
   fetchPayload,
   HELD_PARTS,
-  hasLoaders,
   payloadFile,
   payloadURL,
   setBuildId,
@@ -22,20 +21,7 @@ const answer =
   async () =>
     jsonResponse(body, { status })
 
-test("hasLoaders looks at every route of the chain", () => {
-  expect(hasLoaders([{}, { hasLoader: true }])).toBe(true)
-  expect(hasLoaders([{}, {}])).toBe(false)
-})
-
-test("fetchData reports a failing route and a failing response", async () => {
-  const failed = await fetchData(
-    "/d",
-    undefined,
-    answer({ data: { a: { ok: 1 }, b: { error: createError({ status: 404 }) } } }),
-  )
-  expect(failed.type).toBe("error")
-  expect((failed as { error: { status: number } }).error.status).toBe(404)
-  expect(failed).toMatchObject({ route: "b", data: { a: { ok: 1 } } })
+test("fetchData reports a failing response", async () => {
   const missing = await fetchData("/d", undefined, answer({ error: createError({ status: 404 }) }, 404))
   expect(missing.type).toBe("error")
   const unparsable = await fetchData(
@@ -89,13 +75,6 @@ test("a 401 with a challenge the browser prompts for is a full load of the targe
   expect((await fetchData("/d", undefined, forbidden)).type).toBe("error")
 })
 
-test("a loader returning an object with an error field that is not an Error is data", async () => {
-  expect(await fetchData("/d", undefined, answer({ data: { a: { error: "none" } } }))).toMatchObject({
-    type: "data",
-    data: { a: { error: "none" } },
-  })
-})
-
 test("an aborted signal rejects fetchData", async () => {
   const controller = new AbortController()
   const pending = fetchData(
@@ -133,10 +112,11 @@ test("payloadFile names the file of a payload key's query below _search, and pay
   }
 })
 
-test("a payload file is read as route data, $async and state; $deferred is not route data", async () => {
+test("a payload file is read as its reads, $async and state; $deferred is none of them", async () => {
   const file = {
     route: "list",
-    data: { list: { rows: [1] }, $async: { k: { data: 42 } }, $deferred: true },
+    data: { $async: { k: { data: 42 } }, $deferred: true },
+    reads: { list: { rows: [1] } },
     state: { s: "from-build" },
     buildId: "b",
   }
@@ -144,24 +124,13 @@ test("a payload file is read as route data, $async and state; $deferred is not r
   try {
     expect(await fetchData("/list/_payload.json?_b=b", undefined, answer(file))).toEqual({
       type: "data",
-      data: { list: { rows: [1] } },
+      reads: { list: { rows: [1] } },
       async: { k: { data: 42 } },
       state: { s: "from-build" },
     })
     expect(await fetchData("/about/_payload.json", undefined, answer({ route: "about", data: {}, state: {} }))).toEqual(
-      { type: "data", data: {}, async: {}, state: {} },
+      { type: "data", async: {}, state: {} },
     )
-    const reads = { list: { params: ["id"], search: true }, bad: { params: "id" } }
-    const read = await fetchData(
-      "/list/_payload.json",
-      undefined,
-      answer({ route: "list", data: { list: 1 }, urlReads: reads }),
-    )
-    expect(read.type === "data" && read.urlReads).toEqual({ list: { params: ["id"], search: true } })
-    const declared = { list: { rows: [1] } }
-    expect(
-      await fetchData("/list/_payload.json", undefined, answer({ route: "list", data: {}, reads: declared })),
-    ).toMatchObject({ reads: declared })
     const html = async () =>
       new Response("<!DOCTYPE html><h1>Not found</h1>", {
         status: 404,

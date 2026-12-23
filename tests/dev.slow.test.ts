@@ -595,24 +595,22 @@ test("a file added to or removed from public/ is served and listed for the clien
 
 test("a scan error in a running dev server prints its message on one line, without Hamur's stack", async () => {
   const from = output.length
-  const orphan = join(root, "app/pages/orphan.load.ts")
-  await writeFile(orphan, `export const load = () => ({});\n`)
+  const file = join(root, "app/pages/index.load.ts")
+  await writeFile(file, `export const load = () => ({});\n`)
   await until(
     async () => output.slice(from),
-    (text) => text.includes("has no page with the same base name"),
+    (text) => text.includes("load files are gone"),
     "the scan error",
   )
   await Bun.sleep(200)
   const logged = output.slice(from)
-  expect(logged).toContain(
-    `[hamur] ${diagnostic("HAMUR_E1071", "Load file app/pages/orphan.load.ts has no page with the same base name")}\n`,
-  )
-  expect(logged).not.toContain("at scanPages")
-  await rm(orphan)
+  expect(logged).toContain(`[hamur] app/pages/index.load.ts: ${diagnostic("HAMUR_E1507", { owner: "page" })}\n`)
+  expect(logged).not.toMatch(/at (?:async )?(?:checkPageFiles|scanPages)/)
+  await rm(file)
   await until(
     () => status("/api/hello"),
     (code) => code === 200,
-    "the server after the orphan loader is removed",
+    "the server after the load file is removed",
   )
 }, 30_000)
 
@@ -1150,7 +1148,7 @@ test("an open /_hamur/logs stream receives a new record before its first : ping 
   await pump
 }, 40_000)
 
-test("a page whose loader logs and then throws answers the overlay with a Log section holding the line, escaped", async () => {
+test("a page whose read logs and then throws answers the overlay with a Log section holding the line, escaped", async () => {
   const response = await fetch(`${base}/log-boom`, { headers: { accept: "text/html" } })
   expect(response.status).toBe(500)
   const html = await response.text()
@@ -1162,7 +1160,7 @@ test("a page whose loader logs and then throws answers the overlay with a Log se
   await until(
     async () => output,
     (text) => text.includes("before <b>"),
-    "the loader line in the terminal",
+    "the line of the read in the terminal",
   )
 }, 30_000)
 

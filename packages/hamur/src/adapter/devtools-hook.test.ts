@@ -82,7 +82,6 @@ test("payload() gives the reads, the state and async-data entries of the page on
   })
   await app.asyncData.settled()
   const payload = hook().payload()
-  expect(payload.data).toEqual({})
   expect(payload.reads).toEqual([
     { level: "blog", name: "title", cache: "start", data: "Blog" },
     { level: "blog-slug", name: "slug", cache: "start", data: "a" },
@@ -95,14 +94,6 @@ test("payload() gives the reads, the state and async-data entries of the page on
   expect((payload.asyncData[1]!.error as { message: string }).message).toBe("boom")
   expect(payload.asyncData[0]).not.toHaveProperty("error")
   expect(payload.bytes).toBeGreaterThan(JSON.stringify(ctx.payload.reads).length)
-})
-
-test("payload() reads loader data without the async data of the payload", async () => {
-  const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
-  const { ctx } = context()
-  const data = { blog: { title: "Blog" }, "blog-slug": { slug: "a" }, $async: {} }
-  await adapter.hydrate({ ...ctx, payload: { ...ctx.payload, data } } as ClientContext)
-  expect(hook().payload().data).toEqual({ blog: { title: "Blog" }, "blog-slug": { slug: "a" } })
 })
 
 test("payload() lists the reads of the page: those the page asked for with their state, the others as it started with", async () => {
@@ -126,18 +117,17 @@ test("payload() lists the reads of the page: those the page asked for with their
   }
 })
 
-test("router.current() gives each matched route its loader data; pending() follows the navigator", async () => {
+test("router.current() gives the matched routes; pending() follows the navigator", async () => {
   const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
   const { ctx, setLoading } = context()
-  const data = { blog: { title: "Blog" }, "blog-slug": { slug: "a" } }
-  await adapter.mount({ ...ctx, payload: { ...ctx.payload, data } } as ClientContext)
+  await adapter.mount(ctx)
   expect(hook().router.current()).toEqual({
     name: "blog-slug",
     path: "/blog/a",
     params: { slug: "a" },
     matches: [
-      { name: "blog", path: "/blog", data: { title: "Blog" } },
-      { name: "blog-slug", path: "/blog/:slug", data: { slug: "a" } },
+      { name: "blog", path: "/blog" },
+      { name: "blog-slug", path: "/blog/:slug" },
     ],
   })
   expect(hook().router.pending()).toBe(false)

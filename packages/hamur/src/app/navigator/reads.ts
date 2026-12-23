@@ -41,7 +41,7 @@ export type NavigatorReadsContext = Pick<
   | "layouts"
   | "askPage"
   | "cacheTimes"
-  | "slotLoads"
+  | "slotsWithReads"
   | "slotInput"
   | "state"
   | "toResolvedRoute"
@@ -115,11 +115,11 @@ interface PrefetchedReads extends EarlyReads {
   until: number
 }
 
-/** The rest of a prefetch, once the payload file is there; `covered`: the page has one. What it gives takes the answer of the load files. */
+/** The rest of a prefetch, once the payload file is there; `covered`: the page has one. What it gives takes the answer of the file. */
 export type PrefetchReads = (
   file: DataResult | undefined,
   covered: boolean,
-) => Promise<((load: DataResult) => Promise<DataResult>) | undefined>
+) => Promise<((page?: DataResult) => Promise<DataResult>) | undefined>
 
 /** The reads on screen a refresh sends again. */
 export interface ReadsRefresh {
@@ -138,11 +138,11 @@ export interface ReadsRefresh {
 
 /** The reads on screen, on their way again. */
 export interface RefreshedReads {
-  /** What the page shows of `load` and of the reads; a slot shows its own failure. */
-  join(load: DataResult): Promise<DataResult>
+  /** What the page shows of the reads and `page`: the answer of its payload file, or the status it keeps; a slot shows its own failure. */
+  join(page: DataResult): Promise<DataResult>
   outdated(): boolean
-  /** `shown` with the values `join` gave over those it has, and their status; `loaded`: what the load files that ran answered. */
-  payload(shown: Payload, loaded?: DataResult): Payload
+  /** `shown` with the values `join` gave over those it has, and their status; `file`: the answer of the payload file. */
+  payload(shown: Payload, file?: DataResult): Payload
   /** They are on screen, in `shown`. */
   commit(shown: Payload, meta: ResolvedRoute["meta"]): void
   /** The failures that left a value on screen, and those a slot shows. */
@@ -183,13 +183,24 @@ export interface PageReadsRequest {
 }
 
 const noop = () => {}
-const NO_DATA: DataResult = { type: "data", data: {} }
 
 export type NavigatorReads = ReturnType<typeof createNavigatorReads>
 
 export function createNavigatorReads(context: NavigatorReadsContext) {
-  const { named, baseURL, base, now, layouts, askPage, cacheTimes, slotLoads, slotInput, layoutOf, payload, state } =
-    context
+  const {
+    named,
+    baseURL,
+    base,
+    now,
+    layouts,
+    askPage,
+    cacheTimes,
+    slotsWithReads,
+    slotInput,
+    layoutOf,
+    payload,
+    state,
+  } = context
   const { toResolvedRoute, loadLayout, loadModules, shownPages, codec, asksApp, registered, payloadFile } = context
   const { fileQuery, runtimeConfig } = context
   const { loadSlots, resolveSearch, slotFailure, slotKey, startBoundaries, appPathname, adapter, keepalive } = context
@@ -234,7 +245,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     const builtFor = async (part: TableMatch) =>
       hydrated && file && url.search ? { built: await searchAt(url, "", part, loadModules) } : {}
     const slots = await Promise.all(
-      slotLoads(match, undefined, true).map(async (slot) => {
+      slotsWithReads(match).map(async (slot) => {
         const { chain, path } = slot.match
         try {
           const place = { ...readPlace(slot.match, await slotInput(url, slot.match)), path }
@@ -254,11 +265,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
           sent,
           file,
           old,
-          ...(typeof payload.status === "number" &&
-          payload.status !== 200 &&
-          !match.chain.some((entry) => entry.hasLoader)
-            ? { status: payload.status }
-            : {}),
+          ...(typeof payload.status === "number" && payload.status !== 200 ? { status: payload.status } : {}),
         }),
         ...slots.flat().map((slot) => reads.served(slot, payload.reads, { sent, file, old })),
       ],
@@ -334,7 +341,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       ...(set === null || set === undefined ? {} : { layout: set }),
     } as ResolvedRoute["meta"]
     const layout = set === null ? undefined : layoutOf({ ...route, meta })
-    const slots = alone ? [] : slotLoads(match, undefined, true)
+    const slots = alone ? [] : slotsWithReads(match)
     const around = layout === undefined ? undefined : layouts[layout]
     if (
       ![around, ...match.chain, ...slots.flatMap((slot) => slot.match.chain)].some((entry) =>
@@ -387,7 +394,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     if (!alone && match.chain.at(-1)!.islands) return undefined
     const around = alone
       ? []
-      : [...Object.values(layouts), ...slotLoads(match, undefined, true).flatMap((slot) => slot.match.chain)]
+      : [...Object.values(layouts), ...slotsWithReads(match).flatMap((slot) => slot.match.chain)]
     if (![...match.chain, ...around].some((entry) => runsInBrowser(entry.reads))) return undefined
     const early = newEarly([])
     const mine: PrefetchedReads = Object.assign(early, { until: now() + DATA_PREFETCH_TTL })
@@ -436,7 +443,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       }
       const main = openPart(match, modules, route, alone ? undefined : layoutOf(route))
       const slots = await Promise.all(
-        (alone ? [] : slotLoads(match, undefined, true))
+        (alone ? [] : slotsWithReads(match))
           .filter((slot) => takesPrefetched(slot.match.chain))
           .map(async (slot) => {
             try {
@@ -449,11 +456,11 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       )
       const parts = slots.flatMap((part) => part ?? [])
       if (!main && !parts.length) return undefined
-      return async (load) => {
-        const result = main ? await main.join(load) : load
+      return async (page = { type: "data" }) => {
+        const result = main ? await main.join(page) : page
         if (result.type !== "data") return result
         for (const part of parts) {
-          const answer = await part.join(NO_DATA)
+          const answer = await part.join()
           if (leavesPage(answer)) return answer
         }
         return result
@@ -480,15 +487,15 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
 
   const gaveStatus = (match: TableMatch): boolean => reads.gaveStatus(statusLevels(match))
 
-  /** The status of the page `shown` once `group` shows on it; `loaded`: what the load files that ran answered. */
+  /** The status of the page `shown` once `group` shows on it; `file`: the answer of its payload file. */
   function statusWith(
     group: PageReads | undefined,
     match: TableMatch,
     shown: Payload,
-    loaded?: DataResult,
+    file?: DataResult,
     { opened, isGone = () => false }: { opened?: PageReads | undefined; isGone?(level: string): boolean } = {},
   ): unknown {
-    const before = loaded?.type === "data" ? loaded.status : gaveStatus(match) ? undefined : shown.status
+    const before = file?.type === "data" ? file.status : gaveStatus(match) ? undefined : shown.status
     const own = opened?.given().findLast(({ lazy, held }) => !lazy && held?.status !== undefined)?.held?.status
     const of = statusLevels(match)
     return reads.statusWith(group, (level) => of(level) && !isGone(level), own ?? before)
@@ -526,7 +533,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     await seeded()
     if (functions) await reads.noted()
     const names = functions && reads.namesOf(functions, input)
-    const slots = slotLoads(match, undefined, true)
+    const slots = slotsWithReads(match)
     const pages = [...match.chain, ...slots.flatMap((slot) => slot.match.chain)]
     const modules = names || given ? [] : await loadModules(pages)
     const keeps = new Set(modules.flatMap((page, at) => (ask(page) === false ? [pages[at]!.name] : [])))
@@ -579,15 +586,15 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
           parts.flatMap((part) => part.given().flatMap(({ key, lazy }) => (part === opened && lazy ? [] : [key]))),
         failed: () => [...parts.flatMap((part) => part.failed()), ...failures.map(({ error }) => error)],
         missed: () => missed,
-        async join(load) {
+        async join(page) {
           failures = []
           missed = undefined
-          const above = opened ? await opened.join(load) : load
-          if (load.type === "data" && above.type === "error" && passing(above.error)) missed = { error: above.error }
+          const above = opened ? await opened.join(page) : page
+          if (page.type === "data" && above.type === "error" && passing(above.error)) missed = { error: above.error }
           const result = main ? await main.join(above) : above
           if (result.type !== "data") return result
           for (const { slot, part } of beside) {
-            const answer = await part.join(NO_DATA)
+            const answer = await part.join()
             if (leavesPage(answer)) return answer
             if (answer.type === "error") {
               const { chain } = slot.match
@@ -605,7 +612,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
           }
           return result
         },
-        payload(shown, loaded) {
+        payload(shown, file) {
           let values: Record<string, unknown> = { ...(shown.reads as DataReads), ...state.interception?.reads }
           for (const { chain } of failures) for (const { name } of chain) delete values[name]
           if (!request.lazy) for (const level of Object.keys(values)) if (isGone(level)) delete values[level]
@@ -613,7 +620,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
           return {
             ...shown,
             reads: values,
-            status: statusWith(main, match, shown, loaded, request.lazy ? {} : { opened, isGone }),
+            status: statusWith(main, match, shown, file, request.lazy ? {} : { opened, isGone }),
             ...(failures.length
               ? {
                   slotErrors: {

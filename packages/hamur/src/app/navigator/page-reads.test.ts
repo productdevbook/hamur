@@ -19,7 +19,7 @@ import { statusNote } from "../reads.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
 import { defineMiddleware } from "../server-function.ts"
 import { startReads } from "../start-reads.ts"
-import { createRouteTable, slotLoads, type LayoutLoader, type LazyRoute } from "../routes.ts"
+import { createRouteTable, slotsWithReads, type LayoutLoader, type LazyRoute } from "../routes.ts"
 import { defineHandler, nameServerFunction } from "../../runtime/function.ts"
 import { createAppHandler } from "../../runtime/handler.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
@@ -28,7 +28,6 @@ import {
   documentListeners,
   install,
   jsonResponse,
-  loadPage,
   makeNavigator,
   page,
   pop,
@@ -66,8 +65,6 @@ function site(
   options: {
     meta?: PageMeta
     module?: object
-    /** The `head` of the page's load file, which a navigation asks after the reads. */
-    head?: () => unknown
     /** The pending component of the slot page. */
     pending?: boolean
     payload?: object
@@ -116,37 +113,26 @@ function site(
     component: async () => ({ default: route.name, reads, ...more }),
     reads: throughModule(records),
   })
-  const failing = (name: string): LazyRoute => ({
-    ...loadPage(name, `/${name}`),
-    sharedLoader: async () => ({
-      load: () => {
-        throw createError({ status: 503 })
-      },
-    }),
-  })
-  /** A load that writes, which drops the cache, and then leaves for /about. */
-  const writes: Pick<LazyRoute, "hasLoader" | "sharedLoader"> = {
-    hasLoader: true,
-    sharedLoader: async () => ({
-      load: async () => {
-        await Bun.sleep(5)
-        getCacheDropper()!()
-        throw redirect("/about")
-      },
-    }),
+  /** `from` with one more read, whose handler writes, which drops the cache, and then leaves for /about. */
+  const leaving = ({ reads, records }: { reads: Reads; records: Record<string, ReadRecord> }) => {
+    const leave = async () => {
+      await Bun.sleep(5)
+      getCacheDropper()!()
+      throw redirect("/about")
+    }
+    return {
+      reads: { ...reads, leave: read(Object.assign(leave, { id: "leave" })) },
+      records: { ...records, leave: { h: "leave" } },
+    }
   }
   const beside = (name: string, more: Partial<LazyRoute> = {}): LazyRoute => ({
     ...page(name, `/${name}`),
     component: async () => ({ default: name, meta: { layout: false } }),
-    slots: { side: { routes: [{ ...reading(page(`${name}@side`, `/${name}`), side), ...writes, ...more }] } },
+    slots: { side: { routes: [{ ...reading(page(`${name}@side`, `/${name}`), leaving(side)), ...more }] } },
   })
   const module = { meta: options.meta ?? {}, ...options.module }
   const posts: LazyRoute = {
-    ...reading(loadPage("posts-id", "/posts/:id"), post, module),
-    sharedLoader: async () => ({
-      load: () => ({ user: "ada" }),
-      ...(options.head ? { head: options.head as never } : {}),
-    }),
+    ...reading(page("posts-id", "/posts/:id"), post, module),
     slots: {
       side: {
         routes: [
@@ -176,24 +162,14 @@ function site(
       posts,
       page("about", "/about"),
       reading(page("twice", "/twice"), twice),
-      { ...failing("covered"), error: async () => ({ default: "boundary" }) },
-      failing("down"),
       {
         ...reading(page("guarded", "/guarded/:id"), post),
         error: async () => ({ default: "boundary" }),
         notFound: async () => ({ default: "lost" }),
       },
-      { ...reading(page("written", "/written/:id"), post, { meta: { layout: false } }), ...writes },
+      reading(page("written", "/written/:id"), leaving(post), { meta: { layout: false } }),
       beside("aside"),
       beside("aside-late", { pending: async () => ({ default: "wait" }) }),
-      {
-        ...reading(loadPage("gated", "/gated/:id"), post),
-        sharedLoader: async () => ({
-          load: () => {
-            throw redirect("/about")
-          },
-        }),
-      },
       ...(options.routes ?? []),
     ],
     layouts: { default: layout },
@@ -202,13 +178,12 @@ function site(
     ...(options.data ? { data: options.data } : {}),
     payload: {
       route: "posts-id",
-      data: { "posts-id": { user: "ada" } },
+      data: {},
       reads: {
         "layout:default": { team: "of 1" },
         "posts-id": { post: "one", list: "first" },
         "posts-id@side": { who: "beside 1" },
       },
-      urlReads: { "posts-id": { params: [], search: [] } },
       serverRendered: true,
       loadedAt: Date.now(),
       ...options.payload,
@@ -258,11 +233,10 @@ const SECOND = [{ team: "of 1" }, { post: "post 2", list: "first" }, { who: "bes
 const FRESH = { data: { staleReload: "blocking" } } as const
 
 describe("what a navigation sends", () => {
-  test("only the reads whose input changed; the layout, the slot and the load keep their data", async () => {
+  test("only the reads whose input changed; the layout and the slot keep their data", async () => {
     const { navigator, calls, given, last } = site()
     await navigator.navigate("/posts/2")
     expect(last().route.params).toEqual({ id: "2" })
-    expect(last().payload.data).toEqual({ "posts-id": { user: "ada" } })
     expect(given()).toEqual(SECOND)
     expect(calls).toEqual([expect.objectContaining({ id: "post", input: { id: "2" } })])
   })
@@ -746,7 +720,7 @@ describe("a refresh", () => {
     expect(given()).toEqual([SERVED[0], { post: "post 1", list: "first" }, { who: "who" }])
   })
 
-  test("keeps the status of the page's load whatever status a read of a slot has", async () => {
+  test("keeps the status of the page whatever status a read of a slot has", async () => {
     const { navigator, answers, given, last } = site({ payload: { status: 404 } })
     answers.who = (_, signal) => {
       statusNote(signal)!(202)
@@ -883,11 +857,10 @@ describe("a drop of the cache", () => {
   })
 
   test("after the reads ended, while the page still waits for something else: they run again before it shows", async () => {
-    const waiting = Promise.withResolvers<object>()
+    const waiting = Promise.withResolvers<void>()
     let asked = 0
-    const { navigator, answers, given, paints } = site({
-      head: () => (asked++ ? {} : waiting.promise),
-    })
+    const { navigator, answers, given, paints } = site()
+    navigator.onNavigate(() => (asked++, waiting.promise))
     answers.post = () => "before"
     answers.who = () => "before"
     const navigation = navigator.navigate("/posts/2")
@@ -895,7 +868,7 @@ describe("a drop of the cache", () => {
     getCacheDropper()!()
     answers.post = () => "after"
     answers.who = () => "after"
-    waiting.resolve({})
+    waiting.resolve()
     await navigation
     expect(given()).toEqual([{ team: "team" }, { post: "after", list: "list" }, { who: "after" }])
     expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
@@ -988,9 +961,9 @@ test("the reads of a first page the browser renders take the readParams of its r
     match,
     lost: false,
     signal: new AbortController().signal,
-    slots: slotLoads(match, undefined, true),
+    slots: slotsWithReads(match),
     loading: undefined,
-    payloadFile: async () => ({ type: "data", data: {} }),
+    payloadFile: async () => ({ type: "data" }),
     loadSlots: async () => [],
     slotInput: async (slot) => ({ params: slot.match.params, search: {} }),
     early: undefined,
@@ -1032,7 +1005,7 @@ test("a lazy read of a first page the browser rendered, still on its way, ends w
     signal: new AbortController().signal,
     slots: [],
     loading: undefined,
-    payloadFile: async () => ({ type: "data", data: {} }),
+    payloadFile: async () => ({ type: "data" }),
     loadSlots: async () => [],
     slotInput: async () => place,
     early: undefined,
@@ -1108,21 +1081,21 @@ describe("where the input of a read comes from", () => {
 test("an intercepted navigation runs the reads of the intercepting page alone, and never paints an answer of before a drop", async () => {
   const calls: unknown[] = []
   let answer = "before"
-  const photo = Object.assign(async (input?: unknown) => (calls.push(input), answer), { id: "photo" })
-  const reads = { photo: read(photo, { id: param("id") }) } as unknown as Reads
-  const records = throughModule({ photo: { h: "photo", i: { id: { "~p": "id" } } } })
-  let asked = 0
-  const feed: LazyRoute = {
-    ...loadPage("feed", "/feed"),
-    sharedLoader: async () => ({
-      load: () => ({}),
-      head: () => {
-        if (asked++) return {}
+  const photo = Object.assign(
+    async (input?: unknown) => {
+      const given = answer
+      if (calls.push(input) === 1) {
         getCacheDropper()!()
         answer = "after"
-        return {}
-      },
-    }),
+      }
+      return given
+    },
+    { id: "photo" },
+  )
+  const reads = { photo: read(photo, { id: param("id") }) } as unknown as Reads
+  const records = throughModule({ photo: { h: "photo", i: { id: { "~p": "id" } } } })
+  const feed: LazyRoute = {
+    ...page("feed", "/feed"),
     slots: {
       modal: {
         routes: [],
@@ -1148,7 +1121,7 @@ test("an intercepted navigation runs the reads of the intercepting page alone, a
     root,
     routes: [feed, whole],
     baseURL: "/",
-    payload: { route: "feed", data: { feed: {} }, state: {}, config: {}, serverRendered: true },
+    payload: { route: "feed", data: {}, state: {}, config: {}, serverRendered: true },
     route: {
       name: "feed",
       path: "/feed",
@@ -1183,27 +1156,13 @@ describe("a read that ends the navigation", () => {
   })
 
   test.each(["/written/2", "/aside", "/aside-late"])(
-    "the redirect of a load that dropped the cache is followed: %s",
+    "the redirect of a read that dropped the cache is followed: %s",
     async (path) => {
       const { navigator, last, paints } = site()
       await navigator.navigate(path)
       await until(() => paints.length > 0 && last().route.path === "/about")
     },
   )
-
-  test("a layout's comes before the redirect of a page's load, as in the document", () =>
-    quiet(async () => {
-      const { navigator, answers, last } = site()
-      getCacheDropper()!()
-      answers.team = () => {
-        throw createError({ status: 401 })
-      }
-      await navigator.navigate("/gated/2")
-      expect(last().payload.error).toMatchObject({ status: 401 })
-      delete answers.team
-      await navigator.navigate("/gated/3")
-      expect(last().route.path).toBe("/about")
-    }))
 
   test("a 404 shows the error page and no data", () =>
     quiet(async () => {
@@ -1228,22 +1187,6 @@ describe("a read that ends the navigation", () => {
       expect(last().payload.error).toMatchObject({ status: 403 })
     }))
 })
-
-test("a load that fails under an error component keeps the reads of the layout", () =>
-  quiet(async () => {
-    const { navigator, last } = site()
-    await navigator.navigate("/covered")
-    expect(last().tree.components.at(-1)!.id).toBe("covered:error")
-    expect(last().payload.reads).toEqual({ "layout:default": { team: "of 1" } })
-  }))
-
-test("a load that fails with no error component leaves no reads in the payload", () =>
-  quiet(async () => {
-    const { navigator, last } = site()
-    await navigator.navigate("/down")
-    expect(last().tree.components.at(-1)!.id).not.toBe("posts-id")
-    expect(last().payload.reads).toBeUndefined()
-  }))
 
 describe("a component that calls the handler of a read", () => {
   const named = (id: string) => Object.assign(() => {}, { id })
@@ -1357,7 +1300,6 @@ describe("a component that calls the handler of a read", () => {
         route: "home",
         data: {},
         reads: { "layout:default": { team: "of 1" }, home: { words: "words of the document" } },
-        urlReads: {},
       },
     })
     const english = mount("words", { locale: "en" })
@@ -1741,9 +1683,8 @@ describe("a refresh whose middleware picks the layout", () => {
   function layouts({
     reads = true,
     lazy = false,
-    load = false,
     data,
-  }: { reads?: boolean; lazy?: boolean; load?: boolean; data?: NavigatorOptions["data"] } = {}) {
+  }: { reads?: boolean; lazy?: boolean; data?: NavigatorOptions["data"] } = {}) {
     const calls: string[] = []
     const signals: Record<string, AbortSignal> = {}
     const answers: Record<string, (signal: AbortSignal) => unknown> = {}
@@ -1781,7 +1722,6 @@ describe("a refresh whose middleware picks the layout", () => {
         {
           ...page("a", "/a"),
           ...(reads ? { component: async () => ({ default: "a", reads: own.reads }), reads: own.records } : {}),
-          ...(load ? { hasLoader: true, sharedLoader: async () => ({ load: () => ({}) }) } : {}),
         },
         page("b", "/b"),
       ],
@@ -1801,7 +1741,6 @@ describe("a refresh whose middleware picks the layout", () => {
           "layout:default": { menu: "old menu", who: "old who" },
           ...(reads ? { a: { post: "old post", who: "old who" } } : {}),
         },
-        ...(load ? { deps: { a: ["stock"] } } : {}),
         state: {},
         config: {},
         serverRendered: true,
@@ -2011,18 +1950,6 @@ describe("a refresh whose middleware picks the layout", () => {
     by.pick = "default"
     await navigator.refresh()
     expect(paints.at(-1)!.payload.status).toBeUndefined()
-  })
-
-  test("runs those of the new layout alone for a refresh by key", async () => {
-    const { navigator, by, ran, tree, shown } = layouts({ load: true })
-    by.pick = "guest"
-    await navigator.refresh("stock")
-    expect(ran()).toEqual(["offers", "who"])
-    expect(tree()).toEqual(["layout:guest", "a"])
-    expect(shown()).toEqual({
-      "layout:guest": { offers: "new offers", who: "new who" },
-      a: { post: "old post", who: "old who" },
-    })
   })
 })
 

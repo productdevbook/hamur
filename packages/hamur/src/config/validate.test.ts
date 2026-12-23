@@ -1361,13 +1361,6 @@ test("routeRules and each of its rules must be objects", () => {
   ])
 })
 
-test("app.prefetchPreloadTags must be a boolean", () => {
-  expect(validateConfig({ app: { prefetchPreloadTags: 1 } } as never)).toEqual([
-    "app.prefetchPreloadTags must be a boolean (got 1)",
-  ])
-  expect(validateConfig({ app: { prefetchPreloadTags: true } })).toEqual([])
-})
-
 test("devServer.handlers is an array of { route, handler } with a route starting with /", () => {
   expect(createDefaults(false).devServer?.handlers).toEqual([])
   expect(validateConfig({ devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } })).toEqual([])

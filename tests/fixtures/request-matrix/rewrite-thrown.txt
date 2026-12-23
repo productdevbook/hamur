@@ -8,7 +8,7 @@ GET /r/to-about
     x-from: r
     x-to: about
     body: 1226 bytes, sha256 5ece4ea72127e07e
-    calls: hook request > loader user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > read user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /users/to-about {accept: text/html}
     200
@@ -16,7 +16,7 @@ GET /users/to-about {accept: text/html}
     content-type: text/html; charset=utf-8
     x-to: about
     body: 1230 bytes, sha256 b2e242d7a903257c
-    calls: hook request > loader user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > read user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /r/to-rule {accept: text/html}
 GET /r/to-rule
@@ -26,7 +26,7 @@ GET /r/to-rule
     x-from: r
     x-to: about
     body: 1225 bytes, sha256 9c429728da11cb0c
-    calls: hook request > loader user > loader user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > read user > read user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /users/to-rule {accept: text/html}
     200
@@ -34,7 +34,7 @@ GET /users/to-rule {accept: text/html}
     content-type: text/html; charset=utf-8
     x-to: about
     body: 1229 bytes, sha256 c26559b6a6288c20
-    calls: hook request > loader user > loader user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > read user > read user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /r/to-self {accept: text/html}
     508 Loop Detected
@@ -44,7 +44,7 @@ GET /r/to-self {accept: text/html}
     x-from: r
     x-request-id: <uuid>
     body: 707 bytes, sha256 d8e7e528300dd597
-    calls: hook request > loader user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error loader: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > render error > hook render:html > hook beforeResponse 508 > waitUntil > hook afterResponse 508
+    calls: hook request > read user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error read: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > render error > hook render:html > hook beforeResponse 508 > waitUntil > hook afterResponse 508
 
 GET /users/to-self {accept: text/html}
     508 Loop Detected
@@ -54,7 +54,7 @@ GET /users/to-self {accept: text/html}
     x-from: r
     x-request-id: <uuid>
     body: 700 bytes, sha256 6398b529de58ca21
-    calls: hook request > loader user > log error Rewrite loop: /users/to-self → /r/to-self → /users/to-self > hook error request: Rewrite loop: /users/to-self → /r/to-self → /users/to-self > render error > hook render:html > hook beforeResponse 508 > waitUntil > hook afterResponse 508
+    calls: hook request > read user > log error Rewrite loop: /users/to-self → /r/to-self → /users/to-self > hook error request: Rewrite loop: /users/to-self → /r/to-self → /users/to-self > render error > hook render:html > hook beforeResponse 508 > waitUntil > hook afterResponse 508
 
 GET /r/to-self
     508 Loop Detected
@@ -64,7 +64,7 @@ GET /r/to-self
     x-from: r
     x-request-id: <uuid>
     body: {"status":508,"message":"Rewrite loop: /r/to-self → /users/to-self → /r/to-self","statusText":"Loop Detected"}
-    calls: hook request > loader user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error loader: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook beforeResponse 508 > waitUntil > hook afterResponse 508
+    calls: hook request > read user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error read: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook beforeResponse 508 > waitUntil > hook afterResponse 508
 
 GET /r/to-nothing {accept: text/html}
 GET /r/to-nothing
@@ -74,7 +74,7 @@ GET /r/to-nothing
     vary: accept
     x-from: r
     body: 562 bytes, sha256 76e89cadc3ecc1ff
-    calls: hook request > loader user > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > read user > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /users/to-nothing {accept: text/html}
     404 Not Found
@@ -82,7 +82,7 @@ GET /users/to-nothing {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: 566 bytes, sha256 ac8dc7eff9ac069e
-    calls: hook request > loader user > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > read user > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /r/7 {accept: text/html}
 GET /r/7
@@ -91,12 +91,12 @@ GET /r/7
     content-type: text/html; charset=utf-8
     x-from: r
     body: 1311 bytes, sha256 d37965fd332ae870
-    calls: hook request > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /users/7 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
     body: 1294 bytes, sha256 1bdd4876f5e1e9d8
-    calls: hook request > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 

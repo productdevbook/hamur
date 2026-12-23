@@ -1,15 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { stringify } from "../../shared/serialize.ts"
-import { createError } from "../error.ts"
 import { automatically } from "../online.ts"
 import { FEATURE_CHUNKS } from "../features.ts"
-import type { Navigator, NavigatorOptions } from "./index.ts"
+import type { Navigator } from "./index.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
 import { asyncDataKey } from "../async-data.ts"
 import { param, read } from "../read.ts"
 import type { LazyRoute } from "../routes.ts"
 import { startPreviewMode, type DraftPage } from "../preview.ts"
-import * as offlineRetryFeature from "../offline-retry.ts"
 import {
   actionSetup,
   addTodo,
@@ -17,14 +15,12 @@ import {
   assigned,
   bindNavigator,
   dataOr,
-  documentListeners,
   errorSetup,
   flaky,
   fnValue,
   hold,
   install,
   jsonResponse,
-  loadPage,
   makeNavigator,
   page,
   pop,
@@ -38,7 +34,6 @@ import {
   stubFetch,
   testApp,
   uninstall,
-  windowListeners,
 } from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
@@ -237,12 +232,12 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
     FEATURE_CHUNKS.navigate = engineChunk
   })
 
-  /** `/shop/a` on screen with data of version 1, `/item` kept fresh; every read after `stock.version` changed answers the new one. With `load` each page has a `load` that depends on "stock" instead. */
-  async function shopSetup(lazy: { refresh?: boolean; engine?: boolean; load?: boolean | undefined }) {
+  /** `/shop/a` on screen with data of version 1, `/item` kept fresh; every read after `stock.version` changed answers the new one. */
+  async function shopSetup(lazy: { refresh?: boolean; engine?: boolean }) {
     const stock = {
       version: 1,
       hold: undefined as Promise<void> | undefined,
-      onLoad: undefined as ((name: string) => void) | undefined,
+      onRead: undefined as ((name: string) => void) | undefined,
     }
     const started: string[] = []
     const held = { refresh: Promise.withResolvers<void>(), engine: Promise.withResolvers<void>() }
@@ -250,20 +245,12 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
     FEATURE_CHUNKS.navigate = (async () => (await held.engine.promise, engineChunk())) as typeof engineChunk
     const answer = async (name: string) => {
       started.push(name)
-      stock.onLoad?.(name)
+      stock.onRead?.(name)
       const { version } = stock
       if (name === "shop-b") await stock.hold
       return version
     }
-    const loaded = (name: string, path: string): LazyRoute =>
-      lazy.load
-        ? {
-            ...loadPage(name, path),
-            sharedLoader: async () => ({
-              load: ({ depends }: { depends(...keys: string[]): void }) => (depends("stock"), answer(name)),
-            }),
-          }
-        : readPage(name, path, () => answer(name))
+    const loaded = (name: string, path: string): LazyRoute => readPage(name, path, () => answer(name))
     const updates: unknown[] = []
     if (lazy.engine) history.replaceState(null, "", "/shop/a")
     const made = (navigator = makeNavigator({
@@ -279,9 +266,8 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
       payload: lazy.engine
         ? {
             route: "shop-a",
-            ...(lazy.load
-              ? { data: { shop: 1, "shop-a": 1 }, deps: { shop: ["stock"], "shop-a": ["stock"] } }
-              : { data: {}, reads: { shop: { page: 1 }, "shop-a": { page: 1 } } }),
+            data: {},
+            reads: { shop: { page: 1 }, "shop-a": { page: 1 } },
             state: {},
             config: {},
             serverRendered: true,
@@ -316,17 +302,15 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
     return { navigator: made, stock, started, updates, held }
   }
 
-  const CALLS: Array<[name: string, call: (navigator: Navigator) => Promise<void>, load?: true]> = [
+  const CALLS: Array<[name: string, call: (navigator: Navigator) => Promise<void>]> = [
     ["refresh()", (navigator) => navigator.refresh()],
-    ["refresh(key)", (navigator) => navigator.refresh("stock"), true],
     ["an automatic refresh()", (navigator) => automatically(() => navigator.refresh())],
-    ["an automatic refresh(key)", (navigator) => automatically(() => navigator.refresh("stock")), true],
   ]
 
-  for (const [name, call, load] of CALLS) {
+  for (const [name, call] of CALLS) {
     for (const arrives of ["installed", "before the data", "after the page"] as const)
       test(`${name}, then a navigation that keeps a parent: the parent's data is new (${arrives})`, async () => {
-        const { navigator, stock, updates, held } = await shopSetup({ refresh: arrives !== "installed", load })
+        const { navigator, stock, updates, held } = await shopSetup({ refresh: arrives !== "installed" })
         const data = Promise.withResolvers<void>()
         stock.hold = data.promise
         const refreshed = call(navigator)
@@ -347,7 +331,7 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
 
     for (const lazy of [false, true])
       test(`${name}, then a navigation to a page with fresh kept data loads that page again (${lazy ? "held back" : "installed"})`, async () => {
-        const { navigator, started, updates, held } = await shopSetup({ refresh: lazy, load })
+        const { navigator, started, updates, held } = await shopSetup({ refresh: lazy })
         const refreshed = call(navigator)
         await navigator.navigate("/item")
         held.refresh.resolve()
@@ -360,7 +344,7 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
     for (const order of ["installed", "refresh first", "navigation first"] as const)
       for (const first of ["refresh", "navigation"] as const)
         test(`${name} ${first === "refresh" ? "before" : "after"} a navigation that waits for its own chunk does not end it (${order})`, async () => {
-          const { navigator, updates, held } = await shopSetup({ refresh: order !== "installed", engine: true, load })
+          const { navigator, updates, held } = await shopSetup({ refresh: order !== "installed", engine: true })
           let navigated: ReturnType<Navigator["navigate"]>
           let refreshed: Promise<void>
           if (first === "refresh") {
@@ -384,10 +368,10 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
         })
   }
 
-  for (const [name, call, load] of CALLS)
+  for (const [name, call] of CALLS)
     for (const lazy of [false, true])
       test(`${name} does not end a later navigation a blocker holds (${lazy ? "held back" : "installed"})`, async () => {
-        const { navigator, updates, held } = await shopSetup({ refresh: lazy, load })
+        const { navigator, updates, held } = await shopSetup({ refresh: lazy })
         const answer = Promise.withResolvers<void>()
         navigator.block(() => answer.promise.then(() => false))
         const refreshed = call(navigator)
@@ -424,7 +408,7 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
     ],
   ]
   for (const [name, leave] of STAYS)
-    for (const call of [CALLS[0]!, CALLS[2]!])
+    for (const call of CALLS)
       for (const first of ["refresh", "navigation"] as const)
         for (const held of ["nothing", "refresh", "engine", "both"] as const)
           test(`${call[0]} ${first === "refresh" ? "before" : "after"} ${name} loads the page on screen once (${held} held back)`, async () => {
@@ -462,10 +446,10 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
             expect(started).toEqual(["shop-b"])
           })
 
-  for (const [name, call, load] of CALLS)
+  for (const [name, call] of CALLS)
     for (const lazy of [false, true])
       test(`${name} whose routes a navigation loaded loads them once (${lazy ? "held back" : "installed"})`, async () => {
-        const { navigator, started, updates, held } = await shopSetup({ refresh: lazy, load })
+        const { navigator, started, updates, held } = await shopSetup({ refresh: lazy })
         const refreshed = call(navigator)
         await navigator.navigate("/shop/b")
         started.length = lazy ? started.length : 0
@@ -500,7 +484,7 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
       let asked = 0
       const stop = navigator.block(() => (asked++, Promise.resolve(true)))
       let runs = 0
-      stock.onLoad = (route) => {
+      stock.onRead = (route) => {
         if (route === "shop" && ++runs < 20) void go(navigator, runs)
       }
       for (const total of [2, 4]) {
@@ -512,7 +496,7 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
         expect(navigator.get().revalidation).toBeUndefined()
       }
       stop()
-      stock.onLoad = undefined
+      stock.onRead = undefined
       started.length = 0
       await navigator.navigate("/shop/b")
       expect(started).toEqual(["shop", "shop-b"])
@@ -587,119 +571,11 @@ const gate = () => {
   return { promise, release }
 }
 
-test("a refresh(key) whose load fails shows the error page and ends; on the error page it does nothing", () =>
-  quiet(async () => {
-    let down = false
-    let runs = 0
-    const updates: string[] = []
-    const load = ({ depends }: { depends(...keys: string[]): void }) => {
-      depends("dash")
-      runs++
-      if (down) throw createError({ status: 503, message: "Down" })
-      return { v: runs }
-    }
-    navigator = makeNavigator({
-      root,
-      routes: [page("index", "/"), { ...page("dash", "/dash"), hasLoader: true, sharedLoader: async () => ({ load }) }],
-      errorPage: "E",
-      baseURL: "/",
-      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
-      adapter: { update: (ctx) => void updates.push(ctx.route.name) },
-    })
-    await navigator.navigate("/dash")
-    down = true
-    await navigator.refresh("dash")
-    await settle()
-    expect(runs).toBe(2)
-    expect(updates.at(-1)).toBe("error")
-    expect(navigator.get()).toEqual({ state: "idle", pending: false })
-    await navigator.refresh("dash")
-    expect(runs).toBe(2)
-  }))
-
-test("a refresh(key) while a navigation loads re-runs the route that commits with that key, so its older data does not stay", () =>
-  quiet(async () => {
-    let runs = 0
-    let release!: () => void
-    const gate = new Promise<void>((resolve) => (release = resolve))
-    const updates: unknown[] = []
-    const load = async ({ depends }: { depends(...keys: string[]): void }) => {
-      depends("dash")
-      const run = ++runs
-      if (run === 1) await gate
-      return { v: run }
-    }
-    navigator = makeNavigator({
-      root,
-      routes: [page("index", "/"), { ...page("dash", "/dash"), hasLoader: true, sharedLoader: async () => ({ load }) }],
-      errorPage: "E",
-      baseURL: "/",
-      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
-      adapter: { update: (ctx) => void updates.push(ctx.payload.data) },
-    })
-    const navigating = navigator.navigate("/dash")
-    for (let tick = 0; runs === 0 && tick < 500; tick++) await new Promise((resolve) => setTimeout(resolve, 1))
-    const refreshed = navigator.refresh("dash")
-    release()
-    await navigating
-    await refreshed
-    await settle()
-    expect(runs).toBe(2)
-    expect(JSON.stringify(updates.at(-1))).toContain('"v":2')
-  }))
-
-/** Page `a` with a `load` on screen; `control.offline` makes the next data requests reject as `fetch` does with no network. */
-function focusSetup(options: { data?: NavigatorOptions["data"]; offlineRetry?: boolean } = {}) {
-  const sent: string[] = []
-  const updates: string[] = []
-  const control = { offline: 0, hold: undefined as Promise<void> | undefined }
-  history.replaceState(null, "", "/a")
-  navigator = makeNavigator({
-    root,
-    routes: [loadPage("a", "/a"), loadPage("b", "/b")],
-    baseURL: "/",
-    ...(options.data ? { data: options.data } : {}),
-    ...(options.offlineRetry ? { offlineRetry: true, features: { offlineRetry: offlineRetryFeature } } : {}),
-    route: {
-      name: "a",
-      path: "/a",
-      fullPath: "/a",
-      params: {},
-      query: {},
-      search: {},
-      hash: "",
-      meta: {},
-      matched: [],
-    },
-    payload: { route: "a", data: { a: { v: 0 } }, deps: { a: ["k"] }, state: {}, config: {}, serverRendered: true },
-    adapter: { update: (ctx) => void updates.push(ctx.url.pathname) },
-    fetch: async (input) => {
-      sent.push(input)
-      if (control.hold) await control.hold
-      if (control.offline > 0) {
-        control.offline--
-        throw new TypeError("Failed to fetch")
-      }
-      return jsonResponse({
-        routes: { [new URL(input, "http://localhost").pathname.split("/")[3]!]: { v: sent.length } },
-      })
-    },
-  })
-  const visible = (state: "visible" | "hidden") => {
-    ;(document as unknown as { visibilityState: string }).visibilityState = state
-    for (const fn of documentListeners.get("visibilitychange") ?? []) fn({} as never)
-  }
-  const online = () => {
-    for (const fn of windowListeners.get("online") ?? []) fn({} as never)
-  }
-  return { navigator, sent, updates, control, visible, online }
-}
-
 describe("refresh() re-reads the page", () => {
   const dataGets = (sent: { method: string }[]) => sent.filter((r) => r.method === "GET").length
   const fn = Object.assign(async () => {}, { id: "0123456789abcdef" })
 
-  function noLoaderSetup() {
+  function noReadsSetup() {
     const sent: string[] = []
     const updates: string[] = []
     history.replaceState(null, "", "/plain")
@@ -731,7 +607,7 @@ describe("refresh() re-reads the page", () => {
   }
 
   test("refresh() of a page with no reads renders it again between page:start and page:finish, with no data request", async () => {
-    const { sent, app, updates } = noLoaderSetup()
+    const { sent, app, updates } = noReadsSetup()
     const hooks: string[] = []
     app.hooks.hook("page:start", (_route, info) => void hooks.push(`start ${info?.action}`))
     app.hooks.hook("page:finish", (_route, info) => void hooks.push(`finish ${info?.action}`))
@@ -754,7 +630,7 @@ describe("refresh() re-reads the page", () => {
   })
 
   test("a page with no reads sends no data request and refreshes every live entry", async () => {
-    const { sent, app } = noLoaderSetup()
+    const { sent, app } = noReadsSetup()
     let refreshed = 0
     app.asyncData!.onRefresh("k", async () => void refreshed++)
     await navigator!.refresh()
@@ -762,7 +638,7 @@ describe("refresh() re-reads the page", () => {
   })
 
   test("a string, a list, a handler with input and a handler alone name their entries and send no data request", async () => {
-    const { sent, app } = noLoaderSetup()
+    const { sent, app } = noReadsSetup()
     const hits: string[] = []
     const one = asyncDataKey(fn, { id: 1 })
     const two = asyncDataKey(fn, { id: 2 })
@@ -787,18 +663,12 @@ describe("refresh() re-reads the page", () => {
   })
 
   test("an entry with no hook re-runs its own handler", async () => {
-    const { app } = noLoaderSetup()
+    const { app } = noReadsSetup()
     let runs = 0
     app.asyncData!.fetch("k", () => ++runs)
     await app.asyncData!.settled()
     await navigator!.refresh("k")
     expect(runs).toBe(2)
-  })
-
-  test("refresh(keys) stays targeted: it re-runs and refreshes only what has those keys", async () => {
-    const { sent } = focusSetup()
-    await navigator!.refresh(["nothing"])
-    expect(sent).toEqual([])
   })
 
   test("a call during a running navigation refreshes the entries when it settles", async () => {
@@ -831,42 +701,6 @@ describe("refresh() re-reads the page", () => {
     await nav.refresh()
     await nav.refresh("k")
     expect(refreshed).toBe(0)
-  })
-
-  test("an entry the data answer primed is not read again", async () => {
-    const sent: string[] = []
-    history.replaceState(null, "", "/a")
-    const app = testApp()
-    navigator = makeNavigator({
-      root,
-      routes: [loadPage("a", "/a")],
-      baseURL: "/",
-      app,
-      route: {
-        name: "a",
-        path: "/a",
-        fullPath: "/a",
-        params: {},
-        query: {},
-        search: {},
-        hash: "",
-        meta: {},
-        matched: [],
-      },
-      payload: { route: "a", data: { a: {} }, state: {}, config: {}, serverRendered: true },
-      adapter: { update: () => {} },
-      fetch: async (input) => {
-        sent.push(input)
-        return jsonResponse({ routes: { a: {} }, async: { primed: { data: 1 } } })
-      },
-    })
-    const hits: string[] = []
-    app.asyncData!.onRefresh("primed", async () => void hits.push("primed"))
-    app.asyncData!.onRefresh("live", async () => void hits.push("live"))
-    await navigator!.refresh()
-    expect(hits).toEqual(["live"])
-    await navigator!.refresh()
-    expect(hits).toEqual(["live", "live"])
   })
 })
 

@@ -36,7 +36,6 @@ export interface AppState {
   baseURL: string
   href: RenderContext["href"]
   components: RenderTree["components"]
-  data: Record<string, unknown>
   /** `payload.reads`: the values of `useData(reads)` by the id of the level. */
   reads: Record<string, unknown> | undefined
   handlerState?: unknown
@@ -136,14 +135,13 @@ export function appState(
     baseURL?: string
   },
 ): AppState {
-  const { data = {}, reads } = ctx.payload as { data?: Record<string, unknown>; reads?: Record<string, unknown> }
+  const { reads } = ctx.payload as { reads?: Record<string, unknown> }
   return {
     route: routeValue(ctx),
     router: routerOf(ctx.navigator, ctx.baseURL, ctx),
     baseURL: ctx.baseURL ?? "/",
     href: ctx.href,
     components: ctx.tree.components,
-    data,
     reads,
     handlerState: (ctx.payload as { handlerState?: unknown }).handlerState,
     tree: ctx.tree,

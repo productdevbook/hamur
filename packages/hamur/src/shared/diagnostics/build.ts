@@ -160,12 +160,13 @@ export const DIAGNOSTICS = {
     message: "searchKeys must be an array of string literals",
     cause: "`searchKeys` of a page is not an array of string literals. The build reads it without running the file.",
     fix: 'Write `searchKeys` as `["q", "page"]`.',
+    retired: true,
   },
   HAMUR_E1026: {
     title: "dynamicParams is not a literal boolean",
-    message: "{name} in {shown} must be the literal true or false",
+    message: "meta.dynamicParams in {shown} must be the literal true or false",
     cause:
-      "`meta.dynamicParams` of a page, or `dynamicParams` of a load file, is not the literal `true` or `false`. The build reads it without running the file.",
+      "`meta.dynamicParams` of a page is not the literal `true` or `false`. The build reads it without running the file.",
     fix: "Write the literal.",
   },
   HAMUR_E1027: {
@@ -173,18 +174,20 @@ export const DIAGNOSTICS = {
     message: "blocking in {shown} must be the literal false",
     cause: "`blocking` is not the literal `false`. The build reads it without running the file.",
     fix: "Write `blocking = false`, or remove it.",
+    retired: true,
   },
   HAMUR_E1028: {
     title: "A page file exports a name that never runs in it",
     message: "{shown} exports {name}, which never runs and reaches the browser: {advice}",
     cause: "A page file exports a name that never runs there, and its code would reach the browser.",
-    fix: "Move the export to the page's `.load.ts` file, as the message names.",
+    fix: "Remove the export and write what the message names: the page's data in `export const reads`, `useHead` and `useResponseHeader` in the component, a handler for a form.",
   },
   HAMUR_E1029: {
     title: "A load file has a .tsx or .jsx extension",
     message: "a load file ends in .ts, .mts, .js or .mjs",
     cause: "A load file ends in `.tsx` or `.jsx`.",
     fix: "Rename it to `.ts`, `.mts`, `.js` or `.mjs`.",
+    retired: true,
   },
   HAMUR_E1030: {
     title: "A file name looks like a misspelled special file",
@@ -198,6 +201,7 @@ export const DIAGNOSTICS = {
     message: "{file} exports load, which nothing reads: load goes in a <page>.load.ts file beside its page",
     cause: "A page file exports `load`, which nothing reads.",
     fix: "Move `load` to `<page>.load.ts` beside the page.",
+    retired: true,
   },
   HAMUR_E1032: {
     title: "A file under app/pages exports a list of paths the build does not read there",
@@ -227,7 +231,7 @@ export const DIAGNOSTICS = {
   HAMUR_E1036: {
     title: "A folder config has a wrong extension",
     message: "a folder config ends in {list} or {last}",
-    cause: "A folder config file has an extension other than the load extensions.",
+    cause: "A folder config file has an extension that no folder config takes.",
     fix: "Rename it to one of the extensions the message lists.",
   },
   HAMUR_E1037: {
@@ -300,9 +304,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1048: {
     title: "entries of a path that has nothing to list",
-    message: "{file} exports entries, but {path} has no params and {lacks}",
+    message: "{file} exports entries, but {path} has no params and none of its reads takes a searchParam",
     cause:
-      "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list. For the `entries` of a load file, the file declares no `searchKeys`.",
+      "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list.",
     fix: "Remove `entries`, add a param to the page's path, or give a read a `searchParam()` and list query values in `entries`.",
   },
   HAMUR_E1049: {
@@ -401,7 +405,7 @@ export const DIAGNOSTICS = {
     message:
       "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta, reads and entries",
     cause: "A server-only page exports names other than its component, `meta`, `reads` and `entries`.",
-    fix: "Remove the extra exports, or move them to the page's load file.",
+    fix: "Remove the extra exports, or move them to a file of `app/lib/`.",
   },
   HAMUR_E1064: {
     title: "A server-only page's meta is not a literal",
@@ -425,9 +429,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1067: {
     title: "A page has a .server file",
-    message: "app/ holds no server code; put it in a handler and call it from {load}",
+    message: "app/ holds no server code; put it in a handler in server/ and name it in the {owner}'s reads",
     cause: "A page has a `.server` file beside it, the name of an old layout. The `app/` folder holds no server code.",
-    fix: "Put the server code in a handler and call it from the page's `.load.ts` file.",
+    fix: "Put the server code in a handler in `server/` and name it in the page's `reads`.",
   },
   HAMUR_E1068: {
     title: "A page has a .client file",
@@ -436,34 +440,36 @@ export const DIAGNOSTICS = {
     fix: "Read browser-only data with `useAsyncData(key, handler, { server: false })`.",
   },
   HAMUR_E1069: {
-    title: "A page module file has an old name",
-    message: "rename it {load}",
-    cause: "A page module file has a name Hamur used before.",
-    fix: "Rename it as the message says.",
+    title: "A page has a .shared file",
+    message: "a page has no .shared file; put the code in a file of app/lib/ and import it",
+    cause: "A page has a `.shared` file beside it, a name that means nothing now.",
+    fix: "Move the code to a file of `app/lib/` and import it.",
   },
   HAMUR_E1070: {
     title: "A page has two load files",
     message: "Two load files for page {base}: {found}",
     cause: "A page has two load files, with different extensions.",
     fix: "Keep one.",
+    retired: true,
   },
   HAMUR_E1071: {
     title: "A load file has no page",
     message: "Load file {shown} has no page with the same base name",
     cause: "A `.load.ts` file has no page with the same base name.",
     fix: "Rename it to match its page, or add the page.",
+    retired: true,
   },
   HAMUR_E1072: {
     title: "A load file exports generateStaticParams",
     message: "{shown} exports generateStaticParams; Hamur reads entries",
     cause: "A load file exports `generateStaticParams`, a name from other frameworks.",
     fix: "Export `entries` instead.",
+    retired: true,
   },
   HAMUR_E1073: {
     title: "dynamicParams is set without entries",
-    message: "{shown} {sets}, but has no entries to list its params",
-    cause:
-      "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file.",
+    message: "{shown} sets meta.dynamicParams: false, but has no entries to list its params",
+    cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`.",
     fix: "Export `entries` from the same file, or remove `dynamicParams`. A `.md` page has no exports: rename it to `.mdx`, or show its text from a page file of your UI library, and export `entries` there.",
   },
   HAMUR_E1074: {
@@ -473,18 +479,21 @@ export const DIAGNOSTICS = {
     cause:
       "A load file exports `headers` and sets `blocking = false`. The answer's headers are sent before such a load's data exists.",
     fix: "Remove one of them.",
+    retired: true,
   },
   HAMUR_E1075: {
     title: "A load file exports no load, head or entries",
     message: "{shown} exports no load, head or entries",
     cause: "A load file exports none of `load`, `head` or `entries`.",
     fix: "Export one of them, or delete the file.",
+    retired: true,
   },
   HAMUR_E1076: {
     title: "A load file exports a form action",
     message: "{file} exports {action}; a form calls a handler: Form action={{fn}}",
     cause: "A load file exports a form action. A form calls a handler.",
     fix: "Write a handler and pass it to `<Form action={fn}>`.",
+    retired: true,
   },
   HAMUR_E1077: {
     title: "A tool's exposedTo entry is not an origin",
@@ -550,18 +559,21 @@ export const DIAGNOSTICS = {
     message: "Load file {file} has no layout with the same base name",
     cause: "A layout's load file has no layout with the same base name.",
     fix: "Rename the file or add the layout.",
+    retired: true,
   },
   HAMUR_E1088: {
     title: "A layout has two load files",
     message: "Two loaders for layout {layout}: {first} and {second}",
     cause: "A layout has two load files, with different extensions.",
     fix: "Keep one.",
+    retired: true,
   },
   HAMUR_E1089: {
     title: "A layout load file exports no load or head",
     message: "{file} exports no load or head",
     cause: "A layout's load file exports neither `load` nor `head`.",
     fix: "Export one, or delete the file.",
+    retired: true,
   },
   HAMUR_E1090: {
     title: "A task file does not default-export defineTask",
@@ -1541,6 +1553,7 @@ export const DIAGNOSTICS = {
     cause:
       "An `x.load.ts` exports a value that is not `load`, `head`, `headers`, `entries`, `dynamicParams`, `blocking`, `searchKeys` or `serialization`, so Hamur ignores it. Often a misspelling. A type-only export is not checked.",
     fix: "Rename the export to the name the message suggests, or remove it.",
+    retired: true,
   },
   HAMUR_W1243: {
     title: "The mode makes every page noindex",
@@ -2242,7 +2255,7 @@ export const DIAGNOSTICS = {
     title: "A render helper is called with something it cannot render",
     message: "hamur/test: {subject} {problem}",
     cause:
-      "A render helper got a `params` key the route does not have, `data` for a page with no loader or a name none of its reads has, a value that is no component, or runs under the client target.",
+      "A render helper got a `params` key the route does not have, `data` for a page with no reads or a name none of its reads has, a value that is no component, or runs under the client target.",
     fix: "Pass the arguments the message names.",
   },
   HAMUR_E1345: {
@@ -2363,9 +2376,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1361: {
     title: "A query key entries may list is also a param of the page",
-    message: "{file}: {clash}, and an entry cannot tell them apart; rename the query key",
+    message:
+      '{file}: reads take param("{name}") and searchParam("{name}"), and an entry cannot tell them apart; rename the query key',
     cause:
-      "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either. For the `entries` of a load file, it is a key of `searchKeys`.",
+      "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either.",
     fix: "Rename the query key or the param.",
   },
   HAMUR_E1362: {
@@ -2634,6 +2648,7 @@ export const DIAGNOSTICS = {
     message: 'entries of {route} returned "{name}", which {path} does not have',
     cause: "An entry of `entries` holds a key that is not a param of the page's path.",
     fix: "Remove the key from the entry.",
+    retired: true,
   },
   HAMUR_E1403: {
     title: "A prerender entry holds a param of the wrong type",
@@ -2649,9 +2664,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1405: {
     title: "A prerender entry holds a key that is neither a param nor a search key",
-    message: 'entries of {route} returned "{name}", which is neither a param of {path} nor {known}',
-    cause:
-      "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names, or, for the `entries` of a load file, that `searchKeys` does not name.",
+    message:
+      'entries of {route} returned "{name}", which is neither a param of {path} nor a searchParam of its reads ({keys})',
+    cause: "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names.",
     fix: "Remove the key from the entry, or give a read `searchParam()` with that name.",
   },
   HAMUR_E1406: {
@@ -2662,10 +2677,11 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1407: {
     title: "A prerender entry lists a query whose file the browser would not look for",
-    message: 'entries of {file} lists the query "{name}", but {why}',
+    message:
+      'entries of {file} lists the query "{name}", but no read of the page or its layout takes searchParam("{name}"), so the browser would never look for that file',
     cause:
-      "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one. Or a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads.",
-    fix: "Give a read `searchParam()` with that name, or remove the key from the entry. A load file exports `searchKeys`; `export const searchKeys = []` when it reads none.",
+      "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one.",
+    fix: "Give a read `searchParam()` with that name, or remove the key from the entry.",
   },
   HAMUR_E1408: {
     title: "A prerender path holds the segment _search",
@@ -3314,7 +3330,14 @@ export const DIAGNOSTICS = {
     title: "The build cannot use the entries of a page",
     message: "{file}: entries {found}. {fix}",
     cause:
-      "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there.",
+      "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths.",
     fix: "Write the list as a literal, or make it a handler of its own in `server/`, export that from the door and write `export const entries = listPostParams`.",
+  },
+  HAMUR_E1507: {
+    title: "A page or a layout has a load file",
+    message: "load files are gone; the {owner} names its data in export const reads. Run: hamur upgrade --fix",
+    cause:
+      "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file.",
+    fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand, and delete the file.",
   },
 } as const satisfies Record<string, DiagnosticRow>

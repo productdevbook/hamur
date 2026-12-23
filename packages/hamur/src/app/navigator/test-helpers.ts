@@ -12,8 +12,6 @@ import * as interceptsFeature from "./intercept.ts"
 import * as documentRoutesFeature from "./document-routes.ts"
 import * as pendingFeature from "./pending.ts"
 import * as navigateFeature from "./engine.ts"
-import * as loadersFeature from "./loaders.ts"
-import * as loadsFeature from "./loads.ts"
 import * as readsFeature from "./reads.ts"
 import * as readsChunkFeature from "./reads-chunk.ts"
 import * as serverHTMLFeature from "../server-component.ts"
@@ -32,7 +30,6 @@ import { createAsyncData } from "../async-data.ts"
 import { setBuildId, setPrerenderedData } from "../data.ts"
 import type { LazyRoute } from "../routes.ts"
 import { read } from "../read.ts"
-import type { LoaderContext, LoaderModule } from "../loader.ts"
 import type { Payload } from "../../adapter/types.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
 
@@ -112,47 +109,6 @@ let navigator: Navigator | undefined
 export let browserReplaceState: History["replaceState"]
 
 export const root = {} as Element
-
-/** A `load` for each route with a loader that reads what the test's `fetch` answers for the page, as a stub call would. */
-const withLoads = (routes: LazyRoute[], fetcher: NavigatorOptions["fetch"]): LazyRoute[] =>
-  routes.map((record) => ({
-    ...record,
-    ...(record.children ? { children: withLoads(record.children, fetcher) } : {}),
-    ...(record.hasLoader && !record.sharedLoader
-      ? {
-          sharedLoader: async (): Promise<LoaderModule> => ({
-            load: async (context: LoaderContext) => {
-              const { url, signal, prime, depends } = context as LoaderContext & { signal: AbortSignal }
-              const response = await fetcher!(`${url.pathname}${url.search}`, {
-                headers: { accept: "application/json" },
-                signal,
-              })
-              const {
-                redirect: to,
-                routes: answers,
-                document,
-                replace,
-                async: primed = {},
-                deps = {},
-              } = parse(await response.text()) as {
-                redirect?: string
-                routes?: Record<string, { error?: unknown }>
-                document?: true
-                replace?: true
-                async?: Record<string, { data: unknown }>
-                deps?: Record<string, string[]>
-              }
-              depends(...(deps[record.name] ?? []))
-              for (const [key, entry] of Object.entries(primed)) prime(key, entry.data)
-              if (to) throw redirect(to, { ...(document ? { document } : {}), ...(replace ? { replace } : {}) })
-              const answer = answers?.[record.name]
-              if (answer?.error) throw answer.error
-              return answer
-            },
-          }),
-        }
-      : {}),
-  }))
 
 type Input = Record<string, unknown>
 
@@ -245,16 +201,14 @@ function withReads(routes: LazyRoute[], fetcher: NavigatorOptions["fetch"], base
   return made.some((record, at) => record !== routes[at]) ? made : routes
 }
 
-/** What each level of a page shows: the data of its `load`, or the value of its read `page`. */
-export const shownData = ({ data, reads }: Payload): Record<string, unknown> => ({
-  ...(data as Record<string, unknown> | undefined),
-  ...Object.fromEntries(
+/** What each level of a page shows: the value of its read `page`, else those of all its reads. */
+export const shownData = ({ reads }: Payload): Record<string, unknown> =>
+  Object.fromEntries(
     Object.entries((reads ?? {}) as Record<string, Input>).map(([level, values]) => [
       level,
       Object.hasOwn(values, "page") ? values.page : values,
     ]),
-  ),
-})
+  )
 
 /** The navigator's parts the entry imports when the config or the route tree asks; a test leaves one out by passing it `undefined`. */
 const NAVIGATOR_PARTS = {
@@ -263,8 +217,6 @@ const NAVIGATOR_PARTS = {
   intercepts: interceptsFeature,
   pendingComponents: pendingFeature,
   navigate: navigateFeature,
-  loaders: loadersFeature,
-  loads: loadsFeature,
   readsChunk: readsChunkFeature,
   reads: readsFeature,
   serverHTML: serverHTMLFeature,
@@ -272,12 +224,11 @@ const NAVIGATOR_PARTS = {
 }
 
 export const makeNavigator = (options: Omit<NavigatorOptions, "app"> & { app?: AppContext }) => {
-  const routes = withReads(options.routes, options.fetch, options.baseURL)
   const made = createNavigator({
     app: testApp(),
     ...options,
     features: { ...NAVIGATOR_PARTS, ...options.features },
-    routes: options.fetch ? withLoads(routes, options.fetch) : routes,
+    routes: withReads(options.routes, options.fetch, options.baseURL),
   })
   setFunctionPage(functionPageOf(made))
   return made
@@ -398,9 +349,6 @@ export function readPage(name: string, path: string, call: Call, search: string[
   readCalls.set(reads, call)
   return { ...page(name, path), reads }
 }
-
-/** A page with a `load` that gives what the test's `fetch` answers for it. */
-export const loadPage = (name: string, path: string): LazyRoute => ({ ...page(name, path), hasLoader: true })
 
 export const routes = [
   page("index", "/"),
@@ -728,11 +676,11 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
 
 export const payloadAnswer = (
   route: string,
-  extra: { async?: object; state?: object; data?: object; reads?: object; parts?: object } = {},
+  extra: { async?: object; state?: object; reads?: object; parts?: object } = {},
 ) =>
   jsonResponse({
     route,
-    data: { ...extra.data, ...(extra.async ? { $async: extra.async } : {}) },
+    data: extra.async ? { $async: extra.async } : {},
     ...(extra.reads ? { reads: extra.reads } : {}),
     ...(extra.parts ? { parts: extra.parts } : {}),
     state: extra.state ?? {},

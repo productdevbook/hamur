@@ -1,11 +1,10 @@
 import { mkdir, readdir, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative } from "node:path"
-import { layoutName, type LayoutMap } from "../app/routes.ts"
 import { layerName } from "../config/layers.ts"
 import { sameText } from "../router/fold.ts"
 import { expandOptional } from "../router/pattern.ts"
 import type { RouteRecord } from "../scan/types.ts"
-import { appRules, matchAppRule, split, type AppRule } from "../shared/route-rules.ts"
+import { matchAppRule, split, type AppRule } from "../shared/route-rules.ts"
 import type { HamurContext } from "./context.ts"
 import { scriptBlocks } from "./source-scan.ts"
 import { inAppProgram } from "./typegen.ts"
@@ -197,63 +196,20 @@ export function ruleLayouts(
   return [...found]
 }
 
-/**
- * The loader data `parent()` gives: the nearest ancestor with a loader, else the layout's. The layout is the one the
- * run time picks: the chain's `meta` merged outermost first, as `toResolvedRoute` does, then the route rules' `appLayout` when the meta
- * sets none, then `layoutName`.
- */
-function parentData(hamur: HamurContext, chain: RouteRecord[], codes: string[]): string {
-  const ancestor = chain.slice(0, -1).findLast((route) => route.hasLoader)
-  if (ancestor) return `LoaderData<${q(ancestor.name)}> | undefined`
-  const loaded = hamur.layouts.filter((layout) => layout.loader).map((layout) => layout.name)
-  const meta: { layout?: LayoutValue } = {}
-  for (const code of codes) {
-    const layout = metaLayout(code)
-    if (layout !== undefined) Object.assign(meta, { layout })
-  }
-  let names: string[]
-  if (meta.layout === UNKNOWN) names = loaded
-  else {
-    const layouts: LayoutMap = Object.fromEntries(hamur.layouts.map((layout) => [layout.name, async () => ({})]))
-    const candidates =
-      meta.layout === undefined
-        ? ruleLayouts(appRules(hamur.routeRules), chain.at(-1)!, hamur.options.app.caseSensitive)
-        : [meta.layout]
-    names = []
-    for (const layout of candidates) {
-      try {
-        const name = layoutName(layout === undefined ? {} : { layout }, layouts)
-        if (name !== undefined && !names.includes(name)) names.push(name)
-      } catch {
-        continue
-      }
-    }
-  }
-  const data = names.filter((name) => loaded.includes(name)).map((name) => `LoaderData<${q(`layout:${name}`)}>`)
-  return [...data, "undefined"].join(" | ")
-}
-
-function routeTypes(hamur: HamurContext, chain: RouteRecord[], codes: string[]): string {
+function routeTypes(chain: RouteRecord[], code: string): string {
   const page = chain.at(-1)!
-  const name = q(page.name)
+  const types = join(dirname(page.file), "+types")
+  const from = (file: string) => `import(${q(relative(types, file).replace(/\\/g, "/"))})`
   const matches = chain.map(
     (route) =>
-      `{ name: ${q(route.name)}; params: ${route === page ? "Params" : paramsType(route.path)}; data: LoaderData<${q(route.name)}> | undefined }`,
+      `{ name: ${q(route.name)}; params: ${route === page ? "Params" : paramsType(route.path)}; data: ${route.reads ? `DataOf<typeof ${from(route.file)}.reads> | undefined` : "undefined"} }`,
   )
   return [
-    `import type { LoadContext as BaseLoadContext, LoaderData, HamurSearch } from "hamur/app";`,
+    ...(chain.some((route) => route.reads) ? [`import type { DataOf } from "hamur/app";`] : []),
     "export declare namespace Route {",
-    `  type Name = ${name};`,
+    `  type Name = ${q(page.name)};`,
     `  type Params = ${paramsType(page.path)};`,
-    `  type ParentData = ${parentData(hamur, chain, codes)};`,
-    `  interface LoadContext extends Omit<BaseLoadContext, "params" | "search" | "parent"> {`,
-    "    params: Params;",
-    `    search: HamurSearch[${name}];`,
-    "    parent(): Promise<ParentData>;",
-    "  }",
-    "  type Load<T = unknown> = (ctx: LoadContext) => T | Promise<T>;",
-    `  type LoadData = LoaderData<${name}>;`,
-    `  type Errors = ${ERRORS_EXPORT.test(codes.at(-1)!) ? `import(${q(`../${basename(page.file)}`)}).Errors` : "{}"};`,
+    `  type Errors = ${ERRORS_EXPORT.test(code) ? `${from(page.file)}.Errors` : "{}"};`,
     `  type Matches = readonly [${matches.join(", ")}];`,
     "}",
     "",
@@ -301,9 +257,8 @@ export async function writePageTypes(hamur: HamurContext): Promise<void> {
     for (const route of routes) {
       const chain = [...ancestors, route]
       const path = typesPath(hamur, route.file)
-      const chainCodes = await Promise.all(chain.map((entry) => codeOf(entry.file)))
-      if (path !== undefined && chainCodes.every((code) => code !== undefined))
-        targets.set(join(dir, path), routeTypes(hamur, chain, chainCodes as string[]))
+      const code = await codeOf(route.file)
+      if (path !== undefined && code !== undefined) targets.set(join(dir, path), routeTypes(chain, code))
       await visit(route.children, chain)
       for (const slot of Object.values(route.slots ?? {}))
         for (const list of [slot.routes, slot.intercepts]) await visit(list, [])

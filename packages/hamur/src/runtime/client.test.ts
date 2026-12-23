@@ -15,20 +15,15 @@ import { read, type Reads } from "../app/read.ts"
 import { setFunctionPage } from "../app/function-page.ts"
 import { addRouteMiddleware, defineRouteMiddleware, type Middleware } from "../app/middleware.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
-import * as loadersFeature from "../app/navigator/loaders.ts"
-import * as loadsFeature from "../app/navigator/loads.ts"
 import * as readsFeature from "../app/navigator/reads.ts"
 import { idle, installHead } from "../app/navigator/test-helpers.ts"
-import { holdClicks, loadAppModules, start as startClient } from "./client.ts"
+import { holdClicks, loadAppModules, start } from "./client.ts"
 import { installPreload } from "./preload.ts"
 import { RELOAD_KEY, type ChunkErrorInfo } from "../app/chunk.ts"
 import { createError } from "../app/error.ts"
 import { settledOf } from "../shared/deferred.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { appGlobal } from "../shared/app-id.ts"
-
-const start = (options: Parameters<typeof startClient>[0]) =>
-  startClient({ ...options, features: { loaders: loadersFeature, loads: loadsFeature, ...options.features } })
 
 const jsonResponse = (value: unknown, init: ResponseInit = {}) =>
   new Response(stringify(value), { ...init, headers: { "content-type": "application/json" } })
@@ -256,14 +251,14 @@ test("start settles the deferred values queued before the entry ran, marks them 
   }
 })
 
-test("the lazy reads a stored shell left pending are filled by their resolve scripts, whose ids go on from those of the data", async () => {
+test("the lazy reads a stored shell left pending are filled by their resolve scripts", async () => {
   const resolveQueue = globalThis as { __hamur_resolve?: Array<[number, 0 | 1, string]> }
-  resolveQueue.__hamur_resolve = [[1, 0, '"queued"']]
+  resolveQueue.__hamur_resolve = [[0, 0, '"queued"']]
   install(
     JSON.stringify({
       route: "index",
-      data: { index: { slow: ["$Q", 0] } },
-      reads: { index: { early: ["$Q", 1], later: ["$Q", 2], refused: ["$Q", 3] } },
+      data: {},
+      reads: { index: { early: ["$Q", 0], later: ["$Q", 1], refused: ["$Q", 2] } },
       state: {},
       config: { public: {} },
       serverRendered: true,
@@ -284,134 +279,13 @@ test("the lazy reads a stored shell left pending are filled by their resolve scr
         update() {},
       },
     })
-    resolveQueue.__hamur_resolve!.push([3, 1, stringify(createError({ status: 401 }))])
-    resolveQueue.__hamur_resolve!.push([2, 0, '"of this visitor"'])
+    resolveQueue.__hamur_resolve!.push([2, 1, stringify(createError({ status: 401 }))])
+    resolveQueue.__hamur_resolve!.push([1, 0, '"of this visitor"'])
     expect(await shown.later).toBe("of this visitor")
     await expect(shown.refused).rejects.toMatchObject({ status: 401 })
   } finally {
     delete resolveQueue.__hamur_resolve
   }
-})
-
-test("on a static site the deferred values a shell left pending are filled from the route's load run in the browser, by key", async () => {
-  const shellPayload = JSON.stringify({
-    route: "index",
-    data: { index: { title: "Lamp", greeting: ["$Q", 0], plain: ["$Q", 1], missing: ["$Q", 2] } },
-    state: {},
-    config: { public: {} },
-    serverRendered: true,
-  })
-  const loads: string[] = []
-  const shellRoutes: LazyRoute[] = [
-    {
-      name: "index",
-      path: "/",
-      hasLoader: true,
-      sharedLoader: async () => ({
-        load: () => (loads.push("index"), { title: "Other", greeting: Promise.resolve("Hello guest"), plain: "as is" }),
-      }),
-      children: [],
-      component: async () => ({ default: "home" }),
-    },
-  ]
-  const run = async () => {
-    let seen: Record<string, Promise<unknown>> = {}
-    let title: unknown
-    await start({
-      routes: shellRoutes,
-      rootId: "__hamur",
-      adapter: {
-        hydrate(ctx) {
-          const data = (ctx.payload.data as Record<string, Record<string, unknown>>).index!
-          title = data.title
-          seen = data as Record<string, Promise<unknown>>
-        },
-        mount() {},
-        update() {},
-      },
-    })
-    return { seen, title }
-  }
-
-  install(shellPayload)
-  setPrerenderedData(true)
-  try {
-    const { seen, title } = await run()
-    expect(title).toBe("Lamp")
-    expect(await seen.greeting).toBe("Hello guest")
-    expect(await seen.plain).toBe("as is")
-    const missing = (await seen.missing!.catch((error: unknown) => error)) as {
-      name: string
-      status: number
-      message: string
-    }
-    expect([missing.name, missing.status, missing.message]).toEqual([
-      "HamurError",
-      500,
-      "The load of index gave no deferred value missing for its shell",
-    ])
-    expect(loads).toEqual(["index"])
-  } finally {
-    setPrerenderedData(false)
-  }
-
-  install(shellPayload)
-  loads.length = 0
-  try {
-    const { seen } = await run()
-    await Bun.sleep(5)
-    expect(loads).toEqual([])
-    expect(settledOf(seen.greeting!)).toBeUndefined()
-  } finally {
-    delete (globalThis as { __hamur_resolve?: unknown }).__hamur_resolve
-  }
-})
-
-test("a shell hole whose load throws in the browser settles as that error, a HamurError", async () => {
-  const { promise, resolve } = Promise.withResolvers<{ greeting: Promise<unknown> }>()
-  install(
-    JSON.stringify({
-      route: "index",
-      data: { index: { greeting: ["$Q", 0] } },
-      state: {},
-      config: { public: {} },
-      serverRendered: true,
-    }),
-  )
-  setPrerenderedData(true)
-  try {
-    await start({
-      routes: [
-        {
-          name: "index",
-          path: "/",
-          hasLoader: true,
-          sharedLoader: async () => ({
-            load: () => {
-              throw createError({ status: 404, message: "No greeting" })
-            },
-          }),
-          children: [],
-          component: async () => ({ default: "home" }),
-        },
-      ],
-      rootId: "__hamur",
-      adapter: {
-        hydrate: (ctx) => resolve((ctx.payload.data as Record<string, { greeting: Promise<unknown> }>).index!),
-        mount() {},
-        update() {},
-      },
-    })
-  } finally {
-    setPrerenderedData(false)
-    delete (globalThis as { __hamur_resolve?: unknown }).__hamur_resolve
-  }
-  const failed = (await (await promise).greeting.catch((error: unknown) => error)) as {
-    name: string
-    status: number
-    message: string
-  }
-  expect([failed.name, failed.status, failed.message]).toEqual(["HamurError", 404, "No greeting"])
 })
 
 test("component data of payload.data.$async is restored into app.asyncData before hydration", async () => {
@@ -1025,18 +899,6 @@ test("loadAppModules returns the modules, retries a chunk error once, reloads af
   expect(reloads).toBe(1)
 })
 
-const nested: LazyRoute[] = [
-  {
-    name: "layout",
-    path: "/",
-    hasLoader: true,
-    component: async () => ({ default: "layout" }),
-    children: [
-      { name: "index", path: "/", hasLoader: true, children: [], component: async () => ({ default: "home" }) },
-    ],
-  },
-]
-
 const withFetch = async (fetcher: (url: string) => Promise<Response>, run: () => Promise<void>) => {
   const saved = globalThis.fetch
   ;(globalThis as { fetch: unknown }).fetch = fetcher
@@ -1122,40 +984,6 @@ test("#__hamur_modules adds the late entries to payload.modules before the plugi
     i18n: { "d|en|{}": { "1": "early", "2": "late" }, "n|en|{}": { "3": "three" } },
     other: { at: new Date(4) },
   })
-})
-
-test("a payload without omitted fetches nothing before hydrate", async () => {
-  install({ route: "index", data: { index: 1 }, state: {}, config: { public: {} }, serverRendered: true })
-  await start({ routes: nested, rootId: "__hamur", adapter: { hydrate() {}, mount() {}, update() {} } })
-  expect(requests).toEqual([])
-})
-
-test("a failed fetch of the omitted routes rejects the hydrating start without hydrating; a non-JSON answer reloads", async () => {
-  install({
-    route: "index",
-    data: {},
-    omitted: ["index"],
-    state: {},
-    config: { public: {} },
-    serverRendered: true,
-  })
-  const hydrated: string[] = []
-  const adapter = { hydrate: () => void hydrated.push("hydrate"), mount() {}, update() {} }
-  setPrerenderedData(true)
-  try {
-    await withFetch(
-      async () => jsonResponse({ error: new Error("down") }, { status: 500 }),
-      async () => void (await expect(start({ routes: nested, rootId: "__hamur", adapter })).rejects.toThrow("down")),
-    )
-    await withFetch(
-      async () => new Response("<html></html>", { headers: { "content-type": "text/html" } }),
-      () => start({ routes: nested, rootId: "__hamur", adapter }),
-    )
-  } finally {
-    setPrerenderedData(false)
-  }
-  expect(hydrated).toEqual([])
-  expect(reloads).toBe(1)
 })
 
 test("a plugin's app:mounted hook that throws does not hold isReady() or the enter navigation", async () => {
@@ -1390,63 +1218,6 @@ test("under \"fuzzy\" start rebuilds the server's tree for a URL no page matches
       ["item", "Item"],
       ["item:outlet-not-found", "OutletNotFound"],
     ],
-  ])
-})
-
-test("a prerendered page whose only load is a slot's reads the slot's data from the payload file, on an SPA first load and for an omitted load on hydration", async () => {
-  let ran = 0
-  const slotted: LazyRoute[] = [
-    {
-      ...routes[0]!,
-      slots: {
-        side: {
-          routes: [
-            {
-              name: "index@side",
-              path: "/",
-              hasLoader: true,
-              sharedLoader: async () => ({ load: () => (ran++, "browser") }),
-              children: [],
-              component: async () => ({ default: "side" }),
-            },
-          ],
-        },
-      },
-    },
-  ]
-  const seen: Array<{ data: unknown; outlet: unknown }> = []
-  const look = (ctx: {
-    payload: { data?: unknown }
-    tree: { components: Array<{ outlets?: Record<string, { components: Array<{ id: string }> }> }> }
-  }) =>
-    void seen.push({
-      data: ctx.payload.data,
-      outlet: ctx.tree.components[0]!.outlets?.side?.components.map((entry) => entry.id),
-    })
-  const adapter = { hydrate: look, mount: look, update() {} }
-  const fetched: string[] = []
-  setPrerenderedData(true)
-  try {
-    const payloadFile = async (url: string) => (fetched.push(url), jsonResponse({ data: { "index@side": "file" } }))
-    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
-    await withFetch(payloadFile, () => start({ routes: slotted, rootId: "__hamur", adapter }))
-    install({
-      route: "index",
-      data: {},
-      omitted: ["index@side"],
-      state: {},
-      config: { public: {} },
-      serverRendered: true,
-    })
-    await withFetch(payloadFile, () => start({ routes: slotted, rootId: "__hamur", adapter }))
-  } finally {
-    setPrerenderedData(false)
-  }
-  expect(fetched).toHaveLength(2)
-  expect(ran).toBe(0)
-  expect(seen).toEqual([
-    { data: { "index@side": "file" }, outlet: ["index@side"] },
-    { data: { "index@side": "file" }, outlet: ["index@side"] },
   ])
 })
 
@@ -1748,48 +1519,6 @@ test.each([
   expect(mounted.some(({ error }) => error) || failed !== undefined).toBe(true)
   for (const { aborted } of mounted) expect(aborted).toEqual([true])
 })
-
-test.each(["page", "slot"])(
-  "on an SPA first load the redirect of a load of the %s that dropped the client data is followed",
-  async (where) => {
-    const getMe = Object.assign(async () => "me", { id: "me" })
-    const reads = { me: read(getMe) } as unknown as Reads
-    const leaving: Partial<LazyRoute> = {
-      component: async () => ({ default: "home", reads }),
-      reads: { me: { h: "me", code: true } },
-      hasLoader: true,
-      sharedLoader: async () => ({
-        load: async () => {
-          await Bun.sleep(5)
-          dropCachedData()
-          throw redirect("/login")
-        },
-      }),
-    }
-    const side: LazyRoute = {
-      name: "index@side",
-      path: "/",
-      children: [],
-      component: async () => ({ default: "side" }),
-    }
-    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
-    const replaced: string[] = []
-    ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
-    const mounted: unknown[] = []
-    await start({
-      routes: [
-        where === "page"
-          ? { ...routes[0]!, ...leaving }
-          : { ...routes[0]!, slots: { side: { routes: [{ ...side, ...leaving }] } } },
-      ],
-      rootId: "__hamur",
-      features: { reads: readsFeature },
-      adapter: { hydrate() {}, mount: () => void mounted.push(where), update() {} },
-    })
-    expect(replaced).toEqual(["/login"])
-    expect(mounted).toEqual([])
-  },
-)
 
 test.each(["page", "slot"])(
   "on an SPA first load the redirect of a read of the %s that dropped the client data is followed",
@@ -2600,49 +2329,43 @@ test("a slot whose search schema refuses the query of the URL gets the read of a
   expect(hydrated).toEqual({ "index@side": { tab: "handler" } })
 })
 
-test.each([
-  ["without load files", false],
-  ["with a load file", true],
-] as const)(
-  "on a static build a shell whose payload file names a part that cannot be read fails with the part named, %s",
-  async (_, hasLoader) => {
-    install({ route: "docs-a", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
-    ;(location as unknown as { href: string }).href = "http://localhost/docs/a"
-    const mounted: string[] = []
-    const calls: string[] = []
-    setPrerenderedData(true)
-    try {
-      await withFetch(
-        async (input) =>
-          new URL(input, "http://localhost").pathname === "/docs/a/_payload.json"
-            ? jsonResponse({
-                route: "docs-a",
-                data: {},
-                reads: { docs: { user: "build" } },
-                parts: { docs: { tree: PART } },
-                state: {},
-              })
-            : new Response("missing", { status: 404 }),
-        async () =>
-          void (await expect(
-            start({
-              routes: docsRoutes(calls).map((route) => (hasLoader ? { ...route, hasLoader } : route)),
-              rootId: "__hamur",
-              features: { reads: readsFeature },
-              adapter: { hydrate() {}, mount: () => void mounted.push("mount"), update() {} },
-            }),
-          ).rejects.toThrow(
-            `the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); a static build has no server to ask instead`,
-          )),
-      )
-    } finally {
-      setPrerenderedData(false)
-    }
-    expect(mounted).toEqual([])
-    expect(calls.filter((call) => call.startsWith("read "))).toEqual([])
-    expect(reloads).toBe(0)
-  },
-)
+test("on a static build a shell whose payload file names a part that cannot be read fails with the part named", async () => {
+  install({ route: "docs-a", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  ;(location as unknown as { href: string }).href = "http://localhost/docs/a"
+  const mounted: string[] = []
+  const calls: string[] = []
+  setPrerenderedData(true)
+  try {
+    await withFetch(
+      async (input) =>
+        new URL(input, "http://localhost").pathname === "/docs/a/_payload.json"
+          ? jsonResponse({
+              route: "docs-a",
+              data: {},
+              reads: { docs: { user: "build" } },
+              parts: { docs: { tree: PART } },
+              state: {},
+            })
+          : new Response("missing", { status: 404 }),
+      async () =>
+        void (await expect(
+          start({
+            routes: docsRoutes(calls),
+            rootId: "__hamur",
+            features: { reads: readsFeature },
+            adapter: { hydrate() {}, mount: () => void mounted.push("mount"), update() {} },
+          }),
+        ).rejects.toThrow(
+          `the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); a static build has no server to ask instead`,
+        )),
+    )
+  } finally {
+    setPrerenderedData(false)
+  }
+  expect(mounted).toEqual([])
+  expect(calls.filter((call) => call.startsWith("read "))).toEqual([])
+  expect(reloads).toBe(0)
+})
 
 const resumable = (loaded: string[]) => ({
   routes: [

@@ -182,14 +182,6 @@ export function isRestartFile(file: string, rootDir: string, rootDirs: Set<strin
   return (rootDirs.has(dir) && RESTART_FILES.has(name)) || (dir === rootDir && DEPENDENCY_FILES.has(name))
 }
 
-function loaderFiles(routes: RouteRecord[], files = new Set<string>()): Set<string> {
-  for (const route of routes) {
-    if (route.loader) files.add(route.loader)
-    loaderFiles(route.children, files)
-  }
-  return files
-}
-
 function pageFiles(routes: RouteRecord[], files = new Set<string>()): Set<string> {
   for (const route of routes) {
     files.add(route.file)
@@ -1384,13 +1376,9 @@ export async function runDev(
     ])
   }
 
-  /** Loaders, `.server.*` files and `server/` feed page data but not the client bundle, so HMR cannot show their edits. */
+  /** `.server.*` files and `server/` feed page data but not the client bundle, so HMR cannot show their edits. */
   function changesData(file: string): boolean {
-    return (
-      layered.some((dirs) => isInside(file, dirs.serverDir)) ||
-      SERVER_ONLY.test(file) ||
-      loaderFiles(hamur.routes).has(file)
-    )
+    return layered.some((dirs) => isInside(file, dirs.serverDir)) || SERVER_ONLY.test(file)
   }
 
   async function reloadErrorPages(): Promise<void> {

@@ -17,7 +17,6 @@ import {
   install,
   installHead,
   jsonResponse,
-  loadPage,
   makeNavigator,
   page,
   payloadAnswer,
@@ -48,7 +47,7 @@ afterEach(() => {
 })
 
 function staticSetup(
-  update: (ctx: { route: { name: string }; payload: { data?: unknown } }, app: AppContext) => void | Promise<void>,
+  update: (ctx: { route: { name: string }; payload: { reads?: unknown } }, app: AppContext) => void | Promise<void>,
   respond: (url: string) => Promise<Response>,
 ) {
   setPrerenderedData(true)
@@ -69,7 +68,7 @@ function staticSetup(
   return { calls, requests, app, navigator }
 }
 
-test("a static navigation reads the payload file of a page without a loader and restores $async and new state keys before update", async () => {
+test("a static navigation reads the payload file of a page and restores $async and new state keys before update", async () => {
   try {
     const seen: unknown[] = []
     const { calls, requests, app, navigator } = staticSetup(
@@ -79,7 +78,7 @@ test("a static navigation reads the payload file of a page without a loader and 
           k: app.asyncData!.get("k")?.data,
           kept: app.state.get("kept"),
           fresh: app.state.get("fresh"),
-          data: ctx.payload.data,
+          reads: ctx.payload.reads,
         })
         calls.push(`update:${ctx.route.name}`)
       },
@@ -87,12 +86,12 @@ test("a static navigation reads the payload file of a page without a loader and 
         payloadAnswer("plain", {
           async: { k: { data: 42 } },
           state: { kept: "build", fresh: "build" },
-          data: { plain: { x: 1 } },
+          reads: { plain: { x: 1 } },
         }),
     )
     await navigator.navigate("/plain?q=1")
     expect(requests).toEqual(["/plain/_payload.json?_b=b1"])
-    expect(seen).toEqual([{ hydrating: true, k: 42, kept: "client", fresh: "build", data: { plain: { x: 1 } } }])
+    expect(seen).toEqual([{ hydrating: true, k: 42, kept: "client", fresh: "build", reads: { plain: { x: 1 } } }])
     expect(calls).toEqual(["update:plain", "finish:plain:false"])
     expect(app.asyncData!.hydrating).toBe(false)
   } finally {
@@ -196,7 +195,7 @@ test("a static navigation redirected while it renders ends its hydration, and th
   }
 })
 
-test("a static prefetch reads the payload file of a page without a loader, and the navigation reuses it", async () => {
+test("a static prefetch reads the payload file of a page, and the navigation reuses it", async () => {
   try {
     const { requests, navigator } = staticSetup(
       () => {},
@@ -249,7 +248,7 @@ test("a payload file behind a Basic challenge: the navigation is a document load
   }
 })
 
-/** A server preset build that writes `_payloads.json`; `answer` answers the list, the payload files and the parts, the rest is `load`'s. */
+/** A server preset build that writes `_payloads.json`; `answer` answers the list, the payload files and the parts, the rest is the handlers'. */
 function listSetup(
   answer: (url: URL) => Promise<Response | undefined> | Response | undefined,
   extra: Partial<NavigatorOptions> = {},
@@ -258,7 +257,7 @@ function listSetup(
   return setup(
     async (input) =>
       (await answer(new URL(input, "http://localhost"))) ??
-      routesAnswer({ slow: { from: "load" }, fast: { from: "load" } }),
+      routesAnswer({ slow: { from: "handler" }, fast: { from: "handler" } }),
     { paths: { ...emptyClientPaths(), payloads: true }, ...extra },
   )
 }
@@ -289,7 +288,7 @@ describe("the payload list", () => {
     await navigator.navigate("/slow")
     await navigator.navigate("/fast")
     expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1", "/fast"])
-    expect(updates.map(({ data }) => data)).toEqual([{ slow: { from: "file" } }, { fast: { from: "load" } }])
+    expect(updates.map(({ data }) => data)).toEqual([{ slow: { from: "file" } }, { fast: { from: "handler" } }])
   })
 
   test("a navigation that starts while the list is in flight loads its chunks meanwhile and waits for the list", async () => {
@@ -406,7 +405,7 @@ describe("the payload list", () => {
       await navigator.navigate("/slow")
       await navigator.navigate("/fast")
       expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow", "/fast"])
-      expect(updates[0]?.data).toEqual({ slow: { from: "load" } })
+      expect(updates[0]?.data).toEqual({ slow: { from: "handler" } })
     })
 
   test("a part is fetched once at its asset URL and filled in; a part in the cache makes no request", async () => {
@@ -507,148 +506,43 @@ describe("the payload list", () => {
   })
 })
 
-describe("a payload key with a query", () => {
+describe("the $async entries of the file of a query", () => {
   afterEach(() => setBuildId(undefined))
 
   const VUE = "/docs/dialog/_search/framework~3Dvue/_payload.json"
-  const REACT = "/docs/dialog/_search/framework~3Dreact/_payload.json"
-  const PLAIN = "/docs/dialog/_payload.json"
-  const docsPage = (searchKeys: string[] | null): LazyRoute => ({
-    ...loadPage("docs", "/docs/:component"),
-    ...(searchKeys ? { searchKeys } : {}),
-  })
-  const fileAnswer = (framework: string | null) =>
-    jsonResponse({
-      route: "docs",
-      data: { docs: { from: "file", framework }, $async: { k: { data: framework } } },
-      state: {},
-      buildId: "b1",
-    })
 
-  /** `/docs/:component` with `searchKeys`, on a build whose list holds the dialog page for no query, vue and react. */
-  function keySetup(extra: Partial<NavigatorOptions> = {}, searchKeys: string[] | null = ["framework"]) {
+  /** `/docs/:component`, whose read takes `framework`, on a build whose list holds the dialog page for no query and vue. */
+  function keySetup() {
     const app = testApp()
     const primed: unknown[] = []
     const prime = app.asyncData!.prime.bind(app.asyncData)
     app.asyncData!.prime = (entries) => (primed.push(entries), prime(entries))
-    setBuildId("b1")
-    const made = setup(
-      async (input) => {
-        const { pathname } = new URL(input, "http://localhost")
-        if (pathname === "/_payloads.json")
-          return listAnswer(["/docs/dialog", "/docs/dialog?framework=react", "/docs/dialog?framework=vue"])
-        if (pathname === VUE) return fileAnswer("vue")
-        if (pathname === REACT) return fileAnswer("react")
-        if (pathname === PLAIN) return fileAnswer(null)
-        return routesAnswer({ docs: { from: "load" } })
-      },
-      {
-        app,
-        routes: [page("index", "/"), docsPage(searchKeys)],
-        paths: { ...emptyClientPaths(), payloads: true },
-        ...extra,
-      },
+    const made = listSetup(
+      ({ pathname }) =>
+        pathname === "/_payloads.json"
+          ? listAnswer(["/docs/dialog", "/docs/dialog?framework=vue"])
+          : pathname === VUE
+            ? payloadAnswer("docs", { reads: { docs: { page: "vue" } }, async: { k: { data: "vue" } } })
+            : undefined,
+      { app, routes: [page("index", "/"), page("docs", "/docs/:component", ["framework"])] },
     )
     return { ...made, primed }
   }
 
-  test("a link with a listed query reads the file of that query and runs no load, and its $async entries are primed", async () => {
+  test("are primed by a link with that query", async () => {
     const { requests, updates, primed, navigator } = keySetup()
     await navigator.navigate("/docs/dialog?framework=vue")
     expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${VUE}?_b=b1`])
-    expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: "vue" } })
+    expect(updates.at(-1)?.data).toEqual({ docs: "vue" })
     expect(primed).toEqual([{ k: { data: "vue" } }])
   })
 
-  test("a query key beside the declared ones reads the same file, and its $async entries are not primed", async () => {
+  test("are not primed by a link with one more query key, which reads the same file", async () => {
     const { requests, updates, primed, navigator } = keySetup()
     await navigator.navigate("/docs/dialog?utm_source=x&framework=vue")
     expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${VUE}?_b=b1`])
-    expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: "vue" } })
+    expect(updates.at(-1)?.data).toEqual({ docs: "vue" })
     expect(primed).toEqual([])
-  })
-
-  test("a query with no declared key reads the file for no query", async () => {
-    const { requests, updates, navigator } = keySetup()
-    await navigator.navigate("/docs/dialog?utm_source=x")
-    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${PLAIN}?_b=b1`])
-    expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: null } })
-  })
-
-  test("a value the list does not hold runs load", async () => {
-    const { requests, updates, navigator } = keySetup()
-    await navigator.navigate("/docs/dialog?framework=cobol")
-    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/docs/dialog?framework=cobol"])
-    expect(updates.at(-1)?.data).toEqual({ docs: { from: "load" } })
-  })
-
-  const withMiddleware: Array<[string, Partial<NavigatorOptions>]> = [
-    ["a module's middleware", { middleware: [{ name: "pass", load: async () => ({ default: () => undefined }) }] }],
-    [
-      "a page's meta.middleware",
-      {
-        routes: [
-          page("index", "/"),
-          {
-            ...docsPage(["framework"]),
-            component: async () => ({ default: "docs", meta: { middleware: [() => undefined] } }),
-          },
-        ],
-      },
-    ],
-  ]
-  for (const [label, extra] of withMiddleware)
-    test(`with ${label}, which sees the whole query, a key beside the declared ones runs load and the listed query reads its file`, async () => {
-      const { requests, updates, navigator } = keySetup(extra)
-      await navigator.navigate("/docs/dialog?utm_source=x&framework=vue")
-      expect(sentPaths(requests)).not.toContain(`${VUE}?_b=b1`)
-      expect(updates.at(-1)?.data).toEqual({ docs: { from: "load" } })
-      await navigator.navigate("/docs/dialog?framework=react")
-      expect(sentPaths(requests).at(-1)).toBe(`${REACT}?_b=b1`)
-      expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: "react" } })
-    })
-
-  test("a page loader without searchKeys runs load for a URL with a query, and reads the file for one without", async () => {
-    const { requests, navigator } = keySetup({}, null)
-    await navigator.navigate("/docs/dialog?framework=vue")
-    await navigator.navigate("/docs/dialog")
-    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/docs/dialog?framework=vue", `${PLAIN}?_b=b1`])
-  })
-
-  for (const [label, layoutSearchKeys, expected] of [
-    ["without searchKeys runs load", {}, "/docs/dialog?framework=vue"],
-    ["with searchKeys = [] reads the file", { default: [] }, `${VUE}?_b=b1`],
-  ] as const)
-    test(`a layout loader ${label}`, async () => {
-      const { requests, navigator } = keySetup({
-        layouts: { default: async () => ({ default: "default" }) },
-        layoutLoaders: ["default"],
-        layoutSharedLoaders: { default: async () => ({ load: () => "layout" }) },
-        layoutSearchKeys,
-      })
-      await navigator.navigate("/docs/dialog?framework=vue")
-      expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", expected])
-    })
-
-  test("a click from ?framework=vue to ?framework=react reads the other file, and back to vue reads none", async () => {
-    const { requests, updates, navigator } = keySetup()
-    await navigator.navigate("/docs/dialog?framework=vue")
-    await navigator.navigate("/docs/dialog?framework=react")
-    await navigator.navigate("/docs/dialog?framework=react&utm_source=x")
-    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${VUE}?_b=b1`, `${REACT}?_b=b1`])
-    expect(updates.map(({ data }) => (data as { docs: { framework: string } }).docs.framework)).toEqual([
-      "vue",
-      "react",
-      "react",
-    ])
-  })
-
-  test("a prefetch and the click that follows send one request for the file", async () => {
-    const { requests, updates, navigator } = keySetup()
-    await navigator.prefetch("/docs/dialog?framework=vue")
-    await navigator.navigate("/docs/dialog?framework=vue")
-    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${VUE}?_b=b1`])
-    expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: "vue" } })
   })
 })
 
@@ -675,7 +569,7 @@ describe("the islands a payload file names", () => {
         const { pathname } = new URL(input, "http://localhost")
         if (pathname === "/_payloads.json")
           return listAnswer(["/blog/h", ...Array.from({ length: 100 }, (_, at) => `/blog/p${at}`)])
-        if (!pathname.endsWith("/_payload.json")) return routesAnswer({ post: { from: "load" } })
+        if (!pathname.endsWith("/_payload.json")) return routesAnswer({ post: { from: "handler" } })
         files.push(pathname)
         return jsonResponse({
           route: "post",
@@ -893,7 +787,7 @@ describe("ahead of the click", () => {
         sent.push({ path: pathname, ...(init?.priority ? { priority: init.priority } : {}) })
         if (pathname === "/_payloads.json") return listAnswer(listed)
         if (pathname.endsWith("/_payload.json")) return postFile(pathname)
-        return routesAnswer({ post: { from: "load" } })
+        return routesAnswer({ post: { from: "handler" } })
       },
     })
     const files = () => sent.filter(({ path }) => path.endsWith("/_payload.json"))
@@ -932,7 +826,7 @@ describe("ahead of the click", () => {
             state: {},
             buildId: "b1",
           })
-        return routesAnswer({ post: { from: "load" } })
+        return routesAnswer({ post: { from: "handler" } })
       },
     })
     try {
@@ -1166,7 +1060,7 @@ describe("a payload key the list names empty", () => {
     const { requests, navigator } = listSetup(({ pathname }) =>
       pathname === "/_payloads.json" ? list([], ["/plain"]) : undefined,
     )
-    expect(await navigator.prefetch("/plain")).toEqual({ type: "loaded", data: {} })
+    expect(await navigator.prefetch("/plain")).toEqual({ type: "loaded" })
     await navigator.navigate("/plain")
     expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1"])
   })
@@ -1181,7 +1075,7 @@ describe("a payload key the list names empty", () => {
       fetch: async (input) => {
         const { pathname } = new URL(input, "http://localhost")
         if (pathname === "/_payloads.json") return list(listed, empty)
-        if (!pathname.endsWith("/_payload.json")) return routesAnswer({ post: { from: "load" } })
+        if (!pathname.endsWith("/_payload.json")) return routesAnswer({ post: { from: "handler" } })
         files.push(pathname)
         return jsonResponse({
           route: "post",
@@ -1232,20 +1126,26 @@ describe("a payload key the list names empty", () => {
         fetch: async (input) => {
           requests.push(input)
           const { pathname } = new URL(input, "http://localhost")
-          return pathname === "/_payloads.json" ? answer() : payloadAnswer(pathname.split("/")[1]!, { data: { x: 1 } })
+          const route = pathname.split("/")[1]!
+          return pathname === "/_payloads.json"
+            ? answer()
+            : payloadAnswer(route, { reads: { [route]: { page: { x: 1 } } } })
         },
       })
       return { requests, seen, navigator }
     }
 
     test("a click to an empty key sends no request and paints as prerendered; another page reads its file", async () => {
-      const { requests, seen, navigator } = staticListSetup(() => list([], ["/plain"]))
+      const { requests, seen, navigator } = staticListSetup(() => list([], ["/plain"]), true, [
+        ...routes,
+        page("read", "/read", true),
+      ])
       await navigator.navigate("/plain")
-      await navigator.navigate("/login")
-      expect(requests).toEqual(["/_payloads.json?_b=b1", "/login/_payload.json?_b=b1"])
+      await navigator.navigate("/read")
+      expect(requests).toEqual(["/_payloads.json?_b=b1", "/read/_payload.json?_b=b1"])
       expect(seen).toEqual([
         { route: "plain", data: {}, prerendered: true },
-        { route: "login", data: { x: 1 }, prerendered: true },
+        { route: "read", data: { read: { x: 1 } }, prerendered: true },
       ])
     })
 
@@ -1255,15 +1155,18 @@ describe("a payload key the list names empty", () => {
     ] as const)
       for (const payloads of [true, "all"] as const)
         test(`${label}, payloads ${payloads}: the click reads the file`, async () => {
-          const { requests, seen, navigator } = staticListSetup(answer, payloads)
+          const { requests, seen, navigator } = staticListSetup(answer, payloads, [
+            page("index", "/"),
+            page("plain", "/plain", true),
+          ])
           await navigator.navigate("/plain")
           expect(requests).toEqual(["/_payloads.json?_b=b1", "/plain/_payload.json?_b=b1"])
-          expect(seen.map(({ data }) => data)).toEqual([{ x: 1 }])
+          expect(seen.map(({ data }) => data)).toEqual([{ plain: { x: 1 } }])
         })
 
-    test("where the list names every file, a page without a load it does not name has none, so a click, a prefetch and a refresh ask for none", async () => {
+    test("where the list names every file, a page it does not name has none, so a click, a prefetch and a refresh ask for none", async () => {
       const { requests, seen, navigator } = staticListSetup(() => list(["/about"], []), "all")
-      expect(await navigator.prefetch("/plain")).toEqual({ type: "loaded", data: {} })
+      expect(await navigator.prefetch("/plain")).toEqual({ type: "loaded" })
       await navigator.navigate("/plain")
       await navigator.refresh()
       expect(requests).toEqual(["/_payloads.json?_b=b1"])
@@ -1271,24 +1174,19 @@ describe("a payload key the list names empty", () => {
       expect(location.href).toBe("http://localhost/plain")
     })
 
-    test("where the list names every file, a page it names reads its file, and one with a load reads it without waiting for the list", async () => {
-      const answer = Promise.withResolvers<Response>()
-      const { requests, seen, navigator } = staticListSetup(() => answer.promise, "all", [
+    test("where the list names every file, a page it names reads its file", async () => {
+      const { requests, seen, navigator } = staticListSetup(() => list(["/plain"], []), "all", [
         page("index", "/"),
-        page("plain", "/plain"),
-        loadPage("slow", "/slow"),
+        page("plain", "/plain", true),
       ])
-      await navigator.navigate("/slow")
-      expect(requests).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
-      expect(seen.map(({ route }) => route)).toEqual(["slow"])
-      answer.resolve(list(["/plain"], []))
       await navigator.navigate("/plain")
-      expect(requests).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1", "/plain/_payload.json?_b=b1"])
+      expect(requests).toEqual(["/_payloads.json?_b=b1", "/plain/_payload.json?_b=b1"])
+      expect(seen.map(({ data }) => data)).toEqual([{ plain: { x: 1 } }])
     })
 
     test("prefetch() of an empty key is loaded with no request", async () => {
       const { requests, navigator } = staticListSetup(() => list([], ["/plain"]))
-      expect(await navigator.prefetch("/plain")).toEqual({ type: "loaded", data: {} })
+      expect(await navigator.prefetch("/plain")).toEqual({ type: "loaded" })
       await navigator.navigate("/plain")
       expect(requests).toEqual(["/_payloads.json?_b=b1"])
     })

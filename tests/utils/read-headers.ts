@@ -3,7 +3,6 @@ import type { RenderContext } from "../../packages/hamur/src/adapter/types.ts"
 import { createError } from "../../packages/hamur/src/app/error.ts"
 import { redirect } from "../../packages/hamur/src/app/redirect.ts"
 import { useResponseHeader } from "../../packages/hamur/src/app/response.ts"
-import type { LoaderModule } from "../../packages/hamur/src/app/loader.ts"
 import type { LayoutLoader, LazyRoute } from "../../packages/hamur/src/app/routes.ts"
 import type { Handler } from "../../packages/hamur/src/app/server-function.ts"
 import { after } from "../../packages/hamur/src/server/after.ts"
@@ -47,24 +46,18 @@ function tables(declared: Declared) {
   }
 }
 
-const page = (name: string, path: string, declared: Declared, more: Partial<LazyRoute> = {}): LazyRoute => ({
+const page = (name: string, path: string, declared: Declared): LazyRoute => ({
   name,
   path,
   file: `/srv/app/pages/${name}.ts`,
   children: [],
   component: async () => ({ default: name }),
   ...tables(declared),
-  ...more,
 })
 const layouts = (declared: Declared): Record<string, LayoutLoader> => ({
   default: Object.assign(async () => ({ default: "default" }), tables(declared)),
 })
 
-type Load = (ctx: { event: HamurEvent; setHeaders(values: Record<string, string>): void }) => unknown
-const loading = (load: Load, more: object = {}): Partial<LazyRoute> => {
-  const mod = { load, ...more } as unknown as LoaderModule
-  return { loader: async () => mod, sharedLoader: async () => mod }
-}
 const middleware = (run: Run): Partial<AppHandlerOptions> => ({
   middleware: [
     {
@@ -337,28 +330,23 @@ export function readHeaderTests(base: Partial<AppHandlerOptions>, context: boole
       "sets private": () => says("private", 5),
       "calls noStore()": () => get(async (event) => (await wait(5), noStore(event))),
     }
-    const callers: Record<string, (me: Fn) => [Partial<LazyRoute>, Partial<AppHandlerOptions>]> = {
-      "middleware that waited for it": (me) => [{}, middleware((event) => me(undefined, { event }))],
-      "middleware that did not wait": (me) => [{}, middleware((event) => void me(undefined, { event }))],
-      "a load file": (me) => [loading(({ event }) => me(undefined, { event })), {}],
-      "a load file with blocking = false": (me) => [
-        loading(({ event }) => me(undefined, { event }), { blocking: false }),
-        {},
-      ],
+    const callers: Record<string, (me: Fn) => Partial<AppHandlerOptions>> = {
+      "middleware that waited for it": (me) => middleware((event) => me(undefined, { event })),
+      "middleware that did not wait": (me) => middleware((event) => void me(undefined, { event })),
     }
     for (const [does, make] of Object.entries(hidden))
       for (const [who, call] of Object.entries(callers))
         test(`and which ${does} takes the page out of the caches: ${who}`, async () => {
           const me = make()
-          const [route, more] = call(me)
+          const more = call(me)
           const { ask } = app(
-            [page("x", "/x", { posts: posts() }, route)],
+            [page("x", "/x", { posts: posts() })],
             { ...more, layouts: layouts({ me }), routeRules: rule },
             ({ app: rendered }) => useResponseHeader(rendered, "cache-control").set(PUBLIC),
           )
           const response = await ask("/x")
           expect([response.headers.get("cache-control"), cdnHeaders(response)]).toEqual([PRIVATE, []])
-          const kept = app([page("x", "/x", {}, route)], {
+          const kept = app([page("x", "/x", {})], {
             ...more,
             layouts: layouts({ me }),
             routeRules: { "/x": { isr: 600 } },
@@ -480,25 +468,12 @@ export function readHeaderTests(base: Partial<AppHandlerOptions>, context: boole
       })
   })
 
-  describe("a private of a read against the headers of", () => {
-    const writes: Record<string, () => [Partial<LazyRoute>, Partial<AppHandlerOptions>]> = {
-      "route middleware": () => [{}, middleware((event) => setHeader(event, "cache-control", PUBLIC))],
-      "a load file": () => [loading(() => "loaded", { headers: () => ({ "cache-control": PUBLIC }) }), {}],
-      "a load file's setHeaders, before the read ends": () => [
-        loading(({ setHeaders }) => setHeaders({ "cache-control": PUBLIC })),
-        {},
-      ],
-      "a load file's setHeaders, after the read ended": () => [
-        loading(async ({ setHeaders }) => (await wait(30), setHeaders({ "cache-control": PUBLIC }))),
-        {},
-      ],
-    }
-    for (const [who, make] of Object.entries(writes))
-      test(`${who} wins`, async () => {
-        const [route, more] = make()
-        const { ask } = app([page("x", "/x", { a: says("private", 5) }, route)], more)
-        expect((await ask("/x")).headers.get("cache-control")).toBe(PRIVATE)
-      })
+  test("a private of a read wins against the headers of route middleware", async () => {
+    const { ask } = app(
+      [page("x", "/x", { a: says("private", 5) })],
+      middleware((event) => setHeader(event, "cache-control", PUBLIC)),
+    )
+    expect((await ask("/x")).headers.get("cache-control")).toBe(PRIVATE)
   })
 
   test("a redirect of the render fails an isr page the platform keeps, when a lazy read is private", async () => {
@@ -582,15 +557,13 @@ export function readHeaderTests(base: Partial<AppHandlerOptions>, context: boole
   test("an error of an isr page is reported beside the refusal of its private read", async () => {
     const { handler, request, errors } = app(
       [
-        page(
-          "x",
-          "/x",
-          { a: says("private", 1) },
-          loading(async () => {
+        page("x", "/x", {
+          a: says("private", 1),
+          b: get(async () => {
             await wait(5)
             throw new Error("database down")
           }),
-        ),
+        }),
       ],
       { routeRules: { "/x": { isr: 600 } }, runtime: { name: "vercel" } },
     )

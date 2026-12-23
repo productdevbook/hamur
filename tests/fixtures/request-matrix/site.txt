@@ -657,7 +657,7 @@ GET /users/7 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     body: 1294 bytes, sha256 1bdd4876f5e1e9d8
-    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /users/7
 HEAD /users/7 {accept: text/html}
@@ -665,7 +665,7 @@ HEAD /users/7 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     body: none
-    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 OPTIONS /users/7
 OPTIONS /users/7 {accept: text/html}
@@ -726,7 +726,7 @@ GET /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: 574 bytes, sha256 c024caec99b64c67
-    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error loader: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 HEAD /lost
 HEAD /lost {accept: text/html}
@@ -735,7 +735,7 @@ HEAD /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: none
-    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error loader: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 OPTIONS /lost
 OPTIONS /lost {accept: text/html}
@@ -763,7 +763,7 @@ GET /broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     body: 596 bytes, sha256 8c9556276ebd1a75
-    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+    calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 HEAD /broken
 HEAD /broken {accept: text/html}
@@ -773,7 +773,7 @@ HEAD /broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     body: none
-    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+    calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 OPTIONS /broken
 OPTIONS /broken {accept: text/html}
@@ -801,7 +801,7 @@ HEAD /left {accept: text/html}
     the default security headers
     location: /about
     body: none
-    calls: hook request > file left > file left/index.html > file left.html > loader left > hook beforeResponse 301 > waitUntil > hook afterResponse 301
+    calls: hook request > file left > file left/index.html > file left.html > read left > hook beforeResponse 301 > waitUntil > hook afterResponse 301
 
 OPTIONS /left
 OPTIONS /left {accept: text/html}

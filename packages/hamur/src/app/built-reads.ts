@@ -3,7 +3,7 @@ import { asyncDataKey } from "./async-data.ts"
 import type { DataResult } from "./data.ts"
 import {
   searchOutputs,
-  slotLoads,
+  slotsWithReads,
   toResolvedRoute,
   type LayoutMap,
   type PageModule,
@@ -59,7 +59,7 @@ export async function ownReads(
       match,
       levels: [[`layout:${layout}`, around] as const, ...match.chain.map(({ name, reads }) => [name, reads] as const)],
     },
-    ...slotLoads(match, undefined, true).map((slot) => ({
+    ...slotsWithReads(match).map((slot) => ({
       match: slot.match,
       levels: slot.match.chain.map(({ name, reads }) => [name, reads] as const),
     })),
