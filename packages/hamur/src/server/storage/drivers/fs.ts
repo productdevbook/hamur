@@ -270,6 +270,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
         await replaceFile(temp, file, bytes)
       } catch (error) {
         known.delete(file)
+        await rm(temp, { force: true }).catch(() => {})
         throw error
       }
       sweep()

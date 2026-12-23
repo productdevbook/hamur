@@ -1204,7 +1204,8 @@ const optional = (value) => value ?? ""
 export default defineEnv({ POLAR_ACCESS_TOKEN: { schema: optional }, POLAR_WEBHOOK_SECRET: { schema: optional } })
 `,
       "server/customer.ts": `export default async () => ({ id: "u1" })\n`,
-      "server/index.ts": `import { hasAccess, polarRequest } from "@hamur/polar/server"
+      "server/index.ts": `export { access, orders } from "./billing.ts"\n`,
+      "server/billing.ts": `import { hasAccess, polarRequest } from "@hamur/polar/server"
 import { defineHandler } from "hamur/server"
 export const access = defineHandler({ route: "/access", method: "GET", raw: true, handler: async (_, { event }) => ({ access: await hasAccess(event, "handbook") }) })
 export const orders = defineHandler({ route: "/orders", method: "GET", raw: true, handler: () => polarRequest("GET", "/v1/orders/") })

@@ -23,6 +23,7 @@ interface Issue {
   loc: Array<string | number>
   msg: string
   input: unknown
+  ctx?: Record<string, unknown>
 }
 
 const HOUR = 3_600_000
@@ -44,7 +45,13 @@ class Refusal extends Error {
 class Unanswered extends Error {}
 
 const notFound = () => new Refusal(404, "ResourceNotFound", "Not found")
+/** A body, a query or a path that is not as the OpenAPI file says; the file leaves the `error` of a 422 out. */
 const invalid = (...issues: Issue[]) => new Refusal(422, "RequestValidationError", issues)
+/** A value of the right type that Polar does not take. */
+const refused = (field: string | Array<string | number>, msg: string, input: unknown) =>
+  new Refusal(422, "PolarRequestValidationError", [
+    { type: "value_error", loc: ["body", ...(Array.isArray(field) ? field : [field])], msg, input },
+  ])
 const wrong = (field: string | Array<string | number>, msg: string, input: unknown, type = "value_error") =>
   invalid({ type, loc: ["body", ...(Array.isArray(field) ? field : [field])], msg, input })
 
@@ -64,25 +71,25 @@ function known(body: Record<string, unknown>, fields: readonly string[]): void {
 }
 
 /** The text of `field`, or `null` where Polar takes one that is left out. */
-function text(body: Record<string, unknown>, field: string): string | null {
+function text(body: Record<string, unknown>, field: string, kind: string[] = []): string | null {
   const value = body[field]
   if (value === undefined || value === null) return null
-  if (typeof value !== "string") throw wrong(field, "Input should be a valid string", value, "string_type")
+  if (typeof value !== "string") throw wrong([...kind, field], "Input should be a valid string", value, "string_type")
   return value
 }
 
-function email(body: Record<string, unknown>, field: string): string | null {
-  const value = text(body, field)
-  if (value !== null && !isEmail(value)) throw wrong(field, "value is not a valid email address", value)
+function email(body: Record<string, unknown>, field: string, kind: string[] = []): string | null {
+  const value = text(body, field, kind)
+  if (value !== null && !isEmail(value)) throw wrong([...kind, field], "value is not a valid email address", value)
   return value
 }
 
 export const isEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@.]+$/.test(value)
 
-function address(body: Record<string, unknown>, field: string): string | null {
-  const value = text(body, field)
+function address(body: Record<string, unknown>, field: string, kind: string[] = []): string | null {
+  const value = text(body, field, kind)
   if (value !== null && !(URL.canParse(value) && /^https?:$/.test(new URL(value).protocol)))
-    throw wrong(field, "Input should be a valid URL", value, "url_parsing")
+    throw wrong([...kind, field], "Input should be a valid URL", value, "url_parsing")
   return value
 }
 
@@ -98,7 +105,13 @@ function whole(query: URLSearchParams, name: string, otherwise: number): number 
   const value = query.get(name)
   if (value === null) return otherwise
   if (/^\d+$/.test(value) && Number(value) > 0) return Number(value)
-  throw invalid({ type: "greater_than", loc: ["query", name], msg: "Input should be greater than 0", input: value })
+  throw invalid({
+    type: "greater_than",
+    loc: ["query", name],
+    msg: "Input should be greater than 0",
+    input: value,
+    ctx: { gt: 0 },
+  })
 }
 
 type Filters<T> = Record<string, (row: T, values: string[]) => boolean>
@@ -153,30 +166,82 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
   }
 
   function product(found: CatalogProduct | undefined, field: Array<string | number>, input: unknown): CatalogProduct {
-    if (!found) throw wrong(field, "Product does not exist.", input)
+    if (!found) throw refused(field, "Product does not exist.", input)
     return found
   }
 
+  /** The kind of checkout Polar takes a body for, which it names before each field that is wrong. */
+  const kindOf = (body: Record<string, unknown>) => (body.external_products === undefined ? "products" : "external")
+
   /** The products a checkout is asked for, by the app's IDs or by Polar's. */
   function productsOf(body: Record<string, unknown>): CatalogProduct[] {
-    const field = body.external_products === undefined ? "products" : "external_products"
+    const kind = kindOf(body)
+    const field = kind === "products" ? "products" : "external_products"
     const value = body[field]
-    if (value === undefined) throw wrong("external_products", "Field required", body, "missing")
-    if (!Array.isArray(value) || value.length === 0)
-      throw wrong(field, "Input should be a valid list with at least 1 item", value, "too_short")
+    if (value === undefined) throw wrong(["products", "products"], "Field required", body, "missing")
+    const place = [kind, field]
+    if (!Array.isArray(value)) throw wrong(place, "Input should be a valid list", value, "list_type")
+    if (value.length === 0)
+      throw wrong(place, "List should have at least 1 item after validation, not 0", value, "too_short")
     return value.map((name: unknown, at) =>
       product(field === "products" ? catalog.byId(String(name)) : catalog.sold(String(name)), [field, at], name),
     )
+  }
+
+  /** What is wrong with an event. Polar tries it as each of its two kinds, and answers what either misses. */
+  function eventIssues(event: unknown, at: number): Issue[] {
+    const issue = (kind: string, field: string, msg: string, input: unknown, type: string): Issue => ({
+      type,
+      loc: ["body", "events", at, kind, field],
+      msg,
+      input,
+    })
+    if (!isObject(event))
+      return [
+        { type: "dict_type", loc: ["body", "events", at], msg: "Input should be a valid dictionary", input: event },
+      ]
+    known(event, POLAR_FIELDS.schemas.EventCreateExternalCustomer)
+    const { name, timestamp, metadata: about, external_customer_id: customer } = event
+    const missing = (kind: string, field: string) => issue(kind, field, "Field required", event, "missing")
+    const shared = (kind: string): Issue[] => {
+      const found: Issue[] = []
+      const time = timestamp === undefined ? now() : Date.parse(String(timestamp))
+      if (Number.isNaN(time))
+        found.push(issue(kind, "timestamp", "Input should be a valid datetime", timestamp, "datetime_parsing"))
+      else if (time > now() + AHEAD)
+        found.push(issue(kind, "timestamp", "Value error, Timestamp must be in the past.", timestamp, "value_error"))
+      if (name === undefined) found.push(missing(kind, "name"))
+      else if (typeof name !== "string")
+        found.push(issue(kind, "name", "Input should be a valid string", name, "string_type"))
+      if (about !== undefined && (!isObject(about) || Array.isArray(about)))
+        found.push(issue(kind, "metadata", "Input should be a valid dictionary", about, "dict_type"))
+      return found
+    }
+    const external = shared("EventCreateExternalCustomer")
+    if (customer === undefined) external.push(missing("EventCreateExternalCustomer", "external_customer_id"))
+    else if (typeof customer !== "string")
+      external.push(
+        issue(
+          "EventCreateExternalCustomer",
+          "external_customer_id",
+          "Input should be a valid string",
+          customer,
+          "string_type",
+        ),
+      )
+    if (!external.length) return []
+    return [...shared("EventCreateCustomer"), missing("EventCreateCustomer", "customer_id"), ...external]
   }
 
   const operations: Record<keyof typeof POLAR_FIELDS.operations, (call: Call) => Answer> = {
     "POST /v1/checkouts/"({ change, body }) {
       known(body, [...POLAR_FIELDS.schemas.CheckoutProductsExternalCreate, "products"])
       const products = productsOf(body)
-      const externalCustomerId = text(body, "external_customer_id")
+      const kind = [kindOf(body)]
+      const externalCustomerId = text(body, "external_customer_id", kind)
       const customer = externalCustomerId === null ? undefined : byExternalId(change, externalCustomerId)
       if (body.discount_id !== undefined && body.discount_id !== null)
-        throw wrong("discount_id", "Discount does not exist.", body.discount_id)
+        throw refused("discount_id", "Discount does not exist.", body.discount_id)
       const createdAt = change.now()
       const id = crypto.randomUUID()
       const row = {
@@ -189,13 +254,13 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         products: products.map(({ name }) => name),
         customer: customer?.id ?? null,
         externalCustomerId,
-        email: email(body, "customer_email") ?? customer?.email ?? null,
-        name: text(body, "customer_name") ?? customer?.name ?? null,
-        ip: text(body, "customer_ip_address"),
-        successUrl: address(body, "success_url")?.replaceAll("{CHECKOUT_ID}", id) ?? null,
-        returnUrl: address(body, "return_url"),
+        email: email(body, "customer_email", kind) ?? customer?.email ?? null,
+        name: text(body, "customer_name", kind) ?? customer?.name ?? null,
+        ip: text(body, "customer_ip_address", kind),
+        successUrl: address(body, "success_url", kind)?.replaceAll("{CHECKOUT_ID}", id) ?? null,
+        returnUrl: address(body, "return_url", kind),
         allowTrial: body.allow_trial !== false,
-        metadata: metadata(body),
+        metadata: metadata(body, [...kind, "metadata"]),
       }
       change.data.checkouts.push(row)
       return { status: 201, body: bodies.checkout(change.data, row, createdAt) }
@@ -212,7 +277,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       const id = text(body, "external_customer_id")
       if (id === null) throw wrong("external_customer_id", "Field required", body, "missing")
       const customer = byExternalId(change, id)
-      if (!customer) throw wrong("external_customer_id", "Customer does not exist.", id)
+      if (!customer) throw refused("external_customer_id", "Customer does not exist.", id)
       const createdAt = change.now()
       const row = {
         id: crypto.randomUUID(),
@@ -247,13 +312,15 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       const others = change.data.customers.filter((other) => other !== customer && other.deletedAt === null)
       const mail = email(body, "email")
       if (mail !== null && others.some((other) => other.email.toLowerCase() === mail.toLowerCase()))
-        throw wrong("email", "A customer with this email address already exists.", mail)
+        throw refused("email", "A customer with this email address already exists.", mail)
       const externalId = text(body, "external_id")
+      if (body.external_id !== undefined && !externalId)
+        throw wrong("external_id", "Input should be a valid string", null, "string_type")
       if (externalId !== null && externalId !== customer.externalId) {
         if (customer.externalId !== null)
-          throw wrong("external_id", "Customer external ID cannot be updated.", externalId)
+          throw refused("external_id", "Customer external ID cannot be updated.", externalId)
         if (byExternalId(change, externalId))
-          throw wrong("external_id", "A customer with this external ID already exists.", externalId)
+          throw refused("external_id", "A customer with this external ID already exists.", externalId)
       }
       const name = body.name === undefined ? customer.name : text(body, "name")
       const kept = body.metadata === undefined ? customer.metadata : metadata(body)
@@ -324,7 +391,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         if (name === null) throw new Unanswered()
         if (!isBillable(row) || row.cancelAtPeriodEnd) throw cancelled()
         const next = product(field === "product_id" ? catalog.byId(name) : catalog.sold(name), [field], name)
-        if (next.interval === null) throw wrong(field, "Product is not recurring.", name)
+        if (next.interval === null) throw refused(field, "Product is not recurring.", name)
         actions.changeProduct(change, row, next)
       }
       return { status: 200, body: bodies.subscription(change.data, row) }
@@ -402,28 +469,20 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       const { events } = body
       if (!Array.isArray(events)) throw wrong("events", "Input should be a valid list", events, "list_type")
       const { data } = change
+      const issues = events.flatMap((event: unknown, at) => eventIssues(event, at))
+      if (issues.length) throw invalid(...issues)
       const ids = new Set(data.usage.map(({ id }) => id))
-      const added = events.flatMap((event: unknown, at) => {
-        const place = (field: string) => ["events", at, field]
-        if (!isObject(event)) throw wrong(["events", at], "Input should be a valid dictionary", event, "dict_type")
-        known(event, POLAR_FIELDS.schemas.EventCreateExternalCustomer)
-        const { name, external_id: id = null, external_customer_id: customer, timestamp } = event
-        for (const [field, value] of Object.entries({ name, external_customer_id: customer }))
-          if (value === undefined) throw wrong(place(field), "Field required", event, "missing")
-          else if (typeof value !== "string" || value === "")
-            throw wrong(place(field), "Input should be a valid string", value, "string_type")
-        const time = timestamp === undefined ? now() : Date.parse(String(timestamp))
-        if (Number.isNaN(time)) throw wrong(place("timestamp"), "Input should be a valid datetime", timestamp)
-        if (time > now() + AHEAD) throw wrong(place("timestamp"), "Timestamp must be in the past.", timestamp)
-        const amount = Number(metadata(event, place("metadata")).amount ?? 0)
-        if (id !== null && ids.has(String(id))) return []
-        if (id !== null) ids.add(String(id))
+      const added = (events as Array<Record<string, unknown>>).flatMap((event) => {
+        const id = event.external_id == null ? null : String(event.external_id)
+        if (id !== null && ids.has(id)) return []
+        if (id !== null) ids.add(id)
+        const amount = Number((event.metadata as { amount?: unknown } | undefined)?.amount ?? 0)
         return [
           {
-            id: id === null ? null : String(id),
-            externalCustomerId: String(customer),
-            name: String(name),
-            at: new Date(time).toISOString(),
+            id,
+            externalCustomerId: String(event.external_customer_id),
+            name: String(event.name),
+            at: new Date(event.timestamp === undefined ? now() : String(event.timestamp)).toISOString(),
             amount: Number.isFinite(amount) ? amount : 0,
           },
         ]

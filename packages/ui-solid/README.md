@@ -274,8 +274,9 @@ For the layer to run a port's upstream files, the port must:
    state), `style` (React's object), camelCase handlers, `ref` as a callback (ref objects are
    converted), `render` as a function `(props, state)` (an element `render` becomes one that
    merges its props), and a function `children` called with the state.
-3. Remove `<id>` from `unported` in `test/neutral/divergences.ts` and add it to the
-   `neutral-solid` line of `scripts/ui/test-all.ts`.
+3. Remove `<id>` from `unported` in `test/neutral/divergences.ts`. In
+   `scripts/ui/lib/neutral-components.ts`, add the ID to `common` if all five adapters
+   support it, or to the `solid` entry if only Solid supports it.
 
 ## Internals
 

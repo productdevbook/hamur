@@ -28,7 +28,12 @@ async function ask(method: string, path: string, body: unknown, status: number, 
   expect({ path, status: response.status, text }).toMatchObject({ path, status })
   expect(response.headers.get("polar-version")).toBe("2027-01")
   const data = text === "" ? undefined : JSON.parse(text)
-  if (schema) expect(problemsOf(schema, data)).toEqual([])
+  if (status === 422) {
+    // Polar names the error of a 422 too, which its OpenAPI file does not say.
+    const { error, ...described } = data
+    expect(error).toMatch(/^(?:Polar)?RequestValidationError$/)
+    expect(problemsOf("HTTPValidationError", described)).toEqual([])
+  } else if (schema) expect(problemsOf(schema, data)).toEqual([])
   await app.settle()
   return data
 }
@@ -244,9 +249,15 @@ describe("the API", () => {
       loc: ["body", "external_products", 1],
       msg: "Product does not exist.",
     })
-    expect(await refused({})).toMatchObject({ type: "missing" })
+    expect(await refused({})).toEqual({
+      type: "missing",
+      loc: ["body", "products", "products"],
+      msg: "Field required",
+      input: {},
+    })
+    expect((await refused({ external_products: [] })).loc).toEqual(["body", "external", "external_products"])
     expect(await refused({ external_products: ["handbook"], success_url: "javascript:alert(1)" })).toMatchObject({
-      loc: ["body", "success_url"],
+      loc: ["body", "external", "success_url"],
     })
   })
 
@@ -271,7 +282,12 @@ describe("the API", () => {
     await ask("PATCH", path, { external_id: "u1" }, 200, "CustomerIndividual")
     expect(await app.benefits()).toEqual(["pro"])
     const again = await ask("PATCH", path, { external_id: "u2" }, 422, "HTTPValidationError")
-    expect(again.detail[0].msg).toBe("Customer external ID cannot be updated.")
+    expect([again.error, again.detail[0].msg]).toEqual([
+      "PolarRequestValidationError",
+      "Customer external ID cannot be updated.",
+    ])
+    const empty = await ask("PATCH", path, { external_id: null }, 422)
+    expect([empty.error, empty.detail[0].type]).toEqual(["RequestValidationError", "string_type"])
     await ask("PATCH", `/v1/customers/${crypto.randomUUID()}`, { external_id: "u3" }, 404, "ResourceNotFound")
 
     expect(await ask("DELETE", "/v1/customers/external/u1?anonymize=true", undefined, 204)).toBeUndefined()
@@ -348,7 +364,7 @@ describe("the API", () => {
       timestamp,
       metadata: { amount },
     })
-    const ingest = (events: unknown[], status = 200, schema: SchemaName = "EventsIngestResponse") =>
+    const ingest = (events: unknown[], status = 200, schema: SchemaName = "EventsIngestResponse"): Promise<any> =>
       ask("POST", "/v1/events/ingest", { events }, status, schema)
     expect(await ingest([usage("a", 3), usage("b", 4), usage("a", 3)])).toEqual({ inserted: 2, duplicates: 1 })
     expect(await ingest([usage("b", 4)])).toEqual({ inserted: 0, duplicates: 1 })
@@ -356,8 +372,13 @@ describe("the API", () => {
     expect(await app.act("usage", "u2", "api-calls")).toBe(0)
     expect((await app.copy())!.meters).toEqual([{ meter: "api-calls", used: 7, included: 0, balance: -7 }])
     const early = usage("c", 1, new Date(app.state.now + 60_000).toISOString())
-    const { detail } = await ingest([early], 422, "HTTPValidationError")
-    expect(detail[0]).toMatchObject({ loc: ["body", "events", 0, "timestamp"], msg: "Timestamp must be in the past." })
+    const { detail } = await ingest([usage("d", 1), early], 422, "HTTPValidationError")
+    expect(detail.map(({ loc, msg }: Row) => [loc.slice(2).join("."), msg])).toEqual([
+      ["1.EventCreateCustomer.timestamp", "Value error, Timestamp must be in the past."],
+      ["1.EventCreateCustomer.customer_id", "Field required"],
+      ["1.EventCreateExternalCustomer.timestamp", "Value error, Timestamp must be in the past."],
+    ])
+    expect(await app.act("usage", "u1", "api-calls")).toBe(7)
   })
 
   test("a call or a field it does not know is no answer, and changes nothing", async () => {
