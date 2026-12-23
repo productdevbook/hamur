@@ -1,0 +1,19 @@
+/// <reference path="../env.d.ts" />
+import { polar, webhookSecret } from "#hamur/polar/access"
+import { useDatabase } from "@hamur/db/server"
+import { defineMiddleware } from "hamur/server"
+import { readState } from "./read-state.ts"
+import { createWebhook } from "./webhook.ts"
+
+const answer = createWebhook({
+  server: polar.server,
+  secret: webhookSecret,
+  database: () => useDatabase(),
+  read: (id) => readState(polar, id),
+  now: () => Date.now(),
+})
+
+/** The address Polar sends its webhooks to. It runs before the app's own steps, whose guards would turn Polar away. */
+export const webhookStep = defineMiddleware(({ event, next }) =>
+  event.request.method === "POST" ? answer(event) : next(),
+)

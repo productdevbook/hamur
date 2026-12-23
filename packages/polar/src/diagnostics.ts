@@ -78,7 +78,6 @@ export const DIAGNOSTICS = {
     message: "{call}: {name} is not in {list} ({known})",
     cause: "A function got a product, a benefit or a meter that the options of `polar()` do not list.",
     fix: "Use a listed name, or add this one to `polar.products` or `polar.meters`.",
-    retired: true,
   },
   HAMUR_E7213: {
     title: "A Polar address is not a path of the app",
@@ -125,7 +124,6 @@ export const DIAGNOSTICS = {
     cause:
       "A request to the webhook address has no signature of a secret in `polar.webhookSecret`, or it is more than 5 minutes old.",
     fix: "Copy the secret of the endpoint from Polar into the variable of `polar.webhookSecret`. When the age is wrong, correct the server's clock.",
-    retired: true,
   },
   HAMUR_W7220: {
     title: "The Polar webhook endpoint has another API version",
@@ -133,7 +131,6 @@ export const DIAGNOSTICS = {
       "the webhook endpoint sends API version {sent} and @hamur/polar reads {read}; the customer was read from Polar instead. Run hamur polar check",
     cause: "The endpoint in Polar was made with another API version than the one the module reads.",
     fix: "Run `hamur polar check`, which prints the command that corrects the endpoint.",
-    retired: true,
   },
   HAMUR_W7221: {
     title: "A paid Polar order opened nothing",
@@ -164,5 +161,12 @@ export const DIAGNOSTICS = {
     cause:
       "The module sends visitors to `polar.redirect.pricing` and `polar.redirect.account`, `/pricing` and `/account` by default, and the app has no page there.",
     fix: "Add the page, or set the key to the path of the page that does its work.",
+  },
+  HAMUR_E7225: {
+    title: "fakePolar has no app",
+    message:
+      "@hamur/polar/test: no app to drive; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
+    cause: "`fakePolar` acts on the app under test, and the test file has none.",
+    fix: "Call `setup()` from `hamur/test` at the top level of the file, or add `hamur/test/preload` to `preload` under `[test]` in `bunfig.toml`.",
   },
 } as const satisfies Record<string, DiagnosticRow>
