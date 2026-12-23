@@ -66,6 +66,14 @@ const SHARED: Record<string, Record<string, string>> = {
   menu: {
     Separator: 'separator',
   },
+  'message-thread': {
+    Author: 'message-thread-message-author',
+    Time: 'message-thread-message-time',
+    Body: 'message-thread-message-body',
+    BranchPrevious: 'message-thread-branches-previous',
+    BranchNext: 'message-thread-branches-next',
+    BranchCount: 'message-thread-branches-count',
+  },
   'phone-input': {
     Input: 'phone-input-control',
     Search: 'phone-input-input',
