@@ -399,6 +399,16 @@ const UNSHOWN: Record<string, string[]> = {
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
   'loading-overlay': ['Overlay'],
+  'camera-capture': [
+    'CaptureTrigger',
+    'ConfirmTrigger',
+    'DeviceSelect',
+    'ErrorMessage',
+    'Preview',
+    'RetakeTrigger',
+    'StopTrigger',
+    'Video',
+  ],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */
@@ -407,6 +417,8 @@ const PROPS: Record<string, Record<string, unknown>> = {
   'meter-group': { value: [30, 20] },
   // The tree without its Portal, which `UNSHOWN` lists; the builder's default is the Portal path.
   toast: { inPlace: true },
+  // The Brand is in the Number's Field.Description.
+  'payment-card': { field: true },
   // The Still is rendered only for an image that loads.
   'animated-image': {
     src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',

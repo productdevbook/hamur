@@ -1,0 +1,80 @@
+<div class="camera-capture-demo">
+  <hamur-dialog>
+    <hamur-dialog-trigger>
+      <button type="button" class="button">Take a photo</button>
+    </hamur-dialog-trigger>
+    <hamur-dialog-portal>
+      <hamur-dialog-backdrop class="camera-capture-backdrop"></hamur-dialog-backdrop>
+      <hamur-dialog-popup class="camera-capture-dialog">
+        <hamur-dialog-title class="camera-capture-heading">Take a photo</hamur-dialog-title>
+        <hamur-camera-capture class="camera-capture" auto-start>
+          <div class="camera-capture-frame">
+            <hamur-camera-capture-video>
+              <video class="camera-capture-media"></video>
+            </hamur-camera-capture-video>
+            <hamur-camera-capture-preview>
+              <img class="camera-capture-media" />
+            </hamur-camera-capture-preview>
+            <hamur-camera-capture-error-message class="camera-capture-error"></hamur-camera-capture-error-message>
+          </div>
+          <div class="camera-capture-controls">
+            <hamur-camera-capture-start-trigger>
+              <button type="button" class="button">Start camera</button>
+            </hamur-camera-capture-start-trigger>
+            <hamur-camera-capture-capture-trigger>
+              <button type="button" class="button">Take photo</button>
+            </hamur-camera-capture-capture-trigger>
+            <hamur-camera-capture-retake-trigger>
+              <button type="button" class="button">Retake</button>
+            </hamur-camera-capture-retake-trigger>
+            <hamur-camera-capture-confirm-trigger>
+              <button type="button" class="button">Use photo</button>
+            </hamur-camera-capture-confirm-trigger>
+            <hamur-camera-capture-stop-trigger>
+              <button type="button" class="button">Stop camera</button>
+            </hamur-camera-capture-stop-trigger>
+            <hamur-camera-capture-device-select>
+              <select class="camera-capture-select"></select>
+            </hamur-camera-capture-device-select>
+          </div>
+        </hamur-camera-capture>
+        <hamur-dialog-close>
+          <button type="button" class="button">Cancel</button>
+        </hamur-dialog-close>
+      </hamur-dialog-popup>
+    </hamur-dialog-portal>
+  </hamur-dialog>
+  <img class="camera-capture-avatar" alt="The photo you took" data-photo hidden />
+</div>
+
+<style>
+  hamur-dialog-title,
+  hamur-camera-capture-error-message {
+    display: block;
+  }
+  hamur-camera-capture {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/camera-capture'
+  import '@hamur/ui-web/dialog'
+
+  const host = document.querySelector('hamur-dialog')
+  const photo = document.querySelector('[data-photo]')
+  const imperative = { current: null }
+  host.actionsRef = imperative
+  // The capture event does not bubble, and the camera leaves the document when the popup closes.
+  document.addEventListener(
+    'capture',
+    (event) => {
+      if (!event.target.closest('.camera-capture-dialog')) return
+      if (photo.src.startsWith('blob:')) URL.revokeObjectURL(photo.src)
+      photo.src = URL.createObjectURL(event.detail.value)
+      photo.hidden = false
+      imperative.current.close()
+    },
+    true,
+  )
+</script>

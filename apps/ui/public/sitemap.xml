@@ -36,6 +36,7 @@
   <url><loc>https://hamur.dev/docs/button</loc></url>
   <url><loc>https://hamur.dev/docs/calendar</loc></url>
   <url><loc>https://hamur.dev/docs/calendar-heatmap</loc></url>
+  <url><loc>https://hamur.dev/docs/camera-capture</loc></url>
   <url><loc>https://hamur.dev/docs/carousel</loc></url>
   <url><loc>https://hamur.dev/docs/cascader</loc></url>
   <url><loc>https://hamur.dev/docs/checkbox</loc></url>
@@ -102,6 +103,7 @@
   <url><loc>https://hamur.dev/docs/overflow-list</loc></url>
   <url><loc>https://hamur.dev/docs/pagination</loc></url>
   <url><loc>https://hamur.dev/docs/password-input</loc></url>
+  <url><loc>https://hamur.dev/docs/payment-card</loc></url>
   <url><loc>https://hamur.dev/docs/phone-input</loc></url>
   <url><loc>https://hamur.dev/docs/popconfirm</loc></url>
   <url><loc>https://hamur.dev/docs/popover</loc></url>
@@ -132,6 +134,7 @@
   <url><loc>https://hamur.dev/docs/spotlight</loc></url>
   <url><loc>https://hamur.dev/docs/stepper</loc></url>
   <url><loc>https://hamur.dev/docs/sticky</loc></url>
+  <url><loc>https://hamur.dev/docs/stories</loc></url>
   <url><loc>https://hamur.dev/docs/swipe-actions</loc></url>
   <url><loc>https://hamur.dev/docs/switch</loc></url>
   <url><loc>https://hamur.dev/docs/table-of-contents</loc></url>

@@ -9386,6 +9386,66 @@ export function bottomNavigationCover() {
   ])
 }
 
+// ════ Stories ════════════════════════════════════════════════════════════════════════════════
+// A 9:16 Root with the segments of Progress at its top, the AutoplayControl under them, the
+// current Item filling the Viewport and the two zones over it
+export function storiesDrawing() {
+  const x0 = 170,
+    w = 140,
+    top = 22,
+    h = 248,
+    seg = (w - 16 - 8) / 3
+  return frame({
+    name: 'Stories',
+    total: 8,
+    scale: 1,
+    parts: [
+      ['Root', 'div · group'],
+      ['Progress', 'aria-hidden'],
+      ['ProgressSegment', '--stories-progress'],
+      ['AutoplayControl', 'button'],
+      ['Viewport', 'aria-live'],
+      ['Item', 'group · 2 of 3'],
+      ['Previous', 'button · zone'],
+      ['Next', 'button · zone'],
+    ],
+    body: [
+      rect(x0, top, w, h, 12, 'part'),
+      ...[0, 1, 2].map((k) => bar(x0 + 8 + k * (seg + 4), top + 12, seg, 4, k ? 'bar' : 'bar fwb')),
+      circle(x0 + w - 18, top + 32, 9, 'part fw'),
+      rect(x0 + 6, top + 50, w - 12, h - 56, 6, 'thin dashed'),
+      rect(x0 + 8, top + 52, (w - 16) * 0.3, h - 92, 4, 'thin'),
+      rect(x0 + 8 + (w - 16) * 0.3, top + 52, (w - 16) * 0.7, h - 92, 4, 'thin'),
+      bar(x0 + 16, top + h - 26, 84, 5),
+      bar(x0 + 16, top + h - 14, 60, 4),
+      dimH(x0, x0 + w, 296, top + h + 4, '9 : 16'),
+    ],
+    bals: [
+      [1, x0 + w, top + 4],
+      [2, x0 + w - 8, top + 12],
+      [3, x0 + 8 + seg, top + 12],
+      [4, x0 + w - 9, top + 32],
+      [5, x0 + w - 6, top + 80],
+      [6, x0 + 100, top + h - 26],
+      [7, x0 + 30, top + 130],
+      [8, x0 + 110, top + 160],
+    ],
+  })
+}
+export function storiesCover() {
+  const x0 = 112,
+    w = 56
+  return cover('Stories', [
+    rect(x0, 2, w, 96, 8, 'part'),
+    bar(x0 + 5, 9, 14, 3, 'bar fwb'),
+    bar(x0 + 21, 9, 14, 3),
+    bar(x0 + 37, 9, 14, 3),
+    circle(x0 + w - 10, 20, 5, 'part fw'),
+    bar(x0 + 8, 78, 36, 4),
+    bar(x0 + 8, 88, 24, 3),
+  ])
+}
+
 // ════ Swipe Actions ══════════════════════════════════════════════════════════════════════════
 // A row whose Content is pulled toward the start, with the two Actions of the end side beside it
 export function swipeActionsDrawing() {
@@ -9879,6 +9939,135 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+// ════ Payment Card ═══════════════════════════════════════════════════════════════════════════
+// Root holding the Number with its Brand under it, then the Expiry and the Cvc side by side
+export function paymentCardDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 36 * S,
+    x0 = 72,
+    x1 = x0 + w,
+    size = 15,
+    half = (w - 12) / 2,
+    ex = x0 + half + 12,
+    top = 76,
+    row = top + 104
+  const field = (x, y, width, value) => [
+    box(x, y, width, h, 6, 'part'),
+    text(x + 12, y + 5.5, value, 'val st', size),
+  ]
+  return frame({
+    name: 'Payment Card',
+    total: 5,
+    scale: S,
+    parts: [
+      ['Root', 'div · data-brand'],
+      ['Number', 'input · cc-number'],
+      ['Brand', 'span · brand name'],
+      ['Expiry', 'input · cc-exp'],
+      ['Cvc', 'input · cc-csc'],
+    ],
+    body: [
+      rect(x0 - 10, top - h / 2 - 12, w + 20, row - top + h + 24, 6, 'thin dashed'),
+      ...field(x0, top, w, '4111 1111 1111 1111'),
+      text(x0, top + h / 2 + 18, 'Visa', 'dim start'),
+      ...field(x0, row, half, '12/29'),
+      ...field(ex, row, half, '123'),
+      dimH(x0, x1, row + h / 2 + 34, row + h / 2 + 12, '240'),
+    ],
+    bals: [
+      [1, x1 + 10, top - h / 2],
+      [2, x1, top],
+      [3, x0 + 34, top + h / 2 + 14],
+      [4, x0 + half, row],
+      [5, x1, row],
+    ],
+  })
+}
+export function paymentCardCover() {
+  const h = 26,
+    x0 = 50,
+    w = 180,
+    half = (w - 8) / 2
+  return cover('Payment Card', [
+    box(x0, 33, w, h, 6, 'part'),
+    text(x0 + 10, 37.5, '4111 1111 1111 1111', 'val st', 12),
+    box(x0, 69, half, h, 6, 'part'),
+    text(x0 + 10, 73.5, '12/29', 'val st', 12),
+    box(x0 + half + 8, 69, half, h, 6, 'part'),
+    text(x0 + half + 18, 73.5, '123', 'val st', 12),
+  ])
+}
+
+// ════ Camera Capture ═════════════════════════════════════════════════════════════════════════
+// Root a column: the picture (Video, the Preview over it, the ErrorMessage inside), then a row of
+// triggers and the DeviceSelect
+export function cameraCaptureDrawing() {
+  const S = 1.4,
+    w = 220 * S,
+    x0 = 90,
+    x1 = x0 + w,
+    top = 52,
+    h = 150,
+    by = top + h + 14,
+    bw = 62
+  return frame({
+    name: 'Camera Capture',
+    rowH: 16,
+    total: 10,
+    scale: S,
+    parts: [
+      ['Root', 'group'],
+      ['Video', 'video · muted'],
+      ['Preview', 'img · the photo'],
+      ['ErrorMessage', 'why and what next'],
+      ['StartTrigger', 'button'],
+      ['CaptureTrigger', 'button'],
+      ['RetakeTrigger', 'button'],
+      ['ConfirmTrigger', 'button'],
+      ['StopTrigger', 'button'],
+      ['DeviceSelect', 'select'],
+    ],
+    body: [
+      rect(x0 - 8, top - 8, w + 16, h + 96, 6, 'thin dashed'),
+      rect(x0, top, w, h, 4, 'part'),
+      rect(x0 + 10, top + 10, w - 20, h - 20, 3, 'thin dashed'),
+      circle(x0 + w / 2, top + 58, 18, 'ink'),
+      rect(x0 + w / 2 - 38, top + 84, 76, 36, 18, 'ink'),
+      bar(x0 + 24, top + h - 24, 90, 4),
+      ...[0, 1, 2].map((k) => rect(x0 + k * (bw + 8), by, bw, 24, 3, k === 0 ? 'part tintp' : 'part')),
+      ...[0, 1].map((k) => rect(x0 + k * (bw + 8), by + 32, bw, 24, 3, 'part')),
+      rect(x0 + 2 * (bw + 8), by + 32, x1 - x0 - 2 * (bw + 8), 24, 3, 'part'),
+      text(x0, top - 22, '--camera-capture-aspect-ratio', 'dim start'),
+      dimH(x0, x1, by + 88, by + 60, '308'),
+    ],
+    bals: [
+      [1, x1 + 8, top - 2, 40],
+      [2, x1, top + 24, 72],
+      [3, x1 - 10, top + 56, 104],
+      [4, x0 + 114, top + h - 22, 136],
+      [5, x0 + bw / 2, by + 12, 168],
+      [6, x0 + bw + 8 + bw / 2, by + 12, 188],
+      [7, x0 + 2 * (bw + 8) + bw, by + 12, 208],
+      [8, x0 + bw / 2, by + 44, 228],
+      [9, x0 + bw + 8 + bw / 2, by + 44, 248],
+      [10, x1, by + 44, 268],
+    ],
+  })
+}
+export function cameraCaptureCover() {
+  const x0 = 60,
+    top = 10,
+    w = 160,
+    h = 60
+  return cover('Camera Capture', [
+    rect(x0, top, w, h, 6, 'part'),
+    circle(x0 + w / 2, top + 24, 10, 'ink'),
+    rect(x0 + w / 2 - 22, top + 38, 44, 20, 10, 'ink'),
+    circle(x0 + w / 2, top + h + 14, 8, 'part fw'),
   ])
 }
 

@@ -93,6 +93,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
 import { ZoomableView } from '../../src/zoomable-view'
 import { TableOfContents } from '../../src/table-of-contents'
 import { LiveAnnouncer } from '../../src/live-announcer'
@@ -112,6 +113,8 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
 import { AnnouncementBanner } from '../../src/announcement-banner'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
@@ -1597,6 +1600,38 @@ export const compositions: Record<string, Composition> = {
       </>
     ),
   },
+  PaymentCard: {
+    covers: ['payment-card'],
+    render: () => (
+      <PaymentCard.Root>
+        <Field.Root name="number">
+          <Field.Label>Card number</Field.Label>
+          <PaymentCard.Number defaultValue="4111111111111111" />
+          <Field.Description>
+            <PaymentCard.Brand />
+          </Field.Description>
+        </Field.Root>
+        <PaymentCard.Expiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+        <PaymentCard.Cvc aria-label="Security code" />
+      </PaymentCard.Root>
+    ),
+  },
+  CameraCapture: {
+    covers: ['camera-capture'],
+    render: () => (
+      <CameraCapture.Root>
+        <CameraCapture.Video />
+        <CameraCapture.Preview />
+        <CameraCapture.ErrorMessage />
+        <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+        <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+        <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+        <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+        <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+        <CameraCapture.DeviceSelect />
+      </CameraCapture.Root>
+    ),
+  },
   AnnouncementBanner: {
     covers: ['announcement-banner'],
     render: () => (
@@ -2099,6 +2134,25 @@ export const compositions: Record<string, Composition> = {
         </Header.Row>
         <Header.Row scrollPolicy="hide">Departments</Header.Row>
       </Header.Root>
+    ),
+  },
+  Stories: {
+    covers: ['stories'],
+    render: () => (
+      <Stories.Root count={2} defaultPlaying={false} aria-label="Lisbon">
+        <Stories.Progress>
+          <Stories.ProgressSegment index={0} />
+          <Stories.ProgressSegment index={1} />
+        </Stories.Progress>
+        <Stories.AutoplayControl />
+        <Stories.MuteButton />
+        <Stories.Viewport>
+          <Stories.Item index={0}>Harbour</Stories.Item>
+          <Stories.Item index={1}>Tram</Stories.Item>
+        </Stories.Viewport>
+        <Stories.Previous />
+        <Stories.Next />
+      </Stories.Root>
     ),
   },
   LoadingOverlay: {

@@ -72,6 +72,8 @@ import { calendarHeatmapBuilders } from './calendar-heatmap'
 import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
+import { paymentCardBuilders } from './payment-card'
+import { cameraCaptureBuilders } from './camera-capture'
 import { announcementBannerBuilders } from './announcement-banner'
 import { headerBuilders } from './header'
 import { drillDownMenuBuilders } from './drill-down-menu'
@@ -81,6 +83,7 @@ import { linkCardBuilders } from './link-card'
 import { swipeActionsBuilders } from './swipe-actions'
 import { listDetailBuilders } from './list-detail'
 import { loadingOverlayBuilders } from './loading-overlay'
+import { storiesBuilders } from './stories'
 import { animatedImageBuilders } from './animated-image'
 import { zoomableViewBuilders } from './zoomable-view'
 import { tableOfContentsBuilders } from './table-of-contents'
@@ -775,6 +778,8 @@ export const builders: Record<string, WebBuilder> = {
   ...promptInputBuilders(),
   ...imageCompareBuilders(),
   ...bottomNavigationBuilders(),
+  ...paymentCardBuilders(),
+  ...cameraCaptureBuilders(),
   ...announcementBannerBuilders(),
   ...sectionNavBuilders(),
   ...headerBuilders(),
@@ -784,6 +789,7 @@ export const builders: Record<string, WebBuilder> = {
   ...swipeActionsBuilders(),
   ...listDetailBuilders(),
   ...loadingOverlayBuilders(),
+  ...storiesBuilders(),
   ...animatedImageBuilders(),
   ...zoomableViewBuilders(),
   ...tableOfContentsBuilders(),

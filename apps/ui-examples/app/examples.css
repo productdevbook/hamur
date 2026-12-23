@@ -13,6 +13,7 @@
 @import './styles/Breadcrumb.css';
 @import './styles/Calendar.css';
 @import './styles/CalendarHeatmap.css';
+@import './styles/CameraCapture.css';
 @import './styles/Carousel.css';
 @import './styles/Cascader.css';
 @import './styles/Checkbox.css';
@@ -79,6 +80,7 @@
 @import './styles/OverflowList.css';
 @import './styles/Pagination.css';
 @import './styles/PasswordInput.css';
+@import './styles/PaymentCard.css';
 @import './styles/PhoneInput.css';
 @import './styles/Popconfirm.css';
 @import './styles/Popover.css';
@@ -109,6 +111,7 @@
 @import './styles/Spotlight.css';
 @import './styles/Stepper.css';
 @import './styles/Sticky.css';
+@import './styles/Stories.css';
 @import './styles/SwipeActions.css';
 @import './styles/Switch.css';
 @import './styles/TableOfContents.css';

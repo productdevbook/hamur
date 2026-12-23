@@ -1,0 +1,86 @@
+<div class="camera-capture-demo">
+  <hamur-camera-capture class="camera-capture">
+    <div class="camera-capture-frame">
+      <hamur-camera-capture-video>
+        <video class="camera-capture-media"></video>
+      </hamur-camera-capture-video>
+      <hamur-camera-capture-preview>
+        <img class="camera-capture-media" />
+      </hamur-camera-capture-preview>
+      <hamur-camera-capture-error-message class="camera-capture-error"></hamur-camera-capture-error-message>
+    </div>
+    <div class="camera-capture-controls">
+      <hamur-camera-capture-start-trigger>
+        <button type="button" class="button">Start camera</button>
+      </hamur-camera-capture-start-trigger>
+      <hamur-camera-capture-capture-trigger>
+        <button type="button" class="button">Take photo</button>
+      </hamur-camera-capture-capture-trigger>
+      <hamur-camera-capture-retake-trigger>
+        <button type="button" class="button">Retake</button>
+      </hamur-camera-capture-retake-trigger>
+      <hamur-camera-capture-confirm-trigger>
+        <button type="button" class="button">Use photo</button>
+      </hamur-camera-capture-confirm-trigger>
+      <hamur-camera-capture-stop-trigger>
+        <button type="button" class="button">Stop camera</button>
+      </hamur-camera-capture-stop-trigger>
+      <hamur-camera-capture-device-select>
+        <select class="camera-capture-select"></select>
+      </hamur-camera-capture-device-select>
+    </div>
+  </hamur-camera-capture>
+  <hamur-file-upload class="camera-capture-upload" accept="image/*">
+    <hamur-file-upload-trigger>
+      <button type="button" class="button">Choose a file instead</button>
+    </hamur-file-upload-trigger>
+    <hamur-file-upload-list class="camera-capture-files">
+      <template>
+        <hamur-file-upload-item class="camera-capture-file">
+          <hamur-file-upload-item-preview>
+            <img class="camera-capture-thumb" />
+          </hamur-file-upload-item-preview>
+          <hamur-file-upload-item-name class="camera-capture-file-name"></hamur-file-upload-item-name>
+          <hamur-file-upload-item-remove>
+            <button type="button" class="camera-capture-remove">×</button>
+          </hamur-file-upload-item-remove>
+        </hamur-file-upload-item>
+      </template>
+    </hamur-file-upload-list>
+    <hamur-file-upload-list class="camera-capture-files" rejected>
+      <template>
+        <hamur-file-upload-item class="camera-capture-file">
+          <hamur-file-upload-item-name class="camera-capture-file-name"></hamur-file-upload-item-name>
+          <hamur-file-upload-item-remove>
+            <button type="button" class="camera-capture-remove">×</button>
+          </hamur-file-upload-item-remove>
+          <hamur-file-upload-item-error class="camera-capture-file-error"></hamur-file-upload-item-error>
+        </hamur-file-upload-item>
+      </template>
+    </hamur-file-upload-list>
+  </hamur-file-upload>
+</div>
+
+<style>
+  hamur-camera-capture,
+  hamur-camera-capture-error-message,
+  hamur-file-upload,
+  hamur-file-upload-list,
+  hamur-file-upload-item {
+    display: block;
+  }
+  hamur-camera-capture {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/camera-capture'
+  import '@hamur/ui-web/file-upload'
+
+  const imperative = { current: null }
+  document.querySelector('hamur-file-upload').actionsRef = imperative
+  document.querySelector('hamur-camera-capture').addEventListener('capture', (event) => {
+    imperative.current.add([event.detail.value])
+  })
+</script>

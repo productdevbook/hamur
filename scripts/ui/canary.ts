@@ -275,6 +275,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'mention-input': /^(MentionInput|mention-input\.)/,
   'transfer-list': /^(TransferList|transfer-list\.|list-reorder\.)/,
   'masked-input': /^(MaskedInput|masked-input\.)/,
+  'payment-card': /^(PaymentCard|payment-card\.)/,
   'currency-input': /^(CurrencyInput|currency-input\.)/,
   'month-calendar': /^(MonthCalendar|month-calendar\.|calendar\.)/,
   'month-range-calendar': /^(MonthRangeCalendar|month-range-calendar\.|calendar\.)/,
@@ -319,6 +320,8 @@ const TEST_FILES: Record<string, RegExp> = {
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
+  'camera-capture': /^(CameraCapture|camera-capture\.)/,
+  stories: /^(Stories|stories\.)/,
   'zoomable-view': /^(ZoomableView|zoomable-view[.-])/,
   'table-of-contents': /^(TableOfContents|table-of-contents\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
@@ -518,6 +521,14 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'camera-capture': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    stories: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'announcement-banner': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -674,6 +685,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/overflow-list-idioms.test.ts'],
     },
     'visually-hidden': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'payment-card': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1148,6 +1163,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/transfer-list/root/TransferListRoot.tsx',
       'TransferListRoot',
     ),
+    'payment-card': react(
+      'packages/ui-react/src/payment-card/brand/PaymentCardBrand.tsx',
+      'PaymentCardBrand',
+    ),
     'masked-input': react(
       'packages/ui-react/src/masked-input/root/MaskedInputRoot.tsx',
       'MaskedInputRoot',
@@ -1191,6 +1210,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'camera-capture': react(
+      'packages/ui-react/src/camera-capture/root/CameraCaptureRoot.tsx',
+      'CameraCaptureRoot',
+    ),
     'drill-down-menu': react(
       'packages/ui-react/src/drill-down-menu/level/DrillDownMenuLevel.tsx',
       'DrillDownMenuLevel',
@@ -1199,6 +1222,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
     ),
+    stories: react('packages/ui-react/src/stories/root/StoriesRoot.tsx', 'StoriesRoot'),
     'zoomable-view': REACT_PRIMITIVE_ROOT,
     'live-announcer': react(
       'packages/ui-react/src/live-announcer/LiveAnnouncer.tsx',
@@ -1318,6 +1342,8 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'swipe-actions': VUE_PRIMITIVE_ROOT,
     'list-detail': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    'camera-capture': VUE_PRIMITIVE_ROOT,
+    stories: VUE_PRIMITIVE_ROOT,
     'zoomable-view': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
@@ -1374,6 +1400,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-vue/test/json-tree-view-idioms.test.ts'],
     },
     'masked-input': VUE_PRIMITIVE_ROOT,
+    'payment-card': VUE_PRIMITIVE_ROOT,
     'currency-input': VUE_PRIMITIVE_ROOT,
     'textarea-autosize': VUE_PRIMITIVE_ROOT,
     'week-calendar': {
@@ -1732,6 +1759,14 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'camera-capture': {
+      file: 'packages/ui-svelte/src/camera-capture/parts/CameraCaptureRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    stories: {
+      file: 'packages/ui-svelte/src/stories/parts/StoriesRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'announcement-banner': {
       file: 'packages/ui-svelte/src/announcement-banner/parts/AnnouncementBannerRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1877,6 +1912,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/transfer-list/parts/TransferListRoot.svelte',
       insertAfter: /<script lang="ts" generics="[^"]*">\n/,
       tests: ['packages/ui-svelte/test/transfer-list-idioms.svelte.test.ts'],
+    },
+    'payment-card': {
+      file: 'packages/ui-svelte/src/payment-card/parts/PaymentCardRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
     },
     'masked-input': {
       file: 'packages/ui-svelte/src/masked-input/parts/MaskedInputRoot.svelte',

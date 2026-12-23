@@ -112,6 +112,10 @@ that calls its `useColorMode`.
 with a jump link and a search, one to three Rows of any policy, the fixtures' own CSS that pins and moves
 them, and a page or a scroller under it) and its cases in `src/header/Header.test.tsx`; what a scroll
 decides runs in the browsers only.
+`stories` has its fixture in `src/stories/fixtures.tsx` (a Root named Lisbon with every part and three Items,
+each optionally holding a `video`, a fake clock and a stand-in for `IntersectionObserver`) and its cases in
+`src/stories/Stories.test.tsx`; media elements are faked as in Media Player.
+
 `announcement-banner` has its fixture in `src/announcement-banner/fixtures.tsx` (a Root with an outage above a
 release, each an Item with a Close, buttons before and after it, a Root pinned by Sticky above a header, and
 helpers that read what is shown and stored, dismiss from another tab and run the server's script) and its cases
@@ -129,6 +133,11 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`payment-card` has its fixture in `src/payment-card/fixtures.tsx` (a Form holding the Root with the
+Number, Expiry and Cvc, each in a Field of its own with its errors, the Brand in the Number's
+description, and a controlled variant) and its cases in `src/payment-card/PaymentCard.test.tsx`; the
+input-event helpers are Masked Input's.
+
 `list-detail` has its fixtures in `src/list-detail/fixtures.tsx` (a Root of a List of three Items and a
 Detail with Back, a Title, a field and Empty, in a box whose width a container query reads; rows of
 the app's own, a URL per item over the History API, and a Splitter between the panes) and its cases
@@ -147,6 +156,11 @@ are not loaded, a Name column whose RowHeader holds the RowToggle and an optiona
 Size column, an optional Actions column with two buttons, and a virtualized grid of a hundred files
 whose window follows `onRowHighlighted`) and its cases in `src/treegrid/Treegrid.test.tsx`; it runs
 on every adapter.
+
+`camera-capture` has its fixture in `src/camera-capture/fixtures.tsx` (a Root with every part, and `installCamera`, a
+fake `mediaDevices` whose requests the test grants or refuses: fake tracks and a stubbed canvas in jsdom, real tracks
+of a canvas stream in a browser) and its cases in `src/camera-capture/CameraCapture.test.tsx`; the frame that is
+written into the file and the displayed state of the Root run in a browser only.
 
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.

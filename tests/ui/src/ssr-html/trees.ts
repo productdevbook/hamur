@@ -44,6 +44,7 @@ import { listboxTree } from '../../../../packages/ui-dom/src/listbox'
 import { liveAnnouncerTree } from '../../../../packages/ui-dom/src/live-announcer'
 import { marqueeTree } from '../../../../packages/ui-dom/src/marquee'
 import { maskedInputTree } from '../../../../packages/ui-dom/src/masked-input'
+import { paymentCardTree } from '../../../../packages/ui-dom/src/payment-card'
 import { mediaPlayerTree } from '../../../../packages/ui-dom/src/media-player-primitive'
 import { mentionInputTree } from '../../../../packages/ui-dom/src/mention-input'
 import { contextMenuTree, menuTree } from '../../../../packages/ui-dom/src/menu'
@@ -123,6 +124,7 @@ import { announcementBannerTree } from '../../../../packages/ui-dom/src/announce
 import { truncatedTextTree } from '../../../../packages/ui-dom/src/truncated-text'
 import { drillDownMenuTree } from '../../../../packages/ui-dom/src/drill-down-menu'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
+import { cameraCaptureTree } from '../../../../packages/ui-dom/src/camera-capture'
 import { listDetailTree } from '../../../../packages/ui-dom/src/list-detail'
 import { logTree } from '../../../../packages/ui-dom/src/log'
 import { animatedImageTree } from '../../../../packages/ui-dom/src/animated-image'
@@ -134,11 +136,13 @@ import { yearRangePickerTree } from '../../../../packages/ui-dom/src/year-range-
 import { weekCalendarTree } from '../../../../packages/ui-dom/src/week-calendar'
 import { weekPickerTree } from '../../../../packages/ui-dom/src/week-picker'
 import { cascaderTree } from '../../../../packages/ui-dom/src/cascader'
+import { storiesTree } from '../../../../packages/ui-dom/src/stories'
 import { directionProviderTree } from '../../../../packages/ui-core/src/direction'
 
 /** The ids whose server HTML tree is their primitive's `<camel id>Tree` (BN-626). */
 export const trees: Record<string, PartTree> = {
   'loading-overlay': loadingOverlayTree,
+  stories: storiesTree,
   'zoomable-view': zoomableViewTree,
   accordion: accordionTree,
   'alert-dialog': alertDialogTree,
@@ -181,6 +185,7 @@ export const trees: Record<string, PartTree> = {
   'live-announcer': liveAnnouncerTree,
   marquee: marqueeTree,
   'masked-input': maskedInputTree,
+  'payment-card': paymentCardTree,
   'media-player': mediaPlayerTree,
   'mention-input': mentionInputTree,
   menu: menuTree,
@@ -252,6 +257,7 @@ export const trees: Record<string, PartTree> = {
   'link-card': linkCardTree,
   'animated-image': animatedImageTree,
   'phone-input': phoneInputTree,
+  'camera-capture': cameraCaptureTree,
   'list-detail': listDetailTree,
   log: logTree,
   'truncated-text': truncatedTextTree,

@@ -788,7 +788,8 @@ to real elements in jsdom through a minimal adapter.
 
 `fileUploadPrimitive` and `fileUploadTags` (BN-515) are the component as a primitive, with
 `FileUploadController` as its runtime (one per instance, made by the api) and a
-`FileUploadDropzoneController` per bound Dropzone: slots `root`, `dropzone` (keyed, a `pressable`
+`FileUploadDropzoneController` per bound Dropzone: slots `root` (`actionsRef.add(files)` runs the checks of a pick with reason
+`imperative-action`), `dropzone` (keyed, a `pressable`
 button unless `openOnPress` is `false` or a Trigger is bound inside it), `trigger` (keyed,
 `pressable`), `list`, `item` (keyed), `itemPreview`, `itemName`, `itemSize`, `itemError`,
 `itemRemove` (`pressable`), `clear` (`pressable`), `input` (the file input) and `status`, with
@@ -826,6 +827,25 @@ with `autoplay`), `tabList`, `tab` (`pressable`) and `value`. Every part reads
 `getCarouselStateModel(state, options)`, core's model cached by its inputs;
 `getCarouselPages` gives a TabList's pages. `docs/design/log/as-built/534-core.md` says how a
 renderer wires each part; `test/primitive/carousel.test.ts` mounts the slots in jsdom.
+
+## Stories
+
+`stories` exports `storiesPrimitive` (Root, Progress, ProgressSegment, AutoplayControl, MuteButton,
+Viewport, Item, Previous, Next), `storiesTags`, `storiesDocs`, `storiesSamples` and `storiesTree`. An
+Item and a ProgressSegment have their `index` as a prop and the Root its `count`, so the server renders
+the names, the shown Item and the segments. Once the Root is bound the current Item's first `video` or
+`audio` is the clock (from 0, on to the next Item on `ended`, or at the Item's `duration` if that comes
+first); without one, or with a broken or endless one, `performance.now()` is, once its images have loaded.
+`--stories-progress` is written on the current segment in each frame, with no render. `waiting` makes the
+Item load; a refused `play()` mutes and tries again, then stops, and `silenced` and `blocked` say so while a
+controlled `muted` or `playing` does not follow; media paused by something else stops the stories; media
+that starts by itself in another Item is paused, and a stop pauses every media of the Item. A new source
+starts the Item over. After a change of the content its images and the focus are read again. The clock waits for the first report
+of an `IntersectionObserver` on the Root. A press on the Viewport or a zone (`LongPressController`), focus
+in the Viewport, a hidden page and a Root off the screen hold it. The arrow keys are read on the Root.
+Focus in an Item that is hidden moves to the Viewport. What was seen (`onItemSeen`) is kept per instance:
+give the Root of another group another key. `test/primitive/stories.test.ts` and, in a browser,
+`test/stories-browser.test.ts` cover it.
 
 ## Splitter
 
@@ -966,6 +986,25 @@ viewport's `resize` and `scroll`, and the VirtualKeyboard API's `geometrychange`
 Items' Links, or the first tabbable element of an Item without one, right to left by the Root's
 computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
 covers it.
+
+## Payment Card
+
+`payment-card` exports `paymentCardPrimitive` (Root, Brand) and one primitive per input,
+`paymentCardNumberPrimitive`, `paymentCardExpiryPrimitive` and `paymentCardCvcPrimitive`, their tags,
+`paymentCardDocs`, `paymentCardSamples` and `paymentCardTree`. Each input is the control of its own
+Field: `root` is the visible input, `input` the hidden one a renderer renders after it, which carries
+the `name`, the `pattern` and the custom validity. A renderer passes the Root's instance as the
+internal `root` option, sets `hasValueChangeHandler`, writes `api.model().text` once as the
+uncontrolled value and shows the Brand's slot state `label`. The inputs run on
+`FormattedInputController`, flushed on every commit. The Number writes the brand to the Root, in the
+event that changed it; `onBrandChange` is not called for the initial value. The clock is read only
+once an input is bound, so the error is in the event details and the validity, never in an attribute.
+A value the Field already validated is validated again when the brand, the month or the labels change
+its error or the error's message. The month is read again on every commit, on the page's
+`visibilitychange`, on the window's `focus` and in the capture phase of the form's `submit`, which is
+stopped, and the errors reported, when the browser had validated the form with the month before.
+`autoAdvance` moves on after a typed digit only, when no digit can follow, and back on Backspace in
+an empty input. It and `onValueComplete` wait for the commit in which a controlled value is taken. `test/primitive/payment-card.test.ts` covers it.
 
 ## Drill-down Menu
 
@@ -1200,6 +1239,23 @@ ancestor. `surface-press.ts` holds it and the guards shared with Data Table, Tre
 selection inside the root through slots and shadow roots, read with `getComposedRanges` so a shadow
 root hides neither). `test/primitive/link-card.test.ts` and `test/surface-press.test.ts`
 cover them.
+
+## Camera Capture
+
+`camera-capture` exports `cameraCapturePrimitive` (Root, Video, Preview, the Start, Capture, Retake,
+Confirm and Stop Triggers, DeviceSelect, ErrorMessage and the `status` region the renderer renders as
+the Root's last child), `cameraCaptureTags`, `cameraCaptureDocs`, `cameraCaptureTree`,
+`getCameraCaptureDevices` (the DeviceSelect's options) and `getCameraCaptureErrorText` (the
+ErrorMessage's text). One `getUserMedia` call is open at a time: the same request made again while the
+prompt is open takes it over, another waits for it, and a stream nobody waits for is stopped. The
+tracks are stopped on a stop, a confirm, `disabled`, unmount, `pagehide` and when a
+`ResizeObserver` sees the Root without a place on the page. A start on a Root without
+a place waits for one. A change of `deviceId`, `facingMode` or `constraints` stops the camera and asks again; a chosen camera that is gone is replaced by any other.
+A track that ends, or stays muted for three seconds on a visible page, is `interrupted`. The photo is
+drawn to a canvas from the Video; the track is disabled, not stopped, until the retake. The Video sets
+`muted`, `autoplay` and `playsinline` on its element. Focus moves only when the element that has it goes
+with the status. `test/primitive/camera-capture.test.ts` and, in a browser,
+`test/camera-capture-browser.test.ts` (`VITEST_ENV=chromium`) cover it.
 
 ## Loading Overlay
 
@@ -1988,7 +2044,8 @@ listener and timer and leaves the controller usable.
 
 `formatted-input` exports `FormattedInputController(getParams, model)`, the engine both
 controllers above and below are built on: registration, the listeners, `beforeinput`, the `input`
-fallback and the Android Backspace repair, composition, the history and its shortcuts, focus and
+fallback and the Android Backspace repair, a `beforeinput` that cannot be cancelled (the browser
+makes the edit, and the `input` after it is replaced by the controller's), composition, the history and its shortcuts, focus and
 blur, the write-and-select, `flush()`, the form's `reset` and `dispose()`. The model decides the
 edits (`edit`, `fallback`, `focusText`, `blurText`, `historyKey`, `fromHistory`, `outside`,
 `reset`, `changeDetails`, `invalidDetails`, and the optional `applied` and `writtenBack`).

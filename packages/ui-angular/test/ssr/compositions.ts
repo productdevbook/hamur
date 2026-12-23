@@ -90,10 +90,13 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
 import { AnnouncementBanner } from '../../src/announcement-banner'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
 import { ZoomableView } from '../../src/zoomable-view'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
@@ -2133,6 +2136,20 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'payment-card': root(
+    [PaymentCard, Field],
+    `
+    <div hamurPaymentCardRoot>
+      <div hamurFieldRoot name="number">
+        <label hamurFieldLabel>Card number</label>
+        <input hamurPaymentCardNumber defaultValue="4111111111111111" />
+        <p hamurFieldDescription><span hamurPaymentCardBrand></span></p>
+      </div>
+      <input hamurPaymentCardExpiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+      <input hamurPaymentCardCvc aria-label="Security code" />
+    </div>
+    <p>after</p>`,
+  ),
   'currency-input': root(
     [CurrencyInput, Field],
     `
@@ -2348,6 +2365,22 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'camera-capture': root(
+    [CameraCapture],
+    `
+    <div hamurCameraCaptureRoot>
+      <video hamurCameraCaptureVideo></video>
+      <img hamurCameraCapturePreview />
+      <div hamurCameraCaptureErrorMessage></div>
+      <button hamurCameraCaptureStartTrigger>Start camera</button>
+      <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+      <button hamurCameraCaptureRetakeTrigger>Retake</button>
+      <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+      <button hamurCameraCaptureStopTrigger>Stop</button>
+      <select hamurCameraCaptureDeviceSelect></select>
+    </div>
+    <p>after</p>`,
+  ),
   'announcement-banner': root(
     [AnnouncementBanner],
     `
@@ -2501,6 +2534,25 @@ export const compositions: Record<string, Type<unknown>> = {
         <button type="button">Save</button>
       </li>
     </ul>
+    <p>after</p>`,
+  ),
+  stories: root(
+    [Stories],
+    `
+    <div hamurStoriesRoot count="2" [defaultPlaying]="false" aria-label="Lisbon">
+      <div hamurStoriesProgress>
+        <div hamurStoriesProgressSegment index="0"></div>
+        <div hamurStoriesProgressSegment index="1"></div>
+      </div>
+      <button hamurStoriesAutoplayControl></button>
+      <button hamurStoriesMuteButton></button>
+      <div hamurStoriesViewport>
+        <div hamurStoriesItem index="0">Harbour</div>
+        <div hamurStoriesItem index="1">Tram</div>
+      </div>
+      <button hamurStoriesPrevious></button>
+      <button hamurStoriesNext></button>
+    </div>
     <p>after</p>`,
   ),
   'list-detail': root(
