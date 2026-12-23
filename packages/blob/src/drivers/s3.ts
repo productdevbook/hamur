@@ -1,5 +1,5 @@
-import { DiagnosticError } from "hamur/server/internal"
-import { presignS3, signS3Request, type S3Credentials } from "hamur/server"
+import { DiagnosticError, fetchS3 } from "hamur/server/internal"
+import { presignS3, type S3Credentials } from "hamur/server"
 import { firstPart, invalidUpload, uploadNotFound, type OpenDriver } from "../runtime/driver.ts"
 import type { BlobDriver, BlobListItem, BlobObject, BlobUploadedPart, BlobWrite, ResolvedBlobDriver } from "../types.ts"
 import { HAMUR_E5208 } from "../diagnostics/HAMUR_E5208.ts"
@@ -69,7 +69,7 @@ export const openS3Driver: OpenDriver<S3Config> = (config, secret) => {
     key: string,
     init: { query?: Record<string, string>; headers?: HeadersInit; body?: BodyInit | null } = {},
   ): Promise<Response> {
-    return fetch(await signS3Request(credentials(), { method, key, ...init }))
+    return fetchS3(credentials(), { method, key, ...init })
   }
 
   async function failure(method: string, key: string, response: Response): Promise<Error> {

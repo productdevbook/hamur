@@ -138,7 +138,7 @@ The `null` driver drops every write and reads as empty, so `storage: { cache: nu
 - The connection is made at the first use.
 - A command sent on a connection that drops is rejected, never repeated; the next command opens a new connection. On Cloudflare each request opens its own socket.
 - The variables come from `process.env` on node and from the Worker's `env` on cloudflare.
-- The `s3` driver reads what you leave out from the `S3_*` and `AWS_*` variables. It runs on every preset: Bun's client on `bun`, and a SigV4 signer of Hamur's over `fetch` everywhere else.
+- The `s3` driver reads what you leave out from the `S3_*` and `AWS_*` variables. Hamur signs requests with SigV4 and sends them over `fetch` on every preset. After `fetch` consumes the request body, the driver waits up to 30 seconds for an answer. Each pending download read also has 30 seconds to receive data. A timeout raises `TimeoutError`. An unconfirmed write may have stored the object. Check it before retrying.
 - An item is an object `<base><key>` that holds its expiry in front of the bytes, so it is not a plain file; use [`@hamur/blob`](/blob) for files, and presigned URLs, which a storage value cannot be. For `cloudflare-kv`, `binding` is the name of a `kv_namespaces` entry in the Worker configuration.
 - Put that entry in a `wrangler.json` or `wrangler.jsonc` in the app root, not in `.output/wrangler.json`: every build rewrites that file, and an edit there is lost.
 - The build merges the root file into it; see [Deploy](/deploy/presets/cloudflare).
