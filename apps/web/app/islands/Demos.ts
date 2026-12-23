@@ -1,4 +1,7 @@
 import { defineIsland } from "@hamur/adapter-html"
+import { pickerPath } from "@hamur/migrate-site/data/choices"
+import { SITE_URL, factsOf, frameworkOf, titleOf, type FrameworkId } from "@hamur/migrate-site/data/frameworks"
+import { appPrompt } from "@hamur/migrate-site/data/prompt"
 import { all, demo, one, onSubmit, pop, say, setStatus } from "../utils/demo.ts"
 import { moduleSetup } from "../utils/module-setup.ts"
 
@@ -229,31 +232,27 @@ function modules(): void {
   })
 }
 
-/** The commands for the way and the framework that are chosen. */
+/** The prompt of the framework that is pressed. */
 function move(): void {
   const root = demo("move")
-  const from = one<HTMLInputElement>(":checked", root)
-  const way = one("[aria-selected=true]", root)
-  const { page, command } = from.dataset
-  const byHand = way.dataset.command === undefined
-  const guide = `<a href="${page}">the ${from.value} guide</a>`
-  const panel = one("[role=tabpanel]", root)
-  panel.hidden = false
-  panel.setAttribute("aria-labelledby", way.id)
-  one("[data-copy]", panel).hidden = byHand && !command
-  say("[data-move]", way.dataset.command ?? command ?? `# no codemod for ${from.value} yet`)
-  one("[data-move-note]", root).innerHTML = !byHand
-    ? `The plugin reads ${guide} and works on a new branch.`
-    : command
-      ? `It writes hamur-migration.md: what your app uses, where, and what replaces it. Then follow ${guide}.`
-      : `Follow ${guide} row by row.`
+  const buttons = all("[data-from]", root)
+  for (const button of buttons)
+    button.addEventListener("click", () => {
+      const framework = frameworkOf(button.dataset.from as FrameworkId)
+      const choice = { from: framework.id }
+      for (const other of buttons) other.ariaPressed = String(other === button)
+      say("[data-move-title]", titleOf(framework))
+      say("[data-move-facts]", factsOf(framework))
+      say("[data-move-prompt]", appPrompt(choice))
+      one(".long pre", root).scrollTop = 0
+      one<HTMLAnchorElement>("[data-move-more]", root).href = `${SITE_URL}${pickerPath(choice)}`
+    })
 }
 
 /** The demos below the first screen of the home page; their markup is the page's. */
 export default defineIsland({
   render: () => "",
   hydrate() {
-    for (const start of [routing, handler, cache, modes, chat, rows, schedule, modules]) start()
-    demo("move").addEventListener("change", move)
+    for (const start of [routing, handler, cache, modes, chat, rows, schedule, modules, move]) start()
   },
 })

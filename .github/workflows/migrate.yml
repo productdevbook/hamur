@@ -1,0 +1,78 @@
+name: migrate
+
+on:
+  push:
+    branches: [main]
+    paths: &site
+      - "apps/migrate/**"
+      - "apps/ui/app/**"
+      - "apps/ui/public/**"
+      - "apps/ui-showcase/src/layout.ts"
+      - "packages/hamur/**"
+      - "packages/adapter-react/**"
+      - "packages/fonts/**"
+      - "packages/ui-react/**"
+      - "packages/ui-core/**"
+      - "packages/ui-dom/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/migrate.yml"
+  pull_request:
+    branches: [main]
+    paths: *site
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request'
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+        working-directory: apps/migrate
+      - name: Build the site
+        run: bun run build
+        working-directory: apps/migrate
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    env:
+      HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - name: Build the site
+        run: bun run build
+        working-directory: apps/migrate
+      - name: Deploy to Cloudflare
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: bunx wrangler deploy --config .output/wrangler.json
+        working-directory: apps/migrate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

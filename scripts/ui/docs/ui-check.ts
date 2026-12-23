@@ -26,6 +26,9 @@
  * - `/ui/create`: the theme in the address colors the previews and a portalled menu and draws their
  *   icons from its library, Shuffle writes a new code to the address and Undo brings the first back,
  *   the command names the theme's item, and that item has the preview's colors.
+ * - every page of the sitemap, and the page of an address that does not exist, has the CI strip once,
+ *   and links Namespace only by the two addresses of `lib/urls.ts`, with the referrer; a press of the
+ *   strip's key counts up to the run's full count and announces it once.
  *
  *   bun scripts/ui/docs/ui-check.ts --url http://localhost:5231 [--origin <registry origin>]
  *     [--items button,dialog,card,badge]
@@ -40,6 +43,9 @@ import {
   SHADCN_SVELTE_PKG,
 } from '../../../packages/ui/docs/installation.ts'
 import { registry, frameworks } from '../../../packages/ui/registry.ts'
+import { inLang } from '../../../apps/ui/app/home/lang.ts'
+import { TEST_RUN } from '../../../apps/ui/app/home/test-run.ts'
+import { CI_ACTIONS_URL, CI_URL } from '../../../apps/ui/app/lib/urls.ts'
 import { soonOf } from '../../../apps/ui/app/lib/ui-plan.ts'
 import { baseTokens, registryLayout } from '../../../apps/ui/app/lib/ui-registry.server.ts'
 
@@ -365,6 +371,7 @@ try {
     .catch(() => false)
   check(reloaded, 'the chosen framework stays after a reload')
 
+  await checkCi(page)
   await checkThemes(page)
   await checkCreate(page)
 
@@ -508,6 +515,70 @@ try {
  * Docs or UI; "dialog" lists `/docs/dialog` and `/ui/components/dialog`, Enter on the UI result
  * opens it and Escape closes the search.
  */
+async function checkCi(page: Page) {
+  const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text()
+  const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+    ([, url]) => new URL(url).pathname,
+  )
+  check(paths.length > 100, 'the sitemap lists the pages', String(paths.length))
+  const strips: string[] = []
+  const links: string[] = []
+  for (const path of [...paths, '/ui/create', '/no-such-page']) {
+    const html = await (await fetch(`${BASE}${path}`)).text()
+    const count = html.split('data-ci-strip=').length - 1
+    if (count !== 1) strips.push(`${path} (${count})`)
+    for (const [tag] of html.matchAll(/<a\s[^>]*namespace\.so[^>]*>/g)) {
+      const href = /href="([^"]*)"/.exec(tag)?.[1].replaceAll('&amp;', '&') ?? ''
+      if (![CI_URL, CI_ACTIONS_URL].includes(href) || tag.includes('noreferrer'))
+        links.push(`${path}: ${tag}`)
+    }
+  }
+  check(strips.length === 0, 'every page has the CI strip once', strips.slice(0, 5).join(', '))
+  check(
+    links.length === 0,
+    'every link to Namespace is one of ours and sends the referrer',
+    links.slice(0, 5).join(', '),
+  )
+
+  const total = Object.values(TEST_RUN.passed).reduce((sum, count) => sum + count, 0)
+  for (const [path, tag] of [
+    ['/', 'en'],
+    [inLang('de', '/'), 'de'],
+    ['/docs/button', 'en'],
+    ['/ui/components/button', 'en'],
+    ['/blog', 'en'],
+  ]) {
+    await page.goto(at(path === '/' ? '' : path))
+    const strip = page.locator('[data-ci-strip]')
+    await strip.scrollIntoViewIfNeeded()
+    const full = total.toLocaleString(tag)
+    const count = strip.locator('[data-ci-count]')
+    const before = await count.textContent()
+    // The key does nothing until its script is there, so it is pressed until the run plays.
+    let played = false
+    for (let i = 0; i < 20 && !played; i++) {
+      await strip.getByRole('button').click()
+      played = await page
+        .locator('[data-ci-strip="play"]')
+        .waitFor({ timeout: 1_000 })
+        .then(() => true)
+        .catch(() => false)
+    }
+    const during = await strip.getByRole('status').textContent()
+    await page
+      .locator('[data-ci-strip="idle"]')
+      .waitFor({ timeout: 10_000 })
+      .catch(() => {})
+    const after = await count.textContent()
+    const said = (await strip.getByRole('status').textContent()) ?? ''
+    check(
+      played && before === full && after === full && during === '' && said.startsWith(full),
+      `${path}: a press plays the CI run up to ${full}`,
+      `played ${played}, before ${before}, after ${after}, said "${during}" then "${said}"`,
+    )
+  }
+}
+
 async function checkSearch(page: Page) {
   await page.goto(at('/docs/button'))
   await page.locator('[data-ui-framework], .ds-search').first().waitFor({ timeout: 15_000 })

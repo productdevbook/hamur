@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/ui/**"
+      - "apps/migrate/**"
       - "apps/ui-showcase/**"
       - "apps/ui-examples/**"
       - "packages/ui/**"

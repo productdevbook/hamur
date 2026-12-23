@@ -1,9 +1,7 @@
 /** The site's header, and the menu that takes its place on a phone. */
-import { Dialog } from '@hamur/ui-react/dialog'
 import { Menu } from '@hamur/ui-react/menu'
-import { Toggle } from '@hamur/ui-react/toggle'
-import { Link, useRoute } from '@hamur/adapter-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from '@hamur/adapter-react'
+import type { ReactNode } from 'react'
 import { DISCORD_URL, GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks } from '../../../ui-showcase/src/shared'
 import type { Chrome } from '../home/chrome'
@@ -11,12 +9,11 @@ import { inLang, langOf, LANGS } from '../home/lang'
 import type { DocPage } from '../lib/pages'
 import type { Area } from '../lib/nav'
 import { UI_ON } from '../lib/nav'
-import { useTheme } from '../lib/theme'
 import { SERVER_URL } from '../lib/urls'
 import { webFramework, type DocsFramework } from '../lib/web'
+import { Bar, PhoneSheet } from './Frame'
 import { Icon } from './icons'
-import { AHEAD } from './links'
-import { Logo } from './Logo'
+import { AHEAD } from './NavLink'
 import { Search } from './Search'
 import { useSectionLinks } from './Sections'
 
@@ -59,51 +56,30 @@ function useMainLinks({ t, area, framework, counterpart }: HeaderProps): MainLin
 
 export function Header(props: HeaderProps) {
   const { t, area, framework, onFramework } = props
-  const [theme, toggleTheme] = useTheme()
   const links = useMainLinks(props)
+  const home = { href: inLang(t.lang, '/'), label: t.home }
   return (
-    <header className="ds-head" data-on={area === 'home' ? '' : undefined}>
-      <Logo href={inLang(t.lang, '/')} label={t.home} />
-      <nav className="ds-seg" aria-label={t.nav.product}>
-        <a href={inLang(t.lang, '/')} aria-current="true">
-          UI
-        </a>
-        <a href={SERVER_URL}>Server</a>
-      </nav>
-      <nav className="ds-main-nav" aria-label={t.nav.label}>
-        {links.map((link) => (
-          <Link
-            key={link.id}
-            to={link.href}
-            prefetchOn={AHEAD}
-            data-area={link.id}
-            data-section={link.section}
-            aria-current={link.id === area ? 'page' : undefined}
-          >
-            {link.label}
-          </Link>
-        ))}
-      </nav>
-      <span className="ds-grow" />
+    <Bar
+      on={area === 'home'}
+      home={home}
+      products={[
+        { href: home.href, label: 'UI', current: true },
+        { href: SERVER_URL, label: 'Server' },
+      ]}
+      links={links.map(({ id, href, label, section }) => ({
+        href,
+        label,
+        section,
+        area: id,
+        current: id === area,
+      }))}
+      labels={{ product: t.nav.product, main: t.nav.label, theme: t.nav.theme }}
+      menu={<PhoneMenu {...props} links={links} />}
+    >
       <Search current={props.page} fw={framework.id} label={t.nav.search} />
       <FrameworkMenu label={t.nav.framework} framework={framework} onChange={onFramework} />
       <Languages t={t} path={props.path} />
-      <a href={GITHUB_URL} className="ds-icon ds-ext" aria-label="GitHub" rel="noreferrer">
-        <Icon name="github" />
-      </a>
-      <a href={DISCORD_URL} className="ds-icon ds-ext" aria-label="Discord" rel="noreferrer">
-        <Icon name="discord" />
-      </a>
-      <Toggle
-        className="ds-icon"
-        pressed={theme === 'dark'}
-        onPressedChange={toggleTheme}
-        aria-label={t.nav.theme}
-      >
-        <Icon name="theme" />
-      </Toggle>
-      <PhoneMenu {...props} links={links} />
-    </header>
+    </Bar>
   )
 }
 
@@ -187,74 +163,55 @@ function Languages({ t, path }: { t: Chrome; path?: string }) {
 }
 
 function PhoneMenu({ t, area, path, side, links }: HeaderProps & { links: MainLink[] }) {
-  const [open, setOpen] = useState(false)
-  const route = useRoute()
-  useEffect(() => setOpen(false), [route.fullPath])
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger className="ds-icon ds-narrow" data-k="menu" aria-label={t.nav.menu}>
-        <Icon name="menu" />
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="ds-scrim" />
-        <Dialog.Popup className="ds ds-sheet" aria-label="Navigation">
-          <div className="ds-sheet-head">
-            <Logo href={inLang(t.lang, '/')} label={t.home} />
-            <Dialog.Close className="ds-icon" aria-label={t.nav.close}>
-              <Icon name="close" />
-            </Dialog.Close>
-          </div>
-          <div
-            className="ds-nav"
-            onClick={(e) => (e.target as Element).closest('a') && setOpen(false)}
-          >
-            <nav aria-label={t.nav.label}>
-              <h2>hamur</h2>
-              <ul>
-                {links.map((link) => (
-                  <li key={link.id}>
-                    <Link
-                      to={link.href}
-                      prefetchOn={AHEAD}
-                      aria-current={link.id === area ? 'page' : undefined}
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-                <li>
-                  <a href={SERVER_URL}>Hamur Server</a>
-                </li>
-                <li>
-                  <a href={GITHUB_URL}>GitHub</a>
-                </li>
-                <li>
-                  <a href={DISCORD_URL}>Discord</a>
-                </li>
-              </ul>
-            </nav>
-            {side}
-            <nav aria-label={t.nav.language}>
-              <h2>{t.nav.language}</h2>
-              {path === undefined && <p className="ds-menu-note">{ENGLISH_ONLY}</p>}
-              <ul>
-                {LANGS.map(({ code, tag, name }) => (
-                  <li key={code}>
-                    <a
-                      href={languageHref(code, path)}
-                      lang={tag}
-                      hrefLang={tag}
-                      aria-current={code === t.lang ? 'true' : undefined}
-                    >
-                      {name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <PhoneSheet
+      home={{ href: inLang(t.lang, '/'), label: t.home }}
+      labels={{ menu: t.nav.menu, close: t.nav.close }}
+    >
+      <nav aria-label={t.nav.label}>
+        <h2>hamur</h2>
+        <ul>
+          {links.map((link) => (
+            <li key={link.id}>
+              <Link
+                to={link.href}
+                prefetchOn={AHEAD}
+                aria-current={link.id === area ? 'page' : undefined}
+              >
+                {link.label}
+              </Link>
+            </li>
+          ))}
+          <li>
+            <a href={SERVER_URL}>Hamur Server</a>
+          </li>
+          <li>
+            <a href={GITHUB_URL}>GitHub</a>
+          </li>
+          <li>
+            <a href={DISCORD_URL}>Discord</a>
+          </li>
+        </ul>
+      </nav>
+      {side}
+      <nav aria-label={t.nav.language}>
+        <h2>{t.nav.language}</h2>
+        {path === undefined && <p className="ds-menu-note">{ENGLISH_ONLY}</p>}
+        <ul>
+          {LANGS.map(({ code, tag, name }) => (
+            <li key={code}>
+              <a
+                href={languageHref(code, path)}
+                lang={tag}
+                hrefLang={tag}
+                aria-current={code === t.lang ? 'true' : undefined}
+              >
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </PhoneSheet>
   )
 }

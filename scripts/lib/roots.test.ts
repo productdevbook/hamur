@@ -80,6 +80,7 @@ test("typegen-all and typecheck-roots name each missing group", () => {
     "typegen-all.ts: apps/playground does not exist",
     "typegen-all.ts: examples does not exist",
     "typegen-all.ts: packages does not exist",
+    "typegen-all.ts: apps/migrate does not exist",
   ])
   expect(rootProblems("typecheck-roots.ts", root, TYPECHECK_ROOTS)).toEqual([
     "typecheck-roots.ts: apps/playground does not exist",

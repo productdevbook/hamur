@@ -5,7 +5,7 @@
  * (`useShortcutsOn`), since a single key can also be a word of someone who dictates.
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
-import { keyName, takesKeys } from './keys'
+import { keyName, takesKeys } from './key-names'
 
 const KEY = 'hamur-keys'
 const readers = new Set<() => void>()

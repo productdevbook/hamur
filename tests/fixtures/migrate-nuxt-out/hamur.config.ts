@@ -11,5 +11,8 @@ export default defineConfig(() => ({
   runtimeConfig: {
     apiKey: process.env.API_KEY,
   },
+  routeRules: {
+    "/films/**": { redirect: { to: "/movies/**", status: 301 } },
+  },
   preset: "bun",
 }));

@@ -4,6 +4,7 @@ name: ui status data
 #
 # - `scripts/ui/reports/tests-by-component.json`: the per-component test counts that the latest `ui verify` run on main
 #   printed in its job logs (`scripts/ui/docs/tests-from-verify.ts`). No suite runs here and no artifact is read.
+# - `scripts/ui/reports/test-run.json`: the tests and the jobs of one such run, written by the same script.
 # - `scripts/ui/reports/perf.json` and `perf.md`: the runtime part (timings and memory of the popups and the Switches)
 #   measured again (`scripts/ui/perf/index.ts runtime report`); the sizes in them stay as committed.
 #
@@ -57,7 +58,7 @@ jobs:
       - id: commit
         name: Commit to main
         run: |
-          git add scripts/ui/reports/tests-by-component.json scripts/ui/reports/perf.json scripts/ui/reports/perf.md
+          git add scripts/ui/reports/tests-by-component.json scripts/ui/reports/test-run.json scripts/ui/reports/perf.json scripts/ui/reports/perf.md
           if git diff --cached --quiet; then
             echo "nothing changed"
             exit 0

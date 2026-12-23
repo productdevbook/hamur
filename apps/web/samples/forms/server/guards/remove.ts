@@ -1,5 +1,8 @@
-import { createError, defineMiddleware, getCallContext, getCookie } from "hamur/server"
+import { createError, defineMiddleware, getCallContext } from "hamur/server"
+import { getSession } from "../utils/auth.ts"
 
-export const removeGuard = defineMiddleware(({ event }) => {
-  if (getCallContext(event)?.name === "removeTodo" && !getCookie(event, "session")) throw createError({ status: 401 })
+export const removeGuard = defineMiddleware(async ({ event }) => {
+  if (getCallContext(event)?.name !== "removeTodo") return
+  const session = await getSession(event)
+  if (!session.data.user) throw createError({ status: 401 })
 })

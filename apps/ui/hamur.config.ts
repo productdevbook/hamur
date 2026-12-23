@@ -3,6 +3,7 @@ import fonts from '@hamur/fonts'
 import { fromVite } from '@hamur/vite-compat'
 import { defineConfig } from 'hamur'
 import { docsCodePaths, docsExamples, docsHistory, docsHosts, docsPages } from './app/lib/docs-vite.ts'
+import { SYSTEM_FONTS } from './app/lib/system-fonts.ts'
 import { THEME_SCRIPT } from './app/lib/theme.ts'
 import { uiPreview } from './app/lib/ui-gate.ts'
 import { uiPostcss, uiSection } from './app/lib/ui-vite.ts'
@@ -14,19 +15,6 @@ import uiExamples from '../ui-examples/hamur.config.ts'
  * local build, a preview or a check run counts no visit.
  */
 const ANALYTICS_SCRIPT = `if(['hamur.dev','ui.productdevbook.com'].includes(location.hostname)){var s=document.createElement('script');s.defer=true;s.src='https://app.useyuva.com/yuva-analytics.js';s.dataset.key='yuva_ak_LgxVPSh1Cf5YtBjvQDSgBtZ9';s.setAttribute('data-outbound','');document.head.appendChild(s)}`
-
-/** The reader's own fonts for the scripts Onest does not have (tokens.css): no provider is asked. */
-const SYSTEM_FONTS = [
-  'Hiragino Sans',
-  'Yu Gothic',
-  'Noto Sans CJK JP',
-  'Apple SD Gothic Neo',
-  'Malgun Gothic',
-  'Noto Sans CJK KR',
-  'PingFang SC',
-  'Microsoft YaHei',
-  'Noto Sans CJK SC',
-]
 
 export default defineConfig(() => ({
   framework: 'react',
@@ -110,7 +98,12 @@ export default defineConfig(() => ({
         { rel: 'icon', href: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'manifest', href: '/site.webmanifest' },
-        { rel: 'alternate', type: 'application/rss+xml', title: 'hamur blog', href: 'https://hamur.dev/blog/rss.xml' },
+        {
+          rel: 'alternate',
+          type: 'application/rss+xml',
+          title: 'hamur blog',
+          href: 'https://hamur.dev/blog/rss.xml',
+        },
       ],
       script: [
         { innerHTML: THEME_SCRIPT, key: 'theme' },

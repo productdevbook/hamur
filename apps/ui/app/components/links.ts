@@ -1,6 +1,6 @@
 /** The site's links and its framework state, for the shell and its pages. */
-import { Link, useHydrated, useRoute, useRouter } from '@hamur/adapter-react'
-import { createElement, useCallback, type ComponentProps, type MouseEvent } from 'react'
+import { useHydrated, useRoute, useRouter } from '@hamur/adapter-react'
+import { useCallback, type MouseEvent } from 'react'
 import { track } from '../../../ui-showcase/src/api'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/shared'
 import { PREFIXED } from '../home/lang'
@@ -29,16 +29,6 @@ export function useInAppLinks(after?: () => void) {
     after?.()
     void navigate(url.pathname + url.search + url.hash)
   }
-}
-
-/** When a link's page loads ahead of the click: as the reader comes to it, never because it is in view. */
-export const AHEAD = { interaction: true, tap: true } as const
-
-/** A site link marked `aria-current="page"` while its page is on screen, whatever the query. */
-export function NavLink({ to, ...rest }: { to: string } & Omit<ComponentProps<'a'>, 'href'>) {
-  const { path } = useRoute()
-  const active = path.replace(/\/+$/, '') === to.split(/[?#]/)[0].replace(/\/+$/, '')
-  return createElement(Link, { to, prefetchOn: AHEAD, ...rest, 'aria-current': active ? 'page' : undefined })
 }
 
 /**

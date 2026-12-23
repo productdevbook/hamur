@@ -121,5 +121,7 @@ and starts the `ui docs` deploy, which a push made with the workflow's token doe
 - `scripts/ui/reports/tests-by-component.json`: `tests-from-verify.ts` reads the `BY_COMPONENT <suite> <json>` lines
   that `test-all.ts` prints in GitHub Actions from the job logs of the latest successful `ui verify` run on main in
   which every `verify (N)` job ran. No suite runs and no artifact is read. A suite the run did not print keeps its row.
+- `scripts/ui/reports/test-run.json`: the same script writes the tests and the jobs of the latest such run whose every
+  job passed at its first attempt (`test-run.ts`). The home page's proof and the CI strip above the footer show it.
 - `scripts/ui/reports/perf.json` and `perf.md`: `bun scripts/ui/perf/index.ts runtime report`, the timings and memory
   of the popups and Switches in Chromium on the runner; the sizes stay as committed.

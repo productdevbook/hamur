@@ -46,7 +46,7 @@ every `--docs` run does this in Chromium for the components it checks.
 `--docs` checks the shell on every page it opens (the sidebar, rail and top bar for the width, the
 theme on `html[data-theme]`, the search and the framework menu, the footer's Privacy link, no
 sideways scroll, the navigation dialog under 1121px). It also checks `/` and its other languages every run (the blocks
-in order, the language, the stations that pan with the scroll, the switch between the languages,
+in order, the language, the switch between the languages,
 the theme across navigation to `/docs/dialog` and back, the prompt and its copy button); Apply at
 1440 and 390 in both themes; `/components`, `/privacy`, the not-found page and the old address
 forms; `/brand` at 1440, 1024 and 390 in both themes, the kit's files, and the logo's context menu
@@ -103,11 +103,24 @@ which also keeps the site's own links in the app).
 - `app/components/Search.tsx`: the search (⌘K or Ctrl+K), a Combobox with its input inside the
   popup: the pages by showcase group in the boards' order (`groups` in `app/lib/pages.ts`), "new"
   on `newComponents`, ✓ on the current one; ↑ ↓, Enter and Esc are the Combobox's.
-- `app/home/`: the bakery: `/`, `/changelog` and `/blog`, each in ten languages (`lang.ts`;
-  `app/pages/[lang]/` has the other nine). `chrome.ts` types the header's and footer's words,
-  `copy.<language>.ts` has the words, `bakery.css` the Tailwind CSS theme of these pages, `shift.ts` and
-  `scenes.ts` the stations that pan with the scroll. Posts and
-  release notes are in English in every language.
+- `app/components/Frame.tsx` (the bar, the phone menu, the footer), `SearchButton.tsx`, `PickSheet.tsx` and
+  `app/lib/key-names.ts`: the parts of the shell that hold none of this site's data. `apps/migrate`
+  imports them, `Cap.tsx`, `parts.tsx` and the CSS.
+- `app/components/MoveApp.tsx`, `MoveCase.tsx` and `app/lib/move-app.css` (`ma-`): the caps and the prompt that move an
+  app to Hamur Server; the table and the prompt are `apps/migrate/data`'s.
+- `app/home/`: `/`, `/changelog`, `/benchmarks` and `/blog`, each in ten languages (`lang.ts`;
+  `app/pages/[lang]/` has the other nine; `server/home.ts` reads their data). `copy.<language>.ts` has the
+  words, `chrome.ts` types the header's and footer's. `Home.tsx` is the home page and its blocks:
+  `Hero.tsx` (a live part over a whole keyboard, `board.ts`), `Lanes.tsx`, `Caps.tsx`, `Finder.tsx`,
+  `Dressed.tsx`, `Fresh.tsx` and `Server.tsx`. Styles: `app/lib/home-page.css` (`hm-`), `changelog.css` (`cl-`),
+  `benchmarks.css` (`bm-`) and `blog.css` (`bl-`). Posts and release notes are in English in every language.
+- `scripts/og/`: the share cards, drawn by Takumi when the build has prerendered the pages (`module.ts`), so
+  they never enter git. `cards.ts` draws the area's wall, the page's title in Onest and a case of keys: the
+  home page's keyboard per language, the keys a component answers (the frameworks for one that answers
+  none), a post's tags, the changelog, the benchmarks, and the key taken apart for `/ui`.
+  `bun scripts/og/build.ts --out <dir> [id ...]` writes them to look at. Onest has no Korean, Japanese or
+  Chinese: after `hero.title` of one of those changes, `bun scripts/ui/docs/display-fonts.ts` (from the
+  repository root) cuts `app/assets/display-<language>.woff2` again.
 - `app/pages/components.tsx`, `privacy.tsx`, `_not-found.tsx`: `/components` (a row per page with its parts, a filter by name, letter and group, a live example beside it, "Coming"; `components-page.css`), `/privacy`, and
   any other address (Did you mean, by edit distance over `pages.ts`). The error page
   (`app/error.tsx`) shows "Something went wrong" with a reload
@@ -132,21 +145,17 @@ which also keeps the site's own links in the app).
 - `../ui-examples/app/play.ts`: the page sets each library's play props with `setPlay`, so Compare
   controls five examples at once (`MOVING.md`, "The per-library `play`").
 - `app/pages/docs/[component].tsx`: `/docs/:component`. Its read (`getDocsPage` of
-  `server/docs.ts`) runs at build time and returns only what the page shows (`app/lib/model.ts`), or the page a moved example redirects to. Built to the
-  docs redesign: the eyebrow (group · framework), the title with
-  its actions (`app/components/PageActions.tsx`, on `/ui/components/<name>` too: Copy page as
-  Markdown, a menu with View as Markdown and Open on GitHub, previous and next), the Intro's
-  first sentence and Compare; the preview
-  (`app/components/LivePreview.tsx`: our Tabs for the five frameworks over the stage with the
-  registered example, "Rendered by <Framework> <version> · mounted in N ms" measured in the
-  reader's browser, the Root's state from the play marks, the code bar with the example's file and
-  its `## Animation` sheet); the status card (`StatusCard.tsx`, `scripts/ui/reports/` only, Compare
-  frameworks and Recent commits as our Collapsible); Installation; Anatomy (`app/lib/live.ts`);
-  Examples (each row of `## Examples` but `hero`: its live demo mounted once near the window, the
-  open state read from its triggers, the code clamped to 148px); the API reference
-  (`ApiTables.tsx`: a block per part, Prop, Type, Default in the framework's names, data
-  attributes, CSS variables, the shared props once); Keyboard and accessibility; previous and
-  next. No transform: popups portal into the document. Styles: `app/lib/component-page.css`
+  `server/docs.ts`) runs at build time and returns only what the page shows (`app/lib/model.ts`), or the page a moved example redirects to. The
+  same order for every component: on the wall the group and the framework, the title with its actions
+  (`app/components/PageActions.tsx`, on `/ui/components/<name>` too: Copy page as Markdown, a menu with View as
+  Markdown and Open on GitHub, previous and next), the live example
+  (`app/components/LivePreview.tsx`: "<Framework> <version> renders this · mounted in N ms" measured in the
+  reader's browser, the Root's state from the play marks) and its keys (`Keyboard.tsx`); then its code
+  under our Tabs for the frameworks; the status card (`StatusCard.tsx`, `scripts/ui/reports/` only);
+  Installation; Anatomy (`app/lib/live.ts`); Examples (each row of `## Examples` but `hero`: its live demo mounted
+  once near the window, the code clamped to 148px); the API reference (`ApiTables.tsx`: a block per part,
+  Prop, Type, Default in the framework's names, data attributes, CSS variables, the shared props once);
+  Keyboard and accessibility; previous and next. No transform: popups portal into the document. Styles: `app/lib/component-page.css`
   (`cp-`).
 - `app/pages/docs/index.tsx`, `integrations/`, `mcp.tsx` and `app/lib/docs-pages.css` (`dp-`): the docs
   start, the integrations (listed once in `app/lib/integration-pages.ts`; what each app needs is read by

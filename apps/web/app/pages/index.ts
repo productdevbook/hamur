@@ -1,5 +1,8 @@
 import { island, useAsyncData, useHead } from "@hamur/adapter-html"
 import { getHome } from "#server"
+import { pickerPath } from "@hamur/migrate-site/data/choices"
+import { APPS, PLUGINS, SITE_URL, factsOf, titleOf } from "@hamur/migrate-site/data/frameworks"
+import { appPrompt } from "@hamur/migrate-site/data/prompt"
 import type { HomeSource } from "../../build/home-source.ts"
 import { SPONSOR } from "../../lib/brand.ts"
 import { highlight, outputTree, pre } from "../../lib/code.ts"
@@ -227,21 +230,20 @@ const devtools =
 <div><div class="term"><p><code>bun run dev</code></p><p class="out">[hamur] Local: http://localhost:3000/<br>[hamur] GET /about 200 3.1ms</p></div><dl class="tabs">${TABS.map(([group, tabs]) => `<div><dt>${group}</dt><dd>${tabs}</dd></div>`).join("")}</dl><p>A coding agent reads the same errors, logs and routes from the running server, over MCP.</p></div>
 </div></section>`
 
-function move({ frameworks, plugins }: HomeSource): string {
-  const address = (page: string) => /href="([^"]*)"/.exec(link(page, ""))![1]!
-  const [first] = frameworks
-  const claude = `${plugins.claude}\n/hamur:migrate`
-  const ways: [id: string, name: string, command: string | undefined][] = [
-    ["claude", "Claude Code", claude],
-    ["codex", "Codex", `${plugins.codex}\n$hamur:migrate`],
-    ["hand", "By hand", undefined],
+function move(): string {
+  const [first] = APPS
+  const choice = { from: first!.id }
+  const ways: [id: string, name: string][] = [
+    ["prompt", "Any agent"],
+    ...PLUGINS.map(({ agent }): [string, string] => [agent.toLowerCase().replaceAll(" ", "-"), agent]),
   ]
   return `<section class="move" id="move" aria-labelledby="move-title">
-<div class="wrap two"><h2 id="move-title">Bring the app you&nbsp;have.</h2><p>A guide maps every name you know to its name here. The plugin does the move with you, on a branch, part by part. ${link("/migration", "Migration guides")}</p></div>
-<div class="wrap moving" data-demo="move"><fieldset class="from"><legend>Your app runs on</legend>${frameworks.map(({ name, page, command }, at) => `<label><input type="radio" name="from" value="${escapeHtml(name)}" data-page="${address(page)}"${attribute("data-command", command && `bunx ${command}`)}${at ? "" : " checked"}><span>${escapeHtml(name)}</span></label>`).join("")}</fieldset>
-<div class="how"><div role="tablist" class="seg" aria-label="How to move">${ways.map(([id, name, command], at) => `<button type="button" role="tab" id="move-${id}" aria-controls="move-steps" aria-selected="${at === 0}"${at ? ' tabindex="-1"' : ""}${attribute("data-command", command)}>${name}</button>`).join("")}</div>
-<div class="term" id="move-steps" role="tabpanel" aria-labelledby="move-claude" aria-live="polite"><pre><code data-move>${escapeHtml(claude)}</code></pre><button type="button" data-copy>Copy</button></div>
-<p data-move-note>The plugin reads ${link(first!.page, `the ${escapeHtml(first!.name)} guide`)} and works on a new branch.</p></div></div>
+<div class="wrap two"><h2 id="move-title">Bring the app you&nbsp;have.</h2><p>Press what it runs on and copy the prompt. Your coding agent moves the app, on a new branch. ${link("/migration", "Migration guides")}</p></div>
+<div class="wrap moving" data-demo="move"><div class="from" role="group" aria-label="Your app runs on">${APPS.map(({ id, name }, at) => `<button type="button" data-from="${id}" aria-pressed="${at === 0}">${escapeHtml(name)}</button>`).join("")}<p aria-live="polite"><b data-move-title>${escapeHtml(titleOf(first!))}</b><br><span data-move-facts>${escapeHtml(factsOf(first!))}</span></p></div>
+<div class="how"><div role="tablist" class="seg" aria-label="How to move">${ways.map(([id, name], at) => tab(`move-${id}`, at === 0, name)).join("")}</div>
+<div class="term long" id="move-prompt" role="tabpanel" aria-labelledby="move-prompt-tab"><pre tabindex="0" role="region" aria-label="The prompt"><code data-move-prompt>${escapeHtml(appPrompt(choice))}</code></pre><button type="button" class="big" data-copy>Copy the prompt</button></div>
+${PLUGINS.map(({ commands }, at) => `<div class="term" id="move-${ways[at + 1]![0]}" role="tabpanel" aria-labelledby="move-${ways[at + 1]![0]}-tab" hidden><pre><code>${escapeHtml(commands.join("\n"))}</code></pre><button type="button" data-copy>Copy</button></div>`).join("\n")}
+<p><a href="${SITE_URL}${pickerPath(choice)}" data-move-more>Choose the host, or go part by part</a></p></div></div>
 </section>`
 }
 
