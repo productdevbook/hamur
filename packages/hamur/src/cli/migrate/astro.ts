@@ -80,7 +80,8 @@ const dependency = (name: string, hamur: string, status: Status, note: string): 
 const ISLAND =
   'the component goes in an `Island` of `app/islands/`, and the app sets `app.hydrate: "islands"` (one page: `meta.hydrate`)'
 const LAZY = ISLAND
-const PRESET = "remove it; the `preset` key of `hamur.config.ts` picks the output"
+const PRESET =
+  "set the `preset` key of `hamur.config.ts`, which is `bun` when there is none; `node` needs Node 26 or newer"
 
 /** What an Astro app uses, and its Hamur equivalent. `apps/web/content/15.3-migrating-from-astro.md` agrees row by row (`astro.test.ts`). */
 export const astro: MigrationSource = {
@@ -192,6 +193,20 @@ export const astro: MigrationSource = {
     dependency("@astrojs/sitemap", code("@hamur/seo"), "manual", "the sitemap of `@hamur/seo`"),
     dependency("@astrojs/rss", code("@hamur/seo"), "manual", "the feeds of `@hamur/seo`, or a raw handler"),
     dependency("@astrojs/db", code("@hamur/db"), "manual", "its tables are SQL migrations of `@hamur/db`"),
+    ...[
+      ["react", "react"],
+      ["preact", "preact"],
+      ["vue", "vue"],
+      ["svelte", "svelte"],
+      ["solid-js", "solid"],
+    ].map(([name, library]) =>
+      dependency(
+        `@astrojs/${name}`,
+        code(`@hamur/adapter-${library}`),
+        "manual",
+        "the library of the app is `framework` in `hamur.config.ts`; the components of another one are islands of `app/islands/<library>/`",
+      ),
+    ),
     dependency("@astrojs/tailwind", code("@hamur/css"), "manual", "`@hamur/css` in `use`"),
     ...exported([
       {
@@ -309,6 +324,23 @@ export const astro: MigrationSource = {
         note: "the config is `hamur.config.ts`; the keys of the Astro config have rows of their own",
       },
     ]),
+    ...imports("astro/loaders", [
+      {
+        name: "glob",
+        hamur: importedFrom("glob", "@hamur/content"),
+        status: "manual",
+        note: "or the `source` of the collection, which is the same loader",
+      },
+      {
+        name: "file",
+        hamur: importedFrom("file", "@hamur/content"),
+        status: "manual",
+        note: "an array gives one entry per item",
+      },
+    ]),
+    ...["astro/zod", "astro:schema"].flatMap((from) =>
+      imports(from, [{ name: "z", hamur: importedFrom("z", "zod"), status: "manual", note: "`bun add zod`" }]),
+    ),
     ...imports("astro:assets", [
       {
         name: "Image",
@@ -360,6 +392,7 @@ export const astro: MigrationSource = {
         status: "manual",
         note: "there is no reference type",
       },
+      { name: "z", hamur: importedFrom("z", "zod"), status: "manual", note: "`bun add zod`" },
       {
         hamur: importedFrom("queryCollection", "@hamur/content/query"),
         status: "manual",
@@ -435,6 +468,19 @@ export const astro: MigrationSource = {
         note: "`build` is `Bun.build` options; a Vite plugin needs `@hamur/vite-compat`",
       },
       { key: "markdown", to: "markdown", status: "manual", note: "`remark` and `rehype` plugins go under `markdown`" },
+      { key: "fonts", to: "@hamur/fonts", status: "manual", note: "the families go in the call of `fonts()` in `use`" },
+      {
+        key: "security.checkOrigin",
+        to: "server.originCheck",
+        status: "manual",
+        note: "the origin check is on by default",
+      },
+      {
+        key: "security.allowedDomains",
+        to: "server.allowedHosts",
+        status: "manual",
+        note: "the hosts whose `x-forwarded-host` is trusted, with `server.trustProxy`",
+      },
       { key: "image", to: "image", status: "manual", note: "with `@hamur/image` in `use`" },
       { key: "env.schema", to: "app/env.ts", status: "manual", note: "`defineEnv` of `hamur`" },
       {

@@ -476,3 +476,19 @@ test("a src/env.ts with no defineEnvVars is left", async () => {
     "exports no `variables` of `defineEnvVars`; write `app/env.ts` by hand",
   )
 })
+
+test("a load that is an arrow function with an expression for its body becomes a handler, and one made by a call is left", async () => {
+  const dir = await tree({
+    "src/routes/a/[id]/+page.server.ts": "export const load = ({ params }) => ({ id: params.id });\n",
+    "src/routes/a/[id]/+page.svelte": "<p>a</p>\n",
+    "src/routes/b/+page.server.ts": "export const load = make();\n",
+    "src/routes/b/+page.svelte": "<p>b</p>\n",
+  })
+  const { changes, migration } = await planApp(dir, sveltekit)
+  expect(changes.find((change) => change.to === "server/pages/a/[id].ts")?.after).toContain(
+    'const load = ({ params }) => ({ id: params.id });\n\nexport const loadAId = defineHandler({ method: "GET", handler: load });\n',
+  )
+  expect(migration.uses.find((use) => use.path === "src/routes/b/+page.server.ts")?.note).toBe(
+    "`load` is not a function written in place; move it to a handler by hand",
+  )
+})

@@ -107,7 +107,7 @@ export function lift(
   const { source, masked, path } = file
   const at = exportsOf(masked).find((entry) => entry.name === name)!.at
   const declaration = declarationAt(masked, at, name)
-  if (!declaration) return `\`${name}\` is not a function written in place; move it to a handler by hand`
+  if (!declaration) return "is not a function written in place; move it to a handler by hand"
   const read = otherField(masked, declaration, allowed)
   if (read !== undefined) return `reads \`${read}\` of the event; read the request from \`event\` in a handler by hand`
   const statements = parseImports(source, masked)
@@ -195,7 +195,7 @@ function pageLoad(file: SourceFile): FixResult {
     .join("")}`
   const serverPath = `server/pages/${page}.ts`
   const lifted = lift(file, "load", ["params"], serverPath)
-  if (typeof lifted === "string") return leave(lifted)
+  if (typeof lifted === "string") return leave(lifted.startsWith("is ") ? `\`load\` ${lifted}` : lifted)
   const { at } = exportsOf(file.masked).find((entry) => entry.name === "load")!
   const declaration = declarationAt(file.masked, at, "load")!
   const universal = !file.path.includes("+page.server.")

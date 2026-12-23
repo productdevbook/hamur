@@ -184,16 +184,32 @@ export interface Declaration {
   edits: Edit[]
 }
 
-/** `export const getServerSideProps = async (ctx) => { … }` or `export async function getServerSideProps(ctx) { … }`, at `at`; `name` is another exported function's. */
-export function declarationAt(masked: string, at: number, name = "getServerSideProps"): Declaration | undefined {
+/** The end of the expression that starts at `from`: its `;`, the bracket around it, or the line break after which no line goes on with it. */
+function expressionEnd(masked: string, from: number): number {
+  let depth = 0
+  for (let i = from; i < masked.length; i++) {
+    const c = masked[i]!
+    if ("([{".includes(c)) depth++
+    else if (")]}".includes(c) && depth-- === 0) return i
+    else if (depth === 0 && c === ";") return i
+    else if (depth === 0 && c === "\n") {
+      const before = masked.slice(from, i).trimEnd()
+      if (before && !CONTINUES_AFTER.test(before) && !CONTINUES_BEFORE.test(masked.slice(i).trimStart())) return i
+    }
+  }
+  return masked.length
+}
+
+/** `export const getServerSideProps = async (ctx) => { … }` or `export async function getServerSideProps(ctx) { … }`, at `at`; `name` is another exported function's, which may be an arrow function with an expression for its body. */
+export function declarationAt(masked: string, at: number, name?: string): Declaration | undefined {
   const text = masked.slice(at)
   const edits: Edit[] = [{ start: at, end: at + /^export\s+/.exec(text)![0].length, text: "" }]
   let open: number
   let arrow = false
-  const declared = functionDeclaration(name).exec(text)
+  const declared = functionDeclaration(name ?? "getServerSideProps").exec(text)
   if (declared) open = at + declared[0].length - 1
   else {
-    const constant = constDeclaration(name).exec(text)
+    const constant = constDeclaration(name ?? "getServerSideProps").exec(text)
     if (!constant) return undefined
     if (constant[1]) {
       const start = at + constant[0].indexOf(constant[1])
@@ -208,7 +224,18 @@ export function declarationAt(masked: string, at: number, name = "getServerSideP
   const close = closing(masked, open)
   if (close === -1) return undefined
   const before = (arrow ? /^\s*(?::[^=]*?)?=>\s*\{/ : /^\s*\{/).exec(masked.slice(close + 1))
-  if (!before) return undefined
+  if (!before) {
+    const expression = name !== undefined && arrow && /^\s*(?::[^=]*?)?=>\s*/.exec(masked.slice(close + 1))
+    if (!expression) return undefined
+    const start = close + 1 + expression[0].length
+    const last = expressionEnd(masked, start)
+    return {
+      end: last + (masked[last] === ";" ? 1 : 0),
+      params: { open, close },
+      body: { open: start - 1, close: last },
+      edits,
+    }
+  }
   const body = close + before[0].length
   const end = closing(masked, body)
   if (end === -1) return undefined
