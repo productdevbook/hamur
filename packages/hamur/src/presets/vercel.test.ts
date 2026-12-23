@@ -20,6 +20,7 @@ import { setAppRouteRules } from "../server/route-rules.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import { resolveCsp, SECURITY_HEADERS } from "../config/defaults.ts"
 import type { HamurContext } from "../build/context.ts"
+import type { PrerenderedPage } from "../build/prerender.ts"
 import type { RouteRule } from "../config/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -167,7 +168,7 @@ const server = createServer(handler).listen(0, "127.0.0.1", async () => {
     expect(JSON.parse(stdout)).toEqual([
       [307, "/new/x?a=1"],
       [301, "/special"],
-      [307, "/new/"],
+      [307, "/new"],
     ])
   })
 
@@ -1964,12 +1965,18 @@ test("a filled segment the function refuses with 400 matches no CDN route, so th
 
 test("a redirect that keeps the request query is a CDN route after the files; Vercel appends the query, so one that drops it stays in the function", () => {
   expect(cdnRoutes({ "/old/**": { redirect: { to: "/new/**", status: 308 } } })).toEqual([
-    { src: expect.stringMatching(/^\^\/old/), caseSensitive: true, status: 308, headers: { location: "/new/$1" } },
+    { src: "^/old/?$", caseSensitive: true, status: 308, headers: { location: "/new" } },
+    { src: expect.stringMatching(/^\^\/old\(/), caseSensitive: true, status: 308, headers: { location: "/new/$1" } },
+  ])
+  expect(cdnRoutes({ "/old/:id/**": { redirect: "/new/:id/**" } }).map((route) => route.headers)).toEqual([
+    { location: "/new/$1" },
+    { location: "/new/$1/$2" },
   ])
   expect(cdnRoutes({ "/old/:id": { redirect: "https://example.com/new/:id" } })).toEqual([
     { src: expect.any(String), caseSensitive: true, status: 307, headers: { location: "https://example.com/new/$1" } },
   ])
   expect(cdnRoutes({ "/old/**": { redirect: "/日本/**" } })).toEqual([
+    { src: "^/old/?$", caseSensitive: true, status: 307, headers: { location: "/%E6%97%A5%E6%9C%AC" } },
     { src: expect.any(String), caseSensitive: true, status: 307, headers: { location: "/%E6%97%A5%E6%9C%AC/$1" } },
   ])
   expect(cdnRoutes({ "/install.sh": { redirect: { to: "https://example.com/install.sh", status: 302 } } })).toEqual([])
@@ -1983,8 +1990,9 @@ test("a redirect that keeps the request query is a CDN route after the files; Ve
 
 test("a same-origin rewrite is a CDN route that checks the files under app.baseURL and goes on to the function on a miss", () => {
   expect(cdnRoutes({ "/docs/**": { rewrite: "/**" } })).toEqual([
+    { src: "^/docs/?$", caseSensitive: true, dest: "/", check: true },
     {
-      src: expect.stringMatching(/^\^\/docs/),
+      src: expect.stringMatching(/^\^\/docs\(/),
       caseSensitive: true,
       dest: "/$1",
       check: true,
@@ -1998,7 +2006,36 @@ test("a same-origin rewrite is a CDN route that checks the files under app.baseU
   const based = ruleContext({ "/docs/**": { rewrite: "/**" } })
   based.options.app.baseURL = "/app/"
   const routes = vercelRoutes(based) as Array<Record<string, unknown>>
-  expect(routes.find((route) => route.check)).toMatchObject({ dest: "/app/$1" })
+  expect(routes.filter((route) => route.check).map((route) => route.dest)).toEqual(["/app/", "/app/$1"])
+})
+
+test("app.trailingSlash gives the prerendered pages their form before the files, in as few routes as their length allows", () => {
+  const routesOf = (trailingSlash: string, pages: PrerenderedPage[], baseURL = "/", files = false) => {
+    const context = ruleContext({})
+    Object.assign(context.options.app, { trailingSlash, baseURL })
+    const routes = vercelRoutes(context, new Map(), files, pages) as Array<Record<string, any>>
+    return routes
+      .slice(
+        0,
+        routes.findIndex((route) => route.handle === "filesystem"),
+      )
+      .filter((route) => route.status)
+  }
+  const page = (path: string, file = `${path.slice(1)}/index.html`) => ({ path, status: 200, file })
+  const pages = [page("/", "index.html"), page("/about"), page("/v1.0"), page("/feed.xml", "feed.xml")]
+  for (const files of [false, true])
+    expect(routesOf("redirect", pages, "/", files)).toEqual([
+      { src: String.raw`^(/about|/v1\.0)/$`, caseSensitive: true, status: 308, headers: { location: "$1" } },
+    ])
+  expect(routesOf("always", pages, "/app/")).toEqual([
+    { src: "^/app(/about)$", caseSensitive: true, status: 308, headers: { location: "/app$1/" } },
+  ])
+  expect(routesOf("ignore", pages)).toEqual([])
+  const many = Array.from({ length: 500 }, (_, index) => page(`/page-${index}`))
+  const routes = routesOf("redirect", many)
+  expect(routes.length).toBeGreaterThan(1)
+  expect(routes.every(({ src }) => src.length <= 4096)).toBe(true)
+  for (const { path } of many) expect(routes.filter(({ src }) => new RegExp(src).test(`${path}/`))).toHaveLength(1)
 })
 
 test("CDN routes keep the function's order: redirects, then rewrites, then proxies, each most specific first", () => {
@@ -2009,6 +2046,8 @@ test("CDN routes keep the function's order: redirects, then rewrites, then proxi
   })
   expect(routes.map((route) => (route.status ? "redirect" : route.check ? "rewrite" : "proxy"))).toEqual([
     "redirect",
+    "redirect",
+    "rewrite",
     "rewrite",
     "proxy",
   ])
@@ -2023,6 +2062,13 @@ test("a conditional key's target entries are CDN routes with has and missing whe
     ],
   })
   expect(routes).toEqual([
+    {
+      src: "^/docs/?$",
+      caseSensitive: true,
+      has: [{ type: "host", value: "^(?:docs\\.example\\.com)$" }],
+      dest: "/",
+      check: true,
+    },
     {
       src: expect.any(String),
       caseSensitive: true,
@@ -2057,6 +2103,7 @@ test("a target that starts with env() is a CDN route when the entry is static, a
   expect(cdnRoutes(rules)).toEqual([])
   const known = cdnRoutes(rules, { env: { declarations: [], staticValues: { DOCS_URL: "https://docs.example.com/" } } })
   expect(known.map((route) => route.dest ?? (route.headers as Record<string, string>).location)).toEqual([
+    "https://docs.example.com/install",
     "https://docs.example.com/install/$1",
     "https://docs.example.com/docs/$1",
   ])
@@ -2075,7 +2122,7 @@ test("vercel-static writes the rewrite and proxy routes after the files and warn
     })
     const routes = vercelRoutes(context, new Map(), true) as Array<Record<string, unknown>>
     const files = routes.findIndex((route) => route.handle === "filesystem")
-    expect(routes.slice(files + 1).map((route) => route.dest)).toEqual(["/$1", "https://example.com/$1"])
+    expect(routes.slice(files + 1).map((route) => route.dest)).toEqual(["/", "/$1", "https://example.com/$1"])
     expect(routes.some((route) => route.dest === "/__hamur")).toBe(false)
   } finally {
     warn.mockRestore()

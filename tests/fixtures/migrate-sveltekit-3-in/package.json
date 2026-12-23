@@ -1,0 +1,14 @@
+{
+  "name": "migrate-sveltekit-3-in",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib": "./src/lib/index.ts",
+    "#lib/*": "./src/lib/*"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^6.0.0",
+    "@sveltejs/kit": "^3.2.0",
+    "svelte": "^5.57.3"
+  }
+}

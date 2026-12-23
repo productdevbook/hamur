@@ -10,6 +10,8 @@ export type Match =
   | { kind: "call"; name: string }
   | { kind: "element"; name: string }
   | { kind: "attribute"; name: string }
+  /** A read of a member, in code or in a template: `error.statusCode`. */
+  | { kind: "property"; name: string }
   | { kind: "config"; key: string }
   | { kind: "module"; name: string }
   | { kind: "file"; glob: string }
@@ -56,6 +58,8 @@ export interface MigrationSource {
   name: string
   /** Config file names; the first that exists wins. */
   config: string[]
+  /** The call whose first argument is the config when none of `config` exists, and the files that may hold it: `sveltekit({ … })` of `vite.config.ts`. */
+  configCall?: { name: string; files: string[] }
   /** A dependency that recognises the app. */
   packages: string[]
   /** The directories, and root files, that are read besides the config and `package.json`; `""` is the whole app, without the folders that hold a `package.json` of their own. */
@@ -86,7 +90,8 @@ export interface MigrationSource {
   leave?: string[]
   /** Reads `paths` of `tsconfig.json` or `jsconfig.json` into the `aliases` of each `SourceFile`. */
   aliases?: true
-  transforms?: Record<string, (file: SourceFile) => FixResult>
+  /** `texts` is every file read, by its path. */
+  transforms?: Record<string, (file: SourceFile, texts: ReadonlyMap<string, string>) => FixResult>
   /** Rewrites that run over every code file `--write` may change, with no row to name them: a prop the source and Hamur spell differently. */
   renames?: Record<string, (file: SourceFile) => FixResult>
 }
@@ -111,6 +116,10 @@ export interface FixResult {
   door?: string[]
   /** Names the rewritten file now imports, merged into its imports as a row's are. */
   imports?: Array<{ from: string; name: string }>
+  /** Names of the source that are, in this file, not what their rows write: the name `to` of `from`, or left for the reason `left`. */
+  names?: Record<string, { to: string; from: string; note: string } | { left: string }>
+  /** The default export of the rewritten file goes in `middleware` of `defineServer` in the door. */
+  middleware?: true
   /** Imports the rewrite leaves unused, by the offset of their statement: the binding `name`, or the whole statement. */
   unused?: Array<{ at: number; name?: string }>
   /** Files the rewrite creates, relative to `dir`, each with the names it exports for the door. */

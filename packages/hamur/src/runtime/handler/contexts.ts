@@ -658,6 +658,7 @@ export function buildContexts(values: HandlerValues) {
     guardedFiles,
     assetsBinding,
     forTenant,
+    trailingSlash,
   }
 
   const matchContext: MatchContext = {

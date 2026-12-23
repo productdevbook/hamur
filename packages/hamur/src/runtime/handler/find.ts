@@ -4,7 +4,7 @@ import { expandOptional, MalformedPathError, parsePattern } from "../../router/i
 import { acceptsHtml } from "../../server/handler.ts"
 import { sameShape, type LazyServerRoute, type ServerPathMatch, type ServerRouter } from "../../server/routes.ts"
 import type { PathShape } from "../../shared/route-rules.ts"
-import { slashForm, stripBase, type TrailingSlash } from "../../shared/url.ts"
+import { redirectedForm, type TrailingSlash } from "../../shared/url.ts"
 import type { EntryPlans } from "./plan.ts"
 
 const ANY = "*"
@@ -15,7 +15,7 @@ const PLAIN = /^\/[\w\-.~!$&'()+,;=@/]*$/
 export type Terminal =
   | { kind: "handler"; route: LazyServerRoute; negotiates: boolean }
   | { kind: "options"; allow: string }
-  | { kind: "not allowed"; allow: string; allowWithOptions: string; negotiates: boolean }
+  | { kind: "not allowed"; allow: string; allowWithOptions: string }
   | { kind: "malformed" }
   | { kind: "none" }
 
@@ -30,7 +30,7 @@ export interface PlanEntry {
   page: readonly string[] | undefined
   /** What the route rules know of its paths, the handler pattern's and the page's; none for a path without either. */
   shapes: readonly PathShape[]
-  /** A page that is not a catch-all matches, or the page router refused the path: a page answers whatever the request accepts. */
+  /** A page that is not a catch-all matches, handlers of a catch-all page's shape take no `GET`, or the page router refused the path: a page answers whatever the request accepts. */
   concrete: boolean
   /** The routers that refused the path's escapes; each answers 400 at the stage that asks it. */
   malformed: { routes: boolean; page: boolean } | undefined
@@ -95,20 +95,22 @@ function allowOf(methods: Iterable<string>, options: boolean): string {
   return [...allowed].sort().join(", ")
 }
 
+/** The terminals of the handlers at a path; `paged`: a page reads there, so `GET` and `HEAD` are its own where no handler takes them. */
 function terminalsOf(
   methods: ReadonlyMap<string, LazyServerRoute> | undefined,
-  negotiates: boolean,
+  { negotiates, paged }: { negotiates: boolean; paged: boolean },
 ): Pick<PlanEntry, "methods" | "other"> {
   if (!methods) return { methods: new Map(), other: NONE }
   const named = [...methods.keys()].filter((method) => method !== ANY)
-  const allow = allowOf(named, false)
-  const allowWithOptions = allowOf(named, true)
+  const taken = paged ? [...named, "GET"] : named
+  const allow = allowOf(taken, false)
+  const allowWithOptions = allowOf(taken, true)
   const terminal = (method: string): Terminal => {
-    const asksAccept = reads(method) && negotiates
     const route = methods.get(method) ?? (method === "HEAD" ? methods.get("GET") : undefined) ?? methods.get(ANY)
-    if (route) return { kind: "handler", route, negotiates: asksAccept }
+    if (route) return { kind: "handler", route, negotiates: reads(method) && negotiates }
+    if (paged && reads(method)) return NONE
     if (method === "OPTIONS") return { kind: "options", allow: allowWithOptions }
-    return { kind: "not allowed", allow, allowWithOptions, negotiates: asksAccept }
+    return { kind: "not allowed", allow, allowWithOptions }
   }
   return {
     methods: new Map(
@@ -201,6 +203,9 @@ export function createFinder({
       route !== undefined &&
       own !== undefined &&
       own.flatMap(expandOptional).some((pattern) => sameShape(pattern, route))
+    const methods = routed.value?.methods
+    const left = negotiates && !methods?.has("GET") && !methods?.has(ANY)
+    const concrete = left || malformed?.page === true || (own !== undefined && !own[0]!.includes("**"))
     entry = {
       route,
       page: own,
@@ -208,9 +213,11 @@ export function createFinder({
         ...(route === undefined ? [] : [{ patterns: [parsePattern(route, { escapes: false })], caseSensitive: true }]),
         ...(own ? [{ patterns: expandOptional(own[0]!).map((path) => parsePattern(path)), caseSensitive }] : []),
       ],
-      concrete: malformed?.page === true || (own !== undefined && !own[0]!.includes("**")),
+      concrete,
       malformed,
-      ...(routed.malformed ? { methods: new Map(), other: MALFORMED } : terminalsOf(routed.value?.methods, negotiates)),
+      ...(routed.malformed
+        ? { methods: new Map(), other: MALFORMED }
+        : terminalsOf(methods, { negotiates, paged: concrete })),
       plans: undefined,
     }
     ofRoute.set(key, entry)
@@ -222,14 +229,7 @@ export function createFinder({
   const lowerCasedOf = (page: TableMatch | undefined) => page?.canonical && `${base}${page.canonical}`
 
   const slashedOf = (path: string): string | undefined => {
-    if (trailingSlash === "redirect") {
-      const below = stripBase(path, baseURL)
-      if (below === undefined || below.length < 2 || !below.endsWith("/")) return undefined
-      const canonical = path.slice(0, -1)
-      return pageAt(canonical).value ? canonical : undefined
-    }
-    if (trailingSlash !== "always") return undefined
-    const slashed = slashForm(path, baseURL)
+    const slashed = redirectedForm(path, baseURL, trailingSlash)
     return slashed !== undefined && pageAt(slashed).value ? slashed : undefined
   }
 
@@ -249,13 +249,13 @@ export function createFinder({
   const matchedWhenRead = (path: string, method: string): Found => {
     const routed = routeAt(path)
     const own = terminalOf(entryOf(routed, { value: undefined, malformed: false }), method)
-    const mayNegotiate = reads(method) && (own.kind === "handler" || own.kind === "not allowed")
+    const asksPage = own.kind === "handler" ? reads(method) : own.kind === "options" || own.kind === "not allowed"
     return {
       asksApp: true,
       params: routed.value?.params ?? {},
       file: servesFile(path),
       get terminal() {
-        return mayNegotiate ? terminalOf(entryOf(routed, pageAt(path)), method) : own
+        return asksPage ? terminalOf(entryOf(routed, pageAt(path)), method) : own
       },
       get entry() {
         return entryOf(routed, pageAt(path))

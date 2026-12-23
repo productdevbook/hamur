@@ -4,15 +4,44 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { corsPlan, type CorsOptions } from "../shared/cors-plan.ts"
 import { realmProblem, isTimeout, rateLimitProblems } from "../shared/rule-values.ts"
 import { ipRestrictionPlan, type IPRestrictionOptions } from "../shared/ip-ranges.ts"
-import { checkBoolean, HEADER_NAME, isObject, isSecretOption, show } from "./checks.ts"
+import type { RouteRuleCache } from "../shared/route-rules.ts"
+import { checkBoolean, HEADER_NAME, isObject, isSecretOption, show, unknownKeys } from "./checks.ts"
 import { unknownProfile, type ROUTE_RULE_KEYS, type RuleScope } from "./schema.ts"
 
 const bareText = (error: unknown): string => (error instanceof DiagnosticError ? error.text : (error as Error).message)
+
+const CACHE_KEYS = Object.keys({
+  maxAge: true,
+  swr: true,
+  staleMaxAge: true,
+  varies: true,
+  allowQuery: true,
+  allowCookies: true,
+  maxResolveTime: true,
+  tags: true,
+  profile: true,
+  staleIfError: true,
+  maxEntrySize: true,
+  streamFill: true,
+  statusHeader: true,
+  base: true,
+} satisfies Record<keyof RouteRuleCache, true>)
+
+const CORS_KEYS = Object.keys({
+  origin: true,
+  methods: true,
+  headers: true,
+  credentials: true,
+  maxAge: true,
+  exposeHeaders: true,
+  preflight: true,
+} satisfies Record<keyof CorsOptions, true>)
 
 /** A route rule check that needs server code, so the declaration in `schema.ts` stays out of client bundles. */
 type RuleCheck = (value: unknown, path: string, problems: string[], scope: RuleScope) => void
 
 function cacheRuleProblems(cache: Record<string, unknown>, path: string, scope: RuleScope, problems: string[]): void {
+  unknownKeys(path, cache, CACHE_KEYS, problems)
   if (cache.profile !== undefined) {
     if (typeof cache.profile !== "string")
       problems.push(`${path}.profile must be a profile name (got ${show(cache.profile)})`)
@@ -99,6 +128,9 @@ export function corsRuleProblems(path: string, cors: unknown): string[] {
   if (!isObject(cors)) return [`${path} must be a boolean or CORS options (got ${show(cors)})`]
   if (typeof cors.origin === "function")
     return [`${path}.origin cannot be a function in a route rule; list origins or RegExps`]
+  const unknown: string[] = []
+  unknownKeys(path, cors, CORS_KEYS, unknown)
+  if (unknown.length) return unknown
   try {
     corsPlan(cors as CorsOptions)
     return []

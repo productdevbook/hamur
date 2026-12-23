@@ -221,6 +221,9 @@ async function traceBuild(
   )
 }
 
+const TAILWIND_IMPORT = /Could not resolve: "tailwindcss["/]/
+const TAILWIND_NOTE = '\n  "@hamur/tailwind" compiles Tailwind CSS: install it with its peers and add tailwind() to use'
+
 async function bundle(
   config: Bun.BuildConfig,
   label: string,
@@ -259,7 +262,8 @@ async function bundle(
         (log, index) =>
           refusals[index] ??
           (hamur && staticEnvImport(hamur, log.message)) ??
-          formatLog(hamur?.options.rootDir ?? config.root ?? process.cwd(), log),
+          formatLog(hamur?.options.rootDir ?? config.root ?? process.cwd(), log) +
+            (TAILWIND_IMPORT.test(log.message) ? TAILWIND_NOTE : ""),
       )
       .join("\n")
     const text = `The ${label} build failed:\n${details}`

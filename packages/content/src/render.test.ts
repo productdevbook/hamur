@@ -3,7 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { collectionEntries, type IndexContext } from "./build/index.ts"
+import type { StandardSchemaV1 } from "hamur/server"
 import { renderEntry } from "./render.ts"
+import type { CollectionItemOf } from "./types.ts"
 
 let root: string
 beforeEach(async () => {
@@ -39,6 +41,16 @@ test("a page entry renders its HTML and gives a heading for every ##", async () 
     { depth: 2, id: "second-part", text: "Second part" },
   ])
   expect(ast[0]).toBe("root")
+})
+
+test("an entry typed by its collection's schema is an entry to render", async () => {
+  await write("content/blog/post.md", "---\ntitle: Post\n---\n\nText.\n")
+  const [entry] = await collectionEntries("blog", { type: "page", source: "blog/*.md" }, ctx())
+  const typed = entry as unknown as CollectionItemOf<{
+    type: "page"
+    schema: StandardSchemaV1<unknown, { title: string }>
+  }>
+  expect((await renderEntry(typed)).html).toContain("<p>Text.</p>")
 })
 
 test("a data entry throws", async () => {

@@ -9,7 +9,6 @@ import pkg from "../../package.json" with { type: "json" }
 import { build as buildCommand } from "../cli/commands/build.ts"
 import { info as infoCommand } from "../cli/commands/info.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
-import { matchRouteRules } from "../shared/route-rules.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -750,9 +749,6 @@ export default defineModule({
   },
 });`
 
-const ruleKeyWarnings = (warn: { mock: { calls: unknown[][] } }) =>
-  warn.mock.calls.map((call) => call.join(" ")).filter((line) => line.includes("HAMUR_W0259"))
-
 test("a module's routeRuleKeys row checks its key in the config's routeRules and fails the build with the config's error", async () => {
   const { root } = await app(
     { "modules/audit.ts": auditModule("audit") },
@@ -767,10 +763,16 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   )
 })
 
-test("an unknown route rule key warns with the closest Hamur or module key, and a key no module declares is kept", async () => {
-  const warn = spyOn(console, "warn").mockImplementation(() => {})
-  try {
-    const known = await app(
+test("an unknown route rule key fails the build with the closest Hamur or module key, and a key no module declares with the keys to use", async () => {
+  const failure = async (files: Record<string, string>, config: string) => {
+    const { root } = await app(files, config)
+    return createContext({ rootDir: root }).then(
+      () => "built",
+      (error: Error) => error.message,
+    )
+  }
+  expect(
+    await failure(
       { "modules/audit.ts": auditModule("audit") },
       `import audit from "./modules/audit.ts";
 import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
@@ -778,27 +780,19 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   use: [audit()],
   routeRules: { "/x": { audti: true }, "/l": [{ when: { has: [{ type: "header", key: "x-a" }] }, noindex: true }, { cach: 1 }] },
 }));`,
-    )
-    await createContext({ rootDir: known.root })
-    expect(ruleKeyWarnings(warn)).toEqual([
-      "[hamur] " +
-        diagnostic("HAMUR_W0259", 'Unknown route rule key "audti" in routeRules["/x"] (did you mean "audit"?)'),
-      "[hamur] " +
-        diagnostic("HAMUR_W0259", 'Unknown route rule key "cach" in routeRules["/l"][1] (did you mean "cache"?)'),
-    ])
-    warn.mockClear()
-    const bare = await app(
+    ),
+  ).toContain(
+    diagnostic(
+      "HAMUR_E0018",
+      'Invalid config (hamur.config.ts):\n  routeRules["/x"] has no key "audti"; did you mean "audit"?\n  routeRules["/l"][1] has no key "cach"; did you mean "cache"?',
+    ),
+  )
+  expect(
+    await failure(
       {},
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/x": { audit: true } } }));`,
-    )
-    const hamur = await createContext({ rootDir: bare.root })
-    expect(ruleKeyWarnings(warn)).toEqual([
-      "[hamur] " + diagnostic("HAMUR_W0259", 'Unknown route rule key "audit" in routeRules["/x"]'),
-    ])
-    expect(matchRouteRules(hamur.routeRules, { path: "/x" }).rule).toEqual({ audit: true })
-  } finally {
-    warn.mockRestore()
-  }
+    ),
+  ).toContain('routeRules["/x"] has no key "audit"; use redirect, rewrite, proxy, ')
 })
 
 test("addRouteRules in the setup of a module installed before the owner is checked by the owner's row", async () => {
@@ -813,22 +807,15 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   await expect(createContext({ rootDir: failing.root })).rejects.toThrow(
     diagnostic("HAMUR_E1286", 'routeRules["/y"].audit must be a boolean (got "yes") (from addRouteRules)'),
   )
-  const warn = spyOn(console, "warn").mockImplementation(() => {})
-  try {
-    const warning = await app(
-      { "modules/early.ts": adds(`{ "/z": { audti: true } }`), "modules/audit.ts": auditModule("audit") },
-      `import early from "./modules/early.ts";
+  const misspelled = await app(
+    { "modules/early.ts": adds(`{ "/z": { audti: true } }`), "modules/audit.ts": auditModule("audit") },
+    `import early from "./modules/early.ts";
 import audit from "./modules/audit.ts";
 import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [early(), audit()] }));`,
-    )
-    await createContext({ rootDir: warning.root })
-    expect(ruleKeyWarnings(warn)).toEqual([
-      "[hamur] hamur/kit: addRouteRules: " +
-        diagnostic("HAMUR_W0259", 'Unknown route rule key "audti" in routeRules["/z"] (did you mean "audit"?)'),
-    ])
-  } finally {
-    warn.mockRestore()
-  }
+  )
+  await expect(createContext({ rootDir: misspelled.root })).rejects.toThrow(
+    diagnostic("HAMUR_E1286", 'routeRules["/z"] has no key "audti"; did you mean "audit"? (from addRouteRules)'),
+  )
 })
 
 test("routeRuleKeys fail the build before any setup: a key Hamur owns, a key two modules declare, a name that is not camelCase, a row that is not an object", async () => {
@@ -875,22 +862,15 @@ ${second ? 'import b from "./modules/b.ts";\n' : ""}import { defineConfig } from
   }
 })
 
-test("an unknown key in a page's meta.rules warns naming the page", async () => {
+test("an unknown key in a page's meta.rules fails the build naming the page", async () => {
   const { root } = await app(
     { "app/pages/x.ts": `export const meta = { rules: { cach: 60 } };\nexport default () => "x";` },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   )
-  const warn = spyOn(console, "warn").mockImplementation(() => {})
-  try {
-    await createContext({ rootDir: root })
-    expect(ruleKeyWarnings(warn)).toContain(
-      "[hamur] " +
-        diagnostic(
-          "HAMUR_W0259",
-          'Unknown route rule key "cach" in routeRules["/x"] (did you mean "cache"?) (from meta.rules of app/pages/x.ts)',
-        ),
-    )
-  } finally {
-    warn.mockRestore()
-  }
+  await expect(createContext({ rootDir: root })).rejects.toThrow(
+    diagnostic(
+      "HAMUR_E1286",
+      'routeRules["/x"] has no key "cach"; did you mean "cache"? (from meta.rules of app/pages/x.ts)',
+    ),
+  )
 })

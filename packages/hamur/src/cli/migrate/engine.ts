@@ -89,9 +89,10 @@ type Span = { start: number; end: number }
 
 /** How `--write` rewrites one occurrence. */
 type Fix =
-  | { kind: "name"; name: string; to: string; from: string; default: boolean; range: number }
+  | { kind: "name"; name: string; to: string; from: string; default: boolean; range: number; type?: true }
   | { kind: "element"; name: string; to: string; from: string; default: boolean }
   | { kind: "binding"; statement: number; binding: ImportBinding; from: string; name?: string; range: number }
+  | { kind: "type"; statement: number; imported: string; local: string; to: string; from: string; range: number }
   | { kind: "key"; key: Span; member: Span; colon: number; path: string; to: string; object: Holder }
   | { kind: "move"; to: string; transform?: string }
   | { kind: "transform"; name: string }
@@ -127,6 +128,8 @@ function sourceOf(match: Match): string {
       return match.below === true && match.name.startsWith("@") && !match.name.includes("/")
         ? `${match.name}/*`
         : match.name
+    case "property":
+      return `.${match.name}`
     case "directive":
       return JSON.stringify(match.name)
     case "query":
@@ -325,7 +328,13 @@ function transpiler(loader: "js" | "jsx" | "ts" | "tsx"): Bun.Transpiler {
   return found
 }
 
-const OWN_EXPORTS = /^(?:app\/)?(composables|utils)\/([^/]+)\.([cm]?[jt]sx?)$/
+const OWN_EXPORTS = /^(?:app\/)?(composables|utils|stores)\/([^/]+)\.([cm]?[jt]sx?)$/
+const OWN_SERVER_EXPORTS = /^server\/utils\/.+\.([cm]?[jt]sx?)$/
+const OWN_SHARED_EXPORTS = /^shared\/(?:utils|types)\/[^/]+\.([cm]?[jt]sx?)$/
+const EXPORTED_TYPE =
+  /(?<![\w$.])export\s+(?:interface|type)\s+([A-Za-z_$][\w$]*)\s*[<{=]|(?<![\w$.])export\s+interface\s+([A-Za-z_$][\w$]*)\s+extends\b/g
+/** The package whose module imports the exports of `stores/` for the app. */
+const STORES = "@pinia/nuxt"
 const OWN_COMPONENT = /^(?:app\/)?components\/(.+)\.vue$/
 const pascal = (text: string): string =>
   text
@@ -353,6 +362,9 @@ interface Entry {
   default?: boolean
   transform?: string
   call?: boolean
+  type?: true
+  /** A file of the app that each file imports by a relative path. */
+  file?: string
 }
 
 function entryOf(row: MigrationRow, name: string): Entry {
@@ -364,18 +376,56 @@ function entryOf(row: MigrationRow, name: string): Entry {
   return { item: itemOf(row), call }
 }
 
-/** What Nuxt imports for the app from its own `composables/`, `utils/` and `components/` (each is a manual row). */
-function ownNames(texts: Map<string, string>): { exports: Map<string, Entry>; components: Map<string, Entry> } {
+/** The names a script exports, and its exported types; none when it does not parse. */
+function exportedBy(text: string, ext: string): { names: string[]; types: string[] } {
+  try {
+    const names = transpiler(SCRIPT_LOADERS[ext]!).scan(text).exports
+    const types = [...mask(text, { jsx: ext.endsWith("x") }).matchAll(EXPORTED_TYPE)].map(
+      (found) => found[1] ?? found[2]!,
+    )
+    return { names, types: types.filter((name) => !names.includes(name)) }
+  } catch {
+    return { names: [], types: [] }
+  }
+}
+
+interface OwnNames {
+  exports: Map<string, Entry>
+  /** The exports of `server/utils/`. */
+  serverExports: Map<string, Entry>
+  /** The exports of `shared/utils/` and `shared/types/`, for both sides. */
+  sharedExports: Map<string, Entry>
+  components: Map<string, Entry>
+}
+
+/** What Nuxt imports for the app from its own `composables/`, `utils/`, `stores/`, `components/`, `server/utils/` and `shared/` (each is a manual row). */
+function ownNames(texts: Map<string, string>, dependencies: ReadonlySet<string>): OwnNames {
   const exports = new Map<string, Entry>()
+  const serverExports = new Map<string, Entry>()
+  const sharedExports = new Map<string, Entry>()
   const components = new Map<string, Entry>()
   for (const [path, text] of texts) {
+    const server = OWN_SERVER_EXPORTS.exec(path)
+    const shared = OWN_SHARED_EXPORTS.exec(path)
+    if (server || shared) {
+      const into = server ? serverExports : sharedExports
+      const { names, types } = exportedBy(text, (server ?? shared)![1]!)
+      const from = server ? path : `#${path}`
+      for (const name of [...names, ...types])
+        if (name !== "default" && !into.has(name))
+          into.set(name, {
+            item: own(name, name, from),
+            to: name,
+            from,
+            ...(types.includes(name) ? { type: true as const } : {}),
+            ...(server ? { file: path } : {}),
+          })
+      continue
+    }
     const exported = OWN_EXPORTS.exec(path)
-    if (exported) {
+    if (exported && (exported[1] !== "stores" || dependencies.has(STORES))) {
       const [, dir, base, ext] = exported
-      let names: string[] = []
-      try {
-        names = transpiler(SCRIPT_LOADERS[ext!]!).scan(text).exports
-      } catch {}
+      const { names } = exportedBy(text, ext!)
       for (const name of names) {
         const local = name === "default" ? pascal(base!).replace(/^./, (first) => first.toLowerCase()) : name
         const from = `#app/${dir}/${base}.${ext}`
@@ -391,10 +441,11 @@ function ownNames(texts: Map<string, string>): { exports: Map<string, Entry>; co
         components.set(name, { item: own(`<${name}>`, name, from), to: name, from, default: true })
     }
   }
-  return { exports, components }
+  return { exports, serverExports, sharedExports, components }
 }
 
-const DECLARATION = /(?<![\w$.])(?:function\s*\*?\s*|class\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*)/g
+const DECLARATION =
+  /(?<![\w$.])(?:function\s*\*?\s*|(?:class|interface|type|enum)\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*)/g
 
 /** The names a range of masked code declares outside every brace. */
 function declared(masked: string): Set<string> {
@@ -413,8 +464,9 @@ function declared(masked: string): Set<string> {
 interface Context {
   source: MigrationSource
   config?: string
-  exports: Map<string, Entry>
-  components: Map<string, Entry>
+  /** The call in `config` that takes the config, when it is not the default export. */
+  configCall?: string
+  own: OwnNames
   globs: Array<[Bun.Glob, MigrationRow]>
   paths: Set<string>
   texts: ReadonlyMap<string, string>
@@ -428,14 +480,14 @@ function sideOf(path: string, context: Context): "app" | "server" | undefined {
   return "app"
 }
 
-/** The names of an `import type { … }` statement, as they are imported. */
-function typeOnlyNames(source: string, statement: ImportStatement): string[] {
+/** The names of an `import type { … }` statement. */
+function typeOnlyNames(source: string, statement: ImportStatement): Array<{ imported: string; local: string }> {
   if (!statement.typeOnly || !statement.clause) return []
   const named = /\{([^{}]*)\}/.exec(source.slice(statement.clause.start, statement.clause.end))?.[1] ?? ""
   return named
     .split(",")
-    .map((part) => /^\s*([A-Za-z_$][\w$]*)/.exec(part)?.[1])
-    .filter((name): name is string => name !== undefined)
+    .map((part) => /^\s*([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?/.exec(part))
+    .flatMap((found) => (found ? [{ imported: found[1]!, local: found[2] ?? found[1]! }] : []))
 }
 
 /** The top-level imports of each code range of `file`, with offsets in the file. */
@@ -513,12 +565,51 @@ function directiveLines(source: string, at: number, length: number): Span | unde
   return { start, end: end + (blank?.[0].length ?? 0) }
 }
 
+/** The prefix of the name a `renames` result has among the results of a file. */
+const RENAME = "rename:"
+
+/** A use of a name that a result of its file gives another place. */
+function placed(entry: Found, results: ReadonlyMap<string, FixResult>): Found {
+  const { fix } = entry
+  if (fix?.kind !== "name" && fix?.kind !== "binding") return entry
+  const source = fix.kind === "name" ? fix.name : fix.binding.imported
+  for (const { names } of results.values()) {
+    const place = names && Object.hasOwn(names, source) ? names[source]! : undefined
+    if (!place) continue
+    if ("left" in place) return { at: entry.at, item: { ...entry.item, note: place.left, rewrite: false } }
+    const { to, from, note } = place
+    return {
+      at: entry.at,
+      item: { ...entry.item, hamur: `\`${to}\` (\`${from}\`)`, status: "manual", note },
+      fix: fix.kind === "name" ? { ...fix, to, from } : { ...fix, name: to, from },
+    }
+  }
+  return entry
+}
+
 const fixOf = (entry: Entry, name: string, range: number): Fix | undefined =>
   entry.transform
     ? { kind: "transform", name: entry.transform }
     : entry.from && entry.to
-      ? { kind: "name", name, to: entry.to, from: entry.from, default: entry.default === true, range }
+      ? {
+          kind: "name",
+          name,
+          to: entry.to,
+          from: entry.from,
+          default: entry.default === true,
+          range,
+          ...(entry.type ? { type: true as const } : {}),
+        }
       : undefined
+
+/** The entry for the file `path`: an entry of `server/utils/` is imported by its path from there, and is no import in its own file. */
+function entryIn(path: string, entry: Entry): Entry | undefined {
+  if (entry.file === undefined) return entry.from === `#${path}` ? undefined : entry
+  if (entry.file === path) return undefined
+  const to = posix.relative(posix.dirname(path), entry.file)
+  const from = to.startsWith(".") ? to : `./${to}`
+  return { ...entry, from, item: own(entry.to!, entry.to!, from) }
+}
 
 function codeUses(file: SourceFile, context: Context): Found[] {
   const { rows, specifiers } = context.source
@@ -532,7 +623,7 @@ function codeUses(file: SourceFile, context: Context): Found[] {
     for (const statement of imports[index]!) {
       const at = statement.start
       statements.push([at, statement.end])
-      for (const binding of statement.bindings) locals.add(binding.local)
+      for (const { local } of [...statement.bindings, ...typeOnlyNames(file.source, statement)]) locals.add(local)
       const alias = context.source.id === "nuxt" ? /^[~@]\/(.*)$/.exec(statement.specifier) : null
       if (alias) {
         found.push({ item: item(statement.specifier, `\`#app/${alias[1]}\``, "manual", REMOVED_ALIAS, false), at })
@@ -558,13 +649,31 @@ function codeUses(file: SourceFile, context: Context): Found[] {
       const rowOf = (name?: string) => matching.find((row) => row.match.kind === "import" && row.match.name === name)
       const owned = specifiers.test(statement.specifier)
       if (!statement.bindings.length) {
-        const transformed = typeOnlyNames(file.source, statement).flatMap((name) => {
-          const named = rowOf(name)
-          return named?.rewrite?.kind === "transform" ? [{ row: named, transform: named.rewrite.name }] : []
-        })
-        if (transformed.length) {
-          for (const { row, transform } of transformed)
-            found.push({ item: itemOf(row, row.note, true), at, fix: { kind: "transform", name: transform } })
+        const types = typeOnlyNames(file.source, statement)
+        if (types.some(({ imported }) => rowOf(imported))) {
+          for (const { imported, local } of types) {
+            const row = rowOf(imported) ?? rowOf()
+            if (!row) {
+              if (owned) found.push({ item: unknown(imported), at })
+              continue
+            }
+            const { rewrite } = row
+            const fix: Fix | undefined =
+              rewrite?.kind === "transform"
+                ? { kind: "transform", name: rewrite.name }
+                : rewrite?.kind === "import"
+                  ? {
+                      kind: "type",
+                      statement: statement.start,
+                      imported,
+                      local,
+                      to: rewrite.name ?? imported,
+                      from: rewrite.from,
+                      range: index,
+                    }
+                  : undefined
+            found.push({ item: itemOf(row, row.note, fix !== undefined), at, fix })
+          }
           continue
         }
         const row = rowOf()
@@ -616,11 +725,21 @@ function codeUses(file: SourceFile, context: Context): Found[] {
   for (const row of rows) {
     if (row.match.kind !== "global" || (row.match.side && row.match.side !== side) || globals.has(row.match.name))
       continue
-    if (row.when && (context.exports.has(row.match.name) || !row.when.some((name) => context.dependencies.has(name))))
+    if (
+      row.when &&
+      (context.own.exports.has(row.match.name) || !row.when.some((name) => context.dependencies.has(name)))
+    )
       continue
     globals.set(row.match.name, entryOf(row, row.match.name))
   }
-  if (side === "app") for (const [name, entry] of context.exports) if (!globals.has(name)) globals.set(name, entry)
+  for (const names of [
+    ...(side === "app" ? [context.own.exports] : side === "server" ? [context.own.serverExports] : []),
+    context.own.sharedExports,
+  ])
+    for (const [name, entry] of names) {
+      const here = entryIn(file.path, entry)
+      if (here && !globals.has(name)) globals.set(name, here)
+    }
   const calls = rows.filter((row) => row.match.kind === "call")
   const exportRows = new Map(
     rows.flatMap((row): Array<[string, MigrationRow]> => (row.match.kind === "export" ? [[row.match.name, row]] : [])),
@@ -669,7 +788,7 @@ function codeUses(file: SourceFile, context: Context): Found[] {
   if (file.template.length) {
     const tags = new Map<string, Entry>()
     for (const row of rows) if (row.match.kind === "element") tags.set(row.match.name, entryOf(row, row.match.name))
-    if (side === "app") for (const [name, entry] of context.components) if (!tags.has(name)) tags.set(name, entry)
+    if (side === "app") for (const [name, entry] of context.own.components) if (!tags.has(name)) tags.set(name, entry)
     for (const range of file.template) {
       const masked = file.masked.slice(range.start, range.end)
       for (const [name, entry] of tags) {
@@ -691,11 +810,25 @@ function codeUses(file: SourceFile, context: Context): Found[] {
       }
     }
   }
+  for (const row of rows) {
+    if (row.match.kind !== "property") continue
+    for (const { start, end } of [...file.code, ...file.template])
+      for (const use of file.masked
+        .slice(start, end)
+        .matchAll(new RegExp(`(?<=\\.)${nameRegExp(row.match.name)}(?![\\w$])`, "g")))
+        found.push({ item: itemOf(row), at: start + use.index })
+  }
   return found
 }
 
-/** The object literal that `export default` (or `module.exports =`) gives, directly, through one call or through one `const`. */
-function configLiteral(masked: string): { open: number } | { at: number } {
+/** The object literal that `export default` (or `module.exports =`) gives, directly, through one call or through one `const`; with `name`, the one that the call `name({ … })` takes. */
+function configLiteral(masked: string, name?: string): { open: number } | { at: number } | undefined {
+  if (name !== undefined) {
+    const call = new RegExp(`(?<![\\w$.])${nameRegExp(name)}\\s*\\(\\s*`).exec(masked)
+    if (!call || masked[call.index + call[0].length] === ")") return undefined
+    const open = call.index + call[0].length
+    return masked[open] === "{" && closing(masked, open) !== -1 ? { open } : { at: call.index }
+  }
   const exported = /(?<![\w$.])export\s+default\s+|(?<![\w$.])module\.exports\s*=\s*/.exec(masked)
   if (!exported) return { at: 0 }
   const from = (at: number, binding: boolean): number | undefined => {
@@ -731,11 +864,18 @@ function configUses(file: SourceFile, context: Context): Found[] {
     (row): row is MigrationRow & { match: Extract<Match, { kind: "config" }> } => row.match.kind === "config",
   )
   const found: Found[] = []
-  const literal = configLiteral(masked)
+  const literal = configLiteral(masked, context.configCall)
+  if (!literal) return found
   const cjs = /(?<![\w$.])module\.exports\s*=/.test(masked)
   if ("at" in literal) {
     found.push({
-      item: item("export default", "`defineConfig` (`hamur`)", "manual", "the config is not an object literal", false),
+      item: item(
+        context.configCall ?? "export default",
+        "`defineConfig` (`hamur`)",
+        "manual",
+        "the config is not an object literal",
+        false,
+      ),
       at: literal.at,
     })
     return found
@@ -776,14 +916,14 @@ function configUses(file: SourceFile, context: Context): Found[] {
       const value = colon === undefined ? undefined : literalOf(source.slice(colon, member.end + 1))
       const row = longest(path)
       if (!row) found.push({ item: unknown(path, children ? NOT_LITERAL : UNKNOWN), at })
-      else if (row.status === "none") {
+      else if (row.status === "none" || row.rewrite?.kind === "remove") {
         const removed = prefix === "" && row.rewrite?.kind === "remove" && row.match.key === path
         found.push({
           item: itemOf(row, row.note, removed),
           at,
           fix: removed ? { kind: "remove", member, object } : undefined,
         })
-      } else if (value === undefined) found.push({ item: itemOf(row, NOT_LITERAL, false), at })
+      } else if (value === undefined) found.push({ item: itemOf(row, row.rewrite ? NOT_LITERAL : row.note, false), at })
       else {
         const to = row.rewrite?.kind === "key" && row.match.key === path ? row.rewrite.to : undefined
         const fix: Fix | undefined =
@@ -823,7 +963,7 @@ function configUses(file: SourceFile, context: Context): Found[] {
         const listed = rows.find((candidate) => candidate.match.kind === "module" && candidate.match.name === name)
         const at = entry.start + masked.slice(entry.start, entry.end).search(/\S/)
         let fix: Fix | undefined
-        if (listed?.rewrite?.kind === "remove") fix = { kind: "remove", member: entry, object: list }
+        if (!listed || listed.rewrite?.kind === "remove") fix = { kind: "remove", member: entry, object: list }
         else if (listed?.rewrite?.kind === "import" && !cjs) {
           const { from } = listed.rewrite
           const local = importName(from)
@@ -834,7 +974,16 @@ function configUses(file: SourceFile, context: Context): Found[] {
             bound.add(from)
           }
         }
-        found.push({ item: listed ? itemOf(listed, listed.note, fix !== undefined) : unknown(name), at, fix })
+        found.push({
+          item: listed
+            ? itemOf(listed, listed.note, fix !== undefined)
+            : {
+                ...unknown(name, `a module of ${context.source.name} does not run on Hamur; it is not in \`use\``),
+                rewrite: true,
+              },
+          at,
+          fix,
+        })
       }
     }
   }
@@ -1200,6 +1349,40 @@ function keyEdits(
   return edits
 }
 
+/** The names of an `import type` statement that `fixes` take, in one of its own for each package; the others stay in it. */
+function typeEdits(file: SourceFile, statement: ImportStatement, fixes: Array<Extract<Fix, { kind: "type" }>>): Edit[] {
+  const { source, masked } = file
+  const { quote, semicolon } = importStyle(source, [statement])
+  const line = (from: string, names: string[]) =>
+    `import type { ${names.join(", ")} } from ${quote}${from}${quote}${semicolon}`
+  const written = (imported: string, local: string) => (imported === local ? imported : `${imported} as ${local}`)
+  const byFrom = new Map<string, string[]>()
+  const edits: Edit[] = []
+  for (const { imported, local, to, from } of fixes) {
+    const renamed = to !== imported && local === imported
+    byFrom.set(from, [...(byFrom.get(from) ?? []), written(to, renamed ? to : local)])
+    if (!renamed) continue
+    for (const range of file.code)
+      for (const use of masked
+        .slice(range.start, range.end)
+        .matchAll(new RegExp(`(?<![\\w$.])${nameRegExp(local)}(?![\\w$])(?!\\s*\\??\\s*:)`, "g"))) {
+        const at = range.start + use.index
+        if (at < statement.start || at >= statement.end) edits.push({ start: at, end: at + local.length, text: to })
+      }
+  }
+  const kept = typeOnlyNames(source, statement).filter(({ local }) => !fixes.some((fix) => fix.local === local))
+  const lines = [...byFrom].sort(([a], [b]) => order(a, b)).map(([from, names]) => line(from, names.sort(order)))
+  if (kept.length)
+    lines.unshift(
+      line(
+        statement.specifier,
+        kept.map(({ imported, local }) => written(imported, local)),
+      ),
+    )
+  edits.push({ start: statement.start, end: statement.end, text: lines.join("\n") })
+  return edits
+}
+
 const SETUP = /\bsetup\b/
 
 /** Every edit of one file: transforms, renames, imports and config keys, checked for overlap. */
@@ -1215,7 +1398,8 @@ function fileEdits(
   for (const [name, result] of results) {
     edits.push(...result.edits)
     for (const { at, reason } of result.left)
-      for (const entry of found) if (transformOf(entry.fix) === name && entry.at === at) left.set(entry, reason)
+      for (const entry of found)
+        if ((name.startsWith(RENAME) || transformOf(entry.fix) === name) && entry.at === at) left.set(entry, reason)
   }
   const imports = importsOf(file)
   const tags = file.code.map((range) => source.slice(source.lastIndexOf("<script", range.start), range.start))
@@ -1241,13 +1425,16 @@ function fileEdits(
     }
   }
   const closed = new Set<string>()
+  const types = new Map<number, Array<Extract<Fix, { kind: "type" }>>>()
   const keys: Array<Found & { fix: Extract<Fix, { kind: "key" | "remove" }> }> = []
   for (const entry of found) {
     const { fix } = entry
     if (!fix) continue
     if (fix.kind === "name") {
       if (fix.to !== fix.name) edits.push({ start: entry.at, end: entry.at + fix.name.length, text: fix.to })
-      need(fix.range, fix.from, fix.to, fix.to, fix.default)
+      need(fix.range, fix.from, fix.to, fix.type ? `type ${fix.to}` : fix.to, fix.default)
+    } else if (fix.kind === "type") {
+      types.set(fix.statement, [...(types.get(fix.statement) ?? []), fix])
     } else if (fix.kind === "element") {
       const written = /^<([\w-]+)/.exec(masked.slice(entry.at))![1]!
       if (written !== fix.to) edits.push({ start: entry.at + 1, end: entry.at + 1 + written.length, text: fix.to })
@@ -1293,6 +1480,14 @@ function fileEdits(
       need(0, fix.from, fix.local, fix.local, true)
     } else if (fix.kind === "key" || fix.kind === "remove") keys.push({ ...entry, fix })
   }
+  for (const [at, fixes] of types)
+    edits.push(
+      ...typeEdits(
+        file,
+        imports[fixes[0]!.range]!.find((statement) => statement.start === at)!,
+        fixes,
+      ),
+    )
   if (keys.length) {
     const keyLeft = new Map<Found, string>()
     edits.push(...keyEdits(file, keys, keyLeft))
@@ -1513,17 +1708,20 @@ async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases
 
 export async function planApp(dir: string, own: MigrationSource): Promise<Plan> {
   const source = { ...own, rows: [...own.rows, ...moduleRows(own)] }
-  const { files, notRead, config, assets } = await collect(dir, source, source.dirs.includes(""))
+  const { files, notRead, config: ownConfig, assets } = await collect(dir, source, source.dirs.includes(""))
+  const config = ownConfig ?? source.configCall?.files.find((name) => files.includes(name))
   const texts = new Map<string, string>()
   for (const path of files) texts.set(path, await readFile(join(dir, path), "utf8"))
-  const autoImports = source.rows.some((row) => row.match.kind === "global")
+  const dependencies = dependencyNames(texts.get("package.json"))
+  const autoImports = source.rows.some((row) => row.match.kind === "global" && !row.match.name.includes("."))
   const context: Context = {
     source,
     config,
-    ...(autoImports ? ownNames(texts) : { exports: new Map<string, Entry>(), components: new Map<string, Entry>() }),
+    configCall: ownConfig === undefined ? source.configCall?.name : undefined,
+    own: ownNames(autoImports ? texts : new Map(), dependencies),
     paths: new Set(files),
     texts,
-    dependencies: dependencyNames(texts.get("package.json")),
+    dependencies,
     globs: source.rows.flatMap((row): Array<[Bun.Glob, MigrationRow]> =>
       row.match.kind === "file" ? [[new Bun.Glob(row.match.glob), row]] : [],
     ),
@@ -1549,13 +1747,14 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
       found = found.map((entry) => ({ item: { ...entry.item, rewrite: false }, at: entry.at }))
     const results = new Map<string, FixResult>()
     if (!leave.some((glob) => glob.match(path)))
-      for (const [name, rename] of Object.entries(source.renames ?? {})) results.set(`rename:${name}`, rename(file))
+      for (const [name, rename] of Object.entries(source.renames ?? {})) results.set(`${RENAME}${name}`, rename(file))
     for (const entry of found) {
       const name = transformOf(entry.fix)
       if (name === undefined || results.has(name)) continue
       const transform = source.transforms?.[name]
-      if (transform) results.set(name, transform(file))
+      if (transform) results.set(name, transform(file, texts))
     }
+    found = found.map((entry) => placed(entry, results))
     read.set(path, { file, found, results })
   }
   const leaveAll = (path: string, name: string, reason: string) => {
@@ -1590,6 +1789,7 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
       }
     }
   const door: Array<{ name: string; path: string }> = []
+  const steps: string[] = []
   const created: Array<{ path: string; text: string }> = []
   const doorBlocked = !read.has(DOOR) && (await lstat(join(dir, DOOR)).catch(() => undefined)) !== undefined
   for (const [path, { results }] of read) {
@@ -1612,12 +1812,15 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
       const clash = exported.find((entry) => door.some((other) => other.name === entry.name))
       const reason = taken
         ? `${taken} already exists; move it by hand`
-        : exported.length && doorBlocked
-          ? `${DOOR} is not read; export ${exported.map((entry) => entry.name).join(", ")} from it by hand`
-          : clash && `${clash.name} is exported by another route; rename it by hand`
+        : result.middleware && (doorBlocked || read.has(DOOR))
+          ? `${DOOR} exists; list the middleware in \`middleware\` of its \`defineServer\` by hand`
+          : exported.length && doorBlocked
+            ? `${DOOR} is not read; export ${exported.map((entry) => entry.name).join(", ")} from it by hand`
+            : clash && `${clash.name} is exported by another route; rename it by hand`
       if (reason) leaveAll(path, name, reason)
       else {
         door.push(...exported)
+        if (result.middleware) steps.push(path)
         for (const file of result.files ?? [])
           if (!created.some((other) => other.path === file.path)) created.push({ path: file.path, text: file.text })
       }
@@ -1689,10 +1892,14 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
       after: withRelativeImports(file.text, file.path, file.path, names, aliased),
     })
   const manifest = texts.get("package.json")
-  const imported = manifest === undefined ? undefined : withAppImports(manifest)
-  if (imported !== undefined && changes.some((change) => /["']#app\//.test(change.after)))
+  const folders = ["app", "shared"].filter((folder) =>
+    changes.some((change) => new RegExp(`["']#${folder}/`).test(change.after)),
+  )
+  const imported = manifest === undefined ? undefined : withImports(manifest, folders)
+  if (imported !== undefined)
     changes.push({ path: "package.json", to: "package.json", before: manifest, after: imported })
-  if (door.length && !texts.has(DOOR)) changes.push({ path: DOOR, to: DOOR, after: doorLines(door) })
+  if ((door.length || steps.length) && !texts.has(DOOR))
+    changes.push({ path: DOOR, to: DOOR, after: doorText(door, steps) })
   const grouped = new Map<string, Use>()
   for (const [path, { found, results }] of read) {
     const line = lineAt(texts.get(path)!)
@@ -1725,8 +1932,8 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
   return { migration: { files: files.length, uses, notRead }, changes }
 }
 
-/** The manifest with `"#app/*": "./app/*"` in its `imports`, which the rewritten `#app/` imports need; `undefined` when it has the entry or does not parse. */
-function withAppImports(text: string): string | undefined {
+/** The manifest with `"#app/*": "./app/*"` in its `imports` for each of `folders`, which the rewritten imports need; `undefined` when it has the entries or does not parse. */
+function withImports(text: string, folders: string[]): string | undefined {
   let manifest: Record<string, unknown>
   try {
     manifest = JSON.parse(text) as Record<string, unknown>
@@ -1734,15 +1941,40 @@ function withAppImports(text: string): string | undefined {
     return undefined
   }
   const imports = isPlainObject(manifest.imports) ? manifest.imports : {}
-  if (imports["#app/*"] !== undefined) return undefined
+  const missing = folders.filter((folder) => imports[`#${folder}/*`] === undefined)
+  if (!missing.length) return undefined
   const entries = Object.entries(manifest).filter(([key]) => key !== "imports")
   const at = entries.reduce(
     (last, [key], index) => (["name", "version", "private", "type"].includes(key) ? index + 1 : last),
     0,
   )
-  entries.splice(at, 0, ["imports", { ...imports, "#app/*": "./app/*" }])
+  entries.splice(at, 0, [
+    "imports",
+    { ...imports, ...Object.fromEntries(missing.map((folder) => [`#${folder}/*`, `./${folder}/*`])) },
+  ])
   const indent = /^[ \t]+/m.exec(text)?.[0] ?? "  "
   return `${JSON.stringify(Object.fromEntries(entries), null, indent)}${text.endsWith("\n") ? "\n" : ""}`
+}
+
+/** A new door: its handlers, and `defineServer` with the default exports of `steps` as its middleware, in file name order. */
+function doorText(door: Array<{ name: string; path: string }>, steps: string[]): string {
+  if (!steps.length) return doorLines(door)
+  const names = new Set<string>()
+  const imports = steps.sort(order).map((path) => {
+    const base = importName(basename(path).replace(NUMBER_PREFIX, "").replace(STEM, ""))
+    let name = base
+    for (let i = 2; names.has(name); i++) name = `${base}${i}`
+    names.add(name)
+    return { name, path: `./${path.slice("server/".length)}` }
+  })
+  return [
+    'import { defineServer } from "hamur/server";',
+    ...imports.map(({ name, path }) => `import ${name} from ${JSON.stringify(path)};`),
+    "",
+    ...(door.length ? [doorLines(door)] : []),
+    `export default defineServer({ middleware: [${[...names].join(", ")}] });`,
+    "",
+  ].join("\n")
 }
 
 function doorLines(door: Array<{ name: string; path: string }>): string {
