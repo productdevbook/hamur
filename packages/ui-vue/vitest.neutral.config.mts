@@ -40,6 +40,10 @@ export default neutralProject({
               replacement: resolve(DIR, 'test/neutral/shims/virtualizer.ts'),
             },
             {
+              find: /^@base-ui\/react\/wheel-picker$/,
+              replacement: resolve(DIR, 'test/neutral/shims/wheel-picker.ts'),
+            },
+            {
               find: /^@base-ui\/react\/unstable-use-media-query$/,
               replacement: resolve(DIR, 'test/neutral/shims/use-media-query.ts'),
             },

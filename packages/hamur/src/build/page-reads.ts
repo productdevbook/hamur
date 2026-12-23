@@ -3,6 +3,7 @@ import { answeredByChild, createRouteTable } from "../app/routes.ts"
 import { shownPath } from "../config/errors.ts"
 import { expandOptional, parsePagePath } from "../router/pattern.ts"
 import {
+  objectMembers,
   pageReadsOf,
   readFactsOf,
   SFC,
@@ -11,6 +12,7 @@ import {
   type ScannedRead,
   type ScannedReads,
 } from "../scan/page-reads.ts"
+import { literalStart, transpiledScripts } from "../scan/page-meta.ts"
 import { pageEntriesOf, type ScannedEntries } from "../scan/page-entries.ts"
 import { SCRIPT_FILE, ScanError } from "../scan/pages.ts"
 import { pluginsFor } from "../scan/plugins.ts"
@@ -19,6 +21,9 @@ import { diagnostic } from "../shared/diagnostics/index.ts"
 import { searchNames, type KnownMeta, type ReadRecord, type ReadWait } from "../shared/page-reads.ts"
 import { appRules } from "../shared/route-rules.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { canonical } from "./build-cache.ts"
+import { decodeInlineMap } from "../shared/sourcemap.ts"
+import type { ChainStep } from "./transform-chain.ts"
 import type { HamurContext } from "./context.ts"
 import { pathFile } from "./door.ts"
 import { doorOf, doorTable, entriesHandlers, type DoorExport, type DoorTable } from "./functions.ts"
@@ -31,6 +36,8 @@ import { chainOf, isDynamicPage, lazyRoutes } from "./prerender.ts"
 import { ruleLayouts } from "./typegen-pages.ts"
 
 interface FileReads {
+  /** The page's meta object in dev, including runtime keys such as head. */
+  meta?: string
   reads?: ScannedReads
   entries?: ScannedEntries
   /** Read only when some file of the app has reads. */
@@ -96,6 +103,19 @@ const folderFiles = (route: RouteRecord): string[] => [...(route.folderConfig ??
 
 const shownOf = (hamur: HamurContext, file: string) => slashPath(relative(hamur.options.rootDir, file))
 
+// A component update alone does not run the navigator again. Compare only the declaration
+// so a change in the body below it still takes the adapter's in-place update.
+function metaDeclaration(file: string, source: string): string | undefined {
+  if (!source.includes("meta")) return
+  for (const code of transpiledScripts(file, source)) {
+    const start = literalStart(code, "meta")
+    if (start === undefined) continue
+    const object = objectMembers(code, start)
+    if (object) return code.slice(start - 1, object.end)
+  }
+  return undefined
+}
+
 async function readFileReads(
   hamur: HamurContext,
   file: string,
@@ -105,7 +125,12 @@ async function readFileReads(
   const source = await Bun.file(file).text()
   const reads = pageReadsOf(file, source, shownOf(hamur, file))
   const entries = pages.has(file) ? pageEntriesOf(file, source, shownOf(hamur, file)) : undefined
-  return { ...(reads && Object.keys(reads).length ? { reads } : {}), ...(entries ? { entries } : {}) }
+  const meta = hamur.options.dev && pages.has(file) ? metaDeclaration(file, source) : undefined
+  return {
+    ...(meta ? { meta } : {}),
+    ...(reads && Object.keys(reads).length ? { reads } : {}),
+    ...(entries ? { entries } : {}),
+  }
 }
 
 async function readFacts(hamur: HamurContext, file: string, reader: MiddlewareReader): Promise<ReadFacts> {
@@ -300,13 +325,13 @@ export function layoutReadsOf(hamur: HamurContext, chain: RouteRecord[]): boolea
 
 function queryNamesOf(hamur: HamurContext, scan: ReadsScan, route: RouteRecord): string[] {
   const chain = chainOf(hamur.routes, route) ?? [route]
-  const owners = [...(scan.any ? anyLayoutOf(hamur, scan, chain) : hamur.layouts), ...chain]
-  return [...new Set(owners.flatMap((owner) => [...searchNames(owner.reads), ...(owner.searchKeys ?? [])]))]
+  const owners = [...(scan.any ? anyLayoutOf(hamur, scan, chain) : []), ...chain]
+  return [...new Set(owners.flatMap((owner) => searchNames(owner.reads)))]
 }
 
 /**
  * The query keys an entry of a page that exports `entries` may list: the `searchParam()` names of its chain and of a layout it may
- * render in, with the `searchKeys` of their load files.
+ * render in.
  */
 export function entryQueryNames(hamur: HamurContext, route: RouteRecord): string[] {
   const scan = scans.get(hamur)
@@ -488,6 +513,27 @@ const withoutLines = ({ reads, entries }: FileReads) => [
   entries && { ...entries, at: "" },
 ]
 
+/** Stamp the dev client module with the same declaration the route scan compares, independent of line numbers. */
+export function readsHotStep(hamur: HamurContext): ChainStep {
+  return {
+    name: "hamur:reads-hot",
+    files: /\.(?:[cm]?[jt]sx?|vue|svelte)$/,
+    sees: (file, namespace) => namespace === "file" && scans.get(hamur)?.files.has(file) === true,
+    code: /\breads\b/,
+    async transform(code, { path, source, inlineMap }) {
+      // A second save can overtake a component compiler. Use the source of this compilation.
+      const original = source ?? (inlineMap ? decodeInlineMap(inlineMap)?.sourcesContent?.[0] : undefined)
+      const reads = pageReadsOf(path, original ?? (await Bun.file(path).text()), shownOf(hamur, path))
+      if (!reads) return
+      const stamp = Bun.hash(canonical([path, withoutLines({ reads })])).toString(16)
+      // Reading hot.data accepts the module in Bun. React needs that for a mixed component/reads
+      // export. Other adapters own their boundaries, including Angular's reload for TypeScript edits.
+      const owner = hamur.adapter.name === "react" ? "import.meta.hot.data" : "import.meta"
+      return code + `\nif (import.meta.hot) ${owner}.__hamurReads = "hamur:reads:${stamp}";\n`
+    },
+  }
+}
+
 /** Dev: whether one of the saved `files` declares other reads or `entries` than the last scan found, or says something else a read waits for. */
 export async function pageReadsChanged(hamur: HamurContext, files: string[]): Promise<boolean> {
   const scan = scans.get(hamur)
@@ -504,6 +550,7 @@ export async function pageReadsChanged(hamur: HamurContext, files: string[]): Pr
         if (!known) return false
         const found = await readFileReads(hamur, file, scan)
         return (
+          found.meta !== known.meta ||
           !Bun.deepEquals(withoutLines(found), withoutLines(known)) ||
           (scan.any && !Bun.deepEquals(await readFacts(hamur, file, middleware), known.facts))
         )

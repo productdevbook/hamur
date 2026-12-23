@@ -51,12 +51,11 @@ const globMatches = (glob: string, path: string) =>
       .join(".*")}$`,
   ).test(path)
 
-test("a redeploy with new loader data keeps the payload URL, serves the new data and revalidates it", async () => {
+test("a redeploy with new data keeps the payload URL, serves the new data and revalidates it", async () => {
   const app = await createApp(
     {
       "app/pages/index.ts": `export default () => '<h1>home</h1><a href="/news">news</a>';`,
-      "app/pages/news.ts": `export default () => "<h1>news</h1>";`,
-      "app/pages/news.load.ts": `import { loadNews } from "#server";\nexport const load = () => loadNews();`,
+      "app/pages/news.ts": `import { loadNews } from "#server";\nimport { read } from "hamur/app";\nexport const reads = { latest: read(loadNews) };\nexport default () => "<h1>news</h1>";`,
       "server/index.ts": `export { loadNews } from "./news.ts";`,
       "server/news.ts": `import { defineHandler } from "hamur/server";\nexport const loadNews = defineHandler({ method: "GET", handler: () => ({ value: process.env.C201_VALUE }) });`,
     },
@@ -68,16 +67,18 @@ test("a redeploy with new loader data keeps the payload URL, serves the new data
   await generate(app.root, "first")
   const firstId = await inlineBuildId(app.root)
   expect(firstId).toMatch(/^[0-9a-f]{16}$/)
-  expect((parse(await file.text()) as { data: { news: { value: string } } }).data.news.value).toBe("first")
+  expect((parse(await file.text()) as { reads: { news: { latest: { value: string } } } }).reads.news.latest.value).toBe(
+    "first",
+  )
 
   await generate(app.root, "second")
   const secondId = await inlineBuildId(app.root)
   expect(secondId).toBe(firstId)
   const body = parse(await Bun.file(join(app.root, ".output/public/news/_payload.json")).text()) as {
-    data: { news: { value: string } }
+    reads: { news: { latest: { value: string } } }
     buildId: string
   }
-  expect(body.data.news.value).toBe("second")
+  expect(body.reads.news.latest.value).toBe("second")
   expect(body.buildId).toBe(secondId)
 
   const headers = await Bun.file(join(app.root, ".output/public/_headers")).text()
@@ -105,7 +106,9 @@ test("a redeploy with new loader data keeps the payload URL, serves the new data
     expect(response!.headers.get("cache-control")).not.toContain("immutable")
     const etag = response!.headers.get("etag")
     expect(etag).toBeTruthy()
-    expect((parse(await response!.text()) as { data: { news: { value: string } } }).data.news.value).toBe("second")
+    expect(
+      (parse(await response!.text()) as { reads: { news: { latest: { value: string } } } }).reads.news.latest.value,
+    ).toBe("second")
     const again = await fetch(url, { headers: { "if-none-match": etag! } })
     expect(again.status).toBe(304)
   } finally {

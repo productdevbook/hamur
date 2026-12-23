@@ -2,7 +2,7 @@ import { cursorInput, cursorPage, defineHandler } from "hamur/server"
 import { cursorQuery, useDatabase, type Row } from "@hamur/db/server"
 import { todo } from "./pagination-todo.ts"
 
-export const listTodos = defineHandler({
+export const pageTodos = defineHandler({
   route: "/api/todos",
   method: "GET",
   input: cursorInput(),

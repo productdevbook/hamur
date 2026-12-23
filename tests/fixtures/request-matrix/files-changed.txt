@@ -78,8 +78,8 @@ GET /users/7 {accept: text/html} (2)
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1294 bytes, sha256 1bdd4876f5e1e9d8
-    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    body: 1264 bytes, sha256 8e99e4166ee4966d
+    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /hello.txt
     200

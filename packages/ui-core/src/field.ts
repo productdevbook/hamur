@@ -439,6 +439,9 @@ export class FieldRegistry {
 
   private initialValueCaptured = false
 
+  /** The registry of the Form it was last published to. */
+  private fields: FormRegistry['fields'] | undefined
+
   constructor(private readonly getParams: () => FieldRegistryParams) {}
 
   getValueForForm = () => {
@@ -470,6 +473,8 @@ export class FieldRegistry {
     if (updateRegisteredName) {
       setRegisteredFieldName(name ? undefined : registration.name)
     }
+    if (this.fields !== form.fields) this.fields?.delete(registration.id)
+    this.fields = form.fields
     form.fields.set(registration.id, {
       getValue: this.getValueForForm,
       name: name ?? registration.name,

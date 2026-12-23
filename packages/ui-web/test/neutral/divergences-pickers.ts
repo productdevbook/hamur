@@ -293,7 +293,15 @@ const emojiPicker = [
   '<EmojiPicker /> > search > clears the search with the clear button and focuses the search',
 ]
 
+/** The WheelPicker: no `renderToString` (`serverRendering`), no `className` function of the state (`noStateCallback`), and a `value` the app does not write back still changes (`noControlledMode`). */
+const wheelPicker = [
+  '<WheelPicker /> > server rendering > ',
+  '<WheelPicker /> > markup > hands the Column its state',
+  '<WheelPicker /> > scrolling > goes back when a controlled value does not follow',
+]
+
 export const pickersDivergences = [
+  ...wheelPicker,
   ...emojiPicker,
   ...serverRendering,
   ...noHiddenInput,
@@ -306,7 +314,12 @@ export const pickersDivergences = [
 ]
 
 /** Failures of a jsdom run only. */
-export const pickersJsdomDivergences: string[] = []
+export const pickersJsdomDivergences: string[] = [
+  // [noControlledMode]
+  '<WheelPicker /> > scrolling > submits what a controlled owner keeps, not what it was asked',
+  // [noControlledMode]
+  '<WheelPicker /> > scrolling > waits for the rest before it shows an outside value',
+]
 
 /** Failures of a browser run only. */
 export const pickersBrowserDivergences: string[] = []

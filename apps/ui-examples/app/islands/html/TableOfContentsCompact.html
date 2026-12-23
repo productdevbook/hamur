@@ -1,0 +1,84 @@
+<div class="toc-compact">
+  <hamur-table-of-contents class="toc-menu" default-value="toc-compact-starter">
+    <hamur-collapsible>
+      <hamur-collapsible-trigger>
+        <button type="button" class="button toc-trigger">
+          On this page: <span id="toc-compact-title">Starter</span>
+        </button>
+      </hamur-collapsible-trigger>
+      <hamur-collapsible-panel class="toc-panel" keep-mounted>
+        <hamur-table-of-contents-list class="toc-list">
+          <hamur-table-of-contents-item class="toc-item">
+            <hamur-table-of-contents-link>
+              <a class="toc-link" href="#toc-compact-starter">Starter</a>
+            </hamur-table-of-contents-link>
+          </hamur-table-of-contents-item>
+          <hamur-table-of-contents-item class="toc-item">
+            <hamur-table-of-contents-link>
+              <a class="toc-link" href="#toc-compact-dough">Dough</a>
+            </hamur-table-of-contents-link>
+          </hamur-table-of-contents-item>
+          <hamur-table-of-contents-item class="toc-item">
+            <hamur-table-of-contents-link>
+              <a class="toc-link" href="#toc-compact-loaf">Loaf</a>
+            </hamur-table-of-contents-link>
+          </hamur-table-of-contents-item>
+          <hamur-table-of-contents-item class="toc-item">
+            <hamur-table-of-contents-link>
+              <a class="toc-link" href="#toc-compact-oven">Oven</a>
+            </hamur-table-of-contents-link>
+          </hamur-table-of-contents-item>
+        </hamur-table-of-contents-list>
+      </hamur-collapsible-panel>
+    </hamur-collapsible>
+  </hamur-table-of-contents>
+  <div class="toc-box" role="region" aria-label="One loaf" tabindex="0">
+    <section class="toc-section">
+      <h3 id="toc-compact-starter">Starter</h3>
+      <p class="toc-text">Water wakes the starter and lets the gluten form.</p>
+      <p class="toc-text">Feed it the night before and use it at its highest.</p>
+      <p class="toc-text">It should smell sour and a little sweet, never sharp.</p>
+    </section>
+    <section class="toc-section">
+      <h3 id="toc-compact-dough">Dough</h3>
+      <p class="toc-text">A wetter dough gives a lighter crumb and is harder to shape.</p>
+      <p class="toc-text">In a warm kitchen use it cooler, so the rise does not run ahead.</p>
+      <p class="toc-text">Flour sets how much water the dough can hold and how open the crumb gets.</p>
+      <p class="toc-text">Start with a strong white flour and add whole grain a little at a time.</p>
+    </section>
+    <section class="toc-section">
+      <h3 id="toc-compact-loaf">Loaf</h3>
+      <p class="toc-text">Turn the dough out on a lightly floured table and be gentle with the gas.</p>
+      <p class="toc-text">Fold the far side to the middle, then roll it toward you.</p>
+      <p class="toc-text">Tension on the skin keeps the loaf tall.</p>
+    </section>
+    <section class="toc-section">
+      <h3 id="toc-compact-oven">Oven</h3>
+      <p class="toc-text">Heat the pot for half an hour.</p>
+      <p class="toc-text">Bake with the lid on, then off, until the crust is deep brown.</p>
+      <p class="toc-text">Listen: a done loaf sounds hollow.</p>
+    </section>
+  </div>
+</div>
+
+<style>
+  hamur-collapsible,
+  hamur-collapsible-panel {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/collapsible'
+  import '@hamur/ui-web/table-of-contents'
+
+  const menu = document.querySelector('.toc-menu')
+  const panel = menu.querySelector('hamur-collapsible')
+  const title = document.querySelector('#toc-compact-title')
+
+  menu.addEventListener('valuechange', (event) => {
+    const link = menu.querySelector(`a[href="#${event.detail.value}"]`)
+    title.textContent = link ? link.textContent.trim() : ''
+  })
+  menu.querySelector('.toc-panel').addEventListener('click', () => (panel.open = false))
+</script>

@@ -25,7 +25,7 @@ const INSTALLED = /[\\/]node_modules[\\/]/
 const SCRIPT = /\.[cm]?ts$/
 const DECORATED = /^\s*@(?:Component|Directive|Pipe|NgModule|Injectable)\s*\(/m
 const ENTRY = /^(?:(pages|layouts)\/.+|(app|error))\.[cm]?ts$/
-const NOT_AN_ENTRY = /\.load\.[cm]?ts$|\.d\.[cm]?ts$/
+const DECLARATION = /\.d\.[cm]?ts$/
 const ISLAND = /\/islands\/angular\/.+\.[cm]?ts$/
 const KINDS: Record<string, string> = { pages: "page", layouts: "layout", app: "app root", error: "error page" }
 const MAP_COMMENT = /\n\/\/# sourceMappingURL=\S+\s*$/
@@ -317,9 +317,9 @@ function defaultExportErrors(
   const errors: Problem[] = []
   for (const file of roots) {
     const rel = shown(app, file)
-    const island = ISLAND.test(file.split(sep).join("/")) && !NOT_AN_ENTRY.test(rel)
+    const island = ISLAND.test(file.split(sep).join("/")) && !DECLARATION.test(rel)
     const entry = ENTRY.exec(rel)
-    if (!island && (!entry || NOT_AN_ENTRY.test(rel))) continue
+    if (!island && (!entry || DECLARATION.test(rel))) continue
     const source = program.getSourceFile(file)
     const module = source && checker.getSymbolAtLocation(source)
     const exported = module && checker.tryGetMemberInModuleExports("default", module)
@@ -503,7 +503,7 @@ async function emitProgram(
       ]
     : []
   if (problems.length) throw programFailure(problems)
-  // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
+  // A page's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
   emitOnly(program, (file, text) => emits(file, text) && !file.startsWith(server))
   return files

@@ -508,6 +508,14 @@ export async function runDocs(o: {
               undefined,
               { timeout: 30000 },
             )
+            // An example with two entries mounts before the second one has defined its elements.
+            await page
+              .waitForFunction(
+                () => !document.querySelector('.cp-preview .cp-mount :not(:defined)'),
+                undefined,
+                { timeout: 10000 },
+              )
+              .catch(() => {})
             const notes = await webProblems(page, webSource, data)
             notes.push(...(await shellProblems(page, width, pages.length)))
             const axe = await runAxe(page, axePath)
@@ -649,7 +657,7 @@ async function tocProblems(page: Page, ids: string[]) {
   return notes
 }
 
-/** The rail marks the section scrolled to the top. */
+/** The rail marks the section scrolled to where its link lands. */
 async function tocFollows(page: Page, ids: string[]) {
   const notes: string[] = []
   for (const id of ids) {
@@ -658,7 +666,8 @@ async function tocFollows(page: Page, ids: string[]) {
     for (let pass = 0; pass < 3; pass++) {
       reaches = await page.evaluate((s) => {
         const el = document.getElementById(s)!
-        const to = el.getBoundingClientRect().top + scrollY - 100
+        const margin = Number.parseFloat(getComputedStyle(el).scrollMarginTop)
+        const to = el.getBoundingClientRect().top + scrollY - margin
         scrollTo(0, to)
         return to <= document.documentElement.scrollHeight - innerHeight
       }, id)
@@ -1019,6 +1028,17 @@ async function sectionOrder(page: Page, ids: string[]) {
  */
 async function webProblems(page: Page, source: string, data: Data) {
   const notes: string[] = []
+  // The example loads its entries one after another once it is mounted.
+  await page
+    .waitForFunction(
+      (prefix) =>
+        [...document.querySelectorAll('.cp-preview .cp-mount *')].every(
+          (e) => !e.localName.startsWith(prefix) || customElements.get(e.localName),
+        ),
+      `${ELEMENT_PREFIX}-`,
+      { timeout: 10000 },
+    )
+    .catch(() => {})
   const seen = await page.evaluate((prefix) => {
     const tabs = [...document.querySelectorAll('.cp-preview .u-tabs [role=tab]')].map((e) => [
       e.getAttribute('data-framework'),
@@ -2231,6 +2251,10 @@ const OPENERS: Record<string, (tile: Locator) => Promise<void>> = {
   },
   'context-menu': (t) => t.getByText('Right click here').first().click({ button: 'right' }),
   tooltip: (t) => t.locator('.host button').first().hover(),
+  'truncated-text': async (t) => {
+    await t.page().locator('[data-cmp-tile]:has([data-truncated])').nth(4).waitFor()
+    await t.locator('.host [data-truncated]').first().hover()
+  },
   'preview-card': (t) => t.locator('.host a').first().hover(),
 }
 const openTile = (id: string, tile: Locator) =>
@@ -2312,6 +2336,14 @@ export async function runCompare(o: {
             undefined,
             { timeout: 30000 },
           )
+          // An island hydrates once its tile shows, and the last tiles start below the fold at 390.
+          for (const tile of await page.locator('[data-cmp-tile]').all()) {
+            await tile.scrollIntoViewIfNeeded()
+            await page.evaluate(
+              () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+            )
+          }
+          await page.evaluate(() => scrollTo(0, 0))
           const broken = await page.locator('[data-cmp-tile] [role=alert]').count()
           if (broken) notes.push(`${broken} tile(s) did not render`)
           if ((await themeOf(page)) !== theme) notes.push('theme not applied')

@@ -1,0 +1,70 @@
+<hamur-form id="send">
+  <form class="stack">
+    <hamur-field name="to" class="field">
+      <hamur-field-label native-label="false"><div>To</div></hamur-field-label>
+      <hamur-token-field placeholder="Type @ to pick people" required>
+        <hamur-token-field-input
+          class="token-field"
+        ></hamur-token-field-input>
+        <hamur-token-field-portal>
+          <hamur-token-field-positioner class="select-positioner" side-offset="6">
+            <hamur-token-field-popup class="select-popup token-field-popup">
+              <hamur-token-field-empty class="combobox-empty"
+                >No matches.</hamur-token-field-empty
+              >
+              <hamur-token-field-list class="select-list" aria-label="People">
+                <hamur-token-field-item class="select-item plain" value="alice"
+                  >Alice Johnson</hamur-token-field-item
+                >
+                <hamur-token-field-item class="select-item plain" value="ben"
+                  >Ben Okafor</hamur-token-field-item
+                >
+                <hamur-token-field-item class="select-item plain" value="chloe"
+                  >Chloé Martin</hamur-token-field-item
+                >
+              </hamur-token-field-list>
+            </hamur-token-field-popup>
+          </hamur-token-field-positioner>
+        </hamur-token-field-portal>
+      </hamur-token-field>
+      <hamur-field-error class="error" match="valueMissing">Pick at least one person.</hamur-field-error>
+    </hamur-field>
+    <div class="row">
+      <button class="button" type="submit">Send</button>
+      <button class="button" type="reset">Reset</button>
+    </div>
+    <output class="token-field-output" id="sent"></output>
+  </form>
+</hamur-form>
+
+<style>
+  hamur-token-field-input,
+  hamur-token-field-popup,
+  hamur-token-field-list,
+  hamur-token-field-item,
+  hamur-token-field-empty {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/token-field'
+
+  const people = { alice: 'Alice Johnson', ben: 'Ben Okafor', chloe: 'Chloé Martin' }
+  const root = document.querySelector('#send hamur-token-field')
+
+  root.items = Object.keys(people)
+  root.itemToStringValue = (handle) => people[handle]
+  root.itemToToken = (handle) => ({ text: `@${handle}`, kind: 'person', value: handle })
+  root.getFormValue = (value) =>
+    value
+      .filter((segment) => segment.type === 'token')
+      .map((segment) => segment.value)
+      .join(',')
+
+  document.querySelector('#send').onFormSubmit = (values) => {
+    document.querySelector('#sent').textContent = JSON.stringify(values)
+  }
+</script>

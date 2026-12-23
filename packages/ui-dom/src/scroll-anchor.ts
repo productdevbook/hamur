@@ -38,7 +38,7 @@ export function recordScrollAnchor(
       : space.rtl
         ? rect.left < edge.right
         : rect.right > edge.left
-    if (visible) return { element, offset: readOffset(element, space) }
+    if (visible) return { element, ...place(element, space) }
   }
   return null
 }
@@ -82,32 +82,47 @@ export function recordScrollAnchors(
   return { index, records }
 }
 
+function place(element: HTMLElement, space: ScrollAnchorSpace) {
+  const { scroller, vertical } = space
+  if (!vertical || !scroller) return { offset: readOffset(element, space), position: undefined }
+  // Rectangles include transforms and zoom. scrollTop is in the scroller's layout pixels.
+  const box = scroller.getBoundingClientRect()
+  const scale = box.height / scroller.offsetHeight || 1
+  const offset = (element.getBoundingClientRect().top - box.top) / scale
+  return { offset, position: scroller.scrollTop }
+}
+
 /** Takes the element's place now as the one to keep, after the reader's own scroll. */
 export function refreshScrollAnchor(record: ScrollAnchorRecord, space: ScrollAnchorSpace) {
-  if (record.element.isConnected) record.offset = readOffset(record.element, space)
+  if (record.element.isConnected) Object.assign(record, place(record.element, space))
 }
 
 /**
- * Scrolls by the distance the recorded element moved, so it is where the reader had it. The
- * distance is measured, so a browser that anchored the scroll itself is not corrected twice.
+ * Vertical element scrollers suspend native anchoring during a start load. For the page and
+ * horizontal scrollers, correct only the displacement left after native anchoring.
  */
 export function correctScrollAnchor(record: ScrollAnchorRecord, space: ScrollAnchorSpace) {
   const { element } = record
   const { scroller, vertical } = space
   if (!element.isConnected) return
-  const delta = readOffset(element, space) - record.offset
-  if (Math.abs(delta) < 0.5) return
-  const behavior = 'instant' as ScrollBehavior
-  if (!scroller) {
-    ownerWindow(element).scrollBy({ ...(vertical ? { top: delta } : { left: delta }), behavior })
-  } else if (typeof scroller.scrollBy === 'function') {
-    scroller.scrollBy({ ...(vertical ? { top: delta } : { left: delta }), behavior })
-  } else if (vertical) {
-    scroller.scrollTop += delta
-  } else {
-    scroller.scrollLeft += delta
+  const now = place(element, space)
+  // Preserve a reader's move that has not dispatched a scroll event yet.
+  const moved =
+    scroller && now.position !== undefined && record.position !== undefined
+      ? readerMovement(scroller, record.position, now.position)
+      : 0
+  const delta = now.offset - record.offset + moved
+  if (Math.abs(delta) < 0.5) {
+    Object.assign(record, now)
+    return
   }
-  record.offset = readOffset(element, space)
+  if (scroller && typeof scroller.scrollBy !== 'function') {
+    scroller[vertical ? 'scrollTop' : 'scrollLeft'] += delta
+  } else {
+    const target = scroller ?? ownerWindow(element)
+    target.scrollBy({ [vertical ? 'top' : 'left']: delta, behavior: 'instant' as ScrollBehavior })
+  }
+  refreshScrollAnchor(record, space)
 }
 
 /** Whether the browser may anchor the scroller at `element`: nothing on the way opts out. */
@@ -124,6 +139,12 @@ function mayAnchor(element: Element, scroller: HTMLElement) {
   return true
 }
 
+/** When the browser clamps after a shrink, preserve the original position as the base. */
+function readerMovement(scroller: HTMLElement, from: number, position: number) {
+  const max = scroller.scrollHeight - scroller.clientHeight
+  return from > max && position >= max - 1 ? 0 : position - from
+}
+
 /**
  * Scrolls by the distance the content before the recorded element grew, so a scroll of the reader's
  * that has no event yet stays. `anchored` says the browser could anchor while the change was laid
@@ -136,11 +157,9 @@ export function keepScrollAnchor(
 ): { grown: number; moved: number } {
   const position = scroller.scrollTop
   const from = record.position ?? position
-  const max = scroller.scrollHeight - scroller.clientHeight
   const grown =
     readOffset(record.element, { scroller, vertical: true }) + position - record.offset - from
-  // The browser clamps the position when the content shrinks: that is not the reader's.
-  let moved = from > max && position >= max - 1 ? 0 : position - from
+  let moved = readerMovement(scroller, from, position)
   if (Math.abs(grown) >= 0.5) {
     // Equal even while Log suspends anchoring: a layout read before the new Items bound was anchored.
     const corrected =

@@ -117,6 +117,7 @@
     "../tests/fixtures/image-html",
     "../tests/fixtures/page-script",
     "../tests/fixtures/seo-basic",
+    "../apps/web/.hamur/types/og-image.d.ts",
     "../examples/html-basic/.hamur/types/routes.d.ts",
     "../apps/playground/html/.hamur/types/routes.d.ts",
     "../tests/utils/any-path.d.ts"

@@ -1,0 +1,137 @@
+.wheel-picker-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.wheel-picker {
+  --wheel-picker-item-height: 2.25rem;
+  --wheel-picker-visible-count: 5;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, 100vw - 48px);
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.wheel-picker-labels,
+.wheel-picker-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.wheel-picker-columns {
+  position: relative;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+.wheel-picker-label {
+  display: block;
+  color: var(--demo-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.wheel-picker-indicator {
+  display: block;
+  position: absolute;
+  top: 50%;
+  inset-inline: 4px;
+  border-block: 1px solid var(--demo-border-strong);
+  background: var(--demo-hover);
+  transform: translateY(-50%);
+}
+.wheel-picker-column {
+  display: block;
+  scrollbar-width: none;
+  text-align: center;
+}
+.wheel-picker-item,
+hamur-wheel-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--demo-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.wheel-picker-item[data-selected],
+hamur-wheel-picker-item[data-selected] {
+  color: var(--demo-text);
+  font-weight: 600;
+}
+.wheel-picker-item[data-disabled],
+hamur-wheel-picker-item[data-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+.wheel-picker-item:focus-visible,
+hamur-wheel-picker-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.wheel-picker-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 0.2s;
+}
+.wheel-picker-backdrop[data-swiping] {
+  transition: none;
+}
+.wheel-picker-backdrop[data-starting-style],
+.wheel-picker-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.wheel-picker-viewport {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.wheel-picker-popup {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 80vh;
+  padding: 16px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  outline: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.wheel-picker-popup[data-swiping] {
+  transition-duration: 0ms;
+}
+.wheel-picker-popup[data-starting-style],
+.wheel-picker-popup[data-ending-style] {
+  transform: translateY(100%);
+}
+.wheel-picker-handle {
+  width: 48px;
+  height: 4px;
+  margin: 0 auto 16px;
+  background: var(--demo-border-strong);
+}
+.wheel-picker-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.wheel-picker-actions {
+  display: flex;
+  justify-content: center;
+}

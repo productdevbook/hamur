@@ -1,11 +1,12 @@
 /**
- * The popups' divergences (BN-555: Popover, Popconfirm, Tooltip, PreviewCard, Citation), by the reasons of
+ * The popups' divergences (BN-555: Popover, Popconfirm, Tooltip, PreviewCard, TruncatedText, Citation), by the reasons of
  * `divergences.ts`. A name is a fragment of the full test name.
  */
 
 /** A part has no `render` prop (`noRender` in `divergences.ts`): the Positioner conformance cases, the triggers rendered as another element and the render-count probes render through it. */
 const noRender = [
   '<Citation /> > with a PreviewCard > keeps the NoteRef a link to its entry and shows the card on hover',
+  '<TruncatedText /> > keyboard > adds no tab stop to a Text rendered as a link, and opens from its focus',
   '<Popconfirm /> > Popover conformance > Positioner conformance > passes the same state object while nothing it holds changes',
   '<Popconfirm /> > Popover conformance > Positioner conformance > places the popup on the default side when it fits',
   '<Popconfirm /> > Popover conformance > Positioner conformance > prop: alignOffset > offsets the positioner when a function is specified',
@@ -173,6 +174,8 @@ const noRender = [
 const customElementRef = [
   '<Citation /> > markup > renders a Trigger of an unknown source as a span',
   '<Citation /> > markup > renders the list and its entries as ol and li',
+  '<TruncatedText /> > Popup > Base UI component API > ref > attaches the ref',
+  '<TruncatedText /> > Text > Base UI component API > ref > attaches the ref',
   '<Popconfirm /> > markup > renders the Popup as an alertdialog named by the Title and described by the Description',
   '<Popover.Arrow /> > Base UI component API > ref > attaches the ref',
   '<Popover.Backdrop /> > Base UI component API > ref > attaches the ref',
@@ -216,11 +219,13 @@ const serverRendering = [
   '<Citation /> > server rendering > ',
   '<Citation /> > server rendering with the popup or an id of the app > links back to the id the app gave a marker, the same after hydration',
   '<Citation /> > server rendering with the popup or an id of the app > opens from the first marker for a defaultOpen that names none, hydrated',
+  '<Popover.Root announce /> > server rendering > renders the closed button, and adds the region on hydration',
   '<Popconfirm /> > server > hydrates a closed Popconfirm without an error or a warning, and opens it on a press',
   '<Popconfirm /> > server > hydrates a defaultOpen Popconfirm without an error or a warning and shows the alertdialog',
   '<Popconfirm /> > server > renders only the closed Trigger on the server',
   '<Tooltip.Root /> > keeps a default-open root open until its detached trigger hydrates',
   '<Tooltip.Root /> > keeps an open root open when ownership moves to a trigger that has not hydrated',
+  '<TruncatedText /> > server rendering > ',
 ]
 
 /** An absent part keeps its element, `hidden` (`absentPartKeepsElement`). */
@@ -263,6 +268,7 @@ const noChildrenFunction = [
   '<Popconfirm /> > prop: handle > moves focus to finalFocus after a confirm that removes the row of the Trigger',
   '<Popconfirm /> > prop: handle > opens one Popconfirm from each detached Trigger, naming the row of the Trigger in the Title',
   '<Popconfirm /> > prop: handle > opens with handle.open(triggerId) for that Trigger, with imperative-action, and reports isOpen',
+  '<Popover.Root announce /> > the status region > leaves out the previous note while the Viewport morphs',
   '<Popover.Root /> > detached triggers conformance > contained triggers > multiple triggers > allows controlling the open state and active trigger programmatically',
   '<Popover.Root /> > detached triggers conformance > contained triggers > multiple triggers > does not leave an inline scale style on the popup after switching triggers',
   '<Popover.Root /> > detached triggers conformance > contained triggers > multiple triggers > keeps the trigger a controlled `triggerId` moved the popup to while it closes',
@@ -477,6 +483,8 @@ const reactOnly = [
 
 /** The unstyled popup element is inline, so its `width` does not apply and the arrow cannot centre (`inlineByDefault`). */
 const inlineByDefault = [
+  // Unstyled, the two parts are one run of text, as they look.
+  '<Popover.Root announce /> > the status region > puts a space between the Title and the Description',
   '<Tooltip.Arrow /> > is not marked uncentered when it can point at the anchor',
 ]
 

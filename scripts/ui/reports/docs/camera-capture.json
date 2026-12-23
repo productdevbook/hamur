@@ -1,0 +1,2738 @@
+{
+  "component": "CameraCapture",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/camera-capture.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/camera-capture/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/camera-capture/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/camera-capture/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/camera-capture/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/camera-capture/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Root",
+      "export": "CameraCaptureRoot",
+      "description": "Groups the parts and holds the camera from the request to the photo.\nRenders a `<div>` element, with the status region as its last child.",
+      "props": [
+        {
+          "name": "facingMode",
+          "type": "\"user\" | \"environment\"",
+          "default": "'user'",
+          "required": false,
+          "description": "The side the camera should face, while no `deviceId` is chosen: the person or away from them.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "facingMode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "facingMode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "facingMode",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "facingMode",
+              "via": "input"
+            },
+            "solid": {
+              "name": "facingMode",
+              "via": "prop"
+            },
+            "web": {
+              "name": "facing-mode",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "deviceId",
+          "type": "string | null",
+          "default": null,
+          "required": false,
+          "description": "The chosen camera, `null` for none. When it is gone, another one is used.\nTo render an uncontrolled camera, use `defaultDeviceId` instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "deviceId",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "deviceId",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "deviceId",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "deviceId",
+              "via": "input"
+            },
+            "solid": {
+              "name": "deviceId",
+              "via": "prop"
+            },
+            "web": {
+              "name": "deviceId",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultDeviceId",
+          "type": "string | null",
+          "default": "null",
+          "required": false,
+          "description": "The chosen camera when the component is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultDeviceId",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultDeviceId",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultDeviceId",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultDeviceId",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultDeviceId",
+              "via": "prop"
+            },
+            "web": {
+              "name": "deviceId",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onDeviceIdChange",
+          "type": "((deviceId: string | null, eventDetails: CameraCaptureRootDeviceIdChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when another camera is chosen.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onDeviceIdChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "deviceIdChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onDeviceIdChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "deviceIdChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onDeviceIdChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "deviceidchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "constraints",
+          "type": "MediaTrackConstraints",
+          "default": "{ width: { ideal: 1920 }, height: { ideal: 1080 } }",
+          "required": false,
+          "description": "What to ask of the camera beside `facingMode` and `deviceId`. Prefer `ideal` values: a camera\nthat cannot meet an exact one is not found.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "constraints",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "constraints",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "constraints",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "constraints",
+              "via": "input"
+            },
+            "solid": {
+              "name": "constraints",
+              "via": "prop"
+            },
+            "web": {
+              "name": "constraints",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "mirror",
+          "type": "boolean | 'auto'",
+          "default": "'auto'",
+          "required": false,
+          "description": "Whether the live picture is mirrored. `auto` mirrors it unless the camera says it faces away.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "mirror",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "mirror",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "mirror",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "mirror",
+              "via": "input"
+            },
+            "solid": {
+              "name": "mirror",
+              "via": "prop"
+            },
+            "web": {
+              "name": "mirror",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "mirrorCapture",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the photo itself is mirrored.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "mirrorCapture",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "mirrorCapture",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "mirrorCapture",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "mirrorCapture",
+              "via": "input"
+            },
+            "solid": {
+              "name": "mirrorCapture",
+              "via": "prop"
+            },
+            "web": {
+              "name": "mirror-capture",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "type",
+          "type": "\"image/jpeg\" | \"image/png\" | \"image/webp\"",
+          "default": "'image/jpeg'",
+          "required": false,
+          "description": "The type of the photo. A browser that cannot write it writes a PNG.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "type",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "type",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "type",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "type",
+              "via": "input"
+            },
+            "solid": {
+              "name": "type",
+              "via": "prop"
+            },
+            "web": {
+              "name": "type",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "quality",
+          "type": "number",
+          "default": "0.92",
+          "required": false,
+          "description": "The quality of a JPEG or WebP photo, from 0 to 1.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "quality",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "quality",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "quality",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "quality",
+              "via": "input"
+            },
+            "solid": {
+              "name": "quality",
+              "via": "prop"
+            },
+            "web": {
+              "name": "quality",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "fileName",
+          "type": "string",
+          "default": "'photo'",
+          "required": false,
+          "description": "The name of the photo's file. The extension of its type is added.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "fileName",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "fileName",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "fileName",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "fileName",
+              "via": "input"
+            },
+            "solid": {
+              "name": "fileName",
+              "via": "prop"
+            },
+            "web": {
+              "name": "file-name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "autoStart",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the camera is requested on mount, or once the component is first displayed.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoStart",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoStart",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoStart",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "autoStart",
+              "via": "input"
+            },
+            "solid": {
+              "name": "autoStart",
+              "via": "prop"
+            },
+            "web": {
+              "name": "auto-start",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onCapture",
+          "type": "((file: File, eventDetails: CameraCaptureCaptureEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called with the photo when it is confirmed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onCapture",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "capture",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onCapture",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "capture",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onCapture",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onCapture",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onStatusChange",
+          "type": "((status: CameraCaptureStatus, eventDetails: CameraCaptureStatusChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the status changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onStatusChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "statusChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onStatusChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "statusChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onStatusChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onStatusChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onError",
+          "type": "((error: CameraCaptureError, cause: unknown) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the camera fails, and with `failed` when `detector` does, which\nleaves the camera on. `cause` is what was thrown, if anything was.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "error",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onError",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "error",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onError",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "detector",
+          "type": "CameraCaptureDetector",
+          "default": null,
+          "required": false,
+          "description": "Reads codes from the live picture: a `BarcodeDetector`, or an object with the same `detect`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "detector",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "detector",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "detector",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "detector",
+              "via": "input"
+            },
+            "solid": {
+              "name": "detector",
+              "via": "prop"
+            },
+            "web": {
+              "name": "detector",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onDetect",
+          "type": "((codes: CameraCaptureCode[]) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called with the codes that came into the frame, once each until they leave it.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onDetect",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "detect",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onDetect",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "detect",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onDetect",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onDetect",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "detectInterval",
+          "type": "number",
+          "default": "250",
+          "required": false,
+          "description": "The milliseconds between the end of a detection and the next one.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "detectInterval",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "detectInterval",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "detectInterval",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "detectInterval",
+              "via": "input"
+            },
+            "solid": {
+              "name": "detectInterval",
+              "via": "prop"
+            },
+            "web": {
+              "name": "detect-interval",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction. A running camera is turned off.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<CameraCaptureLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts, in English by default: the names, the announcements and the error messages.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<CameraCaptureActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `start()`, `stop()`, `capture()`, `retake()` and `confirm()`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:deviceId",
+            "reason": "v-model of `deviceId`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-mirrored",
+          "description": "Present while the live picture is mirrored."
+        },
+        {
+          "name": "data-facing",
+          "description": "The side the camera faces, `user` or `environment`, when it says."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--camera-capture-aspect-ratio",
+          "description": "The camera's aspect ratio, such as `1920 / 1080`. Not set before the first frame.",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "Video",
+      "export": "CameraCaptureVideo",
+      "description": "The live picture. Rendered while the camera starts and runs.\nRenders a `<video>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureVideoState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureVideoState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureVideoState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-video",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-mirrored",
+          "description": "Present while the live picture is mirrored."
+        },
+        {
+          "name": "data-facing",
+          "description": "The side the camera faces, `user` or `environment`, when it says."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Preview",
+      "export": "CameraCapturePreview",
+      "description": "The photo that was taken, as the live picture looked. Rendered until it is confirmed or\nretaken.\nRenders an `<img>` element.",
+      "props": [
+        {
+          "name": "alt",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The text alternative. Defaults to `labels.preview`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "alt",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "alt",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "alt",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "alt",
+              "via": "input"
+            },
+            "solid": {
+              "name": "alt",
+              "via": "prop"
+            },
+            "web": {
+              "name": "alt",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCapturePreviewState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCapturePreviewState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCapturePreviewState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-preview",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "StartTrigger",
+      "export": "CameraCaptureStartTrigger",
+      "description": "Requests the camera, and again after an error.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureStartTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureStartTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureStartTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-start-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while the control cannot be used."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "CaptureTrigger",
+      "export": "CameraCaptureCaptureTrigger",
+      "description": "Takes a photo of the live picture.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureCaptureTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureCaptureTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureCaptureTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-capture-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while the control cannot be used."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "RetakeTrigger",
+      "export": "CameraCaptureRetakeTrigger",
+      "description": "Drops the photo and shows the live picture again.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureRetakeTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureRetakeTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureRetakeTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-retake-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while the control cannot be used."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ConfirmTrigger",
+      "export": "CameraCaptureConfirmTrigger",
+      "description": "Hands the photo to `onCapture` and turns the camera off.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureConfirmTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureConfirmTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureConfirmTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-confirm-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while the control cannot be used."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "StopTrigger",
+      "export": "CameraCaptureStopTrigger",
+      "description": "Turns the camera off, also while it is being requested.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureStopTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureStopTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureStopTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-stop-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while the control cannot be used."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "DeviceSelect",
+      "export": "CameraCaptureDeviceSelect",
+      "description": "Chooses the camera. Rendered once the camera has run and there is more than one.\nRenders a `<select>` element with an `<option>` per camera.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureDeviceSelectState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureDeviceSelectState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureDeviceSelectState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-device-select",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while the control cannot be used."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ErrorMessage",
+      "export": "CameraCaptureErrorMessage",
+      "description": "Says why the camera cannot be used and what to do. Its children replace the text.\nRendered after an error.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CameraCaptureErrorMessageState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CameraCaptureErrorMessageState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CameraCaptureErrorMessageState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-camera-capture-error-message",
+      "dataAttributes": [
+        {
+          "name": "data-status",
+          "description": "The status: `idle`, `starting`, `live`, `captured` or `error`."
+        },
+        {
+          "name": "data-error",
+          "description": "The error, in `error`: `unsupported`, `insecure-context`, `not-allowed`, `not-found`,\n`in-use`, `interrupted` or `failed`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

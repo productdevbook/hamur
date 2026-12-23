@@ -1,0 +1,42 @@
+<hamur-form id="availability-interview">
+  <form class="availability-stack">
+    <hamur-field name="interview" class="field">
+      <hamur-field-label><label>Times you can interview</label></hamur-field-label>
+      <hamur-availability-grid
+        class="availability"
+        min-time="09:00"
+        max-time="17:00"
+        slot-duration="60"
+        required
+      >
+        <hamur-availability-grid-grid><table class="availability-table"></table></hamur-availability-grid-grid>
+      </hamur-availability-grid>
+      <hamur-field-error class="error" match="valueMissing">
+        Paint at least one time.
+      </hamur-field-error>
+    </hamur-field>
+    <div class="row">
+      <button type="reset" class="button">Reset</button>
+      <button type="submit" class="button">Send</button>
+    </div>
+    <div id="availability-sent"></div>
+  </form>
+</hamur-form>
+
+<script type="module">
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/availability-grid'
+
+  const form = document.querySelector('#availability-interview')
+  form.querySelector('hamur-availability-grid').days = [1, 2, 3, 4, 5]
+  form.onFormSubmit = (values) => {
+    const output = document.createElement('pre')
+    output.className = 'output'
+    output.textContent = JSON.stringify(values.interview)
+    document.querySelector('#availability-sent').replaceChildren(output)
+  }
+  form.addEventListener('reset', () => {
+    document.querySelector('#availability-sent').replaceChildren()
+  })
+</script>

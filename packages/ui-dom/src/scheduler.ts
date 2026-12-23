@@ -46,10 +46,11 @@ import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { getTodayDate } from './calendar'
 import { autoScrollOnDrag } from './drag-auto-scroll'
+import { HoldDrag } from './hold-drag'
+import type { HoldDragGesture } from './hold-drag'
 import { INTERACTIVE_SELECTOR } from './interactive'
 import { LiveStatus } from './live-status'
 import { Frame, Timeout } from './popups/timeout'
-import { isTouchLikePointerType } from './press-and-hold'
 
 /**
  * The DOM glue of Scheduler (`docs/design/log/scheduler.md`, decision 63) on core's `scheduler`
@@ -118,18 +119,8 @@ type Part =
   | { type: 'event'; element: HTMLElement; entry: SchedulerEventEntry; interactive: boolean }
   | { type: 'slot'; element: HTMLElement; slot: string; interactive: boolean }
 
-interface Gesture {
-  pointerId: number
+interface GestureData {
   kind: SchedulerHandleKind | 'select'
-  touch: boolean
-  needsHold: boolean
-  held: boolean
-  started: boolean
-  canceled: boolean
-  startX: number
-  startY: number
-  lastX: number
-  lastY: number
   rect: DOMRect
   origin: string
   originElement: HTMLElement
@@ -139,9 +130,9 @@ interface Gesture {
   event: SchedulerEvent | null
   original: SchedulerRange | null
   range: SchedulerRange | null
-  capture: Element
-  listeners: AbortController
 }
+
+type Gesture = HoldDragGesture<GestureData>
 
 interface Grab {
   event: SchedulerEvent
@@ -175,9 +166,26 @@ export class SchedulerController {
   private readonly listeners = new Set<() => void>()
   private readonly status = new LiveStatus()
   private readonly statusTimeout = new Timeout()
-  private readonly holdTimeout = new Timeout()
   private readonly nowTimeout = new Timeout()
-  private readonly scrollFrame = new Frame()
+  private readonly drag = new HoldDrag<GestureData>({
+    holdDelay: () => this.getParams().longPressDelay,
+    threshold: SCHEDULER_DRAG_THRESHOLD,
+    holdDistance: SCHEDULER_HOLD_DISTANCE,
+    onMove: () => this.updateGesture(),
+    onFrame: (gesture) => this.autoScroll(gesture),
+    onEnd: (gesture) => {
+      if (gesture.started || gesture.range) {
+        this.emit()
+      }
+    },
+    onRelease: (gesture, event) => this.releaseGesture(gesture, event),
+    onCancel: (gesture) => {
+      if (gesture.started) {
+        this.suppressClick = true
+      }
+    },
+    onEscape: () => this.cancelGesture(),
+  })
   private readonly retryFrame = new Frame()
   private readonly warned = new Set<string>()
 
@@ -196,7 +204,6 @@ export class SchedulerController {
   private hoveredEvent: string | null = null
   private focusedEvent: string | null = null
   private selection: { anchor: string; head: string } | null = null
-  private gesture: Gesture | null = null
   private grab: Grab | null = null
   /** A pointer press on the Grid during a grab: it places or cancels on release (row 54). */
   private placing: { pointerId: number; x: number; y: number } | null = null
@@ -206,6 +213,10 @@ export class SchedulerController {
   private initialScroll = true
 
   constructor(private readonly getParams: () => SchedulerControllerParams) {}
+
+  private get gesture() {
+    return this.drag.gesture
+  }
 
   // -------------------------------------------------------------------------------------------
   // Subscription
@@ -420,16 +431,14 @@ export class SchedulerController {
   }
 
   dispose() {
-    this.endGesture(true)
+    this.drag.end()
     this.endGrab(false)
     this.selection = null
     this.mounted = false
     this.mountListeners?.abort()
     this.mountListeners = null
     this.statusTimeout.clear()
-    this.holdTimeout.clear()
     this.nowTimeout.clear()
-    this.scrollFrame.cancel()
     this.retryFrame.cancel()
     this.restore = null
     this.pendingFocus = null
@@ -1294,90 +1303,26 @@ export class SchedulerController {
     if (!origin || !originElement) {
       return
     }
-    const touch = isTouchLikePointerType(event.pointerType)
-    const capture = part.element
     const scroll = findScrollContainer(originElement, 'block')
-    const listeners = new AbortController()
-    const gesture: Gesture = {
-      pointerId: event.pointerId,
-      kind,
-      touch,
-      needsHold: touch && part.type !== 'handle',
-      held: false,
-      started: false,
-      canceled: false,
-      startX: event.clientX,
-      startY: event.clientY,
-      lastX: event.clientX,
-      lastY: event.clientY,
-      rect: originElement.getBoundingClientRect(),
-      origin,
-      originElement,
-      scroll,
-      scrollTop: scroll?.scrollTop ?? 0,
-      scrollLeft: scroll?.scrollLeft ?? 0,
-      event: schedulerEvent,
-      original: schedulerEvent ? getSchedulerEventRange(schedulerEvent) : null,
-      range: null,
-      capture,
-      listeners,
-    }
-    this.gesture = gesture
-    const doc = ownerDocument(capture)
-    const { signal } = listeners
-    doc.addEventListener('pointermove', this.handleGesturePointerMove, { signal })
-    doc.addEventListener('pointerup', this.handleGesturePointerUp, { signal })
-    doc.addEventListener('pointercancel', this.handleGesturePointerCancel, { signal })
-    capture.addEventListener('lostpointercapture', this.handleLostPointerCapture, { signal })
-    doc.addEventListener('keydown', this.handleGestureKeyDown, { signal, capture: true })
-    doc.addEventListener('selectstart', this.handleSelectStart, { signal })
-    if (touch) {
-      doc.addEventListener('touchmove', this.handleTouchMove, { signal, passive: false })
-    }
-    try {
-      capture.setPointerCapture(event.pointerId)
-    } catch {
-      // A synthetic pointer has no active pointer to capture.
-    }
-    if (gesture.needsHold) {
-      this.holdTimeout.start(this.getParams().longPressDelay, () => {
-        if (this.gesture === gesture) {
-          gesture.held = true
-        }
-      })
-    }
+    this.drag.start(event, {
+      capture: part.element,
+      needsHold: part.type !== 'handle',
+      data: {
+        kind,
+        rect: originElement.getBoundingClientRect(),
+        origin,
+        originElement,
+        scroll,
+        scrollTop: scroll?.scrollTop ?? 0,
+        scrollLeft: scroll?.scrollLeft ?? 0,
+        event: schedulerEvent,
+        original: schedulerEvent ? getSchedulerEventRange(schedulerEvent) : null,
+        range: null,
+      },
+    })
   }
 
-  private handleGesturePointerMove = (event: PointerEvent) => {
-    const gesture = this.gesture
-    if (!gesture || event.pointerId !== gesture.pointerId || gesture.canceled) {
-      return
-    }
-    gesture.lastX = event.clientX
-    gesture.lastY = event.clientY
-    const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY)
-    if (gesture.needsHold && !gesture.held) {
-      if (distance > SCHEDULER_HOLD_DISTANCE) {
-        // The finger moved first: the gesture belongs to scrolling.
-        this.endGesture(false)
-      }
-      return
-    }
-    if (!gesture.started) {
-      if (distance < SCHEDULER_DRAG_THRESHOLD) {
-        return
-      }
-      gesture.started = true
-      this.scrollFrame.request(this.autoScroll)
-    }
-    this.updateGesture()
-  }
-
-  private autoScroll = () => {
-    const gesture = this.gesture
-    if (!gesture?.started || gesture.canceled) {
-      return
-    }
+  private autoScroll(gesture: Gesture) {
     const top = gesture.scroll?.scrollTop
     const left = gesture.scroll?.scrollLeft
     const point = { clientX: gesture.lastX, clientY: gesture.lastY }
@@ -1389,7 +1334,6 @@ export class SchedulerController {
     ) {
       this.updateGesture()
     }
-    this.scrollFrame.request(this.autoScroll)
   }
 
   private updateGesture() {
@@ -1438,20 +1382,14 @@ export class SchedulerController {
     }
   }
 
-  private handleGesturePointerUp = (event: PointerEvent) => {
-    const gesture = this.gesture
-    if (!gesture || event.pointerId !== gesture.pointerId) {
-      return
-    }
+  private releaseGesture(gesture: Gesture, event: PointerEvent) {
     if (gesture.canceled) {
-      this.endGesture(false)
       return
     }
     const { model } = this.getParams()
     if (gesture.started && gesture.range) {
       const range = gesture.range
       this.suppressClick = true
-      this.endGesture(false)
       if (gesture.kind === 'select') {
         this.commitSelection(range, event, REASONS.drag)
         return
@@ -1473,10 +1411,8 @@ export class SchedulerController {
     if (gesture.held) {
       // A long press without a drag does nothing, and its click is not an action (row 19).
       this.suppressClick = true
-      this.endGesture(false)
       return
     }
-    this.endGesture(false)
     if (gesture.kind === 'select') {
       this.commitSelection(
         getSchedulerDefaultSelection(model, gesture.origin),
@@ -1486,74 +1422,16 @@ export class SchedulerController {
     }
   }
 
-  private handleGesturePointerCancel = (event: PointerEvent) => {
-    if (this.gesture && event.pointerId === this.gesture.pointerId) {
-      this.endGesture(true)
-    }
-  }
-
-  private handleLostPointerCapture = (event: PointerEvent) => {
-    if (this.gesture && event.pointerId === this.gesture.pointerId && this.gesture.started) {
-      this.endGesture(true)
-    }
-  }
-
-  private handleGestureKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && this.gesture?.started && !this.gesture.canceled) {
-      event.preventDefault()
-      event.stopPropagation()
-      this.cancelGesture()
-    }
-  }
-
-  private handleSelectStart = (event: Event) => {
-    if (this.gesture?.started) {
-      event.preventDefault()
-    }
-  }
-
-  private handleTouchMove = (event: TouchEvent) => {
-    const gesture = this.gesture
-    if (gesture && (gesture.held || gesture.started) && event.cancelable) {
-      event.preventDefault()
-    }
-  }
-
   /** Escape during a gesture: restores and ignores the rest of the pointer's moves. */
   private cancelGesture() {
     const gesture = this.gesture
     if (!gesture) {
       return
     }
-    gesture.canceled = true
+    this.drag.cancel()
     gesture.range = null
     this.suppressClick = true
-    this.scrollFrame.cancel()
     this.emit()
-  }
-
-  private endGesture(canceled: boolean) {
-    const gesture = this.gesture
-    if (!gesture) {
-      return
-    }
-    gesture.listeners.abort()
-    this.holdTimeout.clear()
-    this.scrollFrame.cancel()
-    try {
-      if (gesture.capture.hasPointerCapture?.(gesture.pointerId)) {
-        gesture.capture.releasePointerCapture(gesture.pointerId)
-      }
-    } catch {
-      // Released already.
-    }
-    this.gesture = null
-    if (canceled && gesture.started) {
-      this.suppressClick = true
-    }
-    if (gesture.started || gesture.range) {
-      this.emit()
-    }
   }
 
   // -------------------------------------------------------------------------------------------

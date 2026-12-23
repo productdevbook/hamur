@@ -3,10 +3,8 @@ import {
   REASONS,
   Store,
   createGenericEventDetails,
-  getColorModeCookie,
   getColorModeSettings,
   parseColorModePreference,
-  readColorModeCookie,
   resolveColorMode,
 } from '@hamur/ui-core'
 import type {
@@ -18,8 +16,8 @@ import type {
   ColorModeState,
   ColorModeValue,
 } from '@hamur/ui-core'
-import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { createMediaQuerySource } from './media-query'
+import { createStoredValue } from './stored-value'
 
 export interface ColorMode {
   /** The options the store was made with, for `getColorModePrehydrationScript`. */
@@ -37,7 +35,8 @@ export interface ColorMode {
 const isSameState = (a: ColorModeState, b: ColorModeState) =>
   a.preference === b.preference && a.mode === b.mode && a.systemMode === b.systemMode
 
-function writeRoot(doc: Document, settings: ColorModeSettings, state: ColorModeState) {
+function writeRoot(settings: ColorModeSettings, state: ColorModeState) {
+  const doc = document
   const mode = state.mode as ColorModeValue
   const root = doc.documentElement
   root.setAttribute('data-color-mode', mode)
@@ -55,29 +54,6 @@ function writeRoot(doc: Document, settings: ColorModeSettings, state: ColorModeS
     metas = [meta]
   }
   for (const meta of Array.from(metas)) meta.content = settings.themeColor[mode]
-}
-
-function readStored(win: Window, settings: ColorModeSettings): ColorModePreference | null {
-  const key = settings.storageKey
-  if (key === null) return null
-  try {
-    return settings.storage === 'cookie'
-      ? readColorModeCookie(win.document.cookie, key)
-      : parseColorModePreference(win.localStorage.getItem(key))
-  } catch {
-    return null
-  }
-}
-
-function writeStored(win: Window, settings: ColorModeSettings, preference: ColorModePreference) {
-  const key = settings.storageKey
-  if (key === null) return
-  try {
-    if (settings.storage === 'cookie') win.document.cookie = getColorModeCookie(key, preference)
-    else win.localStorage.setItem(key, preference)
-  } catch {
-    return
-  }
 }
 
 /** The document's color mode: the reader's choice, kept, and in step with the system and other tabs. */
@@ -105,23 +81,22 @@ export function createColorMode(options: ColorModeOptions = {}): ColorMode {
     }
   }
 
-  const doc = document
-  const win = window
+  const stored = createStoredValue(window, settings, parseColorModePreference)
   const system = createMediaQuerySource(COLOR_MODE_QUERY)
-  const getSystemMode = () => (system.getSnapshot() ? 'dark' : 'light')
-  const store = new Store(resolveColorMode(settings, readStored(win, settings), getSystemMode()))
-  writeRoot(doc, settings, store.state)
+  const resolve = (preference: ColorModePreference | null) =>
+    resolveColorMode(settings, preference, system.getSnapshot() ? 'dark' : 'light')
+  const store = new Store(resolve(stored.read()))
+  writeRoot(settings, store.state)
 
   let active = true
-  let kept = true
 
   const show = (
     preference: ColorModePreference | null,
     reason: ColorModeChangeReason,
     event?: Event,
   ) => {
-    const next = resolveColorMode(settings, preference, getSystemMode())
-    writeRoot(doc, settings, next)
+    const next = resolve(preference)
+    writeRoot(settings, next)
     if (isSameState(next, store.state)) return
     store.setState(next)
     if (store.state !== next) return
@@ -130,39 +105,11 @@ export function createColorMode(options: ColorModeOptions = {}): ColorMode {
       createGenericEventDetails(reason, event) as ColorModeChangeEventDetails,
     )
   }
-  const receive = (preference: ColorModePreference | null, event: Event) => {
-    kept = true
-    show(preference, REASONS.storage, event)
-  }
 
-  const cleanups = [
-    system.subscribe((event?: Event) => show(store.state.preference, REASONS.media, event)),
-  ]
-  const key = settings.storageKey
-  let channel: BroadcastChannel | null = null
-  if (key !== null) {
-    if (settings.storage === 'local') {
-      cleanups.push(
-        addEventListener(win, 'storage', (event) => {
-          if (event.key !== key && event.key !== null) return
-          if (event.storageArea !== win.localStorage) return
-          receive(parseColorModePreference(event.newValue), event)
-        }),
-      )
-    } else if (typeof BroadcastChannel !== 'undefined') {
-      channel = new BroadcastChannel(key)
-      channel.onmessage = (event) => {
-        const preference = parseColorModePreference(event.data)
-        if (preference) receive(preference, event)
-      }
-      cleanups.push(() => channel?.close())
-    }
-    cleanups.push(
-      addEventListener(win, 'pageshow', (event) => {
-        if (event.persisted && kept) receive(readStored(win, settings), event)
-      }),
-    )
-  }
+  const stopSystem = system.subscribe((event?: Event) =>
+    show(store.state.preference, REASONS.media, event),
+  )
+  const stopStored = stored.watch((preference, event) => show(preference, REASONS.storage, event))
 
   return {
     options,
@@ -172,14 +119,13 @@ export function createColorMode(options: ColorModeOptions = {}): ColorMode {
     setPreference(value) {
       const preference = parseColorModePreference(value)
       if (!active || !preference || settings.forcedMode) return
-      writeStored(win, settings, preference)
-      kept = readStored(win, settings) === preference
-      channel?.postMessage(preference)
+      stored.write(preference)
       show(preference, REASONS.none)
     },
     destroy() {
       active = false
-      for (const cleanup of cleanups.splice(0)) cleanup()
+      stopSystem()
+      stopStored()
     },
   }
 }

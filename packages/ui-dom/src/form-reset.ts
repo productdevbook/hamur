@@ -1,6 +1,9 @@
 import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
 
+/** The forms whose controls a Save Bar resets: a custom element does not reset itself there. */
+export const heldForms = new WeakMap<object, number>()
+
 const pendingByControl = new WeakMap<object, () => void>()
 
 /** The browser calls a form-associated custom element only after accepting the reset. */
@@ -21,6 +24,11 @@ export class FormReset {
   private readonly timeouts = new Set<Timeout>()
 
   constructor(private readonly onReset: (event: Event) => void) {}
+
+  /** Whether a reset happened that an ancestor could still have canceled. */
+  get waiting() {
+    return this.timeouts.size > 0
+  }
 
   /** Watches the form that owns `input`; `null` lets go. */
   sync(input: { readonly form: HTMLFormElement | null } | null | undefined) {

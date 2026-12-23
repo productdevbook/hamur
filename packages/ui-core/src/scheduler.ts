@@ -23,6 +23,14 @@ import type { DateString, Weekday } from './date'
 import type { DateTimeString, TimeString } from './dateField'
 import { formatGridListLabel } from './grid-list'
 import type { Props } from './props'
+import {
+  DAY_MINUTES,
+  formatTimeOfDay as formatSchedulerTime,
+  getWallClockFormatter as getFormatter,
+  parseTimeOfDay as parseSchedulerTime,
+  toTimeOfDay as formatSchedulerMinutes,
+  toWallClock as utcOf,
+} from './time-of-day'
 
 /**
  * Scheduler, a component upstream does not have (`docs/design/log/scheduler.md`, decision 63).
@@ -299,37 +307,9 @@ export interface SchedulerHandleState {
 // Minutes and wall-clock values
 // ---------------------------------------------------------------------------------------------
 
-const DAY_MINUTES = 1440
 const EPOCH = '1970-01-01' as DateString
-const TIME_PATTERN = /^(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?$/
 
-const pad2 = (value: number) => String(value).padStart(2, '0')
-
-/** The minutes of a `TimeString`; `'24:00'` is 1440. `null` for anything else. */
-export function parseSchedulerTime(value: unknown): number | null {
-  if (typeof value !== 'string') {
-    return null
-  }
-  const match = TIME_PATTERN.exec(value)
-  if (!match) {
-    return null
-  }
-  const hours = Number(match[1])
-  const minutes = Number(match[2])
-  if (hours === 24 && minutes === 0) {
-    return DAY_MINUTES
-  }
-  if (hours > 23 || minutes > 59) {
-    return null
-  }
-  return hours * 60 + minutes
-}
-
-/** `HH:MM` of minutes of the day; 1440 is `'24:00'`. */
-export function formatSchedulerMinutes(minutes: number): TimeString {
-  const clamped = Math.max(0, Math.min(DAY_MINUTES, Math.round(minutes)))
-  return `${pad2(Math.floor(clamped / 60))}:${pad2(clamped % 60)}` as TimeString
-}
+export { formatSchedulerMinutes, formatSchedulerTime, parseSchedulerTime }
 
 /** Whether a value is a date (`YYYY-MM-DD`) rather than a date-time. */
 export function isSchedulerDateOnly(value: string): value is DateString {
@@ -769,47 +749,11 @@ export function extendSchedulerSelection(
 // Texts (rows 34, 41, 45, 66, 67, 68)
 // ---------------------------------------------------------------------------------------------
 
-const formatters = new Map<string, Intl.DateTimeFormat>()
-
-function getFormatter(locale: string, options: Intl.DateTimeFormatOptions) {
-  const key = `${locale}|${JSON.stringify(options)}`
-  let formatter = formatters.get(key)
-  if (!formatter) {
-    try {
-      formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
-    } catch {
-      formatter = new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' })
-    }
-    formatters.set(key, formatter)
-  }
-  return formatter
-}
-
-function utcOf(date: string, minutes = 0) {
-  const parsed = parseDate(date.slice(0, 10))
-  const value = new Date(0)
-  if (parsed) {
-    value.setUTCFullYear(parsed.year, parsed.month - 1, parsed.day)
-  }
-  value.setUTCHours(0, minutes, 0, 0)
-  return value
-}
-
-const TIME_OPTIONS: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }
 const DAY_OPTIONS: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' }
 const RANGE_OPTIONS: Intl.DateTimeFormatOptions = {
   month: 'long',
   day: 'numeric',
   year: 'numeric',
-}
-
-/** A time of day in the locale's hour cycle: `9:30 AM`. */
-export function formatSchedulerTime(locale: string, time: string | number): string {
-  const minutes = typeof time === 'number' ? time : parseSchedulerTime(time)
-  if (minutes === null) {
-    return ''
-  }
-  return getFormatter(locale, TIME_OPTIONS).format(utcOf('2000-01-01', minutes % DAY_MINUTES))
 }
 
 /** `Tuesday, November 10`. */

@@ -7,7 +7,7 @@
  */
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { FieldControlLink, fieldValueChanged } from '@hamur/ui-dom/primitive/fieldControl'
-import { flushFormReset } from '@hamur/ui-dom/form-reset'
+import { flushFormReset, heldForms } from '@hamur/ui-dom/form-reset'
 import { Timeout } from '@hamur/ui-dom/popups/timeout'
 import { authoredAttributes, defineParts, writtenOf } from './primitive'
 import type { DefineOptions } from './primitive'
@@ -160,9 +160,20 @@ function radioSet(owner: object, name: string, document: Document) {
   return set
 }
 
-export function detachedInput(root: HTMLElement, refresh: () => void) {
+export function detachedInput(
+  root: HTMLElement,
+  refresh: () => void,
+  tag: 'input' | 'textarea' = 'input',
+) {
   const document = root.ownerDocument
-  const input = document.createElement('input')
+  // A textarea is read and validated as the input is, and keeps line breaks.
+  const input = document.createElement(tag) as HTMLInputElement
+  if (tag === 'textarea') {
+    // The renderer writes a `value` attribute, which a textarea ignores.
+    const set = input.setAttribute.bind(input)
+    input.setAttribute = (name, value) =>
+      name === 'value' ? void (input.value = value) : set(name, value)
+  }
   let reading = false
   for (const key of STAND_IN)
     Object.defineProperty(input, key, {
@@ -260,6 +271,9 @@ export class FormControl {
   /** The input the Field validates and the form reads the validity of. */
   protected main = 'input'
 
+  /** The element of the detached inputs. */
+  protected tag: 'input' | 'textarea' = 'input'
+
   protected slots() {
     return (this.capabilities.hiddenInput?.slots ?? []) as string[]
   }
@@ -279,7 +293,7 @@ export class FormControl {
     const cleanups: (() => void)[] = []
     for (const slot of this.slots()) {
       let refresh: (() => void) | undefined
-      const input = detachedInput(this.element, () => refresh?.())
+      const input = detachedInput(this.element, () => refresh?.(), this.tag)
       this.inputs.set(slot, input)
       const unbind = bindSlot(slot, input, () => this.syncForm())
       refresh = unbind.refresh
@@ -441,10 +455,18 @@ export class FormControl {
     }
   }
 
+  /** Whether a Save Bar resets the form's controls. */
+  get held() {
+    const form = this.internals?.form
+    return Boolean(form && heldForms.has(form))
+  }
+
+  /** The keys the element still has to reset, when the control resets the others itself. */
   reset() {
-    if (![this.element, ...this.inputs.values()].some(flushFormReset)) return false
-    this.syncForm()
-    return true
+    const { ownReset, resetKeys } = this.constructor as typeof FormControl
+    const isReset = [this.element, ...this.inputs.values()].some(flushFormReset)
+    if (isReset) this.syncForm()
+    return isReset || ownReset ? resetKeys : undefined
   }
 
   /** The submitted entries, the restore state and the validity of the inputs. */

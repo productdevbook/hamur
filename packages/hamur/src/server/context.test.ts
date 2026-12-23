@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
-import type { Loader } from "../app/loader.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { defineHandler } from "../runtime/function.ts"
 import { createAppHandler, type AppHandlerOptions } from "../runtime/handler.ts"
@@ -15,6 +14,7 @@ import { $fetch } from "./fetch.ts"
 import { eventHandler } from "./handler.ts"
 import { definePlugin } from "./plugin.ts"
 import { rawRoutes, rootPlugins } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 
 const OUTSIDE = diagnostic("HAMUR_E2427", "useEvent() was called outside a request")
 const OFF = diagnostic(
@@ -50,7 +50,6 @@ const thrown = (fn: () => unknown) => {
   return "no error"
 }
 
-const shared = (load: Loader<unknown>) => ({ loader: async () => ({ load }), sharedLoader: async () => ({ load }) })
 const route = (name: string, path: string, run: (event: HamurEvent) => unknown) => ({
   name,
   path,
@@ -64,7 +63,7 @@ const base = {
   asyncContext: context,
 } satisfies Partial<AppHandlerOptions>
 
-test("100 concurrent requests each see their own event two awaits deep, across timers, waitUntil, a stream still writing, loads and server functions", async () => {
+test("100 concurrent requests each see their own event two awaits deep, across timers, waitUntil, a stream still writing, reads and server functions", async () => {
   const pairs: Array<[string, string]> = []
   const note = async (event: HamurEvent) => void pairs.push([`${event.url.pathname}${event.url.search}`, await where()])
   const inProcess = defineHandler({ handler: async () => where() })
@@ -75,7 +74,7 @@ test("100 concurrent requests each see their own event two awaits deep, across t
     path: "/who/:id",
     children: [],
     component: async () => ({ default: "who" }),
-    ...shared(async ({ event }) => (await note(event), "loaded")),
+    ...readsOf({ who: async (_input, { event }) => (await note(event), "read") }),
   }
   const handler = createAppHandler({
     ...base,
@@ -313,7 +312,7 @@ test("a prerender request gets its own event, and a server function called on th
     path: "/p/:id",
     children: [],
     component: async () => ({ default: "p" }),
-    ...shared(async () => (seen.push(await where()), 1)),
+    ...readsOf({ where: async () => (seen.push(await where()), 1) }),
   }
   const handler = createAppHandler({ ...base, routes: [page] })
   await Promise.all(

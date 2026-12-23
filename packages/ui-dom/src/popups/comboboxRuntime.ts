@@ -56,6 +56,7 @@ import { at, connectDismiss, createPopupRuntime, popupEvent, RuntimeStore } from
 import type { PopupKernel, PopupPart, PopupRenderer } from './popupRuntime'
 import { SCROLL_LOCKER } from './scrollLock'
 import { createTextControlAnchor } from './textControlAnchor'
+import type { TextControlAnchor } from './textControlAnchor'
 import { Frame } from './timeout'
 import { Typeahead } from './typeahead'
 import { createInitialPopupStoreState, createPopupStoreContext, popupStoreSelectors } from './store'
@@ -117,6 +118,8 @@ export interface ComboboxAria {
   detachedInput: boolean
   /** The input's character the popup anchors to while open (the `caretAnchor` option). */
   caretAnchor: number | undefined
+  /** How that character is measured in an input that is not a text control. */
+  createCaretAnchor?: ((element: HTMLElement, offset: number) => TextControlAnchor) | undefined
   /** Called with a pressed item's value in place of selecting it (the `onItemPress` option). */
   onItemPress?: ((value: unknown, event: Event) => void) | undefined
 }
@@ -868,7 +871,8 @@ export function createComboboxRuntime(kernel: PopupKernel, host: ComboboxRuntime
         return undefined
       }
       if (!open() || !input) return undefined
-      const place = () => store.set('anchorOverride', createTextControlAnchor(input, offset))
+      const createAnchor = aria().createCaretAnchor ?? createTextControlAnchor
+      const place = () => store.set('anchorOverride', createAnchor(input, offset))
       place()
       const abort = new AbortController()
       input.addEventListener('scroll', place, { signal: abort.signal })

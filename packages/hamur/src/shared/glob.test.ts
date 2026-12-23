@@ -13,7 +13,7 @@ test("* and ? stay inside one segment", () => {
 
 test("** crosses folders, with zero folders too", () => {
   expect(matches("**/*.draft.*", "about.draft.tsx")).toBe(true)
-  expect(matches("**/*.draft.*", "app/pages/about.draft.load.ts")).toBe(true)
+  expect(matches("**/*.draft.*", "app/pages/about.draft.client.ts")).toBe(true)
   expect(matches("app/**/x.ts", "app/x.ts")).toBe(true)
   expect(matches("app/**/x.ts", "app/a/b/x.ts")).toBe(true)
   expect(matches("app/**", "app/a/b")).toBe(true)

@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../shared/request-input.ts"
 import { hash } from "node:crypto"
 import { constants, createBrotliCompress, createDeflate, createGzip } from "node:zlib"
 import * as zlib from "node:zlib"
@@ -171,7 +172,7 @@ function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCo
 }
 
 /** The coding a request's answer may be compressed in: the first of `encodings` it accepts, none for a range or a method but `GET` and `HEAD`. */
-function negotiator(encodings: readonly CompressCoding[]): (request: Request) => CompressCoding | undefined {
+function negotiator(encodings: readonly CompressCoding[]): (request: RequestInput) => CompressCoding | undefined {
   const chosen = new Map<string, CompressCoding | undefined>()
   const codingFor = (header: string | null): CompressCoding | undefined => {
     if (header === null || header.length > NEGOTIATED_HEADER_MAX) return negotiate(header, encodings)
@@ -230,9 +231,9 @@ export function compressionSteps(
         name: "coded etags",
         kind: "before",
         run(ctx) {
-          if (!ctx.request.headers.has("if-none-match")) return undefined
-          const coding = codingOf(ctx.request)
-          if (coding !== undefined) ctx.request = withOwnETags(ctx.request, coding)
+          if (!ctx.input.headers.has("if-none-match")) return undefined
+          const coding = codingOf(ctx.input)
+          if (coding !== undefined) ctx.input = withOwnETags(requestOf(ctx.input), coding)
           return undefined
         },
       },
@@ -252,7 +253,7 @@ export function compressionSteps(
 }
 
 function encodeResponse(
-  request: Request,
+  request: RequestInput,
   response: Response,
   coding: CompressCoding,
   options: CompressOptions,
@@ -348,7 +349,7 @@ async function compressed(
 }
 
 /** The 304 of a client that holds the compressed form of a strong tag carries that form, unless the handler already answered with the tag the client sent. */
-function suffixedNotModified(request: Request, response: Response, coding: CompressCoding): Response {
+function suffixedNotModified(request: RequestInput, response: Response, coding: CompressCoding): Response {
   const etag = response.headers.get("etag")
   const sent = request.headers.get("if-none-match")
   if (

@@ -1,0 +1,78 @@
+<hamur-form>
+  <form class="stack">
+    <hamur-field name="message" class="field">
+      <hamur-field-label><label>Voice message</label></hamur-field-label>
+      <hamur-voice-recorder class="voice-recorder" max-duration="120" required>
+        <div class="voice-recorder-bar">
+          <hamur-voice-recorder-trigger>
+            <button type="button" class="voice-recorder-button">
+              <svg class="voice-recorder-icon-record" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="6" />
+              </svg>
+              <svg class="voice-recorder-icon-stop" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 7h10v10H7z" />
+              </svg>
+            </button>
+          </hamur-voice-recorder-trigger>
+          <hamur-voice-recorder-pause>
+            <button type="button" class="voice-recorder-button">
+              <svg class="voice-recorder-icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5v14M16 5v14" />
+              </svg>
+              <svg class="voice-recorder-icon-resume" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 5v14l11-7z" />
+              </svg>
+            </button>
+          </hamur-voice-recorder-pause>
+          <hamur-voice-recorder-cancel>
+            <button type="button" class="voice-recorder-button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </hamur-voice-recorder-cancel>
+          <hamur-voice-recorder-waveform class="voice-recorder-waveform"><svg></svg></hamur-voice-recorder-waveform>
+          <hamur-voice-recorder-time class="voice-recorder-time"></hamur-voice-recorder-time>
+        </div>
+        <hamur-voice-recorder-error class="voice-recorder-error"></hamur-voice-recorder-error>
+        <hamur-voice-recorder-status></hamur-voice-recorder-status>
+      </hamur-voice-recorder>
+      <hamur-field-description class="muted">
+        Up to two minutes. The form sends the recording as a file.
+      </hamur-field-description>
+      <hamur-field-error class="voice-recorder-error" match="valueMissing">
+        Record a message before you send.
+      </hamur-field-error>
+    </hamur-field>
+    <div class="row">
+      <button class="button" type="reset">Reset</button>
+      <button class="button" type="submit">Send</button>
+    </div>
+    <pre class="voice-recorder-output" hidden></pre>
+  </form>
+</hamur-form>
+
+<style>
+  hamur-voice-recorder-waveform {
+    display: flex;
+  }
+  hamur-voice-recorder-waveform svg {
+    width: 100%;
+    height: 100%;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/voice-recorder'
+
+  const form = document.querySelector('form')
+  const output = form.querySelector('pre')
+  document.querySelector('hamur-form').onFormSubmit = () => {
+    const file = new FormData(form).get('message')
+    output.textContent = `message=${file.name} (${file.size} bytes, ${file.type})`
+    output.hidden = false
+  }
+  form.addEventListener('reset', () => (output.hidden = true))
+</script>

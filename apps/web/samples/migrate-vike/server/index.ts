@@ -1,7 +1,7 @@
 import { defineRenderHandler, defineServer } from "hamur/server"
 import { admin } from "./guard.ts"
 
-export { getProduct, listProducts } from "./product.ts"
+export { getProduct, listProductParams } from "./product.ts"
 
 export default defineServer({
   middleware: [{ route: "/admin/**", handler: admin }],

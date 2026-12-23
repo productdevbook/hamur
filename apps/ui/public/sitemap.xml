@@ -27,13 +27,17 @@
   <url><loc>https://hamur.dev/docs/agent-avatar</loc></url>
   <url><loc>https://hamur.dev/docs/alert-dialog</loc></url>
   <url><loc>https://hamur.dev/docs/angle-slider</loc></url>
+  <url><loc>https://hamur.dev/docs/animated-image</loc></url>
+  <url><loc>https://hamur.dev/docs/announcement-banner</loc></url>
   <url><loc>https://hamur.dev/docs/autocomplete</loc></url>
+  <url><loc>https://hamur.dev/docs/availability-grid</loc></url>
   <url><loc>https://hamur.dev/docs/avatar</loc></url>
   <url><loc>https://hamur.dev/docs/bottom-navigation</loc></url>
   <url><loc>https://hamur.dev/docs/breadcrumb</loc></url>
   <url><loc>https://hamur.dev/docs/button</loc></url>
   <url><loc>https://hamur.dev/docs/calendar</loc></url>
   <url><loc>https://hamur.dev/docs/calendar-heatmap</loc></url>
+  <url><loc>https://hamur.dev/docs/camera-capture</loc></url>
   <url><loc>https://hamur.dev/docs/carousel</loc></url>
   <url><loc>https://hamur.dev/docs/cascader</loc></url>
   <url><loc>https://hamur.dev/docs/checkbox</loc></url>
@@ -58,6 +62,8 @@
   <url><loc>https://hamur.dev/docs/dialog</loc></url>
   <url><loc>https://hamur.dev/docs/direction-provider</loc></url>
   <url><loc>https://hamur.dev/docs/drawer</loc></url>
+  <url><loc>https://hamur.dev/docs/drill-down-menu</loc></url>
+  <url><loc>https://hamur.dev/docs/duration-field</loc></url>
   <url><loc>https://hamur.dev/docs/editable</loc></url>
   <url><loc>https://hamur.dev/docs/emoji-picker</loc></url>
   <url><loc>https://hamur.dev/docs/field</loc></url>
@@ -71,10 +77,12 @@
   <url><loc>https://hamur.dev/docs/image-compare</loc></url>
   <url><loc>https://hamur.dev/docs/image-cropper</loc></url>
   <url><loc>https://hamur.dev/docs/infinite-scroll</loc></url>
+  <url><loc>https://hamur.dev/docs/inline-completion</loc></url>
   <url><loc>https://hamur.dev/docs/input</loc></url>
   <url><loc>https://hamur.dev/docs/json-tree-view</loc></url>
   <url><loc>https://hamur.dev/docs/lightbox</loc></url>
   <url><loc>https://hamur.dev/docs/link-card</loc></url>
+  <url><loc>https://hamur.dev/docs/list-detail</loc></url>
   <url><loc>https://hamur.dev/docs/listbox</loc></url>
   <url><loc>https://hamur.dev/docs/live-announcer</loc></url>
   <url><loc>https://hamur.dev/docs/loading-overlay</loc></url>
@@ -85,6 +93,7 @@
   <url><loc>https://hamur.dev/docs/mention-input</loc></url>
   <url><loc>https://hamur.dev/docs/menu</loc></url>
   <url><loc>https://hamur.dev/docs/menubar</loc></url>
+  <url><loc>https://hamur.dev/docs/message-thread</loc></url>
   <url><loc>https://hamur.dev/docs/meter</loc></url>
   <url><loc>https://hamur.dev/docs/meter-group</loc></url>
   <url><loc>https://hamur.dev/docs/month-calendar</loc></url>
@@ -98,6 +107,7 @@
   <url><loc>https://hamur.dev/docs/overflow-list</loc></url>
   <url><loc>https://hamur.dev/docs/pagination</loc></url>
   <url><loc>https://hamur.dev/docs/password-input</loc></url>
+  <url><loc>https://hamur.dev/docs/payment-card</loc></url>
   <url><loc>https://hamur.dev/docs/phone-input</loc></url>
   <url><loc>https://hamur.dev/docs/popconfirm</loc></url>
   <url><loc>https://hamur.dev/docs/popover</loc></url>
@@ -112,9 +122,15 @@
   <url><loc>https://hamur.dev/docs/range-calendar</loc></url>
   <url><loc>https://hamur.dev/docs/rating</loc></url>
   <url><loc>https://hamur.dev/docs/rating-display</loc></url>
+  <url><loc>https://hamur.dev/docs/reasoning-disclosure</loc></url>
+  <url><loc>https://hamur.dev/docs/repeater</loc></url>
+  <url><loc>https://hamur.dev/docs/rolling-number</loc></url>
+  <url><loc>https://hamur.dev/docs/save-bar</loc></url>
   <url><loc>https://hamur.dev/docs/scheduler</loc></url>
   <url><loc>https://hamur.dev/docs/scroll-area</loc></url>
   <url><loc>https://hamur.dev/docs/search-field</loc></url>
+  <url><loc>https://hamur.dev/docs/search-highlight</loc></url>
+  <url><loc>https://hamur.dev/docs/section-nav</loc></url>
   <url><loc>https://hamur.dev/docs/segment-group</loc></url>
   <url><loc>https://hamur.dev/docs/select</loc></url>
   <url><loc>https://hamur.dev/docs/separator</loc></url>
@@ -127,7 +143,10 @@
   <url><loc>https://hamur.dev/docs/spotlight</loc></url>
   <url><loc>https://hamur.dev/docs/stepper</loc></url>
   <url><loc>https://hamur.dev/docs/sticky</loc></url>
+  <url><loc>https://hamur.dev/docs/stories</loc></url>
+  <url><loc>https://hamur.dev/docs/swipe-actions</loc></url>
   <url><loc>https://hamur.dev/docs/switch</loc></url>
+  <url><loc>https://hamur.dev/docs/table-of-contents</loc></url>
   <url><loc>https://hamur.dev/docs/tabs</loc></url>
   <url><loc>https://hamur.dev/docs/tag-group</loc></url>
   <url><loc>https://hamur.dev/docs/tags-input</loc></url>
@@ -139,6 +158,7 @@
   <url><loc>https://hamur.dev/docs/toast</loc></url>
   <url><loc>https://hamur.dev/docs/toggle</loc></url>
   <url><loc>https://hamur.dev/docs/toggle-group</loc></url>
+  <url><loc>https://hamur.dev/docs/token-field</loc></url>
   <url><loc>https://hamur.dev/docs/toolbar</loc></url>
   <url><loc>https://hamur.dev/docs/tooltip</loc></url>
   <url><loc>https://hamur.dev/docs/tour</loc></url>
@@ -146,15 +166,19 @@
   <url><loc>https://hamur.dev/docs/tree</loc></url>
   <url><loc>https://hamur.dev/docs/tree-select</loc></url>
   <url><loc>https://hamur.dev/docs/treegrid</loc></url>
+  <url><loc>https://hamur.dev/docs/truncated-text</loc></url>
   <url><loc>https://hamur.dev/docs/virtualizer</loc></url>
   <url><loc>https://hamur.dev/docs/visually-hidden</loc></url>
+  <url><loc>https://hamur.dev/docs/voice-recorder</loc></url>
   <url><loc>https://hamur.dev/docs/week-calendar</loc></url>
   <url><loc>https://hamur.dev/docs/week-picker</loc></url>
+  <url><loc>https://hamur.dev/docs/wheel-picker</loc></url>
   <url><loc>https://hamur.dev/docs/year-calendar</loc></url>
   <url><loc>https://hamur.dev/docs/year-field</loc></url>
   <url><loc>https://hamur.dev/docs/year-picker</loc></url>
   <url><loc>https://hamur.dev/docs/year-range-calendar</loc></url>
   <url><loc>https://hamur.dev/docs/year-range-picker</loc></url>
+  <url><loc>https://hamur.dev/docs/zoomable-view</loc></url>
   <url><loc>https://hamur.dev/compare/alert-dialog</loc></url>
   <url><loc>https://hamur.dev/compare/autocomplete</loc></url>
   <url><loc>https://hamur.dev/compare/cascader</loc></url>
@@ -181,6 +205,7 @@
   <url><loc>https://hamur.dev/compare/tooltip</loc></url>
   <url><loc>https://hamur.dev/compare/tour</loc></url>
   <url><loc>https://hamur.dev/compare/tree-select</loc></url>
+  <url><loc>https://hamur.dev/compare/truncated-text</loc></url>
   <url><loc>https://hamur.dev/compare/week-picker</loc></url>
   <url><loc>https://hamur.dev/compare/year-picker</loc></url>
   <url><loc>https://hamur.dev/compare/year-range-picker</loc></url>

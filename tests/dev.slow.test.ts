@@ -188,7 +188,7 @@ test("adding and removing a server middleware applies without a restart", async 
 test("editing a loader re-runs it and tells the browser to refresh the page data", async () => {
   const refresh = join(root, ".hamur/dev/virtual/__data-refresh.ts")
   const before = await readFile(refresh, "utf8")
-  expect(before).toMatch(/\/\/ refresh \d+/)
+  expect(before).toMatch(/import\.meta\.hot\.data\.refresh = \d+/)
   const html = async () => (await fetch(base, { headers: { accept: "text/html" } })).text()
   expect(await html()).toContain("Loader: loader-1")
   await writeFile(
@@ -316,6 +316,34 @@ test("the client bundle's entry module id names a module the bundle defines", as
   expect(main).toBeString()
   expect({ main, defined: body.includes(`\n  ${main}: [`) }).toEqual({ main, defined: true })
 })
+
+test("a client connecting during a route change checks its bundle only after the new routes are published", async () => {
+  const socket = new WebSocket(base.replace("http", "ws") + "/_hamur/reload")
+  const file = join(root, "app/pages/bundle-check.ts")
+  const events: string[] = []
+  socket.onmessage = ({ data }) => {
+    const { type, state } = JSON.parse(String(data))
+    events.push(state ?? type)
+    if (state === "building") socket.send(JSON.stringify({ type: "bundle", script: "/_bun/client/old.js" }))
+  }
+  try {
+    await until(
+      async () => events,
+      (seen) => seen.includes("reload"),
+      "the initial reload stamp",
+    )
+    events.length = 0
+    await writeFile(file, 'export default () => "<main>bundle check</main>"\n')
+    await until(
+      async () => events,
+      (seen) => seen.includes("stale"),
+      "the answer to the bundle check",
+    )
+    expect(events.slice(0, events.indexOf("stale"))).toContain("reload")
+  } finally {
+    socket.close()
+  }
+}, 60_000)
 
 test("an imported image has one URL in the SSR HTML and the client bundle, served from disk; a CSS url() over the inline limit is the same URL", async () => {
   const html = await (await fetch(`${base}/img`, { headers: { accept: "text/html" } })).text()
@@ -595,24 +623,24 @@ test("a file added to or removed from public/ is served and listed for the clien
 
 test("a scan error in a running dev server prints its message on one line, without Hamur's stack", async () => {
   const from = output.length
-  const orphan = join(root, "app/pages/orphan.load.ts")
-  await writeFile(orphan, `export const load = () => ({});\n`)
+  const file = join(root, "app/pages/index.load.ts")
+  await writeFile(file, `export const load = () => ({});\n`)
   await until(
     async () => output.slice(from),
-    (text) => text.includes("has no page with the same base name"),
+    (text) => text.includes("load files are gone"),
     "the scan error",
   )
   await Bun.sleep(200)
   const logged = output.slice(from)
   expect(logged).toContain(
-    `[hamur] ${diagnostic("HAMUR_E1071", "Load file app/pages/orphan.load.ts has no page with the same base name")}\n`,
+    `[hamur] app/pages/index.load.ts: ${diagnostic("HAMUR_E1507", "load files are gone; the page names its data in export const reads. Run: hamur upgrade --fix")}\n`,
   )
-  expect(logged).not.toContain("at scanPages")
-  await rm(orphan)
+  expect(logged).not.toMatch(/at (?:async )?(?:checkPageFiles|scanPages)/)
+  await rm(file)
   await until(
     () => status("/api/hello"),
     (code) => code === 200,
-    "the server after the orphan loader is removed",
+    "the server after the load file is removed",
   )
 }, 30_000)
 
@@ -1150,7 +1178,7 @@ test("an open /_hamur/logs stream receives a new record before its first : ping 
   await pump
 }, 40_000)
 
-test("a page whose loader logs and then throws answers the overlay with a Log section holding the line, escaped", async () => {
+test("a page whose read logs and then throws answers the overlay with a Log section holding the line, escaped", async () => {
   const response = await fetch(`${base}/log-boom`, { headers: { accept: "text/html" } })
   expect(response.status).toBe(500)
   const html = await response.text()
@@ -1162,7 +1190,7 @@ test("a page whose loader logs and then throws answers the overlay with a Log se
   await until(
     async () => output,
     (text) => text.includes("before <b>"),
-    "the loader line in the terminal",
+    "the line of the read in the terminal",
   )
 }, 30_000)
 

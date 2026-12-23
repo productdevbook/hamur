@@ -1,15 +1,24 @@
-import { useAsyncData, useRoute } from "@hamur/adapter-react"
+import { param, read, useAsyncData, useData } from "@hamur/adapter-react"
 import { getPost } from "#server"
 
+export const reads = { post: read(getPost, { id: param("id") }) }
+
 export default function Post() {
-  const { id } = useRoute().params
-  const { data, error, status } = useAsyncData(getPost, () => ({ id: id as string }))
-  if (error) return <p role="alert">{error.message}</p>
-  if (!data) return <p>{status === "pending" ? "Loading" : ""}</p>
+  const { post } = useData(reads)
   return (
     <article>
-      <h1>{data.title}</h1>
-      <p>{data.body}</p>
+      <h1>{post.title}</h1>
+      <p>{post.body}</p>
+      <PostTools id={post.id} />
     </article>
+  )
+}
+
+function PostTools({ id }: { id: string }) {
+  const { pending, refresh } = useAsyncData(getPost, { id })
+  return (
+    <button type="button" disabled={pending} onClick={() => void refresh()}>
+      Reload the post
+    </button>
   )
 }

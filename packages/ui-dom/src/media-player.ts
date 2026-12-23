@@ -79,6 +79,8 @@ export interface MediaPlayerControllerParams {
   onDurationChange: Callback<number>
   onPlayError: ((error: unknown, eventDetails: MediaPlayerChangeEventDetails) => void) | undefined
   onError: Callback<MediaPlayerError>
+  /** The seconds the media lasts, for one that does not say. */
+  duration?: number | undefined
   defaultCurrentTime: number
   seekStep: number
   volumeStep: number
@@ -331,6 +333,7 @@ export class MediaPlayerController {
   private startApplied = false
   private checked = false
   private controlsHovered = false
+  private lastDuration: number | undefined
   private lastIdleTimeout: number | undefined
   private lastDisabled: boolean | undefined
 
@@ -345,7 +348,7 @@ export class MediaPlayerController {
       paused: true,
       ended: false,
       currentTime: params.defaultCurrentTime,
-      duration: NaN,
+      duration: this.resolveDuration(NaN),
       buffered: [],
       seekableLength: 0,
       seeking: false,
@@ -488,6 +491,7 @@ export class MediaPlayerController {
     } else {
       this.set({ mediaPresent: false, mounted: true })
     }
+    this.lastDuration = this.params.duration
     this.lastIdleTimeout = this.params.idleTimeout
     this.lastDisabled = this.params.disabled
     this.scheduleIdle()
@@ -529,6 +533,10 @@ export class MediaPlayerController {
     const media = this.media
     if (!media || !this.root) {
       return
+    }
+    if (params.duration !== this.lastDuration) {
+      this.lastDuration = params.duration
+      this.refresh()
     }
     if (params.volume !== undefined && media.volume !== clampMediaPlayerVolume(params.volume)) {
       this.write('volume', params.volume)
@@ -639,6 +647,12 @@ export class MediaPlayerController {
     }
   }
 
+  /** The element's duration, else the `duration` the app gave: a recorded file may have none. */
+  private resolveDuration(own: number) {
+    const { duration } = this.params
+    return !Number.isFinite(own) && duration !== undefined && duration > 0 ? duration : own
+  }
+
   private detach() {
     this.mediaAbort?.abort()
     this.mediaAbort = null
@@ -653,7 +667,7 @@ export class MediaPlayerController {
       paused: media.paused,
       ended: media.ended,
       currentTime: media.currentTime,
-      duration: media.duration,
+      duration: this.resolveDuration(media.duration),
       buffered: readRanges(media.buffered),
       seekableLength: media.seekable?.length ?? 0,
       seeking: media.seeking,
@@ -885,7 +899,7 @@ export class MediaPlayerController {
   }
 
   private handleDurationChange = (event: Event) => {
-    const duration = this.media?.duration ?? NaN
+    const duration = this.resolveDuration(this.media?.duration ?? NaN)
     const changed = !Object.is(duration, this.snapshot.duration)
     this.refresh()
     if (changed && !Number.isNaN(duration)) {
@@ -903,10 +917,8 @@ export class MediaPlayerController {
     this.startApplied = true
     const start = this.params.defaultCurrentTime
     if (start > 0) {
-      media.currentTime = clampMediaPlayerTime(
-        start,
-        Number.isFinite(media.duration) ? media.duration : start,
-      )
+      const duration = this.resolveDuration(media.duration)
+      media.currentTime = clampMediaPlayerTime(start, Number.isFinite(duration) ? duration : start)
     }
   }
 

@@ -197,4 +197,4 @@ Your `tsconfig.json` references the four contexts, and `tsc -b` checks each of t
 
 @include samples/tsconfig-app.json
 
-The files give you typed route names and params (`HamurRoutes`), typed loader data (`LoaderData`), the shapes of the runtime config and app config, and typed `$fetch` calls to your own server routes: the URL is checked against your routes, and the result is the handler's return type.
+The files give you typed route names and params (`HamurRoutes`), the shapes of the runtime config and app config, and typed `$fetch` calls to your own server routes: the URL is checked against your routes, and the result is the handler's return type.

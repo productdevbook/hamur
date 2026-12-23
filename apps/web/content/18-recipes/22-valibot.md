@@ -62,7 +62,7 @@ A JSON-RPC method answers `-32602` `Invalid params` with `data.issues` as `{ pat
 
 ## Page params and the query string
 
-A page checks its params with `meta.params`, one schema for each named param, and its query string with the `search` export. The page reads the outputs: `useRoute().params.id` is a number, and `ctx.search.page` in a `load` is a number with its default filled in.
+A page checks its params with `meta.params`, one schema for each named param, and its query string with the `search` export. The page reads the outputs: `useRoute().params.id` is a number, and `useRoute().search.page` is a number with its default filled in.
 
 @include samples/valibot/page.ts
 

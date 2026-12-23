@@ -18,7 +18,9 @@ import {
 } from './popover'
 import type { ButtonProps } from './popover'
 import { withInitialFocus } from './popups/initialFocus'
+import { createPopoverRuntime } from './popups/popoverRuntime'
 import type { PopoverPart, PopoverRuntime } from './popups/popoverRuntime'
+import { retainedRuntime } from './popups/popupRuntime'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 
 type Props = Record<string, any>
@@ -28,6 +30,7 @@ type Cleanup = (() => void) | void | undefined
 
 const warnOnce = createLogOnce('warn')
 const base = popoverPrimitive.definition
+const popoverApi = /* @__PURE__ */ retainedRuntime((kernel) => createPopoverRuntime(kernel))
 const on = (flag: boolean) => (flag ? '' : undefined)
 const pendingAttr = (state: Props) => on(state.pending)
 const attrs = buttonAttrs as unknown as Record<string, (...args: any[]) => string | undefined>
@@ -52,6 +55,8 @@ interface Extras {
 
 const popconfirmOptions = {
   ...base.options,
+  // `internal`: no prop of Popconfirm. Its popup asks for an answer, so it always takes focus.
+  announce: /* @__PURE__ */ opt.boolean({ default: false, internal: true }),
   modal: /* @__PURE__ */ opt.value<boolean | 'trap-focus'>({
     default: 'trap-focus',
   }),
@@ -251,7 +256,7 @@ export const popconfirmPrimitive = /* @__PURE__ */ definePrimitive({
           ? optionsView(viewed, target.options as Props, () => holder.extras)
           : Reflect.get(target, key),
     })
-    const runtime = base.api!(view as never) as unknown as PopoverRuntime
+    const runtime = popoverApi(view as never)
     let popconfirm = made.get(runtime)
     if (!popconfirm) {
       holder.extras = {
@@ -279,6 +284,7 @@ export const popconfirmPrimitive = /* @__PURE__ */ definePrimitive({
       ...rest,
       trigger: slot({
         ...trigger,
+        attrs: { ...trigger.attrs, 'aria-haspopup': 'dialog' },
         props: omit(trigger.props, ['openOnHover', 'delay', 'closeDelay']),
       }),
       popup: slot({

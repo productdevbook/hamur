@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { browserDescribe, browserTest, editFile, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
 import { withUse } from "../utils/config.ts"
 
-const INTER = join(import.meta.dir, "../../apps/web/public/fonts/inter-latin-opsz.woff2")
+const INTER = join(import.meta.dir, "../../apps/web/public/fonts/inter-latin-opsz-700.woff2")
 const HOLD_MS = 1500
 
 const TEXT = [

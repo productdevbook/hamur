@@ -70,7 +70,7 @@ A string is sent as HTML unless you set another type, and you can return any Web
 
 ## Middleware
 
-A middleware runs before every request. It can refuse the request, or add a value that handlers and `load` files read from `event.context`:
+A middleware runs before every request. It can refuse the request, or add a value that handlers read from `event.context`:
 
 @include samples/server/locale-middleware.ts
 

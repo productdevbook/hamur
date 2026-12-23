@@ -1,0 +1,126 @@
+/*
+ * Swipe Actions. The Content slides by --swipe-actions-offset over the Actions, which stay in the
+ * DOM under it. The Root clips with `clip`, not `hidden`: focus cannot scroll a clipped box.
+ */
+.swipe-actions-list {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 380px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.swipe-actions {
+  position: relative;
+  display: block;
+  overflow: clip;
+  width: 100%;
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.swipe-actions-content {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  translate: var(--swipe-actions-offset, 0) 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-actions-content {
+    transition: translate 0.2s ease-out;
+  }
+}
+.swipe-actions-content[data-swiping] {
+  cursor: grabbing;
+  transition: none;
+}
+.swipe-actions-actions {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+}
+.swipe-actions-actions[data-side='start'] {
+  inset-inline-start: 0;
+}
+.swipe-actions-actions[data-side='end'] {
+  inset-inline-end: 0;
+}
+.swipe-actions-actions[data-full-swipe] {
+  inline-size: 100%;
+}
+.swipe-actions-action {
+  box-sizing: border-box;
+  flex: none;
+  width: 80px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--demo-hover);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.swipe-actions-danger {
+  background: var(--demo-danger);
+  color: var(--demo-on-danger);
+}
+.swipe-actions-action[data-full-swipe] {
+  flex: 1;
+  font-weight: 600;
+}
+.swipe-actions-action:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -3px;
+}
+.swipe-actions-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.swipe-actions-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.swipe-actions-detail {
+  color: var(--demo-muted);
+  font-size: 13px;
+}
+/* The route to the actions without a swipe: 32px high, past the 24px of WCAG 2.5.8. */
+.swipe-actions-trigger,
+.swipe-actions-button {
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.swipe-actions-trigger:focus-visible,
+.swipe-actions-button:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.swipe-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

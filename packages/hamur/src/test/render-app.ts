@@ -1,6 +1,5 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import type { AppContext } from "../app/app.ts"
-import type { LoaderModule } from "../app/loader.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import {
   createRouteTable,
@@ -25,31 +24,6 @@ export const COMPONENT_ROUTE = "hamur-test:component"
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-function withData(route: LazyRoute, loader: () => Promise<LoaderModule>): () => Promise<LoaderModule> {
-  return async () => {
-    const module = await loader()
-    const load = module.load
-    if (typeof load !== "function") return module
-    return {
-      ...module,
-      load(ctx) {
-        const data = renders.getStore()?.data
-        return data?.route === route.name ? data.value : load(ctx)
-      },
-    }
-  }
-}
-
-/** The app's route table with each page's lazy `load` import wrapped, so a render's `data` answers for the matched page. */
-export function pageRoutes(routes: LazyRoute[]): LazyRoute[] {
-  return routes.map((route) => ({
-    ...route,
-    ...(route.loader ? { loader: withData(route, route.loader) } : {}),
-    ...(route.sharedLoader ? { sharedLoader: withData(route, route.sharedLoader) } : {}),
-    children: pageRoutes(route.children),
-  }))
-}
-
 /** The page `pathname` renders, last in its chain, with its slots; none for a path no page matches. */
 export function matchedPage(routes: LazyRoute[], pathname: string, baseURL: string): TableMatch | undefined {
   return createRouteTable(routes, baseURL).match(pathname)
@@ -61,8 +35,7 @@ const badData = (problem: string) =>
 const quoted = (names: Iterable<string>): string => [...names].map((name) => JSON.stringify(name)).join(", ")
 
 function unknownReads(names: string[], known: Set<string>, path: string): Error {
-  if (!known.size)
-    return badData(`replaces the loader or the reads of a page; ${path} has no load and no read ${quoted(names)}`)
+  if (!known.size) return badData(`replaces the reads of a page; ${path} has no read ${quoted(names)}`)
   return badData(`replaces reads by name; ${path} has no read ${quoted(names)}, its reads are ${quoted(known)}`)
 }
 
@@ -91,7 +64,7 @@ export async function givenReads(
   if (!isRecord(data))
     throw known.size
       ? badData(`must be an object of the values of reads by name (got ${data === null ? "null" : typeof data})`)
-      : badData(`replaces the loader or the reads of a page; ${path} has no load and no reads`)
+      : badData(`replaces the reads of a page; ${path} has no reads`)
   const elsewhere = new Set(Object.values(layouts).flatMap(({ reads }) => Object.keys(reads ?? {})))
   const unknown = Object.keys(data).filter((name) => !known.has(name) && !elsewhere.has(name))
   if (unknown.length) throw unknownReads(unknown, known, path)
@@ -102,12 +75,6 @@ export async function givenReads(
 export function checkTaken({ values, known, taken }: GivenReads, path: string): void {
   const unknown = Object.keys(values).filter((name) => !known.has(name) && !taken.has(name))
   if (unknown.length) throw unknownReads(unknown, known, path)
-}
-
-/** Whether the page's `x.load.ts` exports a `load`. */
-export async function hasLoad(route: LazyRoute): Promise<boolean> {
-  const loader = route.loader ?? route.sharedLoader
-  return typeof (loader ? await loader() : undefined)?.load === "function"
 }
 
 /** The one-record route table of `renderComponent`: the render's component as the page of `path`, with no layout and no app root. */

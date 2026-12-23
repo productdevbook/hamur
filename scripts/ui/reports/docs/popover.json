@@ -2022,6 +2022,40 @@
           }
         },
         {
+          "name": "announce",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the popup is a short note that is read out when a press on the trigger opens it.\nFocus stays on the trigger, the popup has the `note` role instead of `dialog`, and its text is\nannounced to screen readers. Only for text: use a plain popover when the popup has links,\nbuttons or fields.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "announce",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "announce",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "announce",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "announce",
+              "via": "input"
+            },
+            "solid": {
+              "name": "announce",
+              "via": "prop"
+            },
+            "web": {
+              "name": "announce",
+              "via": "attribute"
+            }
+          }
+        },
+        {
           "name": "triggerId",
           "type": "string | null",
           "default": null,

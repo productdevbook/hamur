@@ -1,7 +1,7 @@
 /**
  * The divergences of Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar,
- * YearRangeCalendar and WeekCalendar (BN-706, the calendars lane), by the reasons of
- * `divergences.ts`. A name is a fragment of the full test name.
+ * YearRangeCalendar, WeekCalendar, CalendarHeatmap and AvailabilityGrid (BN-706, the calendars
+ * lane), by the reasons of `divergences.ts`. A name is a fragment of the full test name.
  */
 
 /** The adapter has no `renderToString` of a tree (`serverRendering`); the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
@@ -14,6 +14,7 @@ const serverRendering = [
   '<WeekCalendar /> > today > renders no current week on the server without today',
   'CalendarHeatmap > server render > renders the weeks of a given range and writes no reference to an absent element',
   'CalendarHeatmap > server render > renders no weeks on the server without an end or today',
+  '<AvailabilityGrid /> > server rendering > ',
 ]
 
 /**
@@ -30,6 +31,7 @@ const customElementRef = [
   '<YearCalendar /> > markup > shows the year in Year',
   '<WeekCalendar /> > markup > gives no day cell a tabindex or aria-selected and keeps the Day free of roles',
   '<WeekCalendar /> > markup > renders a table grid labelled by the Heading, with the month as its aria-label and no aria-multiselectable',
+  '<AvailabilityGrid /> > markup > renders a div holding a table with the grid role, its rows and headers',
 ]
 
 /** A control has no hidden input (`noHiddenInput`): the tests read the date, month or number input, its `name`, `value`, bounds or validity. */
@@ -57,6 +59,7 @@ const noControlledMode = [
   '<RangeCalendar /> > selecting a range > keeps a controlled value until the prop changes',
   '<MonthCalendar /> > values > follows a controlled value',
   '<YearCalendar /> > values > follows a controlled value',
+  '<AvailabilityGrid /> > value > stays at a controlled value the app does not change',
 ]
 
 /** An absent part keeps its element, `hidden` (`absentPartKeepsElement`): a Field's Error before the calendar is validated, the MonthGrid while the year view shows. */
@@ -78,6 +81,7 @@ const noChildrenFunction = [
   '<WeekCalendar /> > accessible name > warns once for a WeekNumber outside a Row',
   // The Caption is in the Grid's children function; the web Grid renders its rows itself.
   'CalendarHeatmap > markup > names the grid by its Caption while one is rendered',
+  '<AvailabilityGrid /> > roles and names > is named by its Caption in place of the label',
 ]
 
 export const calendarsDivergences = [

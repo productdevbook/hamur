@@ -9,22 +9,10 @@ export interface RouteContextKey<T> {
   readonly [routeContextValue]?: (value: T) => T
 }
 
-/** The values route middleware hands to the `load`s of the same navigation; never serialized. */
+/** The values the route middleware of one navigation hands on; never serialized. */
 export interface RouteContext {
   get<T>(key: RouteContextKey<T>): T
   set<T>(key: RouteContextKey<T>, value: NoInfer<T>): void
-}
-
-/** Where a `load` runs with no middleware before it; `get` there throws whatever the default. */
-export type RouteContextGap = "prefetching" | "hydrating an omitted loader" | "filling the holes of a shell"
-
-export class RouteContextUnavailableError extends Error {
-  override name = "RouteContextUnavailableError"
-}
-
-export interface RouteContextValues extends RouteContext {
-  /** The error of the first `get` that found no value here because no middleware ran, also when the `load` caught it. */
-  readonly missed: RouteContextUnavailableError | undefined
 }
 
 const defaults = new WeakMap<object, { value: unknown }>()
@@ -56,7 +44,7 @@ export function claimName(
   sites.set(name, file)
 }
 
-/** A key that route middleware sets with `ctx.context.set(key, value)` and a `load` reads with `ctx.context.get(key)`. */
+/** A key that route middleware sets with `ctx.context.set(key, value)` and a later one reads with `ctx.context.get(key)`. */
 export function createRouteContext<T>(name: string, defaultValue?: T): RouteContextKey<T> {
   if ((import.meta as { dev?: boolean }).dev) claimName(name, callSiteFile(new Error().stack ?? ""))
   const key: RouteContextKey<T> = Object.freeze({ name })
@@ -65,22 +53,11 @@ export function createRouteContext<T>(name: string, defaultValue?: T): RouteCont
 }
 
 /** The route context of one navigation on one side; values are kept by name, so a key made again by an HMR update reads the same value. */
-export function createRouteContextValues(gap?: RouteContextGap): RouteContextValues {
+export function createRouteContextValues(): RouteContext {
   const values = new Map<string, unknown>()
-  let missed: RouteContextUnavailableError | undefined
   return {
-    get missed() {
-      return missed
-    },
     get<T>(key: RouteContextKey<T>): T {
       if (values.has(key.name)) return values.get(key.name) as T
-      if (gap !== undefined) {
-        const error = new RouteContextUnavailableError(
-          `Route context ${JSON.stringify(key.name)} is not available while ${gap}`,
-        )
-        missed ??= error
-        throw error
-      }
       const fallback = defaults.get(key)
       if (fallback) return fallback.value as T
       throw new DiagnosticError(HAMUR_E3058, { name: JSON.stringify(key.name) })

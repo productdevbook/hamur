@@ -9,7 +9,7 @@ import { aliases, copies, domains, missing, routes, server as serverRoutes } fro
 import { serverCatalog } from "./catalog-loader.ts"
 import { applyLocaleHead, commitLocaleHead } from "./head.ts"
 import { i18nLinkResolver, serverRouteMatcher } from "./link.ts"
-import { createI18nRuntime, forApp, loadRuntime, readsRequestLocale, routeAt, routeBaseName } from "./locale.ts"
+import { createI18nRuntime, forApp, readsRequestLocale, routeAt, routeBaseName } from "./locale.ts"
 import { loadAllMessages, messageStore, preloadCatalog, preloadMessages } from "./messages.ts"
 
 const i18n = createI18nRuntime({
@@ -72,7 +72,6 @@ export default definePlugin(async (app) => {
       : {}),
     ...(loadCatalog ? { catalog: loadCatalog } : {}),
   })
-  loadRuntime.current = server ? i18n : runtime
   if (server) await loadAllMessages()
   else await runtime.load(runtime.locale.code)
   let failed = false

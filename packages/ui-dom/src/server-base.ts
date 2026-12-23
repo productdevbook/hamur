@@ -44,7 +44,8 @@ export const GENERATED_IDS = [
  * it, so that they are not written again (`renderAttributes`). On an element `renderFragment` wrote
  * (its `data-slot` there), each of them is the part's whatever its value, but for what the server
  * leaves to the author (labels, the `part`'s options, ids) and the inline style, taken when it is
- * the same: one the browser no longer gives, the part takes away.
+ * the same: one the browser no longer gives, the part takes away. A wrapped input's `value` is the
+ * author's when the part gives none: its default value.
  */
 export function adoptAttributes(
   part: Element,
@@ -56,6 +57,7 @@ export function adoptAttributes(
   const options = (part.constructor as { observedAttributes?: string[] }).observedAttributes ?? []
   const authored = [...AUTHOR_LABELS, ...options, ...GENERATED_IDS]
   for (const name in attrs) {
+    if (name === 'value' && attrs[name] === undefined && target !== part) continue
     const value = target.getAttribute(name)
     if (
       value !== null &&

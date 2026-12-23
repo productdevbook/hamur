@@ -18,7 +18,7 @@ export interface FormContext {
 
 export const FORM_CONTEXT = new InjectionToken<FormContext>('BaseUiFormContext')
 
-const DEFAULT_FORM_CONTEXT: FormContext = {
+export const DEFAULT_FORM_CONTEXT: FormContext = {
   errors: signal<FormErrors>({}).asReadonly(),
   clearErrors() {},
   elementRef: DEFAULT_FORM.elementRef,

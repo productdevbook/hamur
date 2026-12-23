@@ -4,7 +4,7 @@ import type { AppHooks } from "../../app/hooks.ts"
 import type { Manifest } from "../../build/context.ts"
 import type { Hooks } from "../../hooks/index.ts"
 import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
-import type { HamurEvent } from "../../server/event.ts"
+import { inputOf, type HamurEvent } from "../../server/event.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { SiteConfig } from "../../shared/site.ts"
 import { documentErrorStore, type ErrorPageProps, type HamurError } from "../../app/error.ts"
@@ -131,7 +131,7 @@ export async function renderIsolated(
   props: Record<string, unknown>,
 ) {
   const { setupApp, adapter, configsOf, renderBase, hrefOf, ignoredWrite } = context
-  const url = new URL(event.request.url)
+  const url = new URL(inputOf(event).url)
   const route = errorRoute(url)
   route.meta.scripts = false
   const recorded = recordingHead(createHead())
@@ -226,7 +226,7 @@ export async function standaloneResponse(
     config: configsOf(event).config,
     serverRendered: true,
     ...(page.props ? { error: page.props } : {}),
-    ...(isPrerender(event.request) ? { prerendered: true } : {}),
+    ...(isPrerender(inputOf(event)) ? { prerendered: true } : {}),
     ...(isDraftRequest(event) ? { draft: true } : {}),
     ...(await buildIdField()),
     ...deploymentField,
