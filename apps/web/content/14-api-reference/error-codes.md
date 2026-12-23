@@ -1409,6 +1409,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E4103](/errors/HAMUR_E4103) | A Vue `<style src>` file is not found |  |
 | [HAMUR_E4104](/errors/HAMUR_E4104) | A Vue hook or component of Hamur is used outside a Hamur app |  |
 | [HAMUR_E4105](/errors/HAMUR_E4105) | A Vue Link to a named route is rendered in an island |  |
+| [HAMUR_E4106](/errors/HAMUR_E4106) | useCookie of the Vue adapter runs outside a component on the server |  |
 
 ## @hamur/adapter-svelte (4201 – 4300)
 

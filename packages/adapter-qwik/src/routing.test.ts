@@ -177,6 +177,28 @@ test("Form with a server function posts to the page with the handler's id, which
   expect(posted.status).toBeLessThan(400)
 })
 
+test("useAction and useForm hold what a form posted without JavaScript: the issues, the values and the failure", async () => {
+  const { html } = await page("/check")
+  expect(text(html)).toContain("State: first - -")
+  expect(tag(html, "check-note")).toContain('name="note"')
+  expect(tag(html, "check-note")).not.toContain("aria-invalid")
+  const action = /\saction="([^"]+)"/.exec(tag(html, "check-form"))![1]!.replaceAll("&amp;", "&")
+  const post = async (note: string) => {
+    const response = await fixture.fetch(action, {
+      method: "POST",
+      headers: { accept: "text/html", "content-type": "application/x-www-form-urlencoded" },
+      body: `note=${note}`,
+    })
+    return response.text()
+  }
+  const short = await post("a")
+  expect(text(short)).toContain("State: first 422 -")
+  expect(text(short)).toContain("Note: Too short")
+  expect(tag(short, "check-note")).toContain('value="a"')
+  expect(tag(short, "check-note")).toContain('aria-invalid="true"')
+  expect(text(await post("good"))).toContain("State: good - -")
+})
+
 test("LoadingIndicator, RouteAnnouncer and Announcer render their regions for the client module to bind", async () => {
   const home = (await page("/")).html
   expect(home).toMatch(

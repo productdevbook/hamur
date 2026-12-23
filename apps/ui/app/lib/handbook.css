@@ -1,11 +1,16 @@
-/* A guide (prefix `hb-`): an article of blog.css, set for reference, showing one framework's blocks. */
-.hb-fw {
-  gap: 7px;
+/* A guide (prefix `hb-`): its text as an article's (ui.css `u-prose`), showing one framework's blocks. */
+.hb-prose > * + *,
+.hb-prose > [data-fw] > * + * {
+  margin-top: 18px;
 }
-.hb-prose {
-  margin-top: 36px;
-  font-size: 16px;
-  line-height: 27px;
+.hb-prose > h2 {
+  margin-top: 62px;
+}
+.hb-prose > h3 {
+  margin-top: 34px;
+}
+.hb-prose > :first-child {
+  margin-top: 0;
 }
 .hb-prose > [data-fw] {
   display: none;
@@ -18,15 +23,48 @@
 .hb-prose[data-framework='web'] > [data-fw~='web'] {
   display: block;
 }
-.hb-prose > [data-fw] > :is(p, ul, ol) {
-  max-width: 640px;
+.hb-prose .u-code pre {
+  max-height: none;
 }
-.hb-prose :is(.bl-code, .bl-table) {
-  margin: 20px 0 24px;
+.hb-prose blockquote {
+  margin-inline: 0;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--subtle);
 }
-.hb-prose .bl-table code {
+.hb-prose .u-tbl {
+  min-width: 520px;
+}
+.hb-prose .u-tbl code {
   white-space: nowrap;
 }
-.hb-prose h2 {
-  margin-top: 48px;
+.hb-figure {
+  --art-cap: var(--blue);
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  align-items: center;
+  gap: 36px;
+  padding: 26px 34px;
+  border-radius: var(--radius-case);
+  background: var(--subtle);
+}
+.hb-figure figcaption {
+  font-size: 19px;
+  font-weight: 500;
+}
+.hb-figure .u-btn {
+  display: flex;
+  margin-top: 16px;
+}
+.u-prose > .hb-figure + .hb-prose {
+  margin-top: 62px;
+}
+@media (max-width: 720px) {
+  .hb-figure {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px;
+  }
+  .hb-figure > div {
+    max-width: 220px;
+  }
 }

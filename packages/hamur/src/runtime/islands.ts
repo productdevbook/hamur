@@ -7,6 +7,7 @@ import { logClient } from "../app/client-log.ts"
 import { islandFailed, noteIslandCall, noteIslandFailing } from "../app/island-run.ts"
 import {
   BUILT_IN_DIRECTIVES,
+  CHUNK_GRAPH_CHUNK,
   DIRECTIVE_CHUNKS,
   ISLAND_APP_CHUNK,
   ISLAND_ELEMENT,
@@ -188,6 +189,7 @@ export type LoadIsland = (specifier: string) => Promise<{ default?: unknown }>
 export function adoptIslandChunks(text: string | null | undefined): IslandPayload {
   const payload = (text ? parse(text) : {}) as IslandPayload
   setChunkTable(payload.chunks)
+  chunkGraphURL = tableURL(CHUNK_GRAPH_SPECIFIER) ?? chunkGraphURL
   return payload
 }
 
@@ -196,11 +198,18 @@ export interface ChunkGraphModule {
   importChunk(specifier: string): Promise<unknown>
 }
 
-let chunkGraph: (() => Promise<ChunkGraphModule>) | undefined
+const CHUNK_GRAPH_SPECIFIER = `${chunkPrefix()}${CHUNK_GRAPH_CHUNK}`
 
-/** Imports an island's chunk by the URL the chunk table gives, else through the chunk graph module's `importChunk`. */
+let chunkGraph: (() => Promise<ChunkGraphModule>) | undefined
+let chunkGraphURL: string | undefined
+
+/**
+ * Imports an island's chunk by the URL the chunk table gives, else through the chunk graph module's `importChunk`. The build writes
+ * that module's own import as a call of this function, so it is imported by the last URL a table gave it: the table of a page
+ * without islands, which a swap brings in, does not name it.
+ */
 export const loadIslandChunk: LoadIsland = (specifier) => {
-  const url = tableURL(specifier)
+  const url = tableURL(specifier) ?? (specifier === CHUNK_GRAPH_SPECIFIER ? (chunkGraphURL ?? specifier) : undefined)
   if (url !== undefined) return import(/* @hamur-ignore */ url) as Promise<{ default?: unknown }>
   return (chunkGraph ? chunkGraph() : import("./preload.ts")).then(
     ({ importChunk }) => importChunk(specifier) as Promise<{ default?: unknown }>,

@@ -2,7 +2,8 @@
 import { useFetch, useHead } from "@hamur/adapter-vue"
 
 useHead({ script: [{ innerHTML: "window.marker=1" }] })
-const { data } = useFetch<{ value: string }>("/api/async")
+const { data } = await useFetch<{ value: string }>("/api/async")
+if (!data.value) throw new Error("the await left the page without its data")
 </script>
 
 <template>
