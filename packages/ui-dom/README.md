@@ -1086,8 +1086,9 @@ commits. When the overlay shows, focus in the Content moves to the Root and then
 `inert`; when it goes, `inert` is taken away, focus returns (`finalFocus`, else the element that had it,
 else the Root) if it is still on the Root, on the body or in the Overlay, and `onBlockedChange` is
 called last, so the app's own `focus()` wins. All of it is written to the elements in one step, before
-the renderer patches them. A region inside another one hands its focus over: what one gives back is
-kept on the Root of the one still blocked. The status region is outside the Content, whose
+the renderer patches them. A region inside another one hands its focus over: focus stays on the Root of
+the outermost one still blocked, and what the inner one decides (`finalFocus`, `false` too) waits until
+that one is given back. The status region is outside the Content, whose
 `aria-busy` would silence it, waits 200 ms after it was added before its first text and is emptied 7
 seconds after the last one. The enter and exit of the Overlay are state (`transitionStatus`), so a
 `keepMounted` one plays them too. A renderer passes `hydrating: true` on the server and while
