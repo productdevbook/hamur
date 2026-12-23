@@ -88,6 +88,34 @@ const ROVING_STOP =
   'the items register with the roving focus when they bind: the index each one gets and the tab stop are written then, as the five do in their effects after hydrating'
 
 export const expectedLogs: Record<string, ExpectedLog[]> = {
+  'availability-grid': [
+    {
+      match: /^hamur-availability-grid-grid-header: the upgrade wrote style again$/,
+      states: (state) => state.props.readOnly !== true && state.props.disabled !== true,
+      reason:
+        "the parser moves the parts written inside the `<table>` out before it, so the Grid takes its GridHeader for the table and writes its gesture style beside the header's own `display: contents`; a page writes the `<table>` empty",
+    },
+  ],
+  'message-thread': [
+    {
+      match: /^hamur-message-thread-viewport: the upgrade wrote style again$/,
+      states: (state) => state.props.following !== false && state.props.defaultFollowing !== false,
+      reason:
+        "a following thread sets `overflow-anchor: none` on its Viewport's inline style when it binds, beside the author's styles, as the five do in their effects after hydrating",
+    },
+    {
+      match: /^button: the upgrade wrote data-starting-style again$/,
+      states: (state) => state.props.following === false || state.props.defaultFollowing === false,
+      reason:
+        'JumpToEnd, present while the end is released, starts its transition when it binds, which the five do in their effects after hydrating',
+    },
+    {
+      match: /^hamur-message-thread-message: the upgrade wrote (aria-labelledby|tabindex) again$/,
+      states: () => true,
+      reason:
+        'a Message is named by its Author and Time once they bind and take their ids, and the newest one takes the tab stop then, as the five do in their effects after hydrating',
+    },
+  ],
   log: [
     {
       match: /^hamur-log-viewport: the upgrade wrote style again$/,
@@ -104,6 +132,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
   ],
   'emoji-picker': [
     {
+      match: /^hamur-emoji-picker-list: the upgrade measured a shorter list$/,
+      states: ({ props }) =>
+        props.selectable === true && props.disabled === true && props.virtualized === true,
+      reason:
+        'the virtualized list replaces its estimated minimum height with measured row heights',
+    },
+    {
       match: /^[\w-]+: the upgrade wrote id again$/,
       states: () => true,
       reason: 'the browser assigns the cells their client ids as they bind',
@@ -119,7 +154,8 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason:
+        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -134,6 +170,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: () => true,
       reason:
         'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+  ],
+  'swipe-actions': [
+    {
+      match: /^hamur-swipe-actions: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style` on the Root; the offset, size and progress variables are measured when it binds, which the five do in their effects after hydrating',
     },
   ],
   toggle: [
@@ -195,12 +239,35 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'with no value the server renders no tab selected; the client selects the first enabled tab once the tabs register, as the five do after hydrating',
     },
   ],
+  'section-nav': [
+    {
+      match: /^hamur-section-nav-indicator: the upgrade wrote (style|hidden) again$/,
+      states: () => true,
+      reason:
+        'the Indicator measures the active Link once it binds, which the five do in their effects after hydrating',
+    },
+  ],
   'loading-overlay': [
     {
       match: /^hamur-loading-overlay-overlay: the upgrade wrote hidden again$/,
       states: (state) => state.props.keepMounted === true && !state.props.loading,
       reason:
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
+    },
+  ],
+  stories: [
+    {
+      match: /^hamur-stories-item: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason:
+        'an Item that is not the current one writes the `hidden` the server wrote again when it binds',
+    },
+  ],
+  'zoomable-view': [
+    {
+      match: /^hamur-zoomable-view-instructions: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason: 'the instructions, always hidden, write the `hidden` the server wrote again when they bind',
     },
   ],
   accordion: [
@@ -225,6 +292,18 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     },
   ],
   'overflow-list': [
+    {
+      match:
+        /^hamur-overflow-list-(?:item: the upgrade removed the item|indicator: the upgrade removed the indicator) marker$/,
+      states: ({ props }) => props.renderBeforeHydration === true,
+      reason: 'the prehydration markers are removed when the controller takes over layout',
+    },
+    {
+      match: /^hamur-overflow-list-item: the upgrade revealed an item for measurement$/,
+      states: ({ props }) => typeof props.maxVisibleItems === 'number',
+      reason:
+        'the controller must measure the unpinned items hidden by the server cap before deciding which fit',
+    },
     {
       match: /^hamur-overflow-list-indicator: the upgrade wrote data-hidden-count again$/,
       states: () => true,
@@ -424,6 +503,22 @@ const NO_HIDDEN_INPUT: KnownDivergence = {
 }
 
 export const knownDivergences: Record<string, KnownDivergence[]> = {
+  'section-nav': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      states: (state) => state.props.prehydrate === true,
+      reason:
+        "The harness's server stand-in, not Angular: it runs the pre-hydration script Angular inserts in its document, which writes the variables as zeros there",
+    },
+    {
+      framework: 'vue',
+      attribute: 'data-allow-mismatch',
+      states: (state) => state.props.prehydrate === true,
+      reason:
+        "Vue's own hydration hint, which no other renderer has an attribute for: the pre-hydration script positions the Indicator, which Vue would report as a style mismatch",
+    },
+  ],
   stepper: [
     {
       framework: 'web',
@@ -494,6 +589,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "the Viewport's id is generated, and Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
     },
   ],
+  'zoomable-view': (['id', 'aria-controls', 'aria-describedby'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the ids of the Viewport and the instructions are generated, and the buttons and the Viewport name them: the elements write both when they upgrade (the README's server references)",
+  })),
   'file-upload': [
     {
       framework: 'svelte',
@@ -517,6 +618,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       attribute: 'style',
       reason:
         "The Tabs reader: Angular's Indicator writes its `--active-tab-*` variables on the server (effects run there); the others write them in the client",
+    },
+  ],
+  'rolling-number': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom drops the vendor `-webkit-user-select` there, where the other frameworks keep the string the primitive gives",
     },
   ],
   'number-field': [
@@ -551,6 +660,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Indicator with no tab selected",
     },
   ],
+  'list-detail': [
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason:
+        'the Title takes its generated id when it binds; the server template has none, so an author who points at one writes its id',
+    },
+  ],
   'loading-overlay': [
     {
       framework: 'web',
@@ -561,6 +678,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Overlay",
     },
   ],
+  'message-thread': (['id', 'aria-labelledby'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "`renderAttributes` evaluates one part: the ids of an Author and a Time and their Message's references to them are written by the elements when they upgrade (the README's server references)",
+  })),
   accordion: [
     {
       framework: 'web',
@@ -619,6 +742,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and the jsdom stand-in leaves `proximity` out of `scroll-snap-type: x proximity`, where the other frameworks keep the string the primitive gives",
     },
   ],
+  stories: [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM leaves out `-webkit-touch-callout`, where the other frameworks keep the string the primitive gives",
+    },
+  ],
   marquee: [
     {
       framework: 'angular',
@@ -670,6 +801,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Audio without a recording and no Error without an error",
     })),
   ],
+  'camera-capture': [
+    {
+      framework: 'svelte',
+      attribute: 'aria-label',
+      reason:
+        "As Clipboard's Trigger: a Trigger's children are a snippet the server cannot read, so it writes its default name (`labels.start`) and the primitive drops it once the element is bound and reads its text",
+    },
+  ],
   timer: [
     {
       framework: 'svelte',
@@ -718,6 +857,16 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       reason:
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM drops the vendor `-webkit-user-select` and `-webkit-touch-callout` and writes `top`, `right`, `bottom` and `left` as `inset: 0`, where the other frameworks keep the strings the primitive gives",
     },
+  ],
+  'availability-grid': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM drops the vendor `-webkit-user-select` and `-webkit-touch-callout` and writes `top`, `right`, `bottom` and `left` as `inset: 0`, where the other frameworks keep the strings the primitive gives",
+    },
+    GENERATED_CONTROL_ID,
+    NO_HIDDEN_INPUT,
   ],
   'meter-group': [
     {
@@ -775,7 +924,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
+        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
     },
   ],
 }
@@ -808,13 +957,16 @@ const WEB_POPUP_REFS =
 const WEB_PORTAL =
   "the five render a Portal's subtree on the client only; the web template is the author's portal element with its parts, which moves to its container when it upgrades (`hidden` while the popup is closed)"
 const LABELLED = ['popover', 'popconfirm']
-for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
+for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card', 'truncated-text']) {
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
-    ...['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])].map(
+    ...(id === 'truncated-text'
+      ? []
+      : ['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])]
+    ).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(['data-base-ui-portal', 'hidden'] as const).map((attribute) => ({
+    ...['data-base-ui-portal', 'hidden'].map((attribute) => ({
       framework: 'web' as const,
       extra: 'div',
       attribute,
@@ -839,6 +991,27 @@ for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
   ]
 }
 
+expectedLogs['truncated-text'].push({
+  match: /-(?:portal|positioner): the upgrade wrote hidden again$/,
+  states: () => true,
+  reason:
+    'a server cannot tell whether the text is cut, so the tooltip is closed there and its Portal and Positioner are written `hidden` again when they upgrade',
+})
+
+const announced = (state: State) => state.props.announce === true
+expectedLogs.popover.push(
+  {
+    match: /^Base UI: A Popover with `announce` opened with a focusable element inside its popup\./,
+    states: (state) => announced(state) && state.props.defaultOpen === true,
+    reason: "the tree's Popup holds a Close, and an announced one is only for text",
+  },
+  {
+    match: /^Base UI: <Popover\.Root> has both `announce` and `modal`\./,
+    states: (state) => announced(state) && state.props.modal !== false,
+    reason: 'the states cross `announce` with every `modal`, and the two props exclude each other',
+  },
+)
+
 // The color lane of BN-705: the form controls have no hidden input, and the picker's popup is
 // Popover's.
 for (const id of ['rating', 'color-swatch', 'color-swatch-picker', 'color-picker', 'emoji-picker'])
@@ -851,6 +1024,14 @@ knownDivergences['angle-slider'] = [
     reason:
       "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's, the Label's and the input's ids from, nor the Value's `for` that names the input and the input's `aria-labelledby` that names the Label: each part writes them when it upgrades",
   })),
+]
+expectedLogs['camera-capture'] = [
+  {
+    match: /^(?:hamur-camera-capture|button): the upgrade wrote (?:data-status|hidden) again$/,
+    states: (state) => state.props.autoStart === true && state.props.disabled !== true,
+    reason:
+      '`autoStart` asks for the camera when the Root binds, so the status leaves `idle` and the triggers follow, as in the five in their effects after hydrating',
+  },
 ]
 expectedLogs['angle-slider'] = [
   {
@@ -881,6 +1062,26 @@ expectedLogs['image-compare'] = [
     states: () => true,
     reason:
       'the Handle names its input with its own `aria-label` when it binds, and the value text is spelled in the runtime locale once hydrated (en-US on the server), as the five do in their effects after hydrating',
+  },
+]
+knownDivergences['animated-image'] = (['id', 'aria-describedby'] as const).map((attribute) => ({
+  framework: 'web' as const,
+  attribute,
+  reason:
+    "the web server template renders each part on its own (`renderAttributes`), with no id for the Image nor the PlayControl's `aria-describedby` that names it: both write them when they upgrade",
+}))
+expectedLogs['animated-image'] = [
+  {
+    match: /^img: the upgrade wrote data-loading again$/,
+    states: () => true,
+    reason:
+      'the Image reads its loading status from the `img` when it binds (`data-loading` until it loads), as the five do in their effects after hydrating',
+  },
+  {
+    match: /^(?:canvas: the upgrade wrote (?:data-slot|aria-hidden|style)|img: the upgrade wrote style) again$/,
+    states: (state) => state.props.stillSrc === undefined,
+    reason:
+      'the server writes no canvas; the Still adds one when it upgrades and hides the stopped image under it, which the five do in their effects after hydrating',
   },
 ]
 expectedLogs['color-swatch-picker'] = [
@@ -963,6 +1164,12 @@ for (const id of ['dialog', 'alert-dialog', 'drawer', 'spotlight', 'lightbox']) 
 knownDivergences.spotlight = [...knownDivergences.spotlight, NO_HIDDEN_INPUT]
 expectedLogs.lightbox.push(
   {
+    match: /^button: the upgrade released the first trigger$/,
+    states: ({ props }) => props.defaultOpen === true && props.value === 1,
+    reason:
+      'the first trigger owns an initially open dialog until the trigger for the selected second slide binds',
+  },
+  {
     match: /^hamur-lightbox-(?:backdrop|popup): the upgrade wrote hidden again$/,
     states: (state) => state.props.defaultOpen !== true,
     reason:
@@ -1016,7 +1223,7 @@ expectedLogs.spotlight.push({
 const WEB_ABSENT_PART =
   "an absent web part keeps its element, `hidden` (the README's known differences), where the five render nothing: a closed popup in place, an unchecked item's Indicator"
 const WEB_MENU_MEASURED =
-  "the popup layer positions and starts the transition of an open or kept popup in the browser (`style`, `data-align`, `data-side`, `data-uncentered`, `data-instant`, `data-starting-style`), and a menubar's roving focus writes its orientation and tab stops, as the five do in their effects after hydrating"
+  "the popup layer positions and starts the transition of an open or kept popup in the browser (`style`, `data-align`, `data-side`, `data-uncentered`, `data-instant`, `data-starting-style`), as the five do in their effects after hydrating"
 const WEB_MENU_ITEMS =
   "an item takes its checked state from the author's default (`default-checked`, `default-value`) and its disabled state from its group or menubar when it binds, and a part that was absent writes its attributes when it shows; the server template evaluates one part"
 const WEB_MENU_OPEN =
@@ -1070,9 +1277,19 @@ for (const id of ['menu', 'context-menu', 'menubar', 'navigation-menu']) {
       : []),
   ]
   expectedLogs[id] = [
+    ...(id === 'navigation-menu'
+      ? []
+      : [
+          {
+            match:
+              /^hamur-(?:context-)?menu-(?:checkbox|radio)-item-indicator: the upgrade showed the checked indicator$/,
+            states: () => true,
+            reason: WEB_MENU_ITEMS,
+          },
+        ]),
     {
       match:
-        /: the upgrade wrote (?:style|data-starting-style|data-align|data-side|data-uncentered|data-instant|aria-orientation|data-orientation) again$/,
+        /: the upgrade wrote (?:style|data-starting-style|data-align|data-side|data-uncentered|data-instant) again$/,
       states: () => true,
       reason: WEB_MENU_MEASURED,
     },
@@ -1229,6 +1446,15 @@ knownDivergences.carousel = [
       "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no AutoplayControl without autoplay",
   },
 ]
+knownDivergences.stories = [
+  ...(knownDivergences.stories ?? []),
+  ...(['id', 'aria-controls'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the Viewport's id is generated, and the AutoplayControl, Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
+  })),
+]
 expectedLogs.carousel = [
   {
     match:
@@ -1299,15 +1525,15 @@ for (const id of ['floating-panel', 'tour']) {
     ...(id === 'tour' ? ['id', 'aria-labelledby', 'aria-describedby'] : ['id']).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(id === 'tour' ? (['hidden'] as const) : (['data-base-ui-portal', 'hidden'] as const)).map(
-      (attribute) => ({
-        framework: 'web' as const,
-        extra: 'div',
-        attribute,
-        states: (state: State) => !inPlace(state),
-        reason: WEB_PORTAL,
-      }),
-    ),
+    ...(['data-base-ui-portal', 'hidden'] as const).map((attribute) => ({
+      framework: 'web' as const,
+      extra: 'div',
+      attribute,
+      states: (state: State) =>
+        !inPlace(state) &&
+        (id !== 'tour' || (attribute === 'data-base-ui-portal') === Boolean(state.props.keepMounted)),
+      reason: WEB_PORTAL,
+    })),
   ]
 }
 expectedLogs['floating-panel'] = [
@@ -1321,6 +1547,16 @@ expectedLogs['floating-panel'] = [
   },
 ]
 expectedLogs.tour = [
+  {
+    match: /^hamur-tour-positioner: the upgrade showed the tour part$/,
+    states: ({ props }) => props.defaultOpen === true,
+    reason: 'the positioner opens when the browser resolves the initial step',
+  },
+  {
+    match: /^hamur-tour-(?:spotlight|portal): the upgrade showed the tour part$/,
+    states: ({ props }) => props.defaultOpen === true && props.inPlace === false,
+    reason: 'the portal and spotlight open after the browser locates the target',
+  },
   {
     match:
       /^(?:hamur-tour-(?:positioner|backdrop|spotlight|arrow|popup)|div): the upgrade wrote (?:style|data-side|data-uncentered|data-starting-style|data-base-ui-inert) again$/,
@@ -1367,7 +1603,25 @@ expectedLogs['search-field'] = [
       'the Clear of a filled field starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
-for (const id of ['masked-input', 'currency-input', 'textarea-autosize', 'editable'])
+knownDivergences['search-highlight'] = [
+  ...(knownDivergences['search-highlight'] ?? []),
+  { framework: 'web', attribute: 'id', reason: WEB_TEXT_REFS },
+]
+expectedLogs['search-highlight'] = [
+  {
+    match: /^button: the upgrade wrote (?:aria|data)-disabled again$/,
+    states: (state) => Boolean(state.props.query ?? state.props.defaultQuery),
+    reason:
+      'the Content is searched once it binds, so Previous and Next lose the disabled state of a search with no matches, as the five do in their effects after hydrating',
+  },
+]
+for (const id of [
+  'masked-input',
+  'currency-input',
+  'payment-card',
+  'textarea-autosize',
+  'editable',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -1415,6 +1669,40 @@ expectedLogs['prompt-input'] = [
       'the key description starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
+knownDivergences['inline-completion'] = [
+  {
+    framework: 'web',
+    attribute: 'id',
+    reason:
+      "the textarea's and the key description's ids are generated: the Input writes them when it upgrades; the server template has none",
+  },
+  {
+    framework: 'web',
+    attribute: 'aria-describedby',
+    reason:
+      'the Input points the textarea at its key description by that generated id when it upgrades',
+  },
+  {
+    framework: 'angular',
+    attribute: 'style',
+    reason:
+      "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom drops the vendor `-webkit-user-select` there; Angular's platform-server keeps it on the Ghost",
+  },
+]
+expectedLogs['inline-completion'] = [
+  {
+    match: /^textarea: the upgrade wrote (style|disabled|aria-describedby) again$/,
+    states: () => true,
+    reason:
+      "the Input binds the textarea as a form control: it is sized to its rows, takes its disabled state, and is pointed at the key description's generated id, which the five do in their effects after hydrating",
+  },
+  {
+    match: /^hamur-inline-completion-key-hint: the upgrade wrote data-starting-style again$/,
+    states: () => true,
+    reason:
+      'the key description starts its enter transition when it binds, as the five do in their effects after hydrating',
+  },
+]
 expectedLogs['textarea-autosize'] = [
   {
     match: /^textarea: the upgrade wrote style again$/,
@@ -1439,6 +1727,11 @@ knownDivergences.editable.push(
   })),
 )
 expectedLogs.editable = [
+  {
+    match: /^hamur-editable-preview: the upgrade showed the preview$/,
+    states: ({ props }) => props.disabled === true && props.defaultEditing === true,
+    reason: 'a disabled Editable ends the initial edit and shows its preview when it syncs',
+  },
   {
     match: /^hamur-editable-preview: the upgrade wrote tabindex again$/,
     states: (state) => state.props.triggers === true,
@@ -1560,36 +1853,48 @@ expectedLogs['file-upload'] = [
       'the Dropzone takes its generated id and reads the Triggers inside it when they bind (a Dropzone with a Trigger is no button), which the five do in their effects after hydrating',
   },
 ]
-knownDivergences['mention-input'] = [
-  ...(knownDivergences['mention-input'] ?? []),
-  { framework: 'web', attribute: 'id', reason: WEB_POPUP_REFS },
-  {
-    framework: 'web',
-    attribute: 'dir',
-    reason:
-      'the Positioner writes its `dir` from the closest DirectionProvider when it binds; the server template evaluates one part, with no provider',
-  },
-  NO_HIDDEN_INPUT,
-]
-expectedLogs['mention-input'] = [
-  ...WEB_LIST_LOGS,
-  {
-    match: /^hamur-mention-input-(?:positioner|popup|arrow): the upgrade wrote data-align again$/,
-    states: () => true,
-    reason:
-      "the popup starts at the trigger character's edge (`align` `start`), which the runtime writes when the Positioner binds, as the five's positioning does after hydrating",
-  },
-  {
-    match: /^textarea: the upgrade wrote (?:id|autocomplete) again$/,
-    states: () => true,
-    reason:
-      "the field takes its generated id (the Field's control id) and the author's `autocomplete`, else the slot's, when it binds; the server template has neither",
-  },
-]
+for (const id of ['mention-input', 'token-field']) {
+  knownDivergences[id] = [
+    ...(knownDivergences[id] ?? []),
+    { framework: 'web', attribute: 'id', reason: WEB_POPUP_REFS },
+    {
+      framework: 'web',
+      attribute: 'dir',
+      reason:
+        'the Positioner writes its `dir` from the closest DirectionProvider when it binds; the server template evaluates one part, with no provider',
+    },
+    id === 'token-field' ? { ...NO_HIDDEN_INPUT, element: 'textarea' } : NO_HIDDEN_INPUT,
+  ]
+  expectedLogs[id] = [
+    ...WEB_LIST_LOGS,
+    {
+      match: new RegExp(
+        `^hamur-${id}-(?:positioner|popup|arrow): the upgrade wrote data-align again$`,
+      ),
+      states: () => true,
+      reason:
+        "the popup starts at the trigger character's edge (`align` `start`), which the runtime writes when the Positioner binds, as the five's positioning does after hydrating",
+    },
+    {
+      match:
+        /^(?:textarea: the upgrade wrote (?:id|autocomplete)|hamur-token-field-input: the upgrade wrote id) again$/,
+      states: () => true,
+      reason:
+        "the field takes its generated id (the Field's control id) and the author's `autocomplete`, else the slot's, when it binds; the server template has neither",
+    },
+  ]
+}
 
 // The date fields of BN-706: the Root's id, which its segments' and value text's ids and the
 // group's name derive from, is generated when it binds, and there is no hidden input.
-for (const id of ['date-field', 'time-field', 'date-time-field', 'month-field', 'year-field'])
+for (const id of [
+  'date-field',
+  'time-field',
+  'duration-field',
+  'date-time-field',
+  'month-field',
+  'year-field',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -1671,7 +1976,7 @@ for (const id of [
     },
   ]
 }
-for (const id of ['time-picker', 'time-range-picker'])
+for (const id of ['time-picker', 'time-range-picker', 'token-field'])
   expectedLogs[id].push({
     match: /^hamur-[a-z-]+-positioner: the upgrade wrote hidden again$/,
     states: inPlace,
@@ -2075,11 +2380,22 @@ export const residues: Record<string, Residue> = {
     fixed: { name: 'agree', value: 'yes' },
     single: ['nativeButton'],
   },
-  popover: {},
+  popover: { single: ['announce'] },
   tooltip: {
     single: ['disableHoverablePopup'],
   },
   popconfirm: {},
+  'truncated-text': {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'truncate',
+        value: 'middle',
+        reason:
+          "the web server markup is the author's string; the element splits it into the two runs of `truncate=\"middle\"` when it upgrades",
+      },
+    ],
+  },
   // The web server template has no presence builder yet (BN-554), so the web column does not render it.
   presence: { frameworks: FIVE },
   'preview-card': {},
@@ -2332,6 +2648,16 @@ export const residues: Record<string, Residue> = {
       'keepHighlight',
     ],
   },
+  'token-field': {
+    single: [
+      'highlightItemOnHover',
+      'loopFocus',
+      'grid',
+      'virtualized',
+      'autoHighlight',
+      'keepHighlight',
+    ],
+  },
   // A Menu of a plain, a link, a checkbox and two radio items, a separator, a group with a label
   // and a submenu; `itemDisabled` disables the second item, `keepMounted` is the portal's, and
   // `filter` wraps it in a FilterProvider with an input and the empty state. The portal is
@@ -2422,6 +2748,8 @@ export const residues: Record<string, Residue> = {
   sticky: {},
   // The three Rows of `headerTree`.
   header: {},
+  // Install with Options below it, and Usage (`tableOfContentsTree`).
+  'table-of-contents': {},
   // The hidden root and its two empty regions.
   'live-announcer': {
     modes: [{ prop: 'style', values: [undefined, { color: 'red' }] }],
@@ -2545,7 +2873,7 @@ export const residues: Record<string, Residue> = {
   // and Count (and its Key with `keyed`), or an empty object with `empty`.
   'json-tree-view': {
     skip: { ...unsampled(['expanded']) },
-    single: ['queryTarget', 'virtualized', 'loopFocus'],
+    single: ['queryTarget', 'loopFocus'],
   },
   // A Header row (a SelectAllCheckbox with `checkboxes` and `multiple`, two sortable
   // ColumnHeaders), two body rows (a RowCheckbox with `checkboxes`, a RowHeader and a Cell) or the
@@ -2705,10 +3033,45 @@ export const residues: Record<string, Residue> = {
   'calendar-heatmap': {},
   // An Input with its key description and a Submit with its text (`promptInputTree`).
   'prompt-input': {},
+  // An Input with its key description, the Ghost, the Accept with its text and the status region (`inlineCompletionTree`).
+  'inline-completion': {},
   // Before and After with text, the Divider and a named Handle (`imageCompareTree`).
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Three hours of seven days with the header rows, ActiveCell and a Legend of five (`availabilityGridTree`).
+  'availability-grid': {},
+  // A day's heading, two messages of the reader's own, the unread marker and two replies, the first with three branches (`messageThreadTree`).
+  'message-thread': {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'renderBeforeHydration',
+        reason: 'the web elements have no prehydration script: they scroll once they upgrade',
+      },
+    ],
+  },
+  // Number with its Brand, Expiry and Cvc; `field` renders each in a Field with a label and a
+  // description, else they take `aria-label`.
+  'payment-card': {
+    options: [
+      { prop: 'number', values: [undefined, '4111111111111111'] },
+      { prop: 'expiry', values: [undefined, '1229'] },
+      { prop: 'cvc', values: [undefined, '123'] },
+    ],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // The Status and the Region with an outage and a release, each with its Close (`announcementBannerTree`).
+  'announcement-banner': {},
+  // A PlayControl, an Image with an `alt`, and the Still, which the server never renders (`animatedImageTree`).
+  'animated-image': {
+    fixed: { src: '/cat.gif' },
+    options: [{ prop: 'stillSrc', values: [undefined, '/cat.png'] }],
+  },
+  // The root Level and the Levels Men and Shoes, each with its Back and Title (`drillDownMenuTree`).
+  'drill-down-menu': {},
+  // Code active, Issues with its count, Settings and the Indicator; `prehydrate` adds its script (`sectionNavTree`).
+  'section-nav': {},
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
   log: {
     unrendered: [
@@ -2719,8 +3082,17 @@ export const residues: Record<string, Residue> = {
       },
     ],
   },
+  // A Trigger with its Time, the Panel with a Viewport and the Status (`reasoningDisclosureTree`).
+  'reasoning-disclosure': {
+    single: ['openWhileRunning', 'closeWhenDone', 'disabled'],
+  },
+  // A start Actions with one Action, the Content with its Trigger and an end Actions with two, the
+  // second a full swipe (`swipeActionsTree`).
+  'swipe-actions': {},
   // A Root with its Link (`linkCardTree`).
   'link-card': {},
+  // A List of two Items and a Detail with its Back, Title and Empty (`listDetailTree`).
+  'list-detail': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
   // Field and Root with every part (`voiceRecorderTree`).
@@ -2730,6 +3102,19 @@ export const residues: Record<string, Residue> = {
     },
     unrendered: [WEB_NO_FIELD],
   },
+  // A Search with its Input, the Count, Previous, Next, the Content and the status region (`searchHighlightTree`).
+  'search-highlight': {},
+  // The parts the Root renders (`rollingNumberTree`): a currency, so a text stands before the run.
+  'rolling-number': {
+    fixed: { locale: 'en-US', format: { style: 'currency', currency: 'USD' } },
+    modes: [{ prop: 'value', values: [1234.5, -5] }],
+  },
+  // Idle, as the server renders it: the StartTrigger and the empty status (`cameraCaptureTree`).
+  'camera-capture': {},
+  // A named Root of three items with its bar, controls, Viewport and zones (`storiesTree`).
+  stories: {},
+  // The Viewport with its Content, the six buttons, Value, the instructions and the status region (`zoomableViewTree`).
+  'zoomable-view': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],
@@ -2842,6 +3227,11 @@ export const residues: Record<string, Residue> = {
   // As DateField; `hourCycle` 24 drops the day period, `granularity` adds the seconds.
   'time-field': {
     single: ['forceLeadingZeros', 'autoAdvance', 'segmentRole'],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // As TimeField with a duration's segments; `max` bounds the first.
+  'duration-field': {
+    single: ['largestUnit', 'granularity', 'unitDisplay', 'autoAdvance', 'segmentRole'],
     unrendered: [WEB_NO_FIELD],
   },
   // As TimeField, with the date's segments first.
@@ -3060,3 +3450,23 @@ export function enumerateStates(space: StateSpace): State[] {
   }
   return states.map((state) => (state.name ? state : { ...state, name: 'default' }))
 }
+
+knownDivergences['announcement-banner'] = [
+  {
+    framework: 'vue',
+    attribute: 'data-allow-mismatch',
+    states: (state) => state.props.storage !== 'cookie',
+    reason:
+      "Vue's own hydration hint, which no other renderer has an attribute for: the prehydration script writes `hidden` on the Region and the Items, which Vue would report as an attribute mismatch",
+  },
+  {
+    framework: 'web',
+    extra: 'button',
+    attribute: 'hidden',
+    alone: true,
+    states: (state) =>
+      Boolean((state.props.items as { dismissible?: boolean }[] | undefined)?.[0]?.dismissible === false),
+    reason:
+      "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Close for a message that is not dismissible",
+  },
+]

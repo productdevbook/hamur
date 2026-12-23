@@ -29,7 +29,7 @@ const ids = (...names: string[]) => names.map((name) => `/_hamur/fn/${doorId(nam
 browserDescribe("K59 · the reads of a layout, a page and its child, and refresh", () => {
   eachPreview((_library, target) => {
     browserTest(
-      "K59 · /k59/child, /k59 · a layout's useData().user shows in the server HTML and after a client navigation",
+      "K59 · /k59/child, /k59 · a layout's useData(reads) value shows in the server HTML and after a client navigation",
       target,
       async (page) => {
         await page.goto("/k59/child")

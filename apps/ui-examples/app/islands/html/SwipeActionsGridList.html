@@ -1,0 +1,104 @@
+<div class="stack">
+  <hamur-grid-list class="swipe-actions-list" id="swipe-grid" aria-label="Files">
+    <hamur-grid-list-item class="swipe-actions-item" data-value="Report.pdf">
+      <hamur-grid-list-item-content>
+        <hamur-swipe-actions class="swipe-actions">
+          <hamur-swipe-actions-content class="swipe-actions-content">
+            <span class="swipe-actions-body">
+              <span class="swipe-actions-name">Report.pdf</span>
+              <span class="swipe-actions-detail">2.4 MB, edited today</span>
+            </span>
+            <hamur-swipe-actions-trigger>
+              <button type="button" class="swipe-actions-trigger" aria-label="Actions for Report.pdf">More</button>
+            </hamur-swipe-actions-trigger>
+          </hamur-swipe-actions-content>
+          <hamur-swipe-actions-actions class="swipe-actions-actions">
+            <hamur-swipe-actions-action data-share>
+              <button type="button" class="swipe-actions-action">Share</button>
+            </hamur-swipe-actions-action>
+            <hamur-swipe-actions-action data-delete>
+              <button type="button" class="swipe-actions-action swipe-actions-danger">Delete</button>
+            </hamur-swipe-actions-action>
+          </hamur-swipe-actions-actions>
+        </hamur-swipe-actions>
+      </hamur-grid-list-item-content>
+    </hamur-grid-list-item>
+    <hamur-grid-list-item class="swipe-actions-item" data-value="Invoice.pdf">
+      <hamur-grid-list-item-content>
+        <hamur-swipe-actions class="swipe-actions">
+          <hamur-swipe-actions-content class="swipe-actions-content">
+            <span class="swipe-actions-body">
+              <span class="swipe-actions-name">Invoice.pdf</span>
+              <span class="swipe-actions-detail">180 KB, edited yesterday</span>
+            </span>
+            <hamur-swipe-actions-trigger>
+              <button type="button" class="swipe-actions-trigger" aria-label="Actions for Invoice.pdf">More</button>
+            </hamur-swipe-actions-trigger>
+          </hamur-swipe-actions-content>
+          <hamur-swipe-actions-actions class="swipe-actions-actions">
+            <hamur-swipe-actions-action data-share>
+              <button type="button" class="swipe-actions-action">Share</button>
+            </hamur-swipe-actions-action>
+            <hamur-swipe-actions-action data-delete>
+              <button type="button" class="swipe-actions-action swipe-actions-danger">Delete</button>
+            </hamur-swipe-actions-action>
+          </hamur-swipe-actions-actions>
+        </hamur-swipe-actions>
+      </hamur-grid-list-item-content>
+    </hamur-grid-list-item>
+    <hamur-grid-list-item class="swipe-actions-item" data-value="Notes.md">
+      <hamur-grid-list-item-content>
+        <hamur-swipe-actions class="swipe-actions">
+          <hamur-swipe-actions-content class="swipe-actions-content">
+            <span class="swipe-actions-body">
+              <span class="swipe-actions-name">Notes.md</span>
+              <span class="swipe-actions-detail">12 KB, edited Monday</span>
+            </span>
+            <hamur-swipe-actions-trigger>
+              <button type="button" class="swipe-actions-trigger" aria-label="Actions for Notes.md">More</button>
+            </hamur-swipe-actions-trigger>
+          </hamur-swipe-actions-content>
+          <hamur-swipe-actions-actions class="swipe-actions-actions">
+            <hamur-swipe-actions-action data-share>
+              <button type="button" class="swipe-actions-action">Share</button>
+            </hamur-swipe-actions-action>
+            <hamur-swipe-actions-action data-delete>
+              <button type="button" class="swipe-actions-action swipe-actions-danger">Delete</button>
+            </hamur-swipe-actions-action>
+          </hamur-swipe-actions-actions>
+        </hamur-swipe-actions>
+      </hamur-grid-list-item-content>
+    </hamur-grid-list-item>
+  </hamur-grid-list>
+  <p class="muted">Last action: <span id="swipe-grid-last">none</span></p>
+</div>
+
+<style>
+  hamur-grid-list-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/grid-list'
+  import '@hamur/ui-web/swipe-actions'
+
+  const root = document.querySelector('#swipe-grid')
+  const last = document.querySelector('#swipe-grid-last')
+
+  for (const item of root.querySelectorAll('hamur-grid-list-item')) {
+    const name = item.dataset.value
+    item.querySelector('[data-share]').addEventListener('click', () => {
+      last.textContent = `Shared ${name}`
+    })
+    item.querySelector('[data-delete]').addEventListener('click', () => {
+      item.remove()
+      last.textContent = `Deleted ${name}`
+    })
+    // A row's value and its action are properties.
+    item.value = name
+    item.onAction = () => {
+      last.textContent = `Opened ${name}`
+    }
+  }
+</script>

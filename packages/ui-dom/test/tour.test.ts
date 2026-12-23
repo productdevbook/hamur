@@ -245,6 +245,7 @@ describe('measuring', () => {
 
   it('centers a step without a target or with a zero-size target', () => {
     const element = document.createElement('div')
+    element.style.width = '0'
     document.body.append(element)
     expect(measureTourSpotlight(null, null, 8, 'auto')).toEqual({ centered: true, hole: null })
     expect(measureTourSpotlight(element, element, 8, 'auto')).toEqual({

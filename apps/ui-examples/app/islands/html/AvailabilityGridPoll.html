@@ -1,0 +1,91 @@
+<div class="availability-stack">
+  <hamur-availability-grid
+    id="availability-poll"
+    class="availability"
+    min-time="09:00"
+    max-time="17:00"
+    slot-duration="60"
+    read-only
+  >
+    <hamur-availability-grid-grid
+      ><table class="availability-table"></table
+    ></hamur-availability-grid-grid>
+    <div class="availability-footer">
+      <hamur-availability-grid-active-cell
+        class="availability-active"
+      ></hamur-availability-grid-active-cell>
+      <hamur-availability-grid-legend class="availability-legend">
+        <hamur-availability-grid-legend-item
+          level="0"
+          class="availability-level"
+        ></hamur-availability-grid-legend-item>
+        <hamur-availability-grid-legend-item
+          level="1"
+          class="availability-level"
+        ></hamur-availability-grid-legend-item>
+        <hamur-availability-grid-legend-item
+          level="2"
+          class="availability-level"
+        ></hamur-availability-grid-legend-item>
+        <hamur-availability-grid-legend-item
+          level="3"
+          class="availability-level"
+        ></hamur-availability-grid-legend-item>
+        <hamur-availability-grid-legend-item
+          level="4"
+          class="availability-level"
+        ></hamur-availability-grid-legend-item>
+      </hamur-availability-grid-legend>
+    </div>
+  </hamur-availability-grid>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/availability-grid'
+
+  const root = document.querySelector('#availability-poll')
+  root.days = ['2026-03-09', '2026-03-10', '2026-03-11', '2026-03-12']
+  root.responses = [
+    {
+      id: 'ada',
+      label: 'Ada',
+      value: [
+        { day: '2026-03-09', start: '09:00', end: '13:00' },
+        { day: '2026-03-10', start: '13:00', end: '17:00' },
+        { day: '2026-03-12', start: '10:00', end: '16:00' },
+      ],
+    },
+    {
+      id: 'ben',
+      label: 'Ben',
+      value: [
+        { day: '2026-03-09', start: '11:00', end: '15:00' },
+        { day: '2026-03-11', start: '09:00', end: '12:00' },
+        { day: '2026-03-12', start: '12:00', end: '17:00' },
+      ],
+    },
+    {
+      id: 'cem',
+      label: 'Cem',
+      value: [
+        { day: '2026-03-09', start: '10:00', end: '12:00' },
+        { day: '2026-03-10', start: '14:00', end: '16:00' },
+        { day: '2026-03-12', start: '13:00', end: '15:00' },
+      ],
+    },
+    {
+      id: 'dee',
+      label: 'Dee',
+      value: [
+        { day: '2026-03-11', start: '10:00', end: '14:00' },
+        { day: '2026-03-12', start: '13:00', end: '17:00' },
+      ],
+    },
+    {
+      id: 'eve',
+      label: 'Eve',
+      value: [{ day: '2026-03-12', start: '15:00', end: '17:00' }],
+    },
+  ]
+  root.labels = { grid: 'Team meeting' }
+</script>

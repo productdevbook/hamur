@@ -192,6 +192,12 @@ Positioner is Combobox's with `align="start"`; the other parts are Combobox's, g
 state. Its tests are the neutral suite in
 `tests/ui/src/mention-input/`.
 
+`token-field` is Hamur's own: `TokenField`, the parts of `MentionInput` rendered from dom's
+`tokenFieldPrimitive` with `comboboxRootCapability(tokenFieldKind, 'textarea')`, the polite and
+assertive status regions after the Root's children. The Input is an editing host whose content is
+rendered once from the first value (`getTokenFieldHTML`) and written by the controller after that,
+and the form's control is a hidden `<textarea>`.
+
 `transfer-list` is not upstream either (`docs/design/log/transfer-list.md`): `TransferList`
 (`Root`, `Source`, `Target`, `Label`, `Filter`, `List`, `Item`, `ItemText`, `ItemIndicator`,
 `Empty`, `Action`). The Root holds dom's `TransferListController`, is the Field's control, renders
@@ -321,6 +327,11 @@ attribute and CSS variable modules. The Trigger drops `openOnHover`, `delay` and
 `popupParts`' Trigger, so React does not write Popover's hover props to the element. Its tests are
 the neutral suite in `tests/ui/src/popconfirm/`.
 
+`truncated-text` is not upstream: `TruncatedText` (Root, Text, Portal, Positioner, Popup, Arrow), the
+popup renderer's parts over dom's `truncatedTextPrimitive` (`src/truncated-text/`). The Text passes
+its string child as `text` and the nearest `Tooltip.Provider`, and renders the two runs of
+`truncate="middle"`; a Popup without children shows the whole string.
+
 `spotlight` is not upstream either (`docs/design/log/spotlight.md`, decision 88, BN-541):
 `Spotlight`, eighteen parts in `src/spotlight/`. Root, Trigger, Portal, Backdrop, Viewport, Title,
 Description and Close are dom's `spotlightPrimitive` through `popupParts`; Popup is its Popup with
@@ -354,7 +365,10 @@ DownloadTrigger on `useButton`; the index re-exports `encodeQrCode`, `qrCodeToSV
 (BN-531), never modal and never dismissed by a press outside; the toggles pass the text of their
 children for the first render. Its tests are the neutral suite in
 `tests/ui/src/floating-panel/`.
-Nothing else here differs from upstream's exports.
+`inline-completion` (not upstream; spec: the suites of `packages/ui-dom/test`) is `createParts` over
+dom's `inlineCompletionPrimitive` and `inlineCompletionInputPrimitive` with `formControl`
+(`src/inline-completion/`); the Root renders the status region last and gives its instance to a
+`PromptInput.Input` inside it (`src/internals/completion-root.tsx`). Nothing else here differs from upstream's exports.
 `src/color-swatch-picker/`. `carousel` is not upstream either (`docs/design/log/carousel.md`):
 `Carousel` (`Root`, `Viewport`, `Slide`, `Previous`, `Next`, `AutoplayControl`, `TabList`, `Tab`,
 `Value`) is the generic renderer's parts of dom's `carouselPrimitive` (BN-534); its tests are the neutral
@@ -421,7 +435,8 @@ primitive (BN-744);
 `yearFieldPrimitive` (BN-494 to BN-496), one shared segment layer: each Root is
 `createSegmentFieldRoot(primitive)` (`src/internals/segment-field/segmentField.tsx`, the Field
 link, the value text and the hidden input after the Root), and DateField's `Input`, `Segment` and
-`Clear` are the five fields' parts, on dom's `DateFieldController` (which resets the month and year
+`Clear` are the five fields' parts (and those of `duration-field`, not upstream, the same
+`createSegmentFieldRoot` over dom's `durationFieldPrimitive`), on dom's `DateFieldController` (which resets the month and year
 kinds with their form). `DateFieldRootImpl` maps a picker's kind to its Root. `date-picker` and `date-range-picker` are the generic renderer's parts of dom's
 `datePickerPrimitive` and `dateRangePickerPrimitive` (BN-501), one shared picker layer: each Root
 is `createPickerRoot(primitive)` (`src/internals/picker/picker.tsx`, a `PopoverRoot` around the
@@ -458,7 +473,11 @@ image compare research note) is `createParts` over dom's `imageComparePrimitive`
 `src/image-compare/`. `phone-input` (not upstream; spec: the decision of the phone input
 research note) is `anchoredPopupParts` over dom's `phoneInputPrimitive` with a group element of its
 own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are the neutral suite in
-`src/phone-input/`. `voice-recorder` (not upstream; spec: the neutral suite in `tests/ui/src/voice-recorder/`) is
+`src/phone-input/`. `payment-card` (not upstream; spec: the neutral suite in `tests/ui/src/payment-card/`) is
+`createParts` over dom's `paymentCardPrimitive` (Root, Brand) and, for the Number, Expiry and Cvc,
+`paymentCardNumberPrimitive`, `paymentCardExpiryPrimitive` and `paymentCardCvcPrimitive`, each
+its Field's control (`src/payment-card/`).
+`voice-recorder` (not upstream; spec: the neutral suite in `tests/ui/src/voice-recorder/`) is
 `createParts` over dom's `voiceRecorderPrimitive`; the Time's texts and the Waveform's bars are
 rendered by the adapter (`src/voice-recorder/`). `bottom-navigation` (not upstream; spec: the neutral suite in
 `tests/ui/src/bottom-navigation/`) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
@@ -470,8 +489,18 @@ dom's `logPrimitive` (`src/log/`): the Viewport renders the prehydration script 
 and the Status takes no children, since the primitive writes them. `link-card` (not upstream) is
 `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`); the Root's handlers for a press run after
 the React handlers inside it. `loading-overlay` (not upstream) is `createParts` over dom's `loadingOverlayPrimitive`
-(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`). Nothing else here differs
-from upstream's exports.
+(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`).
+`drill-down-menu` (not upstream) is `createParts` over dom's
+`drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level and its parts:
+each Level its own instance, given the Root's) (`src/drill-down-menu/`). `list-detail` (not
+upstream) is `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty)
+(`src/list-detail/`). `search-highlight` (not
+upstream) is `createParts` over dom's `searchHighlightPrimitive` (`src/search-highlight/`), with Search rendering
+`SearchField.Root` over the query and hiding the Field, Form and Fieldset around it. `availability-grid`
+(not upstream) is `createParts` over dom's `availabilityGridPrimitive` (`src/availability-grid/`): each header renders
+its button, the Grid's children may be a function of the days and rows, and the Root ends with the hidden input and
+the status region.
+Nothing else here differs from upstream's exports.
 
 ## Color Mode
 
@@ -703,6 +732,26 @@ helper `tests/ui-upstream/react/test/filterDropdown.tsx` imports the removed `us
 `MenuFilterPopupInteraction`, the one Menu's popup runs. The parts stay: 25 of the 28 tests render them
 (`docs/design/log/as-built/618.md`).
 
+## Announcement Banner
+
+`import { AnnouncementBanner } from '@hamur/ui-react/announcement-banner'`: `Root`, `Region`, `Item`, `Close` and `Status`.
+
+```tsx
+<AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+  <AnnouncementBanner.Status />
+  <AnnouncementBanner.Region>
+    <AnnouncementBanner.Item value="outage">
+      Uploads are failing. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+    <AnnouncementBanner.Item value="release">
+      Version 4 is out. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+  </AnnouncementBanner.Region>
+</AnnouncementBanner.Root>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. Each part takes `render` and `className`.
+
 ## Sticky
 
 `import { Sticky } from '@hamur/ui-react/sticky'`: one part, a `<div>`; `render` gives another element.
@@ -745,6 +794,30 @@ in the app's stylesheet:
   --sticky-focus-scroll-padding: 0px;
 }
 ```
+
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-react/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value`, `defaultValue`, `onValueChange`, `focusTarget` and `labels`.
+
+```tsx
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
 
 ## Header
 
@@ -795,6 +868,66 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-react/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-react/section-nav'
+```
+
+```tsx
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>
+        Code
+      </SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
 ## Loading Overlay
 
 `import { LoadingOverlay } from '@hamur/ui-react/loading-overlay'`: `LoadingOverlay.Root`, `.Content`
@@ -817,5 +950,206 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Reasoning Disclosure
+
+`import { ReasoningDisclosure } from '@hamur/ui-react/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's
+`reasoningDisclosurePrimitive`. A block for the output of a run, such as the reasoning of an assistant
+or a tool call.
+
+The app gives `status` (`running`, `done` or `error`). The block opens while the run goes on and closes
+`closeDelay` after it is done, unless the reader has opened, closed or used it. Time says how long the
+run has taken (`duration` for a stored message), the Viewport stays at its end while running, and the
+Status says once that the run ended; place it outside the Trigger and the Panel, and leave it out
+inside a Log.
+
+## Rolling Number
+
+`import { RollingNumber } from '@hamur/ui-react/rolling-number'`: one part, a `<span>`; `render` gives
+another element. It takes no children.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `animated={false}` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+}
+```
+
+## Message Thread
+
+`import { MessageThread } from '@hamur/ui-react/message-thread'`: a conversation over Log. `Root`,
+`Viewport` (name it with `aria-label`), `Content` and `Status` hold it; each message is a `Message`
+with an `Author`, a `Time` and a `Body`; `DateSeparator` and `UnreadMarker` sit between messages;
+`Branches` with `BranchPrevious`, `BranchCount` and `BranchNext` step through a message's
+alternative replies; `JumpToEnd` returns to the end.
+
+`getMessageThreadRows(messages, { getId, getAuthor, getDate, timeZone, unreadId, groupGap })` gives
+the rows to render, with their keys. Pass `locale` and `timeZone` to the Root with server rendering.
+The Root's `actionsRef` gives `scrollToEnd()`, `scrollToMessage(id, { focus })` and
+`scrollToUnread()`. Only a Body is announced; `data-log-ignore` leaves an element out.
+
+## Camera Capture
+
+`import { CameraCapture } from '@hamur/ui-react/camera-capture'`: `CameraCapture.Root`, `.Video`, `.Preview`, `.StartTrigger`, `.CaptureTrigger`,
+`.RetakeTrigger`, `.ConfirmTrigger`, `.StopTrigger`, `.DeviceSelect` and `.ErrorMessage`.
+
+```tsx
+<CameraCapture.Root onCapture={(file) => upload(file)}>
+  <CameraCapture.Video />
+  <CameraCapture.Preview />
+  <CameraCapture.ErrorMessage />
+  <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+  <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+  <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+  <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+  <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+  <CameraCapture.DeviceSelect />
+</CameraCapture.Root>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`import { Stories } from '@hamur/ui-react/stories'`: `Stories.Root`, `.Progress`,
+`.ProgressSegment`, `.AutoplayControl`, `.MuteButton`, `.Viewport`, `.Item`, `.Previous` and `.Next`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-react/swipe-actions'`. `openSide`, `defaultOpenSide`,
+`onOpenSideChange`, `onOpenSideChangeComplete` and `actionsRef` (`open(side)`, `close()`) are on the Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `AnimatedImage` (`Root`, `PlayControl`, `Image`, `Still`) is the generic
+renderer's parts of dom's `animatedImagePrimitive` (`src/animated-image/`). The Image renders a
+`<picture>` with the `<source>` around the `<img>` when it has a `stillSrc`; `className`, `ref` and
+`render` stay on the `<img>`. Its tests are the neutral suite in `tests/ui/src/animated-image/`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-react/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. For a picture,
+`<ZoomableView.Content render={<img src="/map.jpg" alt="Map of the valley" />} />`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

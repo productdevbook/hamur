@@ -37,7 +37,7 @@ async function wasmApp(
 
 const SERVER_FILES: Record<string, string> = {
   "app/wasm/host.ts": `export const double = (n: number): number => n * 2;\n`,
-  "app/pages/index.load.ts": `import init from "../add.wasm?init";\nexport const load = async () => ({ sum: ((await init()).exports.add as (a: number, b: number) => number)(1, 2) });\n`,
+  "app/pages/index.ts": `import { read } from "hamur/app";\nimport init from "../add.wasm?init";\nconst loadSum = async () => ((await init()).exports.add as (a: number, b: number) => number)(1, 2);\nexport const reads = { sum: read(loadSum) };\nexport default () => "home";\n`,
   "GET /add": `import { add } from "../../app/add.wasm";\nexport default () => String(add(1, 2));`,
   "GET /module": `import mod from "../../app/add.wasm?module";\nexport default () => String(mod instanceof WebAssembly.Module);`,
   "GET /quad": `import { quad } from "../../app/wasm/quad.wasm";\nexport default () => String(quad(3));`,
@@ -46,7 +46,7 @@ const SERVER_FILES: Record<string, string> = {
 const SERVER_BINARIES = () => ({ "app/add.wasm": addWasm(), "app/wasm/quad.wasm": quadWasm("./host.ts") })
 const payload = (html: string) =>
   parse(html.match(/<script type="application\/json" id="__hamur_payload">([\s\S]*?)<\/script>/)![1]!) as {
-    data: Record<string, unknown>
+    reads: Record<string, unknown>
   }
 const ADD_NAME = assetName("add.wasm", sha256Hex(addWasm()))
 
@@ -108,7 +108,7 @@ test("an app with no shared/ and no server/ directory gets no wasm declarations 
 })
 
 for (const runtime of ["bun", "node"] as const) {
-  test(`on ${runtime}, ?init gives 3 in an SSR loader, import { add } and an import resolved from the file's directory work, ?module is a WebAssembly.Module, and the file is copied to .output/server/wasm/`, async () => {
+  test(`on ${runtime}, ?init gives 3 in a read of a rendered page, import { add } and an import resolved from the file's directory work, ?module is a WebAssembly.Module, and the file is copied to .output/server/wasm/`, async () => {
     const { root } = await wasmApp(SERVER_FILES, runtime, SERVER_BINARIES())
     await build(await createContext({ rootDir: root }))
     expect((await readdir(join(root, ".output/server/wasm"))).sort()).toEqual(
@@ -116,7 +116,7 @@ for (const runtime of ["bun", "node"] as const) {
     )
     const served = await serveOutput(root, runtime)
     servers.push(served)
-    expect(payload(await (await fetch(`${served.origin}/`)).text()).data.index).toEqual({ sum: 3 })
+    expect(payload(await (await fetch(`${served.origin}/`)).text()).reads.index).toEqual({ sum: 3 })
     expect(await (await fetch(`${served.origin}/add`)).text()).toBe("3")
     expect(await (await fetch(`${served.origin}/module`)).text()).toBe("true")
     expect(await (await fetch(`${served.origin}/quad`)).text()).toBe("12")
@@ -202,14 +202,14 @@ test("a page that a cloudflare build prerenders gets a WebAssembly.Module, from 
     const { root } = await wasmApp(
       {
         ...WORKERS_PACKAGE,
-        "app/pages/index.load.ts": `import mod from "../add.wasm?module";\nimport { add } from "wasm-package";\nexport const load = () => ({ text: [mod instanceof WebAssembly.Module, add(1, 2)].join() });`,
+        "app/pages/index.ts": `import { read } from "hamur/app";\nimport mod from "../add.wasm?module";\nimport { add } from "wasm-package";\nconst loadText = () => [mod instanceof WebAssembly.Module, add(1, 2)].join();\nexport const reads = { text: read(loadText) };\nexport default () => "home";`,
         "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", prerender: { routes: ["/"], workers: ${workers} } }));`,
       },
       "cloudflare",
       { "app/add.wasm": addWasm(), "node_modules/wasm-package/add.wasm": addWasm() },
     )
     await build(await createContext({ rootDir: root }))
-    expect(payload(await Bun.file(join(root, ".output/public/index.html")).text()).data.index).toEqual({
+    expect(payload(await Bun.file(join(root, ".output/public/index.html")).text()).reads.index).toEqual({
       text: "true,3",
     })
   }
@@ -218,13 +218,11 @@ test("a page that a cloudflare build prerenders gets a WebAssembly.Module, from 
 test("an app file's default import of the plain form fails in a cloudflare build too", async () => {
   const { root } = await wasmApp(
     {
-      "app/pages/index.load.ts": `import add from "../add.wasm";\nexport const load = () => ({ add: String(add) });`,
+      "app/pages/index.ts": `import { read } from "hamur/app";\nimport add from "../add.wasm";\nconst loadAdd = () => String(add);\nexport const reads = { add: read(loadAdd) };\nexport default () => "home";`,
     },
     "cloudflare",
   )
-  await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
-    DEFAULT_IMPORT.replace("index.ts", "index.load.ts"),
-  )
+  await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(DEFAULT_IMPORT)
 }, 120_000)
 
 if (!findWorkerd()) {

@@ -2,6 +2,8 @@ import { createAttachmentKey } from 'svelte/attachments'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { useFormControl } from '../internals/primitive-form.svelte'
 import { promptInputKeyHint } from '@hamur/ui-dom/prompt-input'
+import { inlineCompletionKeyHint } from '@hamur/ui-dom/inline-completion'
+import { inlineCompletionKeyHintId } from '../inline-completion/inlineCompletionParts.svelte'
 import { nameComponent, useInstance, useSelect } from '../internals/primitive.svelte'
 import { textarea } from '../textarea-autosize/textareaRender.svelte'
 import { useTextareaAutosizeOptions } from '../textarea-autosize/textareaAutosizeParts.svelte'
@@ -27,8 +29,9 @@ export const promptInputKeyHintId = (uid: string) => `base-ui-${uid}-key-hint`
 /** Textarea Autosize's options, and the Root the Input is linked to. */
 export function usePromptInputInputOptions(uid: string, authored: () => Props, rest: () => Props) {
   const root = usePromptInputInstance()
+  const completion = useInstance('inline-completion') ?? undefined
   const own = useTextareaAutosizeOptions(uid, authored, rest)
-  return () => ({ ...own(), root })
+  return () => ({ ...own(), root, completion })
 }
 
 /** Textarea Autosize's part, described by the key description while there is one. */
@@ -39,6 +42,8 @@ export function usePromptInputInput(
   restProps: () => Props,
 ) {
   const hint = useSelect(usePromptInputInstance(), promptInputKeyHint)
+  const completion = useInstance('inline-completion')
+  const completionHint = completion ? useSelect(completion, inlineCompletionKeyHint) : undefined
   const control = useFormControl(instance, uid, options, () => {
     const { rows: _rows, ...rest } = restProps()
     return rest
@@ -49,9 +54,14 @@ export function usePromptInputInput(
     const own = rest['aria-describedby'] as string | undefined
     return {
       ...rest,
-      'aria-describedby': hint.value
-        ? [promptInputKeyHintId(uid), own].filter(Boolean).join(' ')
-        : own,
+      'aria-describedby':
+        [
+          hint.value && promptInputKeyHintId(uid),
+          completionHint?.value && inlineCompletionKeyHintId(uid),
+          own,
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
       render: restProps().render ?? textarea,
       [key]: (node: HTMLElement) => {
         control.ref(node)

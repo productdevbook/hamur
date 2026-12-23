@@ -5,7 +5,9 @@ import {
   compareFieldValues,
   createChangeEventDetails,
   DEFAULT_FIELD_LABELS,
+  dropHiddenParts,
   emptyFieldParts,
+  fillFieldParts,
   formatFieldValueText,
   getFieldGroupAriaProps,
   getFieldHiddenInput,
@@ -15,6 +17,7 @@ import {
   getRangeError,
   getSegmentText,
   isFieldComplete,
+  isFieldSeparator,
   isFieldStarted,
   isLocaleRtl,
   isValidDate,
@@ -39,8 +42,11 @@ import type {
   DateFieldLabels,
   DateFieldSegmentRole,
   DateString,
+  DurationFieldUnitDisplay,
+  DurationLargestUnit,
   FieldChangeReason,
   FieldConfig,
+  FieldConfigInput,
   FieldEditableType,
   FieldHiddenInput,
   FieldParts,
@@ -75,6 +81,11 @@ export interface DateFieldControllerParams {
   hourCycle: 12 | 24 | undefined
   granularity: TimeGranularity | undefined
   step: number | undefined
+  /** A duration's top segment and its unit words. */
+  largestUnit?: DurationLargestUnit | undefined
+  unitDisplay?: DurationFieldUnitDisplay | undefined
+  /** Makes the configuration of a kind with rules of its own; `resolveFieldConfig` by default. */
+  resolveConfig?: ((params: DateFieldControllerParams) => FieldConfig) | undefined
   forceLeadingZeros: boolean | undefined
   disabled: boolean
   readOnly: boolean
@@ -122,6 +133,8 @@ export interface DateFieldModel {
 interface Typing {
   type: FieldEditableType | null
   buffer: string
+  /** A full segment moved focus here, so a separator typed now is the one that ends it. */
+  advanced?: boolean | undefined
 }
 
 const COMPONENT_NAMES: Record<DateFieldKind, string> = {
@@ -130,6 +143,7 @@ const COMPONENT_NAMES: Record<DateFieldKind, string> = {
   datetime: 'DateTimeField',
   month: 'MonthField',
   year: 'YearField',
+  duration: 'DurationField',
 }
 
 const EXPECTED_VALUES: Record<DateFieldKind, string> = {
@@ -138,6 +152,7 @@ const EXPECTED_VALUES: Record<DateFieldKind, string> = {
   datetime: 'a date and time such as "2026-11-07T14:30"',
   month: 'a month such as "2026-11"',
   year: 'a four-digit year such as "2026"',
+  duration: 'an ISO 8601 duration of days, hours, minutes and seconds such as "PT1H30M"',
 }
 
 const INVALID_VALUE = (prop: string, kind: DateFieldKind, received: unknown) =>
@@ -147,6 +162,10 @@ const CC_EXP_WARNING = (kind: DateFieldKind) =>
   `${COMPONENT_NAMES[kind]}: \`autoComplete="cc-exp"\` names a card's expiry month and year, ` +
   'which only MonthField and YearField edit, so the segments are written with ' +
   '`autocomplete="off"`. Pass `"bday"` or `"off"`.'
+
+const STEP_WARNING = (kind: DateFieldKind, step: number) =>
+  `${COMPONENT_NAMES[kind]}: \`step\` (${step}) is not a whole number of one segment's unit within that ` +
+  'segment, so the arrow keys move by 1. Pass seconds that are, such as 30, 900 or 3600.'
 
 const CONTROLLED_WARNING = (kind: DateFieldKind) =>
   `${COMPONENT_NAMES[kind]}: \`${COMPONENT_NAMES[kind]}.Root\` was given a \`value\` without ` +
@@ -170,7 +189,7 @@ export function checkDateFieldControlled(options: {
 }
 
 /**
- * The segment, keyboard and focus logic of DateField, TimeField and DateTimeField that does not
+ * The segment, keyboard and focus logic of DateField, TimeField and their siblings that does not
  * depend on a framework. The adapter owns the value (controlled or not) and tells the controller
  * through `getParams`; the controller owns the segments' numbers (a partial value lives here), the
  * digits being typed and which segment has focus. Every segment input registers its element, and
@@ -187,6 +206,7 @@ export class DateFieldController {
   private synced: string | null | undefined = undefined
   private lastParams: DateFieldControllerParams | null = null
   private configKey = ''
+  private literalKey = ''
   private config: FieldConfig | null = null
   private reported = ''
   private version = 0
@@ -215,10 +235,16 @@ export class DateFieldController {
       params.granularity,
       params.step,
       params.forceLeadingZeros,
+      params.largestUnit,
     ].join('|')
-    if (!this.config || key !== this.configKey) {
-      this.config = resolveFieldConfig(params)
-      if (this.configKey) {
+    // Only a duration's limit and words depend on these: the numbers stay as they are.
+    const literalKey = params.resolveConfig ? `${params.max}|${params.unitDisplay}` : ''
+    if (!this.config || key !== this.configKey || literalKey !== this.literalKey) {
+      this.config = params.resolveConfig
+        ? params.resolveConfig(params)
+        : resolveFieldConfig(params as FieldConfigInput)
+      this.literalKey = literalKey
+      if (this.configKey && key !== this.configKey) {
         // The cycle or the segments changed: the numbers are read again from the value.
         this.synced = undefined
       }
@@ -304,6 +330,9 @@ export class DateFieldController {
     if (params.autoComplete === 'cc-exp' && !unit) {
       warn(CC_EXP_WARNING(params.kind))
     }
+    if (config.rules && params.step !== undefined && config.step === null) {
+      warn(STEP_WARNING(params.kind, params.step))
+    }
     for (const [prop, text] of [
       ['min', params.min],
       ['max', params.max],
@@ -361,7 +390,7 @@ export class DateFieldController {
       on<ClipboardEvent>('paste', (event) => this.onPaste(type, event)),
       on<ClipboardEvent>('cut', (event) => this.onCut(type, event)),
       on<FocusEvent>('focus', () => this.onFocus(type, element)),
-      on<FocusEvent>('blur', () => this.onBlur(type)),
+      on<FocusEvent>('blur', (event) => this.onBlur(type, event)),
       on<MouseEvent>('click', () => element.select()),
     ]
     this.elements.set(type, { element, off: () => offs.forEach((off) => off()) })
@@ -370,7 +399,8 @@ export class DateFieldController {
   /** Registers the hidden native input, which carries the validity. */
   registerHidden = (element: HTMLInputElement | null) => {
     this.hidden = element
-    this.formReset.sync(element && isFieldUnitKind(this.getParams().kind) ? element : null)
+    const { kind } = this.getParams()
+    this.formReset.sync(element && (isFieldUnitKind(kind) || kind === 'duration') ? element : null)
   }
 
   private handleReset(event: Event) {
@@ -471,11 +501,16 @@ export class DateFieldController {
     this.changed()
   }
 
-  private onBlur(type: FieldEditableType) {
+  private onBlur(type: FieldEditableType, event: FocusEvent) {
     const pending = this.typing.buffer !== ''
     this.typing = { type: null, buffer: '' }
     if (this.focused === type) {
       this.focused = null
+    }
+    const zeroed = !this.isSegment(event.relatedTarget) && this.model().config.rules !== undefined
+    if (zeroed) {
+      this.parts = fillFieldParts(this.model().config, this.parts)
+      this.version += 1
     }
     if (pending) {
       // What was being typed counts now (a year of fewer than four digits is that year), and a
@@ -485,7 +520,13 @@ export class DateFieldController {
       this.emit('blur')
     }
     this.changed()
-    this.syncElement(type)
+    for (const each of zeroed ? this.elements.keys() : [type]) {
+      this.syncElement(each)
+    }
+  }
+
+  private isSegment(target: EventTarget | null) {
+    return [...this.elements.values()].some(({ element }) => element === target)
   }
 
   /** Puts the segment's text back into its input, whatever the browser did to it. */
@@ -521,7 +562,9 @@ export class DateFieldController {
     buffer: string,
     reason: FieldChangeReason,
   ) {
-    this.parts = parts
+    if (parts !== this.parts) {
+      this.parts = dropHiddenParts(this.model().config, parts)
+    }
     this.typing = { type, buffer }
     this.version += 1
     this.model()
@@ -566,7 +609,7 @@ export class DateFieldController {
   }
 
   private placeholderParts(params: DateFieldControllerParams, config: FieldConfig) {
-    const needsDate = config.kind !== 'time'
+    const needsDate = config.kind !== 'time' && config.kind !== 'duration'
     const today =
       needsDate && !(params.placeholderValue && isValidDate(params.placeholderValue.slice(0, 10)))
         ? (params.today ?? getTodayDate(params.timeZone))
@@ -588,6 +631,10 @@ export class DateFieldController {
     for (const character of Array.from(toAsciiDigits(text))) {
       const params = this.getParams()
       const { config, parts } = this.model()
+      const separator = isFieldSeparator(character)
+      if (separator && this.typing.type === current && this.typing.advanced) {
+        continue
+      }
       const buffer = this.typing.type === current ? this.typing.buffer : ''
       const edit = typeCharacter(config, parts, current, buffer, character)
       this.set(edit.parts, current, edit.buffer, 'type')
@@ -608,9 +655,9 @@ export class DateFieldController {
       if (!next) {
         break
       }
-      this.typing = { type: next, buffer: '' }
       current = next
       this.focusSegment(next)
+      this.typing = { type: next, buffer: '', advanced: !separator }
     }
   }
 
@@ -842,8 +889,10 @@ export class DateFieldController {
       this.syncElement(type)
       return
     }
+    // One number is the whole value of a quantity's only segment, so it was refused, not misplaced.
+    const refused = config.rules !== undefined && config.types.length === 1
     const digits = toAsciiDigits(text).trim()
-    if (/^\d+$/.test(digits)) {
+    if (!refused && /^\d+$/.test(digits)) {
       this.insertText(type, digits, event)
     }
   }

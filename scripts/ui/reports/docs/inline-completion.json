@@ -1,0 +1,1503 @@
+{
+  "component": "InlineCompletion",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/inline-completion.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/inline-completion/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/inline-completion/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/inline-completion/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/inline-completion/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/inline-completion/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Root",
+      "export": "InlineCompletionRoot",
+      "description": "Offers a continuation of the text in the field inside it: an `InlineCompletion.Input` or a\n`PromptInput.Input`. Renders a `<div>` element.",
+      "props": [
+        {
+          "name": "suggestion",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The text offered after the caret, to stream it or to ask for it on your own schedule. It is shown\nonly while the caret is at the end of the focused field and no input method composes.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "suggestion",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "suggestion",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "suggestion",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "suggestion",
+              "via": "input"
+            },
+            "solid": {
+              "name": "suggestion",
+              "via": "prop"
+            },
+            "web": {
+              "name": "suggestion",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultSuggestion",
+          "type": "string",
+          "default": "''",
+          "required": false,
+          "description": "The text offered when the component is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultSuggestion",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultSuggestion",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultSuggestion",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultSuggestion",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultSuggestion",
+              "via": "prop"
+            },
+            "web": {
+              "name": "suggestion",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onSuggestionChange",
+          "type": "((suggestion: string, eventDetails: InlineCompletionRootSuggestionChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the suggestion changes: a new one arrived, the part of it that was\ntyped or accepted is gone, or it no longer applies and is empty.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onSuggestionChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "suggestionChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onSuggestionChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "suggestionChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onSuggestionChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "suggestionchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "suggestionAction",
+          "type": "((request: InlineCompletionRequest, details: { signal: AbortSignal }) => string | Promise<string>)",
+          "default": null,
+          "required": false,
+          "description": "A function that returns the text to offer after `request.value`, or a promise of it. It runs once\ntyping has paused for `delay`, with a `signal` that is aborted when the text or the caret changes.\nA failure shows nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "suggestionAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "suggestionAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "suggestionAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "suggestionAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "suggestionAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "suggestionAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "delay",
+          "type": "number",
+          "default": "300",
+          "required": false,
+          "description": "How long typing pauses before a suggestion is asked for, in milliseconds.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "delay",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "delay",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "delay",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "delay",
+              "via": "input"
+            },
+            "solid": {
+              "name": "delay",
+              "via": "prop"
+            },
+            "web": {
+              "name": "delay",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minLength",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The length of the text from which a suggestion is asked for.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minLength",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minLength",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minLength",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minLength",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minLength",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-length",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "announceDelay",
+          "type": "number",
+          "default": "1000",
+          "required": false,
+          "description": "How long a suggestion stands before screen readers hear it, in milliseconds.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "announceDelay",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "announceDelay",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "announceDelay",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "announceDelay",
+              "via": "input"
+            },
+            "solid": {
+              "name": "announceDelay",
+              "via": "prop"
+            },
+            "web": {
+              "name": "announce-delay",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether suggestions are off. The field keeps working.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onAccept",
+          "type": "((text: string, eventDetails: InlineCompletionRootAcceptEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired before accepted text is inserted, with `details.unit` `all` or `word`. Call\n`details.cancel()` to insert nothing.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onAccept",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "accept",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onAccept",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onAccept",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onAccept",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onDismiss",
+          "type": "((eventDetails: InlineCompletionRootDismissEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when the suggestion is dismissed with Escape or `actionsRef.current.dismiss()`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onDismiss",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "dismiss",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onDismiss",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onDismiss",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onDismiss",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<InlineCompletionLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts, in English by default: the name of the Accept (`accept`), the description of the field\n(`keyHint`) and the announcements (`suggestion`, `accepted`). An empty one is left out.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<InlineCompletionRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `accept(unit)`, `dismiss()` and `request()`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: InlineCompletionRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: InlineCompletionRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, InlineCompletionRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:suggestion",
+            "reason": "v-model of `suggestion`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-inline-completion",
+      "dataAttributes": [
+        {
+          "name": "data-suggestion",
+          "description": "Present while a suggestion is shown."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while `suggestionAction` runs."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when suggestions are off."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--inline-completion-caret-x",
+          "description": "The horizontal place of the caret in the Root, while a suggestion is shown.",
+          "type": "length"
+        },
+        {
+          "name": "--inline-completion-caret-y",
+          "description": "The top of the caret in the Root, while a suggestion is shown.",
+          "type": "length"
+        },
+        {
+          "name": "--inline-completion-caret-height",
+          "description": "The height of the caret, while a suggestion is shown.",
+          "type": "length"
+        }
+      ]
+    },
+    {
+      "name": "Input",
+      "export": "InlineCompletionInput",
+      "description": "The text field: a textarea that grows with its text and the suggestion between `minRows` and\n`maxRows`, and works with Field. Render an `<input>` in its place for a single line.\nRenders a `<textarea>` element.",
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The id of the textarea element.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "id",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "id",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "id",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "id",
+              "via": "input"
+            },
+            "solid": {
+              "name": "id",
+              "via": "prop"
+            },
+            "web": {
+              "name": "id",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "The value of the textarea. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: unknown, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minRows",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The smallest height, in rows.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minRows",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minRows",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minRows",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minRows",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minRows",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-rows",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxRows",
+          "type": "number",
+          "default": "Infinity",
+          "required": false,
+          "description": "The largest height, in rows. Past it the textarea scrolls.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxRows",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxRows",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxRows",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxRows",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxRows",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-rows",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onHeightChange",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Callback fired with the border-box height in CSS pixels after mount and after each change.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onHeightChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "heightChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onHeightChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "heightChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onHeightChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onHeightChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `updateHeight()` sizes the textarea again.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: InlineCompletionInputState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: InlineCompletionInputState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, InlineCompletionInputState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-inline-completion-input",
+      "dataAttributes": [
+        {
+          "name": "data-suggestion",
+          "description": "Present while a suggestion is shown."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the field is disabled."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched (inside Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the value has changed (inside Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the field is filled (inside Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the field is focused (inside Field.Root)."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is in a valid state (inside Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is in an invalid state (inside Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Ghost",
+      "export": "InlineCompletionGhost",
+      "description": "The suggestion, drawn after the caret in the text style of the field and hidden from assistive\ntechnology, which hears it from the Root. Give it a color.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: InlineCompletionGhostState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: InlineCompletionGhostState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, InlineCompletionGhostState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-inline-completion-ghost",
+      "dataAttributes": [
+        {
+          "name": "data-suggestion",
+          "description": "Present while a suggestion is shown."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Accept",
+      "export": "InlineCompletionAccept",
+      "description": "Accepts the whole suggestion, for a touch screen, whose keyboard has no Tab. Hidden without a\nsuggestion and left out of the tab order.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: InlineCompletionAcceptState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: InlineCompletionAcceptState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, InlineCompletionAcceptState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-inline-completion-accept",
+      "dataAttributes": [
+        {
+          "name": "data-suggestion",
+          "description": "Present while a suggestion is shown."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Root:onAccept:missing",
+      "message": "angular Root lacks `onAccept` (expected `accept`)",
+      "allowed": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onDismiss:missing",
+      "message": "angular Root lacks `onDismiss` (expected `dismiss`)",
+      "allowed": "`onDismiss` is a function input in Angular, not an `dismiss` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onAccept:extra",
+      "message": "angular Root declares `onAccept`, which React does not",
+      "allowed": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onDismiss:extra",
+      "message": "angular Root declares `onDismiss`, which React does not",
+      "allowed": "`onDismiss` is a function input in Angular, not an `dismiss` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
+      "tracked": null
+    },
+    {
+      "id": "svelte:Input:autofocus:extra",
+      "message": "svelte Input declares `autofocus`, which React does not",
+      "allowed": "The HTML attribute of the field, which the adapter declares and the React docs leave to the native element's props.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:actionsRef:missing",
+      "message": "angular Input lacks `actionsRef` (expected `actionsRef`)",
+      "allowed": "The Angular Input is exported as `hamurInlineCompletionInput` and has Textarea Autosize's `updateHeight()` as its own method, so a template reference calls it without an `actionsRef` input.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:autoFocus:extra",
+      "message": "angular Input declares `autoFocus`, which React does not",
+      "allowed": "The HTML attribute of the field, which the adapter declares and the React docs leave to the native element's props.",
+      "tracked": null
+    },
+    {
+      "id": "solid:Input:autoFocus:extra",
+      "message": "solid Input declares `autoFocus`, which React does not",
+      "allowed": "The HTML attribute of the field, which the adapter declares and the React docs leave to the native element's props.",
+      "tracked": null
+    },
+    {
+      "id": "web:KeyHint:extra",
+      "message": "web has a KeyHint part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

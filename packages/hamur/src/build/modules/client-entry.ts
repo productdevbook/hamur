@@ -71,8 +71,6 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   shallow: join(import.meta.dir, "../../app/navigator/shallow.ts"),
   intercepts: join(import.meta.dir, "../../app/navigator/intercept.ts"),
   pendingComponents: join(import.meta.dir, "../../app/navigator/pending.ts"),
-  loaders: join(import.meta.dir, "../../app/navigator/loaders.ts"),
-  loads: join(import.meta.dir, "../../app/navigator/loads.ts"),
   readsChunk: join(import.meta.dir, "../../app/navigator/reads-chunk.ts"),
   reads: join(import.meta.dir, "../../app/navigator/reads.ts"),
   serverHTML: join(import.meta.dir, "../../app/server-component.ts"),
@@ -89,23 +87,20 @@ const everyRoute = (routes: RouteRecord[]): RouteRecord[] =>
     ...Object.values(route.slots ?? {}).flatMap((slot) => [...everyRoute(slot.routes), ...everyRoute(slot.intercepts)]),
   ])
 
-/** The browser reads every page's data from its payload file and runs no `load`. */
+/** The browser takes every page's reads from its payload file. */
 const readsPrerendered = ({ options }: HamurContext): boolean =>
   runtimeName(options.preset) === "static" && !options.dev && options.app.history !== "hash"
 
 /**
  * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
- * sets one, intercepting routes, pending components, the cache of `load` data, server-only pages and pages entered by a
- * document only when the route tree or a layout has one, and all of these always in dev, where a page's `meta.rules` or a new
- * file can add one; what runs the `load`s only with `runsLoadsAtStart`, and what runs the pages' `reads` only where the server
- * renders no page.
+ * sets one, intercepting routes, pending components, server-only pages and pages entered by a document only when the route tree
+ * has one, and all of these always in dev, where a page's `meta.rules` or a new file can add one; what runs the pages' `reads`
+ * only where the server renders no page.
  */
-function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Array<keyof ClientFeatures> {
+function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
   const { app, dev, ssr } = hamur.options
   const routes = dev ? [] : everyRoute(hamur.routes)
   const slots = routes.flatMap((route) => Object.values(route.slots ?? {}))
-  const loads =
-    dev || routes.some((route) => route.hasLoader || route.loader) || hamur.layouts.some((layout) => layout.loader)
   const reads = dev || [...routes, ...hamur.layouts].some((record) => runsInBrowser(record.reads))
   return [
     ...(routes.some((route) => route.fixedParams && !opensByDocument(hamur, route)) ? (["fixedParams"] as const) : []),
@@ -124,8 +119,6 @@ function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Arr
         ? (["slots"] as const)
         : []),
     ...(dev || routes.some((route) => route.pending) ? (["pendingComponents"] as const) : []),
-    ...(loads ? (["loaders"] as const) : []),
-    ...(loads && runsLoadsAtStart ? (["loads"] as const) : []),
     ...(reads ? (["readsChunk"] as const) : []),
     ...(reads && (dev || ssr === false) ? (["reads"] as const) : []),
     ...(dev || routes.some((route) => route.serverOnly) ? (["serverHTML"] as const) : []),
@@ -136,8 +129,8 @@ function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Arr
 const outletPath = (hamur: HamurContext): string =>
   Bun.resolveSync(hamur.adapter.keepAliveOutlet!, hamur.options.rootDir)
 
-export const featureImports = (hamur: HamurContext, runsLoadsAtStart = true): string[] =>
-  configuredFeatures(hamur, runsLoadsAtStart).map((name) =>
+export const featureImports = (hamur: HamurContext): string[] =>
+  configuredFeatures(hamur).map((name) =>
     name === "routeRules"
       ? `import { matchAppRule as routeRulesFeature } from ${q(join(import.meta.dir, "../../shared/route-rules.ts"))};`
       : name === "keepAliveOutlet"
@@ -146,8 +139,8 @@ export const featureImports = (hamur: HamurContext, runsLoadsAtStart = true): st
   )
 
 /** `features` with what the config turned on, and the loader of the adapter's keep-alive outlet for the page that asks at run time. */
-export const featureOption = (hamur: HamurContext, runsLoadsAtStart = true): string[] => {
-  const names = configuredFeatures(hamur, runsLoadsAtStart)
+export const featureOption = (hamur: HamurContext): string[] => {
+  const names = configuredFeatures(hamur)
   return [
     ...(names.length
       ? [
@@ -163,23 +156,6 @@ export const offlineRetryOption = (hamur: HamurContext): string[] =>
   hamur.options.app.offlineRetry ? ["offlineRetry: true"] : []
 
 export const webmcpOption = (hamur: HamurContext): string[] => (usesWebmcp(hamur) ? ["webmcp"] : [])
-
-/** The browser runs a load file's code before the first page shows: a document with no server render runs its `load`s, and every one a `head` export. */
-async function loadsAtStart(hamur: HamurContext): Promise<boolean> {
-  if (hamur.options.dev || hamur.options.ssr === false) return true
-  const files = [...everyRoute(hamur.routes), ...hamur.layouts].flatMap(({ loader }) => loader ?? [])
-  const heads = await Promise.all(
-    [...new Set(files)].map(async (file) => {
-      try {
-        const source = await Bun.file(file).text()
-        return exportScanners.ts.scan(source).exports.includes("head") || /\bexport\s*\*/.test(source)
-      } catch {
-        return true
-      }
-    }),
-  )
-  return heads.includes(true)
-}
 
 const exportScanners = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) }
 
@@ -204,13 +180,12 @@ export default {
       const onEvent = startsOnEvent(hamur)
       const holds = !onEvent && (await holdsClicks(clientEntry))
       const prerenderedData = readsPrerendered(hamur)
-      const runsLoadsAtStart = await loadsAtStart(hamur)
       return [
         ...(options.dev || options.build.clientBundle === "single" || options.build.clientBundle === "inline"
           ? []
           : [`import "#hamur/chunk-graph";`]),
         `import routes, { notFound } from "#hamur/routes";`,
-        `import layouts, { loaders as layoutLoaders, searchKeys as layoutSearchKeys, sharedLoaders as layoutSharedLoaders } from "#hamur/layouts";`,
+        `import layouts from "#hamur/layouts";`,
         ...appRootImport(hamur),
         ...(options.dev ? devGlobalImports(hamur) : []),
         `import "#hamur/transport";`,
@@ -225,7 +200,7 @@ export default {
         ...startDocumentsImport(hamur),
         ...(bundlesOnce(hamur) ? documentStyleImports(hamur) : []),
         ...(bundlesOnce(hamur) && registrationMode(hamur) !== false ? [`import ${q(REGISTER_SW)};`] : []),
-        ...featureImports(hamur, runsLoadsAtStart),
+        ...featureImports(hamur),
         ...routerImports(hamur),
         `import { app } from "#hamur/config";`,
         `import * as adapter from ${q(clientEntry)};`,
@@ -253,9 +228,6 @@ export default {
         `${options.dev ? "" : onEvent ? "export const started = modules && " : "if (modules) "}start(${objectLines([
           "routes",
           "layouts",
-          "layoutLoaders",
-          "layoutSearchKeys",
-          "layoutSharedLoaders",
           "data: app.data",
           ...appRootOption(hamur),
           "notFound",
@@ -281,7 +253,6 @@ export default {
           "linkProtocols: app.linkProtocols",
           "cookieStore: app.cookieStore",
           "crossOrigin: app.crossOrigin",
-          "prefetchPreloadTags: app.prefetchPreloadTags",
           "pageTransition: app.pageTransition",
           "layoutTransition: app.layoutTransition",
           "viewTransition: app.viewTransition",
@@ -297,7 +268,7 @@ export default {
           ...serverIslandsOption(hamur),
           ...startDocumentsOption(hamur),
           ...offlineRetryOption(hamur),
-          ...featureOption(hamur, runsLoadsAtStart),
+          ...featureOption(hamur),
           ...appHeadOption(hamur),
           ...(discoversLazily(hamur)
             ? [

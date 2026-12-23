@@ -409,16 +409,21 @@ function namesOf(edit: PageEdit): { helpers: string[]; handlers: string[] } {
 function checkNames(ranges: ReturnType<typeof codeOf>, helpers: string[], handlers: string[]): void {
   for (const { masked, text } of ranges) {
     const imported = new Map(
-      importsIn(text, masked).flatMap(({ specifier, bindings }) => bindings.map(({ local }) => [local, specifier])),
+      importsIn(text, masked).flatMap(({ specifier, bindings }) =>
+        bindings.map(({ local, imported }) => [local, { specifier, imported }] as const),
+      ),
     )
     const body = outsideImports(text, masked)
     for (const name of [...helpers, ...handlers]) {
-      const from = imported.get(name)
+      const found = imported.get(name)
+      const from = found?.specifier
       const right = handlers.includes(name) ? /^#server$/ : /^(?:hamur\/app|@hamur\/adapter-[a-z]+)$/
       if (from !== undefined && !right.test(from))
         throw new LeftError(
           `the page imports ${name} from ${from}; rename it, or import it from ${handlers.includes(name) ? "#server" : "hamur/app"}`,
         )
+      if (found && found.imported !== name)
+        throw new LeftError(`the page imports ${found.imported} of ${from} as ${name}; rename it`)
       if (from === undefined && hasName(body, name)) throw new LeftError(`the page has a ${name} of its own; rename it`)
     }
     if (exportsOf(masked).some(({ name }) => name === "reads"))
@@ -427,14 +432,39 @@ function checkNames(ranges: ReturnType<typeof codeOf>, helpers: string[], handle
   }
 }
 
-function withExports(path: string, source: string, edit: PageEdit, library: string | undefined, style: Style): string {
-  const ranges = codeOf(path, source)
+const tagOf = (source: string, start: number): string => source.slice(source.lastIndexOf("<script", start), start)
+const isModule = (tag: string): boolean => /\s(?:module(?=[\s=>])|context\s*=\s*["']?module)/.test(tag)
+
+/** The Svelte component without `names` in the imports of its instance script, which sees those of the module script and may not import them again. */
+function onlyInModule(path: string, source: string, names: string[]): string {
+  let out = source
+  for (const { start, end, text, masked } of codeOf(path, source).reverse()) {
+    if (isModule(tagOf(source, start))) continue
+    const statements = importsIn(text, masked)
+    const leaving = new Map(
+      statements.flatMap((statement) => {
+        const gone = statement.bindings.filter(({ local }) => names.includes(local)).map(({ local }) => local)
+        return gone.length ? [[statement.start, new Set(gone)] as const] : []
+      }),
+    )
+    const edits = importEdits(text, 0, statements, leaving, new Map()).map((edit) =>
+      edit.text === "" ? { ...edit, start: edit.start - /[ \t]*$/.exec(text.slice(0, edit.start))![0].length } : edit,
+    )
+    out = out.slice(0, start) + applyEdits(text, edits) + out.slice(end)
+  }
+  return out
+}
+
+function withExports(path: string, page: string, edit: PageEdit, library: string | undefined, style: Style): string {
   const svelte = path.endsWith(".svelte")
+  const { helpers, handlers } = namesOf(edit)
+  const source = svelte ? onlyInModule(path, page, [...helpers, ...handlers]) : page
+  const ranges = codeOf(path, source)
   const sfc = SFC.test(path)
   const target = ranges.find(({ start }) => {
     if (!sfc) return true
-    const tag = source.slice(source.lastIndexOf("<script", start), start)
-    return svelte ? /\s(?:module(?=[\s=>])|context\s*=\s*["']?module)/.test(tag) : !/\ssetup(?=[\s=>])/.test(tag)
+    const tag = tagOf(source, start)
+    return svelte ? isModule(tag) : !/\ssetup(?=[\s=>])/.test(tag)
   })
   const { quote, semicolon } = style
   const needs = new Map<string, Need>()
@@ -443,7 +473,6 @@ function withExports(path: string, source: string, edit: PageEdit, library: stri
     for (const name of names) found.named.set(name, name)
     needs.set(from, found)
   }
-  const { helpers, handlers } = namesOf(edit)
   if (helpers.length) need(library ? `@hamur/adapter-${library}` : "hamur/app", helpers)
   if (handlers.length) need("#server", handlers)
   const own = [

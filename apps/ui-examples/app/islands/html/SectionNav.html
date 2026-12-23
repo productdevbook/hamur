@@ -1,0 +1,60 @@
+<div class="stack section-nav-frame">
+  <hamur-section-nav class="section-nav" aria-label="Repository" id="section-nav">
+    <hamur-section-nav-list class="section-nav-list">
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link active>
+          <a class="section-nav-link" href="#source">Code</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#issues">Issues <span class="section-nav-count">12<span class="section-nav-sr"> open</span></span></a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#pulls">Pull requests <span class="section-nav-count">3<span class="section-nav-sr"> open</span></span></a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-item class="section-nav-item">
+        <hamur-section-nav-link>
+          <a class="section-nav-link" href="#settings">Settings</a>
+        </hamur-section-nav-link>
+      </hamur-section-nav-item>
+      <hamur-section-nav-indicator class="section-nav-indicator"></hamur-section-nav-indicator>
+    </hamur-section-nav-list>
+  </hamur-section-nav>
+  <p class="muted" id="section-nav-showing">Showing: Code</p>
+</div>
+
+<style>
+  hamur-section-nav,
+  hamur-section-nav-item {
+    display: block;
+  }
+
+  hamur-section-nav-list {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/section-nav'
+
+  const nav = document.querySelector('#section-nav')
+  const showing = document.querySelector('#section-nav-showing')
+  const labelOf = (link) => link.childNodes[0].textContent.trim()
+  const show = (id) => {
+    for (const link of nav.querySelectorAll('hamur-section-nav-link')) {
+      link.toggleAttribute('active', link.querySelector('a').hash === `#${id}`)
+    }
+    showing.textContent = `Showing: ${labelOf(nav.querySelector(`a[href="#${id}"]`))}`
+  }
+
+  nav.addEventListener('click', (event) => {
+    const link = event.target.closest('a.section-nav-link')
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    show(link.hash.slice(1))
+  })
+</script>

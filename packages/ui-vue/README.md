@@ -6,7 +6,7 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
-Ported (130): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream), VoiceRecorder (not upstream).
+Ported (146): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream), DrillDownMenu (not upstream), Section Nav (not upstream), TableOfContents (not upstream), TruncatedText (not upstream), ListDetail (not upstream), ZoomableView (not upstream), AnnouncementBanner (not upstream), CameraCapture (not upstream), PaymentCard (not upstream), MessageThread (not upstream), Rolling Number (not upstream), Reasoning Disclosure (not upstream), Inline Completion (not upstream), Search Highlight (not upstream), Availability Grid (not upstream), VoiceRecorder (not upstream), DurationField (not upstream).
 
 ## Install
 
@@ -43,6 +43,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Menubar } from '@hamur/ui-vue/menubar'`                                    | the component itself                                                                                                                                                                                                                                                                                                                                               |
 | `import { Popover } from '@hamur/ui-vue/popover'`                                    | `Root`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Arrow`, `Backdrop`, `Viewport`, `Title`, `Description`, `Close`, `Handle`, `createHandle`                                                                                                                                                                                                                     |
 | `import { Popconfirm } from '@hamur/ui-vue/popconfirm'`                              | `Root`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Arrow`, `Title`, `Description`, `Cancel`, `Confirm`, `Handle`, `createHandle`                                                                                                                                                                                                                                 |
+| `import { TruncatedText } from '@hamur/ui-vue/truncated-text'`                       | not upstream: `Root`, `Text`, `Portal`, `Positioner`, `Popup`, `Arrow`; `truncate="middle"` reads the string from the Text's slot or `text` prop                                                                                                                                                                                                                   |
 | `import { Spotlight } from '@hamur/ui-vue/spotlight'`                                | `Root`, `Trigger`, `Portal`, `Backdrop`, `Viewport`, `Popup`, `Title`, `Description`, `Close`, `Input`, `List`, `Group`, `GroupLabel`, `Collection`, `Item`, `Separator`, `Empty`, `Status`, `Handle`, `createHandle`                                                                                                                                              |
 | `import { Tooltip } from '@hamur/ui-vue/tooltip'`                                    | `Provider`, `Root`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Arrow`, `Viewport`, `Handle`, `createHandle`                                                                                                                                                                                                                                                      |
 | `import { PreviewCard } from '@hamur/ui-vue/preview-card'`                           | `Root`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Arrow`, `Backdrop`, `Viewport`, `Handle`, `createHandle`                                                                                                                                                                                                                                                      |
@@ -57,6 +58,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { DateField } from '@hamur/ui-vue/date-field'`                               | not upstream: `Root`, `Input`, `Segment`, `Clear`                                                                                                                                                                                                                                                                                                                  |
 | `import { TimeField } from '@hamur/ui-vue/time-field'`                               | not upstream: `Root` and the DateField parts                                                                                                                                                                                                                                                                                                                       |
 | `import { DateTimeField } from '@hamur/ui-vue/date-time-field'`                      | not upstream: `Root` and the DateField parts                                                                                                                                                                                                                                                                                                                       |
+| `import { DurationField } from '@hamur/ui-vue/duration-field'`                       | not upstream: `Root` and the DateField parts                                                                                                                                                                                                                                                                                                                       |
 | `import { DatePicker } from '@hamur/ui-vue/date-picker'`                             | not upstream: `Root`, `Control`, `Input`, `Segment`, `Clear`, `Trigger`, `Portal`, `Positioner`, `Popup`, `Calendar`, `Preset`, `Close`                                                                                                                                                                                                                            |
 | `import { DateRangePicker } from '@hamur/ui-vue/date-range-picker'`                  | not upstream: `Root`, `Control`, `Input`, `Segment`, `Separator`, `Clear` and the DatePicker popup parts                                                                                                                                                                                                                                                           |
 | `import { MonthCalendar } from '@hamur/ui-vue/month-calendar'`                       | not upstream: `Root`, `PrevButton`, `NextButton`, `Heading`, `ViewTrigger`, `MonthGrid`, `YearGrid`, `GridBody`, `GridRow`, `Cell`, `Month`, `Year`                                                                                                                                                                                                                |
@@ -74,12 +76,22 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Sidebar } from '@hamur/ui-vue/sidebar'`                                    | not upstream: the 23 parts of the sidebar research note's decision; the Root renders the local-storage prehydration script while hydrating                                                                                                                                                                                                                         |
 | `import { Lightbox } from '@hamur/ui-vue/lightbox'`                                  | not upstream: the 20 parts of the lightbox research note's decision; the Viewport's `item` slot (`{ item, index }`) renders once per index it keeps rendered                                                                                                                                                                                                       |
 | `import { CalendarHeatmap } from '@hamur/ui-vue/calendar-heatmap'`                   | not upstream: the 14 parts of the calendar heatmap research note's decision; the Grid's default slot gets the layout and ActiveDay's the day it shows                                                                                                                                                                                                              |
+| `import { AvailabilityGrid } from '@hamur/ui-vue/availability-grid'`                 | not upstream: the 12 parts; the Grid's default slot gets the layout and ActiveCell's the slot shown                                                                                                                                                                                                                                                                |
 | `import { PromptInput } from '@hamur/ui-vue/prompt-input'`                           | not upstream: Root, Input and Submit of the prompt input research note's decision; the Root renders the status region last and the Input the key description after the textarea                                                                                                                                                                                    |
+| `import { InlineCompletion } from '@hamur/ui-vue/inline-completion'`                 | not upstream: Root, Input, Ghost and Accept; the Root renders the status region last and the Input the key description after the field. A `PromptInput.Input` inside the Root takes its suggestions                                                                                                                                                                |
 | `import { ImageCompare } from '@hamur/ui-vue/image-compare'`                         | not upstream: Root, Before, After, Divider and Handle of the image compare research note's decision; the Handle renders its range input after its children                                                                                                                                                                                                         |
 | `import { BottomNavigation } from '@hamur/ui-vue/bottom-navigation'`                 | not upstream: Root, List, Item, Link, Icon, Label and Badge; the neutral suite `tests/ui/src/bottom-navigation/` is the spec; the Item is an instance of its own, and the Link's `active` is the app's current destination                                                                                                                                         |
 | `import { VoiceRecorder } from '@hamur/ui-vue/voice-recorder'`                       | not upstream: Root, Trigger, Pause, Cancel, Time, Waveform, Audio, Error and Status; `v-model:value` holds the recording                                                                                                                                                                                                                                           |
+| `import { PaymentCard } from '@hamur/ui-vue/payment-card'`                           | not upstream: Root, Number, Expiry, Cvc and Brand; the neutral suite `tests/ui/src/payment-card/` is the spec                                                                                                                                                                                                                                                      |
+| `import { CameraCapture } from '@hamur/ui-vue/camera-capture'`                       | not upstream: Root, Video, Preview, the five Triggers, DeviceSelect and ErrorMessage; the Root renders the status region last                                                                                                                                                                                                                                      |
+| `import { AnnouncementBanner } from '@hamur/ui-vue/announcement-banner'`             | not upstream: Root, Region, Item, Close and Status                                                                                                                                                                                                                                                                                                                 |
+| `import { DrillDownMenu } from '@hamur/ui-vue/drill-down-menu'`                      | not upstream: Root, Viewport, Level, Back, Title, List, Item, Link and Trigger; each Level is an instance of its own, given the Root's                                                                                                                                                                                                                             |
 | `import { Log } from '@hamur/ui-vue/log'`                                            | not upstream: Root, Viewport, Content, Item, JumpToEnd and Status; `following` also takes `v-model:following`                                                                                                                                                                                                                                                      |
+| `import { MessageThread } from '@hamur/ui-vue/message-thread'`                       | not upstream: the message thread over Log, with `getMessageThreadRows`; a Message and a Branches are instances of their own; `following` also takes `v-model:following` and `branch` `v-model:branch`                                                                                                                                                              |
 | `import { LinkCard } from '@hamur/ui-vue/link-card'`                                 | not upstream: Root and Link; a press on the Root's surface follows the Link                                                                                                                                                                                                                                                                                        |
+| `import { ReasoningDisclosure } from '@hamur/ui-vue/reasoning-disclosure'`           | not upstream: Root, Trigger, Time, Panel, Viewport and Status; `open` also takes `v-model:open`                                                                                                                                                                                                                                                                    |
+| `import { ListDetail } from '@hamur/ui-vue/list-detail'`                             | not upstream: Root, List, Item, Detail, Title, Back and Empty; `v-model:value` holds the open item                                                                                                                                                                                                                                                                 |
+| `import { TableOfContents } from '@hamur/ui-vue/table-of-contents'`                  | not upstream: Root, List, Item and Link; see Table of Contents below                                                                                                                                                                                                                                                                                               |
 | `import { PhoneInput } from '@hamur/ui-vue/phone-input'`                             | not upstream: the phone input research note's decision; the Root renders its group element with the hidden inputs of the number and the region after its children, and the picker's parts are the Combobox's                                                                                                                                                       |
 | `import { Pagination } from '@hamur/ui-vue/pagination'`                              | not upstream: `Root`, `Collection`, `Item`, `Ellipsis`, `First`, `Previous`, `Next`, `Last`, `Value`, `Status`, `PageSize`                                                                                                                                                                                                                                         |
 | `import { Rating } from '@hamur/ui-vue/rating'`                                      | not upstream: `Root`, `Item`, `Clear`, `Value`                                                                                                                                                                                                                                                                                                                     |
@@ -121,6 +133,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { MediaPlayer } from '@hamur/ui-vue/media-player'`                           | not upstream: `Root`, `Media`, `Controls`, `PlayButton`, `SeekButton`, `Seek`, `SeekControl`, `SeekTrack`, `SeekBuffered`, `SeekIndicator`, `SeekThumb`, `Time`, `MuteButton`, `Volume`, `VolumeControl`, `VolumeTrack`, `VolumeIndicator`, `VolumeThumb`, `CaptionsButton`, `PictureInPictureButton`, `FullscreenButton`, `Error`                                 |
 | `import { Scheduler } from '@hamur/ui-vue/scheduler'`                                | not upstream: `Root`, `Heading`, `PrevButton`, `NextButton`, `TodayButton`, `Grid`, `GridHeader`, `GridBody`, `GridRow`, `HeaderCell`, `RowHeader`, `Slot`, `Event`, `MoveHandle`, `ResizeHandle`, `Placeholder`, `NowIndicator`, `MoreButton`, `Agenda`, `AgendaDay`, `AgendaHeading`, `Empty`                                                                    |
 | `import { MentionInput } from '@hamur/ui-vue/mention-input'`                         | not upstream: `Root`, `Input`, `Portal`, `Positioner`, `Popup`, `Arrow`, `List`, `Item`, `Empty`, `Group`, `GroupLabel`, `Collection`, `Row`, `Separator`                                                                                                                                                                                                          |
+| `import { TokenField } from '@hamur/ui-vue/token-field'`                             | not upstream: `Root`, `Input`, `Portal`, `Positioner`, `Popup`, `Arrow`, `List`, `Item`, `Empty`, `Group`, `GroupLabel`, `Collection`, `Row`, `Separator`                                                                                                                                                                                                          |
 | `import { DirectionProvider, useDirection } from '@hamur/ui-vue/direction-provider'` | the provider component, `useDirection`, `useDirectionContext`, the `TextDirection` type                                                                                                                                                                                                                                                                            |
 | `import { TransferList } from '@hamur/ui-vue/transfer-list'`                         | not upstream: `Root`, `Source`, `Target`, `Label`, `Filter`, `List`, `Item`, `ItemText`, `ItemIndicator`, `Empty`, `Action`                                                                                                                                                                                                                                        |
 | `import { SortableList } from '@hamur/ui-vue/sortable-list'`                         | not upstream: `Root`, `List`, `Item`, `Handle`, `MoveButton`                                                                                                                                                                                                                                                                                                       |
@@ -131,6 +144,10 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Sticky } from '@hamur/ui-vue/sticky'`                                      | not upstream: `Sticky`                                                                                                                                                                                                                                                                                                                                             |
 | `import { Header } from '@hamur/ui-vue/header'`                                      | not upstream: Root and Row                                                                                                                                                                                                                                                                                                                                         |
 | `import { LoadingOverlay } from '@hamur/ui-vue/loading-overlay'`                     | not upstream: Root, Content and Overlay                                                                                                                                                                                                                                                                                                                            |
+| `import { SearchHighlight } from '@hamur/ui-vue/search-highlight'`                   | not upstream: Root, Search, Content, Count, Previous and Next                                                                                                                                                                                                                                                                                                      |
+| `import { RollingNumber } from '@hamur/ui-vue/rolling-number'`                       | not upstream: `RollingNumber`                                                                                                                                                                                                                                                                                                                                      |
+| `import { Stories } from '@hamur/ui-vue/stories'`                                    | not upstream: Root, Progress, ProgressSegment, AutoplayControl, MuteButton, Viewport, Item, Previous and Next                                                                                                                                                                                                                                                      |
+| `import { ZoomableView } from '@hamur/ui-vue/zoomable-view'`                         | not upstream: Root, Viewport, Content, ZoomIn, ZoomOut, Reset, Pan and Value                                                                                                                                                                                                                                                                                       |
 | `import { Presence } from '@hamur/ui-vue/presence'`                                  | not upstream: `Presence`                                                                                                                                                                                                                                                                                                                                           |
 | `import { LiveAnnouncer } from '@hamur/ui-vue/live-announcer'`                       | not upstream: `LiveAnnouncer`; also `announce`                                                                                                                                                                                                                                                                                                                     |
 | `import { registerHotkey } from '@hamur/ui-vue/hotkeys'`                             | not upstream: no part; `registerHotkey`, `matchesHotkey`, `isValidHotkey`, `getHotkeyKeys`                                                                                                                                                                                                                                                                         |
@@ -497,6 +514,7 @@ that does not change).
 - Scheduler (not upstream; spec `docs/design/log/scheduler.md`, decision 63; BN-504, `src/scheduler/index.ts`, `createParts(schedulerPrimitive, schedulerTags, schedulerRoot, lives)`, `docs/design/log/as-built/504-vue.md`): the 22 parts of the React mirror over dom's `schedulerPrimitive`, whose runtime is the `SchedulerController` the primitive keeps one of per instance, with the defaults from `SCHEDULER_DEFAULTS`. `view`, `date` and `value` are `v-model:view`, `v-model:date` and `v-model:value` with their `default*` props; `onViewChange`, `onDateChange`, `onValueChange` and `onEventChange` are declared callback props (`@view-change` and the rest bind them, `details` second), the `update:*` event after an uncanceled change; the Event's `onAction` is the callback `@action` binds; `actionsRef` is a `{ current }` prop of the capability, set from a `watchEffect`. `Grid`'s default scoped slot is called with the grid's model (`SchedulerGridData`) and `Agenda`'s with the agenda's (`SchedulerAgendaData`), React's function children. The Root is a `late` root (its parts registered), re-renders for the controller's revision and the model, calls `api.sync()` after each mount and update, renders the live region (`status`) as its last child, and takes the text direction of a `DirectionProvider` (`useDirectionContext`), else the locale's, and its id as the Events' `idPrefix`. The navigation buttons name themselves from the text of their slot (`getSlotText`, read before the part renders, and dom's observed text once bound), the Heading's and an AgendaHeading's ids are reported after mount, so the server markup and the hydration render have no `aria-labelledby` from them, as React's. Each keyed part has a `useId()` key; the GridHeader and GridBody tell the RowHeaders inside them their section, the Agenda the Events inside it `inAgenda`, an AgendaDay its AgendaHeading its date and id. The Grid's and the Agenda's native events are the primitive's handlers on their parts (Vue's listeners run in the DOM order, so an author's handler on a part inside runs first). A part outside a Root warns and throws, as the mirror's (`RootCapability.warnOutside`).
 - SegmentGroup (not upstream; spec `docs/design/log/segment-group.md`, decision 62; BN-530, `src/segment-group/index.ts`, `createParts(segmentGroupPrimitive, segmentGroupTags, root, { indicator })` and `createParts(segmentGroupItemPrimitive, segmentGroupItemTags, item)`): the Root is RadioGroup's capability (`src/radio-group/radioGroupParent.ts`, the Field link with the roving focus) that also provides the group's instance under `instanceKey(radioGroupPrimitive)`, so each Item's `radioParent` links it as it links a RadioGroup, and a labelable context with no control id and no label id, so a Field.Label names the Root and each hidden input keeps its own `id`. The value is `v-model:value` (`value`, `update:value`) with `defaultValue`; `onValueChange` is the emit `valueChange(value, details)`, and the controlled-value warning counts a `valueChange` or `update:value` listener as a handler (`hasValueChangeHandler`, an internal option the Root's `before` supplies). `SegmentGroupController` is the primitive's runtime (dom mounts it from the Root's `bind` and registers each Item and the Indicator), so the parts keep no effects; the `className`, `style` and `render` functions of the Root, the Item and the Indicator get the state of their slot (`value` and `orientation`; `orientation`; `value`, `orientation`, `activationDirection` and `resizing`). An Item outside a Root throws `SegmentGroupRootContext is missing` from its capability's `before`. The Indicator renders nothing while no value is checked and renders the prehydration script through `usePrehydrationScript` as `Tabs.Indicator` does, with `data-allow-mismatch` for the style the script wrote; its `$el` is exposed. dom types the Indicator slot loosely (the behavior's slot type is `{}`), so `segment-group/primitive.ts` re-exports `segmentGroupPrimitive` as a type-only view with the slot added (the same object at run time). Tests: `test/segment-group-idioms.test.ts` (the audit of BN-530, run on the old parts and the new), `test/neutral` through `NEUTRAL_COMPONENTS=segment-group`.
 - MediaPlayer (not upstream; spec `docs/design/log/media-player.md`, decision 64, as built `docs/design/log/as-built/537-vue.md`): `createParts(mediaPlayerPrimitive, mediaPlayerTags, root, lives)`; the controller is dom's, one per Root. `volume`, `muted`, `playbackRate` and `textTrack` are `v-model:*` with their `default*` props (`onVolumeChange` and the others run first, `update:*` follows unless canceled); the reports are props (`@playing-change`, `@error`, ...). `sync()` runs after mount and from one post-flush `watch` on the props and the snapshot. The buttons are named by their text (read from the DOM once rendered, from the slot before) or by `labels`; `Time` renders its two texts from dom's helpers and ignores its default slot, as React's (decision 179), and `Error` its default text unless given a slot; the status region is the Root's last child. `Seek` and `Volume` render Slider's Root with the bound props declared and dropped; `valueChange` and `valueCommitted` run before the controller's write. `SeekBuffered` reads the orientation from the Seek it is in. A part outside a Root throws.
+- TokenField (not upstream; `src/token-field/index.ts`): `popupParts(tokenFieldPrimitive, ...)` with `comboboxRoot(tokenFieldKind, false, 'textarea')`, a hidden `<textarea>` for the form and the polite and assertive status regions after it. The Input's life sets `innerHTML` once from the first value and Vue never patches its children.
 - MentionInput (not upstream; spec `docs/design/log/mention-input.md`, decision 66; BN-513, `src/mention-input/index.ts`): `popupParts(mentionInputPrimitive, mentionInputTags, 'MentionInput', {}, { capability, commits, bindFirst, lives })` for the Root and the Input; the other parts are Combobox's (one injection key for the family, so each part's state already carries the Root's), `Positioner` wrapped to default `align` to `'start'` and take the provider's `dir`. The root capability is the Combobox's (`comboboxRoot(mentionInputKind, false)`: the id and name, the Field link, the hidden input, without the app's `inputRef`, which is the Input's) with `value` as the model `v-model:value` (`modelChange`) and the `status` part after it. `afterBinds` makes the popup root's commit wait for the parts that bind after hydration (the controller's development check reads the Input once they have), and keeps what the runtime holds back for a commit from running on the server. The Input's life gives `id`, `$el`, the Field's label and validation props (`getValidationProps`), `multiline` (not an `input` `render`) and the Root's `inputRef`. The popup's `open`, `defaultOpen`, `inline`, `modal`, `autoComplete`, `isItemEqualToValue` and `isItemDisabled` are not Root props: dom's `mentionInputPrimitive` marks them internal.
 - TextareaAutosize (not upstream; spec `docs/design/log/textarea-autosize.md`, decision 69, BN-507): `createParts` over dom's `textareaAutosizePrimitive` with `nativeFormControl`; the author's `style` object is the primitive's `authorStyle` and an app `rows` is passed on for its warning and not written. The value is `v-model:value` (`value`, `update:value`) with `defaultValue`; `heightChange(height)` is `onHeightChange`; `actionsRef` is a `{ current }` prop. An uncontrolled `defaultValue` is the textarea's content (a text child), so the server markup carries it and a form reset restores it; the renderer writes no default `value` on a textarea.
 - WeekCalendar and WeekPicker (not upstream; spec `docs/design/log/week-picker.md`, decision 71; BN-500, `src/week-calendar/parts.ts`, `src/week-picker/index.ts`, `docs/design/log/as-built/500-vue.md`): both are the generic renderer's parts of dom's `weekCalendarPrimitive` and `weekPickerPrimitive` (`createParts`), with the defaults from the primitives; the namespace also carries the core week helpers (`getWeekOfDate`, `getWeekStart`, `formatWeekString`, ...). `WeekCalendar.Root` takes the options of the primitive and `inputRef`; the value is `v-model:value` with `defaultValue`, the visible month `v-model:visibleMonth` with `defaultVisibleMonth` (`modelChange`), and `onValueChange` (`details.week` added), `onVisibleMonthChange` and `onHighlightChange` are `valueChange`, `visibleMonthChange` and `highlightChange`. `weekCalendarRoot` is the Root's capability: dom's `WeekCalendarFieldLink` as its Field side, the status region as the Root's last child (`end`) and the hidden `date` input after it (`useHiddenInput`; left out under a `WeekPicker.Calendar`, through `WeekCalendarHiddenInputKey`), and `$el` is the Root. The Grid's rows are its default slot given `getWeekCalendarGridData`, and `Row`, `WeekNumber`, `Cell` and `Day` read their grid's month, row's first day and cell's date from `provide`/`inject` into the primitive's internal props. `GridHeader`, `GridBody` and `GridRow` are its own keyed slots (`sectionLife`, BN-634). `WeekPicker.Root` is `createPickerRoot(weekPickerPrimitive, 'WeekPickerRoot', weekPickerRoot, true)`: the Popover's Root around the primitive's Root, with `api.openChange(open, details, notify)` around the author's `openChange`; its capability is `WeekPickerFieldLink`, and the hidden `date` input renders after its children. `Trigger`, `Popup`, `Close` and `Calendar` wrap the Popover's parts and `WeekCalendar.Root` with `getWeekPickerTriggerAttrs`, `getWeekPickerPopupAttrs`, `getWeekPickerCloseLabel` and `getWeekPickerCalendarProps`; the Trigger and the Popup report focus and blur to the picker (the Popup marks the Field touched on a blur that leaves it and the Trigger). `WeekPicker.Value`'s default slot is called with the week; `WeekPicker.Calendar` mutes the Field contexts as `DatePicker.Calendar` does.
@@ -528,7 +546,7 @@ that does not change).
 - `Radio.Root` takes `value` of any type and `inputRef` as a prop (a `{ current }` object or a function, as upstream), and also exposes `rootRef` and `inputRef` on the instance. `RadioGroup` takes `value`, `defaultValue` and `inputRef` the same way, emits `valueChange(value, details)` (and `update:value` after an uncanceled change, so `v-model:value` works) and forwards the checked radio's hidden input (else the first enabled one) through `inputRef`, replacing the previous ref when the prop changes, as upstream. A radio selects itself when an arrow key moves focus to it, as upstream; the group (a primitive on dom's roving focus, `createParts(radioGroupPrimitive, radioGroupTags, ...)`, BN-483) keeps that "arrow key pressed" flag and clears it when focus leaves the group. `id` is an attribute, not a declared prop. Why it differs: React's `onBlur` and `onFocus` bubble (they are `focusout` and `focusin`), so the group listens for `focusout`; a change the group does not apply (a canceled or controlled one) leaves the browser's own checked state on the clicked radio and unchecks its sibling, so every radio puts its `checked` property back after the change. The upstream tests that use `ReactDOM.createPortal` run as translations in `test/upstream/RadioGroup.test.ts` (`Teleport`).
 - `ToggleGroup` takes `value`, `defaultValue`, `multiple`, `orientation` and `loopFocus`, emits `valueChange(value, details)` (and `update:value` after an uncanceled change, so `v-model:value` works) and is a primitive on dom's roving focus (BN-483); in a Toolbar it has no roving of its own (`setToolbar`). A `Toggle` in the group reads the group's value and disabled state through the linked instance, takes part in its roving focus (arrow keys, Home and End) and shares its change `details` with the group, so canceling `pressedChange` also keeps the group value. A `Toggle` without a `value` in a group warns only when the group was given a `value` or `defaultValue`, as upstream. A part's `render` function receives Vue's prop names, so the roving `tabIndex` it gets from the group is the number `tabindex`. An item's author `onFocus` or `onFocusin` that calls `preventBaseUIHandler()` vetoes the roving focus. (`vuePropNames`; `test/upstream/Toggle.test.ts`.)
 - NumberField: `Root` renders its `<div>` and the hidden `<input>` beside it, so it exposes `rootRef` and a `$el` getter for the `<div>`; `ScrubAreaCursor` does the same for its Teleport. Props keep upstream's names; callbacks are the events `valueChange(value, details)` (`details.direction` on steps), `valueCommitted(value, details)` and `update:value` (after an uncanceled change, so `v-model:value` works), and `inputRef` is a prop for the hidden input. Why the rest differs: (1) A React `onChange` on `NumberField.Input` is the `input` event; a Vue `@change` is the native `change` event, so listen with `@input` (`onInput`). (2) React renders before an event handler returns, Vue in a microtask. The input's text is therefore written to the element as the state changes (typing, steps, paste with its caret, blur formatting), a controlled value steps from the value the last change produced even before the parent rendered it, and the scrub area registers its window listeners as the scrub starts, so a read or a second event in the same task sees what React shows. (3) `ScrubAreaCursor` is a Teleport into `document.body`, and its element appears with the next render, not synchronously with `data-scrubbing`; the scrub controller positions it again when the pointer-lock request settles, which is when the cursor is first visible. (4) React's synthetic `defaultPrevented` is set by any `preventDefault()` call, including on focus and blur events, whose native flag is `false`; the input records such a call from `onFocus` and `onBlur` listeners, so a prevented focus or blur default is honored as upstream. (5) The upstream test that expects React's "Received NaN for the `value` attribute" warning has no Vue counterpart, and the one that hides a scrub area in `React.Activity` does not run. The tests that pass `onChange` to the input or compare `fireEvent.keyDown` return values in `forEach` run translated, assertions kept, in `test/upstream/NumberField.test.ts`. (`numberFieldHarness`, `reactOnly`.)
-- Slider (on `sliderPrimitive`, `createParts`; the props, `onValueChange`/`@value-change`, `onValueCommitted` and `v-model:value` are the primitive's): props keep upstream's names; `Slider.Root` emits `valueChange(value, details)` (`details.activeThumbIndex`, and `details.event.target.value` for form libraries), `valueCommitted(value, details)` and `update:value` (after an uncanceled change, so `v-model:value` works). `Slider.Value`'s default slot is called with `(formattedValues, values)`, as upstream's function child. On `Slider.Thumb`, the `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext`, `tabindex` attributes and the `@focus`, `@blur` and `@keydown` listeners go to the nested `<input type="range">`, as upstream's props do; a React `onChange` on the thumb does not exist (use `@valueChange` on the root). `Slider.Label` ignores an `id` attribute: its id is the root's. `Root` and `Thumb` expose a `$el` getter for their element. Why the rest differs: (1) React renders before an event handler returns, Vue in a microtask, so the root holds a controlled `value` the handler accepted (it sets the instance's option at once) until the parent has rendered: a keyboard step or a pointer move in the same task computes from it, and once the render ran, the parent's value is the truth again, so a parent that rejects a change shows its own value. (2) The nested input's `input` event is React's `onChange` (the Thumb's input turns it into the `change` the primitive handles). (3) `thumbAlignment="edge"` sets `data-base-ui-slider-control` and `data-base-ui-slider-indicator` and renders the pre-hydration `<script>` in the last thumb on the server and in the hydration render, as upstream; while that markup hydrates, the thumbs and the indicator carry `data-allow-mismatch="style"` (Vue's form of upstream's `suppressHydrationWarning`: the script has moved them), removed once the root mounts. `edge-client-only` is `edge` without them. (4) The two Label tests that put a part in a shadow root with `ReactDOM.createPortal` run translated, assertions kept, in `test/upstream/Slider.test.ts` (`Teleport`); the test that recreates a merged ref uses a render function with a new ref callback. (`sliderHarness`.)
+- Slider (on `sliderPrimitive`, `createParts`; the props, `onValueChange`/`@value-change`, `onValueCommitted` and `v-model:value` are the primitive's): props keep upstream's names; `Slider.Root` emits `valueChange(value, details)` (`details.activeThumbIndex`, and `details.event.target.value` for form libraries), `valueCommitted(value, details)` and `update:value` (after an uncanceled change, so `v-model:value` works). `Slider.Root`'s style holds `--slider-range-start` and `--slider-range-end` (`SliderRootCssVars`): the first and the last value as percentages of `min` to `max`, both measured from `min`. `Slider.Value`'s default slot is called with `(formattedValues, values)`, as upstream's function child. On `Slider.Thumb`, the `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext`, `tabindex` attributes and the `@focus`, `@blur` and `@keydown` listeners go to the nested `<input type="range">`, as upstream's props do; a React `onChange` on the thumb does not exist (use `@valueChange` on the root). `Slider.Label` ignores an `id` attribute: its id is the root's. `Root` and `Thumb` expose a `$el` getter for their element. Why the rest differs: (1) React renders before an event handler returns, Vue in a microtask, so the root holds a controlled `value` the handler accepted (it sets the instance's option at once) until the parent has rendered: a keyboard step or a pointer move in the same task computes from it, and once the render ran, the parent's value is the truth again, so a parent that rejects a change shows its own value. (2) The nested input's `input` event is React's `onChange` (the Thumb's input turns it into the `change` the primitive handles). (3) `thumbAlignment="edge"` sets `data-base-ui-slider-control` and `data-base-ui-slider-indicator` and renders the pre-hydration `<script>` in the last thumb on the server and in the hydration render, as upstream; while that markup hydrates, the thumbs and the indicator carry `data-allow-mismatch="style"` (Vue's form of upstream's `suppressHydrationWarning`: the script has moved them), removed once the root mounts. `edge-client-only` is `edge` without them. (4) The two Label tests that put a part in a shadow root with `ReactDOM.createPortal` run translated, assertions kept, in `test/upstream/Slider.test.ts` (`Teleport`); the test that recreates a merged ref uses a render function with a new ref callback. (`sliderHarness`.)
 - OTPField: `Root`, `Input` and `Separator` (the `Separator` part). `Root` takes `length` and emits `valueChange(value, details)`, `valueComplete(value, details)`, `valueInvalid(value, details)` and `update:value` (after an uncanceled change, so `v-model:value` works); `aria-labelledby` and `aria-describedby` on `Root`, and `aria-label` and `aria-labelledby` on `Input`, are read from the attributes, as upstream's props are. `Root` renders its `<div>` and the hidden `<input>` beside it, so it exposes `rootRef` and a `$el` getter for the `<div>`. Why the rest differs: (1) React renders before an event handler returns, Vue in a microtask. A change that is already in the state (an uncontrolled field) therefore writes the slots and the hidden input, moves focus to the slot the change names, and reports the completion (and submits the form with `autoSubmit`) as the event is handled, so the next event of the same task finds focus where React would; a controlled `value` does these when the parent renders it, and not at all when the parent rejects the change, which keeps the old text in the slots. A change reads the value the previous one produced even before the parent rendered it. (2) A change a disabled, read-only or prevented `input` event did not take, and a rejected character, show the state again. (3) The slot `input` event is React's `onChange`; use `@input`. (4) React's synthetic `defaultPrevented` is set by a `preventDefault()` call on a focus or blur event; the input records it from `onFocus` and `onBlur` listeners. (5) The two `ReactDOM.createPortal` tests run with `Teleport`, translated, assertions kept, in `test/upstream/OTPField.test.ts` (`otpFieldHarness`). The test that puts the root in a portal through `render` uses a component that takes the children as its slot, because a `render` function cannot hand children to a `Teleport`.
 - The development warning for a `Field.Label` on the wrong element names `for`, where upstream's names `htmlFor`. Why: `for` is the attribute a Vue user writes. What to do: nothing; search logs for either word. (`warningText`.)
 - Vue has no synchronous flush. A state change renders in a microtask, so code that triggers an update (a click, `checked` changed, a fake timer tick) and then reads the DOM in the same synchronous run sees the old DOM. React renders inside `act` and commits an update a `mouseenter` caused before the event's later listeners run. What to do: `await nextTick()` (or await the testing library's event helpers) before reading the DOM; with fake timers, await after `clock.tick`. A popup opened by an event appears after the event finishes dispatching, not while its later listeners run. (`synchronousRender`.)
@@ -591,6 +609,26 @@ The defaults read from core's spec (`COMBOBOX_DEFAULTS.Root.modal`) are literals
 
 Every popup part renders on `src/primitive-popup.ts`, so `src/popups.ts` and `src/positioning.ts` are deleted. What parts still read from them moved: `useEffectOn` to `src/internals.ts`, `useOpenChangeComplete` to `src/animations.ts`, `PortalKey` and `PortalContext` (what `useComboboxPortalContext` returns) to `src/portal-bubbling.ts`, and the positioner prop types (`AnchorPositioningProps`, `AnchorProp`, and `AnchorPositioning`, the type of `SelectPositionerContext.positioning`) to `src/positionerProps.ts`. `ValuePopupStore` and `useAnchoredScrollLock` in `src/valuePopup.ts`, which no part used, went with them (`docs/design/log/as-built/641.md`).
 
+## Announcement Banner
+
+`import { AnnouncementBanner } from '@hamur/ui-vue/announcement-banner'`: `Root`, `Region`, `Item`, `Close` and `Status`.
+
+```vue
+<AnnouncementBanner.Root :items="[{ value: 'outage', priority: 1 }, { value: 'release' }]">
+  <AnnouncementBanner.Status />
+  <AnnouncementBanner.Region>
+    <AnnouncementBanner.Item value="outage">
+      Uploads are failing. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+    <AnnouncementBanner.Item value="release">
+      Version 4 is out. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+  </AnnouncementBanner.Region>
+</AnnouncementBanner.Root>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. The Root emits `dismissedChange` through `onDismissedChange(dismissed, details)`.
+
 ## Sticky
 
 `import { Sticky } from '@hamur/ui-vue/sticky'`: one part, a `<div>`; `render` gives another element.
@@ -634,6 +672,30 @@ in the app's stylesheet:
   --sticky-focus-scroll-padding: 0px;
 }
 ```
+
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-vue/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value` (`v-model:value`), `defaultValue`, `focusTarget` and `labels`.
+
+```vue
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
 
 ## Header
 
@@ -684,6 +746,64 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-vue/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-vue/section-nav'
+```
+
+```vue
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>Code</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
 ## Loading Overlay
 
 `import { LoadingOverlay } from '@hamur/ui-vue/loading-overlay'`: `LoadingOverlay.Root`, `.Content`
@@ -706,5 +826,191 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Reasoning Disclosure
+
+`import { ReasoningDisclosure } from '@hamur/ui-vue/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's
+`reasoningDisclosurePrimitive`. A block for the output of a run, such as the reasoning of an assistant
+or a tool call.
+
+The app gives `status` (`running`, `done` or `error`). The block opens while the run goes on and closes
+`closeDelay` after it is done, unless the reader has opened, closed or used it. Time says how long the
+run has taken (`duration` for a stored message), the Viewport stays at its end while running, and the
+Status says once that the run ended; place it outside the Trigger and the Panel, and leave it out
+inside a Log.
+
+## Rolling Number
+
+`import { RollingNumber } from '@hamur/ui-vue/rolling-number'`: one part, a `<span>`; `render` gives
+another element. It takes no slot content.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `:animated="false"` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+}
+```
+
+## Camera Capture
+
+`import { CameraCapture } from '@hamur/ui-vue/camera-capture'`: `CameraCapture.Root`, `.Video`, `.Preview`, `.StartTrigger`, `.CaptureTrigger`,
+`.RetakeTrigger`, `.ConfirmTrigger`, `.StopTrigger`, `.DeviceSelect` and `.ErrorMessage`.
+
+```vue
+<CameraCapture.Root :on-capture="upload">
+  <CameraCapture.Video />
+  <CameraCapture.Preview />
+  <CameraCapture.ErrorMessage />
+  <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+  <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+  <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+  <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+  <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+  <CameraCapture.DeviceSelect />
+</CameraCapture.Root>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`import { Stories } from '@hamur/ui-vue/stories'`: `Stories.Root`, `.Progress`,
+`.ProgressSegment`, `.AutoplayControl`, `.MuteButton`, `.Viewport`, `.Item`, `.Previous` and `.Next`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-vue/swipe-actions'`. `v-model:open-side` binds the open side.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `createParts` over dom's `animatedImagePrimitive`
+(`src/animated-image/index.ts`). The Image renders a `<picture>` with the `<source>` around the
+`<img>` when it has a `stillSrc`; `class` stays on the `<img>`, which the Image's `rootRef` exposes.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-vue/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. For a picture,
+give the Content an `img` through `render`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

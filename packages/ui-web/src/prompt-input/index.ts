@@ -6,6 +6,7 @@ import {
   promptInputTags,
 } from '@hamur/ui-dom/prompt-input'
 import { addStatus } from '../internals/commit'
+import { addCompletionHint } from '../internals/completion-hint'
 import { followInstance, instanceOf, keyOf, provideInstance } from '../internals/composite'
 import { defineControl } from '../internals/form'
 import { authorLabels, authorNamed } from '../internals/labels'
@@ -77,12 +78,18 @@ const input = defineControl(promptInputInputPrimitive, promptInputInputTags, {
             described.delete(textarea)
           }
         }
-        return { ...autosizeTextarea.options!(host), root }
+        return {
+          ...autosizeTextarea.options!(host),
+          root,
+          completion: instanceOf(host, 'inline-completion'),
+        }
       },
       bind(element, instance, part) {
         const stops = [
           followInstance(part.host, 'prompt-input', part.refresh),
           autosizeTextarea.bind!(element, instance, part),
+          followInstance(part.host, 'inline-completion', part.refresh),
+          instanceOf(part.host, 'inline-completion') ? addCompletionHint(element) : undefined,
         ]
         return () => {
           for (const stop of stops) stop?.()

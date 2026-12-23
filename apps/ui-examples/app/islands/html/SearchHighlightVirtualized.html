@@ -1,0 +1,76 @@
+<hamur-search-highlight class="find-box" id="requests">
+  <div class="find-bar">
+    <hamur-search-highlight-search class="find-field">
+      <hamur-search-field-input>
+        <input
+          class="input find-input"
+          aria-label="Find in the requests"
+          placeholder="Find, for example 500"
+        />
+      </hamur-search-field-input>
+      <hamur-search-field-clear>
+        <button type="button" class="find-clear">×</button>
+      </hamur-search-field-clear>
+    </hamur-search-highlight-search>
+    <hamur-search-highlight-count class="find-count"></hamur-search-highlight-count>
+    <hamur-search-highlight-previous>
+      <button type="button" class="button find-step">↑</button>
+    </hamur-search-highlight-previous>
+    <hamur-search-highlight-next>
+      <button type="button" class="button find-step">↓</button>
+    </hamur-search-highlight-next>
+  </div>
+  <hamur-search-highlight-content>
+    <hamur-virtualizer
+      class="find-log"
+      style="height: 240px"
+      id="request-log"
+      role="list"
+      aria-label="Server requests"
+      tabindex="0"
+    >
+      <template>
+        <div role="listitem" class="find-row"></div>
+      </template>
+    </hamur-virtualizer>
+  </hamur-search-highlight-content>
+</hamur-search-highlight>
+
+<style>
+  hamur-search-highlight-content,
+  hamur-search-highlight-count,
+  hamur-virtualizer,
+  hamur-virtualizer-spacer,
+  hamur-virtualizer-window {
+    display: block;
+  }
+  hamur-search-highlight {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/search-field'
+  import '@hamur/ui-web/search-highlight'
+  import '@hamur/ui-web/virtualizer'
+
+  const requests = ['GET /', 'GET /assets/app.js', 'POST /api/session', 'GET /api/projects']
+  const rows = Array.from({ length: 10000 }, (_, index) => index)
+  const line = (index) =>
+    `${index + 1} ${requests[index % requests.length]} ${index % 997 === 996 ? 500 : 200}`
+  const log = document.querySelector('#request-log')
+  const list = { current: null }
+
+  log.actionsRef = list
+  log.estimatedItemHeight = 24
+  log.renderItem = (row, item) => {
+    row.textContent = line(item)
+  }
+  log.items = rows
+
+  document.querySelector('#requests').source = {
+    count: rows.length,
+    getText: line,
+    scrollToIndex: (index) => list.current?.scrollToIndex(index, { align: 'center' }),
+  }
+</script>

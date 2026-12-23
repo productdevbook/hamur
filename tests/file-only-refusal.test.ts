@@ -20,12 +20,10 @@ export const draft = defineHandler({
 const URLS = [
   "/docs/unknown",
   "/shop/unknown",
-  "/team/unknown",
   "/area/a/unknown",
   "/area/unknown/x",
   "/docs/intro",
   "/shop/1",
-  "/team/1",
   "/area/a",
   "/area/a/x",
 ]
@@ -81,12 +79,11 @@ afterAll(async () => {
 const serverModules = ({ report }: Built) =>
   Object.fromEntries(report.routes.map((route) => [route.path, route.serverModule]))
 
-test("a dynamicParams = false page whose files add nothing to the 404 leaves the server bundle; one with meta or load headers stays, and so does the page above an inert one", () => {
+test("a dynamicParams = false page whose files add nothing to the 404 leaves the server bundle; one with other meta stays, and so does the page above an inert one", () => {
   expect(serverModules(trimmed)).toMatchObject({
     "/docs/:name": false,
     "/area/:section/:item": false,
     "/shop/:id": true,
-    "/team/:id": true,
     "/area/:section": true,
   })
   expect(Object.values(serverModules(whole)).every(Boolean)).toBe(true)
@@ -98,7 +95,6 @@ test("a dynamicParams = false page whose files add nothing to the 404 leaves the
     expect.arrayContaining([
       "  /area/:section: a 404 of an unlisted param below it renders it",
       "  /shop/:id: a 404 of an unlisted param renders it: its page file exports meta",
-      "  /team/:id: a 404 of an unlisted param renders it: its load file exports headers",
     ]),
   )
 })
@@ -133,5 +129,4 @@ test("each unlisted and listed URL answers the same status, headers and body wit
   expect(docs.body).toContain("refusal-not-found-marker 404 Page Not Found: /docs/unknown")
   const item = await answerOf(trimmed, "/area/a/unknown")
   expect(item.body).toContain("refusal-area-page-marker Area")
-  expect((await answerOf(trimmed, "/team/unknown")).headers).toContainEqual(["x-team", "team"])
 })

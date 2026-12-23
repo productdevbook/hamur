@@ -66,6 +66,14 @@ const SHARED: Record<string, Record<string, string>> = {
   menu: {
     Separator: 'separator',
   },
+  'message-thread': {
+    Author: 'message-thread-message-author',
+    Time: 'message-thread-message-time',
+    Body: 'message-thread-message-body',
+    BranchPrevious: 'message-thread-branches-previous',
+    BranchNext: 'message-thread-branches-next',
+    BranchCount: 'message-thread-branches-count',
+  },
   'phone-input': {
     Input: 'phone-input-control',
     Search: 'phone-input-input',
@@ -169,11 +177,28 @@ const SHARED: Record<string, Record<string, string>> = {
     Segment: 'time-field-segment',
     Trigger: 'popover-trigger',
   },
+  'announcement-banner': {
+    Close: 'announcement-banner-item-close',
+  },
+  'table-of-contents': {
+    Link: 'table-of-contents-item-link',
+  },
   'bottom-navigation': {
     Link: 'bottom-navigation-item-link',
     Icon: 'bottom-navigation-item-icon',
     Label: 'bottom-navigation-item-label',
     Badge: 'bottom-navigation-item-badge',
+  },
+  'drill-down-menu': {
+    Back: 'drill-down-menu-level-back',
+    Title: 'drill-down-menu-level-title',
+    List: 'drill-down-menu-level-list',
+    Item: 'drill-down-menu-level-item',
+    Link: 'drill-down-menu-level-link',
+    Trigger: 'drill-down-menu-level-trigger',
+  },
+  'section-nav': {
+    Link: 'section-nav-item-link',
   },
   sidebar: {
     MenuButton: 'sidebar-menu-item-button',
@@ -263,6 +288,7 @@ const UNSHOWN: Record<string, string[]> = {
   'number-field': ['ScrubAreaCursor'],
   'otp-field': ['Input', 'Separator'],
   tooltip: ['Viewport'],
+  'truncated-text': ['Portal', 'Positioner', 'Popup', 'Arrow'],
   'preview-card': ['Viewport'],
   'alert-dialog': ['Viewport'],
   toast: ['Arrow', 'Portal', 'Positioner'],
@@ -328,6 +354,19 @@ const UNSHOWN: Record<string, string[]> = {
     'Row',
     'Separator',
   ],
+  'token-field': [
+    'Arrow',
+    'Empty',
+    'Group',
+    'GroupLabel',
+    'Item',
+    'List',
+    'Popup',
+    'Portal',
+    'Positioner',
+    'Row',
+    'Separator',
+  ],
   'phone-input': [
     'Empty',
     'Group',
@@ -346,6 +385,7 @@ const UNSHOWN: Record<string, string[]> = {
   'date-field': ['Clear'],
   'date-time-field': ['Clear'],
   'time-field': ['Clear'],
+  'duration-field': ['Clear'],
   'month-field': ['Clear'],
   'year-field': ['Clear'],
   'image-cropper': ['Area', 'Grid', 'Handle'],
@@ -379,19 +419,38 @@ const UNSHOWN: Record<string, string[]> = {
   spotlight: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
+  'availability-grid': ['Caption'],
   'loading-overlay': ['Overlay'],
   // jsdom cannot record, so there the Error is shown.
   'voice-recorder': isJSDOM ? ['Audio'] : ['Audio', 'Error'],
+  'camera-capture': [
+    'CaptureTrigger',
+    'ConfirmTrigger',
+    'DeviceSelect',
+    'ErrorMessage',
+    'Preview',
+    'RetakeTrigger',
+    'StopTrigger',
+    'Video',
+  ],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */
 const PROPS: Record<string, Record<string, unknown>> = {
   'qr-code': { value: 'https://base-ui.com' },
+  'rolling-number': { value: 1234 },
   'meter-group': { value: [30, 20] },
   // The tree without its Portal, which `UNSHOWN` lists; the builder's default is the Portal path.
   toast: { inPlace: true },
+  // The Brand is in the Number's Field.Description.
+  'payment-card': { field: true },
+  // The Still is rendered only for an image that loads.
+  'animated-image': {
+    src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+  },
   // JumpToEnd is rendered only while released.
   log: { defaultFollowing: false },
+  'message-thread': { defaultFollowing: false },
 }
 
 const FRAMEWORKS: Record<string, string> = {

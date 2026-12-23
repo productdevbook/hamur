@@ -6,23 +6,19 @@ import { bin, initTypes, REPO, run, starter } from "./init-types.ts"
 const app = initTypes("angular")
 
 const page = {
-  "app/pages/blog/[slug].load.ts": `import type { Load } from "hamur/app"
-
-export const load = (({ params }) => ({ title: String(params.slug) })) satisfies Load
-`,
   "app/pages/blog/[slug].ts": `import { Component } from "@angular/core"
-import { injectData } from "@hamur/adapter-angular"
+import { injectRoute } from "@hamur/adapter-angular"
 import type { Route } from "./+types/[slug]"
 
-@Component({ template: \`<h1>{{ data().title }}</h1>\` })
+@Component({ template: \`<h1>{{ params.slug }}</h1>\` })
 export default class Post {
-  protected readonly data = injectData<Route.Name>()
+  protected readonly params: Route.Params = injectRoute<Route.Name>("blog-slug")().params
 }
 `,
 }
 app.add({ valid: page })
 
-test("a page that reads its loader with injectData<Route.Name>() typechecks and builds", async () => {
+test("a page that imports its route types file typechecks and builds", async () => {
   await app.expectValid()
   const dir = await starter("angular-route-name", "angular")
   for (const [file, source] of Object.entries(page)) await Bun.write(join(dir, file), source)

@@ -82,7 +82,6 @@ export {
   useResponseHeader,
   useRoute,
   useRouteAnnouncer,
-  useRouteData,
   useRouter,
   useRuntimeConfig,
   useRuntimeHook,
@@ -115,7 +114,7 @@ export { defineIsland } from "./define-island.ts"
 export type { HtmlIsland } from "./define-island.ts"
 export { island, serverIsland } from "./island.ts"
 export type { IslandOptions, ServerIslandOptions } from "./island.ts"
-export type { MatchedRoute, RouteDataName, RouteDataOf } from "hamur/adapter"
+export type { MatchedRoute } from "hamur/adapter"
 export type { DataOf, NavigateToOptions, PickFrom, Read, ReadContext, ReadInput, ReadSource, Reads } from "hamur/app"
 export type { Blocker, BlockerArgs, SnapshotOptions, UseBlockerOptions } from "hamur/adapter"
 export type {

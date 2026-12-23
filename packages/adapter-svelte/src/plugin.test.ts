@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import type { OnLoadArgs, OnLoadResult, PluginBuilder } from "bun"
 import { readFileSync } from "node:fs"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { SourceMap } from "node:module"
+import { devComponents, ServerComponents } from "hamur/adapter/internal"
 import { styleMark } from "hamur/adapter"
 import { linkPackages } from "../../../tests/utils/app.ts"
 import adapter from "./adapter.ts"
@@ -175,6 +176,29 @@ async function load(
 }
 
 describe("sveltePlugin", () => {
+  test("dev server components match a fresh compile across edits and compiler options", async () => {
+    const dir = await mkdtemp(join(await realpath(tmpdir()), "hamur-svelte-reuse-"))
+    try {
+      const file = join(dir, "page.svelte")
+      const cache = new ServerComponents()
+      for (const [text, color, svelteAsync] of [
+        ["one", "red", false],
+        ["two", "red", false],
+        ["two", "blue", false],
+        ["two", "blue", true],
+      ] as const) {
+        const ctx = { target: "server" as const, dev: true, rootDir: dir, svelteAsync }
+        await writeFile(file, `<p>${text}</p><style>p{color:${color}}</style>`)
+        const fresh = await load(ctx, file)
+        const shared = { ...ctx, [devComponents]: cache }
+        expect(await load(shared, file)).toEqual(fresh)
+        expect(await load(shared, file)).toEqual(fresh)
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test("hmr false emits neither the hot module calls nor Svelte's hmr wrapper", async () => {
     const dir = await mkdtemp(join(tmpdir(), "hamur-svelte-nohmr-"))
     try {

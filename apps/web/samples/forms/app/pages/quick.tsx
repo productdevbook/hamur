@@ -1,8 +1,10 @@
-import { Form, useAction, useData, useOptimistic } from "@hamur/adapter-react"
-import { addTodo } from "#server"
+import { Form, read, useAction, useData, useOptimistic } from "@hamur/adapter-react"
+import { addTodo, listTodos } from "#server"
+
+export const reads = { todos: read(listTodos) }
 
 export default function Quick() {
-  const { todos } = useData<{ todos: Array<{ id: number; title: string }> }>()
+  const { todos } = useData(reads)
   const add = useAction(addTodo)
   const shown = useOptimistic(todos, (current, pending) => [
     ...current,

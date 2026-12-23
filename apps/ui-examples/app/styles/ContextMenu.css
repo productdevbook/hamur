@@ -74,6 +74,14 @@
   border: 1px dashed var(--demo-border);
   color: var(--demo-muted);
   font-size: 14px;
-  user-select: none;
-  -webkit-user-select: none;
+}
+.context-area[data-pressing] {
+  background: var(--demo-hover);
+}
+/* A mouse may still select the text of the area. */
+@media (pointer: coarse) {
+  .context-area {
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }

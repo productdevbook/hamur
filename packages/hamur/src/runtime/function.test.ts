@@ -4,7 +4,7 @@ import { gunzipSync } from "node:zlib"
 import type { HamurServer } from "../server/plugin.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
 import { createError, isHamurError, HamurError } from "../app/error.ts"
-import { isRedirect, redirect, type HamurRedirect } from "../app/redirect.ts"
+import { isRedirect, redirect, rewrite, type HamurRedirect } from "../app/redirect.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { defineMiddleware, encodeSendContext, isHandlerReference, type Handler } from "../app/server-function.ts"
 import { setBuildId } from "../app/data.ts"
@@ -2678,5 +2678,209 @@ describe("a handler route's JSON answer is a whole body", () => {
     const second = await get(handler, "/small", { "accept-encoding": "identity", "if-none-match": etag })
     expect(second.status).toBe(304)
     expect(await second.text()).toBe("")
+  })
+})
+
+describe("a handler that answers rewrite()", () => {
+  const refusal = (label = "posts.ts#getPost", target = '"/login"') =>
+    diagnostic(
+      "HAMUR_E2490",
+      `${label} answered rewrite(${target}); a handler has no page to render in its place. Return the rewrite from the route middleware of the page, or from a function of app/ that the page reads`,
+    )
+  const named = (fn: unknown, id = ID, label = "posts.ts#getPost") => {
+    nameServerFunction(fn, { id, label, url: `/_hamur/fn/${id}` })
+    return fn as Handler<never, unknown>
+  }
+  const heard = (handler: ReturnType<typeof app>["handler"]) => {
+    const messages: string[] = []
+    handler.hooks.hook("error", (error) => void messages.push((error as Error).message))
+    return messages
+  }
+  const thrown = () => {
+    throw rewrite("/login")
+  }
+  const event = () => createEvent(new Request("http://localhost/"))
+  const reasonOf = (call: Promise<unknown>) =>
+    call.then(
+      (value) => ["resolved", value],
+      (error: Error) => error.message,
+    )
+
+  test.each<[how: string, options: object]>([
+    ["returned", { handler: () => rewrite("/login") }],
+    ["thrown", { handler: thrown }],
+    ["thrown later", { handler: async () => (await Bun.sleep(1), thrown()) }],
+    ["returned beside an output schema", { output: text, handler: () => rewrite("/login") }],
+    ["returned by its middleware", { middleware: [defineMiddleware({ server: async () => rewrite("/login") })] }],
+    ["thrown by its middleware", { middleware: [defineMiddleware({ server: async () => thrown() })] }],
+  ])(
+    "%s: its endpoint answers a masked 500, and the log, dev and a call in process have the message",
+    async (_how, options) => {
+      const fn = named(defineHandler({ method: "GET", handler: () => "post", ...options } as never))
+      const { handler, call } = app({ [ID]: fn })
+      const messages = heard(handler)
+      const response = await call(ID)
+      const raw = await response.text()
+      expect([response.status, response.headers.get("x-hamur-fn")]).toEqual([500, "error"])
+      expect((parse(raw) as { error: HamurError }).error.message).toBe("Internal Server Error")
+      for (const leak of ["/login", "HAMUR_E2490", "stack"]) expect(raw).not.toContain(leak)
+      expect(messages).toEqual([refusal()])
+      const dev = await app({ [ID]: fn }, { dev: true }).call(ID)
+      expect([dev.status, ((await body(dev)).error as HamurError).message]).toEqual([500, refusal()])
+      expect(await reasonOf(fn(undefined as never, { event: event() }))).toBe(refusal())
+    },
+  )
+
+  test("called by another handler is named itself, and reported once", async () => {
+    const inner = named(defineHandler({ method: "GET", handler: thrown }), "inner", "posts.ts#inner")
+    const outer = named(
+      defineHandler({ method: "GET", handler: (_: unknown, { event }) => inner(undefined as never, { event }) }),
+      "outer",
+      "posts.ts#outer",
+    )
+    const { handler, call } = app({ inner, outer })
+    const messages = heard(handler)
+    expect((await call("outer")).status).toBe(500)
+    expect(messages).toEqual([refusal("posts.ts#inner")])
+  })
+
+  const wrap = defineMiddleware({ server: async ({ next }) => ({ data: await next() }) })
+  const keep = defineMiddleware({
+    server: async ({ next }) => {
+      try {
+        return await next()
+      } catch (error) {
+        return { failed: (error as Error).message }
+      }
+    },
+  })
+  const stop = defineMiddleware({ server: async () => rewrite("/login") })
+
+  test.each<[how: string, options: object]>([
+    ["returned by the handler", { handler: () => rewrite("/login") }],
+    ["returned later by the handler", { handler: async () => rewrite("/login") }],
+    ["returned by the middleware inside", { middleware: [wrap, stop], handler: () => "post" }],
+  ])(
+    "%s fails under a middleware that wraps the answer, and one that catches gets the error",
+    async (_how, options) => {
+      const outside = (options as { middleware?: unknown[] }).middleware?.slice(1) ?? []
+      const wrapped = named(defineHandler({ method: "GET", ...options, middleware: [wrap, ...outside] } as never))
+      const { handler, call } = app({ [ID]: wrapped })
+      const messages = heard(handler)
+      const response = await call(ID)
+      expect(response.status).toBe(500)
+      expect(await response.text()).not.toContain("/login")
+      expect(messages).toEqual([refusal()])
+      const caught = named(defineHandler({ method: "GET", ...options, middleware: [keep, ...outside] } as never))
+      expect(await caught(undefined as never, { event: event() })).toEqual({ failed: refusal() })
+    },
+  )
+
+  test("fails its call of a batch under a middleware that wraps the answer", async () => {
+    const some = named(
+      defineHandler({
+        batch: true,
+        middleware: [wrap],
+        handler: (ids: number[]) => ids.map((id): unknown => (id === 1 ? rewrite("/login") : id)),
+      } as never),
+    )
+    const { handler, post } = app({ [ID]: some })
+    const messages = heard(handler)
+    const { results } = await body(await post(ID, [0, 1], { "x-hamur-batch": "2" }))
+    expect(results).toMatchObject([{ value: { data: 0 } }, { error: { status: 500 } }])
+    expect(messages).toEqual([refusal()])
+  })
+
+  test.each<[how: string, client: () => Promise<unknown>]>([
+    ["returned", async () => rewrite("/login")],
+    ["thrown", async () => thrown()],
+  ])(
+    "%s by the client part of its middleware rejects the call with the error, and nothing is sent",
+    async (_how, client) => {
+      const fetchSpy = spyOn(globalThis, "fetch")
+      restores.push(() => fetchSpy.mockRestore())
+      const label = "posts.ts#getPost"
+      expect(await reasonOf(stub(ID, { label, middleware: [defineMiddleware({ client })] })())).toBe(refusal())
+      const outer = defineMiddleware({ client: async ({ next }) => ({ data: await next() }) })
+      expect(await reasonOf(stub(ID, { label, middleware: [outer, defineMiddleware({ client })] })())).toBe(refusal())
+      expect(fetchSpy).not.toHaveBeenCalled()
+    },
+  )
+
+  test("names a location as it was given", async () => {
+    const fn = named(defineHandler({ method: "GET", handler: () => rewrite({ name: "login" } as never) }))
+    expect(await reasonOf(fn(undefined as never, { event: event() }))).toBe(
+      refusal("posts.ts#getPost", '{"name":"login"}'),
+    )
+  })
+
+  test("in a batch fails the calls that got it, and is reported once when the handler threw it", async () => {
+    const some = named(
+      defineHandler({
+        batch: true,
+        handler: (ids: number[]) => ids.map((id): unknown => (id === 1 ? rewrite("/login") : id)),
+      }),
+      "some",
+      "posts.ts#some",
+    )
+    const all = named(defineHandler({ batch: true, handler: thrown } as never), "all", "posts.ts#all")
+    const { handler, post } = app({ some, all })
+    const messages = heard(handler)
+    const masked = { status: 500, message: "Internal Server Error" }
+    const mixed = await body(await post("some", [0, 1, 2], { "x-hamur-batch": "3" }))
+    expect(mixed.results).toMatchObject([{ value: 0 }, { error: masked }, { value: 2 }])
+    expect(messages.splice(0)).toEqual([refusal("posts.ts#some")])
+    const failed = await body(await post("all", [0, 1], { "x-hamur-batch": "2" }))
+    expect(failed.results).toMatchObject([{ error: masked }, { error: masked }])
+    expect(messages).toEqual([refusal("posts.ts#all")])
+    expect(await reasonOf(some(1 as never, { event: event() }))).toBe(refusal("posts.ts#some"))
+  })
+
+  test.each([false, true])("as a route, with raw: %p, answers a masked 500 and logs the message", async (raw) => {
+    const lines: string[] = []
+    const fn = named(defineHandler({ method: "GET", route: "/post", raw, handler: () => rewrite("/login") } as never))
+    const { handler } = app(
+      {},
+      {
+        serverRoutes: [
+          {
+            name: "post",
+            path: "/post",
+            method: "GET",
+            fn: { id: ID, name: "getPost", file: "posts.ts", export: "getPost", raw },
+            handler: async () => ({ default: fn }),
+          },
+        ],
+        server: { logLevel: "error", logFormat: "pretty" },
+        writeLine: (_level: unknown, line: string) => void lines.push(line),
+      },
+    )
+    const response = await handler.fetch(new Request("http://localhost/post"))
+    const answered = await response.text()
+    expect(response.status).toBe(500)
+    for (const leak of ["/login", "HAMUR_E2490"]) expect(answered).not.toContain(leak)
+    expect(lines.join("\n")).toContain(refusal())
+  })
+
+  test.each<[how: string, throws: boolean]>([
+    ["throws", true],
+    ["yields", false],
+  ])("a live handler that %s it fails its stream and a call in process", async (_how, throws) => {
+    const fn = named(
+      defineHandler({
+        live: true,
+        async *handler() {
+          if (throws) throw rewrite("/login")
+          yield rewrite("/login")
+        },
+      }),
+    )
+    const { handler, call } = app({ [ID]: fn })
+    const messages = heard(handler)
+    const stream = await (await call(ID)).text()
+    expect(stream).toStartWith("event: error\n")
+    expect(stream).not.toContain("/login")
+    expect(messages).toEqual([refusal()])
+    expect(await reasonOf(Promise.resolve(fn(undefined as never, { event: event() })))).toBe(refusal())
   })
 })

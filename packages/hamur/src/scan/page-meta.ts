@@ -431,8 +431,7 @@ export function metaLiteralsOf(file: string, source: string, shown: string, path
         found.hydrate = value
       } else if (entry.key === "dynamicParams") {
         seen.add("dynamicParams")
-        if (typeof value !== "boolean")
-          throw new ScanError("HAMUR_E1026", diagnostic("HAMUR_E1026", { name: "meta.dynamicParams", shown }))
+        if (typeof value !== "boolean") throw new ScanError("HAMUR_E1026", diagnostic("HAMUR_E1026", { shown }))
         found.dynamicParams = value
       } else if (entry.key === "title") {
         seen.add("title")

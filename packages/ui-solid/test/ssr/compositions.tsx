@@ -9,6 +9,7 @@ import { Breadcrumb } from '../../src/breadcrumb'
 import { Sidebar } from '../../src/sidebar'
 import { Lightbox } from '../../src/lightbox'
 import { CalendarHeatmap } from '../../src/calendar-heatmap'
+import { AvailabilityGrid } from '../../src/availability-grid'
 import { Button } from '../../src/button'
 import { Calendar } from '../../src/calendar'
 import { Carousel } from '../../src/carousel'
@@ -33,6 +34,7 @@ import { DateRangePicker } from '../../src/date-range-picker'
 import { DateTimeField } from '../../src/date-time-field'
 import { Dialog } from '../../src/dialog'
 import { DirectionProvider } from '../../src/direction-provider'
+import { DurationField } from '../../src/duration-field'
 import { Drawer } from '../../src/drawer'
 import { Editable } from '../../src/editable'
 import { Field } from '../../src/field'
@@ -52,6 +54,7 @@ import { Marquee } from '../../src/marquee'
 import { MaskedInput } from '../../src/masked-input'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { Menu } from '../../src/menu'
 import { Menubar } from '../../src/menubar'
 import { Meter } from '../../src/meter'
@@ -69,6 +72,7 @@ import { OTPField } from '../../src/otp-field'
 import { Pagination } from '../../src/pagination'
 import { PasswordInput } from '../../src/password-input'
 import { Popconfirm } from '../../src/popconfirm'
+import { TruncatedText } from '../../src/truncated-text'
 import { Popover } from '../../src/popover'
 import { PreviewCard } from '../../src/preview-card'
 import { Progress } from '../../src/progress'
@@ -91,6 +95,10 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { RollingNumber } from '../../src/rolling-number'
+import { Stories } from '../../src/stories'
+import { ZoomableView } from '../../src/zoomable-view'
+import { TableOfContents } from '../../src/table-of-contents'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -107,11 +115,23 @@ import { TagsInput } from '../../src/tags-input'
 import { VoiceRecorder } from '../../src/voice-recorder'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SearchHighlight } from '../../src/search-highlight'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
+import { AnnouncementBanner } from '../../src/announcement-banner'
+import { DrillDownMenu } from '../../src/drill-down-menu'
+import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
+import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { LinkCard } from '../../src/link-card'
+import { SwipeActions } from '../../src/swipe-actions'
+import { ListDetail } from '../../src/list-detail'
 import { PhoneInput } from '../../src/phone-input'
+import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
 import { TimeField } from '../../src/time-field'
@@ -1032,6 +1052,21 @@ export const compositions: Record<string, Composition> = {
       </Popconfirm.Root>
     ),
   },
+  TruncatedText: {
+    covers: ['truncated-text'],
+    render: (props) => (
+      <TruncatedText.Root truncate="middle" defaultOpen={props.open}>
+        <TruncatedText.Text>packages/app/src/components/Navigation.tsx</TruncatedText.Text>
+        <TruncatedText.Portal>
+          <TruncatedText.Positioner sideOffset={8}>
+            <TruncatedText.Popup>
+              <TruncatedText.Arrow />
+            </TruncatedText.Popup>
+          </TruncatedText.Positioner>
+        </TruncatedText.Portal>
+      </TruncatedText.Root>
+    ),
+  },
   Spotlight: {
     covers: ['spotlight'],
     render: (props) => (
@@ -1406,6 +1441,18 @@ export const compositions: Record<string, Composition> = {
       </DateField.Root>
     ),
   },
+  DurationField: {
+    covers: ['duration-field'],
+    render: () => (
+      <DurationField.Root aria-label="Length" name="length" defaultValue="PT1H30M">
+        <DurationField.Input>
+          {({ segments }) => (
+            <For each={segments}>{(segment) => <DurationField.Segment segment={segment} />}</For>
+          )}
+        </DurationField.Input>
+      </DurationField.Root>
+    ),
+  },
   TimeField: {
     covers: ['time-field'],
     render: () => (
@@ -1495,6 +1542,24 @@ export const compositions: Record<string, Composition> = {
       </>
     ),
   },
+  InlineCompletion: {
+    covers: ['inline-completion'],
+    render: () => (
+      <>
+        <InlineCompletion.Root>
+          <InlineCompletion.Input aria-label="Reply" defaultValue="Hello" />
+          <InlineCompletion.Ghost />
+          <InlineCompletion.Accept>Accept</InlineCompletion.Accept>
+        </InlineCompletion.Root>
+        <InlineCompletion.Root defaultSuggestion=" world">
+          <PromptInput.Root>
+            <PromptInput.Input aria-label="Message" />
+          </PromptInput.Root>
+          <InlineCompletion.Ghost />
+        </InlineCompletion.Root>
+      </>
+    ),
+  },
   PhoneInput: {
     covers: ['phone-input'],
     render: () => (
@@ -1576,6 +1641,118 @@ export const compositions: Record<string, Composition> = {
       </VoiceRecorder.Root>
     ),
   },
+  SearchHighlight: {
+    covers: ['search-highlight'],
+    render: () => (
+      <SearchHighlight.Root defaultQuery="Saved">
+        <SearchHighlight.Search>
+          <SearchField.Input aria-label="Find" />
+        </SearchHighlight.Search>
+        <SearchHighlight.Count />
+        <SearchHighlight.Previous>Previous</SearchHighlight.Previous>
+        <SearchHighlight.Next>Next</SearchHighlight.Next>
+        <SearchHighlight.Content>Saved addresses</SearchHighlight.Content>
+      </SearchHighlight.Root>
+    ),
+  },
+  PaymentCard: {
+    covers: ['payment-card'],
+    render: () => (
+      <PaymentCard.Root>
+        <Field.Root name="number">
+          <Field.Label>Card number</Field.Label>
+          <PaymentCard.Number defaultValue="4111111111111111" />
+          <Field.Description>
+            <PaymentCard.Brand />
+          </Field.Description>
+        </Field.Root>
+        <PaymentCard.Expiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+        <PaymentCard.Cvc aria-label="Security code" />
+      </PaymentCard.Root>
+    ),
+  },
+  CameraCapture: {
+    covers: ['camera-capture'],
+    render: () => (
+      <CameraCapture.Root>
+        <CameraCapture.Video />
+        <CameraCapture.Preview />
+        <CameraCapture.ErrorMessage />
+        <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+        <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+        <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+        <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+        <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+        <CameraCapture.DeviceSelect />
+      </CameraCapture.Root>
+    ),
+  },
+  AnnouncementBanner: {
+    covers: ['announcement-banner'],
+    render: () => (
+      <AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+        <AnnouncementBanner.Status />
+        <AnnouncementBanner.Region>
+          <AnnouncementBanner.Item value="outage">
+            Uploads are failing.
+            <AnnouncementBanner.Close>x</AnnouncementBanner.Close>
+          </AnnouncementBanner.Item>
+          <AnnouncementBanner.Item value="release">
+            Version 4 is out.
+            <AnnouncementBanner.Close>x</AnnouncementBanner.Close>
+          </AnnouncementBanner.Item>
+        </AnnouncementBanner.Region>
+      </AnnouncementBanner.Root>
+    ),
+  },
+  DrillDownMenu: {
+    covers: ['drill-down-menu'],
+    render: () => (
+      <DrillDownMenu.Root aria-label="All departments" defaultPath={['men']}>
+        <DrillDownMenu.Viewport>
+          <DrillDownMenu.Level id="departments">
+            <DrillDownMenu.List>
+              <DrillDownMenu.Item>
+                <DrillDownMenu.Trigger value="men">Men</DrillDownMenu.Trigger>
+              </DrillDownMenu.Item>
+              <DrillDownMenu.Item>
+                <DrillDownMenu.Link href="#women">Women</DrillDownMenu.Link>
+              </DrillDownMenu.Item>
+            </DrillDownMenu.List>
+          </DrillDownMenu.Level>
+          <DrillDownMenu.Level id="departments-men" value="men">
+            <DrillDownMenu.Back>All departments</DrillDownMenu.Back>
+            <DrillDownMenu.Title>Men</DrillDownMenu.Title>
+            <DrillDownMenu.List>
+              <DrillDownMenu.Item>
+                <DrillDownMenu.Link href="#men" active>
+                  All Men
+                </DrillDownMenu.Link>
+              </DrillDownMenu.Item>
+            </DrillDownMenu.List>
+          </DrillDownMenu.Level>
+        </DrillDownMenu.Viewport>
+      </DrillDownMenu.Root>
+    ),
+  },
+  SectionNav: {
+    covers: ['section-nav'],
+    render: () => (
+      <SectionNav.Root aria-label="Repository">
+        <SectionNav.List>
+          <SectionNav.Item>
+            <SectionNav.Link href="/code" active>
+              Code
+            </SectionNav.Link>
+          </SectionNav.Item>
+          <SectionNav.Item>
+            <SectionNav.Link href="/issues">Issues 12</SectionNav.Link>
+          </SectionNav.Item>
+          <SectionNav.Indicator renderBeforeHydration />
+        </SectionNav.List>
+      </SectionNav.Root>
+    ),
+  },
   BottomNavigation: {
     covers: ['bottom-navigation'],
     render: () => (
@@ -1614,6 +1791,68 @@ export const compositions: Record<string, Composition> = {
       </Log.Root>
     ),
   },
+  ReasoningDisclosure: {
+    covers: ['reasoning-disclosure'],
+    render: () => (
+      <ReasoningDisclosure.Root defaultOpen duration={65000}>
+        <ReasoningDisclosure.Trigger>
+          Thinking <ReasoningDisclosure.Time />
+        </ReasoningDisclosure.Trigger>
+        <ReasoningDisclosure.Panel>
+          <ReasoningDisclosure.Viewport>The question asks for a list.</ReasoningDisclosure.Viewport>
+        </ReasoningDisclosure.Panel>
+        <ReasoningDisclosure.Status />
+      </ReasoningDisclosure.Root>
+    ),
+  },
+  MessageThread: {
+    covers: ['message-thread'],
+    render: () => (
+      <MessageThread.Root locale="en-US" timeZone="UTC">
+        <MessageThread.Viewport aria-label="Conversation" renderBeforeHydration>
+          <MessageThread.Content>
+            <MessageThread.DateSeparator date={Date.UTC(2026, 0, 5, 9, 30)} />
+            <MessageThread.Message messageId="a" own>
+              <MessageThread.Author>Ada</MessageThread.Author>
+              <MessageThread.Time date={Date.UTC(2026, 0, 5, 9, 30)} />
+              <MessageThread.Body>Is the report ready?</MessageThread.Body>
+            </MessageThread.Message>
+            <MessageThread.UnreadMarker />
+            <MessageThread.Message messageId="b" pending>
+              <MessageThread.Author>Grace</MessageThread.Author>
+              <MessageThread.Time date={Date.UTC(2026, 0, 5, 9, 30)} />
+              <MessageThread.Body>Sending</MessageThread.Body>
+              <MessageThread.Branches defaultBranch={1} branchCount={3}>
+                <MessageThread.BranchPrevious>{'<'}</MessageThread.BranchPrevious>
+                <MessageThread.BranchCount />
+                <MessageThread.BranchNext>{'>'}</MessageThread.BranchNext>
+              </MessageThread.Branches>
+            </MessageThread.Message>
+          </MessageThread.Content>
+        </MessageThread.Viewport>
+        <MessageThread.JumpToEnd />
+        <MessageThread.Status />
+      </MessageThread.Root>
+    ),
+  },
+  ListDetail: {
+    covers: ['list-detail'],
+    render: () => (
+      <ListDetail.Root defaultValue="a">
+        <ListDetail.List>
+          <ListDetail.Item value="a">First</ListDetail.Item>
+          <ListDetail.Item value="b" disabled>
+            Second
+          </ListDetail.Item>
+        </ListDetail.List>
+        <ListDetail.Detail>
+          <ListDetail.Back>Back</ListDetail.Back>
+          <ListDetail.Title>Subject</ListDetail.Title>
+          <ListDetail.Empty>Nothing open</ListDetail.Empty>
+        </ListDetail.Detail>
+      </ListDetail.Root>
+    ),
+  },
   LinkCard: {
     covers: ['link-card'],
     render: () => (
@@ -1624,6 +1863,40 @@ export const compositions: Record<string, Composition> = {
         <p>Text</p>
         <button type="button">Save</button>
       </LinkCard.Root>
+    ),
+  },
+  SwipeActions: {
+    covers: ['swipe-actions'],
+    render: () => (
+      <SwipeActions.Root>
+        <SwipeActions.Actions side="start">
+          <SwipeActions.Action>Pin</SwipeActions.Action>
+        </SwipeActions.Actions>
+        <SwipeActions.Content>
+          Report.pdf
+          <SwipeActions.Trigger aria-label="More actions for Report.pdf">More</SwipeActions.Trigger>
+        </SwipeActions.Content>
+        <SwipeActions.Actions side="end">
+          <SwipeActions.Action>Archive</SwipeActions.Action>
+          <SwipeActions.Action fullSwipe>Delete</SwipeActions.Action>
+        </SwipeActions.Actions>
+      </SwipeActions.Root>
+    ),
+  },
+  AnimatedImage: {
+    covers: ['animated-image'],
+    render: () => (
+      <>
+        <AnimatedImage.Root>
+          <AnimatedImage.PlayControl />
+          <AnimatedImage.Image alt="A cat" src="/cat.gif" stillSrc="/cat.png" />
+        </AnimatedImage.Root>
+        <AnimatedImage.Root>
+          <AnimatedImage.PlayControl />
+          <AnimatedImage.Image alt="A cat" src="/cat.gif" />
+          <AnimatedImage.Still />
+        </AnimatedImage.Root>
+      </>
     ),
   },
   Marquee: {
@@ -1768,6 +2041,31 @@ export const compositions: Record<string, Composition> = {
           </MentionInput.Positioner>
         </MentionInput.Portal>
       </MentionInput.Root>
+    ),
+  },
+  TokenField: {
+    covers: ['token-field'],
+    render: () => (
+      <TokenField.Root
+        items={tags}
+        name="message"
+        defaultValue={[
+          { type: 'text', text: 'Ask ' },
+          { type: 'token', text: '@fix' },
+        ]}
+      >
+        <TokenField.Input aria-label="Message" />
+        <TokenField.Portal>
+          <TokenField.Positioner>
+            <TokenField.Popup>
+              <TokenField.Empty>No tags found.</TokenField.Empty>
+              <TokenField.List>
+                {(tag: string) => <TokenField.Item value={tag}>{tag}</TokenField.Item>}
+              </TokenField.List>
+            </TokenField.Popup>
+          </TokenField.Positioner>
+        </TokenField.Portal>
+      </TokenField.Root>
     ),
   },
   TransferList: {
@@ -1962,6 +2260,25 @@ export const compositions: Record<string, Composition> = {
       </Header.Root>
     ),
   },
+  Stories: {
+    covers: ['stories'],
+    render: () => (
+      <Stories.Root count={2} defaultPlaying={false} aria-label="Lisbon">
+        <Stories.Progress>
+          <Stories.ProgressSegment index={0} />
+          <Stories.ProgressSegment index={1} />
+        </Stories.Progress>
+        <Stories.AutoplayControl />
+        <Stories.MuteButton />
+        <Stories.Viewport>
+          <Stories.Item index={0}>Harbour</Stories.Item>
+          <Stories.Item index={1}>Tram</Stories.Item>
+        </Stories.Viewport>
+        <Stories.Previous />
+        <Stories.Next />
+      </Stories.Root>
+    ),
+  },
   LoadingOverlay: {
     covers: ['loading-overlay'],
     render: () => (
@@ -1969,6 +2286,54 @@ export const compositions: Record<string, Composition> = {
         <LoadingOverlay.Content>Saved addresses</LoadingOverlay.Content>
         <LoadingOverlay.Overlay>Saving</LoadingOverlay.Overlay>
       </LoadingOverlay.Root>
+    ),
+  },
+  RollingNumber: {
+    covers: ['rolling-number'],
+    render: () => (
+      <p>
+        <RollingNumber
+          value={1234.5}
+          locale="en-US"
+          format={{ style: 'currency', currency: 'USD' }}
+          announce
+        />
+      </p>
+    ),
+  },
+  ZoomableView: {
+    covers: ['zoomable-view'],
+    render: () => (
+      <ZoomableView.Root defaultZoom={2}>
+        <ZoomableView.Viewport>
+          <ZoomableView.Content>Map of the valley</ZoomableView.Content>
+        </ZoomableView.Viewport>
+        <ZoomableView.ZoomIn>+</ZoomableView.ZoomIn>
+        <ZoomableView.ZoomOut>-</ZoomableView.ZoomOut>
+        <ZoomableView.Reset>Fit</ZoomableView.Reset>
+        <ZoomableView.Pan direction="up">Up</ZoomableView.Pan>
+        <ZoomableView.Value />
+      </ZoomableView.Root>
+    ),
+  },
+  TableOfContents: {
+    covers: ['table-of-contents'],
+    render: () => (
+      <TableOfContents.Root defaultValue="options">
+        <TableOfContents.List>
+          <TableOfContents.Item>
+            <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+            <TableOfContents.List>
+              <TableOfContents.Item>
+                <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+              </TableOfContents.Item>
+            </TableOfContents.List>
+          </TableOfContents.Item>
+          <TableOfContents.Item>
+            <TableOfContents.Link href="#usage">Usage</TableOfContents.Link>
+          </TableOfContents.Item>
+        </TableOfContents.List>
+      </TableOfContents.Root>
     ),
   },
   LiveAnnouncer: {
@@ -2169,6 +2534,52 @@ export const compositions: Record<string, Composition> = {
           </Lightbox.Popup>
         </Lightbox.Portal>
       </Lightbox.Root>
+    ),
+  },
+  AvailabilityGrid: {
+    covers: ['availability-grid'],
+    render: () => (
+      <AvailabilityGrid.Root
+        minTime="09:00"
+        maxTime="12:00"
+        slotDuration={60}
+        days={[1, 2]}
+        defaultValue={[{ day: 1, start: '09:00', end: '11:00' }]}
+        name="times"
+      >
+        <AvailabilityGrid.Grid>
+          {(layout) => (
+            <>
+              <AvailabilityGrid.GridHeader>
+                <AvailabilityGrid.GridRow>
+                  <td />
+                  <For each={layout.days}>
+                    {(day) => <AvailabilityGrid.DayHeader day={day.day} />}
+                  </For>
+                </AvailabilityGrid.GridRow>
+              </AvailabilityGrid.GridHeader>
+              <AvailabilityGrid.GridBody>
+                <For each={layout.rows}>
+                  {(row) => (
+                    <AvailabilityGrid.GridRow>
+                      <AvailabilityGrid.TimeHeader time={row.time} />
+                      <For each={layout.days}>
+                        {(day) => <AvailabilityGrid.Cell day={day.day} time={row.time} />}
+                      </For>
+                    </AvailabilityGrid.GridRow>
+                  )}
+                </For>
+              </AvailabilityGrid.GridBody>
+            </>
+          )}
+        </AvailabilityGrid.Grid>
+        <AvailabilityGrid.ActiveCell />
+        <AvailabilityGrid.Legend>
+          <For each={[0, 1, 2, 3, 4]}>
+            {(level) => <AvailabilityGrid.LegendItem level={level} />}
+          </For>
+        </AvailabilityGrid.Legend>
+      </AvailabilityGrid.Root>
     ),
   },
   CalendarHeatmap: {

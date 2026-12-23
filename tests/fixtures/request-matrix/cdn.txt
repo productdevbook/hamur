@@ -126,7 +126,7 @@ GET /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: 574 bytes, sha256 c024caec99b64c67
-    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error loader: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
     500 Internal Server Error
@@ -135,7 +135,7 @@ GET /broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     body: 596 bytes, sha256 8c9556276ebd1a75
-    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500
+    calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500
 
 GET /hello.txt
     200
@@ -196,22 +196,22 @@ GET /users/7 {accept: text/html}
     the default security headers
     cache-control: public, s-maxage=60, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"7ccd55640cee7d075c375e92261995b6"
+    etag: W/"e310019c5607adbc5e9d53b62719053a"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     netlify-cache-tag: user,path:/users/7,route:user,layout:/users/7,layout:/users,layout:/
     netlify-cdn-cache-control: public, s-maxage=60, stale-while-revalidate=31536000
-    body: 1293 bytes, sha256 7ccd55640cee7d07
-    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > loader user > render user > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    body: 1263 bytes, sha256 e310019c5607adbc
+    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > read user > render user > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /users/7 {accept: text/html, cookie: a=1}
     200
     the default security headers
     cache-control: public, s-maxage=60, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"7ccd55640cee7d075c375e92261995b6"
+    etag: W/"e310019c5607adbc5e9d53b62719053a"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     netlify-cache-tag: user,path:/users/7,route:user,layout:/users/7,layout:/users,layout:/
     netlify-cdn-cache-control: public, s-maxage=60, stale-while-revalidate=31536000
-    body: 1293 bytes, sha256 7ccd55640cee7d07
+    body: 1263 bytes, sha256 e310019c5607adbc
     calls: hook request > file users/7 > file users/7/index.html > file users/7.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 

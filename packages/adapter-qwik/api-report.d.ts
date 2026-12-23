@@ -300,7 +300,6 @@ declare module "@hamur/adapter-qwik" {
   ): Signal<T>
   export function useCookie<T = string>(name: string, options?: QwikCookieOptions<T>): Signal<T | undefined>
   export function useData<R extends Reads>(reads: R): Readonly<Signal<DataOf<R>>>
-  export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Readonly<Signal<RouteLoaderData<T>>>
   export function useDeferred<T>(promise: T): Readonly<Signal<Awaited<T>>>
   export function useError(): Readonly<Signal<ErrorPageProps | undefined>>
   export function useFetch<T = unknown, R = T, D = undefined>(
@@ -347,7 +346,6 @@ declare module "@hamur/adapter-qwik" {
   export function useRoute<N extends RouteName>(name: N): Readonly<RouteFor<N>>
   export function useRoute<N extends RouteName = never>(): Readonly<RouteFor<N>>
   export function useRoute(): Readonly<RouteValue>
-  export function useRouteData<N extends RouteDataName>(name: N): Readonly<Signal<RouteDataOf<N>>>
   export function useRouter(): QwikRouter
   export function useSearch(): {
     value: Readonly<Signal<Search>>

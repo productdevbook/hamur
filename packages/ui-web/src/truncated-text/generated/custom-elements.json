@@ -1,0 +1,500 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/truncated-text/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-truncated-text",
+          "attributes": [
+            {
+              "name": "truncate",
+              "fieldName": "truncate",
+              "type": {
+                "text": "\"end\" | \"middle\""
+              },
+              "default": "\"end\"",
+              "description": "Where the text is cut. `middle` keeps the last `endLength` characters and needs a string."
+            },
+            {
+              "name": "lines",
+              "fieldName": "lines",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The lines shown before the cut. Only with `truncate=\"end\"`."
+            },
+            {
+              "name": "end-length",
+              "fieldName": "endLength",
+              "type": {
+                "text": "number"
+              },
+              "default": "8",
+              "description": "The characters always kept at the end with `truncate=\"middle\"`."
+            },
+            {
+              "name": "focusable",
+              "fieldName": "focusable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the Text is a tab stop while its text is cut. A Text that is a control, or sits\ninside one, never adds a tab stop."
+            },
+            {
+              "name": "default-open",
+              "fieldName": "defaultOpen",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "disable-hoverable-popup",
+              "fieldName": "disableHoverablePopup",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "truncate",
+              "type": {
+                "text": "\"end\" | \"middle\""
+              },
+              "default": "\"end\"",
+              "description": "Where the text is cut. `middle` keeps the last `endLength` characters and needs a string.",
+              "attribute": "truncate",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "lines",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The lines shown before the cut. Only with `truncate=\"end\"`.",
+              "attribute": "lines",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "endLength",
+              "type": {
+                "text": "number"
+              },
+              "default": "8",
+              "description": "The characters always kept at the end with `truncate=\"middle\"`.",
+              "attribute": "end-length",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the Text is a tab stop while its text is cut. A Text that is a control, or sits\ninside one, never adds a tab stop.",
+              "attribute": "focusable",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onTruncatedChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called when the text becomes cut, or fits again."
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "default-open",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disableHoverablePopup",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disable-hoverable-popup",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "trackCursorAxis",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"none\""
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Text",
+          "tagName": "hamur-truncated-text-text",
+          "attributes": [
+            {
+              "name": "text",
+              "fieldName": "text",
+              "type": {
+                "text": "string"
+              },
+              "description": "The whole string, where the component cannot read it from the children."
+            },
+            {
+              "name": "close-on-click",
+              "fieldName": "closeOnClick",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the tooltip closes when the Text is clicked."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "text",
+              "type": {
+                "text": "string"
+              },
+              "description": "The whole string, where the component cannot read it from the children.",
+              "attribute": "text",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "delay",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "How long to wait before opening the tooltip on hover. Specified in milliseconds."
+            },
+            {
+              "kind": "field",
+              "name": "closeDelay",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "How long to wait before closing the tooltip. Specified in milliseconds."
+            },
+            {
+              "kind": "field",
+              "name": "closeOnClick",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the tooltip closes when the Text is clicked.",
+              "attribute": "close-on-click",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Portal",
+          "tagName": "hamur-truncated-text-portal",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "container",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Positioner",
+          "tagName": "hamur-truncated-text-positioner",
+          "attributes": [
+            {
+              "name": "sticky",
+              "fieldName": "sticky",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "disable-anchor-tracking",
+              "fieldName": "disableAnchorTracking",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "anchor",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "positionMethod",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sideOffset",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "align",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "alignOffset",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "collisionBoundary",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "collisionPadding",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sticky",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "sticky",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "arrowPadding",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "disableAnchorTracking",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disable-anchor-tracking",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "collisionAvoidance",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "nodeId",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "parentId",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Popup",
+          "tagName": "hamur-truncated-text-popup",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Arrow",
+          "tagName": "hamur-truncated-text-arrow",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-truncated-text",
+          "declaration": {
+            "name": "Root",
+            "module": "src/truncated-text/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-truncated-text-text",
+          "declaration": {
+            "name": "Text",
+            "module": "src/truncated-text/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-truncated-text-portal",
+          "declaration": {
+            "name": "Portal",
+            "module": "src/truncated-text/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-truncated-text-positioner",
+          "declaration": {
+            "name": "Positioner",
+            "module": "src/truncated-text/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-truncated-text-popup",
+          "declaration": {
+            "name": "Popup",
+            "module": "src/truncated-text/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-truncated-text-arrow",
+          "declaration": {
+            "name": "Arrow",
+            "module": "src/truncated-text/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

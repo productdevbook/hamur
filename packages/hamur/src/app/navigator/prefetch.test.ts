@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
-import { redirect } from "../redirect.ts"
 import { navigatorReady, speculated, type Navigator, type NavigatorOptions } from "./index.ts"
-import type { LazyRoute } from "../routes.ts"
+import { read } from "../read.ts"
+import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import {
   AnchorStub,
   bindNavigator,
@@ -16,10 +16,12 @@ import {
   page,
   pop,
   prefetchSetup,
+  readPage,
   root,
   routesAnswer,
   settle,
   setup,
+  shownData,
   uninstall,
   until,
 } from "./test-helpers.ts"
@@ -36,182 +38,26 @@ afterEach(() => {
   navigator = undefined
 })
 
-test("a navigation that took a prefetched shared load aborts that load's signal when it is superseded", async () => {
-  let seen: AbortSignal | undefined
-  let runs = 0
-  let release = () => {}
-  navigator = makeNavigator({
-    root,
-    routes: [
-      page("index", "/"),
-      page("about", "/about"),
-      {
-        ...page("slow", "/slow"),
-        hasLoader: true,
-        sharedLoader: async () => ({
-          load: (context) => {
-            const { signal } = context as unknown as { signal: AbortSignal }
-            runs++
-            seen = signal
-            return new Promise((done) => {
-              release = () => done({})
-              signal.addEventListener("abort", () => done({}), { once: true })
-            })
-          },
-        }),
-      },
-    ],
-    baseURL: "/",
-    payload: {},
-    adapter: { update: () => {} },
-    fetch: async () => routesAnswer({}),
-  })
-  await navigator.navigate("/")
-  void navigator.prefetch("/slow")
-  while (!seen) await Bun.sleep(1)
-  const slow = navigator.navigate("/slow")
-  await Bun.sleep(5)
-  expect(seen.aborted).toBe(false)
-  await navigator.navigate("/about")
-  expect(seen.aborted).toBe(true)
-  release()
-  await slow
-  expect(runs).toBe(1)
-})
-
-test("a navigation superseded before it reaches a prefetched shared load aborts it, and the next one reads again", async () => {
-  const signals: AbortSignal[] = []
-  navigator = makeNavigator({
-    root,
-    routes: [
-      page("index", "/"),
-      page("about", "/about"),
-      {
-        ...page("slow", "/slow"),
-        hasLoader: true,
-        sharedLoader: async () => ({
-          load: (context) => {
-            const { signal } = context as unknown as { signal: AbortSignal }
-            signals.push(signal)
-            return new Promise((done) => signal.addEventListener("abort", () => done({}), { once: true }))
-          },
-        }),
-      },
-    ],
-    baseURL: "/",
-    payload: {},
-    adapter: { update: () => {} },
-    fetch: async () => routesAnswer({}),
-  })
-  await navigator.navigate("/")
-  void navigator.prefetch("/slow")
-  while (!signals.length) await Bun.sleep(1)
-  void navigator.navigate("/slow")
-  await navigator.navigate("/about")
-  expect(signals[0]!.aborted).toBe(true)
-  void navigator.navigate("/slow")
-  while (signals.length < 2) await Bun.sleep(1)
-  expect(signals[1]!.aborted).toBe(false)
-  await navigator.navigate("/about")
-  expect(signals[1]!.aborted).toBe(true)
-})
-
-test("a hover with no navigation keeps its shared load running when another navigation ends", async () => {
-  let seen: AbortSignal | undefined
-  navigator = makeNavigator({
-    root,
-    routes: [
-      page("index", "/"),
-      page("about", "/about"),
-      {
-        ...page("slow", "/slow"),
-        hasLoader: true,
-        sharedLoader: async () => ({
-          load: (context) => {
-            seen = (context as unknown as { signal: AbortSignal }).signal
-            return new Promise(() => {})
-          },
-        }),
-      },
-    ],
-    baseURL: "/",
-    payload: {},
-    adapter: { update: () => {} },
-    fetch: async () => routesAnswer({}),
-  })
-  await navigator.navigate("/")
-  void navigator.prefetch("/slow")
-  while (!seen) await Bun.sleep(1)
-  await navigator.navigate("/about")
-  expect(seen.aborted).toBe(false)
-})
-
-describe("a navigation that settled no longer holds a hover on its target", () => {
-  const hoverAfter = async (first: () => unknown) => {
-    let runs = 0
-    let seen: AbortSignal | undefined
-    navigator = makeNavigator({
-      root,
-      routes: [
-        page("index", "/"),
-        page("login", "/login"),
-        page("x", "/x"),
-        {
-          ...page("slow", "/slow"),
-          hasLoader: true,
-          sharedLoader: async () => ({
-            load: (context) => {
-              if (++runs === 1) return first()
-              seen = (context as unknown as { signal: AbortSignal }).signal
-              return new Promise(() => {})
-            },
-          }),
-        },
-      ],
-      baseURL: "/",
-      payload: {},
-      adapter: { update: () => {} },
-      fetch: async () => routesAnswer({}),
-    })
-    await navigator.navigate("/")
-    await navigator.navigate("/slow")
-    void navigator.prefetch("/slow")
-    while (!seen) await Bun.sleep(1)
-    await navigator.navigate("/x")
-    expect(seen.aborted).toBe(false)
-    expect(runs).toBe(2)
-  }
-
-  test("one that redirected", () =>
-    hoverAfter(() => {
-      throw redirect("/login")
-    }))
-
-  test("one that failed", () =>
-    hoverAfter(() => {
-      throw new Error("no")
-    }))
-})
-
-test("a prefetch that cannot know the target's layout does not answer a navigation that runs the layout's load", async () => {
+test("a navigation to a page a prefetch read also reads what its layout, which only the page's module names, asks for", async () => {
   const updates: Array<Record<string, unknown>> = []
+  const around = read(Object.assign(async () => "layout", { id: "shell" }))
   navigator = makeNavigator({
     root,
     routes: [
       page("index", "/"),
       {
-        ...page("inner", "/inner"),
-        hasLoader: true,
-        sharedLoader: async () => ({ load: () => "page" }),
+        ...readPage("inner", "/inner", () => "page"),
         component: async () => ({ default: "inner", meta: { layout: "shell" } }),
       },
     ],
-    layouts: { shell: async () => ({ default: "shell" }) },
-    layoutLoaders: ["shell"],
-    layoutSharedLoaders: { shell: async () => ({ load: () => "layout" }) },
+    layouts: {
+      shell: Object.assign(async () => ({ default: "shell", reads: { page: around } }), {
+        reads: { page: { h: "shell", code: true } },
+      }) as LayoutLoader,
+    },
     baseURL: "/",
     payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
-    adapter: { update: (ctx) => void updates.push(ctx.payload.data as Record<string, unknown>) },
+    adapter: { update: (ctx) => void updates.push(shownData(ctx.payload)) },
   })
   await navigator.prefetch("/inner")
   await navigator.navigate("/inner")
@@ -509,7 +355,7 @@ describe("plain anchors and document targets", () => {
 
   test("useRouter().prefetch of a scripts: false page follows the same rule, adding the document link once", async () => {
     const { requests, cleanup } = prefetchSetup(undefined, {
-      routes: [page("index", "/"), { ...bare, hasLoader: true }],
+      routes: [page("index", "/"), { ...page("bare", "/bare", true), component: bare.component }],
     })
     try {
       const links = documentLinks()
@@ -965,7 +811,7 @@ test("a hash-only navigate keeps the queued visible prefetches", async () => {
 })
 
 describe("dev: data prefetch off unless devServer.prefetch", () => {
-  test("visible links prefetch nothing; hover and focus load chunks only and no load runs", async () => {
+  test("visible links prefetch nothing; hover and focus load chunks only and no read runs", async () => {
     const { observed, requests, hover, focus, idle, cleanup, stats } = prefetchSetup(undefined, { dataPrefetch: false })
     try {
       expect(observed).toHaveLength(0)
@@ -982,7 +828,7 @@ describe("dev: data prefetch off unless devServer.prefetch", () => {
     }
   })
 
-  test("with data prefetch on, hover runs the load and visible links stay chunks only", async () => {
+  test("with data prefetch on, hover runs the read and visible links stay chunks only", async () => {
     const { requests, hover, showAll, runIdle, cleanup, stats } = prefetchSetup(undefined, { dataPrefetch: true })
     try {
       hover()

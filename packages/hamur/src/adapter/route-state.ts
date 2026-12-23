@@ -22,7 +22,7 @@ interface StateSource {
  * `navigationType` of `route` and its `mask`. `error` is the error page's, else the error of the entry that shows a caught
  * error (a route boundary or a not-found component), which the layout and the pages above it read as well, unless a render
  * caught it (`payload.boundary.render`), after the levels above had rendered without it. `status` is the error page's status while one
- * is shown, else the `status` the payload carries (a loader's `data(…, { status })`), else 200; a status a component
+ * is shown, else the `status` the payload carries (a read's `data(…, { status })`), else 200; a status a component
  * sets is not reflected. `renderMode` is `"prerendered"` for a payload marked by the prerender; otherwise it is `"spa"` for
  * the shell of a page load that was not server rendered and `"ssr"` for one that was, which a later client navigation of the
  * same page load keeps.

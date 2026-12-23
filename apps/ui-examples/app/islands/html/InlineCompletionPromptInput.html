@@ -1,0 +1,53 @@
+<div class="inline-completion-box">
+  <hamur-inline-completion id="inline-completion-prompt-root">
+    <div class="inline-completion">
+      <hamur-prompt-input>
+        <form class="inline-completion-prompt">
+          <hamur-prompt-input-input max-rows="6">
+            <textarea
+              class="inline-completion-field"
+              aria-label="Message"
+              placeholder="Ask anything"
+            ></textarea>
+          </hamur-prompt-input-input>
+          <hamur-prompt-input-submit>
+            <button class="button">Send</button>
+          </hamur-prompt-input-submit>
+        </form>
+      </hamur-prompt-input>
+      <hamur-inline-completion-ghost class="inline-completion-ghost"></hamur-inline-completion-ghost>
+      <hamur-inline-completion-accept>
+        <button class="inline-completion-accept">Accept</button>
+      </hamur-inline-completion-accept>
+    </div>
+  </hamur-inline-completion>
+  <p class="muted inline-completion-sent">
+    Start with “Thanks” or “Could”. Tab takes the suggestion, Enter sends what is typed.
+  </p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/inline-completion'
+  import '@hamur/ui-web/prompt-input'
+
+  const PHRASES = [
+    'Thanks for the update, I will take a look today.',
+    'Thanks for your patience while we look into it.',
+    'Could you send me the steps to reproduce it?',
+    'Could we move the call to Thursday afternoon?',
+    'I have attached the notes from our meeting.',
+  ]
+
+  function complete(value) {
+    const start = value.split(/(?<=[.?!\n])\s*/).at(-1) ?? ''
+    if (!start) return ''
+    const match = PHRASES.find((phrase) => phrase.toLowerCase().startsWith(start.toLowerCase()))
+    return match ? match.slice(start.length) : ''
+  }
+
+  const root = document.querySelector('#inline-completion-prompt-root')
+  root.suggestionAction = ({ value }) => complete(value)
+  root.querySelector('hamur-prompt-input').onSubmit = (message) => {
+    root.parentElement.querySelector('.inline-completion-sent').textContent = `Sent: ${message.text}`
+  }
+</script>

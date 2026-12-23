@@ -25,15 +25,11 @@ export function routeRoots(
   const shown = lost
     ? [chain.length ? manifest.outletNotFound?.[chain.at(-1)!.name] : manifest.notFound?.[ROOT_NOT_FOUND_ID]]
     : []
-  const around = [
-    ...(manifest.root ? [manifest.root] : []),
-    ...(layout ? [manifest.layouts?.[layout], manifest.loaders?.[`layout:${layout}`]] : []),
-  ]
+  const around = [...(manifest.root ? [manifest.root] : []), ...(layout ? [manifest.layouts?.[layout]] : [])]
   const entries = [
     ...around,
     ...[...chain.map((route) => route.name), ...slots].flatMap((name) => [
       manifest.routes[name],
-      manifest.loaders?.[name],
       manifest.boundaries?.[name],
       manifest.notFound?.[name],
       manifest.templates?.[name],

@@ -7,7 +7,6 @@ export interface KeepAliveBase {
   createElement: typeof createElement
   Activity: typeof Activity
   RouteContext: Context<RouteValue | null>
-  DataContext: Context<Record<string, unknown>>
   LevelsContext: Context<Pick<LevelSource, "tree" | "reads"> | null>
   levelsOf(ctx: Source): Pick<LevelSource, "tree" | "reads">
   routeValue: typeof routeValue
@@ -22,14 +21,12 @@ export type KeptOutlet = (
 ) => ReactNode
 
 const SHOWN = "\0shown"
-const EMPTY: Record<string, unknown> = {}
 
 /** The outlet of `holder` (an entry, or the tree's top level): each kept unit in a hidden `Activity` under its own route, payload and tree, the current child in a visible one, keyed by the keep-alive key, so a page keeps its instance between the two. */
 export function createKeptOutlet({
   createElement,
   Activity,
   RouteContext,
-  DataContext,
   LevelsContext,
   levelsOf,
   routeValue,
@@ -41,11 +38,7 @@ export function createKeptOutlet({
     createElement(
       RouteContext.Provider,
       { value: route },
-      createElement(
-        DataContext.Provider,
-        { value: (ctx.payload?.data as Record<string, unknown> | undefined) ?? EMPTY },
-        createElement(LevelsContext.Provider, { value: levelsOf(ctx) }, node),
-      ),
+      createElement(LevelsContext.Provider, { value: levelsOf(ctx) }, node),
     )
 
   return (holder, below, child, ctx) => {

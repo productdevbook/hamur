@@ -1,6 +1,6 @@
 import { createError } from "../app/error.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
-import { eventInternals, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, type HamurEvent } from "./event.ts"
 import { getRequestURL, ownRequestURL, pinnedOrigin, requestTenant } from "./utils.ts"
 
 export const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
@@ -53,7 +53,7 @@ export function originCheckPasses(event: HamurEvent, rule: RouteRule, origin: st
 
 /** Throws a 403 for a cross-origin browser request with an unsafe method and a body a form can send, unless the rule has `cors` or `allow` or the rule's `originCheck.allow` names its origin. */
 export function originCheck(event: HamurEvent, rule: RouteRule, options: { allow: string[] }): void {
-  const { request } = event
+  const request = inputOf(event)
   if (SAFE_METHODS.has(request.method)) return
   if (!formStyle(request.headers.get("content-type"))) return
   if (rule.cors) return

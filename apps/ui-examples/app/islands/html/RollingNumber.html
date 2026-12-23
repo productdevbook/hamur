@@ -1,0 +1,41 @@
+<div class="rolling-number-demo">
+  <div class="rolling-number-row">
+    <button type="button" class="button" aria-label="Remove a seat" aria-disabled="false" id="seats-remove">−</button>
+    <span>
+      <hamur-rolling-number class="rolling-number" id="seats-count" value="4" locale="en-US"></hamur-rolling-number>
+      <span id="seats-unit">seats</span>
+    </span>
+    <button type="button" class="button" aria-label="Add a seat" id="seats-add">+</button>
+  </div>
+  <p class="rolling-number-row">
+    <span>Total per month</span>
+    <hamur-rolling-number class="rolling-number rolling-number-large" id="seats-total" value="50" locale="en-US" announce></hamur-rolling-number>
+  </p>
+</div>
+
+<style>
+  hamur-rolling-number {
+    display: inline-block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/rolling-number'
+
+  const count = document.querySelector('#seats-count')
+  const unit = document.querySelector('#seats-unit')
+  const total = document.querySelector('#seats-total')
+  const remove = document.querySelector('#seats-remove')
+  // `value` and the object `format` are properties.
+  total.format = { style: 'currency', currency: 'USD' }
+  let seats = 4
+  const show = (next) => {
+    seats = next
+    count.value = seats
+    total.value = seats * 12.5
+    unit.textContent = seats === 1 ? 'seat' : 'seats'
+    remove.setAttribute('aria-disabled', String(seats === 1))
+  }
+  remove.addEventListener('click', () => show(Math.max(1, seats - 1)))
+  document.querySelector('#seats-add').addEventListener('click', () => show(seats + 1))
+</script>

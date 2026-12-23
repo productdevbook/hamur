@@ -48,7 +48,7 @@ const written = (): Record<string, Record<string, unknown>> => ({
   "layout:default": { lang: "en" },
   "posts-id": { list: "first page", post: "one" },
 })
-const file = (): DataResult => ({ type: "data", data: {}, reads: written() })
+const file = (): DataResult => ({ type: "data", reads: written() })
 const kept = async (page: BuiltPage) => {
   const own = await ownReads(file(), page)
   return own.type === "data" ? own.reads : undefined

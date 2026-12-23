@@ -4,7 +4,6 @@ import { createAppContext } from "./app.ts"
 import { createAsyncData } from "./async-data.ts"
 import { noteBlocked, setDevWarnings, watchSlow } from "./dev-warn.ts"
 import { createHead } from "./head.ts"
-import { runLoaders, type BaseLoaderContext, type LoaderModule } from "./loader.ts"
 import { runMiddleware, type MiddlewareContext, type MiddlewareRecord } from "./middleware.ts"
 import { runAppPlugins } from "./plugin.ts"
 import { createRouteContextValues } from "./route-context.ts"
@@ -20,29 +19,9 @@ afterEach(() => {
 })
 
 test("without a sink a watched call runs as it is and nothing else happens", async () => {
-  expect(watchSlow("loader", "a", "/", () => 5)).toBe(5)
+  expect(watchSlow("middleware", "a", "/", () => 5)).toBe(5)
   noteBlocked({ path: "/", ms: 1, file: undefined })
   expect(warnings).toEqual([])
-})
-
-test("a loader still running after the time logs once with its route and path", async () => {
-  enable(20)
-  const ctx = {
-    params: {},
-    query: {},
-    search: {},
-    url: new URL("http://localhost/blog/x"),
-    route: {},
-  } as unknown as BaseLoaderContext
-  const slow = {
-    name: "blog-slug",
-    loader: async () => ({ load: async () => (await Bun.sleep(90), "done") }) as unknown as LoaderModule,
-  }
-  const fast = { name: "fast", loader: async () => ({ load: () => "ok" }) as unknown as LoaderModule }
-  const outcomes = await runLoaders([fast, slow], ctx)
-  expect(outcomes.map((outcome) => outcome.name)).toEqual(["fast", "blog-slug"])
-  await Bun.sleep(40)
-  expect(warnings).toEqual(["loader of blog-slug is still running after 0.02 s (/blog/x)"])
 })
 
 test("a plugin setup still running after the time logs once", async () => {

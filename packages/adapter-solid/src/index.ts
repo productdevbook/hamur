@@ -166,8 +166,6 @@ import {
   resolveCallOptions,
 } from "hamur/adapter"
 import type {
-  RouteLoaderData,
-  UseDataArgs,
   AsyncDataHandler,
   ErrorBoundaryFallbackProps,
   FetchRequest,
@@ -219,7 +217,7 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-import { dataOfLevel, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, matchesOf } from "hamur/adapter"
 import {
   resolveLinkTarget,
   equalSearch,
@@ -232,8 +230,8 @@ import {
 import type { SetSearch } from "hamur/adapter"
 import { APP_UPDATE_OFF, createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
-import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
-export type { MatchedRoute, RouteDataName, RouteDataOf } from "hamur/adapter"
+import type { MatchedRoute, RouteError, RouteFor, RouteName } from "hamur/adapter"
+export type { MatchedRoute } from "hamur/adapter"
 export type { DataOf, NavigateToOptions, PickFrom, Read, ReadContext, ReadInput, ReadSource, Reads } from "hamur/app"
 export type { Blocker, BlockerArgs, SnapshotOptions, UseBlockerOptions } from "hamur/adapter"
 export type {
@@ -1158,23 +1156,14 @@ export function Announcer(): JSX.Element {
   return [region(ANNOUNCER_POLITE_ID, "polite"), region(ANNOUNCER_ASSERTIVE_ID, "assertive")] as unknown as JSX.Element
 }
 
-export function useData<R extends Reads>(reads: R): Accessor<DataOf<R>>
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Accessor<RouteLoaderData<T>>
-export function useData(...args: unknown[]): unknown {
+export function useData<R extends Reads>(reads: R): Accessor<DataOf<R>> {
   const state = useAppState("useData")
   const level = useContext(LevelContext)
-  if (args.length > 0) {
-    const last = {}
-    return () => {
-      const { page: tree, reads, route } = state()
-      const id = level?.boundary ?? level?.state().components[level.index]?.id
-      return dataOfLevel("useData", args[0] as Reads, { tree, id, reads, route }, last)
-    }
-  }
+  const last = {}
   return () => {
-    const current = state()
-    const id = level ? level.state().components[level.index]?.id : undefined
-    return id === undefined ? null : (current.data[id] ?? null)
+    const { page: tree, reads: held, route } = state()
+    const id = level?.boundary ?? level?.state().components[level.index]?.id
+    return dataOfLevel("useData", reads, { tree, id, reads: held, route }, last)
   }
 }
 
@@ -1210,14 +1199,9 @@ export function useMarkdownPage(): Accessor<RenderEntry["markdownPage"]> {
   return createMemo(() => markdownPageOf(state()))
 }
 
-export function useRouteData<N extends RouteDataName>(name: N): Accessor<RouteDataOf<N>> {
-  const state = useAppState("useRouteData")
-  return () => routeDataOf(state().route, state().data, name) as RouteDataOf<N>
-}
-
 export function useMatches(): Accessor<MatchedRoute[]> {
   const state = useAppState("useMatches")
-  return () => matchesOf(state().route, state().data, state().reads)
+  return () => matchesOf(state().route, state().reads)
 }
 
 export function useSearch(): { value: Accessor<RouteValue["search"]>; set: SetSearch }

@@ -19,7 +19,7 @@ export interface MiddlewareContext {
   state: State
   app: AppContext
   event?: HamurEvent
-  /** Values for the `load`s of this navigation. */
+  /** Values one middleware of this navigation hands to the next ones. */
   context: RouteContext
 }
 

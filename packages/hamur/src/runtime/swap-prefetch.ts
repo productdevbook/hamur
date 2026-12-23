@@ -54,7 +54,7 @@ export function createHeldDocuments<T>(
 
 /**
  * Calls `hold` with the URL of each link that asks for a `hover` or `tap` prefetch and that `target` gives a URL, at the moments
- * the navigator prefetches. `visible` and `render` do nothing: the document of a link runs its `load`, which a link in view never does.
+ * the navigator prefetches. `visible` and `render` do nothing: the document of a link runs its `reads`, which a link in view never does.
  */
 export function watchSwapLinks(target: (anchor: LinkElement) => URL | undefined, hold: (url: URL) => void): void {
   const timers = new Map<LinkElement, ReturnType<typeof setTimeout>>()

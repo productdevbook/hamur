@@ -68,6 +68,8 @@ import {
 } from '@hamur/ui-core/primitive/index'
 import type { Context, FieldState, ResolvedOptions } from '@hamur/ui-core/primitive/index'
 import { autoScrollOnDrag } from './drag-auto-scroll'
+import { HoldDrag } from './hold-drag'
+import type { HoldDragGesture } from './hold-drag'
 import { HELD } from './primitive/bind'
 import type { FieldLike } from './primitive/fieldControl'
 import { GroupFieldLink } from './primitive/groupField'
@@ -75,7 +77,6 @@ import type { GroupFieldKind } from './primitive/groupField'
 import { FormReset } from './form-reset'
 import { LiveStatus } from './live-status'
 import { eventAt } from './event-at'
-import { isTouchLikePointerType } from './press-and-hold'
 import { Frame, Timeout } from './popups/timeout'
 
 export interface SortableListControllerParams {
@@ -135,22 +136,13 @@ interface Session {
   listeners: AbortController
 }
 
-interface Gesture {
-  pointerId: number
+interface GestureData {
   item: unknown
   from: number
-  capture: HTMLElement
   itemElement: HTMLElement
-  needsHold: boolean
-  held: boolean
-  started: boolean
-  canceled: boolean
-  startX: number
-  startY: number
-  lastX: number
-  lastY: number
-  listeners: AbortController
 }
+
+type Gesture = HoldDragGesture<GestureData>
 
 interface PendingFocus {
   item: unknown
@@ -228,10 +220,34 @@ export class SortableListController {
   private readonly previewElements = new Set<HTMLElement>()
   private readonly warned = new Set<string>()
   private readonly stepTimeout = new Timeout()
-  private readonly holdTimeout = new Timeout()
   private readonly formReset = new FormReset((event) => this.handleReset(event))
   private readonly checkTimeout = new Timeout()
-  private readonly scrollFrame = new Frame()
+  private readonly drag = new HoldDrag<GestureData>({
+    holdDelay: () => this.getParams().longPressDelay,
+    threshold: SORTABLE_LIST_DRAG_THRESHOLD,
+    holdDistance: SORTABLE_LIST_HOLD_DISTANCE,
+    onStart: (gesture) => {
+      this.session = this.createSession('pointer', gesture.item, gesture.from)
+      this.clearFrame.cancel()
+      this.notify()
+    },
+    onMove: () => this.updateDrag(),
+    onFrame: (gesture) => this.autoScroll(gesture),
+    onEnd: (gesture) => {
+      if (activeGesture === gesture) {
+        activeGesture = null
+      }
+      this.releaseRollBack()
+    },
+    onRelease: (gesture, event) => this.releaseGesture(gesture, event),
+    onCancel: (gesture) => {
+      if (gesture.started) {
+        this.suppressClick = true
+      }
+      this.cancelSession(gesture.canceled)
+    },
+    onEscape: () => this.escapeGesture(),
+  })
   private readonly clearFrame = new Frame()
   private readonly focusFrame = new Frame()
   private root: HTMLElement | null = null
@@ -239,7 +255,6 @@ export class SortableListController {
   private mounted = false
   private formId: string | undefined
   private session: Session | null = null
-  private gesture: Gesture | null = null
   private pendingFocus: PendingFocus | null = null
   private heldRollBack: (() => void) | null = null
   private suppressClick = false
@@ -253,6 +268,10 @@ export class SortableListController {
   }
 
   constructor(private readonly getParams: () => SortableListControllerParams) {}
+
+  private get gesture() {
+    return this.drag.gesture
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -296,16 +315,14 @@ export class SortableListController {
     this.mounted = false
     this.heldRollBack = null
     this.formReset.dispose()
-    this.endGesture()
+    this.drag.end()
     if (this.session) {
       this.session.listeners.abort()
       this.session = null
     }
     this.clearPreview()
     this.stepTimeout.clear()
-    this.holdTimeout.clear()
     this.checkTimeout.clear()
-    this.scrollFrame.cancel()
     this.clearFrame.cancel()
     this.focusFrame.cancel()
     this.pendingFocus = null
@@ -328,7 +345,7 @@ export class SortableListController {
       if (this.session && !sameArray(this.session.value, value, params.comparer)) {
         this.cancel()
       } else if (this.gesture && !this.session) {
-        this.endGesture()
+        this.drag.end()
       }
       if (!this.session) {
         this.clearFrame.cancel()
@@ -621,18 +638,21 @@ export class SortableListController {
 
   /** Cancels a grab or a drag, announcing it when the item is still in the value. */
   cancel() {
+    const canceled = this.gesture?.canceled ?? false
+    this.drag.end()
+    this.cancelSession(canceled)
+  }
+
+  /** `silent`: Escape announced it already. */
+  private cancelSession(silent: boolean) {
     const session = this.session
-    const gesture = this.gesture
     if (!session) {
-      this.endGesture()
       return
     }
-    const announce = !(gesture?.canceled ?? false)
-    this.endGesture()
     this.endSession()
     this.clearFrame.cancel()
     this.clearPreview()
-    if (announce) {
+    if (!silent) {
       this.announceAt('canceled', session.item, this.getParams().value)
     }
   }
@@ -1049,75 +1069,12 @@ export class SortableListController {
     if (from === -1) {
       return
     }
-    const touch = isTouchLikePointerType(event.pointerType)
-    const gesture: Gesture = {
-      pointerId: event.pointerId,
-      item,
-      from,
+    this.drag.start(event, {
       capture,
-      itemElement,
-      needsHold: touch && fromBody,
-      held: false,
-      started: false,
-      canceled: false,
-      startX: event.clientX,
-      startY: event.clientY,
-      lastX: event.clientX,
-      lastY: event.clientY,
-      listeners: new AbortController(),
-    }
-    this.gesture = gesture
-    activeGesture = gesture
-    const doc = ownerDocument(capture)
-    const { signal } = gesture.listeners
-    doc.addEventListener('pointermove', this.handlePointerMove, { signal })
-    doc.addEventListener('pointerup', this.handlePointerUp, { signal })
-    doc.addEventListener('pointercancel', this.handlePointerCancel, { signal })
-    capture.addEventListener('lostpointercapture', this.handleLostPointerCapture, { signal })
-    doc.addEventListener('keydown', this.handleGestureKeyDown, { signal, capture: true })
-    doc.addEventListener('selectstart', this.handleSelectStart, { signal })
-    if (touch) {
-      doc.addEventListener('touchmove', this.handleTouchMove, { signal, passive: false })
-    }
-    try {
-      capture.setPointerCapture(event.pointerId)
-    } catch {
-      // A synthetic pointer has no active pointer to capture.
-    }
-    if (gesture.needsHold) {
-      this.holdTimeout.start(params.longPressDelay, () => {
-        if (this.gesture === gesture) {
-          gesture.held = true
-        }
-      })
-    }
-  }
-
-  private handlePointerMove = (event: PointerEvent) => {
-    const gesture = this.gesture
-    if (!gesture || event.pointerId !== gesture.pointerId || gesture.canceled) {
-      return
-    }
-    gesture.lastX = event.clientX
-    gesture.lastY = event.clientY
-    const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY)
-    if (gesture.needsHold && !gesture.held) {
-      if (distance > SORTABLE_LIST_HOLD_DISTANCE) {
-        this.endGesture()
-      }
-      return
-    }
-    if (!gesture.started) {
-      if (distance < SORTABLE_LIST_DRAG_THRESHOLD) {
-        return
-      }
-      gesture.started = true
-      this.session = this.createSession('pointer', gesture.item, gesture.from)
-      this.clearFrame.cancel()
-      this.notify()
-      this.scrollFrame.request(this.autoScroll)
-    }
-    this.updateDrag()
+      needsHold: fromBody,
+      data: { item, from, itemElement },
+    })
+    activeGesture = this.drag.gesture
   }
 
   private updateDrag() {
@@ -1154,10 +1111,9 @@ export class SortableListController {
     this.writePreview(delta)
   }
 
-  private autoScroll = () => {
-    const gesture = this.gesture
+  private autoScroll(gesture: Gesture) {
     const session = this.session
-    if (!gesture?.started || gesture.canceled || !session) {
+    if (!session) {
       return
     }
     const params = this.getParams()
@@ -1174,21 +1130,14 @@ export class SortableListController {
     if (session.scroller?.scrollTop !== top || session.scroller?.scrollLeft !== left) {
       this.updateDrag()
     }
-    this.scrollFrame.request(this.autoScroll)
   }
 
-  private handlePointerUp = (event: PointerEvent) => {
-    const gesture = this.gesture
-    if (!gesture || event.pointerId !== gesture.pointerId) {
-      return
-    }
+  private releaseGesture(gesture: Gesture, event: PointerEvent) {
     if (!gesture.started) {
-      this.endGesture()
       return
     }
     this.suppressClick = true
     const session = this.session
-    this.endGesture()
     if (gesture.canceled || !session) {
       this.endSession()
       return
@@ -1204,37 +1153,15 @@ export class SortableListController {
     this.commit(session.item, session.to, REASONS.drag, event, { announce: 'dropped' })
   }
 
-  private handlePointerCancel = (event: PointerEvent) => {
-    if (this.gesture && event.pointerId === this.gesture.pointerId) {
-      if (this.gesture.started) {
-        this.suppressClick = true
-      }
-      this.cancel()
-    }
-  }
-
-  private handleLostPointerCapture = (event: PointerEvent) => {
-    const gesture = this.gesture
-    if (gesture && event.pointerId === gesture.pointerId && gesture.started) {
-      this.suppressClick = true
-      this.cancel()
-    }
-  }
-
   /**
    * Escape during a drag restores at once: the preview, the state attributes and the status
    * are written to the DOM now, and the adapter's state follows at the release.
    */
-  private handleGestureKeyDown = (event: KeyboardEvent) => {
-    const gesture = this.gesture
+  private escapeGesture() {
     const session = this.session
-    if (event.key !== 'Escape' || !gesture?.started || gesture.canceled || !session) {
+    if (!session) {
       return
     }
-    event.preventDefault()
-    event.stopPropagation()
-    gesture.canceled = true
-    this.scrollFrame.cancel()
     this.clearPreview()
     this.root?.removeAttribute('data-sorting')
     this.list?.removeAttribute('data-sorting')
@@ -1249,41 +1176,6 @@ export class SortableListController {
       }
     })
     this.announceAt('canceled', session.item, this.getParams().value)
-  }
-
-  private handleSelectStart = (event: Event) => {
-    if (this.gesture?.started) {
-      event.preventDefault()
-    }
-  }
-
-  private handleTouchMove = (event: TouchEvent) => {
-    const gesture = this.gesture
-    if (gesture && (gesture.held || gesture.started) && event.cancelable) {
-      event.preventDefault()
-    }
-  }
-
-  private endGesture() {
-    const gesture = this.gesture
-    if (!gesture) {
-      return
-    }
-    gesture.listeners.abort()
-    this.holdTimeout.clear()
-    this.scrollFrame.cancel()
-    try {
-      if (gesture.capture.hasPointerCapture?.(gesture.pointerId)) {
-        gesture.capture.releasePointerCapture(gesture.pointerId)
-      }
-    } catch {
-      // Released already.
-    }
-    this.gesture = null
-    if (activeGesture === gesture) {
-      activeGesture = null
-    }
-    this.releaseRollBack()
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1489,7 +1381,7 @@ export class SortableListController {
   }
 
   private handleReset(event: Event) {
-    this.endGesture()
+    this.drag.end()
     if (this.session) {
       this.endSession()
       this.clearPreview()

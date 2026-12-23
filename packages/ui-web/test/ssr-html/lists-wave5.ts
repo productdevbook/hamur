@@ -76,6 +76,7 @@ function gridList(): WebBuilder {
     tags,
     nameOf: names,
     authored: authoredNames(target),
+    rootOptions: options,
     properties: ({ grouped, empty, itemDisabled: _, ...props }) => ({
       [names('root')]: authoredOf(target, options(props)).properties,
       ...Object.fromEntries(
@@ -548,6 +549,7 @@ function dataTable(): WebBuilder {
     native: TABLE_NATIVE.map(
       (slot) => `data-table-${slot.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`,
     ),
+    rootOptions: options,
     properties: (props) => ({ [names('root')]: authoredOf(target, options(props)).properties }),
     markup(props) {
       const { caption, empty, checkboxes, columns } = props

@@ -2,7 +2,7 @@
 import type { UseAsyncDataResult } from "../index.ts"
 Object.assign(globalThis, { document: {} })
 const { asyncDataKey, createAsyncData } = await import("hamur/adapter")
-const { useFetch, useAsyncData, useData } = await import("../index.ts")
+const { read, useFetch, useAsyncData, useData } = await import("../index.ts")
 const { update } = await import("../runtime/client.ts")
 type Result = UseAsyncDataResult<unknown>
 
@@ -141,17 +141,18 @@ const handlerKeyed = {
 let listed = 0
 const draftApp = { asyncData: createAsyncData(), state: { get: () => ({ draft: true }) } }
 const draftRoot = { innerHTML: "" }
+const draftReads = { post: read(() => ({ title: "" })) }
 const Draft = () => {
   const list = useAsyncData("list", async () => `stored ${++listed}`)
-  return `<p>${useData<{ title: string }>().title}, ${list.data}</p>`
+  return `<p>${useData(draftReads).post.title}, ${list.data}</p>`
 }
 const { route } = ctx as { route: object }
 const shows = async (title: string, matched: unknown[]) => {
   update({
     ...(ctx as object),
     route: { ...route, matched },
-    tree: { components: [{ id: "draft", component: Draft }] },
-    payload: { data: { draft: { title } } },
+    tree: { components: [{ id: "draft", component: Draft, reads: { post: { code: true } } }] },
+    payload: { reads: { draft: { post: { title } } } },
     app: draftApp,
     ...at(draftRoot),
   } as never)

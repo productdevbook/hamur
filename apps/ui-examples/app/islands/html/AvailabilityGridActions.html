@@ -1,0 +1,60 @@
+<div class="availability-stack">
+  <hamur-toggle-group class="availability-brush" id="availability-brush" aria-label="Brush">
+    <hamur-toggle value="auto"><button class="toggle">Auto</button></hamur-toggle>
+    <hamur-toggle value="add"><button class="toggle">Paint</button></hamur-toggle>
+    <hamur-toggle value="remove"><button class="toggle">Erase</button></hamur-toggle>
+  </hamur-toggle-group>
+  <hamur-availability-grid
+    id="availability-office"
+    class="availability"
+    min-time="09:00"
+    max-time="17:00"
+  >
+    <hamur-availability-grid-grid><table class="availability-table"></table></hamur-availability-grid-grid>
+  </hamur-availability-grid>
+  <div class="row">
+    <button type="button" class="button" id="availability-copy">Copy Monday to the week</button>
+    <button type="button" class="button" id="availability-clear">Clear</button>
+  </div>
+</div>
+
+<script type="module">
+  import { addAvailabilityRanges } from '@hamur/ui-web/availability-grid'
+  import '@hamur/ui-web/toggle'
+  import '@hamur/ui-web/toggle-group'
+
+  function copyMonday(value) {
+    const monday = value.filter((painted) => painted.day === 1)
+    const rest = value.filter((painted) => ![2, 3, 4, 5].includes(painted.day))
+    return addAvailabilityRanges(
+      rest,
+      ([2, 3, 4, 5]).flatMap((day) => monday.map((painted) => ({ ...painted, day }))),
+    )
+  }
+
+  const root = document.querySelector('#availability-office')
+  root.days = [1, 2, 3, 4, 5]
+  root.labels = { grid: 'Office hours' }
+  root.isSlotUnavailable = (_day, time) => time === '12:00' || time === '12:30'
+  // Written as a property, value is controlled: each change event writes it back.
+  root.value = [{ day: 1, start: '09:00', end: '12:00' }]
+  root.addEventListener('valuechange', (event) => {
+    root.value = event.detail.value
+  })
+
+  // A group's value is a list, so it is a property.
+  const brush = document.querySelector('#availability-brush')
+  brush.value = ['auto']
+  brush.addEventListener('valuechange', (event) => {
+    const [mode] = event.detail.value
+    if (mode) root.paintMode = mode
+    brush.value = [mode ?? root.paintMode]
+  })
+
+  document.querySelector('#availability-copy').addEventListener('click', () => {
+    root.value = copyMonday(root.value)
+  })
+  document.querySelector('#availability-clear').addEventListener('click', () => {
+    root.value = []
+  })
+</script>

@@ -117,9 +117,9 @@ export function normalizeMentionInputTriggers(trigger: MentionInputTriggerProp |
   return { triggers, invalid }
 }
 
-export function getMentionInputTriggerError(char: string) {
+export function getMentionInputTriggerError(char: string, component = 'MentionInput') {
   return (
-    `Base UI: MentionInput.Root got the trigger "${char}", which is not one character. ` +
+    `Base UI: ${component}.Root got the trigger "${char}", which is not one character. ` +
     'A trigger is one Unicode code point, so this one is ignored. ' +
     'Pass one character per trigger.'
   )

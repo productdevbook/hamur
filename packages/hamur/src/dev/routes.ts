@@ -18,7 +18,6 @@ export interface DevRouteTable {
     parent?: string
     layout?: string
     middleware: string[]
-    loader?: string
     /** Every read a visit to the page runs, those of its layout and the pages around it too, and when each starts. */
     reads?: PageRead[]
     rules: RouteRule
@@ -116,7 +115,6 @@ export function devRouteTable(hamur: HamurContext): DevRouteTable {
           ...(parent ? { parent } : {}),
           ...(layout ? { layout } : {}),
           middleware: [...middleware],
-          ...(own.loader ? { loader: shown(rootDir, own.loader) } : {}),
           ...(reads.length ? { reads } : {}),
           rules: rules.match(probeOf(own.path)).rule,
           ...(found ? { copies: found } : {}),
@@ -164,10 +162,8 @@ const pageTables = new WeakMap<
   { table: RouteTable; records: Map<string, RouteRecord>; files: Set<string> }
 >()
 
-const ownFiles = (record: RouteRecord) => [record.file, ...(record.loader ? [record.loader] : [])]
-
 /**
- * True when the page `path` (without the base URL) renders loads none of `files`: each is a page or load file, which a
+ * True when the page `path` (without the base URL) renders loads none of `files`: each is a page file, which a
  * request loads only for the pages it renders, and the router matches `path` to a chain without them. False as well
  * when a param matcher of `app/params` would have to run.
  */
@@ -182,7 +178,7 @@ export function rendersNone(hamur: HamurContext, path: string, files: Set<string
     const { app } = hamur.options
     setRouteMatching({ caseSensitive: app.caseSensitive, trailingSlash: app.trailingSlash })
     const table = createRouteTable(lazyRoutes(hamur.routes))
-    found = { table, records, files: new Set([...records.values()].flatMap(ownFiles)) }
+    found = { table, records, files: new Set([...records.values()].map(({ file }) => file)) }
     pageTables.set(hamur.routes, found)
   }
   for (const file of files) if (!found.files.has(file)) return false
@@ -193,7 +189,7 @@ export function rendersNone(hamur: HamurContext, path: string, files: Set<string
     match !== undefined &&
     match.chain.every((route) => {
       const record = found.records.get(route.name)
-      return record !== undefined && !ownFiles(record).some((file) => files.has(file))
+      return record !== undefined && !files.has(record.file)
     })
   )
 }

@@ -4,7 +4,7 @@ import type { Navigator } from "../app/navigator/index.ts"
 import type { CheckedTarget, RouteLocation, HamurRoutes } from "../app/location.ts"
 import type { NavigateOptions } from "../app/navigator/index.ts"
 import type { PrefetchOptions, PrefetchResult } from "../app/prefetch.ts"
-import type { LoaderData, HamurErrors, HamurLoaders, HamurSearch } from "../app/registry.ts"
+import type { HamurErrors, HamurSearch } from "../app/registry.ts"
 import type { ReadContext } from "../app/read.ts"
 import type { Serialized } from "../app/serialized.ts"
 import type { ErrorPageProps } from "../app/error.ts"
@@ -27,7 +27,7 @@ export type RenderMode = "ssr" | "spa" | "prerendered"
 
 /** What `useRoute()` adds to the resolved route. */
 export interface RouteState {
-  /** The error page's status while one is shown, else the status a loader set with `data(…, { status })`, else 200; a status a component sets is not reflected. */
+  /** The error page's status while one is shown, else the status a read's handler set with `data(…, { status })`, else 200; a status a component sets is not reflected. */
   status: number
   /** The `useError()` value while an error page is shown, else `undefined`. */
   error: ErrorPageProps | undefined
@@ -89,25 +89,7 @@ export type RouteError = [keyof HamurErrors] extends [never]
   : | { [N in keyof HamurErrors & string]: PageError<N, HamurErrors[N]> }[keyof HamurErrors & string]
     | (ErrorFields & { route?: Exclude<RouteName, keyof HamurErrors>; status: number; data?: unknown })
 
-/** What `useData<T>()` returns: the loader's data when `T` is a route name of `HamurLoaders`, else `T`. */
-export type RouteLoaderData<T> = T extends keyof HamurLoaders ? LoaderData<T> : T
-
-/** Empty, except that once typegen ran a string that is no route name (`useData<"nope">()`) takes an argument that cannot be given. */
-export type UseDataArgs<T> = [keyof HamurLoaders] extends [never]
-  ? []
-  : T extends keyof HamurLoaders
-    ? []
-    : T extends string
-      ? [never]
-      : []
-
-/** The names `useRouteData` takes: every route of `HamurLoaders` once typegen ran, else any string. */
-export type RouteDataName = [keyof HamurLoaders] extends [never] ? string : keyof HamurLoaders & string
-
-/** What `useRouteData<N>` gives: the loader data of `N` or `undefined`; `unknown` before typegen. */
-export type RouteDataOf<N extends string> = N extends keyof HamurLoaders ? LoaderData<N> | undefined : unknown
-
-/** An entry of `route.matched` with the `params` its path names and the `data` of its loader and its reads; read `data` after checking `name`, as it is loosely typed. */
+/** An entry of `route.matched` with the `params` its path names and as `data` the values of its `reads`; read `data` after checking `name`, as it is loosely typed. */
 export interface MatchedRoute extends RouteMatch {
   params: ResolvedRoute["params"]
   data: any

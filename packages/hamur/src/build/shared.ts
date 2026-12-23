@@ -3,6 +3,7 @@ import type { HamurContext } from "./context.ts"
 import { formatLog } from "../config/errors.ts"
 import { missingDoorExport } from "./functions.ts"
 import { serverOnlyGuard } from "./import-guard.ts"
+import { devComponents, ServerComponents } from "../adapter/internal.ts"
 import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { withTransforms } from "./transforms.ts"
@@ -77,13 +78,27 @@ export function adapterContext(
 
 export const serverBuilds = new WeakMap<HamurContext, { plugins?: Bun.BunPlugin[]; trimming?: boolean }>()
 
+const devCaches = new WeakMap<HamurContext, ServerComponents>()
+
+function devCache(hamur: HamurContext): ServerComponents {
+  const previous = devCaches.get(hamur)
+  if (previous) return previous
+  const cache = new ServerComponents()
+  devCaches.set(hamur, cache)
+  hamur.hooks.hook("dev:change", ({ file }) => cache.delete(file))
+  return cache
+}
+
 function adapterPlugins(hamur: HamurContext, target: BuildTarget, styleMarks: boolean): Bun.BunPlugin[] {
   const scope = target === "server" && !styleMarks && !hamur.options.dev ? serverBuilds.get(hamur) : undefined
   // An edge bundle between the first server pass and trim gets its own plugins.
   if (scope?.trimming && scope.plugins) return scope.plugins
-  const created = libraryPlugins(hamur, (adapter) =>
-    adapterContext(hamur, target, hamur.options.dev, adapter, styleMarks),
-  )
+  const created = libraryPlugins(hamur, (adapter) => {
+    const ctx = adapterContext(hamur, target, hamur.options.dev, adapter, styleMarks)
+    if (target === "server" && ctx.dev && !styleMarks)
+      Object.defineProperty(ctx, devComponents, { get: () => devCache(hamur) })
+    return ctx
+  })
   if (scope && !scope.plugins) scope.plugins = created
   return created
 }

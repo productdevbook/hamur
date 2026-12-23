@@ -41,12 +41,12 @@ async function startDev(root: string): Promise<string> {
   throw new Error(`the dev server did not start:\n${log}`)
 }
 
-test("hamur dev answers 404 for a param that the entries of a dynamicParams = false page do not list, and the browser's params file", async () => {
+test("hamur dev answers 404 for a param that the entries of a dynamicParams: false page do not list, and the browser's params file", async () => {
   const app = await createApp({
     "app/pages/index.ts": `export default () => "home";`,
-    "app/pages/p/[id].ts": `export default (params) => "item " + params.id;`,
-    "app/pages/p/[id].load.ts": `export const entries = () => [{ id: "a" }];
-export const dynamicParams = false;`,
+    "app/pages/p/[id].ts": `export const entries = [{ id: "a" }];
+export const meta = { dynamicParams: false };
+export default (params) => "item " + params.id;`,
   })
   apps.push(app)
   const origin = await startDev(app.root)
