@@ -30,6 +30,12 @@ export const components: Record<string, string[]> = {
     'AngleSliderThumb',
     'AngleSliderValue',
   ],
+  'animated-image': [
+    'AnimatedImageImage',
+    'AnimatedImagePlayControl',
+    'AnimatedImageRoot',
+    'AnimatedImageStill',
+  ],
   autocomplete: [
     'AutocompleteArrow',
     'AutocompleteBackdrop',

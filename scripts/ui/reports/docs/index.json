@@ -70,6 +70,23 @@
       "issues": []
     },
     {
+      "id": "animated-image",
+      "component": "AnimatedImage",
+      "parts": 4,
+      "props": 21,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "autocomplete",
       "component": "Autocomplete",
       "parts": 21,

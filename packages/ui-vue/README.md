@@ -707,3 +707,9 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `createParts` over dom's `animatedImagePrimitive`
+(`src/animated-image/index.ts`). The Image renders a `<picture>` with the `<source>` around the
+`<img>` when it has a `stillSrc`; `class` stays on the `<img>`, which the Image's `rootRef` exposes.

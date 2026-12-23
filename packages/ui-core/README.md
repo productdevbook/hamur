@@ -1109,6 +1109,17 @@ is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingO
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
 
+## Animated Image
+
+`animated-image.ts` holds the decisions of Animated Image, an animated GIF, WebP, APNG or AVIF with a
+button that stops it: the change an event asks for (`getAnimatedImagePlaybackChange`: a press, the
+actions, reduced motion at the start and later; nothing starts it but the user or the app), the
+PlayControl's `aria-label` (`getAnimatedImagePlayControlLabel`), what the `img` loads
+(`getAnimatedImageSource`: `stillSrc` in place of the whole source set while stopped,
+`getAnimatedImageSrcSet` for the reduced-motion `source`), when the canvas shows and the `img` is
+transparent under it (`isAnimatedImageStillVisible`, `isAnimatedImageHidden`), the canvas size and the
+development warnings. `test/animated-image.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

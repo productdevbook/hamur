@@ -493,6 +493,9 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'AnimatedImage',
+  'AnimatedImageStill',
+  'AnimatedImageControlled',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -17157,6 +17160,50 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       () => 'the last card is under the bar at the end of the page',
     )
     return 'a rounded bar 12px from both sides and the bottom; a scroll down fades the labels to icons and keeps the gap, the four Links and the end of the page clears the bar by the height plus the gap'
+  },
+  async AnimatedImage(page) {
+    const host = page.locator('.host')
+    const root = host.locator('.animated-image')
+    const image = host.locator('.animated-image-img')
+    const still = host.locator('.animated-image-still')
+    await attributeIs(root, 'data-playing', '', 'on mount')
+    await until(
+      page,
+      () => image.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth),
+      240,
+      (got) => `the GIF is ${got}px wide`,
+    )
+    await host.getByRole('button', { name: 'Stop animation' }).click()
+    await attributeIs(still, 'data-visible', '', 'after Stop')
+    await attributeIs(root, 'data-playing', null, 'after Stop')
+    await host.getByRole('button', { name: 'Play animation' }).click()
+    await attributeIs(still, 'data-visible', null, 'after Play')
+    return 'Stop draws the first frame over the GIF and renames the button; Play takes it away'
+  },
+  async AnimatedImageStill(page) {
+    const host = page.locator('.host')
+    const image = host.locator('.animated-image-img')
+    const file = () =>
+      image.evaluate((img) =>
+        (img as unknown as { currentSrc: string }).currentSrc.includes('still'),
+      )
+    await until(page, file, true, () => 'the stopped image is not the still')
+    await host.getByRole('button', { name: 'Play animation' }).click()
+    await until(page, file, false, () => 'Play left the still in place')
+    await countIs(host.locator('canvas'), 0, 'the canvases')
+    return 'it starts on the still, Play loads the animation, and no canvas is drawn'
+  },
+  async AnimatedImageControlled(page) {
+    const host = page.locator('.host')
+    const roots = host.locator('.animated-image')
+    await countIs(roots, 2, 'the Roots')
+    await host.getByRole('button', { name: 'Stop all' }).click()
+    await attributeIs(roots.nth(0), 'data-playing', null, 'after Stop all')
+    await attributeIs(roots.nth(1), 'data-playing', null, 'after Stop all')
+    await host.getByRole('button', { name: 'Play animation' }).nth(1).click()
+    await attributeIs(roots.nth(0), 'data-playing', null, 'a press on the second')
+    await attributeIs(roots.nth(1), 'data-playing', '', 'a press on the second')
+    return 'one button stops both, and each keeps its own control'
   },
   async LinkCard(page) {
     const host = page.locator('.host')

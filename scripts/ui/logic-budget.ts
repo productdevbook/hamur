@@ -215,6 +215,7 @@ const NEW_COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'animated-image',
   'signature-pad',
   'sortable-list',
   'splitter',

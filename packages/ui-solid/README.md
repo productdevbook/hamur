@@ -513,3 +513,10 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `createParts` over dom's `animatedImagePrimitive`
+(`src/animated-image/`). The Image renders a `<picture>` with the `<source>` around the `<img>` when
+it has a `stillSrc`, and reads the element's `srcset` as the slot's `srcSet`. The PlayControl is
+`withChildrenText`, so one with a visible text gets no generated `aria-label`.

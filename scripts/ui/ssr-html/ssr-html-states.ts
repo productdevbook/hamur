@@ -2689,6 +2689,11 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // A PlayControl, an Image with an `alt`, and the Still, which the server never renders (`animatedImageTree`).
+  'animated-image': {
+    fixed: { src: '/cat.gif' },
+    options: [{ prop: 'stillSrc', values: [undefined, '/cat.png'] }],
+  },
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
   log: {
     unrendered: [

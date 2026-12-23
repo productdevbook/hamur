@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'animated-image',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'animated-image',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -716,6 +718,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
  * binds: the HTML parser moves a custom element out of a `<table>`.
  */
 const WEB_NATIVE: Record<string, readonly string[]> = {
+  'animated-image': ['picture', 'source'],
   virtualizer: ['padding'],
   'data-table': [
     'caption',
@@ -951,6 +954,16 @@ const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
 const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', name })
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
+  'animated-image': {
+    typedRef: true,
+    hidden: ['picture', 'source', 'image'],
+    hooks: {
+      playControl: { from: '../../clipboard/labelled', name: 'useLabelled' },
+      source: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageSource' },
+      image: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageImage' },
+    },
+    exports: ["export { default as Image } from '../AnimatedImageImage.svelte'"],
+  },
   'visually-hidden': {},
   sticky: {
     typedRef: true,
@@ -4480,6 +4493,39 @@ const ANGULAR_NAMES: Record<
       hooks: { from: '../stickyParts', name: 'injectSticky' },
       // `null` is reveal mode with no target yet; the generator's type drops it.
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
+    },
+  },
+  'animated-image': {
+    root: {
+      transforms: {
+        playing: {
+          from: '../animatedImageParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultPlaying: {
+          from: '../animatedImageParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    playControl: {
+      hooks: { from: '../animatedImageParts', name: 'injectAnimatedImagePlayControl' },
+    },
+    source: {
+      inputs: { stillSrc: { type: 'string | undefined', initial: 'undefined' } },
+    },
+    image: {
+      hooks: { from: '../animatedImageParts', name: 'injectAnimatedImageImage' },
+      inputs: {
+        srcSet: { type: 'string | undefined', initial: 'undefined', alias: 'srcset' },
+        sizes: { type: 'string | undefined', initial: 'undefined' },
+      },
     },
   },
   'loading-overlay': {

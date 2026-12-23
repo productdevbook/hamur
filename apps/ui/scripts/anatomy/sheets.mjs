@@ -9599,3 +9599,52 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Animated Image ═════════════════════════════════════════════════════════════════════════
+// Root a box: the img, the canvas of its first frame over it and the PlayControl on the corner
+export function animatedImageDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 120 * S,
+    x0 = 70,
+    x1 = x0 + w,
+    top = 80,
+    cx = x1 - 30,
+    cy = top + h - 30
+  return frame({
+    name: 'Animated Image',
+    total: 4,
+    scale: S,
+    parts: [
+      ['Root', 'div · data-playing'],
+      ['PlayControl', 'button · before'],
+      ['Image', 'img · your alt'],
+      ['Still', 'canvas · aria-hidden'],
+    ],
+    body: [
+      rect(x0, top, w, h, 8, 'part'),
+      rect(x0 + 8, top + 8, w - 16, h - 16, 4, 'thin dashed'),
+      circle(x0 + 90, top + 76, 26, 'part tintp'),
+      circle(x0 + 150, top + 58, 26, 'thin dashed'),
+      circle(cx, cy, 18, 'part fw'),
+      path(`M${f(cx - 6)} ${f(cy - 8)}V${f(cy + 8)}M${f(cx + 6)} ${f(cy - 8)}V${f(cy + 8)}`, 'ink'),
+      text(x0, top - 14, '[data-playing] · [data-reduced-motion]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + 12],
+      [2, cx + 18, cy],
+      [3, x0 + 116, top + 76],
+      [4, x0 + 176, top + 58],
+    ],
+  })
+}
+export function animatedImageCover() {
+  return cover('Animated Image', [
+    rect(70, 14, 140, 72, 8, 'part'),
+    circle(120, 54, 16, 'part tintp'),
+    circle(156, 44, 16, 'thin dashed'),
+    circle(192, 68, 11, 'part fw'),
+    path('M188 63V73M196 63V73', 'ink'),
+  ])
+}

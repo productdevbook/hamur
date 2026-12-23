@@ -3564,6 +3564,36 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'animated-image',
+    label: 'Animated Image',
+    group: 'Display',
+    blurb: 'A GIF or animated WebP with a button that stops it.',
+    more: 'Stopped, it shows its first frame or a still of its own, and it starts stopped under reduced motion.',
+    parts: ['Root', 'PlayControl', 'Image', 'Still'],
+    keys: [
+      ['Tab', 'Moves to the play control'],
+      ['Enter Space', 'Stops or plays the image'],
+    ],
+  },
+  {
+    id: 'animated-image-still',
+    label: 'Animated Image Still',
+    group: 'Display',
+    blurb: 'A still of its own in place of the animation until it is asked to play.',
+    more: 'stillSrc keeps the animation from downloading and is right before any script runs.',
+    parts: ['Root', 'PlayControl', 'Image'],
+    keys: [['Enter Space', 'Stops or plays the image']],
+  },
+  {
+    id: 'animated-image-controlled',
+    label: 'Animated Image Controlled',
+    group: 'Display',
+    blurb: 'One button that stops every animation on the page.',
+    more: 'The app holds playing of each Root, and each keeps its own play control.',
+    parts: ['Root', 'PlayControl', 'Image', 'Still'],
+    keys: [['Enter Space', 'Stops or plays one image, or all of them']],
+  },
+  {
     id: 'link-card',
     label: 'Link Card',
     group: 'Display',
@@ -6697,6 +6727,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'animated-image',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6737,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

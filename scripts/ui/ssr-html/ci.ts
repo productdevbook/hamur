@@ -4,6 +4,7 @@ import { enumerateStates, stateSpaces } from './ssr-html-states'
 /** Components whose complete state spaces are checked on each UI change. */
 export const components = [
   'angle-slider',
+  'animated-image',
   'avatar',
   'bottom-navigation',
   'breadcrumb',
