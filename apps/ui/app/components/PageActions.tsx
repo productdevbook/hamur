@@ -1,7 +1,6 @@
 /**
- * A component page's actions beside its title, for `/docs/:component` and `/ui/components/:name`:
- * Copy page with its menu (View as Markdown, Open on GitHub), the page's own links, then the
- * previous and next component.
+ * A page's actions beside its title: Copy page with its menu (View as Markdown, Open on GitHub),
+ * the page's own links, then the previous and next component on a component's page.
  */
 import { Menu } from '@hamur/ui-react/menu'
 import type { ReactNode } from 'react'
@@ -30,9 +29,9 @@ export function PageActions({
   /** The page as Markdown in the page's framework, built when asked. */
   markdown: () => string
   /** The page's source on GitHub, in the page's framework. */
-  github: string
-  prev: PageLink
-  next: PageLink
+  github?: string
+  prev?: PageLink
+  next?: PageLink
   /** The page's own links (`u-act`), before the previous and next. */
   children?: ReactNode
 }) {
@@ -57,41 +56,47 @@ export function PageActions({
                 <Menu.Item className="ds-menu-item" onClick={() => openAsText(markdown())}>
                   View as Markdown
                 </Menu.Item>
-                <Menu.LinkItem
-                  className="ds-menu-item"
-                  href={github}
-                  target="_blank"
-                  rel="noreferrer"
-                  data-page-github=""
-                >
-                  Open on GitHub
-                </Menu.LinkItem>
+                {github && (
+                  <Menu.LinkItem
+                    className="ds-menu-item"
+                    href={github}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-page-github=""
+                  >
+                    Open on GitHub
+                  </Menu.LinkItem>
+                )}
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
         </Menu.Root>
       </span>
       {children}
-      <a
-        className="u-act"
-        data-square=""
-        href={prev.href}
-        rel="prev"
-        aria-label={`Previous: ${prev.label}`}
-        title={prev.label}
-      >
-        <Icon name="left" size={18} />
-      </a>
-      <a
-        className="u-act"
-        data-square=""
-        href={next.href}
-        rel="next"
-        aria-label={`Next: ${next.label}`}
-        title={next.label}
-      >
-        <Icon name="right" size={18} />
-      </a>
+      {prev && (
+        <a
+          className="u-act"
+          data-square=""
+          href={prev.href}
+          rel="prev"
+          aria-label={`Previous: ${prev.label}`}
+          title={prev.label}
+        >
+          <Icon name="left" size={18} />
+        </a>
+      )}
+      {next && (
+        <a
+          className="u-act"
+          data-square=""
+          href={next.href}
+          rel="next"
+          aria-label={`Next: ${next.label}`}
+          title={next.label}
+        >
+          <Icon name="right" size={18} />
+        </a>
+      )}
     </div>
   )
 }

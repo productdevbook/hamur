@@ -152,19 +152,21 @@ function idFor(label: string, out: Out) {
 /** Fence names the highlighter knows under another name; any other unknown one shows as text. */
 const LANGS: Record<string, string> = { ts: 'typescript', js: 'tsx', jsx: 'tsx', javascript: 'tsx' }
 
-/** A code block as the site's code panels are: a bar with its name and Copy, then the code. */
+const COPY =
+  '<button type="button" class="u-copy" data-bl-copy="">Copy<span class="sr"> code</span></button>'
+
+/** The site's code block (`CodeBlock` of components/parts.tsx) with a bar when it has a title; one line of shell is its command. */
 async function codeBlock(code: string, lang: string, title: string) {
-  const html = await highlightOnServer(code, LANGS[lang] ?? lang)
-  const label = esc(title || lang || 'text')
-  return (
-    `<figure class="bl-code"><figcaption class="bl-code-bar"><span>${label}</span>` +
-    `<button type="button" class="u-btn" data-variant="ghost" data-bl-copy="">` +
-    `Copy<span class="sr"> code</span></button>` +
-    `</figcaption><div class="u-code">${html}</div></figure>`
-  )
+  if (lang === 'bash' && !title && !code.includes('\n'))
+    return `<div class="u-cmd"><code>${esc(code)}</code>${COPY}</div>`
+  const language = LANGS[lang] ?? lang
+  const html = `<div class="u-code" data-lang="${esc(lang)}">${await highlightOnServer(code, language)}</div>`
+  return title
+    ? `<div class="u-codeblock" data-bar=""><div class="u-codebar"><span class="u-codename">${esc(title)}</span>${COPY}</div>${html}</div>`
+    : `<div class="u-codeblock">${COPY}${html}</div>`
 }
 
-/** A table in the site's table style; a `---:` column holds numbers, set right in Paper Mono. */
+/** A table in the site's table style; a `---:` column holds numbers, set right. */
 function table(block: string[]) {
   const data = tableOf(block.join('\n'))
   if (!data) return ''
@@ -180,7 +182,7 @@ function table(block: string[]) {
     .map((row) => `<tr>${row.map((cell, i) => `<td${num(i)}>${inline(cell)}</td>`).join('')}</tr>`)
     .join('')
   return (
-    `<div class="bl-table u-box u-scroll" role="region" aria-label="Table: ${label}" tabindex="0">` +
+    `<div class="u-scroll" role="region" aria-label="Table: ${label}" tabindex="0">` +
     `<table class="u-tbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`
   )
 }
@@ -237,7 +239,9 @@ async function blocks(lines: string[], out: Out): Promise<string> {
       }
       const id = idFor(plain(heading[2]), out)
       out.toc.push({ id, label: plain(heading[2]), ...(level === 3 && { depth: 1 as const }) })
-      html.push(`<h${level} id="${id}">${inline(heading[2])}</h${level}>`)
+      html.push(
+        `<h${level} id="${id}"${level === 2 ? ' class="u-h2"' : ''}>${inline(heading[2])}</h${level}>`,
+      )
       i++
       continue
     }

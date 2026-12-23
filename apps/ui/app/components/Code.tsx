@@ -24,9 +24,9 @@ export function Code({ code, lang, id }: { code: string; lang: string; id?: stri
   }, [code, lang, sent])
   const shown = sent ? (sent[codeKey(code, lang)] ?? '') : html
   return shown ? (
-    <div id={id} className="u-code" dangerouslySetInnerHTML={{ __html: shown }} />
+    <div id={id} className="u-code" data-lang={lang} dangerouslySetInnerHTML={{ __html: shown }} />
   ) : (
-    <div id={id} className="u-code">
+    <div id={id} className="u-code" data-lang={lang}>
       <pre className="shiki" tabIndex={0}>
         <code>{code}</code>
       </pre>

@@ -1,4 +1,4 @@
-/* A Markdown article (prefix `bl-`): a guide of the handbook, and the text of a post. Tokens are shell.css's, the
+/* A post's text (prefix `bl-`). Tokens are shell.css's, the
    shared parts ui.css's; dates, labels, tags and code are in the code font. */
 
 /* The article. Text keeps a reading measure of 640px (about 75 characters at 17px); code,
@@ -95,56 +95,11 @@
   border: 0;
   border-top: 1px solid var(--line);
 }
-/* A code block: the site's code panel (ui.css `u-code`) under a bar with its name and Copy. */
-.bl-code,
-.bl-table,
-.bl-figure {
+.bl-prose :is(.u-codeblock, .u-cmd, .u-scroll, .bl-figure) {
   margin: 28px 0;
 }
-.bl-code {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.bl-code-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
-  padding: 0 6px 0 18px;
-  border-bottom: 1px solid var(--line-soft);
-  background: var(--subtle);
-  font: 12px/16px var(--font-mono);
-  color: var(--muted);
-}
-.bl-code .u-code pre {
-  padding: 16px 18px;
-}
-/* A table: ui.css `u-tbl` in a box that scrolls sideways when the page is narrower than it. */
-.bl-table .u-tbl {
+.bl-prose .u-tbl {
   min-width: 520px;
-  font-size: 14px;
-  line-height: 22px;
-}
-.bl-table .u-tbl td {
-  color: var(--fg2);
-}
-.bl-table .u-tbl td:first-child {
-  font-weight: 500;
-  color: var(--fg);
-}
-.bl-table .u-tbl [data-num] {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.bl-table .u-tbl td[data-num] {
-  font: 13px/22px var(--font-mono);
-}
-.bl-table:focus-visible {
-  outline-offset: -2px;
-  border-radius: 8px;
 }
 .bl-figure img {
   display: block;
@@ -188,9 +143,5 @@
     padding-left: 16px;
     font-size: 17px;
     line-height: 28px;
-  }
-  .bl-code .u-code pre {
-    padding: 14px;
-    font-size: 12.5px;
   }
 }

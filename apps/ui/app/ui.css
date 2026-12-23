@@ -473,11 +473,9 @@ kbd.u-cap {
   overflow: hidden;
   color: var(--muted);
   font: 14px var(--font-mono);
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.u-tabs + .u-codename {
-  text-align: right;
 }
 .u-copy {
   flex: none;
@@ -622,6 +620,11 @@ kbd.u-cap {
 .u-tbl thead th {
   color: var(--muted);
   font-size: 14.5px;
+}
+.u-tbl [data-num] {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .u-tbl tr[data-current] > * {
   background: color-mix(in srgb, var(--wall) 26%, transparent);
