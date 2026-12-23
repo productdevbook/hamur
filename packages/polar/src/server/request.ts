@@ -35,6 +35,8 @@ export interface PolarDeps {
   sleep(ms: number): Promise<void>
   /** A signal that aborts after `ms`. */
   timeout(ms: number): AbortSignal
+  /** The milliseconds of a clock that nobody sets. */
+  now(): number
 }
 
 /**
@@ -58,7 +60,7 @@ export class PolarRefusedError extends Error {
 
 /** Polar's answer, or a refusal that only the caller knows the meaning of, such as a customer that does not exist. */
 export type PolarAnswer = {
-  /** When Polar gave it, by its own clock, in whole seconds. */
+  /** By Polar's clock, a time no later than it began to answer: what changed after that may not be in the answer. */
   at: Date | undefined
 } & ({ ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown })
 
@@ -74,6 +76,7 @@ const DEPS: PolarDeps = {
   fetch: (url, init) => fetch(url, init),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   timeout: (ms) => AbortSignal.timeout(ms),
+  now: () => performance.now(),
 }
 
 const HOLDS_AN_ID = new Set(["external", "client", "claim", "members"])
@@ -119,9 +122,10 @@ function retryAfter(response: Response): number | undefined {
   return Number.isFinite(wait) ? Math.max(0, wait) : undefined
 }
 
-function dateOf(response: Response): Date | undefined {
+/** The `Date` of an answer, which is of its end, less the `took` milliseconds since the request was sent. */
+function startOf(response: Response, took: number): Date | undefined {
   const at = Date.parse(response.headers.get("date") ?? "")
-  return Number.isNaN(at) ? undefined : new Date(at)
+  return Number.isNaN(at) ? undefined : new Date(at - Math.ceil(took))
 }
 
 function parsed(text: string): unknown {
@@ -220,8 +224,11 @@ export async function callPolar(
     const signal = deps.timeout(TIMEOUT)
     let response: Response
     let text: string
+    let took: number
+    const started = deps.now()
     try {
       response = await deps.fetch(url, { ...init, signal })
+      took = deps.now() - started
       text = await response.text()
     } catch (error) {
       if (signal.aborted) throw unavailable(`did not answer ${request} in ${TIMEOUT / 1000} s`, {})
@@ -240,7 +247,7 @@ export async function callPolar(
         continue
       }
     }
-    return answerOf(response, text, { server, request, body, wait })
+    return answerOf(response, text, { server, request, body, wait, took })
   }
 }
 
@@ -249,12 +256,14 @@ interface Sent {
   request: string
   body: unknown
   wait: number | undefined
+  /** Milliseconds from the request to the head of the answer. */
+  took: number
 }
 
-function answerOf(response: Response, text: string, { server, request, body, wait }: Sent): PolarAnswer {
+function answerOf(response: Response, text: string, { server, request, body, wait, took }: Sent): PolarAnswer {
   const { status } = response
   const read = parsed(text)
-  const at = dateOf(response)
+  const at = startOf(response, took)
   if (response.ok) {
     if (text !== "" && read === undefined) throw unavailable(`answered ${status} to ${request}`, { status })
     return { ok: true, data: read, at }

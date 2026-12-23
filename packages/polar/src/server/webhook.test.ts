@@ -15,7 +15,7 @@ import type { Database } from "../../../db/src/types.ts"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import { readCopy } from "./copy.ts"
+import { readCopy, storeState } from "./copy.ts"
 import { readState } from "./read-state.ts"
 import type { PolarDeps } from "./request.ts"
 import { createWebhook, type WebhookOptions } from "./webhook.ts"
@@ -31,11 +31,17 @@ let asked: string[] = []
 let logged: string[] = []
 const spies: Array<ReturnType<typeof spyOn>> = []
 
+/** The milliseconds each request to Polar takes, on a clock that only they move. */
+let took = 0
+let clock = 0
+
 const deps: PolarDeps = {
+  now: () => clock,
   timeout: () => new AbortController().signal,
   sleep: async () => {},
   async fetch(url) {
     asked.push(url)
+    clock += took
     return answers.shift()!
   },
 }
@@ -73,6 +79,7 @@ afterAll(() => db.close())
 beforeEach(async () => {
   await db.run`delete from polar_customers`
   now = NOW
+  took = 0
   answers = []
   asked = []
   logged = []
@@ -188,6 +195,33 @@ describe("a customer's state", () => {
   })
 })
 
+describe("a read of the state while a customer changes", () => {
+  // Polar reads the state at 1.4 s, the change is at 1.7 s, and the answer is dated 2 s.
+  const readEarly = async (...names: string[]) => {
+    took = 600
+    answers = [answer(200, customerState("u1", { benefits: names }), 2)]
+    return readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, "u1", deps)
+  }
+
+  test.each([
+    ["grant", [], ["pro"]],
+    ["revocation", ["pro"], []],
+  ] as Array<[string, string[], string[]]>)(
+    "does not hide a %s, whichever is stored first",
+    async (_, before, after) => {
+      for (const readFirst of [true, false]) {
+        await db.run`delete from polar_customers`
+        const early = await readEarly(...before)
+        expect(early.asOf).toEqual(at(1.4))
+        if (readFirst) expect(await storeState(db, "sandbox", "u1", early)).toBe(true)
+        expect(await send(paid(1.7, ...after))).toBe(202)
+        if (!readFirst) expect(await storeState(db, "sandbox", "u1", early)).toBe(false)
+        expect(await benefits()).toEqual(after)
+      }
+    },
+  )
+})
+
 describe("a payload of another API version", () => {
   const old = (second: number) =>
     stateChanged(at(second), { ...customerState("u1"), granted_benefits: [{ id: "grant-1" }] }, "2026-10")
@@ -202,6 +236,16 @@ describe("a payload of another API version", () => {
     expect(warnings("HAMUR_W7220")[0]).toContain(
       "the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead",
     )
+  })
+
+  test("is no older than its webhook, however long Polar takes, so a slow read does not lose to a quick one", async () => {
+    answers = [answer(200, customerState("u1", { benefits: ["pro"] }), 5)]
+    await send(old(5))
+    took = 3_000
+    answers = [answer(200, customerState("u1"), 7)]
+    expect(await send(old(6))).toBe(202)
+    expect(await readCopy(db, "sandbox", "u1")).toMatchObject({ asOf: at(6) })
+    expect(await benefits()).toEqual([])
   })
 
   test("empties the copy when Polar does not know the customer, and leaves it when Polar cannot say", async () => {

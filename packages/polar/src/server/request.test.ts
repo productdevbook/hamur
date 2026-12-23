@@ -26,7 +26,9 @@ function polar(...steps: Step[]) {
   const waits: number[] = []
   const limits: number[] = []
   let current = new AbortController()
+  let clock = 0
   const deps: PolarDeps = {
+    now: () => clock,
     timeout(ms) {
       limits.push(ms)
       current = new AbortController()
@@ -34,9 +36,11 @@ function polar(...steps: Step[]) {
     },
     async sleep(ms) {
       waits.push(ms)
+      clock += ms
     },
     async fetch(url, init) {
       sent.push({ url, init })
+      clock += 600
       const step = steps.shift()
       if (step === undefined) throw new Error("no answer is left for this request")
       if (step === "silence") {
@@ -173,6 +177,12 @@ describe("repeats", () => {
       "did not answer PATCH /v1/subscriptions/<id>",
     )
     expect([down.sent.length, cut.sent.length]).toEqual([1, 1])
+  })
+
+  test("an answer is dated before Polar began it, by the duration of the request that was answered alone", async () => {
+    const { call } = polar(failed(503), answer(200, {}, { date: "Wed, 23 Dec 2026 10:00:05 GMT" }))
+    expect((await call("GET", "/v1/orders/")).at).toEqual(new Date("2026-12-23T10:00:04.400Z"))
+    expect((await polar(answer(200, {})).call("GET", "/v1/orders/")).at).toBeUndefined()
   })
 
   test("Retry-After is waited for up to 5 seconds, as seconds or a date, and a longer one fails at once", async () => {

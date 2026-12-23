@@ -63,12 +63,17 @@ export function createWebhook({
   }
 
   /** What a payload of the version the module reads says a customer has. */
-  function stated({ type, timestamp, data }: Record<string, unknown>): DatedState {
+  function stated({ type, data }: Record<string, unknown>, asOf: Date): DatedState {
     const state = type === "customer.deleted" ? emptyState() : stateOf(data)
-    const asOf = new Date(typeof timestamp === "string" ? timestamp : Number.NaN)
     if (!state || Number.isNaN(asOf.getTime()))
       throw new DiagnosticError(HAMUR_E7218, { problem: `sent a ${word(type)} webhook that cannot be read` })
     return { state, polarId: polarIdOf(data), asOf }
+  }
+
+  /** The state asked of Polar because of a webhook of `told`, which holds what the webhook is about, however early the answer has to be dated. */
+  async function readAfter(told: Date, id: string): Promise<DatedState> {
+    const answer = await read(id)
+    return told > answer.asOf ? { ...answer, asOf: told } : answer
   }
 
   /** Does what the payload asks, and says what that was. */
@@ -78,11 +83,13 @@ export function createWebhook({
       case "customer.deleted": {
         const ids = await idsOf(payload.data)
         if (!ids.length) return "not stored, a customer the app has no ID of"
-        const version = payload.api_version
-        const change = version === POLAR_VERSION ? stated(payload) : undefined
+        const { api_version: version, timestamp } = payload
+        const told = new Date(typeof timestamp === "string" ? timestamp : Number.NaN)
+        const change = version === POLAR_VERSION ? stated(payload, told) : undefined
         if (!change) log.warn(diagnostic(HAMUR_W7220, { sent: word(version), read: POLAR_VERSION }))
         let stored = false
-        for (const id of ids) if (await storeState(database(), server, id, change ?? (await read(id)))) stored = true
+        for (const id of ids)
+          if (await storeState(database(), server, id, change ?? (await readAfter(told, id)))) stored = true
         return stored ? "stored" : "dropped, the copy is as late"
       }
       default:
