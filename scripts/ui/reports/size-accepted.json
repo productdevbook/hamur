@@ -3223,5 +3223,30 @@
     "decision": "784",
     "from": 22056,
     "to": 22455
+  },
+  "next-react/prompt-input": {
+    "decision": "801",
+    "from": 27733,
+    "to": 28127
+  },
+  "vue/prompt-input": {
+    "decision": "801",
+    "from": 28617,
+    "to": 29013
+  },
+  "svelte/prompt-input": {
+    "decision": "801",
+    "from": 29253,
+    "to": 29697
+  },
+  "angular/prompt-input": {
+    "decision": "801",
+    "from": 32227,
+    "to": 32646
+  },
+  "solid/prompt-input": {
+    "decision": "801",
+    "from": 27139,
+    "to": 27591
   }
 }
