@@ -155,15 +155,23 @@ export async function snapshotFiles(
       }),
     )
   }
-  await Promise.all(
-    watchRoots(paths).map(async (path) => {
-      const info = await stat(path).catch(() => undefined)
-      if (info?.isFile()) found.set(path, stamp(info))
-      else if (info) await walk(path, path)
-    }),
-  )
+  await snapshotPaths(watchRoots(paths), found, walk)
   await Promise.all((named?.dirs ?? []).map(walkNamed))
   return found
+}
+
+async function snapshotPaths(
+  paths: string[],
+  found: Map<string, string>,
+  walk?: (root: string, dir: string) => Promise<void>,
+): Promise<void> {
+  await Promise.all(
+    paths.map(async (path) => {
+      const info = await stat(path).catch(() => undefined)
+      if (info?.isFile()) found.set(path, stamp(info))
+      else if (info) await walk?.(path, path)
+    }),
+  )
 }
 
 /** The paths added, changed or removed between two snapshots. */
@@ -172,6 +180,75 @@ export function changedBetween(before: Map<string, string>, after: Map<string, s
     ...[...after].filter(([file, value]) => before.get(file) !== value).map(([file]) => file),
     ...[...before.keys()].filter((file) => !after.has(file)),
   ]
+}
+
+/**
+ * A short list of exact paths. Directory watches give prompt notice, but a save can have no event at all
+ * (including while an unrelated watch restarts FSEvents). Compare only the listed files, never their siblings.
+ */
+export function watchFileList(onChange: (file: string) => void, poll?: number) {
+  const watchers = new Map<string, FSWatcher>()
+  let timer: ReturnType<typeof setInterval> | undefined
+  let files = new Set<string>()
+  let seen = new Map<string, string>()
+  const events = new Set<string>()
+  const check = batchScans(async () => {
+    const current = files
+    const reported = new Set(events)
+    events.clear()
+    const next = new Map<string, string>()
+    await snapshotPaths([...current], next)
+    if (files !== current) return
+    // A real event still counts on a filesystem whose timestamps cannot distinguish two quick saves.
+    for (const file of changedBetween(seen, next)) reported.add(file)
+    seen = next
+    for (const file of reported) onChange(file)
+  })
+
+  function update(paths: string[]) {
+    const next = new Set(paths)
+    for (const file of files) {
+      if (next.has(file)) continue
+      seen.delete(file)
+      events.delete(file)
+    }
+    for (const file of next) {
+      if (files.has(file)) continue
+      try {
+        const info = statSync(file)
+        if (info.isFile()) seen.set(file, stamp(info))
+      } catch {}
+    }
+    files = next
+    const dirs = new Set(poll === undefined ? paths.map((file) => dirname(file)) : [])
+    for (const [dir, watcher] of watchers) {
+      if (dirs.has(dir)) continue
+      watcher.close()
+      watchers.delete(dir)
+    }
+    for (const dir of dirs) {
+      if (watchers.has(dir)) continue
+      try {
+        const watcher = watch(dir, (_event, name) => {
+          if (name) {
+            const file = join(dir, String(name))
+            if (!files.has(file)) return
+            events.add(file)
+          }
+          void check()
+        })
+        watcher.on("error", () => watcher.close())
+        watchers.set(dir, watcher)
+      } catch {}
+    }
+    if (files.size) timer ??= setInterval(check, poll ?? RETURNED_EVERY_MS)
+    else {
+      clearInterval(timer)
+      timer = undefined
+    }
+  }
+
+  return { update, close: () => update([]) }
 }
 
 const isDir = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
