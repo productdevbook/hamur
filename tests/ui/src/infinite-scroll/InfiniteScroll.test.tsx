@@ -11,6 +11,7 @@ import {
   Misplaced,
   Nested,
   Posts,
+  Static,
   THRESHOLD,
   VIRTUAL_POSTS,
   VirtualizedPosts,
@@ -497,6 +498,46 @@ describe.skipIf(!ported)('<InfiniteScroll />', () => {
       expect(sentinel()).toHaveAttribute('data-status', 'loading')
       expect(root().querySelector('[aria-busy]')).toBe(null)
       expect(root()).toHaveAttribute('data-loading')
+    })
+  })
+
+  describe('a feed that loads nothing', () => {
+    useWarningClock()
+
+    it('numbers its Articles with one tab stop, is not busy, says nothing and warns nothing', async () => {
+      const warn = vi.spyOn(console, 'warn')
+      const source = createSource()
+      await render(<Static source={source} />)
+      await flushWarnings()
+
+      expect(feed()).not.toHaveAttribute('aria-busy')
+      const items = screen.getAllByRole('article')
+      expect(items.map((element) => element.getAttribute('aria-setsize'))).toEqual(['3', '3', '3'])
+      expect(items.filter((element) => element.tabIndex === 0)).toEqual([post(1)])
+      expect(announced()).toBe('')
+      expect(source.calls).toHaveLength(0)
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('moves by the Page keys, leaves Page Down at the last Article to the browser and leaves the Feed on Control + End', async () => {
+      const source = createSource()
+      await render(<Static source={source} />)
+      await focus(post(1))
+
+      await pageDown()
+      expect(activeElement()).toBe(post(2))
+      await pageDown()
+      expect(activeElement()).toBe(post(3))
+      await pageUp()
+      expect(activeElement()).toBe(post(2))
+      await pageDown()
+
+      expect(await pageDown()).toBe(true)
+      expect(activeElement()).toBe(post(3))
+
+      expect(await pressKey('End', { ctrlKey: true })).toBe(false)
+      expect(activeElement()).toBe(after())
+      expect(source.calls).toHaveLength(0)
     })
   })
 
