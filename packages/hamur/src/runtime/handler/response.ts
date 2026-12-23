@@ -1,4 +1,4 @@
-import type { RequestInput } from "../../shared/request-input.ts"
+import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import type { RouteRule } from "../../config/types.ts"
 import type { Logger } from "../../log/logger.ts"
 import { createError, isHamurError, type HamurError } from "../../app/error.ts"
@@ -121,7 +121,7 @@ async function hashed(response: Response, strong: boolean): Promise<Response> {
 }
 
 function revalidated(answer: Response, event: HamurEvent, request: RequestInput): Response {
-  if (!validatorsMatch(request.headers, answer.headers)) return answer
+  if (!validatorsMatch(requestOf(request).headers, answer.headers)) return answer
   void answer.body?.cancel().catch(() => {})
   const notModified = notModifiedResponse(answer.headers, event)
   for (const [name, value] of answer.headers)
