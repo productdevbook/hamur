@@ -21,7 +21,14 @@
     "directory": "packages/ui-vue"
   },
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/button/index.ts",
+    "./src/combobox/index.ts",
+    "./src/form/index.ts",
+    "./src/number-field/index.ts",
+    "./src/select/index.ts",
+    "./src/slider/index.ts"
+  ],
   "exports": {
     "./primitive": "./src/primitive-api.ts",
     "./*": "./src/*/index.ts"
