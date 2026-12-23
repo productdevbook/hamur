@@ -22,21 +22,22 @@ const PEOPLE = [
 ]
 const open = ref(false)
 const current = ref(0)
+const first = ref(0)
 const seen = ref<string[]>([])
 const person = computed(() => PEOPLE[current.value])
 
-const firstUnseen = (stories: { title: string }[]) =>
-  Math.max(
-    0,
-    stories.findIndex((story) => !seen.value.includes(story.title)),
-  )
 function show(index: number) {
+  const unseen = PEOPLE[index].stories.findIndex((story) => !seen.value.includes(story.title))
+  first.value = Math.max(0, unseen)
   current.value = index
   open.value = true
 }
 function onComplete() {
-  if (current.value < PEOPLE.length - 1) current.value += 1
+  if (current.value < PEOPLE.length - 1) show(current.value + 1)
   else open.value = false
+}
+function onStartReached() {
+  if (current.value > 0) show(current.value - 1)
 }
 </script>
 
@@ -64,10 +65,10 @@ function onComplete() {
           :key="person.name"
           :aria-label="person.name"
           :count="person.stories.length"
-          :default-value="firstUnseen(person.stories)"
+          :default-value="first"
           @item-seen="seen.push(person.stories[$event].title)"
           @complete="onComplete"
-          @start-reached="current = Math.max(0, current - 1)"
+          @start-reached="onStartReached"
           v-bind="play('Root')"
         >
           <div class="stories-chrome">

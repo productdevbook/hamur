@@ -988,8 +988,8 @@ class ServerDocument {
  * as the parser reaches it; `opened` runs for it once its subtree is parsed.
  */
 function parseFragment(html: string, document: ServerDocument) {
-  const stack: (ServerElement | ServerFragment)[] = [document.fragment]
-  const top = () => stack[stack.length - 1]!
+  const stack: [name: string, node: ServerElement | ServerFragment][] = [['', document.fragment]]
+  const top = () => stack[stack.length - 1]![1]
   const tag =
     /<(\/?)([a-zA-Z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>/y
   const attribute = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
@@ -1029,7 +1029,7 @@ function parseFragment(html: string, document: ServerDocument) {
     const localName = name!.toLowerCase()
     if (closing) {
       let index = stack.length - 1
-      while (index > 0 && (stack[index] as ServerElement).localName !== localName) index -= 1
+      while (index > 0 && stack[index]![0] !== localName) index -= 1
       if (index > 0) stack.length = index
       continue
     }
@@ -1051,11 +1051,12 @@ function parseFragment(html: string, document: ServerDocument) {
       at = stop
       continue
     }
-    stack.push(
+    stack.push([
+      localName,
       localName === 'template'
         ? (element as unknown as { content: ServerFragment }).content
         : element,
-    )
+    ])
   }
   flush()
   remember(document.fragment)

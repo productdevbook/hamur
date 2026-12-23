@@ -822,8 +822,10 @@ the names, the shown Item and the segments. Once the Root is bound the current I
 `audio` is the clock (from 0, on to the next Item on `ended`, or at the Item's `duration` if that comes
 first); without one, or with a broken or endless one, `performance.now()` is, once its images have loaded.
 `--stories-progress` is written on the current segment in each frame, with no render. `waiting` makes the
-Item load; a refused `play()` mutes and tries again, then stops; media paused by something else stops
-the stories; media that starts by itself in another Item is paused. The clock waits for the first report
+Item load; a refused `play()` mutes and tries again, then stops, and `silenced` and `blocked` say so while a
+controlled `muted` or `playing` does not follow; media paused by something else stops the stories; media
+that starts by itself in another Item is paused, and a stop pauses every media of the Item. A new source
+starts the Item over. After a change of the content its images and the focus are read again. The clock waits for the first report
 of an `IntersectionObserver` on the Root. A press on the Viewport or a zone (`LongPressController`), focus
 in the Viewport, a hidden page and a Root off the screen hold it. The arrow keys are read on the Root.
 Focus in an Item that is hidden moves to the Viewport. What was seen (`onItemSeen`) is kept per instance:

@@ -148,6 +148,7 @@ const serverRendering = [
   '<Splitter.Root /> > server rendering > renders a px defaultSize as a fixed basis and px constraints with their unit on the server',
   '<Splitter.Root /> > server rendering > renders an even share of what defaultSize leaves on the server',
   '<Splitter.Root /> > server rendering > renders each panel’s size from defaultValue on the server',
+  '<Stories /> > server rendering > renders the names, the current item and the controls, and plays once hydrated',
   '<Tour.Root /> > server rendering > hydrates a closed tour without a warning or an error',
   '<Tour.Root /> > server rendering > hydrates a defaultOpen tour without a warning or an error',
   '<Tour.Root /> > server rendering > opens a defaultOpen tour after hydration',
@@ -372,6 +373,7 @@ const noControlledMode = [
   '<Splitter.Root /> > initial layout > takes value over defaultValue',
   'Carousel autoplay > initial state > follows a controlled playing',
   'Splitter keyboard > controlled value and cancel() > does not move a controlled value the app does not update',
+  '<Stories /> > controlled > keeps a full bar and reports once while value does not follow',
 ]
 
 /** A controlled key's attribute is its value from then on (`noControlledMode`): a `value` or `playing` the app does not write back still changes. Failing in Chromium only (the jsdom run skips these or cannot lay them out). */

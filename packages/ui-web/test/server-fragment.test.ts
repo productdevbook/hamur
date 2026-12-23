@@ -158,4 +158,10 @@ describe('renderFragment', () => {
     // The label it takes from the panel is an option it reads: written by the server, it would read as the author's.
     expect(separator.hasAttribute('aria-label')).toBe(false)
   })
+
+  it('keeps what follows a template outside it', async () => {
+    const html =
+      '<template id="one"><p>One</p></template><template id="two"><p>Two</p></template><p>After</p>'
+    expect(await server.renderFragment(html, ['switch'])).toBe(html)
+  })
 })

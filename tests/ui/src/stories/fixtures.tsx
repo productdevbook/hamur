@@ -122,8 +122,9 @@ export function click(element: Element) {
   return dispatch(element, new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
 }
 
+/** Focus as a keyboard gives it. Firefox alone reads `focusVisible`, and needs it for a script's focus. */
 export async function focus(element: HTMLElement) {
-  await act(async () => element.focus())
+  await act(async () => element.focus({ focusVisible: true } as FocusOptions))
   await settle()
 }
 

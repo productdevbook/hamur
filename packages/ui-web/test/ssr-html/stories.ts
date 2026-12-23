@@ -23,8 +23,9 @@ function stories(): WebBuilder {
   return {
     tags,
     nameOf: names,
-    authored: [...optionNames(ROOT), ...slotPropNames(ROOT), 'aria-label'],
-    markup({ 'aria-label': label, ...props }) {
+    authored: [...optionNames(ROOT), ...slotPropNames(ROOT)],
+    markup(state) {
+      const props = { ...state, count: INDEXES.length }
       const instance = serverInstance(ROOT, props)
       const at = partOf(instance, names, tags)
       const html = element(
@@ -37,9 +38,7 @@ function stories(): WebBuilder {
           at('viewport', {}, INDEXES.map((index) => at('item', { index }, 'ABC'[index])).join('')) +
           at('previous', {}) +
           at('next', {}),
-        [authoredOf(ROOT, props).attributes, label ? `aria-label="${label}"` : '']
-          .filter(Boolean)
-          .join(' '),
+        `${authoredOf(ROOT, props).attributes} aria-label="Lisbon"`,
       )
       instance.destroy()
       return html

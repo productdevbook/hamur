@@ -60,6 +60,7 @@ describe.skipIf(typeof document === 'undefined')('Stories in a browser', () => {
     control.textContent = 'Play or pause'
     const viewport = part(instance, 'viewport', { tag: 'div', container })
     viewport.style.cssText = 'position:absolute;inset:60px 0 0'
+    const itemsAt = unmounts.length
     const items = contents.map((html, index) =>
       part(instance, 'item', {
         tag: 'div',
@@ -76,7 +77,9 @@ describe.skipIf(typeof document === 'undefined')('Stories in a browser', () => {
     const next = part(instance, 'next', { tag: 'button', container })
     next.style.cssText = 'position:absolute;inset:200px 0 0 150px'
     next.dataset.testid = 'next'
-    return { instance, root, control, viewport, items, next, value: () => instance.state.value }
+    const unmountItem = (index: number) => unmounts[itemsAt + index]()
+    const value = () => instance.state.value
+    return { instance, root, control, viewport, items, next, unmountItem, value }
   }
 
   it('runs once the Root is on the screen, and not below it', async () => {
@@ -133,6 +136,29 @@ describe.skipIf(typeof document === 'undefined')('Stories in a browser', () => {
     expect(document.activeElement).toBe(t.viewport)
   })
 
+  it('lets go of the focus of an Item that is removed', async () => {
+    const t = render(['<button>More</button>', 'B'], { duration: 60_000 })
+    t.items[0].querySelector('button')!.focus()
+    expect(t.instance.state.rotation.focusWithin).toBe(true)
+    t.unmountItem(0)
+    expect(t.items[0].isConnected).toBe(false)
+    await vi.waitFor(() => expect(t.instance.state.rotation.focusWithin).toBe(false))
+  })
+
+  it('waits for the new source of an image', async () => {
+    const image = (color: string) =>
+      `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9' fill='${color}'/></svg>`
+    const t = render([`<img src="${image('red')}">`, 'B'], { duration: 60_000 })
+    await vi.waitFor(() => expect(t.root.hasAttribute('data-loading')).toBe(false))
+    const element = t.items[0].querySelector('img')!
+    const loading: boolean[] = []
+    const observer = new MutationObserver(() => loading.push(t.root.hasAttribute('data-loading')))
+    observer.observe(t.root, { attributeFilter: ['data-loading'] })
+    element.src = `/missing-${Math.random()}.png`
+    await vi.waitFor(() => expect(loading).toEqual([true, false]))
+    observer.disconnect()
+  })
+
   // Only a browser that records video has a file to play here.
   it.skipIf(typeof MediaRecorder === 'undefined')(
     'plays a video in an item that was hidden, and goes on at its end',
@@ -151,6 +177,22 @@ describe.skipIf(typeof document === 'undefined')('Stories in a browser', () => {
       expect(t.instance.state.playing).toBe(true)
       expect(onItemSeen.mock.calls.map(([index]) => index)).toEqual([0, 1, 2])
       URL.revokeObjectURL(source)
+    },
+  )
+
+  it.skipIf(typeof MediaRecorder === 'undefined')(
+    'starts the last item over when its video gets another source after the end',
+    async () => {
+      const sources = [await recordVideo(400), await recordVideo(400)]
+      const onComplete = vi.fn()
+      const t = render([`<video src="${sources[0]}" playsinline></video>`], { onComplete })
+      await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), { timeout: 10_000 })
+      const element = t.items[0].querySelector('video')!
+      element.src = sources[1]
+      await vi.waitFor(() => expect(element.currentTime).toBeGreaterThan(0), { timeout: 5000 })
+      expect(element.ended).toBe(false)
+      await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2), { timeout: 10_000 })
+      sources.forEach((source) => URL.revokeObjectURL(source))
     },
   )
 })

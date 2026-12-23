@@ -482,6 +482,10 @@ const components = [
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
+  'Stories',
+  'StoriesVideo',
+  'StoriesDialog',
+  'StoriesControlled',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -3954,6 +3958,25 @@ const scrollFrame = (frame: ReturnType<Page['locator']>, top: number) =>
     ;(el as unknown as { scrollTop: number }).scrollTop = to
   }, top)
 
+const storiesOf = (page: Page) => {
+  const root = page.locator('.stories')
+  const shown = root.locator('.stories-slide:not([hidden])')
+  const button = (name: string) => root.getByRole('button', { name, exact: true })
+  return {
+    root,
+    button,
+    isShown: (index: number, count: number, step: string) =>
+      attributeIs(shown, 'aria-label', `Story ${index} of ${count}`, step),
+    /** How much of the item with this segment has passed. */
+    progress: async (index: number) =>
+      Number(
+        await root
+          .locator('.stories-segment')
+          .nth(index)
+          .evaluate((el) => el.style.getPropertyValue('--stories-progress')),
+      ),
+  }
+}
 const loadingOverlayOf = (page: Page) => {
   const root = page.locator('.host .loading-overlay')
   return {
@@ -17418,6 +17441,103 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(note, 'Imported 120 contacts.', 'a whole import')
     await focusIs(start, true, 'a whole import')
     return 'Tab goes from the blocked region to Cancel, which ends the import and returns focus to its button; a second import moves the progress bar and finishes'
+  },
+  async Stories(page) {
+    const { root, button, isShown, progress } = storiesOf(page)
+    await until(
+      page,
+      async () => (await progress(0)) > 0,
+      true,
+      () => 'the first segment does not fill',
+    )
+    await button('Pause').click()
+    await attributeIs(root, 'data-playing', null, 'Pause')
+    const stopped = await progress(0)
+    await page.waitForTimeout(200)
+    if ((await progress(0)) !== stopped) throw new Error('the segment fills while stopped')
+    await isShown(1, 3, 'Pause')
+    await button('Next story').click()
+    await isShown(2, 3, 'Next')
+    const box = (await button('Next story').boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await attributeIs(root, 'data-held', '', 'a hold')
+    await page.mouse.up()
+    await attributeIs(root, 'data-held', null, 'the end of a hold')
+    await isShown(2, 3, 'a hold')
+    await button('Play').focus()
+    await page.keyboard.press('ArrowRight')
+    await isShown(3, 3, 'ArrowRight')
+    await page.keyboard.press('Enter')
+    await button('Pause').waitFor()
+    await until(
+      page,
+      async () => (await progress(2)) > 0,
+      true,
+      () => 'the last segment does not fill after Play',
+    )
+    return 'the segment fills until Pause; a press on Next goes on and a hold does not; ArrowRight and Enter work from the control'
+  },
+  async StoriesVideo(page) {
+    const { root, button, isShown, progress } = storiesOf(page)
+    const video = root.locator('video')
+    await until(
+      page,
+      async () => (await progress(0)) > 0,
+      true,
+      () => 'the segment does not follow the clip',
+    )
+    await button('Unmute').click()
+    await button('Mute').waitFor()
+    if (await video.evaluate((el: HTMLVideoElement) => el.muted))
+      throw new Error('the clip stays muted after Unmute')
+    await button('Next story').click()
+    await isShown(2, 2, 'Next')
+    if (!(await video.evaluate((el: HTMLVideoElement) => el.paused)))
+      throw new Error('the clip plays on after its story')
+    return 'the segment follows a muted clip, Unmute gives it sound and Next pauses it'
+  },
+  async StoriesDialog(page) {
+    const { root, button, isShown } = storiesOf(page)
+    const ana = page.locator('.host').getByRole('button', { name: 'Stories by Ana' })
+    await ana.click()
+    await page.getByRole('dialog', { name: 'Stories' }).waitFor()
+    await attributeIs(root, 'aria-label', 'Ana', 'opening')
+    await isShown(1, 2, 'opening')
+    await button('Next story').click()
+    await isShown(2, 2, 'Next')
+    await button('Next story').click()
+    await attributeIs(root, 'aria-label', 'Bo', 'the end of a person')
+    await page.keyboard.press('Escape')
+    await root.waitFor({ state: 'hidden' })
+    await attributeIs(ana, 'data-seen', '', 'closing')
+    return 'a press opens the stories of a person, their end goes on to the next one, and the tray marks what was seen'
+  },
+  async StoriesControlled(page) {
+    const { root, button, isShown, progress } = storiesOf(page)
+    const host = page.locator('.host')
+    await host.getByRole('button', { name: 'Stop playing' }).click()
+    await attributeIs(root, 'data-playing', null, 'Stop playing')
+    await host.getByRole('button', { name: 'Start over' }).click()
+    await isShown(1, 3, 'Start over')
+    for (const index of [2, 3]) {
+      await button('Next story').click()
+      await isShown(index, 3, 'Next')
+    }
+    await button('Next story').click()
+    await textIs(host.locator('.stories-state'), 'Story 3 of 3 · the end', 'Next on the last story')
+    await host.getByRole('button', { name: 'Resume' }).click()
+    await attributeIs(root, 'data-playing', '', 'Resume')
+    await until(
+      page,
+      async () => {
+        const passed = await progress(2)
+        return passed > 0 && passed < 1
+      },
+      true,
+      () => 'the last story does not start over',
+    )
+    return 'buttons outside the Root stop, rewind and resume it, and Resume after the end starts the last story over'
   },
   async Sticky(page) {
     const header = page.locator('.host .sticky-bar')

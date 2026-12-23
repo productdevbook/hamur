@@ -119,8 +119,7 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason:
-        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -202,6 +201,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: (state) => state.props.keepMounted === true && !state.props.loading,
       reason:
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
+    },
+  ],
+  stories: [
+    {
+      match: /^hamur-stories-item: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason:
+        'an Item that is not the current one writes the `hidden` the server wrote again when it binds',
     },
   ],
   accordion: [
@@ -620,6 +627,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and the jsdom stand-in leaves `proximity` out of `scroll-snap-type: x proximity`, where the other frameworks keep the string the primitive gives",
     },
   ],
+  stories: [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM leaves out `-webkit-touch-callout`, where the other frameworks keep the string the primitive gives",
+    },
+  ],
   marquee: [
     {
       framework: 'angular',
@@ -756,7 +771,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
+        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
     },
   ],
 }
@@ -1209,6 +1224,15 @@ knownDivergences.carousel = [
     reason:
       "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no AutoplayControl without autoplay",
   },
+]
+knownDivergences.stories = [
+  ...(knownDivergences.stories ?? []),
+  ...(['id', 'aria-controls'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the Viewport's id is generated, and the AutoplayControl, Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
+  })),
 ]
 expectedLogs.carousel = [
   {

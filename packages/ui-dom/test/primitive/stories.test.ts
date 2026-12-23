@@ -102,9 +102,11 @@ describe('storiesPrimitive', () => {
       host: s.testHost.host(),
       options: { count: contents.length, ...options } as never,
     })
+    const removals = new Map<Element, () => void>()
     const part = (...args: Parameters<typeof mount>) => {
       const mounted = mount(...args)
       unmounts.push(mounted.unmount)
+      removals.set(mounted.element, mounted.unmount)
       return mounted.element
     }
     const root = part(instance, 'root', { tag: 'div' })
@@ -132,7 +134,7 @@ describe('storiesPrimitive', () => {
         container: () =>
           ({
             append(element: HTMLElement) {
-              element.innerHTML = given ? '<video src="a.mp4"></video>' : html
+              element.innerHTML = html || (given ? '<video src="a.mp4"></video>' : '')
               media[index] = given ? fakeMedia(element.querySelector('video')!, given) : null
               viewport.append(element)
             },
@@ -156,6 +158,8 @@ describe('storiesPrimitive', () => {
       previous,
       next,
       progressOf,
+      unmountItem: (index: number) => removals.get(items[index])!(),
+      unmountViewport: () => removals.get(viewport)!(),
       value: () => instance.state.value,
     }
   }
@@ -184,6 +188,11 @@ describe('storiesPrimitive', () => {
     })
     target.dispatchEvent(event)
     return event
+  }
+  /** What was put off until the browser has processed a change of the content. */
+  const settleContent = async () => {
+    await Promise.resolve()
+    vi.advanceTimersByTime(1)
   }
   const setVisibility = (visibility: 'visible' | 'hidden') => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility)
@@ -306,6 +315,30 @@ describe('storiesPrimitive', () => {
       expect(onComplete).toHaveBeenCalledTimes(2)
     })
 
+    it('starts the last item over when a controlled `playing` goes back on after its end', () => {
+      const options = { count: 3, duration: 1000, defaultValue: 2, playing: true }
+      const t = render(options)
+      vi.advanceTimersByTime(1000 + FRAME)
+      expect(t.progressOf(2)).toBe('1')
+      t.instance.update({ ...options, playing: false } as never)
+      t.instance.update(options as never)
+      expect(t.progressOf(2)).toBe('0')
+      vi.advanceTimersByTime(500)
+      expect(Number(t.progressOf(2))).toBeGreaterThan(0.4)
+    })
+
+    it('starts the last item over from `play()` right after its end', () => {
+      const actionsRef = { current: null as { play(): void } | null }
+      const onComplete = vi.fn()
+      const t = render({ duration: 1000, defaultValue: 2, actionsRef, onComplete })
+      vi.advanceTimersByTime(1000 + FRAME)
+      expect(t.progressOf(2)).toBe('1')
+      actionsRef.current!.play()
+      expect(t.progressOf(2)).toBe('0')
+      vi.advanceTimersByTime(1000 + FRAME)
+      expect(onComplete).toHaveBeenCalledTimes(2)
+    })
+
     it('waits where a controlled `value` does not follow', () => {
       const onValueChange = vi.fn()
       const t = render({ value: 0, duration: 1000, onValueChange })
@@ -345,6 +378,26 @@ describe('storiesPrimitive', () => {
         vi.advanceTimersByTime(1000 + FRAME)
         expect(t.value()).toBe(1)
       })
+    })
+
+    it('waits for the new source of an image, and not for one whose source is gone', async () => {
+      const t = render({ duration: 1000 }, ['<img>', 'B'])
+      const image = t.items[0].querySelector('img')!
+      let complete = true
+      Object.defineProperty(image, 'complete', { get: () => complete })
+      vi.advanceTimersByTime(600)
+      complete = false
+      image.setAttribute('src', 'b.png')
+      await settleContent()
+      expect(t.root.hasAttribute('data-loading')).toBe(true)
+      vi.advanceTimersByTime(3000)
+      expect(t.value()).toBe(0)
+      complete = true
+      image.removeAttribute('src')
+      await settleContent()
+      expect(t.root.hasAttribute('data-loading')).toBe(false)
+      vi.advanceTimersByTime(400 + 2 * FRAME)
+      expect(t.value()).toBe(1)
     })
   })
 
@@ -412,6 +465,24 @@ describe('storiesPrimitive', () => {
       )
     })
 
+    it.each([
+      { name: 'its Item', remove: (t: ReturnType<typeof render>) => t.unmountItem(0) },
+      { name: 'the Viewport', remove: (t: ReturnType<typeof render>) => t.unmountViewport() },
+    ])('lets go when $name is removed with the focus in it', async ({ remove }) => {
+      const t = render({ duration: 1000 }, ['<a href="#more">More</a>', 'B'])
+      const link = t.items[0].querySelector('a')!
+      pointer(link, 'pointerdown', { pointerType: 'mouse' })
+      link.focus()
+      pointer(link, 'pointerup', { pointerType: 'mouse' })
+      expect(t.instance.state.rotation.focusWithin).toBe(true)
+      // A browser may send no `focusout` for a removed element.
+      t.root.addEventListener('focusout', (event) => event.stopImmediatePropagation(), true)
+      remove(t)
+      expect(document.activeElement).toBe(document.body)
+      await settleContent()
+      expect(t.instance.state.rotation.focusWithin).toBe(false)
+    })
+
     it('does not undo a pause of the AutoplayControl', () => {
       const t = render({ duration: 1000 })
       click(t.control)
@@ -470,7 +541,7 @@ describe('storiesPrimitive', () => {
     it('opens no context menu and selects nothing during a touch', () => {
       const t = render()
       const fire = (type: string) => {
-        const event = new Event(type, { bubbles: true, cancelable: true })
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true })
         t.viewport.dispatchEvent(event)
         return event.defaultPrevented
       }
@@ -593,6 +664,26 @@ describe('storiesPrimitive', () => {
       vi.advanceTimersByTime(3000)
       expect(t.value()).toBe(0)
       click(t.control)
+      vi.advanceTimersByTime(1000 + FRAME)
+      expect(t.value()).toBe(1)
+    })
+
+    it.each([
+      { name: 'does not follow', cancel: false, shown: 0 },
+      { name: 'is kept by a canceled change', cancel: true, shown: 1 },
+    ])('shows item $shown under reduced motion when a controlled `playing` $name', (each) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
+      const onPlayingChange = vi.fn((_: boolean, details: { cancel(): void }) => {
+        if (each.cancel) details.cancel()
+      })
+      const t = render({ duration: 1000, playing: true, onPlayingChange })
+      expect(onPlayingChange).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1000 + FRAME)
+      expect(t.value()).toBe(each.shown)
+      if (each.cancel) return
+      expect(t.control.getAttribute('aria-label')).toBe('Play')
+      click(t.control)
+      expect(onPlayingChange.mock.lastCall![0]).toBe(true)
       vi.advanceTimersByTime(1000 + FRAME)
       expect(t.value()).toBe(1)
     })
@@ -798,6 +889,81 @@ describe('storiesPrimitive', () => {
       expect(onPlayingChange.mock.lastCall![0]).toBe(false)
       expect(onPlayingChange.mock.lastCall![1].reason).toBe('autoplay')
       expect(t.control.getAttribute('aria-label')).toBe('Play')
+    })
+
+    it('stops where a controlled `playing` does not follow the block, until it is started', async () => {
+      const options = { count: 2, playing: false, duration: 1000 }
+      const t = render(options, [{ media: {} }, 'B'])
+      const video = t.media[0]!
+      video.reject.push('NotAllowedError')
+      t.instance.update({ ...options, playing: true } as never)
+      await settle()
+      expect(t.control.getAttribute('aria-label')).toBe('Play')
+      expect(t.root.hasAttribute('data-playing')).toBe(false)
+      vi.advanceTimersByTime(3000)
+      setVisibility('hidden')
+      setVisibility('visible')
+      expect(video.play).toHaveBeenCalledTimes(1)
+      click(t.control)
+      expect(video.play).toHaveBeenCalledTimes(2)
+      expect(video.values.paused).toBe(false)
+      expect(t.control.getAttribute('aria-label')).toBe('Pause')
+    })
+
+    it('names the MuteButton by the sound where a controlled `muted` does not follow', async () => {
+      const onMutedChange = vi.fn()
+      const t = renderRefusing(['NotAllowedError'], { muted: false, onMutedChange })
+      expect(t.mute.getAttribute('aria-label')).toBe('Mute')
+      await settle()
+      expect(t.video.values.muted).toBe(true)
+      expect(t.mute.getAttribute('aria-label')).toBe('Unmute')
+      expect(t.root.hasAttribute('data-muted')).toBe(true)
+      click(t.mute)
+      expect(onMutedChange.mock.calls.map(([muted]) => muted)).toEqual([true, false])
+      expect(t.video.values.muted).toBe(false)
+      expect(t.mute.getAttribute('aria-label')).toBe('Mute')
+    })
+
+    it.each([
+      { name: 'after its end', isOver: true },
+      { name: 'while it plays', isOver: false },
+    ])('starts over with a new source $name', async ({ isOver }) => {
+      const t = render({ duration: 1000 }, [{ media: {} }])
+      const { values, fire, play } = t.media[0]!
+      await settle()
+      values.currentTime = isOver ? 10 : 5
+      if (isOver) {
+        Object.assign(values, { ended: true, paused: true })
+        fire('ended')
+      } else {
+        vi.advanceTimersByTime(FRAME)
+      }
+      expect(t.progressOf(0)).toBe(isOver ? '1' : '0.5')
+      Object.assign(values, { ended: false, paused: true, currentTime: 0 })
+      fire('emptied')
+      expect(t.progressOf(0)).toBe('0')
+      expect(play).toHaveBeenCalledTimes(2)
+      values.error = { code: 4 }
+      fire('error')
+      vi.advanceTimersByTime(900)
+      expect(Number(t.progressOf(0))).toBeLessThan(1)
+    })
+
+    it('pauses what else its item plays when it stops, not for a hold', () => {
+      const t = render({}, [
+        { html: '<video src="a.mp4"></video><audio src="b.mp3" tabindex="0"></audio>', media: {} },
+        'B',
+      ])
+      const other = fakeMedia(t.items[0].querySelector('audio')!, { paused: false })
+      pointer(other.element, 'pointerdown', { pointerType: 'mouse' })
+      other.element.focus()
+      pointer(other.element, 'pointerup', { pointerType: 'mouse' })
+      expect(t.media[0]!.values.paused).toBe(true)
+      expect(other.values.paused).toBe(false)
+      other.element.blur()
+      click(t.control)
+      expect(t.instance.state.playing).toBe(false)
+      expect(other.values.paused).toBe(true)
     })
 
     it('ignores a `play()` it interrupted itself', async () => {

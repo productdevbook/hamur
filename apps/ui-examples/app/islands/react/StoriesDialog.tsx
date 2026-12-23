@@ -23,12 +23,21 @@ const PEOPLE = [
 export default function StoriesDialogExample() {
   const [open, setOpen] = useState(false)
   const [current, setCurrent] = useState(0)
+  const [first, setFirst] = useState(0)
   const [seen, setSeen] = useState<string[]>([])
   const person = PEOPLE[current]
-  const unseen = person.stories.findIndex((story) => !seen.includes(story.title))
+  function show(index: number) {
+    const unseen = PEOPLE[index].stories.findIndex((story) => !seen.includes(story.title))
+    setFirst(Math.max(0, unseen))
+    setCurrent(index)
+    setOpen(true)
+  }
   function onComplete() {
-    if (current < PEOPLE.length - 1) setCurrent(current + 1)
+    if (current < PEOPLE.length - 1) show(current + 1)
     else setOpen(false)
+  }
+  function onStartReached() {
+    if (current > 0) show(current - 1)
   }
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -40,10 +49,7 @@ export default function StoriesDialogExample() {
             className="stories-avatar"
             aria-label={`Stories by ${each.name}`}
             data-seen={each.stories.every((story) => seen.includes(story.title)) ? '' : undefined}
-            onClick={() => {
-              setCurrent(index)
-              setOpen(true)
-            }}
+            onClick={() => show(index)}
           >
             {each.name}
           </button>
@@ -58,10 +64,10 @@ export default function StoriesDialogExample() {
             key={person.name}
             aria-label={person.name}
             count={person.stories.length}
-            defaultValue={Math.max(0, unseen)}
+            defaultValue={first}
             onItemSeen={(index) => setSeen((all) => [...all, person.stories[index].title])}
             onComplete={onComplete}
-            onStartReached={() => setCurrent(Math.max(0, current - 1))}
+            onStartReached={onStartReached}
             {...play('Root')}
           >
             <div className="stories-chrome">

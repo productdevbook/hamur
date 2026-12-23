@@ -212,6 +212,23 @@ describe('<Stories />', () => {
       expect(bar(2)).toBe('1')
     })
 
+    it('starts the last item over when a controlled playing goes back on after its end', async () => {
+      const rootProps = { defaultValue: 2, playing: true }
+      const { setProps } = await show(<Viewer rootProps={rootProps} />)
+      await tick(DURATION)
+      expect(bar(2)).toBe('1')
+
+      await setProps({ rootProps: { ...rootProps, playing: false } })
+      await settle()
+      expect(bar(2)).toBe('1')
+      await setProps({ rootProps })
+      await settle()
+      await tick(DURATION / 2)
+
+      expect(Number(bar(2))).toBeGreaterThan(0.4)
+      expect(Number(bar(2))).toBeLessThan(0.6)
+    })
+
     it('starts the last item over when stopped and played again after its end', async () => {
       await show(<Viewer rootProps={{ defaultValue: 2 }} />)
       await tick(DURATION)
@@ -736,6 +753,46 @@ describe('<Stories />', () => {
       expect(values(onPlayingChange)).toEqual([true, false])
       expect(reasons(onPlayingChange)).toEqual(['autoplay-press', 'autoplay'])
       expect(playControl()).toHaveAttribute('aria-label', 'Play')
+    })
+
+    it('names the MuteButton by the sound where muted does not follow the block', async () => {
+      const onMutedChange = vi.fn()
+      await showVideo({ defaultPlaying: false, muted: false, onMutedChange })
+      expect(muteButton()).toHaveAttribute('aria-label', 'Mute')
+      fake(0).playError = 'NotAllowedError'
+
+      await click(playControl())
+      await media().drain()
+      await settle()
+
+      expect(video(0).muted).toBe(true)
+      expect(video(0).paused).toBe(false)
+      expect(muteButton()).toHaveAttribute('aria-label', 'Unmute')
+      await click(muteButton())
+      expect(values(onMutedChange)).toEqual([true, false])
+      expect(video(0).muted).toBe(false)
+      expect(muteButton()).toHaveAttribute('aria-label', 'Mute')
+    })
+
+    it('stays stopped where playing does not follow the block, until the control starts it', async () => {
+      const onPlayingChange = vi.fn()
+      const rootProps = { playing: false, onPlayingChange }
+      const stories = [{ video: true }, {}]
+      const { setProps } = await show(<Viewer rootProps={rootProps} stories={stories} />)
+      await fake(0).load({ duration: 10 })
+      fake(0).playError = 'NotAllowedError'
+
+      await setProps({ rootProps: { ...rootProps, playing: true } })
+      await media().drain()
+      await settle()
+
+      expect(playControl()).toHaveAttribute('aria-label', 'Play')
+      expect(playing()).toBe(false)
+      expect(video(0).paused).toBe(true)
+      await click(playControl())
+      expect(values(onPlayingChange)).toEqual([false, true])
+      expect(playControl()).toHaveAttribute('aria-label', 'Pause')
+      expect(video(0).paused).toBe(false)
     })
 
     it('unmutes and mutes every video from the MuteButton', async () => {

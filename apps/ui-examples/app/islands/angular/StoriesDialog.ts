@@ -30,7 +30,7 @@ import { Stories } from '@hamur/ui-angular/stories'
               class="stories"
               [attr.aria-label]="person.name"
               [count]="person.stories.length"
-              [defaultValue]="firstUnseen(person)"
+              [defaultValue]="first()"
               (itemSeen)="see(person.stories[$event.value].title)"
               (complete)="onComplete()"
               (startReached)="onStartReached()"
@@ -93,17 +93,15 @@ export default class Example {
   ]
   open = signal(false)
   current = signal(0)
+  first = signal(0)
   seen = signal<string[]>([])
   allSeen(person: { stories: { title: string }[] }) {
     return person.stories.every((story) => this.seen().includes(story.title))
   }
-  firstUnseen(person: { stories: { title: string }[] }) {
-    return Math.max(
-      0,
-      person.stories.findIndex((story) => !this.seen().includes(story.title)),
-    )
-  }
   show(index: number) {
+    const { stories } = this.people[index]
+    const unseen = stories.findIndex((story) => !this.seen().includes(story.title))
+    this.first.set(Math.max(0, unseen))
     this.current.set(index)
     this.open.set(true)
   }
@@ -111,10 +109,10 @@ export default class Example {
     this.seen.update((all) => [...all, title])
   }
   onComplete() {
-    if (this.current() < this.people.length - 1) this.current.set(this.current() + 1)
+    if (this.current() < this.people.length - 1) this.show(this.current() + 1)
     else this.open.set(false)
   }
   onStartReached() {
-    this.current.set(Math.max(0, this.current() - 1))
+    if (this.current() > 0) this.show(this.current() - 1)
   }
 }

@@ -10,7 +10,7 @@
   box-sizing: border-box;
   width: min(280px, calc(100vw - 48px));
   aspect-ratio: 9 / 16;
-  overflow: hidden;
+  overflow: clip;
   border-radius: 16px;
   background: #17171a;
   color: #fff;

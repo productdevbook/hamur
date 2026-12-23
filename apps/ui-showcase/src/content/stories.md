@@ -4,9 +4,11 @@
 
 One group of timed items, such as the stories of one person: the current item is shown, a bar fills, and the next one follows. A tap on `Previous` or `Next` goes back or on without stopping the playback, and pressing and holding pauses the current item until the finger lifts. An item lasts as long as the first `video` or `audio` in it, else for its `duration`, else for the Root's (5000 ms); both props are in milliseconds, and the clock starts once the item's images have loaded.
 
-It is inline. Put the Root in a [Dialog](dialog) for a full-screen viewer; the tray of avatars, which stories were seen and the move to the next person are your app's, through `onItemSeen`, `onComplete` and `onStartReached`.
+It is inline. Put the Root in a [Dialog](dialog) for a full-screen viewer; the tray of avatars, which stories were seen and the move to the next person are your app's, through `onItemSeen`, `onComplete` and `onStartReached`. A Root is one group, and `onItemSeen` reports each index once in its lifetime: for another person, or a feed whose stories moved, mount a new Root, such as with another `key`.
 
 The platform alone is often enough. One clip needs a `video` with `controls`, or [Media Player](media-player). Pictures the reader moves through at their own pace need CSS scroll snap, or [Carousel](carousel). Use Stories only where the content has to advance by itself.
+
+
 
 ## Pattern
 
@@ -35,7 +37,8 @@ No pattern of its own: the rotation rules of the APG Carousel, with buttons as t
 | Previous, Next | buttons named "Previous story" and "Next story" | the zones work without a pointer |
 
 - Render the `AutoplayControl`: holding the screen needs a pointer, so development warns when it is missing.
-- It starts stopped under `prefers-reduced-motion: reduce`, and when a keyboard opens it inside a Dialog, since focus enters the Root.
+- It starts stopped under `prefers-reduced-motion: reduce`, also where a controlled `playing` stays `true`, and when a keyboard opens it inside a Dialog, since focus enters the Root. Cancel the `initial` change of `onPlayingChange` to play anyway.
+- What the browser blocks is said even where a controlled prop does not follow: media it only plays without sound shows as muted, and media it does not play shows as stopped until someone starts it.
 - The playback is also held while focus is inside the Viewport, in a hidden tab and while the Root is off the screen. A hold never starts something you stopped.
 - Text over a picture needs a scrim of your own for 4.5:1 contrast, and a video with speech needs captions (`track`).
 - Names come from `labels`, English by default; children do not name the buttons.
