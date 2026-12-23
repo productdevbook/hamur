@@ -101,6 +101,9 @@
   border-radius: 14px;
   box-shadow: inset 0 0 0 3px var(--line-strong);
 }
+.dp-apps button.dp-socket:hover {
+  --cap: var(--case-2);
+}
 .dp-apps .dp-socket[aria-selected='true'] {
   --cap-leg: var(--wall);
   box-shadow: inset 0 0 0 3px var(--wall);
