@@ -28,7 +28,7 @@ import {
   searchTarget,
 } from "hamur/adapter"
 import { AppContext as AppStateContext, LevelContext, LinkHrefContext, detachedHref } from "../contexts.ts"
-import { element, Anchor } from "./shared.ts"
+import { Anchor } from "./shared.ts"
 import { useRouter } from "./router.ts"
 import { navigationSignal } from "./peek-navigation.ts"
 

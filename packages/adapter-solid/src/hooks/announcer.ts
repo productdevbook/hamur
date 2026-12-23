@@ -18,7 +18,7 @@ import {
   ANNOUNCER_ASSERTIVE_ID,
 } from "hamur/adapter"
 import { useHeldApp } from "./held-app.ts"
-import { element, Div } from "./shared.ts"
+import { Div } from "./shared.ts"
 
 export function useRouteAnnouncer(): {
   message: Accessor<string>

@@ -5,7 +5,7 @@ import type { LoadingIndicatorActions, LoadingIndicatorProps, LoadingIndicatorOp
 import { createLoadingIndicator, loadingIndicatorOptions, paintLoadingIndicator } from "hamur/adapter"
 import { useAppState } from "../contexts.ts"
 import { useHeldApp } from "./held-app.ts"
-import { element, Div } from "./shared.ts"
+import { Div } from "./shared.ts"
 
 export function useLoadingIndicator(
   options?: LoadingIndicatorOptions,

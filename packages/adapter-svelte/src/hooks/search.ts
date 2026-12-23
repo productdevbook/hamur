@@ -1,5 +1,5 @@
 import type { RouteValue, SetSearch } from "hamur/adapter"
-import { shown, equalSearch } from "hamur/adapter"
+import { equalSearch } from "hamur/adapter"
 import { useAppState } from "../contexts.ts"
 import { useRouter } from "./router.ts"
 

@@ -229,6 +229,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "island-idle",
       "island-interaction",
       "island-media",
+      "island-plugins",
       "island-time",
       "island-visible",
       "islands-start",

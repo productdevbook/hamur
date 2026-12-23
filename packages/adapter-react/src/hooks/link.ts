@@ -29,7 +29,6 @@ import {
 import { AppContextContext, BaseURLContext, HrefContext, LinkHrefContext, RouteContext } from "../contexts.ts"
 import { useHeldRouter } from "./held-router.ts"
 import { usePeekedNavigation } from "./peek-navigation.ts"
-import { onBeforeNavigate } from "./navigation-hooks.ts"
 
 interface LinkOwnProps extends HamurLinkProps {
   replace?: boolean

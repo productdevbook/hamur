@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState as useLocalState } from "preact/hooks"
 import type { RouteValue, SetSearch } from "hamur/adapter"
-import { requireApp, shown, equalSearch, routerFrom } from "hamur/adapter"
+import { requireApp, equalSearch, routerFrom } from "hamur/adapter"
 import { HAMUR_E4401 } from "../diagnostics/HAMUR_E4401.ts"
 import { SearchContext } from "../contexts.ts"
 
