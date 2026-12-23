@@ -5,8 +5,9 @@ import { absoluteUrl, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import type { PolarProduct, PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
-import { checkBy, readCopy, storeState } from "./copy.ts"
+import { checkBy, readCopy } from "./copy.ts"
 import type { Customer } from "./customer.ts"
+import type { Events } from "./events.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
 import { isObject, polarIdOf, type CustomerState, type DatedState } from "./state.ts"
@@ -21,6 +22,7 @@ export interface ShopOptions {
   call: PolarCall
   /** The state of a customer, asked of Polar. */
   read(id: string): Promise<DatedState>
+  store: Events["store"]
   /** The external ID of the product with Polar's ID. */
   externalIdOf(polarId: string): Promise<string | null>
   /** The customer of the request, whose answer no cache keeps. */
@@ -71,7 +73,7 @@ export type Shop = ReturnType<typeof createShop>
 
 /** What the checkout, the portal and the change of a plan share. */
 export function createShop(options: ShopOptions) {
-  const { server, names, baseURL, database, call, read, customer, origin, now } = options
+  const { server, names, baseURL, database, call, read, store, customer, origin, now } = options
 
   return {
     ...options,
@@ -102,7 +104,7 @@ export function createShop(options: ShopOptions) {
 
     /** Asks Polar for the state and stores it; the copy after that, which may be a later one. */
     async refresh(id: string): Promise<CustomerState | undefined> {
-      await storeState(database(), server, id, await read(id))
+      await store(id, await read(id))
       return (await readCopy(database(), server, id)).state
     },
 

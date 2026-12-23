@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, the events that tell the app of payments and access, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -69,6 +69,40 @@ type PolarServer = "production" | "sandbox" | "fake"
 
 The names of the app's products, of their benefits and of its meters, as unions of strings, so a misspelt name is a type error. An app without meters has no meter name.
 
+### `PolarOrderPaid`, `PolarOrderRefunded`, `PolarAccessGranted`, `PolarAccessRevoked`
+
+The payloads of the [events](#events). Amounts are in the smallest unit of the currency.
+
+```ts
+interface PolarOrderPaid {
+  customer: string | null // the app's ID; null for a guest and for a customer deleted in Polar
+  order: string // Polar's ID of the order
+  product: ProductName
+  amount: number // with the tax
+  tax: number
+  currency: string
+  reason: string // "purchase", "subscription_create", "subscription_cycle" for a renewal, or another of Polar's
+  subscription: string | null // Polar's ID; null for a one-time purchase
+  paidAt: string // an ISO 8601 time
+}
+interface PolarOrderRefunded {
+  customer: string | null
+  order: string
+  product: ProductName
+  refunded: number // all that was given back so far, with its tax
+  currency: string
+  full: boolean // nothing of the payment is left
+}
+interface PolarAccessGranted {
+  customer: string
+  benefit: BenefitName
+}
+interface PolarAccessRevoked {
+  customer: string
+  benefit: BenefitName
+}
+```
+
 ### `HamurPolar`
 
 The interface behind the three names. Typegen fills it in from the options, in `.hamur/types/polar.d.ts`; an app never writes to it.
@@ -89,11 +123,43 @@ A webhook is Polar's when one of the secrets signed its ID, its time and its byt
 
 The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them and Polar's own ID of the customer, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row: that of the latest state. For a second or two it can go back to a state a little older, since Polar may send one with a later time. A customer deleted in Polar has nothing from then on, and what Polar still says of them does not count for a new customer with the same external ID.
 
-A product webhook changes the row of `polar_products` that [`getProducts`](#getproducts) reads. An order webhook marks the checkout it came from as paid, and as open to buy again once the whole order is refunded.
+A product webhook changes the row of `polar_products` that [`getProducts`](#getproducts) reads. An order webhook marks the checkout it came from as paid, and as open to buy again once the whole order is refunded. The [events](#events) of a state or an order are rows of `polar_events` before the 202, and their listeners run after it.
 
-An endpoint with another API version sends other fields. The module then reads the customer or the product from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
+An endpoint with another API version sends other fields. The module then reads the customer, the product or the order from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
 
 The log names a webhook's type, its ID and what was done, and never its body.
+
+### Events
+
+The module declares four [app events](/events), so code that sends a receipt or ships a book is a listener and not a part of the webhook:
+
+| Event                  | Payload                                                                                          | Told                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `polar.order.paid`     | [`PolarOrderPaid`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked)     | for each paid order, a renewal and an order of 0 too; `reason` tells a first purchase from a renewal                         |
+| `polar.order.refunded` | [`PolarOrderRefunded`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | each time the sum that was given back grows                                                                                  |
+| `polar.access.granted` | [`PolarAccessGranted`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | when a customer has a benefit they did not have, whatever gave it                                                            |
+| `polar.access.revoked` | [`PolarAccessRevoked`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | when a benefit has been gone for 2 minutes. Polar can take one away and give it back seconds later, which is not told at all |
+
+```ts
+// server/listeners/ship-handbook.ts
+import { defineListener } from "hamur/server"
+
+export default defineListener({
+  on: "polar.order.paid",
+  async run({ order, product, customer }) {
+    if (product === "handbook") await ship({ key: order, customer })
+  },
+})
+```
+
+- **At least once.** An event is told until its listeners are done: one that throws, or a process that stops, has it told again after 5 minutes. A listener that must act once uses `order` as its key, as above. One event has one row, however often Polar sends it, and of several processes one tells it.
+- **A listener has 5 minutes.** One that may need longer sets `queue: true`, or the event is told again while it runs.
+- **In no order.** Polar's webhooks may come late, so a refund can be told before the payment, and of two refunds the larger `refunded` is the later one.
+- An order for a product, or a benefit, that the options do not list tells nothing: it is of another app in the same organization.
+- `hasAccess` follows a lost benefit at once; only the event waits 2 minutes. With the fake it does not wait.
+- A refund says that money went back, not that access ended: that is `polar.access.revoked`.
+
+The row keeps the payload until the event is told, and then only its ID. The log names the event and the order when a listener throws, and never the customer.
 
 ## `@hamur/polar/server`
 

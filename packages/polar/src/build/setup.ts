@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import {
+  addAppEvents,
   addServer,
   addTemplate,
   addTypeTemplate,
@@ -34,6 +35,7 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
 
   setupMigrations(hamur)
   const { resolve } = createResolver(import.meta.url)
+  addAppEvents(resolve("../events.ts"))
   const fake = server === "fake"
   addServer(resolve(fake ? "../server/door-fake.ts" : "../server/door.ts"))
   addTemplate({

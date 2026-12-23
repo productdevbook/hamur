@@ -22,6 +22,8 @@ export interface CustomerState {
   meters: Array<{ meter: string; used: number; included: number; balance: number }>
   /** Since when a customer who had something has nothing. */
   emptySince?: string
+  /** Benefits that the last states lack and nobody was told of yet, each since when. */
+  leaving?: Array<{ benefit: string; since: string }>
 }
 
 /** A state, whose it is by Polar's own ID, and when Polar gave it. */
@@ -46,27 +48,42 @@ export const emptyState = (): CustomerState => ({ benefits: [], subscriptions: [
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null
 
-/** Thrown inside `stateOf` for a field that is not what Polar's schema says. */
+/** Thrown inside `readable` for a field that is not what Polar's schema says. */
 class Unreadable extends Error {}
 
-function text(value: unknown): string {
+/** What `read` makes of an answer of Polar; `undefined` when a field is not what it should be. */
+export function readable<T>(read: () => T): T | undefined {
+  try {
+    return read()
+  } catch (error) {
+    if (error instanceof Unreadable) return undefined
+    throw error
+  }
+}
+
+export function text(value: unknown): string {
   if (typeof value !== "string" || value === "") throw new Unreadable()
   return value
 }
 
-function amount(value: unknown): number {
+export function amount(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Unreadable()
   return value
 }
 
-function time(value: unknown): string {
+export function time(value: unknown): string {
   const at = Date.parse(text(value))
   if (Number.isNaN(at)) throw new Unreadable()
   return new Date(at).toISOString()
 }
 
-const orNull = (value: unknown, read: (value: unknown) => string): string | null =>
+export const orNull = (value: unknown, read: (value: unknown) => string): string | null =>
   value === null || value === undefined ? null : read(value)
+
+export function fieldsOf(value: unknown): Record<string, unknown> {
+  if (!isObject(value)) throw new Unreadable()
+  return value
+}
 
 function rows(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value) || !value.every(isObject)) throw new Unreadable()
@@ -98,29 +115,24 @@ function subscriptionOf(row: Record<string, unknown>): StateSubscription[] {
 export function stateOf(data: unknown): CustomerState | undefined {
   if (!isObject(data)) return undefined
   if (data.deleted_at !== null && data.deleted_at !== undefined) return emptyState()
-  try {
-    return {
-      benefits: rows(data.granted_benefits).flatMap(({ id, external_benefit_id: benefit }) =>
-        benefit === null ? [] : [{ grant: text(id), benefit: text(benefit) }],
-      ),
-      subscriptions: rows(data.active_subscriptions).flatMap(subscriptionOf),
-      meters: rows(data.active_meters).flatMap(({ external_meter_id: meter, ...units }) =>
-        meter === null
-          ? []
-          : [
-              {
-                meter: text(meter),
-                used: amount(units.consumed_units),
-                included: amount(units.credited_units),
-                balance: amount(units.balance),
-              },
-            ],
-      ),
-    }
-  } catch (error) {
-    if (error instanceof Unreadable) return undefined
-    throw error
-  }
+  return readable(() => ({
+    benefits: rows(data.granted_benefits).flatMap(({ id, external_benefit_id: benefit }) =>
+      benefit === null ? [] : [{ grant: text(id), benefit: text(benefit) }],
+    ),
+    subscriptions: rows(data.active_subscriptions).flatMap(subscriptionOf),
+    meters: rows(data.active_meters).flatMap(({ external_meter_id: meter, ...units }) =>
+      meter === null
+        ? []
+        : [
+            {
+              meter: text(meter),
+              used: amount(units.consumed_units),
+              included: amount(units.credited_units),
+              balance: amount(units.balance),
+            },
+          ],
+    ),
+  }))
 }
 
 /** Polar's own ID of the customer of `data`. A deleted customer keeps it; the external ID can be that of a new customer at once. */
@@ -128,7 +140,7 @@ export const polarIdOf = (data: unknown): string | undefined =>
   isObject(data) && typeof data.id === "string" && data.id !== "" ? data.id : undefined
 
 /** A database may give the keys of a JSON value back in another order. */
-const canonical = ({ emptySince: _, ...held }: CustomerState): string =>
+const canonical = ({ emptySince: _, leaving: _leaving, ...held }: CustomerState): string =>
   JSON.stringify(held, (_key, value: unknown) =>
     isObject(value) && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
@@ -147,16 +159,54 @@ export function following(previous: CustomerState | undefined, next: CustomerSta
   return emptySince === undefined ? next : { ...next, emptySince }
 }
 
+/** What the app is told of a new state. */
+export interface AccessChange {
+  granted: string[]
+  revoked: string[]
+  /** The benefits that are gone for less than `settle` ms. */
+  leaving: NonNullable<CustomerState["leaving"]>
+}
+
+/**
+ * Which of the `listed` benefits `next` has gained and lost. Polar can say that one is gone and seconds later that it is not, so it is
+ * lost once it has been gone for `settle` ms, by Polar's clock; one that is back before that was never lost.
+ */
+export function accessChange(
+  previous: CustomerState | undefined,
+  next: CustomerState,
+  asOf: Date,
+  listed: readonly string[],
+  settle: number,
+): AccessChange {
+  const held = new Set(next.benefits.map(({ benefit }) => benefit))
+  const told = new Map(previous?.leaving?.map(({ benefit, since }) => [benefit, since]))
+  for (const { benefit } of previous?.benefits ?? []) if (!told.has(benefit)) told.set(benefit, asOf.toISOString())
+  const change: AccessChange = { granted: [], revoked: [], leaving: [] }
+  for (const benefit of listed) {
+    const since = told.get(benefit)
+    if (held.has(benefit)) {
+      if (since === undefined) change.granted.push(benefit)
+    } else if (since !== undefined) {
+      if (asOf.getTime() - Date.parse(since) >= settle) change.revoked.push(benefit)
+      else change.leaving.push({ benefit, since })
+    }
+  }
+  return change
+}
+
 /** When the state is to be read from Polar again in case a webhook is lost; `null` for a customer with nothing to lose. */
-export function checkAt(state: CustomerState, asOf: Date): Date | null {
+export function checkAt(state: CustomerState, asOf: Date, settle = 0): Date | null {
   const now = asOf.getTime()
+  const leaving = state.leaving?.map(({ since }) => Date.parse(since) + settle) ?? []
   if (isEmpty(state)) {
     const lost = state.emptySince === undefined ? undefined : Date.parse(state.emptySince)
-    return lost !== undefined && now < lost + WATCHED_AFTER_LOSS ? new Date(now + DAY) : null
+    const watched = lost !== undefined && now < lost + WATCHED_AFTER_LOSS ? [now + DAY] : []
+    const next = [...leaving, ...watched]
+    return next.length ? new Date(Math.min(...next)) : null
   }
   const ends = state.subscriptions
     .flatMap(({ periodEnd, trialEnd, endsAt }) => [periodEnd, trialEnd, endsAt])
     .flatMap((end) => (end === null ? [] : [Date.parse(end) + HOUR]))
     .filter((at) => at > now)
-  return new Date(Math.min(now + DAY, ...ends))
+  return new Date(Math.min(now + DAY, ...leaving, ...ends))
 }

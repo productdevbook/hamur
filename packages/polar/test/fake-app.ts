@@ -3,19 +3,22 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../db/src/runtime/database.ts"
-import { createLogger } from "../../hamur/src/log/logger.ts"
+import { createLogger, type LogRecord } from "../../hamur/src/log/logger.ts"
 import { createEvent, type HamurEvent } from "../../hamur/src/server/event.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createFake } from "../src/fake/fake.ts"
 import { createAccess } from "../src/server/access.ts"
 import { createCheckout } from "../src/server/checkout.ts"
 import { readCopy } from "../src/server/copy.ts"
+import { createEvents } from "../src/server/events.ts"
+import { createOrders } from "../src/server/orders.ts"
 import { createPortal } from "../src/server/portal.ts"
 import { createProducts } from "../src/server/products.ts"
 import { readState } from "../src/server/read-state.ts"
 import { callPolar, type PolarAccess, type PolarMethod, type PolarRequestOptions } from "../src/server/request.ts"
 import { createShop } from "../src/server/shop.ts"
 import { createWebhook } from "../src/server/webhook.ts"
+import type { PolarEvents } from "../src/events.ts"
 import type { PolarProduct } from "../src/types.ts"
 
 export const ORIGIN = "http://a.test"
@@ -50,6 +53,8 @@ interface FakeAppState {
   failRead: boolean
   /** The status that a `PATCH` fails with. */
   failPatch: number | undefined
+  /** The app's listener of every event, beside the list of what was told. */
+  listener: ((name: keyof PolarEvents, payload: unknown) => Promise<unknown>) | undefined
   /** What waiting is, in the place of moving the clock. */
   sleep: ((ms: number) => Promise<unknown>) | undefined
   /** The milliseconds the app waited. */
@@ -59,10 +64,12 @@ interface FakeAppState {
 export interface FakeAppOptions {
   baseURL?: string
   products?: Record<string, PolarProduct>
+  /** For how many milliseconds a benefit has to be gone before it is told. */
+  settle?: number
 }
 
 /** The fake with what the module runs on a server, over a database in memory: an app without a build. */
-export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: FakeAppOptions = {}) {
+export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS, settle: gone = 0 }: FakeAppOptions = {}) {
   const dir = await mkdtemp(join(tmpdir(), "hamur-polar-fake-"))
   const file = join(dir, "polar/fake.json")
   const db = createDatabase("default", "sqlite", () =>
@@ -80,10 +87,15 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     afterCheckout: undefined,
     failRead: false,
     failPatch: undefined,
+    listener: undefined,
     sleep: undefined,
     slept: [],
   }
   const pending: Array<Promise<void>> = []
+  /** What the app does once its answers are sent. */
+  const afterwards: Array<() => Promise<void>> = []
+  const told: Array<{ name: keyof PolarEvents; payload: unknown }> = []
+  const logs: LogRecord[] = []
 
   const fake = createFake({
     file,
@@ -128,7 +140,7 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     const answer = await readState(polar, id)
     return state.ungranted-- > 0 ? { ...answer, state: { ...answer.state, benefits: [] } } : answer
   }
-  const shared = {
+  const base = {
     server: "fake",
     names: { products: listed, meters: ["api-calls"] },
     database: () => db,
@@ -136,7 +148,22 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     read,
     now: () => state.now,
   } as const
+  const log = createLogger({ sink: { write: (record) => void logs.push(record) } })
+  const events = createEvents({
+    ...base,
+    settle: gone,
+    async emit(name, payload) {
+      await state.listener?.(name, payload)
+      told.push({ name, payload })
+    },
+    later: (work) => void afterwards.push(work),
+    log: () => log,
+  })
+  const shared = { ...base, store: events.store }
   const products = createProducts(shared)
+  /** What a webhook asks Polar is not among the calls. */
+  const quiet = { ...shared, call: (...args: Parameters<typeof call>) => callPolar(polar, ...args) }
+  const orders = createOrders({ ...quiet, externalIdOf: createProducts(quiet).externalIdOf, events })
   /** A visitor is who the header `x-user` names. */
   const access = createAccess({
     ...shared,
@@ -165,13 +192,16 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     secret: fake.secret,
     database: () => db,
     read: (id) => readState(polar, id),
+    store: events.store,
     products,
+    orders,
     now: () => state.now,
   })
 
-  /** Waits for the webhooks that follow a call of the API. */
+  /** Waits for the webhooks that follow a call of the API, and for what the app does after its answers. */
   const settle = async () => {
     for (const work of pending.splice(0)) await work
+    for (const work of afterwards.splice(0)) await work()
   }
 
   return {
@@ -180,6 +210,13 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     state,
     webhooks,
     settle,
+    events,
+    orders,
+    /** The events whose listeners are done. */
+    told,
+    logs,
+    /** The process ends before it does what was left for after its answers. */
+    stop: () => void afterwards.splice(0),
     db,
     products,
     access,

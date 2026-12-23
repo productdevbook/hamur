@@ -7,6 +7,7 @@ create table polar_customers (
   check_at timestamptz,
   delete_at timestamptz,
   deleted_at timestamptz,
+  version text,
   primary key (server, id)
 );
 
@@ -53,12 +54,12 @@ create table polar_events (
   id text not null,
   name text not null,
   payload jsonb,
-  claimed_until timestamptz,
+  due_at timestamptz not null,
   emitted_at timestamptz,
   primary key (server, id)
 );
 
-create index polar_events_emitted on polar_events (server, emitted_at);
+create index polar_events_due on polar_events (server, emitted_at, due_at);
 
 create table polar_usage (
   server text not null check (server in ('production', 'sandbox', 'fake')),

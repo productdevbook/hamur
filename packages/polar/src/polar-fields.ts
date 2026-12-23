@@ -92,7 +92,7 @@ export const POLAR_FIELDS = {
       "checkout_id",
       "customer",
     ],
-    OrderCustomer: ["external_id"],
+    OrderCustomer: ["id", "external_id", "deleted_at"],
     ListResource_Product_: ["items", "pagination"],
     Product: [
       "id",

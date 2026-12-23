@@ -13,12 +13,15 @@ import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import type { Database } from "../../../db/src/types.ts"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
+import { createLogger } from "../../../hamur/src/log/logger.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { claimCheckout, readCheckout, recordCheckout } from "./checkouts.ts"
-import { readCopy, storeState } from "./copy.ts"
+import { readCopy } from "./copy.ts"
+import { createEvents } from "./events.ts"
+import { createOrders } from "./orders.ts"
 import { readState } from "./read-state.ts"
-import { createProducts } from "./products.ts"
+import { createProducts, type ProductsOptions } from "./products.ts"
 import { callPolar, type PolarDeps } from "./request.ts"
 import { createWebhook, type WebhookOptions } from "./webhook.ts"
 
@@ -50,13 +53,25 @@ const deps: PolarDeps = {
 
 const ACCESS = { server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } } as const
 
-const products = createProducts({
+const shared = {
   server: "sandbox",
   names: { products: { handbook: { benefits: ["handbook"] } }, meters: [] },
   database: () => db,
   call: (method, path, options) => callPolar(ACCESS, method, path, options, deps),
   now: () => now,
+} satisfies ProductsOptions
+
+const products = createProducts(shared)
+/** What the app was told, each a line. */
+const told: string[] = []
+const events = createEvents({
+  ...shared,
+  settle: 0,
+  emit: async (name, payload) => void told.push(`${name} ${JSON.stringify(payload)}`),
+  later: (work) => work(),
+  log: () => createLogger({ sink: false }),
 })
+const orders = createOrders({ ...shared, externalIdOf: products.externalIdOf, events })
 
 const webhook = (options: Partial<WebhookOptions> = {}) => {
   const answer = createWebhook({
@@ -64,7 +79,9 @@ const webhook = (options: Partial<WebhookOptions> = {}) => {
     secret: () => WEBHOOK_SECRET,
     database: () => db,
     read: (id) => readState(ACCESS, id, deps),
+    store: events.store,
     products,
+    orders,
     now: () => now,
     ...options,
   })
@@ -91,6 +108,8 @@ beforeAll(async () => {
 afterAll(() => db.close())
 beforeEach(async () => {
   await db.run`delete from polar_customers`
+  await db.run`delete from polar_events`
+  told.length = 0
   now = NOW
   took = 0
   answers = []
@@ -209,11 +228,7 @@ describe("a customer's state", () => {
     await expect(send(stateChanged("soon", customerState("u1")))).rejects.toThrow("cannot be read")
     expect(await benefits()).toEqual(["pro"])
 
-    const broken = webhook({
-      database: () => {
-        throw new Error("the database is down")
-      },
-    })
+    const broken = webhook({ store: () => Promise.reject(new Error("the database is down")) })
     await expect(send(paid(2), broken)).rejects.toThrow("the database is down")
   })
 })
@@ -236,9 +251,9 @@ describe("a read of the state while a customer changes", () => {
         await db.run`delete from polar_customers`
         const early = await readEarly(...before)
         expect(early.asOf).toEqual(at(1.4))
-        if (readFirst) expect(await storeState(db, "sandbox", "u1", early)).toBe(true)
+        if (readFirst) expect(await events.store("u1", early)).toBe(true)
         expect(await send(paid(1.7, ...after))).toBe(202)
-        if (!readFirst) expect(await storeState(db, "sandbox", "u1", early)).toBe(false)
+        if (!readFirst) expect(await events.store("u1", early)).toBe(false)
         expect(await benefits()).toEqual(after)
       }
     },
@@ -292,35 +307,146 @@ describe("a product", () => {
 })
 
 describe("an order", () => {
+  const PRODUCT = "0b7e5a5e-0000-4000-8000-000000000002"
+  const handbook = {
+    id: PRODUCT,
+    external_id: "handbook",
+    name: "The handbook",
+    is_archived: false,
+    is_current: true,
+    prices: [],
+  }
+  const orderBody = (fields: Record<string, unknown> = {}) => ({
+    id: "a7000000-0000-4000-8000-000000000001",
+    created_at: at(1).toISOString(),
+    status: "paid",
+    paid: true,
+    total_amount: 1200,
+    tax_amount: 200,
+    refunded_amount: 0,
+    refunded_tax_amount: 0,
+    currency: "usd",
+    billing_reason: "purchase",
+    product_id: PRODUCT,
+    subscription_id: null,
+    checkout_id: null,
+    customer: customerState("u1"),
+    ...fields,
+  })
+  const order = (type: string, second: number, fields?: Record<string, unknown>, version?: string) => ({
+    ...stateChanged(at(second), orderBody(fields), version),
+    type,
+  })
+  beforeEach(async () => {
+    await db.run`delete from polar_products`
+    await products.store(handbook, at(0))
+  })
+
   test("marks its checkout as paid at the time it was made, until all of it is given back", async () => {
     const key = { server: "sandbox", customer: "u1", product: "handbook" } as const
     const until = at(0)
     await claimCheckout(db, key, undefined, { to: "/account", back: "/pricing", until })
     await recordCheckout(db, key, until, { id: "checkout-1", url: "https://polar.test/c", expiresAt: at(60) })
-    const order = (type: string, second: number, checkout: string | null, version?: string, status = "paid") => ({
-      ...stateChanged(
-        at(second),
-        { id: "order-1", created_at: at(second).toISOString(), checkout_id: checkout, status },
-        version,
-      ),
-      type,
-    })
-    expect(await send(order("order.paid", 1, null))).toBe(202)
-    expect(await send(order("order.paid", 1, "another"))).toBe(202)
-    expect((await readCheckout(db, key))?.paidAt).toBeUndefined()
+    const own = { checkout_id: "checkout-1", created_at: at(2).toISOString() }
+    expect(await send(order("order.paid", 1))).toBe(202)
+    expect(await send(order("order.paid", 1, { checkout_id: "another" }))).toBe(202)
     for (const id of ["u2", null]) {
-      const sold = order("order.paid", 1, "checkout-1")
-      expect(await send({ ...sold, data: { ...(sold.data as object), customer: customerState(id) } })).toBe(202)
+      expect(await send(order("order.paid", 1, { ...own, customer: customerState(id) }))).toBe(202)
       expect((await readCheckout(db, key))?.paidAt, String(id)).toBeUndefined()
     }
-    expect(await send(order("order.paid", 2, "checkout-1", "2026-10"))).toBe(202)
-    expect(await send(order("order.refunded", 3, "checkout-1", undefined, "partially_refunded"))).toBe(202)
+    expect(await send(order("order.paid", 2, own))).toBe(202)
+    expect(await send(order("order.refunded", 3, { ...own, status: "partially_refunded", refunded_amount: 1 }))).toBe(
+      202,
+    )
     expect((await readCheckout(db, key))?.paidAt).toEqual(at(2))
-    expect(await send(order("order.refunded", 4, "checkout-1", undefined, "refunded"))).toBe(202)
-    expect(await send(order("order.paid", 2, "checkout-1"))).toBe(202)
+    expect(await send(order("order.refunded", 4, { ...own, status: "refunded", refunded_amount: 1000 }))).toBe(202)
+    expect(await send(order("order.paid", 2, own))).toBe(202)
     expect(await readCheckout(db, key)).toMatchObject({ paidAt: undefined, url: undefined, expiresAt: new Date(0) })
     expect(asked).toEqual([])
     expect(logged.join("\n")).not.toContain("checkout-1")
+  })
+
+  const PAID = {
+    customer: "u1",
+    order: "a7000000-0000-4000-8000-000000000001",
+    product: "handbook",
+    currency: "usd",
+    amount: 1200,
+    tax: 200,
+    reason: "purchase",
+    subscription: null,
+    paidAt: at(2).toISOString(),
+  }
+
+  test("is told once it is paid, however often Polar says so", async () => {
+    expect(await send(order("order.created", 1))).toBe(202)
+    expect(await send(order("order.paid", 1, { paid: false, status: "pending" }))).toBe(202)
+    expect(told).toEqual([])
+    for (const second of [2, 2, 9]) expect(await send(order("order.paid", second))).toBe(202)
+    expect(told).toEqual([`polar.order.paid ${JSON.stringify(PAID)}`])
+  })
+
+  test("of a guest has no customer, and one for a product the config does not list is not told", async () => {
+    await send(order("order.paid", 2, { customer: customerState(null) }))
+    expect(told).toEqual([`polar.order.paid ${JSON.stringify({ ...PAID, customer: null })}`])
+    const id = "0b7e5a5e-0000-4000-8000-000000000009"
+    await products.store({ ...handbook, id, external_id: "of-another-app" }, at(0))
+    await send(order("order.paid", 3, { id: "a7000000-0000-4000-8000-000000000002", product_id: id }))
+    await send(order("order.paid", 3, { id: "a7000000-0000-4000-8000-000000000003", product_id: null }))
+    expect(told).toHaveLength(1)
+    expect(asked).toEqual([])
+  })
+
+  test("of a deleted customer is not told as that of a new one with the same ID", async () => {
+    const former = { ...customerState("u1"), id: "5c0e6f7a-0000-4000-8000-00000000000f" }
+    await send(paid(1, "handbook"))
+    told.length = 0
+    const { id: _, ...known } = customerState("u1")
+    answers = [answer(200, { ...known, id: "5c0e6f7a-0000-4000-8000-000000000001" }, 3)]
+    await send(order("order.paid", 2, { customer: former }))
+    expect(asked).toEqual(["https://sandbox-api.polar.sh/v1/customers/external/u1"])
+    const second = { id: "a7000000-0000-4000-8000-000000000002" }
+    await send(order("order.paid", 2, { ...second, customer: { ...former, deleted_at: "2027-01-10T10:00:01Z" } }))
+    answers = [answer(200, former, 3)]
+    await send(order("order.paid", 2, { id: "a7000000-0000-4000-8000-000000000003", customer: former }))
+    expect(told.map((line) => JSON.parse(line.slice("polar.order.paid ".length)).customer)).toEqual([null, null, "u1"])
+  })
+
+  test("is told of each time the sum that was given back grows, with its tax", async () => {
+    const back = (second: number, sum: number, tax: number, status = "partially_refunded") =>
+      order("order.refunded", second, { status, refunded_amount: sum, refunded_tax_amount: tax })
+    for (const payload of [back(3, 400, 80), back(3, 400, 80), back(8, 400, 80), back(9, 1000, 200, "refunded")])
+      expect(await send(payload)).toBe(202)
+    const told400 = {
+      customer: "u1",
+      order: PAID.order,
+      product: "handbook",
+      currency: "usd",
+      refunded: 480,
+      full: false,
+    }
+    expect(told).toEqual([
+      `polar.order.refunded ${JSON.stringify(told400)}`,
+      `polar.order.refunded ${JSON.stringify({ ...told400, refunded: 1200, full: true })}`,
+    ])
+  })
+
+  test("of another API version is read from Polar, and one Polar does not have is not told", async () => {
+    answers = [answer(200, orderBody({ total_amount: 1500 }), 2)]
+    expect(await send(order("order.paid", 2, {}, "2026-10"))).toBe(202)
+    expect(asked).toEqual([`https://sandbox-api.polar.sh/v1/orders/${PAID.order}`])
+    expect(told).toEqual([`polar.order.paid ${JSON.stringify({ ...PAID, amount: 1500 })}`])
+    expect(warnings("HAMUR_W7220")[0]).toContain("the order was read from Polar instead")
+    answers = [answer(404, { error: "ResourceNotFound", detail: "Not found" }, 6)]
+    expect(await send(order("order.paid", 2, { id: "a7000000-0000-4000-8000-000000000002" }, "2026-10"))).toBe(202)
+    expect(told).toHaveLength(1)
+  })
+
+  test("that cannot be read is an error, so Polar sends it again", async () => {
+    await expect(send(order("order.paid", 2, { total_amount: undefined }))).rejects.toThrow(
+      "Polar sent a order.paid webhook that cannot be read",
+    )
+    expect(told).toEqual([])
   })
 })
 

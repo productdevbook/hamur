@@ -3,8 +3,9 @@ import { readBodyBytes, type HamurEvent } from "hamur/server"
 import { diagnostic, DiagnosticError } from "hamur/server/internal"
 import { POLAR_VERSION } from "../polar-fields.ts"
 import type { PolarServer } from "../types.ts"
-import { checkoutById, markPaid, markRefunded } from "./checkouts.ts"
-import { customersOf, storeState } from "./copy.ts"
+import { customersOf } from "./copy.ts"
+import type { Events } from "./events.ts"
+import { orderOf, type Orders } from "./orders.ts"
 import type { Products } from "./products.ts"
 import { signingKeys, webhookProblem } from "./signature.ts"
 import { emptyState, isObject, polarIdOf, stateOf, type DatedState } from "./state.ts"
@@ -19,7 +20,9 @@ export interface WebhookOptions {
   database(): Database
   /** The state of a customer, asked of Polar. */
   read(id: string): Promise<DatedState>
+  store: Events["store"]
   products: Pick<Products, "store" | "refresh">
+  orders: Orders
   now(): number
 }
 
@@ -46,7 +49,9 @@ export function createWebhook({
   secret,
   database,
   read,
+  store,
   products,
+  orders,
   now,
 }: WebhookOptions): (event: HamurEvent) => Promise<Response> {
   const said = new Map<string, number>()
@@ -101,8 +106,7 @@ export function createWebhook({
         if (!ids.length) return "not stored, a customer the app has no ID of"
         const change = isRead(version, "the customer", log) ? stated(payload, told) : undefined
         let stored = false
-        for (const id of ids)
-          if (await storeState(database(), server, id, change ?? (await readAfter(told, id)))) stored = true
+        for (const id of ids) if (await store(id, change ?? (await readAfter(told, id)))) stored = true
         return stored ? "stored" : "dropped, the copy is as late"
       }
       case "product.created":
@@ -115,20 +119,13 @@ export function createWebhook({
       }
       case "order.paid":
       case "order.refunded": {
-        const order: Record<string, unknown> = isObject(data) ? data : {}
-        const { checkout_id: checkout, created_at: at, status, customer } = order
-        if (typeof checkout !== "string") return "nothing to do"
-        if (type === "order.refunded" && status === "refunded") {
-          await markRefunded(database(), server, checkout)
-          return "stored"
-        }
-        const row = await checkoutById(database(), server, checkout)
-        if (!row) return "nothing to do"
-        if (isObject(customer) && customer.external_id !== row.customer)
-          return "not stored, the order is another customer's than the checkout"
-        const paidAt = Date.parse(String(at))
-        await markPaid(database(), server, checkout, new Date(Number.isNaN(paidAt) ? now() : paidAt))
-        return "stored"
+        const id = polarIdOf(data)
+        if (id === undefined || Number.isNaN(told.getTime())) throw unreadable(type)
+        const own = isRead(version, "the order", log)
+        const order = own ? orderOf(data) : await orders.read(id)
+        if (order) return orders.apply(order, type === "order.paid" ? { paidAt: told } : { refunded: true })
+        if (own) throw unreadable(type)
+        return "nothing to do"
       }
       default:
         return "nothing to do"

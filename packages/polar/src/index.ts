@@ -1,4 +1,5 @@
 export { default } from "./module.ts"
+export type { PolarAccessGranted, PolarAccessRevoked, PolarOrderPaid, PolarOrderRefunded } from "./events.ts"
 export type { PolarConfig, PolarInterval, PolarProduct, PolarServer } from "./types.ts"
 
 /** Filled in by typegen from the options of `polar()`: the names of its products, their benefits and its meters. */

@@ -48,10 +48,26 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
     afterAll(() => db.close())
     beforeEach(async () => {
       await db.run`delete from polar_customers`
+      await db.run`delete from polar_events`
     })
 
-    const store = (state: CustomerState, asOf: Date, on = db, polarId?: string) =>
-      storeState(on, "sandbox", "u1", { state, polarId, asOf })
+    const store = async (state: CustomerState, asOf: Date, on = db, polarId?: string) =>
+      (await storeState(on, "sandbox", "u1", { state, polarId, asOf })).stored
+    const TELLS = { benefits: ["pro", "handbook"], settle: 120_000, now: () => at(0).getTime() }
+    const told = async (state: CustomerState, asOf: Date, on = db) =>
+      storeState(on, "sandbox", "u1", { state, polarId: undefined, asOf }, TELLS)
+    const kinds = async () => {
+      const rows = await db.sql<{ name: string; payload: unknown }>`select name, payload from polar_events`
+      return rows
+        .map(({ name, payload }) => {
+          const { customer, benefit } = (typeof payload === "string" ? JSON.parse(payload) : payload) as Record<
+            string,
+            string
+          >
+          return `${name} ${customer} ${benefit}`
+        })
+        .toSorted()
+    }
     const copy = () => readCopy(db, "sandbox", "u1")
 
     test("a state is kept with its time, for its server only", async () => {
@@ -167,6 +183,47 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
         "The copy of a customer kept changing while it was written",
       )
       expect(reads).toBe(6)
+    })
+
+    test("the events of a state are rows once it is stored, for the listed benefits that are new", async () => {
+      const first = await told(holding("pro", "of-another-app"), at(1))
+      expect(first).toMatchObject({ stored: true, events: [expect.stringMatching(/^access\.granted:[\da-f]{64}$/)] })
+      expect(await told(holding("pro", "of-another-app"), at(1))).toEqual({ stored: false, events: [] })
+      expect((await told(holding("handbook", "pro"), at(2))).events).toHaveLength(1)
+      expect(await told(holding("pro", "handbook"), at(3))).toEqual({ stored: true, events: [] })
+      expect(await kinds()).toEqual(["polar.access.granted u1 handbook", "polar.access.granted u1 pro"])
+    })
+
+    test("a benefit is told as gone once it was for 2 minutes, and one that is back before that is not told", async () => {
+      const due = async () => {
+        const row = await db.first<{ check_at: Date | string }>`select check_at from polar_customers where id = ${"u1"}`
+        return new Date(row!.check_at)
+      }
+      await told(holding("pro"), at(1))
+      expect((await told(emptyState(), at(10))).events).toEqual([])
+      expect(await due()).toEqual(at(130))
+      expect((await told(holding("pro"), at(11))).events).toEqual([])
+      expect((await told(emptyState(), at(20))).events).toEqual([])
+      expect((await told(emptyState(), at(139))).events).toEqual([])
+      expect(await due()).toEqual(at(140))
+      expect((await told(emptyState(), at(140))).events).toHaveLength(1)
+      expect((await told(emptyState(), at(300))).events).toEqual([])
+      expect((await told(holding("pro"), at(301))).events).toHaveLength(1)
+      expect(await kinds()).toEqual([
+        "polar.access.granted u1 pro",
+        "polar.access.granted u1 pro",
+        "polar.access.revoked u1 pro",
+      ])
+    })
+
+    test("nothing is told of a state that lost to another, nor of a customer who is about to be deleted", async () => {
+      const overtaken = interrupted(db, () => told(holding("handbook"), at(9)))
+      expect(await told(holding("pro"), at(5), overtaken)).toEqual({ stored: false, events: [] })
+      const same = interrupted(db, () => store(emptyState(), at(20)))
+      expect(await told(holding("handbook", "pro"), at(20), same)).toEqual({ stored: false, events: [] })
+      await db.run`update polar_customers set delete_at = ${at(30)}`
+      expect(await told(holding("handbook", "pro"), at(31))).toEqual({ stored: true, events: [] })
+      expect(await kinds()).toEqual(["polar.access.granted u1 handbook"])
     })
 
     test("a customer whose deletion is written down has nothing, whatever is stored after", async () => {

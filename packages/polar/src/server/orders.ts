@@ -1,0 +1,173 @@
+import type { Database } from "@hamur/db"
+import type { ProductName } from "../index.ts"
+import type { PolarServer } from "../types.ts"
+import type { Names } from "./billing.ts"
+import { checkoutById, markPaid, markRefunded } from "./checkouts.ts"
+import type { NewEvent } from "./event-rows.ts"
+import type { Events } from "./events.ts"
+import { customerPath } from "./read-state.ts"
+import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
+import { amount, fieldsOf, orNull, polarIdOf, readable, text, time } from "./state.ts"
+
+/** What is read of an order of Polar. */
+export interface PolarOrder {
+  id: string
+  createdAt: string
+  paid: boolean
+  /** With the tax, as is `refunded`. */
+  amount: number
+  tax: number
+  refunded: number
+  /** Nothing of the payment is left. */
+  full: boolean
+  currency: string
+  reason: string
+  /** Polar's ID of the product. */
+  product: string | null
+  subscription: string | null
+  checkout: string | null
+  customer: { id: string; externalId: string | null; deleted: boolean }
+}
+
+/** What to tell of an order: that it was paid, and when, and what was given back. */
+export interface OrderNews {
+  paidAt?: Date
+  refunded?: boolean
+}
+
+export interface OrdersOptions {
+  server: PolarServer
+  names: Names
+  database(): Database
+  call: PolarCall
+  /** The external ID of the product with Polar's ID. */
+  externalIdOf(polarId: string): Promise<string | null>
+  events: Pick<Events, "write">
+}
+
+export type Orders = ReturnType<typeof createOrders>
+
+export const paidEventId = (order: string): string => `order.paid:${order}`
+export const refundEventId = (order: string, refunded: number): string => `order.refunded:${order}:${refunded}`
+
+/** The order in `data`; `undefined` for what is none. */
+export const orderOf = (data: unknown): PolarOrder | undefined =>
+  readable(() => {
+    const order = fieldsOf(data)
+    const customer = fieldsOf(order.customer)
+    const total = amount(order.total_amount)
+    const refunded = amount(order.refunded_amount) + amount(order.refunded_tax_amount)
+    return {
+      id: text(order.id),
+      createdAt: time(order.created_at),
+      paid: order.paid === true,
+      amount: total,
+      tax: amount(order.tax_amount),
+      refunded,
+      full: order.status === "refunded" || (refunded > 0 && refunded >= total),
+      currency: text(order.currency),
+      reason: text(order.billing_reason),
+      product: orNull(order.product_id, text),
+      subscription: orNull(order.subscription_id, text),
+      checkout: orNull(order.checkout_id, text),
+      customer: {
+        id: text(customer.id),
+        externalId: orNull(customer.external_id, text),
+        deleted: orNull(customer.deleted_at, time) !== null,
+      },
+    }
+  })
+
+/** What an order changes: the checkout it came from, and the events the app is told. */
+export function createOrders({ server, names, database, call, externalIdOf, events }: OrdersOptions) {
+  /** The buyer by the app's ID. Polar still names a deleted customer by it when a new one has it, and the order is not the new one's. */
+  async function buyerOf({ id, externalId, deleted }: PolarOrder["customer"]): Promise<string | null> {
+    if (deleted || externalId === null) return null
+    const row = await database().first<{
+      polar_id: string | null
+    }>`select polar_id from polar_customers where server = ${server} and id = ${externalId}`
+    if (!row?.polar_id || row.polar_id === id) return externalId
+    const path = customerPath(externalId)
+    const answer = await call("GET", path)
+    if (!answer.ok) {
+      if (isMissing(answer)) return null
+      throw refused("GET", path, answer)
+    }
+    return polarIdOf(answer.data) === id ? externalId : null
+  }
+
+  /** The name of the order's product; `undefined` for one the config does not list. */
+  async function productOf({ product }: PolarOrder): Promise<ProductName | undefined> {
+    const name = product === null ? null : await externalIdOf(product)
+    return name !== null && Object.hasOwn(names.products, name) ? (name as ProductName) : undefined
+  }
+
+  async function newsOf(order: PolarOrder, { paidAt, refunded }: OrderNews): Promise<NewEvent[]> {
+    const paid = order.paid ? paidAt : undefined
+    const givenBack = refunded === true && order.refunded > 0
+    if (!paid && !givenBack) return []
+    const product = await productOf(order)
+    if (product === undefined) return []
+    const { id, currency } = order
+    const shared = { customer: await buyerOf(order.customer), order: id, product, currency }
+    const news: NewEvent[] = []
+    if (paid)
+      news.push({
+        id: paidEventId(id),
+        name: "polar.order.paid",
+        payload: {
+          ...shared,
+          amount: order.amount,
+          tax: order.tax,
+          reason: order.reason,
+          subscription: order.subscription,
+          paidAt: paid.toISOString(),
+        },
+      })
+    if (givenBack)
+      news.push({
+        id: refundEventId(id, order.refunded),
+        name: "polar.order.refunded",
+        payload: { ...shared, refunded: order.refunded, full: order.full },
+      })
+    return news
+  }
+
+  async function markCheckout({ checkout, full, paid, createdAt, customer }: PolarOrder): Promise<string> {
+    if (checkout === null) return "nothing to do"
+    if (full) {
+      await markRefunded(database(), server, checkout)
+      return "stored"
+    }
+    const row = await checkoutById(database(), server, checkout)
+    if (!row || !paid) return "nothing to do"
+    if (customer.externalId !== row.customer) return "not stored, the order is another customer's than the checkout"
+    await markPaid(database(), server, checkout, new Date(createdAt))
+    return "stored"
+  }
+
+  return {
+    productOf,
+
+    /** The order with Polar's ID, asked of Polar; `undefined` for one it does not have. */
+    async read(id: string): Promise<PolarOrder | undefined> {
+      const path = `/v1/orders/${encodeURIComponent(id)}`
+      const answer = await call("GET", path)
+      if (!answer.ok) {
+        if (isMissing(answer)) return undefined
+        throw refused("GET", path, answer)
+      }
+      const order = orderOf(answer.data)
+      if (!order) throw unavailable("answered GET /v1/orders/<id> without an order", {})
+      return order
+    },
+
+    /** Marks the checkout of the order and writes the events of `news`; says what was done. */
+    async apply(order: PolarOrder, news: OrderNews): Promise<string> {
+      const marked = await markCheckout(order)
+      const told = await newsOf(order, news)
+      await events.write(told)
+      return told.length && marked === "nothing to do" ? "stored" : marked
+    },
+  }
+}

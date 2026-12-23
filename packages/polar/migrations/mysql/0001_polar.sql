@@ -7,6 +7,7 @@ create table polar_customers (
   check_at datetime(3),
   delete_at datetime(3),
   deleted_at datetime(3),
+  version varchar(36),
   primary key (server, id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
 
@@ -53,12 +54,12 @@ create table polar_events (
   id varchar(191) not null,
   name varchar(64) not null,
   payload json,
-  claimed_until datetime(3),
+  due_at datetime(3) not null,
   emitted_at datetime(3),
   primary key (server, id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
 
-create index polar_events_emitted on polar_events (server, emitted_at);
+create index polar_events_due on polar_events (server, emitted_at, due_at);
 
 create table polar_usage (
   server varchar(16) not null check (server in ('production', 'sandbox', 'fake')),

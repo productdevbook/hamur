@@ -47,6 +47,7 @@ const userOf = (event: HamurEvent) => /user=([\w-]+)/.exec(event.request.headers
 /** A session is a `user` cookie; the user `seven` has a number for an ID. */
 const access = (over: Partial<AccessOptions> = {}) =>
   createAccess({
+    store: async (id, state) => (await storeState(db, "sandbox", id, state)).stored,
     server: "sandbox",
     names: {
       products: {
