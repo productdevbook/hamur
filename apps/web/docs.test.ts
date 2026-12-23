@@ -89,6 +89,40 @@ describe("docsEntries", () => {
     }
   })
 
+  test("a table loses the padding of its cells, and a code block keeps its spaces", async () => {
+    const root = await fixtureRoot({
+      "content/1-page.md": [
+        "| Name   | Text        |",
+        "| ------ | :---------: |",
+        "| `a\\|b` |             |",
+        "",
+        "```md",
+        "| Name   | Text   |",
+        "```",
+        "",
+        "@include samples/table.md",
+      ].join("\n"),
+      "samples/table.md": "| A    | B    |\n",
+    })
+    const body = (await docsEntries(root))[0]!.body
+    await rm(root, { recursive: true, force: true })
+    expect(body).toBe(
+      [
+        "| Name | Text |",
+        "| --- | :---: |",
+        "| `a\\|b` | |",
+        "",
+        "```md",
+        "| Name   | Text   |",
+        "```",
+        "",
+        "````md [table.md]",
+        "| A    | B    |",
+        "````",
+      ].join("\n"),
+    )
+  })
+
   test("a migration guide shows each file that its samples import", async () => {
     const missing: string[] = []
     for await (const page of new Bun.Glob("15*.md").scan(join(docsSite, "content"))) {

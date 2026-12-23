@@ -59,6 +59,26 @@ async function fromRepo(root: string, path: string): Promise<ReturnType<typeof B
   }
 }
 
+const FENCE_LINE = /^\s*(`{3,}|~{3,})/
+const TABLE_ROW = /^\s*\|.*\|\s*$/
+const TABLE_RULE = /^\s*\|[\s:|-]+$/
+
+/** The Markdown with the padding of its tables taken out: the formatter aligns the columns of a file, and a reader of `<page>.md` pays for each space. */
+function compactTables(source: string): string {
+  let fence = ""
+  return source
+    .split("\n")
+    .map((line) => {
+      const mark = FENCE_LINE.exec(line)?.[1]
+      if (mark && !fence) fence = mark
+      else if (mark?.startsWith(fence)) fence = ""
+      if (fence || !TABLE_ROW.test(line)) return line
+      const row = TABLE_RULE.test(line) ? line.replace(/-{4,}/g, "---") : line
+      return row.replace(/(?<!\\)\| {2,}/g, "| ").replace(/ {2,}\|/g, " |")
+    })
+    .join("\n")
+}
+
 async function expandIncludes(source: string, root: string, file: string): Promise<string> {
   const lines: string[] = []
   for (const line of source.split("\n")) {
@@ -110,7 +130,7 @@ async function walk(
       stem: `${stemPrefix}${orderOf(name)}`,
       path,
       file,
-      body: await expandIncludes(await Bun.file(file).text(), root, file),
+      body: await expandIncludes(compactTables(await Bun.file(file).text()), root, file),
       directoryIndex,
     })
   }
