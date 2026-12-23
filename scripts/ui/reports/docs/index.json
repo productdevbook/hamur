@@ -1314,7 +1314,7 @@
       "id": "popover",
       "component": "Popover",
       "parts": 11,
-      "props": 65,
+      "props": 66,
       "ported": [
         "vue",
         "svelte",
