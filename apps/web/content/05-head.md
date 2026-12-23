@@ -22,7 +22,7 @@ The tags are in the HTML the server sends, and they change when the visitor goes
 
 ## Use the data of the page
 
-`useHead` takes the values of the page's [reads](/data). `seo` holds the short names of `useSeoMeta`, and `jsonLd` the structured data:
+`useHead` and `useSeoMeta` take the values of the page's [reads](/data). `jsonLd` holds the structured data:
 
 @include samples/react/head-from-data.tsx
 
