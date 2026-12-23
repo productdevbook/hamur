@@ -29,7 +29,7 @@ function variantOf(page: DocPage, article: Article): Variant {
   if (isPreset(path)) return presetPage(page, article)
   if (isMigration(path)) return migrationPage(page, article)
   if (page.modulePages) return moduleListPage(page, article)
-  if (page.module) return modulePage(page, article)
+  if (page.module) return modulePage(page)
   if (WIDE.includes(path)) return { wide: true }
   return /^\/api-reference\/(?!.*-details$)/.test(path) ? apiPage() : {}
 }

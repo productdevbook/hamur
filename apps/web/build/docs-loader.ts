@@ -161,7 +161,7 @@ export function docsLoader(): ContentLoader {
         const data = {
           ...(directoryIndex ? { directoryIndex: true } : {}),
           ...(description ? { description } : {}),
-          ...(await pageData(path, file && relative(join(ctx.rootDir, "content"), file))),
+          ...(await pageData(ctx.rootDir, path, file && relative(join(ctx.rootDir, "content"), file))),
         }
         ctx.store.set({
           id: stem,

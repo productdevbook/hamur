@@ -1,6 +1,7 @@
 import type { MdElement, MdNode, MdRoot } from "hamur/markdown"
 import { childrenOf, isTag, readTable, textOf, withChildren } from "./ast.ts"
-import type { LibraryFile } from "./code.ts"
+import { appFile } from "./app-file.ts"
+import type { CodeFile, LibraryFile } from "./code.ts"
 import { publishedId } from "./heading-id.ts"
 import { menuPages, sideNav } from "./nav.ts"
 import { stand } from "./objects.ts"
@@ -17,9 +18,14 @@ export interface DocPage {
   source?: string
   libraries?: LibraryFile[]
   starter?: string[]
-  module?: { name: string; kind: "module" | "package"; usage?: string }
+  module?: { name: string; kind: "module" | "package"; usage?: string } & ModuleSteps
   modulePages?: Record<string, string>
   error?: ErrorFacts
+}
+
+export interface ModuleSteps {
+  configure?: CodeFile
+  use?: CodeFile
 }
 
 export interface ErrorFacts {
@@ -91,23 +97,12 @@ const OBJECTS: Record<string, ObjectName> = {
 }
 
 const LIBRARY_LINE = /^(React|Vue|Preact|Svelte|Solid|Angular|Qwik|HTML|html):$/
-const NAMED_LIKE_APP =
-  /^(?:examples\/[^/]+|[^/]+)\/((?:app|server|public|content|layers|test)\/.+|(?:hamur|content)\.config\.ts)$/
-
-/** The samples whose folder says nothing about their place in the reader's app. */
-const PAGE_SAMPLES: Record<string, string> = {
-  "routing/dash.error.tsx": "app/pages/dash.error.tsx",
-  "routing/old.tsx": "app/pages/old.tsx",
-  "routing/blog/index.tsx": "app/pages/blog/index.tsx",
-}
-
 const extension = (name: string): string => /\.(\w+)$/.exec(name)?.[1] ?? ""
 
-/** The file of the reader's app that a sample stands for: from its folder, its code, or the path that the text before it names. */
-function appFile(sample: string, code: string, before: MdNode | undefined): string | undefined {
-  const own = NAMED_LIKE_APP.exec(sample)?.[1] ?? PAGE_SAMPLES[sample]
+/** The file that a sample stands for, else the path that the text before it names. */
+function namedFile(sample: string, code: string, before: MdNode | undefined): string | undefined {
+  const own = appFile(sample, code)
   if (own) return own
-  if (sample.endsWith(".ts") && /export default defineConfig\(/.test(code)) return "hamur.config.ts"
   if (!before || isTag(before, "pre", "table")) return undefined
   const named: string[] = []
   const collect = (node: MdNode): void => {
@@ -124,7 +119,7 @@ function blocks(list: MdNode[]): MdNode[] {
     if (isTag(node, "pre")) {
       const { filename, ...props } = node[1]
       const shown =
-        typeof filename === "string" ? appFile(filename, textOf(node), list.slice(0, at).findLast(isBlock)) : undefined
+        typeof filename === "string" ? namedFile(filename, textOf(node), list.slice(0, at).findLast(isBlock)) : undefined
       return ["pre", { ...props, ...(shown ? { filename: shown } : {}) }, ...childrenOf(node)] as MdElement
     }
     if (isTag(node, "table")) return table(node)
@@ -151,7 +146,7 @@ function libraries(list: MdNode[]): MdNode[] {
         library: library === "html" ? "HTML" : library,
         language: String(code[1].language ?? "text"),
         code: textOf(code).trimEnd(),
-        ...(name ? { name: appFile(name, textOf(code), undefined) ?? name.replace(/^[^/]+\//, "") } : {}),
+        ...(name ? { name: appFile(name, textOf(code)) ?? name.replace(/^[^/]+\//, "") } : {}),
       })
       next += 2
     }

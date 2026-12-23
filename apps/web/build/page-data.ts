@@ -3,6 +3,7 @@ import { join } from "node:path"
 import type { DocPage } from "../lib/article.ts"
 import type { LibraryFile } from "../lib/code.ts"
 import { CORE_AREAS, DIAGNOSTICS, blockOf, digits } from "./error-pages.ts"
+import { moduleSteps } from "./module-samples.ts"
 import { hamurSource, repoText } from "./repo.ts"
 
 const { FIRST_PARTY_MODULES } = (await import(
@@ -67,15 +68,22 @@ function errorFacts(code: string): DocPage["error"] {
 /** A script writes these pages, so a reader does not edit them. */
 const WRITTEN_BY_SCRIPT = /^12\.8-scripts\//
 
-/** The facts a page shows that its Markdown does not hold; `source` is its file in `content/`. */
-export async function pageData(path: string, source: string | undefined): Promise<Partial<DocPage>> {
+/** The facts a page shows that its Markdown does not hold; `source` is its file in `content/` of `root`. */
+export async function pageData(root: string, path: string, source: string | undefined): Promise<Partial<DocPage>> {
   const code = /^\/errors\/(.+)$/.exec(path)?.[1]
   const module = FIRST_PARTY_MODULES.find((entry) => entry.page === path)
   return {
     ...(source && !WRITTEN_BY_SCRIPT.test(source) ? { source } : {}),
     ...(code ? { error: errorFacts(code) } : {}),
     ...(module
-      ? { module: { name: module.name, kind: module.kind, ...(module.usage ? { usage: module.usage } : {}) } }
+      ? {
+          module: {
+            name: module.name,
+            kind: module.kind,
+            ...(module.usage ? { usage: module.usage } : {}),
+            ...(await moduleSteps(module.name, root)),
+          },
+        }
       : {}),
     ...(path === "/routing" ? { libraries: await postPages() } : {}),
     ...(path === "/getting-started" ? { starter: await starterFiles() } : {}),

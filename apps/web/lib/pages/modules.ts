@@ -1,5 +1,4 @@
-import type { MdNode } from "hamur/markdown"
-import { isTag, sectionAt, textOf } from "../ast.ts"
+import { isTag, sectionAt } from "../ast.ts"
 import type { Article, DocPage, Variant } from "../article.ts"
 import { codeBlock } from "../code.ts"
 import { inlineCode } from "../html.ts"
@@ -20,37 +19,14 @@ export function moduleListPage(page: DocPage, { nodes }: Article): Variant {
   }
 }
 
-const LONGEST = 30
-
-/** A sample up to the end of its first statement after the imports. */
-function firstStatement(code: string): string {
-  const parts = code.split("\n\n")
-  const at = parts.findIndex((part) => !/^(?:import |<script|\/\/)/.test(part))
-  return parts.slice(0, at + 1).join("\n\n")
-}
-
 /** The page of a first-party module: how to install, configure and use it, before the details. */
-export function modulePage(page: DocPage, { nodes }: Article): Variant {
-  const { name, kind, usage } = page.module!
+export function modulePage(page: DocPage): Variant {
+  const { name, kind, usage, configure, use } = page.module!
   const entry = MODULES.find((entry) => entry.name === name)!
-  const samples = nodes.filter((node): node is Extract<MdNode, unknown[]> => isTag(node, "pre"))
-  const read = (node: (typeof samples)[number]) => ({
-    language: String(node[1].language ?? "text"),
-    code: textOf(node).trimEnd(),
-    ...(typeof node[1].filename === "string" ? { name: node[1].filename } : {}),
-  })
-  const short = (code: string) => code.split("\n").length <= LONGEST
-  const own = new RegExp(`["']${entry.npm}[/"']`)
-  const config = samples.map(read).find(({ code }) => own.test(code) && code.includes("defineConfig(") && short(code))
-  const use = samples
-    .map(read)
-    .filter(({ code }) => own.test(code) && !code.includes("defineConfig("))
-    .map((sample) => ({ ...sample, code: firstStatement(sample.code) }))
-    .find(({ code }) => short(code))
   const steps = [
     `<h2>1. Install</h2>${codeBlock({ name: "Terminal", language: "sh", code: `hamur module add ${name}` })}<p>${kind === "module" ? `It installs <code>${entry.npm}</code> and lists it in <code>use</code>.` : `It installs <code>${entry.npm}</code>. ${usage ? inlineCode(usage) : ""}`}</p>`,
-    ...(config ? [codeBlock(config)] : []).map((code) => `<h2>2. Configure</h2>${code}`),
-    ...(use ? [codeBlock(use)] : []).map((code) => `<h2>${config ? 3 : 2}. Use</h2>${code}`),
+    ...(configure ? [codeBlock(configure)] : []).map((code) => `<h2>2. Configure</h2>${code}`),
+    ...(use ? [codeBlock(use)] : []).map((code) => `<h2>${configure ? 3 : 2}. Use</h2>${code}`),
   ]
   return {
     object: `<div class="stood">${moduleObject(name)}</div>`,
