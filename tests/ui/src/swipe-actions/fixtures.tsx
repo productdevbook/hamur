@@ -19,8 +19,8 @@ export const WIDTHS = { root: 400, start: 80, end: 160 }
 const FROM = 200
 
 const STYLE = `
-  .swipe-test-root { position: relative; overflow: clip; width: ${WIDTHS.root}px; height: 40px }
-  .swipe-test-content { position: relative; z-index: 1; height: 40px; background: white;
+  .swipe-test-root { display: block; position: relative; overflow: clip; width: ${WIDTHS.root}px; height: 40px }
+  .swipe-test-content { display: block; position: relative; z-index: 1; height: 40px; background: white;
     translate: var(--swipe-actions-offset, 0) 0 }
   .swipe-test-actions { position: absolute; inset-block: 0; display: flex }
   .swipe-test-actions[data-side='start'] { inset-inline-start: 0 }

@@ -165,9 +165,9 @@ export function getSwipeActionsDrag(input: SwipeActionsDragInput): SwipeActionsD
   const follows = input.fullSwipe[side] && width > size
   const end = follows ? width : size
   const shown = Math.min(distance, end) + (follows ? 0 : resist(Math.max(0, distance - end)))
-  const armedAt = Math.min(
-    width,
-    Math.max(input.fullSwipeThreshold * width, size + SWIPE_ACTIONS_FULL_SWIPE_MARGIN),
+  const armedAt = Math.max(
+    Math.min(input.fullSwipeThreshold, 1) * width,
+    size + SWIPE_ACTIONS_FULL_SWIPE_MARGIN,
   )
   return {
     offset: sign * shown,

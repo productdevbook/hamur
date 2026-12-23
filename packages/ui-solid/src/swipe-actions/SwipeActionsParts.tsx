@@ -37,7 +37,7 @@ export namespace SwipeActionsContent {
  * Renders a `<div>` element.
  */
 export function SwipeActionsActions(props: SwipeActionsActionsProps): JSX.Element {
-  const part = merge(props, { partKey: createUniqueId() })
+  const part = merge(props, { key: createUniqueId() })
   return usePart(useSwipeActionsInstance(), 'actions', part as UsePartProps, 'div')
 }
 
@@ -64,7 +64,7 @@ export namespace SwipeActionsActions {
  * Renders a `<button>` element.
  */
 export function SwipeActionsAction(props: SwipeActionsActionProps): JSX.Element {
-  const part = merge(props, { partKey: createUniqueId() })
+  const part = merge(props, { key: createUniqueId() })
   return usePart(useSwipeActionsInstance(), 'action', part as UsePartProps, 'button')
 }
 
@@ -112,7 +112,7 @@ export namespace SwipeActionsAction {
  * Renders a `<button>` element.
  */
 export function SwipeActionsTrigger(props: SwipeActionsTriggerProps): JSX.Element {
-  const part = merge(props, { partKey: createUniqueId() })
+  const part = merge(props, { key: createUniqueId() })
   return usePart(useSwipeActionsInstance(), 'trigger', part as UsePartProps, 'button')
 }
 

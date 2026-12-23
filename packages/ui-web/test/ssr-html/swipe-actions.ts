@@ -21,7 +21,7 @@ function swipeActions(): WebBuilder {
   return {
     tags,
     nameOf: names,
-    authored: optionNames(ROOT),
+    authored: [...optionNames(ROOT), 'side'],
     properties: (props) => ({ [names('root')]: authoredOf(ROOT, props).properties }),
     markup(props) {
       const instance = serverInstance(ROOT, props)

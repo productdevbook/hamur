@@ -96,6 +96,14 @@ describe('getSwipeActionsDrag', () => {
         .fullSwipeSide
     expect([at(-260), at(-289), at(-290)]).toEqual([null, null, 'end'])
   })
+
+  it('keeps the margin of a side that fills almost the whole Root', () => {
+    const at = (delta: number) =>
+      getSwipeActionsDrag(
+        input({ ...END_FULL, openSide: 'end', delta, sizes: { start: 0, end: 390 } }),
+      ).fullSwipeSide
+    expect([at(-10), at(-29), at(-30)]).toEqual([null, null, 'end'])
+  })
 })
 
 describe('getSwipeActionsRelease', () => {

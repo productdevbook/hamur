@@ -209,6 +209,41 @@ describe.skipIf(!ported)('<SwipeActions />', () => {
       expect(root()).toHaveAttribute('data-open', 'end')
       expect(offset()).toBe('-160px')
     })
+
+    it.each([
+      { name: 'it keeps openSide', rootProps: { openSide: null }, cancels: false },
+      { name: 'it cancels the change', rootProps: {}, cancels: true },
+    ])('takes focus past the actions the app keeps covered: $name', async (declines) => {
+      const onOpenSideChange = vi.fn((_: unknown, details: any) => {
+        if (declines.cancels) details.cancel()
+      })
+      await render(<Page rootProps={{ ...declines.rootProps, onOpenSideChange }} />)
+      await focus(more())
+
+      await focus(archive())
+      await settle()
+
+      expect(reasons(onOpenSideChange)).toEqual(['focus-in'])
+      expect(root()).not.toHaveAttribute('data-open')
+      await vi.waitFor(() => expect(byId('after')).toHaveFocus())
+    })
+
+    it('keeps the focus on an action, and moves it for the Trigger, as the app opens the row', async () => {
+      const { user } = await render(<Held />)
+      await focus(archive())
+      await settle()
+      expect(root()).toHaveAttribute('data-open', 'end')
+      expect(archive()).toHaveFocus()
+
+      await focus(byId('after'))
+      await settle()
+      expect(root()).not.toHaveAttribute('data-open')
+
+      await user.click(more())
+      await settle()
+      expect(root()).toHaveAttribute('data-open', 'end')
+      await vi.waitFor(() => expect(archive()).toHaveFocus())
+    })
   })
 
   describe('clicks', () => {
@@ -442,6 +477,34 @@ describe.skipIf(!ported)('<SwipeActions />', () => {
       expect(reasons(onOpenSideChange).at(-1)).toBe('focus-out')
     })
 
+    it('leaves one row open: focus on an action of another closes the first', async () => {
+      const onOpenSideChange = vi.fn()
+      await render(
+        <Page>
+          <Row id="first" rootProps={{ defaultOpenSide: 'end', onOpenSideChange }} />
+          <Row id="second" />
+        </Page>,
+      )
+
+      await focus(byId('second-archive'))
+
+      expect(byId('first')).not.toHaveAttribute('data-open')
+      expect(byId('second')).toHaveAttribute('data-open', 'end')
+      expect(byId('second-archive')).toHaveFocus()
+      expect(reasons(onOpenSideChange)).toEqual(['focus-out'])
+    })
+
+    it('closes when focus moves to the Trigger of the covered side', async () => {
+      await render(<Page />)
+      await focus(byId('row-pin'))
+      expect(root()).toHaveAttribute('data-open', 'start')
+
+      await focus(more())
+
+      expect(root()).not.toHaveAttribute('data-open')
+      expect(more()).toHaveFocus()
+    })
+
     it('closes when focus moves to the Content, not when it moves to the Trigger', async () => {
       await render(<Page />)
       await focus(archive())
@@ -607,6 +670,11 @@ describe.skipIf(!ported)('<SwipeActions />', () => {
     })
   })
 })
+
+function Held() {
+  const [openSide, setOpenSide] = React.useState<'start' | 'end' | null>(null)
+  return <Page rootProps={{ openSide, onOpenSideChange: setOpenSide }} />
+}
 
 function Controlled(props: { openSide: 'start' | 'end' | null; onOpenSideChange: () => void }) {
   return <Page rootProps={props} />

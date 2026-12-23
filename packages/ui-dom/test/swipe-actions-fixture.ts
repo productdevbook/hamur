@@ -36,8 +36,10 @@ export function renderSwipeActions(
     : null
   const content = part('content', 'div', { id: 'content' }, root)
   const endActions = part('actions', 'div', { id: 'end-actions', key: 'end', side: 'end' }, root)
+  const actionProps: Record<string, Props> = {}
   const action = (key: string, text: string, props: Props, parent: Element) => {
-    const element = part('action', 'button', { id: key, key, ...props }, parent)
+    actionProps[key] = { id: key, key, ...props }
+    const element = part('action', 'button', actionProps[key], parent)
     element.textContent = text
     return element
   }
@@ -64,6 +66,9 @@ export function renderSwipeActions(
     remove: action('remove', 'Delete', remove, endActions),
     openSide: () => instance.state.openSide,
     offset: () => root.style.getPropertyValue('--swipe-actions-offset'),
+    updateAction(key: 'pin' | 'archive' | 'remove', next: Props) {
+      Object.assign(actionProps[key], next)
+    },
     update(next: Props) {
       current = { ...current, ...next }
       instance.update(current)

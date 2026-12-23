@@ -22,20 +22,18 @@ const STYLE = `
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
+const isBrowser = typeof document !== 'undefined'
 // Chromium only: the input is sent through its debugging protocol, as real touches and presses.
-const isChromium = typeof document !== 'undefined' && /Chrome\//.test(navigator.userAgent)
+const isChromium = isBrowser && /Chrome\//.test(navigator.userAgent)
 
-describe.skipIf(!isChromium)('SwipeActions with real input', () => {
+/** Renders laid out rows above a tall page, and removes them after each test. */
+function useRows() {
   let k: Awaited<ReturnType<typeof loadKernel>>
   let module: typeof import('../src/swipe-actions')
-  let session: Session
-  let browser: typeof import('vitest/browser')
   const cleanups: (() => void)[] = []
   beforeAll(async () => {
     k = await loadKernel()
     module = await import('../src/swipe-actions')
-    browser = await import('vitest/browser')
-    session = browser.cdp() as unknown as Session
   })
   afterEach(() => {
     for (const cleanup of cleanups.splice(0).toReversed()) cleanup()
@@ -57,6 +55,16 @@ describe.skipIf(!isChromium)('SwipeActions with real input', () => {
     row.link.addEventListener('click', clicks)
     return { ...row, clicks }
   }
+  return { cleanups, render }
+}
+
+describe.skipIf(!isChromium)('SwipeActions with real input', () => {
+  const { cleanups, render } = useRows()
+  let session: Session
+  beforeAll(async () => {
+    const browser = await import('vitest/browser')
+    session = browser.cdp() as unknown as Session
+  })
 
   const inPage = (x: number, y: number) => {
     const box = window.frameElement?.getBoundingClientRect()
@@ -198,6 +206,82 @@ describe.skipIf(!isChromium)('SwipeActions with real input', () => {
     scroller.style.overflowX = 'visible'
     await mouseDrag([150, 10], [-10, -40, -90])
     expect(row.openSide()).toBe('end')
+  })
+
+  it('runs no full swipe once a second finger is down, on the row or on another', async () => {
+    const onClick = vi.fn()
+    const row = render({ remove: { fullSwipe: true, onClick } })
+    const other = render()
+    const down = inPage(290, 30)
+    const at = (x: number) => ({ ...inPage(290 + x, 30), id: 0 })
+    const second = (x: number) => ({ ...inPage(250 + x, 90), id: 1 })
+    await touch('touchStart', [{ ...down, id: 0 }])
+    for (const x of [-20, -120, -230]) {
+      await touch('touchMove', [at(x)])
+      await frame()
+    }
+    expect(row.root.dataset.fullSwipe).toBe('end')
+    await touch('touchStart', [at(-230), second(0)])
+    for (const x of [-20, -90]) {
+      await touch('touchMove', [at(-230), second(x)])
+      await frame()
+    }
+    expect(row.root.dataset.fullSwipe).toBe(undefined)
+    expect(other.root.dataset.swiping).toBe(undefined)
+    await touch('touchEnd', [])
+    await frame()
+    expect(onClick).not.toHaveBeenCalled()
+    expect(other.openSide()).toBe(null)
+  })
+})
+
+describe.skipIf(!isBrowser)('SwipeActions with the keyboard', () => {
+  const { render } = useRows()
+  let browser: typeof import('vitest/browser')
+  beforeAll(async () => {
+    browser = await import('vitest/browser')
+  })
+  const isSeen = (element: Element) => {
+    const { left, top, width, height } = element.getBoundingClientRect()
+    return document.elementFromPoint(left + width / 2, top + height / 2) === element
+  }
+
+  it('shows the Trigger that Tab reaches from an action of the other side', async () => {
+    const row = render()
+    row.link.tabIndex = -1
+    row.input.disabled = true
+    row.trigger.style.cssText = 'position:absolute;right:0;top:0;width:60px;height:60px'
+    row.pin!.focus()
+    expect(row.content.getBoundingClientRect().left).toBe(60)
+    expect(isSeen(row.trigger)).toBe(false)
+    await browser.userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(row.trigger)
+    expect(isSeen(row.trigger)).toBe(true)
+  })
+
+  it('never stops Tab on an action the app keeps covered, in either direction', async () => {
+    const row = render({ options: { openSide: null } })
+    const after = document.createElement('button')
+    after.textContent = 'After'
+    row.root.after(after)
+    row.trigger.focus()
+    await browser.userEvent.keyboard('{Tab}')
+    await vi.waitFor(() => expect(document.activeElement).toBe(after))
+    await browser.userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await vi.waitFor(() => expect(document.activeElement).toBe(row.trigger))
+    expect(row.openSide()).toBe(null)
+  })
+
+  it('leaves one row open as Tab goes from an open row to the next', async () => {
+    const first = render({ options: { defaultOpenSide: 'end' } })
+    const second = render({ trigger: null })
+    second.link.tabIndex = -1
+    second.input.disabled = true
+    second.pin!.focus()
+    await browser.userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(second.archive)
+    expect(isSeen(second.archive)).toBe(true)
+    expect(first.openSide()).toBe(null)
   })
 
   it('uncovers the action that Tab focuses, without scrolling the row', async () => {

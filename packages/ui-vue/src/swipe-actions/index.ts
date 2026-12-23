@@ -8,7 +8,7 @@ import type {
   SwipeActionsTriggerState as CoreSwipeActionsTriggerState,
 } from '@hamur/ui-core'
 import { swipeActionsPrimitive, swipeActionsTags } from '@hamur/ui-dom/swipe-actions'
-import { keyed } from '../calendar-primitive'
+import { keyed } from '../keyed'
 import { createParts } from '../primitive'
 import type { PartLife, Parts } from '../primitive'
 

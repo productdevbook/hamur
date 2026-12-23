@@ -15,11 +15,14 @@ interface PointerInit {
   type?: string
   id?: number
   button?: number
+  buttons?: number
+  isPrimary?: boolean
 }
 
 /** jsdom's pointer events have no `timeStamp` of their own, which the velocity needs. */
 function pointer(target: Element | Document, name: string, init: PointerInit = {}) {
   const { x = 0, y = 0, time = 1, type = 'touch', id = 1, button = 0 } = init
+  const { buttons = name === 'pointerup' ? 0 : 1, isPrimary = true } = init
   const event = new MouseEvent(name, {
     bubbles: true,
     cancelable: true,
@@ -27,11 +30,12 @@ function pointer(target: Element | Document, name: string, init: PointerInit = {
     clientX: x,
     clientY: y,
     button,
-    buttons: name === 'pointerup' ? 0 : 1,
+    buttons,
   })
   for (const [key, value] of Object.entries({
     pointerId: id,
     pointerType: type,
+    isPrimary,
     timeStamp: time,
   })) {
     Object.defineProperty(event, key, { value })
@@ -66,12 +70,16 @@ const swipe = (target: Element, delta: number, init?: PointerInit) =>
 describe.skipIf(!isJSDOM)('swipeActionsPrimitive', () => {
   let k: Awaited<ReturnType<typeof loadKernel>>
   let module: typeof import('../../src/swipe-actions')
+  let resetWarnings: () => void
   const cleanups: (() => void)[] = []
   beforeAll(async () => {
     k = await loadKernel()
     module = await import('../../src/swipe-actions')
+    // After `loadKernel`, which resets the modules: the copy the primitive warns with.
+    ;({ reset: resetWarnings } = await import('@hamur/ui-utils/warn'))
   })
   beforeEach(() => {
+    resetWarnings()
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
     width.mockImplementation(function (this: HTMLElement) {
@@ -237,6 +245,31 @@ describe.skipIf(!isJSDOM)('swipeActionsPrimitive', () => {
       expect(row.offset()).toBe('-100px')
       gesture.release()
       expect(row.openSide()).toBe('end')
+    })
+
+    it('does not start from a second finger', () => {
+      const row = render()
+      swipe(row.link, -150, { id: 2, isPrimary: false })
+      expect(row.openSide()).toBe(null)
+      swipe(row.link, -150)
+      expect(row.openSide()).toBe('end')
+    })
+
+    it('starts again after a press on a field whose release never came', () => {
+      const row = render()
+      const mouse = { type: 'mouse' }
+      pointer(row.input, 'pointerdown', { ...mouse, x: 200 })
+      swipe(row.link, -150, mouse)
+      expect(row.openSide()).toBe('end')
+    })
+
+    it('forgets a press on a field once the mouse moves without its button', () => {
+      const row = render({ options: { defaultOpenSide: 'end' } })
+      const mouse = { type: 'mouse', x: 200 }
+      pointer(row.input, 'pointerdown', mouse)
+      pointer(document, 'pointermove', { ...mouse, buttons: 0 })
+      row.link.focus()
+      expect(row.openSide()).toBe(null)
     })
 
     const refuse: {
@@ -433,6 +466,53 @@ describe.skipIf(!isJSDOM)('swipeActionsPrimitive', () => {
       expect(onClick).not.toHaveBeenCalled()
     })
 
+    it('runs nothing after a second finger, which disarms it at once', () => {
+      const onClick = vi.fn()
+      const row = render({ remove: { fullSwipe: true, onClick } })
+      const gesture = drag(row.link, [-100, -300])
+      expect(row.remove.dataset.fullSwipe).toBe('')
+      pointer(document, 'pointerdown', { id: 2, isPrimary: false })
+      expect(row.remove.dataset.fullSwipe).toBe(undefined)
+      pointer(row.link, 'pointermove', { x: FROM - 320, time: 1300 })
+      gesture.release()
+      expect(onClick).not.toHaveBeenCalled()
+      expect(row.openSide()).toBe('end')
+    })
+
+    it.each([
+      { name: 'another action has `fullSwipe`', archive: { fullSwipe: true }, remove: {} },
+      { name: 'the action is disabled', archive: {}, remove: { fullSwipe: true, disabled: true } },
+      { name: 'the action has no `fullSwipe`', archive: {}, remove: {} },
+    ])('runs nothing when $name since it was armed', (next) => {
+      const onArchive = vi.fn()
+      const onRemove = vi.fn()
+      const row = render({
+        archive: { onClick: onArchive },
+        remove: { fullSwipe: true, onClick: onRemove },
+      })
+      const gesture = drag(row.link, [-100, -300])
+      expect(row.remove.dataset.fullSwipe).toBe('')
+      row.updateAction('archive', { fullSwipe: false, ...next.archive })
+      row.updateAction('remove', { fullSwipe: false, ...next.remove })
+      gesture.release()
+      expect(onArchive).not.toHaveBeenCalled()
+      expect(onRemove).not.toHaveBeenCalled()
+      expect(row.openSide()).toBe('end')
+    })
+
+    it('marks the action that has `fullSwipe` now as the swipe goes on', () => {
+      const onArchive = vi.fn()
+      const row = render({ archive: { onClick: onArchive }, remove: { fullSwipe: true } })
+      const gesture = drag(row.link, [-100, -300])
+      row.updateAction('archive', { fullSwipe: true })
+      row.updateAction('remove', { fullSwipe: false })
+      pointer(row.link, 'pointermove', { x: FROM - 301, time: 1300 })
+      expect(row.archive.dataset.fullSwipe).toBe('')
+      expect(row.remove.dataset.fullSwipe).toBe(undefined)
+      gesture.release()
+      expect(onArchive).toHaveBeenCalledTimes(1)
+    })
+
     it.each([
       { name: 'without `fullSwipe`', remove: {} },
       { name: 'for a disabled action', remove: { fullSwipe: true, disabled: true } },
@@ -605,6 +685,67 @@ describe.skipIf(!isJSDOM)('swipeActionsPrimitive', () => {
       ])
     })
 
+    it('closes when another row opens for an action that gets focus', () => {
+      const onOpenSideChange = vi.fn()
+      const first = render({ options: { onOpenSideChange, defaultOpenSide: 'end' } })
+      const second = render()
+      second.archive.focus()
+      expect(second.openSide()).toBe('end')
+      expect(first.openSide()).toBe(null)
+      expect(active()).toBe(second.archive)
+      expect(reasons(onOpenSideChange)).toEqual([[null, 'focus-out']])
+    })
+
+    it('closes when another row opens through its actions', () => {
+      const onOpenSideChange = vi.fn()
+      const first = render({ options: { onOpenSideChange, defaultOpenSide: 'end' } })
+      const second = render()
+      second.instance.api.actions.open('start')
+      expect(first.openSide()).toBe(null)
+      expect(second.openSide()).toBe('start')
+      expect(reasons(onOpenSideChange)).toEqual([[null, 'imperative-action']])
+    })
+
+    it('stays open when a row in a popup opened from it opens', () => {
+      const first = render({ options: { defaultOpenSide: 'end' } })
+      const second = render()
+      first.archive.setAttribute('data-popup-open', '')
+      second.instance.api.actions.open('end')
+      expect(first.openSide()).toBe('end')
+      expect(second.openSide()).toBe('end')
+    })
+
+    it('hands an open side the app holds for the list from one row to the next', () => {
+      let open: string | null = 'first'
+      const rows: Record<string, ReturnType<typeof render>> = {}
+      const sync = () => {
+        for (const [id, row] of Object.entries(rows)) {
+          row.update({ openSide: open === id ? 'end' : null })
+        }
+      }
+      const options = (id: string) => ({
+        openSide: open === id ? 'end' : null,
+        onOpenSideChange: (side: string | null) => {
+          open = side && id
+        },
+      })
+      rows.first = render({ options: options('first') })
+      rows.second = render({ options: options('second') })
+      rows.second.archive.focus()
+      sync()
+      expect(rows.first.openSide()).toBe(null)
+      expect(rows.second.openSide()).toBe('end')
+    })
+
+    it('closes when focus moves to the Trigger of the covered side', () => {
+      const row = render()
+      row.pin!.focus()
+      expect(row.openSide()).toBe('start')
+      row.trigger.focus()
+      expect(row.openSide()).toBe(null)
+      expect(active()).toBe(row.trigger)
+    })
+
     it('closes when focus moves to the Content, not to the Trigger', () => {
       const row = render()
       row.archive.focus()
@@ -614,6 +755,61 @@ describe.skipIf(!isJSDOM)('swipeActionsPrimitive', () => {
       expect(row.openSide()).toBe(null)
       expect(active()).toBe(row.link)
     })
+  })
+
+  describe('focus of an action the app keeps covered', () => {
+    const declined: { name: string; options: Record<string, unknown> }[] = [
+      { name: 'keeps `openSide`', options: { openSide: null } },
+      {
+        name: 'cancels the change',
+        options: {
+          onOpenSideChange: (_: unknown, details: { cancel(): void }) => details.cancel(),
+        },
+      },
+    ]
+
+    it.each(declined)('goes on to the next control when the app $name', async ({ options }) => {
+      const row = render({ options })
+      const next = outside()
+      row.trigger.focus()
+      row.archive.focus()
+      await tick()
+      expect(row.openSide()).toBe(null)
+      expect(active()).toBe(next)
+      row.remove.focus()
+      await tick()
+      expect(active()).toBe(row.trigger)
+    })
+
+    it('goes to the Trigger when it came from no control', async () => {
+      const row = render({ options: { openSide: null } })
+      expect(active()).toBe(document.body)
+      row.archive.focus()
+      await tick()
+      expect(active()).toBe(row.trigger)
+    })
+
+    it('stays when the app opens the row', async () => {
+      const row = render({
+        options: {
+          openSide: null,
+          onOpenSideChange: (openSide: string) => queueMicrotask(() => row.update({ openSide })),
+        },
+      })
+      row.trigger.focus()
+      row.archive.focus()
+      await tick()
+      expect(row.openSide()).toBe('end')
+      expect(active()).toBe(row.archive)
+    })
+  })
+
+  it('moves focus to the side that covers the focused action', () => {
+    const row = render()
+    row.archive.focus()
+    row.instance.api.actions.open('start')
+    expect(row.openSide()).toBe('start')
+    expect(active()).toBe(row.pin)
   })
 
   describe('focus of a closed row', () => {
@@ -700,6 +896,30 @@ describe.skipIf(!isJSDOM)('swipeActionsPrimitive', () => {
     const warned = vi.mocked(console.warn).mock.calls.flat().join('\n')
     expect(warned).toContain('no accessible name')
     expect(warned).toContain('more than one Action of a side')
+  })
+
+  it.each([
+    { name: 'text no one can read', html: '<svg aria-hidden="true"><title>Bin</title></svg>' },
+    { name: 'a label that is not there', html: '', labelledBy: 'missing' },
+  ])('warns for an action named by $name', async ({ html, labelledBy }) => {
+    const row = render()
+    row.archive.innerHTML = html
+    if (labelledBy) row.archive.setAttribute('aria-labelledby', labelledBy)
+    await tick()
+    expect(vi.mocked(console.warn).mock.calls.flat().join('\n')).toContain('no accessible name')
+  })
+
+  it.each([
+    { name: 'a label', html: '<svg aria-hidden="true"></svg>', label: { 'aria-label': 'Delete' } },
+    { name: 'another element', html: '', label: { 'aria-labelledby': 'more' } },
+    { name: 'an image', html: '<span><img alt="Delete"></span>', label: {} },
+    { name: 'the title of an image', html: '<svg><title>Delete</title></svg>', label: {} },
+  ])('does not warn for an action named by $name', async ({ html, label }) => {
+    const row = render()
+    row.archive.innerHTML = html
+    for (const [name, value] of Object.entries(label)) row.archive.setAttribute(name, value)
+    await tick()
+    expect(console.warn).not.toHaveBeenCalled()
   })
 
   it('leaves no listener behind when it is unmounted while open', () => {

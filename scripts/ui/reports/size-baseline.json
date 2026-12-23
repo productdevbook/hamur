@@ -420,6 +420,10 @@
       "min": 57696,
       "gzip": 19038
     },
+    "swipe-actions": {
+      "min": 60591,
+      "gzip": 19803
+    },
     "switch": {
       "min": 64532,
       "gzip": 20639
@@ -961,6 +965,10 @@
     "sticky": {
       "min": 57917,
       "gzip": 19211
+    },
+    "swipe-actions": {
+      "min": 61892,
+      "gzip": 20366
     },
     "switch": {
       "min": 65127,
@@ -1504,6 +1512,10 @@
       "min": 61577,
       "gzip": 19711
     },
+    "swipe-actions": {
+      "min": 66407,
+      "gzip": 20657
+    },
     "switch": {
       "min": 68366,
       "gzip": 21520
@@ -2045,6 +2057,10 @@
     "sticky": {
       "min": 66472,
       "gzip": 21461
+    },
+    "swipe-actions": {
+      "min": 72777,
+      "gzip": 22466
     },
     "switch": {
       "min": 79114,
@@ -2592,6 +2608,10 @@
       "min": 59784,
       "gzip": 19608
     },
+    "swipe-actions": {
+      "min": 62966,
+      "gzip": 20419
+    },
     "switch": {
       "min": 62205,
       "gzip": 20219
@@ -3137,6 +3157,10 @@
     "sticky": {
       "min": 64978,
       "gzip": 20663
+    },
+    "swipe-actions": {
+      "min": 68166,
+      "gzip": 21640
     },
     "switch": {
       "min": 74656,

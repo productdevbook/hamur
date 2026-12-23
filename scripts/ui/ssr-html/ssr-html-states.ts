@@ -137,6 +137,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
     },
   ],
+  'swipe-actions': [
+    {
+      match: /^hamur-swipe-actions: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style` on the Root; the offset, size and progress variables are measured when it binds, which the five do in their effects after hydrating',
+    },
+  ],
   toggle: [
     {
       match: /^button: the upgrade wrote (tabindex|aria-disabled|aria-pressed|data-pressed) again$/,

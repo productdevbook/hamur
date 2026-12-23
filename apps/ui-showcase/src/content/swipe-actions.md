@@ -8,6 +8,8 @@ The component owns the gesture, the open side and the focus of one row. It adds 
 
 You may not need it. A row with its buttons always visible, or with one button that opens a [Menu](menu), works with the platform alone, on every input. A `details` element shows the actions under the row. Reach for SwipeActions when a touch list is short of room and users expect to swipe it. A table row cannot hold the Actions box; give it a row menu.
 
+
+
 ## Pattern
 
 Disclosure (APG) for the Trigger; the actions are plain buttons and the row has no role of its own
@@ -42,10 +44,11 @@ Disclosure (APG) for the Trigger; the actions are plain buttons and the row has 
 ## Focus order
 
 1. Start Actions, the Content with its Trigger, then end Actions, in the order of the document.
-2. Focus on an Action opens its side, so a focused button is never under the Content.
+2. Focus on an Action opens its side, so a focused button is never under the Content. When your app declines that change, focus goes on to the next control in the direction of the Tab, else to the Trigger.
 3. A swipe moves no focus. The Trigger moves it to the first Action of the side it opens.
 4. When the row closes while an Action has focus, focus goes to the Trigger, else to a focusable list item or grid row around it, else to the Root.
-5. Focus or a press outside the row closes it, so one row of a list is open at a time.
+5. Focus or a press outside the row closes it, and so does another row that opens for focus, a press or `actionsRef`, so one row of a list is open at a time. Rows you open with `openSide` stay yours to close.
+6. Focus on the Trigger of the covered side closes the row, since the Content may have carried that Trigger out of the Root.
 
 ## Or something else
 

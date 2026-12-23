@@ -493,6 +493,9 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'SwipeActions',
+  'SwipeActionsGridList',
+  'SwipeActionsControlled',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -17219,6 +17222,77 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(route, 'Route /posts/tides', 'a click on the first Link')
     if (page.url() !== url) throw new Error(`the page left for ${page.url()}`)
     return 'a press on the surface runs the router handler of the Link and the page stays'
+  },
+  async SwipeActions(page) {
+    const host = page.locator('.host')
+    const rows = host.locator('.swipe-actions')
+    const status = host.locator('[role=status]')
+    const button = (name: string) => host.getByRole('button', { name, exact: true })
+    const report = button('Actions for Report.pdf')
+    await countIs(rows, 3, 'the Roots')
+    await report.click()
+    await attributeIs(rows.nth(0), 'data-open', 'end', 'a click on the Trigger')
+    await focusIsOn(rows.nth(0).getByRole('button', { name: 'Archive' }), 'a click on the Trigger')
+    await page.keyboard.press('Escape')
+    await attributeIs(rows.nth(0), 'data-open', null, 'Escape')
+    await focusIsOn(report, 'Escape')
+    await report.click()
+    await touchSwipe(page, rows.nth(1).locator('.swipe-actions-name'), 70, 0)
+    await attributeIs(rows.nth(1), 'data-open', 'start', 'a swipe to the right')
+    await attributeIs(rows.nth(0), 'data-open', null, 'a swipe on the second row')
+    await rows.nth(1).getByRole('button', { name: 'Pin' }).click()
+    await textIs(status, 'Pinned Invoice.pdf', 'a click on Pin')
+    await attributeIs(rows.nth(1), 'data-open', null, 'a click on Pin')
+    const { width } = (await rows.nth(0).boundingBox())!
+    await touchSwipe(page, report, -0.8 * width, 0)
+    await textIs(status, 'Deleted Report.pdf', 'a full swipe')
+    await countIs(rows, 2, 'the Roots after a full swipe')
+    await focusIsOn(button('Actions for Invoice.pdf'), 'a full swipe')
+    await button('Undo').click()
+    await textIs(status, 'Restored Report.pdf', 'Undo')
+    await countIs(rows, 3, 'the Roots after Undo')
+    return 'the Trigger opens the end and focuses Archive, Escape goes back to it; a swipe on the second row opens its start and closes the first, Pin runs and closes; a full swipe deletes the row, focus goes to the next Trigger and Undo restores it'
+  },
+  async SwipeActionsGridList(page) {
+    const host = page.locator('.host')
+    const rows = host.locator('.swipe-actions')
+    const last = host.locator('.muted')
+    await countIs(rows, 3, 'the Roots')
+    await touchSwipe(page, rows.nth(0).locator('.swipe-actions-content'), -120, 0)
+    await attributeIs(rows.nth(0), 'data-open', 'end', 'a swipe to the left')
+    await textIs(last, 'Last action: none', 'a swipe to the left')
+    await rows.nth(0).getByRole('button', { name: 'Share' }).click()
+    await textIs(last, 'Last action: Shared Report.pdf', 'a click on Share')
+    await attributeIs(rows.nth(0), 'data-open', null, 'a click on Share')
+    await rows.nth(1).locator('.swipe-actions-name').click()
+    await textIs(last, 'Last action: Opened Invoice.pdf', 'a click on the second row')
+    await host.getByRole('button', { name: 'Actions for Notes.md' }).click()
+    await focusIsOn(rows.nth(2).getByRole('button', { name: 'Share' }), 'a click on the Trigger')
+    await rows.nth(2).getByRole('button', { name: 'Delete' }).click()
+    await textIs(last, 'Last action: Deleted Notes.md', 'a click on Delete')
+    await countIs(rows, 2, 'the Roots after Delete')
+    return 'a swipe opens the row and runs no row action, Share runs and closes; a press on a row opens it; the Trigger focuses Share and Delete removes the row'
+  },
+  async SwipeActionsControlled(page) {
+    const host = page.locator('.host')
+    const row = host.locator('.swipe-actions')
+    const readout = host.locator('.muted')
+    const shows = (side: string, reason: string, step: string) =>
+      textIs(readout, `Open side: ${side}. Last reason: ${reason}.`, step)
+    await shows('none', 'none', 'on mount')
+    await host.getByRole('button', { name: 'Show start' }).click()
+    await shows('start', 'none', 'Show start')
+    await attributeIs(row, 'data-open', 'start', 'Show start')
+    await readout.click()
+    await shows('none', 'outside-press', 'a press outside')
+    await touchSwipe(page, row.locator('.swipe-actions-name'), -70, 0)
+    await shows('end', 'swipe', 'a swipe to the left')
+    await attributeIs(row, 'data-open', 'end', 'a swipe to the left')
+    await row.getByRole('button', { name: 'Archive' }).focus()
+    await page.keyboard.press('Escape')
+    await shows('none', 'escape-key', 'Escape')
+    await attributeIs(row, 'data-open', null, 'Escape')
+    return 'the app opens the start; a press outside, a swipe and Escape report their side and reason and the row follows'
   },
   async BottomNavigationChat(page) {
     const host = page.locator('.host')
