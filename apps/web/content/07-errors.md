@@ -18,23 +18,25 @@ The file takes `meta.hydrate` and `meta.scripts` as a page does, and `app/pages/
 
 @include samples/rendering/app/error.tsx
 
-With `hydrate: "islands"` the error page is an [island page](/rendering-modes#island-pages): an `Island` in it renders, the document loads the islands runtime only when one did, and it loads no app entry. Its payload is the island payload with the `error` added. In an island of the page, `useError()` reads that error, and `clearError()` loads the current URL, or its `redirect`, as a document. An island of the html adapter has neither: give it what it needs as props, and leave with `navigateTo`. With `scripts: false` the document has no payload and no script of Hamur's; the scripts its head names stay. Both hold for the `<status>.html` files of `prerender.errorPages`. `hydrate: "islands"` needs `islands` and `ssr` on, as it does on a page. Under [`app.hydrate: "islands"`](/api-reference/configuration-details#apphydrate) both files are island pages with no `meta`, and so is the page Hamur shows without `app/error.tsx`; `hydrate: "full"` brings the app entry back. A navigation whose error shows the page, such as a `load` that throws, loads the target URL as a document when the page says `"islands"` or `scripts: false`, so the server answers it as above; an error with no navigation, such as `showError()`, shows the page in place.
+With `hydrate: "islands"` the error page is an [island page](/rendering-modes#island-pages): an `Island` in it renders, the document loads the islands runtime only when one did, and it loads no app entry. Its payload is the island payload with the `error` added. In an island of the page, `useError()` reads that error, and `clearError()` loads the current URL, or its `redirect`, as a document. An island of the html adapter has neither: give it what it needs as props, and leave with `navigateTo`. With `scripts: false` the document has no payload and no script of Hamur's; the scripts its head names stay. Both hold for the `<status>.html` files of `prerender.errorPages`. `hydrate: "islands"` needs `islands` and `ssr` on, as it does on a page. Under [`app.hydrate: "islands"`](/api-reference/configuration-details#apphydrate) both files are island pages with no `meta`, and so is the page Hamur shows without `app/error.tsx`; `hydrate: "full"` brings the app entry back. A navigation whose error shows the page, such as a handler that throws, loads the target URL as a document when the page says `"islands"` or `scripts: false`, so the server answers it as above; an error with no navigation, such as `showError()`, shows the page in place.
 
 ## Status helpers
 
 For the common cases there is a shorter way: `notFound()`, `forbidden()` and `unauthorized()` throw a 404, a 403 and a 401.
 
-@include samples/routing/shop/[id].load.ts
+@include samples/errors/get-item.ts
+
+A page that [reads](/data) `getItem` answers with that status and its error page.
 
 After `if (!product) notFound()`, TypeScript knows that `product` is there.
 
 ## Where errors come from
 
-| Thrown in                                              | What happens                                                             |
-| ------------------------------------------------------ | ------------------------------------------------------------------------ |
-| a `load`, route middleware, or a page while it renders | the error page, with the error's status                                  |
-| a handler that a page calls                            | the call fails, and the page can show its [`error`](/data#load-one-item) |
-| a handler called by its own URL                        | JSON with `status`, `message` and `data`                                 |
+| Thrown in                                                                     | What happens                                                                        |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| a handler in the page's `reads`, route middleware, or a page while it renders | the error page, with the error's status                                             |
+| a handler that a component calls                                              | the call fails, and the component can show its [`error`](/data#data-in-a-component) |
+| a handler called by its own URL                                               | JSON with `status`, `message` and `data`                                            |
 
 In production, visitors see only messages you wrote with `createError`. Any other error becomes a 500 "Internal Server Error", and the real one is in the server's log. See [what keeps its status](/api-reference/errors-details#what-the-visitor-sees).
 

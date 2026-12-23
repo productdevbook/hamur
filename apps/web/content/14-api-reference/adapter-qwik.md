@@ -132,7 +132,7 @@ Renders `<form data-hamur-form>` around its content with no handler of its own, 
 
 ### `useMatches`, `useRouteData`
 
-`useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its loader and its reads. `useRouteData(name)` is a signal of the loader data of route `name` while it is matched, else `undefined`.
+`useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its reads by name. `useRouteData(name)` gives the data of a load file of older apps; write `useData(reads)`.
 
 ### `useSearch`, `QwikSetSearch`
 
@@ -158,7 +158,7 @@ A `component$` that renders the bar of the navigation in flight: `color`, `error
 
 ### `Await`, `AwaitProps`, `useDeferred`
 
-`Await` is a function over Qwik's `Pending` with `value` (the promise, usually a deferred value a loader returned), `fallback` and its content as children; it is not a `component$`, since Qwik renders and waits for the content of a `component$` that is not yet placed, before the first byte. The server writes `fallback`, streams on, and writes the content out of order once `value` settles; a `value` that already settled, as in an answer sent whole (a bot, `stream: false`), renders the content in place with no `fallback`. A rejected `value` throws into the nearest `ErrorBoundary`. `useDeferred(promise): Readonly<Signal<Awaited<T>>>` is an async `useComputed$` over `promise`: read its `.value` in a component rendered inside `Await`. On a page with `meta.scripts: false` `Await` writes no `Pending`: it awaits `value` in the render and writes the content in place, with no fallback and no script. Qwik's own `Pending` on such a page is refused with the message of the server entry above.
+`Await` is a function over Qwik's `Pending` with `value` (the promise, usually that of a lazy read), `fallback` and its content as children; it is not a `component$`, since Qwik renders and waits for the content of a `component$` that is not yet placed, before the first byte. The server writes `fallback`, streams on, and writes the content out of order once `value` settles; a `value` that already settled, as in an answer sent whole (a bot, `stream: false`), renders the content in place with no `fallback`. A rejected `value` throws into the nearest `ErrorBoundary`. `useDeferred(promise): Readonly<Signal<Awaited<T>>>` is an async `useComputed$` over `promise`: read its `.value` in a component rendered inside `Await`. On a page with `meta.scripts: false` `Await` writes no `Pending`: it awaits `value` in the render and writes the content in place, with no fallback and no script. Qwik's own `Pending` on such a page is refused with the message of the server entry above.
 
 ### `Island`, `IslandProps`
 
@@ -210,13 +210,13 @@ Experimental: a minor release may change it. The modules a server-only component
 
 ### `useData`
 
-`useData<T>(): Readonly<Signal<T | null>>`, the loader data of the route the component renders under; `null` when it has none.
+`useData(reads): Readonly<Signal<DataOf<R>>>` is the data of the page's [`reads`](/data), which a resumed page has with no request. Export `reads` from the module of the page or the layout, as its `component$` imports it from there. The page's state holds the data, so a handler it reads returns what Qwik serializes.
 
 @include samples/qwik/docs-data.tsx
 
 ### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
 
-These are the names of [`hamur/app`](/api-reference/app#reads). `useData(reads): Readonly<Signal<DataOf<R>>>` is the data of the declaration, which a resumed page has with no request. Export `reads` from the module of the page or the layout, as its `component$` imports it from there. The page's state holds the data, so a handler it reads returns what Qwik serializes.
+These are the names of [`hamur/app`](/api-reference/app#reads).
 
 ### `useAsyncData`, `useFetch`, `QwikAsyncData`, `QwikAsyncDataOptions`, `QwikFetchOptions`
 

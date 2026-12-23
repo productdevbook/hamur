@@ -334,15 +334,15 @@ Within one request a read asked twice runs once. Three readers are memoized, eac
 
 | Reader                                                                                               | Memoized calls                                                                                   | Key                                                                                                                                                 |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the request-bound fetch: a `load`'s `ctx.fetch`, `useRequestFetch()`, `useApp().fetch` on the server | `GET` and `HEAD` without a `signal` of their own and with a `responseType` other than `"stream"` | the method, the final URL (after `baseURL` and `query`) and the request headers the call sends, the forwarded `cookie` and `authorization` included |
-| an in-process call of a `GET` handler (a `#server` import a `load` or a handler calls)               | every call                                                                                       | the handler and its serialized input                                                                                                                |
+| the request-bound fetch: `useRequestFetch()`, `useApp().fetch` on the server                         | `GET` and `HEAD` without a `signal` of their own and with a `responseType` other than `"stream"` | the method, the final URL (after `baseURL` and `query`) and the request headers the call sends, the forwarded `cookie` and `authorization` included |
+| an in-process call of a `GET` handler (a read, or a `#server` import a component or a handler calls) | every call                                                                                       | the handler and its serialized input                                                                                                                |
 | [`memo(fn)`](/api-reference/server#memo)                                                             | every call of the returned function                                                              | the wrapper and its serialized arguments                                                                                                            |
 
-- A parent and a child `load` that both call `getUser()` run it once.
+- Two reads, or a read and a handler, that both call `getUser()` run it once.
 - A call that arrives while the same one runs joins it.
 - A fetch caller gets its own `Response` of the one buffered answer, so `responseType` and `$fetch.raw` work per call; a handler or `memo` caller gets the same value object as the first caller, and must not change it.
 - A rejection, and a fetch answer that is not 2xx, reaches every call that joined it and is then dropped, so the next call runs again.
-- An in-process call of a handler that is not `GET`, or a request-bound fetch call whose method is not `GET` or `HEAD`, clears the memo before it runs and again once it settles, and `refresh(event, fn, input)` clears it too, so a read after a mutation in the same request sees the mutation, even when a parallel `load` read while the mutation ran.
+- An in-process call of a handler that is not `GET`, or a request-bound fetch call whose method is not `GET` or `HEAD`, clears the memo before it runs and again once it settles, and `refresh(event, fn, input)` clears it too, so a read after a mutation in the same request sees the mutation, even when a parallel read ran while the mutation ran.
 - A cache fork has its own, empty memo: what it fills is shared by every request that waits on it, so it never reads one visitor's memo.
 - Outside a request `memo(fn)` calls `fn` every time, and the global `$fetch` is not request-bound, so it memoizes nothing.
 
@@ -367,7 +367,7 @@ const rates = await $fetch("https://api.example.com/rates", {
 })
 ```
 
-- What is stored is served to every visitor, so a `serverCache` call is anonymous: the request-bound fetch (`ctx.fetch`, `useRequestFetch()`, `useApp().fetch`) forwards no `cookie` or `authorization` of the visitor, and a `set-cookie` in its answer does not reach the page.
+- What is stored is served to every visitor, so a `serverCache` call is anonymous: the request-bound fetch (`useRequestFetch()`, `useApp().fetch`) forwards no `cookie` or `authorization` of the visitor, and a `set-cookie` in its answer does not reach the page.
 - Headers the call sets are sent as they are and join the key only when `varies` names them.
 - A `cookie` or `authorization` header the call sets must be named in `varies`, so each value has its own entry; otherwise the call throws a `TypeError`.
 - A `fetch:request` hook still runs when the call reaches the upstream, but the key is read before it, so a hook that changes the URL, the method or a header of a `serverCache` call makes the call throw a `TypeError`.
@@ -679,7 +679,7 @@ Netlify-Cache-Tag: posts,path:/blog/a,route:blog-slug,layout:/blog/a,layout:/blo
 ```
 
 - An answer that comes from no cache, and one whose `Cache-Control` is `private` or `no-store`, carries no tag header. Each host takes a limited list: Vercel 128 tags, Netlify 500.
-- A longer list is cut from the end and the server warns once per route: `Cache tags of /blog/a pass the vercel limit of 128; the last 3 are not sent`. On Netlify an `isr` answer carries its `path:`, `route:` and `layout:` tags and every tag its loads added with `cacheTag` or through cached functions.
+- A longer list is cut from the end and the server warns once per route: `Cache tags of /blog/a pass the vercel limit of 128; the last 3 are not sent`. On Netlify an `isr` answer carries its `path:`, `route:` and `layout:` tags and every tag its handlers added with `cacheTag` or through cached functions.
 - On Vercel an `isr` answer carries none, since Vercel reads no header of an ISR answer. On Cloudflare no answer carries a tag header: the Worker's answer is not kept in the edge cache, so the header would only reach the visitor.
 - With the host's credentials in `server.cdnPurge`, `revalidateTag` and `revalidatePath` also purge those tags from the CDN, once the tag index is written.
 - In an app with tenants each answer of a tenant that the CDN may keep carries `hamur:tenant:<id>` before all others, also one whose `Cache-Control` the app set itself. No cache entry of the server holds it, and a cut never removes it. `revalidateTag("hamur:tenant:<id>")` purges what the CDN keeps of that tenant, at every host: see [Revalidation by preset](/caching-and-isr#revalidation-by-preset).

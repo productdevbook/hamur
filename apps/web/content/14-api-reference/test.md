@@ -314,14 +314,14 @@ interface RenderedTestPage {
 }
 ```
 
-Renders one page of the app in the test process, from its source, with no `setup` and no build: the app's files are loaded through the test preload's plugin (below) and the page goes through the server entry's `renderPage`, so route middleware, loaders, access rules and server hooks run, while `defineServer` middleware and `routeRules()` do not. `path` is below `app.baseURL`, as for `fetch`. An unknown path answers the app's not-found page with status 404.
+Renders one page of the app in the test process, from its source, with no `setup` and no build: the app's files are loaded through the test preload's plugin (below) and the page goes through the server entry's `renderPage`, so route middleware, the page's reads, access rules and server hooks run, while `defineServer` middleware and `routeRules()` do not. `path` is below `app.baseURL`, as for `fetch`. An unknown path answers the app's not-found page with status 404.
 
 ```ts
 import { renderPage } from "hamur/test"
 import { expect, test } from "bun:test"
 
-test("the post shows its loader data", async () => {
-  const page = await renderPage("/blog/x", { data: { post: "mocked" } })
+test("the page shows its post", async () => {
+  const page = await renderPage("/blog/x", { data: { post: { title: "mocked" } } })
   expect(page.status).toBe(200)
   expect(page.html).toContain("Post: mocked")
 })
@@ -332,8 +332,7 @@ test("the post shows its loader data", async () => {
   - A lazy read gives the component a promise of the value. Pass a promise to decide when it settles.
   - A name none of them has throws, with the names they do have. A layout another part of the app picks (`setPageLayout`, a route rule) is known only after the render, so a name only another layout has throws then.
   - With `ssr: false` no read runs on the server, so `data` changes nothing.
-  - On a page with a `load`, `data` is what that `load` returns; it does not run, while the page's reads and the loaders of its parent pages and layouts do.
-- `state` sets `useState` values before the app's plugins run; `runtimeConfig` is merged key by key over the app's for every request of the render: `useRuntimeConfig()` in components, a loader's `ctx.runtimeConfig`, and `useRuntimeConfig(event)` in the server routes it fetches in process.
+- `state` sets `useState` values before the app's plugins run; `runtimeConfig` is merged key by key over the app's for every request of the render: `useRuntimeConfig()` in components, the `runtimeConfig` a function of `app/` gets, and `useRuntimeConfig(event)` in the handlers and server routes of the render.
 - `headers` are the request's headers (`cookie`, `accept-language`, …).
 - `html` is the whole document, `head` the text between `<head>` and `</head>`, `payload` the page payload. A redirect answer gives its `Location` in `redirect` and an empty `html`.
 - `error` is the value the render threw, as thrown: `expect(page.error).toBe(thrown)`. See "A render that threw" below.
@@ -372,7 +371,7 @@ const { html } = await renderComponent("app/components/Greeting.vue", { props: {
 
 ### A render that threw
 
-An error thrown while rendering (a loader, a layout, the component) is answered as in a request: the app's error page in `html`, with the error's status (500 for a `ReferenceError`, 403 for `createError({ status: 403 })`). `status` and `html` are the same for a test of an error page. The result also holds `error`, the value that was thrown, not the `HamurError` that wraps it for the page: `(result.error as Error).message`, `expect(result.error).toBe(thrown)`. `error` is absent from the result, not `undefined`, when nothing was caught: a page that rendered, a redirect, a not-found page nothing threw. An error the app masks while the render succeeds (a failed `useAsyncData`, an error boundary of the library) is not `error`; the status is 200.
+An error thrown while rendering (a handler the page reads, a layout, the component) is answered as in a request: the app's error page in `html`, with the error's status (500 for a `ReferenceError`, 403 for `createError({ status: 403 })`). `status` and `html` are the same for a test of an error page. The result also holds `error`, the value that was thrown, not the `HamurError` that wraps it for the page: `(result.error as Error).message`, `expect(result.error).toBe(thrown)`. `error` is absent from the result, not `undefined`, when nothing was caught: a page that rendered, a redirect, a not-found page nothing threw. An error the app masks while the render succeeds (a failed `useAsyncData`, an error boundary of the library) is not `error`; the status is 200.
 
 The app's logger writes a caught render error once, at `error`, to the test process's stderr (a JSON line, `HAMUR_LOG_LEVEL` and `HAMUR_LOG_FORMAT` apply), as for a request; `hamur/test` writes no second line. An error the app answers below 500 (`createError({ status: 403 })`) is logged at `debug`.
 
@@ -382,7 +381,6 @@ The app's logger writes a caught render error once, at `error`, to the test proc
 - `hamur/test: renderPage renders on the server; unset HAMUR_TEST_TARGET or set it to "server"`
 - `hamur/test: renderPage data replaces reads by name; /posts/1 has no read "pots", its reads are "post", "user"`
 - `hamur/test: renderPage data must be an object of the values of reads by name (got string)`
-- `hamur/test: renderPage data replaces the loader or the reads of a page; /about has no load and no read "post"`
 - `hamur/test: renderComponent component must be a module path, a component or a route stub (got number)`
 - `hamur/test: renderComponent "app/components/X.vue" does not resolve from <rootDir>`
 - `hamur/test: renderComponent route must be a path starting with "/" (got "x")`
@@ -400,7 +398,7 @@ function registerEndpoint(
 ): () => void
 ```
 
-Answers a request for `path` before the app's own routes: the request-bound fetch (`useFetch`, `$fetch`, a loader's `ctx.fetch`) inside `renderPage` and `renderComponent`, and every request a page of `mountSuspended` makes to its mount server. A request that matches no registration reaches the app's routes, in `renderComponent` as in `renderPage`.
+Answers a request for `path` before the app's own routes: the request-bound fetch (`useFetch`, `$fetch`) inside `renderPage` and `renderComponent`, and every request a page of `mountSuspended` makes to its mount server. A request that matches no registration reaches the app's routes, in `renderComponent` as in `renderPage`.
 
 ```ts
 registerEndpoint("/api/users/:id", (event) => ({ id: event.params.id, name: "Ada" }))

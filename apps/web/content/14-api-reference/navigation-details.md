@@ -19,17 +19,17 @@ A key under `app` in `hamur.config.ts` is known at build time. A key in a page's
 
 [`useRouter()`](/api-reference/adapters#userouter) documents each function and option. On the server `resolve`, `getRoutes`, `hasRoute` and `currentRoute` work, and `navigate` throws `only available in the browser`. In an island of an island page it throws too: call [`navigateTo`](/api-reference/app#navigateto-navigatetooptions).
 
-| To                                   | Call                                                                                                        |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| go to a page                         | `navigate(to, options)`, also named `push`, or `replace(to, options)`                                       |
-| move in the history                  | `back()`, `forward()`, `go(delta)`, `canGoBack()`                                                           |
-| get the URL of a route               | `resolve(to)`                                                                                               |
-| run code around every navigation     | `beforeEach(guard)`, `afterEach(hook)`, `onError(handler)`                                                  |
-| run every `load` again on the way    | `navigate(to, { refreshAll: true })`, or `refresh: ["posts:list"]` for [some keys](/data#refreshing-by-key) |
-| load the target as a document        | `navigate(to, { document: true })`                                                                          |
-| know whether it arrived              | `await navigate(to)`: `undefined`, or `{ type: "cancelled" }` or `{ type: "superseded" }`                   |
-| leave without the blocker's question | `navigate(to, { block: false })`                                                                            |
-| know the routes                      | `getRoutes()`, `hasRoute(name)`, `currentRoute`                                                             |
+| To                                   | Call                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| go to a page                         | `navigate(to, options)`, also named `push`, or `replace(to, options)`                     |
+| move in the history                  | `back()`, `forward()`, `go(delta)`, `canGoBack()`                                         |
+| get the URL of a route               | `resolve(to)`                                                                             |
+| run code around every navigation     | `beforeEach(guard)`, `afterEach(hook)`, `onError(handler)`                                |
+| run every read again on the way      | `navigate(to, { refreshAll: true })`                                                      |
+| load the target as a document        | `navigate(to, { document: true })`                                                        |
+| know whether it arrived              | `await navigate(to)`: `undefined`, or `{ type: "cancelled" }` or `{ type: "superseded" }` |
+| leave without the blocker's question | `navigate(to, { block: false })`                                                          |
+| know the routes                      | `getRoutes()`, `hasRoute(name)`, `currentRoute`                                           |
 
 @include samples/react/router-api.tsx
 
@@ -41,13 +41,13 @@ Every `to` of this page, `redirect`, `navigateTo`, a guard's answer and `resolve
 | `{ path, query?, hash? }`          | the app path, which holds no query and no hash itself                                                                                                           |
 | `{ query, hash? }`                 | the page on screen with this whole query: the keys of `searchRetain` stay and the defaults of its `search` schema are left out, as with `query: (prev) => next` |
 
-A `query` value that is `null` or `undefined` is left out. In a middleware or a `load`, `redirect({ query })` stays on the URL being answered, as the address bar shows it, and writes exactly the query you give. `rewrite` takes the first two forms.
+A `query` value that is `null` or `undefined` is left out. In a middleware or a handler, `redirect({ query })` stays on the URL being answered, as the address bar shows it, and writes exactly the query you give. `rewrite` takes the first two forms.
 
 - `to` is an app path: Hamur adds `app.baseURL` to a path that starts with `/`. [`withBase`](/api-reference/app#withbase-withoutbase) builds such an `href` yourself.
 - A target on another origin rejects with a `TypeError` unless you pass `external: true`. `clearError({ redirect })` takes no `external`.
 - `navigate`, `push`, `replace`, [`navigateTo`](/api-reference/app#navigateto-navigatetooptions) and the `navigate` of a [`LinkSlot`](/api-reference/adapter#linkslot) resolve to `undefined` once the page is on screen, the error page included. They resolve to `{ type: "cancelled" }` when a hook, a guard, a route middleware or a blocker stopped the navigation, and to `{ type: "superseded" }` when another navigation took over. A redirect gives the result of its target.
 - `shallow: true` to another route runs a full navigation. `history.pushState` and `replaceState` to a URL of the same route act as a shallow navigation.
-- [`navigateTo`](/api-reference/app#navigateto-navigatetooptions) does the same outside components, and [`redirect`](/api-reference/app#redirect-isredirect-hamurredirect) with `{ document: true }` from a `load` or middleware makes the browser load the target as a document.
+- [`navigateTo`](/api-reference/app#navigateto-navigatetooptions) does the same outside components, and [`redirect`](/api-reference/app#redirect-isredirect-hamurredirect) with `{ document: true }` from a handler or middleware makes the browser load the target as a document.
 - [`onBeforeNavigate`, `onNavigate` and `onAfterNavigate`](/api-reference/adapters#onbeforenavigate-onnavigate-onafternavigate) run in a component, [`onEnter`, `onStay` and `onLeave`](/api-reference/app#page-exports-onenter-onstay-onleave) are exports of a page.
 - [`useRoute()`](/api-reference/adapters#useroute) also has `status`, `renderMode` and `navigationType`.
 
@@ -97,10 +97,10 @@ A link is a normal page load when:
 
 A target may carry only a scheme of `app.linkProtocols`: `http`, `https`, `mailto`, `tel` and `sms` by default. The scheme is read as the browser reads it, so `" JaVa\tScript:x"` is `javascript`.
 
-| Where                                                      | A refused target                                                                                                     |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `Link`                                                     | renders `href="#"`; `hamur dev` logs [HAMUR_W3003](/errors/HAMUR_W3003) once per scheme                              |
-| `navigate()`, `navigateTo()`, `redirect()`, `sendRedirect` | throws [HAMUR_E3015](/errors/HAMUR_E3015) with status 400; a `load` that returns such a `redirect` shows a 400 error |
+| Where                                                      | A refused target                                                                                                      |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Link`                                                     | renders `href="#"`; `hamur dev` logs [HAMUR_W3003](/errors/HAMUR_W3003) once per scheme                               |
+| `navigate()`, `navigateTo()`, `redirect()`, `sendRedirect` | throws [HAMUR_E3015](/errors/HAMUR_E3015) with status 400; a handler that returns such a `redirect` shows a 400 error |
 
 A listed scheme other than `http` and `https`, such as `mailto:`, needs `{ external: true }` in `navigate()`. Add a scheme in the [config](/configuration#hosts-links-and-more).
 
@@ -109,16 +109,16 @@ A listed scheme other than `http` and `https`, such as `mailto:`, needs `{ exter
 | `prefetchOn`                                 | Starts                                                                              | Fetches                                                                                                                            | Held back by                             |
 | -------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `{ visibility, interaction, tap }` (default) | each of the three rows below                                                        | as each of the three rows below                                                                                                    | as each of the three rows below          |
-| `"interaction"`                              | on hover or focus, after `prefetchDelay` ms                                         | the page's JavaScript and CSS, and its data: the `load` files and the `reads`                                                      | data saver, `2g`, `prefers-reduced-data` |
+| `"interaction"`                              | on hover or focus, after `prefetchDelay` ms                                         | the page's JavaScript and CSS, and its data: the `reads`                                                                           | data saver, `2g`, `prefers-reduced-data` |
 | `"visibility"`                               | when the link scrolls into view                                                     | JavaScript and CSS, and the prerendered page's data file; at most 4 at a time and 32 data files per page, when the browser is idle | the same                                 |
 | `"render"`                                   | when the link is in the page, after hydration or a navigation                       | as `"visibility"`                                                                                                                  | the same                                 |
 | `"tap"`                                      | on `pointerdown` (`touchstart` without `PointerEvent`), about 100 ms before a click | what the click would fetch                                                                                                         | nothing                                  |
 
-An object, such as `{ visibility: true, interaction: true }`, turns on several. A link in view never runs a `load` or a read, so a long list of links on screen sends your server no request; only a hover, focus or tap does. `prefetchOn="interaction"` prefetches on hover and focus only, a `prefetchDelay` suits a menu the mouse crosses, and `prefetch={false}` a page with a side effect. A link that leaves the view before its turn waits until it is back.
+An object, such as `{ visibility: true, interaction: true }`, turns on several. A link in view never runs a read, so a long list of links on screen sends your server no request; only a hover, focus or tap does. `prefetchOn="interaction"` prefetches on hover and focus only, a `prefetchDelay` suits a menu the mouse crosses, and `prefetch={false}` a page with a side effect. A link that leaves the view before its turn waits until it is back.
 
 @include samples/navigation/prefetch.tsx
 
-- A prefetched `load` answer lives 30 seconds, or the page's [`staleTime`](/api-reference/data-details) when that is longer, and is used once; a link in view whose `href` changes is prefetched again; a prerendered page's data file is kept until the tab closes. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
+- A prefetched read lives 30 seconds, or the page's [`staleTime`](/api-reference/data-details) when that is longer, and is used once; a link in view whose `href` changes is prefetched again; a prerendered page's data file is kept until the tab closes. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
 - The reads of a page are fetched ahead unless code of the app runs between the hover and the click, such as route middleware that does not say [`readsWait: false`](/api-reference/app#defineroutemiddleware-routemiddlewareoptions); [`read`](/api-reference/app#reads) lists what holds them back. The click takes what the hover sent, finished or not, and a click that goes elsewhere does not cancel it.
 - A hover, focus, tap or `router.prefetch(to)` that reads a prerendered page's data file also preloads the chunks and stylesheets of the islands of other libraries that file names, those that start at once; `"visibility"` and `"render"` do not, and the click does. A hover, focus, tap or `router.prefetch(to)` also reads the params list of a page with `dynamicParams = false`.
 - `router.prefetch(to)` always runs; `{ data: false }` loads the chunks only. [`useRouter`](/api-reference/adapters#userouter) lists its results.
@@ -139,7 +139,7 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 
 - On an island page with an island the rules leave out the links inside [`data-hamur-swap`](/islands-and-streaming#swaps-and-partials), which the swap prefetches itself; `data-hamur-swap="false"` keeps the links inside it.
 - Left out: `<baseURL>_hamur/*`, `GET` server routes, public files, `proxy`, `redirect` and `rewrite` rules, `[data-hamur-prefetch="none"]`, routes with `speculation: false`, and a `dynamicParams = false` page [behind an access rule](/api-reference/data-details#entries); with `app.caseSensitive: false` that page is left out as its files spell it and in lower case.
-- The request carries `Sec-Purpose: prefetch` and the visitor's cookies, and runs middleware and `load` as a click would.
+- The request carries `Sec-Purpose: prefetch` and the visitor's cookies, and runs middleware and the reads as a click would.
 - The navigator does not prefetch a link the rules cover.
 
 A page whose `GET` has a side effect must set `speculation: false`, in a route rule or on the page. The page then gets no rules script either. `meta.speculation` is [HAMUR_E1051](/errors/HAMUR_E1051).
@@ -200,7 +200,7 @@ In html the elements to animate come from the comments `<!--hamur-page-->` and `
 
 ## Keep-alive
 
-`app.keepalive: true`, or `{ max }` with a default of `10`, keeps every page hidden with its state. `meta.keepalive` overrides it per page. A kept page still runs its `load` as the [client data cache](/data#the-client-data-cache) decides.
+`app.keepalive: true`, or `{ max }` with a default of `10`, keeps every page hidden with its state. `meta.keepalive` overrides it per page. A kept page still runs its reads as the [client data cache](/data#the-client-data-cache) decides.
 
 A kept page is dropped when the entry above it leaves the screen, when the layout changes, or when more than `max` pages are kept, the least recently shown first. All pages share one count.
 
@@ -226,9 +226,9 @@ A kept page is dropped when the entry above it leaves the screen, when the layou
 | `app.navigation.pendingMs`, or `meta.pendingMs`       | `1000`  | after this time `useNavigation().pending` is true and the pending component shows |
 | `app.navigation.pendingMinMs`, or `meta.pendingMinMs` | `500`   | once pending, the new page waits at least this long, so nothing flashes           |
 
-- The wait applies only while the pending state is shown: the pending component is on screen at the commit, or `useNavigation().pending` was read since the document loaded. A Qwik app always counts, as its navigation store copies `pending` on every change. An app that shows neither commits when its loaders end.
+- The wait applies only while the pending state is shown: the pending component is on screen at the commit, or `useNavigation().pending` was read since the document loaded. A Qwik app always counts, as its navigation store copies `pending` on every change. An app that shows neither commits when its reads end.
 - Any read of `pending` counts, a spread or a log of the navigation state included, and it counts until the document unloads, whether or not the component that read it is still mounted.
-- The read is checked when the navigation's loaders end. A component that first reads `pending` after that, such as an island that hydrates lazily later, does not hold that navigation, only the next ones.
+- The read is checked when the navigation's reads end. A component that first reads `pending` after that, such as an island that hydrates lazily later, does not hold that navigation, only the next ones.
 - A navigation that ends before `pendingMs` is never held. The clock starts after the leave guards and blockers let it go on.
 - A navigation that replaces a pending one starts pending, so a redirect chain does not flash.
 - The link that started it is marked at once: `aria-busy="true"` and the pending class, `router-link-pending` by default and none for `""`. A redirect moves the mark to the links of the new target.

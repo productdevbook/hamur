@@ -1,7 +1,10 @@
-import { Await, useData } from "@hamur/adapter-react"
+import { Await, read, useData } from "@hamur/adapter-react"
+import { getVisits } from "#server"
+
+export const reads = { stats: read(getVisits, undefined, { lazy: true }) }
 
 export default function Stats() {
-  const stats = useData<Promise<{ visits: number }>>()
+  const { stats } = useData(reads)
   return (
     <main>
       <h1>Stats</h1>
