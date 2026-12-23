@@ -1,7 +1,7 @@
 import { runtimeConfigOf, type AppContext } from "./app.ts"
 import { buildHeaders } from "./app-update.ts"
 import { logClient } from "./client-log.ts"
-import type { HeadEntry, HeadInput } from "./head.ts"
+import { headOf, type HeadEntry, type HeadInput } from "./head.ts"
 import { PROPS_URL_LIMIT, readablePropsText, serverViewOf, type ServerComponentView } from "./server-component.ts"
 import { setServerHTML } from "./server-html.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
@@ -177,7 +177,7 @@ export function startServerIslands(app: AppContext, ready: Promise<unknown> = Pr
 
     connectedCallback(): void {
       if (!this.#shown) return this.#swap()
-      if (this.#head && !this.#entry) this.#entry = app.head.push(this.#head)
+      if (this.#head && !this.#entry) this.#entry = headOf(app).push(this.#head)
     }
 
     disconnectedCallback(): void {
@@ -213,7 +213,7 @@ export function startServerIslands(app: AppContext, ready: Promise<unknown> = Pr
           this.#shown = true
           this.#entry?.dispose()
           this.#head = view.head
-          this.#entry = view.head && app.head.push(view.head)
+          this.#entry = view.head && headOf(app).push(view.head)
         })
         .catch((error: unknown) => {
           if (!request.signal.aborted) logClient("error", error)

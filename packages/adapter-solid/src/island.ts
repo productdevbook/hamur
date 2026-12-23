@@ -12,7 +12,7 @@ import {
   type IslandComponent,
   type IslandOn,
 } from "hamur/adapter"
-import { AppContext } from "./context.ts"
+import { AppContext } from "./contexts.ts"
 import { settledIsland } from "./island-html.ts"
 import { HAMUR_E4302 } from "./diagnostics/HAMUR_E4302.ts"
 

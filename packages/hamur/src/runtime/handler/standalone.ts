@@ -34,6 +34,7 @@ import {
   islandRoute,
   registrationOf,
   tableIslandKeys,
+  waitingOf,
 } from "./assets.ts"
 import { notesOf } from "./notes.ts"
 import { withCspMeta } from "../csp.ts"
@@ -331,9 +332,13 @@ export async function standaloneResponse(
       ? chunkTable(
           manifest,
           islandPluginJs(manifest.islands!, islandPlugins ?? []),
-          tableIslandKeys(islands.keys, false),
+          tableIslandKeys(islands.keys, false, islandPlugins, islands.lazy),
           appId,
         )
+      : undefined
+  const waiting =
+    shipped && islands
+      ? waitingOf(manifest, islands.lazy, [shipped.entry, ...shipped.js], false, subresources.crossOrigin)
       : undefined
   const unscripted = !scripted && !shipped
   const styles = { ...assets, islandCss: shipped?.css, held: manifest.islands?.held }
@@ -384,6 +389,7 @@ export async function standaloneResponse(
               islands: true,
               ...pathField(event),
               ...(islandChunks ? { chunks: islandChunks } : {}),
+              ...(waiting ? { waiting } : {}),
               ...(page.props ? { error: page.props } : {}),
               ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
               ...(clientNames.length ? { documentComponents: clientNames } : {}),

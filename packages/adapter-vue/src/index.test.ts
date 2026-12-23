@@ -31,7 +31,7 @@ import type {
 import { createError, isHamurError, withBase } from "hamur/app"
 import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
 import { stringify } from "../../hamur/src/shared/serialize.ts"
-import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/island-target.ts"
 import { createFetch } from "hamur/server"
 import {
   asyncDataKey,
@@ -1220,7 +1220,10 @@ describe("useAsyncData", () => {
     const causes: Record<string, string[]> = { k: [], j: [] }
     const track =
       (name: string) =>
-      (_key: string, _app: AppContext, { cause }: { cause: string }) => (causes[name]!.push(cause), undefined)
+      (_key: string, _app: Omit<AppContext, "head">, { cause }: { cause: string }) => (
+        causes[name]!.push(cause),
+        undefined
+      )
     const tick = ref(0)
     let result: ReturnType<typeof useAsyncData<string>> | undefined
     const Page = {
@@ -4084,7 +4087,7 @@ test("useRouter().navigate in an island throws on an island page and navigates o
     baseURL: "/",
     idPrefix: "i0",
   }
-  const { createIslandRoot } = await import("./context.ts")
+  const { createIslandRoot } = await import("./island-root.ts")
   const routerOn = async (context: Parameters<typeof createIslandRoot>[2]) => {
     let router: RouterApi | undefined
     const Probe = {

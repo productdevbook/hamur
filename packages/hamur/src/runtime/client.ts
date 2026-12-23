@@ -28,7 +28,7 @@ import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
 import { setOfflineRetry } from "../app/online.ts"
 import { cssURL, integrityOf } from "./preload.ts"
-import { setChunkTable } from "./chunk-table.ts"
+import { setChunkTable, type WaitingChunks } from "./chunk-table.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
 import { createAppUpdate } from "../app/app-update.ts"
@@ -66,7 +66,7 @@ import {
 import { callAppError, listenForWindowErrors, logShownError, reportClientError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
 import { trustedTypesWarning } from "../app/trusted.ts"
-import { setFetchBaseURL } from "../app/fetch.ts"
+import { setFetchBaseURL, setRouteBase } from "../app/page-base.ts"
 import { setSocketRoutes } from "../app/websocket.ts"
 import { setSyncedRoute } from "../app/synced-state.ts"
 import { createHref, withBase } from "../app/location.ts"
@@ -115,7 +115,6 @@ import {
   startTarget,
 } from "../app/redirect.ts"
 import { isHashHistory, setHistoryBase, type History } from "../app/history.ts"
-import { setRouteBase } from "../app/route-paths.ts"
 import type { RouterOptions } from "../app/router-options.ts"
 import {
   boundaryCatch,
@@ -168,7 +167,9 @@ import { createState } from "../app/state.ts"
 import { startPreviewMode } from "../app/preview.ts"
 import { payloadTypesOf, warnMissingReviver } from "../app/payload.ts"
 import { receiveHydration } from "../app/hydration.ts"
-import { parse, ReducedValue, reviveDeferred, setAmbientPayloadTypes, type DeferredRead } from "../shared/serialize.ts"
+import { parse, type DeferredRead } from "../shared/parse.ts"
+import { ReducedValue, setAmbientPayloadTypes } from "../shared/payload-types.ts"
+import { reviveDeferred } from "../shared/revive.ts"
 import { restoreOnce } from "../app/once.ts"
 import { timed } from "../app/timing.ts"
 import { appTarget, isExternal, setLinkProtocols, stripBase, type TrailingSlash } from "../shared/url.ts"
@@ -453,6 +454,9 @@ function reviveAfterPlugins(app: AppContext, payload: Payload): void {
 
 const logError = (error: unknown) => logClient("error", error)
 
+const adoptChunks = ({ chunks, waiting }: Payload): void =>
+  setChunkTable(chunks as Record<string, string> | undefined, waiting as WaitingChunks | undefined)
+
 /** The payload `loadAppModules` read, with the text it read it from, which `start` takes when the document still holds that text. */
 let readEarly: { text: string | null | undefined; read: ReturnType<typeof readPayload> } | undefined
 
@@ -470,7 +474,7 @@ export async function loadAppModules<T>(
     earlyTaps()?.(document.getElementById(rootId), true)
   }
   readEarly = { text: document.getElementById(payloadId())?.textContent, read: readPayload() }
-  setChunkTable(readEarly.read.payload.chunks as Record<string, string> | undefined)
+  adoptChunks(readEarly.read.payload)
   try {
     return await loadChunk(load)
   } catch (error) {
@@ -561,7 +565,7 @@ async function startApp(
   readEarly = undefined
   const { payload, deferred, pending } =
     early && early.text === document.getElementById(payloadId())?.textContent ? early.read : readPayload()
-  setChunkTable(payload.chunks as Record<string, string> | undefined)
+  adoptChunks(payload)
   const loadErrorPage = resumes ? (errorPage as (() => Promise<PageModule>) | undefined) : undefined
   if (resumes) errorPage = undefined
   if (typeof payload.baseURL === "string") baseURL = payload.baseURL

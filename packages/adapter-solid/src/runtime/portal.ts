@@ -2,7 +2,7 @@ import { NoHydration, createComponent, getOwner, runWithOwner, untrack, useConte
 import type { Element as SolidElement } from "solid-js"
 import { createOwner } from "solid-js/internal"
 import { escape, resolveSSRNode } from "@solidjs/web"
-import { AppContext } from "../context.ts"
+import { AppContext } from "../contexts.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E4304 } from "../diagnostics/HAMUR_E4304.ts"
 

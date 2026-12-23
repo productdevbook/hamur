@@ -1043,6 +1043,16 @@ interface CreateAppContextOptions {
 
 @include samples/api/app-context.ts
 
+### `headOf`, `asyncDataOf`, `wholeApp`
+
+An island page makes `app.head` and `app.asyncData` only when a module that reads them is on the page, so an adapter's hook reads each through the function that brings it. `headOf(app)` is `app.head` and `asyncDataOf(app)` is `app.asyncData`, each for a module that reads no other part. `wholeApp(app)` returns `app` itself with every part there, for a hook that hands the app to the user's code, as `useApp()` does; `null` and `undefined` are returned as they are. On a fully hydrated page and on the server every part is always there. A read of a part no module brought throws. So a third-party adapter that reads `app.head` or `app.asyncData` of an island's context directly calls these functions instead, and gives a user's callback `wholeApp(app)`.
+
+```ts
+function headOf(app: AppContext): Head
+function asyncDataOf(app: AppContext): AsyncData
+function wholeApp<T extends AppContext | null | undefined>(app: T): T
+```
+
 ### `runtimeConfigOf`
 
 What `useRuntimeConfig()` of every adapter returns (`ClientRuntimeConfig` of `hamur/app`). It builds the object once per app context and returns that object on every call.
@@ -1160,12 +1170,22 @@ function handlerSlots<R>(
 ): { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> }
 ```
 
-### `defaultGetCachedData`, `refreshCached`, `keepCached`
+### `defaultGetCachedData`, `askCached`, `refreshCached`, `keepCached`
 
-The `getCachedData` rules of `useFetch` and `useAsyncData`. `defaultGetCachedData(key, app, context)` is the restored payload entry's data while the app hydrates. For the cause `initial` in an app with [reads](/api-reference/app#reads) it is otherwise a mark that, given as `cached`, makes `asyncData.fetch` take the value a read on screen has for the key and run the handler without one. Else it is `undefined`. `refreshCached(app, key, handler, options, getCachedData, cause)` serves `refresh()`, `execute()` and a `watch` change: it asks `getCachedData` with the cause and runs `handler` only when that has nothing. `keepCached(app, key, getCachedData)` keeps the entry of a caller that reads it back through its own `getCachedData` from being purged, and from taking the value of a read.
+The `getCachedData` rules of `useFetch` and `useAsyncData`. `defaultGetCachedData(key, app, context)` is the restored payload entry's data while the app hydrates. For the cause `initial` in an app with [reads](/api-reference/app#reads) it is otherwise a mark that, given as `cached`, makes `asyncData.fetch` take the value a read on screen has for the key and run the handler without one. Else it is `undefined`. `askCached(app, key, getCachedData, cause)` is what `getCachedData` has for the key; its `app` has no `head` by type, and under `hamur dev` a read of it throws. `refreshCached(app, key, handler, options, getCachedData, cause)` serves `refresh()`, `execute()` and a `watch` change: it asks `getCachedData` with the cause and runs `handler` only when that has nothing. `keepCached(app, key, getCachedData)` keeps the entry of a caller that reads it back through its own `getCachedData` from being purged, and from taking the value of a read.
 
 ```ts
-function defaultGetCachedData<T>(key: string, app: AppContext, context?: { cause: GetCachedDataCause }): T | undefined
+function defaultGetCachedData<T>(
+  key: string,
+  app: Omit<AppContext, "head">,
+  context?: { cause: GetCachedDataCause },
+): T | undefined
+function askCached<T>(
+  app: AppContext,
+  key: string,
+  getCachedData: GetCachedData<T>,
+  cause: GetCachedDataCause,
+): T | undefined
 function refreshCached<T, R>(
   app: AppContext,
   key: string,
@@ -1953,6 +1973,25 @@ interface RouterSource {
 }
 ```
 
+### `routerFrom`
+
+The `RouterApi` of what an adapter's root holds: a `RouterApi` as it is, and one made with [`createRouterApi`](#createrouterapi-routersource) from a `RouterSource`, the same one on every call with that source. An island's root holds the source, so an island whose components read no router loads none. A `RouterSource` it takes has `baseURL`.
+
+```ts
+function routerFrom(held: RouterApi | RouterSource): RouterApi
+```
+
+### `islandHref`
+
+The `href` an island's root gives its components, from `IslandContext` or `ComponentRenderContext`: the URL of `ctx.href(path)`, or `withBase(path, ctx.baseURL)` without one. An island holds no route table, so a target that names a route throws the error `named(name)` makes.
+
+```ts
+function islandHref(
+  context: { href?(path: string): string; baseURL: string },
+  named: (name: string) => Error,
+): (to: string | RouteLocation) => string
+```
+
 ### `navigationHook`, `NavigationHookKind`
 
 Registers `fn` on the navigator of the page and returns its remover; with no navigator (the server, or before `start`) it registers nothing and returns a function that does nothing. An adapter's `onBeforeNavigate`, `onNavigate` and `onAfterNavigate` call it when the component mounts and call the remover when it unmounts.
@@ -2109,7 +2148,11 @@ interface NavigationState {
 }
 
 type GetCachedDataCause = "initial" | "refresh:hook" | "refresh:manual" | "watch"
-type GetCachedData<T = unknown> = (key: string, app: AppContext, ctx: { cause: GetCachedDataCause }) => T | undefined
+type GetCachedData<T = unknown> = (
+  key: string,
+  app: Omit<AppContext, "head">,
+  ctx: { cause: GetCachedDataCause },
+) => T | undefined
 type AsyncDataHandler<R> = (ctx: ReadContext) => R | Promise<R>
 
 interface FetchRequest extends Omit<FetchOptions, "query" | "body"> {

@@ -2,7 +2,7 @@ import type { ComponentInternalInstance } from "vue"
 import { ssrRenderSlot, ssrRenderSlotInner } from "vue/server-renderer"
 import { clientFallback } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
-import { AppKey } from "../context.ts"
+import { AppKey } from "../keys.ts"
 import { flatten } from "./ErrorBoundary.server.ts"
 
 interface FallbackState {

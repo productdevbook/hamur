@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte"
   import { clientFallback } from "hamur/adapter"
   import { originalOf, reviveError } from "./boundary-error.ts"
-  import { useAppState } from "./context.ts"
+  import { useAppState } from "./contexts.ts"
   import FallbackEffect from "./FallbackEffect.svelte"
 
   let {

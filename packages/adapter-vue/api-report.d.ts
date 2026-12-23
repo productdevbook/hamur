@@ -3,7 +3,7 @@
 // @hamur/adapter-vue
 declare module "@hamur/adapter-vue" {
   export { AfterNavigateHook } from "hamur/adapter"
-  export const Announcer: DefineSetupFnComponent<
+  export const Announcer: import("vue").DefineSetupFnComponent<
     Record<string, any>,
     {},
     {},
@@ -220,7 +220,7 @@ declare module "@hamur/adapter-vue" {
   export { default as Link } from "./src/components/Link.vue"
   export { LinkDefaults } from "hamur/adapter"
   export { LinkSlot } from "hamur/adapter"
-  export const LoadingIndicator: DefineSetupFnComponent<
+  export const LoadingIndicator: import("vue").DefineSetupFnComponent<
     LoadingIndicatorProps,
     {},
     {},
@@ -255,7 +255,7 @@ declare module "@hamur/adapter-vue" {
   export { ReadInput } from "hamur/app"
   export { ReadSource } from "hamur/app"
   export { Reads } from "hamur/app"
-  export const RouteAnnouncer: DefineSetupFnComponent<
+  export const RouteAnnouncer: import("vue").DefineSetupFnComponent<
     {
       politeness?: RouteAnnouncerPoliteness
     },
@@ -326,7 +326,7 @@ declare module "@hamur/adapter-vue" {
   }
   type ServerSeoMetaInput = Omit<SeoMetaInput, "title" | "titleTemplate">
   export { SnapshotOptions } from "hamur/adapter"
-  export const Time: DefineSetupFnComponent<TimeInput, {}, {}, TimeInput & {}, import("vue").PublicProps>
+  export const Time: import("vue").DefineSetupFnComponent<TimeInput, {}, {}, TimeInput & {}, import("vue").PublicProps>
   type Unkeyed<O, X> = X extends {
     key: infer K extends string
   }

@@ -1,7 +1,8 @@
 import type { AppContext } from "./app.ts"
 import type { ComponentRenderContext } from "../adapter/types.ts"
 import type { HydrateOn } from "./hydrate-on.ts"
-import { parse, stringify, type TaintCheck } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
+import { stringify, type TaintCheck } from "../shared/stringify.ts"
 import { appGlobal, chunkPrefix } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3028 } from "../shared/diagnostics/client/HAMUR_E3028.ts"
@@ -17,6 +18,7 @@ import { HAMUR_E3038 } from "../shared/diagnostics/client/HAMUR_E3038.ts"
 import { HAMUR_E3075 } from "../shared/diagnostics/client/HAMUR_E3075.ts"
 import { logClient } from "./client-log.ts"
 import { islandScope } from "./island-link.ts"
+import { peekPart } from "./parts.ts"
 import {
   BUILT_IN_DIRECTIVES,
   DIRECTIVE_CHUNKS,
@@ -140,7 +142,8 @@ export function readServerIslands(app: AppContext, root: ParentNode): void {
 export function connectIslands(app: AppContext | (() => Promise<AppContext>)): void {
   if (typeof document === "undefined" || connected.has(app)) return
   connected.add(app)
-  if (typeof app !== "function") app.head.push(ISLAND_ELEMENTS_STYLE, { layer: "base" })
+  // An island page's app may hold no head; the server wrote the style with the page's islands.
+  if (typeof app !== "function" && peekPart("head")) app.head.push(ISLAND_ELEMENTS_STYLE, { layer: "base" })
   const specifier = `${chunkPrefix()}islands-runtime`
   const load = (globalThis as Record<string, unknown>)[appGlobal("_import")] as
     ((specifier: string) => Promise<unknown>) | undefined

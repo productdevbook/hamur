@@ -29,17 +29,9 @@ import {
   type Navigation,
   type PrefetchOn,
   warnRemovedLinkProps,
+  routerFrom,
 } from "hamur/adapter"
-import {
-  AppKey,
-  BaseURLKey,
-  HrefKey,
-  LinkHrefKey,
-  NavigationKey,
-  RouteKey,
-  RouterKey,
-  detachedHref,
-} from "../context.ts"
+import { AppKey, BaseURLKey, HrefKey, LinkHrefKey, NavigationKey, RouteKey, RouterKey, detachedHref } from "../keys.ts"
 
 defineOptions({ inheritAttrs: false })
 
@@ -143,7 +135,8 @@ function marked() {
   return Object.assign(bound, rel === undefined ? {} : { rel }, written)
 }
 
-const router = inject(RouterKey, null)
+const heldRouter = inject(RouterKey, null)
+const router = heldRouter && routerFrom(heldRouter)
 const navigation = inject(NavigationKey, null)
 const linkSlot = computed(() =>
   createLinkSlot({

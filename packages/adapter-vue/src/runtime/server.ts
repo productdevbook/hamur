@@ -17,7 +17,8 @@ import ErrorBoundary from "../components/ErrorBoundary.vue"
 import { ssrRender } from "../components/ErrorBoundary.server.ts"
 import { RouteBoundary } from "../route-boundary.ts"
 import { ssrRender as routeBoundaryRender } from "../route-boundary.server.ts"
-import { DocumentWaitsKey, HeadPatchesKey, createIslandRoot, createRoot, installKeepAlive } from "../context.ts"
+import { DocumentWaitsKey, HeadPatchesKey, createRoot, installKeepAlive } from "../context.ts"
+import { createIslandRoot } from "../island-root.ts"
 import * as keepAlive from "../keepalive.ts"
 
 installKeepAlive(keepAlive)
