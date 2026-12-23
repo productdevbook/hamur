@@ -1345,9 +1345,9 @@
     "to": 33597
   },
   "vue/tabs": {
-    "decision": "210",
-    "from": 28425,
-    "to": 29758
+    "decision": "813",
+    "from": 30029,
+    "to": 30342
   },
   "vue/tag-group": {
     "decision": "183",
@@ -2570,9 +2570,9 @@
     "to": 32658
   },
   "solid/tabs": {
-    "decision": "210",
-    "from": 28232,
-    "to": 29658
+    "decision": "813",
+    "from": 29912,
+    "to": 30212
   },
   "solid/tag-group": {
     "decision": "183",
