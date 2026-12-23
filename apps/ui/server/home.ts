@@ -1,4 +1,4 @@
-/** What the bakery's pages read, per language, and the languages and posts they have a page for. */
+/** What the translated pages read, per language, and the languages and posts they have a page for. */
 import { notFound } from 'hamur/app'
 import { defineHandler, std } from 'hamur/server'
 import { GITHUB_URL } from '../../ui-showcase/src/layout'

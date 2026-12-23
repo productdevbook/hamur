@@ -199,7 +199,7 @@ export function CodeBlock({
   )
 }
 
-/** Numbered steps, each a `<li>` with a `u-h3` title. */
+/** Numbered steps, each a `<li>` with a heading. */
 export const Steps = ({ children }: { children: ReactNode }) => (
   <ol className="u-steps">{children}</ol>
 )

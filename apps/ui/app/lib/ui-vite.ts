@@ -37,8 +37,6 @@ import {
 } from './ui-registry.server.ts'
 
 const ENTRY = /\/app\/lib\/ui-tailwind\.css$/
-/** The bakery's pages have Tailwind CSS too, with their own theme. */
-const TAILWIND = /\/app\/(?:lib\/ui-tailwind|home\/bakery)\.css$/
 const DARK = `:root[data-theme='dark']`
 
 /* The few PostCSS shapes used here. */
@@ -66,7 +64,8 @@ interface PostcssPlugin {
 }
 
 const VIRTUAL = /^virtual:ui\//
-const json = (value: unknown) => JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029')
+const json = (value: unknown) =>
+  JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029')
 
 /** The files `add` writes for an item, per framework: its own, then its registry dependencies'. */
 function writtenBy(name: string, origin: string) {
@@ -94,7 +93,12 @@ const GUIDES: Record<string, (origin: string) => unknown> = {
     tools: proofTools(),
     utils: shownItem('utils', origin),
   }),
-  theming: (origin) => ({ ...themeTokens(origin), base: baseTokens(), origin, tools: proofTools() }),
+  theming: (origin) => ({
+    ...themeTokens(origin),
+    base: baseTokens(),
+    origin,
+    tools: proofTools(),
+  }),
   'dark-mode': () => ({ variant: baseTokens().variant }),
   cli: (origin) => ({
     origin,
@@ -114,8 +118,12 @@ function virtualSource(id: string, enabled: boolean): string | null {
   const items = enabled ? uiItems() : []
   const rest = id.slice('virtual:ui/'.length)
   if (rest === 'index') {
-    const components = items.map(({ name }) => `${json(name)}: () => import(${json(`virtual:ui/item/${name}`)})`)
-    const guides = Object.keys(GUIDES).map((name) => `${json(name)}: () => import(${json(`virtual:ui/guide/${name}`)})`)
+    const components = items.map(
+      ({ name }) => `${json(name)}: () => import(${json(`virtual:ui/item/${name}`)})`,
+    )
+    const guides = Object.keys(GUIDES).map(
+      (name) => `${json(name)}: () => import(${json(`virtual:ui/guide/${name}`)})`,
+    )
     return [
       `export const items = ${json(items)}`,
       `export const tools = ${json(proofTools())}`,
@@ -146,7 +154,9 @@ export function uiSection(enabled: boolean): VitePluginLike {
       },
     }),
     // Every file of the registry is a public file `r/<path>`, and `hamur dev` serves it from memory.
-    buildStart(this: { emitFile(file: { type: 'asset'; fileName: string; source: string }): string }) {
+    buildStart(this: {
+      emitFile(file: { type: 'asset'; fileName: string; source: string }): string
+    }) {
       if (!enabled) return
       for (const [path, body] of registryFiles(uiOrigin())) {
         this.emitFile({ type: 'asset', fileName: `r/${path}`, source: body })
@@ -209,5 +219,5 @@ const fitToSite: PostcssPlugin = {
 /** The plugins of `css({ postcss })`: Tailwind CSS on its two stylesheets, the fitting on the previews' one. */
 export function uiPostcss(): unknown[] {
   const pack = tailwind() as unknown as { plugins: PostcssPlugin[] }
-  return [...pack.plugins.map((plugin) => onEntry(TAILWIND, plugin)), onEntry(ENTRY, fitToSite)]
+  return [...pack.plugins.map((plugin) => onEntry(ENTRY, plugin)), onEntry(ENTRY, fitToSite)]
 }

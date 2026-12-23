@@ -854,12 +854,6 @@ kbd.u-cap {
   align-items: center;
   gap: 8px;
 }
-.u-mt {
-  margin-top: 16px;
-}
-.u-h3 {
-  font-size: 18px;
-}
 .u-meta {
   color: var(--muted);
   font-size: 15px;
@@ -879,49 +873,6 @@ kbd.u-cap {
 .u-card .u-tbl :is(th, td),
 .u-box .u-tbl :is(th, td) {
   padding-left: 16px;
-}
-.u-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-}
-.u-stat {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 16px 18px;
-}
-.u-stat-v {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-.u-stat-v[data-mono] {
-  overflow: hidden;
-  font: 15px/32px var(--font-mono);
-  letter-spacing: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.u-stat-k {
-  color: var(--muted);
-  font-size: 15px;
-}
-.u-defs > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 24px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--line);
-}
-.u-defs > div > :first-child {
-  flex: 0 0 210px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-.u-defs > div > :last-child {
-  flex: 1 1 320px;
 }
 .u-callout {
   display: flex;
