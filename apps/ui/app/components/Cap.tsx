@@ -28,7 +28,10 @@ interface CapLook {
 }
 
 type CapProps = CapLook &
-  Omit<ComponentProps<'button'>, 'name' | 'children' | 'ref'> & { href?: string }
+  Omit<ComponentProps<'button'>, 'name' | 'children' | 'ref'> & {
+    href?: string
+    download?: boolean
+  }
 
 const widthOf = (name: string | undefined, children: ReactNode) => {
   if (name && KEYS[name]) return KEYS[name].width

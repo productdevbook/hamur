@@ -19,6 +19,7 @@ const DRAWINGS = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
   left: <path d="M19 12H5M11 6l-6 6 6 6" />,
   right: <path d="M5 12h14M13 6l6 6-6 6" />,
+  enter: <path d="M20 5v6a3 3 0 0 1-3 3H5M10 9l-5 5 5 5" />,
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M12 5v14M6 13l6 6 6-6" />,
   theme: (
