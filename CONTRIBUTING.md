@@ -108,7 +108,7 @@ It needs a local Chrome. Run one file with `bun test --preload ./tests/browser/s
 
 ## Questions and security
 
-Ask on [Discord](https://discord.hamur.dev). Use issues for bugs and feature requests.
+Ask on [Discord](https://discord.hamur.dev). Use issues for bugs and feature requests. News is on [X](https://x.com/hamurdev).
 
 Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Do not open a public issue for it.
 

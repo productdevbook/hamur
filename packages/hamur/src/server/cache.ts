@@ -1,3 +1,4 @@
+import { answerSent } from "./after.ts"
 import {
   HAMUR_E2385,
   HAMUR_E2386,
@@ -36,7 +37,7 @@ import {
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { currentRuns, noteNoStore, requestStore, withCallers, withEvent, type CallRun } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
-import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
+import { createEvent, eventInternals, eventStage, inputOf, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
   eventHandler,
   holdBody,
@@ -332,9 +333,13 @@ type Produced = CachedResponse | LiveResponse
 
 const encoder = new TextEncoder()
 
+const hex = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"))
+
 export async function sha256(text: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)))
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  let result = ""
+  for (const byte of digest) result += hex[byte]
+  return result
 }
 
 /** `W/"<32 hex>"` (`"<32 hex>"` when `strong`), the first 16 bytes of SHA-256 of the body. */
@@ -357,13 +362,15 @@ export async function withValidators(
 }
 
 /** RFC 9110 §13.1.3: `if-none-match` decides when present; otherwise `if-modified-since` at or after `last-modified`, to the second. */
-export function validatorsMatch(request: Headers, answer: Headers): boolean {
+export function validatorsMatch(request: Pick<Headers, "get">, answer: Headers): boolean {
   const ifNoneMatch = request.get("if-none-match")
   if (ifNoneMatch !== null) {
     const etag = answer.get("etag")
     return etag !== null && matchesETag(ifNoneMatch, etag)
   }
-  const since = Date.parse(request.get("if-modified-since") ?? "")
+  const date = request.get("if-modified-since")
+  if (date === null) return false
+  const since = Date.parse(date)
   const modified = Date.parse(answer.get("last-modified") ?? "")
   return !Number.isNaN(since) && !Number.isNaN(modified) && Math.floor(modified / 1000) <= Math.floor(since / 1000)
 }
@@ -491,9 +498,24 @@ export function providerMount(provider: CacheProvider): string {
 /** The tag index is one place for every entry, whatever its `base`. */
 const tagIndex = () => useStorage(providerMount("cache:tags"))
 
-const counterKey = async (tag: string, stale: boolean) => `tags:${await sha256(tag)}${stale ? ":stale" : ""}`
+// Keep only the storage key, never a request's pending digest or the counters another instance can change.
+const tagKeys = new Map<string, string>()
+const MAX_TAG_KEYS = 1024
+
+async function tagKey(tag: string): Promise<string> {
+  let key = tagKeys.get(tag)
+  if (!key) {
+    key = `tags:${await sha256(tag)}`
+    tagKeys.set(tag, key)
+    if (tagKeys.size > MAX_TAG_KEYS) tagKeys.delete(tagKeys.keys().next().value!)
+  }
+  return key
+}
+
+const counterKey = async (tag: string, stale: boolean) => `${await tagKey(tag)}${stale ? ":stale" : ""}`
+
 /** When a tag was last revalidated, in ms, which a seed built before it must not answer for. */
-const revalidatedAtKey = async (tag: string) => `tags:${await sha256(tag)}:at`
+const revalidatedAtKey = async (tag: string) => `${await tagKey(tag)}:at`
 
 /** Whether one of `tags` was revalidated after `time`. */
 async function revalidatedSince(tags: string[], time: number): Promise<boolean> {
@@ -515,8 +537,19 @@ export async function recordPathInvalidation(path: string, remote: boolean): Pro
 
 async function tagVersions(tags: string[]): Promise<TagVersions[]> {
   if (!tags.length) return []
-  const keys = await Promise.all(tags.map((tag) => counterKey(tag, false)))
-  const items = await tagIndex().getItems(keys.flatMap((key) => [key, `${key}:stale`]))
+  const keys: string[] = []
+  let pending: Promise<void>[] | undefined
+  const add = (i: number, key: string) => {
+    keys[2 * i] = key
+    keys[2 * i + 1] = `${key}:stale`
+  }
+  tags.forEach((tag, i) => {
+    const key = tagKeys.get(tag)
+    if (key) add(i, key)
+    else (pending ??= []).push(tagKey(tag).then((key) => add(i, key)))
+  })
+  if (pending) await Promise.all(pending)
+  const items = await tagIndex().getItems(keys)
   // a stored version is at least 1, so a counter the driver lost never matches one
   const count = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : ABSENT)
   return tags.map((_, i): TagVersions => [count(items[2 * i]?.value), count(items[2 * i + 1]?.value)])
@@ -565,25 +598,29 @@ function createCounter(key: string): Promise<number> {
 }
 
 /** `versions` of `tag` with each counter read as absent created. */
-const withCounters = (tag: string, versions: TagVersions): Promise<TagVersions> =>
-  Promise.all(
-    versions.map(async (version, i) => (version !== ABSENT ? version : createCounter(await counterKey(tag, i === 1)))),
-  ) as Promise<TagVersions>
+async function withCounters(tag: string, versions: TagVersions): Promise<TagVersions> {
+  if (!versions.includes(ABSENT)) return versions
+  const made: TagVersions = [...versions]
+  for (const i of [0, 1] as const) {
+    if (made[i] === ABSENT) made[i] = await createCounter(await counterKey(tag, i === 1))
+  }
+  return made
+}
 
 async function createCounters(fill: CacheFill): Promise<void> {
-  await Promise.all(
-    [...fill.tags].map(async ([tag, versions]) => {
-      if (!versions?.includes(ABSENT)) return
-      const made = await withCounters(tag, versions)
-      if (fill.tags.get(tag) === versions) fill.tags.set(tag, made)
-    }),
-  )
+  // Recheck each missing counter immediately before creating it, in tag order even when some keys are warm.
+  for (const [tag, versions] of [...fill.tags]) {
+    if (!versions?.includes(ABSENT)) continue
+    const made = await withCounters(tag, versions)
+    if (fill.tags.get(tag) === versions) fill.tags.set(tag, made)
+  }
 }
 
 /** Reads the versions of `tags` for the fill now, creating a counter read as absent, so a revalidation after this read reaches the entry. */
 async function readTags(fill: CacheFill, tags: string[]): Promise<void> {
   const read = await tagVersions(tags)
-  const made = await Promise.all(tags.map((tag, i) => withCounters(tag, read[i]!)))
+  const made: TagVersions[] = []
+  for (const [i, tag] of tags.entries()) made.push(await withCounters(tag, read[i]!))
   tags.forEach((tag, i) => {
     const current = fill.tags.get(tag)
     fill.tags.set(tag, current ? merge(current, made[i]!) : made[i])
@@ -615,7 +652,7 @@ function join(fill: CacheFill | undefined, answered: Answered<unknown>): void {
 
 /** The innermost fill a cached read joins: the event in context, else the in-process callers it was made for. */
 function outerFill(): CacheFill | undefined {
-  for (let event = requestStore()?.event; event; event = callerOf(event.request)) {
+  for (let event = requestStore()?.event; event; event = callerOf(inputOf(event))) {
     const fill = eventInternals(event).cacheFill
     if (fill) return fill
   }
@@ -633,7 +670,7 @@ export function calledNoStore(event: HamurEvent): boolean {
 /** The event, then each event it was forked or called in-process for, outermost last. */
 function callerChain(event: HamurEvent): HamurEvent[] {
   const chain: HamurEvent[] = []
-  for (let at: HamurEvent | undefined = event; at && !chain.includes(at); at = callerOf(at.request)) chain.push(at)
+  for (let at: HamurEvent | undefined = event; at && !chain.includes(at); at = callerOf(inputOf(at))) chain.push(at)
   return chain
 }
 
@@ -744,7 +781,7 @@ export function notePrerenderCheck(event: HamurEvent, name: string): void {
     runs.push(...currentRuns(at), ...(asker?.runs ?? []))
     // `$fetch` without an event leaves no caller for `keepUnstored`
     for (const fill of fillsOn(at)) if (!fill.tagsOnly) fill.checked = fill.unstorable = true
-    at = asker?.event ?? callerOf(at.request)
+    at = asker?.event ?? callerOf(inputOf(at))
   }
   noteRunChecks(runs, [name])
 }
@@ -1015,7 +1052,11 @@ const isStrings = (value: unknown): value is string[] =>
 
 const pendingKeys = perOwner(() => new MemoryCacheIndex())
 
-const storedKey = async (id: string, parts: string[]) => [id, ...(await Promise.all(parts.map(sha256)))].join(":")
+// Every unvaried handler has the same empty last part. Retain its digest, never request inputs or a pending promise.
+let emptyDigest: string | undefined
+const partDigest = (part: string) =>
+  part === "" ? (emptyDigest ?? sha256(part).then((digest) => (emptyDigest = digest))) : sha256(part)
+const storedKey = async (id: string, parts: string[]) => [id, ...(await Promise.all(parts.map(partDigest)))].join(":")
 
 /**
  * Runs an invalidation another instance sent on this instance's `memory` mounts only, and sends nothing back. A call it does
@@ -1171,6 +1212,7 @@ export function createCache<T>(
     key: string
     /** Only a fill other callers can join has a key in its owner's map. */
     flight?: string
+    start?: () => void
     call: Promise<Answered<T> | typeof SKIPPED>
     fill: CacheFill
     detached: boolean
@@ -1559,7 +1601,10 @@ export function createCache<T>(
     alone = false,
   ): Promise<Answered<T> | typeof SKIPPED> {
     const running = alone ? undefined : runs?.get(flight)
-    if (running) return running.call
+    if (running) {
+      if (waited) running.start?.()
+      return running.call
+    }
     const fill: CacheFill = {
       tags: new Map<string, TagVersions | undefined>(known.map((tag) => [tag, undefined])),
       start: sequence,
@@ -1570,26 +1615,16 @@ export function createCache<T>(
     pending?.add(key)
     const started = observed
     const run = { key, runs, fill, detached: [...expiring].some((match) => match(key)) } as Run
-    liveFills.add(fill)
     const { maxResolveTime } = s
     const deadline = maxResolveTime === undefined ? undefined : new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    const expired =
-      deadline &&
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          const error = createError({ status: 504, message: `Cache fill timed out after ${maxResolveTime! / 1000}s` })
-          deadline.abort(error)
-          reject(error)
-        }, maxResolveTime)
-      })
     /** Whether the request that runs the fill left the caches since: the fill then neither writes nor removes the entry. */
     const skipped = () => {
       if (!skipsCaches(event)) return false
       fill.skipped = true
       return true
     }
-    const work = (async (): Promise<Answered<T> | typeof SKIPPED> => {
+    const work = async (): Promise<Answered<T> | typeof SKIPPED> => {
       const versioned = (): Promise<boolean> =>
         settle(fill).then(
           () => true,
@@ -1699,8 +1734,32 @@ export function createCache<T>(
         ...(fill.noStore ? { noStore: true as const } : {}),
         ...(fill.life ? { life: fill.life } : {}),
       }
-    })()
-    run.call = (expired ? Promise.race([work, expired]) : work)
+    }
+    const launch = () => {
+      // Only a revalidation during the actual fill can make its result obsolete.
+      fill.start = sequence
+      liveFills.add(fill)
+      const expired =
+        deadline &&
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            const error = createError({ status: 504, message: `Cache fill timed out after ${maxResolveTime! / 1000}s` })
+            deadline.abort(error)
+            reject(error)
+          }, maxResolveTime)
+        })
+      const result = work()
+      return expired ? Promise.race([result, expired]) : result
+    }
+    // A caller that needs the value must never wait for another response (or its own) to finish.
+    const sent = !waited && kind === "handlers" && event && answerSent(event)
+    const ready =
+      sent &&
+      new Promise<void>((start) => {
+        run.start = start
+        void sent.then(start)
+      })
+    run.call = (ready ? ready.then(launch) : launch())
       .then(
         (answered) => {
           retryAt.delete(flight)
@@ -2121,15 +2180,15 @@ export function cacheFork(
   const state = eventInternals(event)
   const headers = new Headers()
   for (const name of state.settings.trustProxy ? [...varies, ...FORWARDED] : varies) {
-    const value = requestHeaders(event.request).get(name)
+    const value = requestHeaders(inputOf(event)).get(name)
     if (value !== null) headers.set(name, value)
   }
   if (allow?.cookies) {
-    const cookie = allowedCookieHeader(requestHeaders(event.request).get("cookie"), allow.cookies)
+    const cookie = allowedCookieHeader(requestHeaders(inputOf(event)).get("cookie"), allow.cookies)
     if (cookie) headers.set("cookie", cookie)
   }
   let url = event.url
-  const requestUrl = new URL(event.request.url)
+  const requestUrl = new URL(inputOf(event).url)
   if (allow?.query) {
     url = new URL(event.url)
     url.search = allowedSearch(event.url.search, allow.query)
@@ -2405,6 +2464,7 @@ export function cachedHandler<T>(
   implicit: (fork: HamurEvent) => string[] = (fork) => implicitTags(appPath(fork)),
   seed?: (fork: HamurEvent) => Promise<CacheSeed | undefined>,
   provider: CacheProvider = "cache:handlers",
+  pageKey?: (event: HamurEvent) => Promise<string>,
 ): EventHandler<T> & CachedHandlerMethods {
   const inner = toEventHandler(typeof input === "function" ? input : eventHandler(input), "defineCachedHandler")
   const send = options.sendCacheControl
@@ -2503,7 +2563,15 @@ export function cachedHandler<T>(
     }
   }
 
+  // A page key only reads the site, URL and rewrite. Always isolate application callbacks and filtered inputs.
+  const plainPage = pageKey && !allow && !storable.length && !seed && typeof options.tags !== "function"
+  const keyEvent = (event: HamurEvent) =>
+    plainPage && !eventInternals(event).settings.trustProxy && !isCacheFork(event) && !isPrerender(inputOf(event))
+      ? event
+      : cacheFork(event, varies, undefined, undefined, undefined, allow)
+
   async function keyOf(fork: HamurEvent): Promise<string> {
+    if (pageKey) return pageKey(fork)
     return options.getKey ? options.getKey(fork) : `${cacheSite(fork)}${fork.url.pathname}${fork.url.search}`
   }
 
@@ -2521,7 +2589,7 @@ export function cachedHandler<T>(
   async function handler(event: HamurEvent): Promise<Response> {
     servedTenants = eventInternals(event).tenantResolver ?? null
     if (event.method !== "GET" && event.method !== "HEAD") return toResponse(await inner.handler(event), event)
-    if (requestHeaders(event.request).has("range") || skipsCaches(event) || (await hooks.bypass([event])))
+    if (requestHeaders(inputOf(event)).has("range") || skipsCaches(event) || (await hooks.bypass([event])))
       return uncached(event)
     const response = await cached(event, await hooks.invalidate([event]))
     if (!response) return uncached(event)
@@ -2542,14 +2610,14 @@ export function cachedHandler<T>(
 
   /** `undefined` when `bypassCache` took the request out of the cache before its answer was found or its fill began, or `leaveCache` out of its fill. */
   async function cached(event: HamurEvent, invalidated: boolean): Promise<Response | undefined> {
-    const fork = cacheFork(event, varies, undefined, undefined, undefined, allow)
+    const fork = keyEvent(event)
     const variant =
       storable.map((name) => `\n${name}: ${fork.request.headers.get(name) ?? ""}`).join("") + variantKey(fork.context)
     let entryTags: string[] = []
     let status: CacheStatus = "MISS"
     const header = statusHeaderName(options.statusHeader)
     const answer = (response: Response, answeredStatus: CacheStatus) => {
-      noteCacheState(event.request, answeredStatus === "MISS" ? "miss" : answeredStatus === "STALE" ? "stale" : "hit")
+      noteCacheState(inputOf(event), answeredStatus === "MISS" ? "miss" : answeredStatus === "STALE" ? "stale" : "hit")
       return withCacheStatus(response, header, answeredStatus)
     }
     const parts = [methodKey(await keyOf(fork), event.method), variant]
@@ -2632,8 +2700,13 @@ export function cachedHandler<T>(
     let headers = value.headers
     if (event.method === "GET" && value.status === 200 && !headers.some(([name]) => name.toLowerCase() === "etag"))
       headers = [...headers, ["etag", await bodyETag(value.body)]]
-    if (value.status === 200 && validatorsMatch(requestHeaders(event.request), new Headers(headers)))
-      return answer(notModifiedResponse(new Headers(headers), event), "REVALIDATED")
+    if (value.status === 200) {
+      const request = requestHeaders(inputOf(event))
+      if (request.has("if-none-match") || request.has("if-modified-since")) {
+        const validators = new Headers(headers)
+        if (validatorsMatch(request, validators)) return answer(notModifiedResponse(validators, event), "REVALIDATED")
+      }
+    }
     const init = { status: value.status, statusText: value.statusText, headers }
     if (event.method === "HEAD") return answer(new Response(null, init), status)
     return answer(holdBody(markReadyBody(new Response(value.body as BodyInit, init)), value.body), status)
@@ -2644,7 +2717,7 @@ export function cachedHandler<T>(
     const request = typeof input === "string" ? new Request(input) : input
     const event = createEvent(request)
     await resolveKeyTenant(app ?? (servedTenants === undefined ? runningAppTenants() : servedTenants), event)
-    const key = await keyOf(cacheFork(event, varies, undefined, undefined, undefined, allow))
+    const key = await keyOf(keyEvent(event))
     return [key, methodKey(key, "HEAD")]
   }
 
