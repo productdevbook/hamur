@@ -360,23 +360,9 @@ export interface SwapRuntime {
   fail(el: Element, error: unknown): void
 }
 
-/** What runs the island elements the page made in the browser: those of an `Island` an island renders after it hydrated. */
-export interface MadeIslands {
-  connected(el: Element): void
-  /** `props` or `component` was written. */
-  changed(el: Element, name: string, before: string | null, after: string | null): void
-  disconnected(el: Element): void
-}
-
-/** `<hamur-island>` as an island page defines it. */
-export interface PageIslandElement {
-  /** Gives `islands` the elements made until now and each later one; a second call does nothing. */
-  take(islands: MadeIslands): void
-}
-
 /**
- * The islands runtime: defines `<hamur-island>`, whose every element the server wrote hydrates on its own as it connects. One made in
- * the browser has no `uid`: it waits for `defineIslands`, which `connectIslands` calls as its `Island` mounts.
+ * The islands runtime: defines `<hamur-island>`, whose every element the server wrote hydrates on its own as it connects. One an
+ * island made in the browser is `defineIslands`'s, which `connectIslands` calls as its `Island` mounts.
  */
 export function startIslands(
   {
@@ -439,8 +425,9 @@ export function startIslands(
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
   const loadedEntries = new Map<string, AdapterIslandEntry>()
   const libraryOf = (el: Element): string | undefined => {
-    const name = el.getAttribute("library")
-    return name !== null && libraries.includes(name) ? name : undefined
+    const name = el.getAttribute("library")!
+    // The server's have the `uid` `i<n>`; one made in the browser has none or `c<n>`, and `defineIslands` runs it.
+    return libraries.includes(name) && el.getAttribute("uid")?.[0] === "i" ? name : undefined
   }
   // What an island that starts now waits on: the plugins at load, the last swap's `page:start` after it.
   let ready: Promise<void> = Promise.resolve()
@@ -476,27 +463,8 @@ export function startIslands(
         (error: unknown) => logClient("error", error),
       )
   }
-  const made = new WeakSet<Element>()
-  const waiting = new Set<Element>()
-  let madeIslands: MadeIslands | undefined
   class HamurIsland extends HTMLElement {
-    static observedAttributes = ["props", "component"]
-    static take(islands: MadeIslands): void {
-      if (madeIslands) return
-      madeIslands = islands
-      for (const el of waiting) islands.connected(el)
-      waiting.clear()
-    }
-    attributeChangedCallback(name: string, before: string | null, after: string | null): void {
-      if (made.has(this)) madeIslands?.changed(this, name, before, after)
-    }
     connectedCallback(): void {
-      if (made.has(this) || !this.hasAttribute("uid")) {
-        made.add(this)
-        if (madeIslands) madeIslands.connected(this)
-        else waiting.add(this)
-        return
-      }
       const name = libraryOf(this)
       if (name === undefined || started.has(this)) return
       started.add(this)
@@ -507,8 +475,6 @@ export function startIslands(
       hydrateElement(this, entryOf(name), context, load, { fresh: emptied.has(this), failed: report }).catch(report)
     }
     disconnectedCallback(): void {
-      waiting.delete(this)
-      if (made.has(this)) return madeIslands?.disconnected(this)
       const name = libraryOf(this)
       const entry = name === undefined ? undefined : loadedEntries.get(name)
       if (entry)

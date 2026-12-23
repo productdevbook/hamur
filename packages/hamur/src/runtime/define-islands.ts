@@ -12,15 +12,7 @@ import { createPathHref } from "../app/location.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { appGlobal, chunkPrefix } from "../shared/app-id.ts"
 import { parse } from "../shared/serialize.ts"
-import {
-  contextWithoutApp,
-  frozen,
-  hydrateElement,
-  type LoadIsland,
-  type MadeIslands,
-  type PageIslandElement,
-  type SharedIslandContext,
-} from "./islands.ts"
+import { contextWithoutApp, frozen, hydrateElement, type LoadIsland, type SharedIslandContext } from "./islands.ts"
 import { cssURL, importChunk } from "./preload.ts"
 
 export interface DefineIslandsOptions {
@@ -64,6 +56,59 @@ function linkStyles(key: string): Promise<void> {
 /** The attributes of a server's island element that an element the page made in its place takes with its nodes. */
 const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
 
+/** What runs the elements of `defineIslands`, called as they enter and leave the document and as their attributes change. */
+interface MadeIslands {
+  connected(el: Element): void
+  /** `props` or `component` was written. */
+  changed(el: Element, name: string, before: string | null, after: string | null): void
+  disconnected(el: Element): void
+}
+
+const OBSERVED = ["props", "component"]
+
+/** Runs the elements islands make on an island page, whose runtime defined `<hamur-island>` for the server's (`i<n>`) and gives those without a `uid` nothing. */
+function watchMade(islands: MadeIslands): void {
+  const made = new WeakSet<Element>()
+  const isMade = (el: Element) => made.has(el) || (el.localName === ISLAND_ELEMENT && !el.hasAttribute("uid"))
+  const madeIn = (node: Node) =>
+    "querySelectorAll" in node
+      ? [node as Element, ...(node as Element).querySelectorAll(ISLAND_ELEMENT)].filter(isMade)
+      : []
+  new MutationObserver((records) => {
+    const moved = new Set<Element>()
+    const written = new Map<Element, Map<string, string | null>>()
+    for (const { type, target, addedNodes, removedNodes, attributeName, oldValue } of records) {
+      if (type === "childList")
+        for (const node of [...addedNodes, ...removedNodes]) for (const el of madeIn(node)) moved.add(el)
+      if (type !== "attributes" || !isMade(target as Element)) continue
+      const names = written.get(target as Element) ?? new Map<string, string | null>()
+      if (!names.has(attributeName!)) names.set(attributeName!, oldValue)
+      written.set(target as Element, names)
+    }
+    for (const el of moved) {
+      // One seen for the first time starts with the attributes it has now.
+      if (!made.has(el)) written.delete(el)
+      made.add(el)
+      if (el.isConnected) islands.connected(el)
+      else islands.disconnected(el)
+    }
+    for (const [el, names] of written)
+      for (const [name, before] of names) islands.changed(el, name, before, el.getAttribute(name))
+  }).observe(document, {
+    childList: true,
+    subtree: true,
+    attributeFilter: OBSERVED,
+    attributeOldValue: true,
+  })
+  for (const el of [...document.querySelectorAll(ISLAND_ELEMENT)].filter(isMade)) {
+    made.add(el)
+    islands.connected(el)
+  }
+}
+
+/** The pages whose made islands `watchMade` runs, by their `_islands` context. */
+const watched = new WeakSet<object>()
+
 /**
  * The islands runtime of a fully hydrated page: defines `<hamur-island>` as `startIslands` does, with the page's `app` as every
  * island's app and its route, frozen, as the island starts. An element without `uid` gets `c<n>`; a change of its `props`
@@ -78,12 +123,10 @@ export function defineIslands(
   { app, appLibraries, baseURL = "/", trailingSlash, server = [] }: DefineIslandsOptions,
   load: LoadIsland = (specifier) => importChunk(specifier) as Promise<{ default?: unknown }>,
 ): void {
-  const defined = customElements.get(ISLAND_ELEMENT) as Partial<PageIslandElement> | undefined
-  if (defined && !defined.take) return
-  const pageContext = defined
-    ? ((globalThis as Record<string, unknown>)[appGlobal("_islands")] as () =>
-        SharedIslandContext | Promise<SharedIslandContext>)
-    : undefined
+  const pageContext = (globalThis as Record<string, unknown>)[appGlobal("_islands")] as
+    (() => SharedIslandContext | Promise<SharedIslandContext>) | undefined
+  if (pageContext ? watched.has(pageContext) : customElements.get(ISLAND_ELEMENT)) return
+  if (pageContext) watched.add(pageContext)
   nameNavigateTo()
   const base = `${baseURL.replace(/\/+$/, "")}/`
   const href = createPathHref(base, trailingSlash)
@@ -242,9 +285,9 @@ export function defineIslands(
       })
     },
   }
-  if (defined) return defined.take!(islands)
+  if (pageContext) return watchMade(islands)
   class HamurIsland extends HTMLElement {
-    static observedAttributes = ["props", "component"]
+    static observedAttributes = OBSERVED
     connectedCallback(): void {
       islands.connected(this)
     }
