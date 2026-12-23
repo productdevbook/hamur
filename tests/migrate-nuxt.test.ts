@@ -55,7 +55,7 @@ test("hamur migrate nuxt writes tests/fixtures/migrate-nuxt-report.md byte for b
   expect(err).toEqual([])
   expect(code).toBe(0)
   expect(out).toEqual([
-    "hamur migrate nuxt: 53 uses in 13 files: 16 same, 31 manual, 6 none",
+    "hamur migrate nuxt: 75 uses in 21 files: 20 same, 48 manual, 7 none",
     "Wrote hamur-migration.md",
   ])
   expect(await readFile(join(dir, "hamur-migration.md"), "utf8")).toBe(await readFile(EXPECTED, "utf8"))
@@ -70,8 +70,8 @@ test("the agent format says how many uses need a hand edit instead of no problem
   expect(code).toBe(0)
   expect(out).toEqual([
     "hamur migrate: ok. 1 warning.",
-    "warning hamur-migration.md 31 of 53 uses need a hand edit.",
-    "hamur migrate nuxt: 53 uses in 13 files: 16 same, 31 manual, 6 none",
+    "warning hamur-migration.md 48 of 75 uses need a hand edit.",
+    "hamur migrate nuxt: 75 uses in 21 files: 20 same, 48 manual, 7 none",
     "Wrote hamur-migration.md",
   ])
 })
@@ -120,8 +120,8 @@ test("--write on a copy of migrate-nuxt-in gives tests/fixtures/migrate-nuxt-out
   expect(err).toEqual([])
   expect(code).toBe(0)
   expect(out).toEqual([
-    "hamur migrate nuxt: 53 uses in 13 files: 16 same, 31 manual, 6 none",
-    "Rewrote 12 files, moved 10; 4 uses are left to do (hamur-migration.md)",
+    "hamur migrate nuxt: 75 uses in 21 files: 20 same, 48 manual, 7 none",
+    "Rewrote 19 files, moved 14; 8 uses are left to do (hamur-migration.md)",
   ])
   expect(await contents(dir)).toEqual(await contents(OUT))
 })
@@ -144,8 +144,8 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
     ]),
   )
   expect(out.slice(-2)).toEqual([
-    "would hamur migrate nuxt: 53 uses in 13 files: 16 same, 31 manual, 6 none",
-    "would rewrite 12 files, move 10; 4 uses are left to do",
+    "would hamur migrate nuxt: 75 uses in 21 files: 20 same, 48 manual, 7 none",
+    "would rewrite 19 files, move 14; 8 uses are left to do",
   ])
   expect(await snapshot(dir)).toEqual(before)
 })
@@ -204,9 +204,9 @@ test("--force without --write, and a move through a linked folder out of dir, fa
   expect(await readdir(outside)).toEqual([])
 })
 
-test("the migrated copy builds with hamur build and / answers 200", async () => {
+test("the migrated copy builds with hamur build, and its pages, handlers, middleware and redirects answer", async () => {
   const app = await buildFixture("migrate-nuxt-in", {
-    // What the report leaves to the user before a build: the adapter installed, and the Hamur modules it names not added yet.
+    // What the report leaves to the user before a build: the adapter installed, the Hamur modules and pinia it names not added yet, and the use of an error in the middleware.
     framework: "vue",
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "nuxt", root, "--write")
@@ -218,12 +218,25 @@ test("the migrated copy builds with hamur build and / answers 200", async () => 
           .replace('import image from "@hamur/image";\n', "")
           .replace("  use: [image()],\n", ""),
       )
+      await rm(join(root, "app/stores"), { recursive: true })
+      await rm(join(root, "app/pages/cart.vue"))
+      const auth = join(root, "app/middleware/auth.ts")
+      await writeFile(auth, (await readFile(auth, "utf8")).replace(/.*useError.*\n/, ""))
     },
   })
   try {
     const response = await app.fetch("/", { headers: { accept: "text/html" } })
     expect(response.status).toBe(200)
     expect(await response.text()).toContain("About (0 useRoute in a string is not a use)")
+    expect(response.headers.get("x-powered-by")).toBe("movies")
+    expect(await (await app.fetch("/api/local")).json()).toEqual([{ id: 1, title: "Alien" }])
+    const moved = await app.fetch("/films/1?a=b", { redirect: "manual" })
+    expect([moved.status, moved.headers.get("location")]).toEqual([301, "/movies/1?a=b"])
+    const guarded = await app.fetch("/admin", { redirect: "manual" })
+    expect([guarded.status, guarded.headers.get("location")]).toEqual([302, "/login"])
+    const admin = await app.fetch("/admin", { headers: { accept: "text/html", cookie: "token=1" } })
+    expect(admin.status).toBe(200)
+    expect(await admin.text()).toContain("THE ADMIN")
   } finally {
     await app.close()
   }

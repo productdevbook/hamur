@@ -1,18 +1,9 @@
 import { redirect } from "hamur/app"
-import { createError, defineHandler } from "hamur/server"
-import { schema } from "./schema.ts"
+import { createError, defineHandler, std } from "hamur/server"
 
 const posts = new Map([["hello", { id: "hello", title: "Hello" }]])
 
-const idInput = schema<{ id: string }>(
-  { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-  (value) => {
-    const id = (value as { id?: unknown } | undefined)?.id
-    return typeof id === "string" && id
-      ? { value: { id } }
-      : { issues: [{ message: "An id is required", path: ["id"] }] }
-  },
-)
+const idInput = std.object({ id: std.string({ min: 1 }) })
 
 export const getPost = defineHandler({
   method: "GET",
