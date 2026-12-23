@@ -1,6 +1,6 @@
 # Migration report: Next.js
 
-`hamur migrate next` read 11 files: 38 uses, 7 same, 22 manual, 9 none. `--write` rewrites 14 of them.
+`hamur migrate next` read 11 files: 38 uses, 7 same, 24 manual, 7 none. `--write` rewrites 14 of them.
 
 | Source | Hamur | Status | Where | Rewrite | Note |
 |---|---|---|---|---|---|
@@ -12,8 +12,8 @@
 | `async default` | `reads` in the page | manual | `app/pages/blog/[slug].tsx:11` | no | move the data read into a `GET` handler in `server/`, name it in `export const reads` of the page or layout and take its data from `useData(reads)`; a `notFound()` or `redirect()` that depends on the data is thrown in the handler and decides the response |
 | `"use server"` | `defineHandler` (`hamur/server`) | manual | `app/blog/actions.ts:1` | no | there is no directive; a handler is an export of `server/index.ts`, and a form posts to it with `Form action={fn}` |
 | `"use client"` | – | none | `app/blog/like-button.tsx:1` | done | remove it; every component renders on the server and hydrates in the browser |
-| `cacheLife` | `cache.maxAge` | manual | `lib/rates.ts:1` | no | seconds, with `swr` and `staleMaxAge`, in `cache` of the `GET` handler |
-| `cacheTag` | – | none | `lib/rates.ts:1` | no | re-read the data with `refresh(event, fn, input)` in the handler that changes it |
+| `cacheLife` | `cacheLife` (`hamur/server`) | manual | `lib/rates.ts:1` | no | takes the event: `cacheLife(event, profile)` in a cached `GET` handler, or `cache: { profile }` of it |
+| `cacheTag` | `cacheTag` (`hamur/server`) | manual | `lib/rates.ts:1` | no | takes the event: `await cacheTag(event, tag)` in a cached `GET` handler, or `cache: { tags }` of it |
 | `connection` | – | none | `lib/rates.ts:2` | no | remove it; a page renders on each request unless a route rule prerenders it |
 | `"use cache"` | `cache` | manual | `lib/rates.ts:5` | no | `cache: { maxAge }` on the `GET` handler that reads the data, or an `isr` or `prerender` route rule for the whole page; an answer that depends on who asks has no `cache` |
 | `process.env` | `app/env.ts` | manual | `lib/rates.ts:8` | no | each variable is an entry of `defineEnv`, read from `#hamur/env/private` on the server; a `NEXT_PUBLIC_` one has `public: true` and comes from `#hamur/env/public`, since `process.env` in client code fails the build |
@@ -22,7 +22,7 @@
 | `middleware.*` | `defineServer({ middleware })` | manual | `middleware.ts:1` | no | a request step in `server/index.ts`; `NextResponse.rewrite(url)` becomes `return rewrite(path)` and `NextResponse.redirect(url)` `return redirect(to, 307)`; it does not run on a client navigation, so each handler that a guarded page reads checks the user too |
 | `next` | – | none | `next.config.ts:1` | no | Next's types; `useData(reads)` has the type of what the handlers return |
 | `next.config.*` | `hamur.config.ts` | manual | `next.config.ts:1` | no | with `defineConfig` of `hamur` and `framework: "react"`; each key has a row of its own |
-| `reactStrictMode` | – | none | `next.config.ts:4` | no | remove it |
+| `reactStrictMode` | `react.strictMode` | manual | `next.config.ts:4` | no | `true` when it is not set |
 | `cacheComponents` | – | none | `next.config.ts:5` | no | remove it; a page renders on each request, and `cache` of a handler or a route rule says what is kept |
 | `basePath` | `app.baseURL` | manual | `next.config.ts:6` | no | it ends with `/` |
 | `images` | `image` | manual | `next.config.ts:7` | no | with `@hamur/image` in `use` |

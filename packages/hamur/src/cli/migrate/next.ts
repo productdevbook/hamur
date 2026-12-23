@@ -914,9 +914,8 @@ export const next: MigrationSource = {
       },
       {
         glob: "pages/_document.*",
-        hamur: "–",
-        status: "none",
-        note: "Hamur writes the document; put its tags in `app.head` of `hamur.config.ts`",
+        hamur: "app.head",
+        note: "Hamur writes the document; put the tags and the attributes of `<html>` in `app.head` of `hamur.config.ts`",
       },
       ...["_error", "500"].map((name) => ({
         glob: `pages/${name}.*`,
@@ -1137,14 +1136,21 @@ export const next: MigrationSource = {
     ...imports("next/cache", [
       {
         name: "revalidatePath",
-        hamur: importedFrom("refresh", SERVER),
+        hamur: importedFrom("revalidatePath", SERVER),
         status: "manual",
-        note: "`refresh(event, fn, input)` in the handler primes the read the page makes next",
+        note: "it drops the cached answers of the path; the reads of the page run again after a handler succeeds, without a call",
       },
       {
         name: "revalidateTag",
-        status: "none",
-        note: "re-read the data with `refresh(event, fn, input)` in the handler",
+        hamur: importedFrom("revalidateTag", SERVER),
+        status: "manual",
+        note: '`revalidateTag(tag, "max")` becomes `revalidateTag(tag, { mode: "stale" })`; the tag is in `cache: { tags }` of a `GET` handler or in `cacheTag`',
+      },
+      {
+        name: "updateTag",
+        hamur: importedFrom("revalidateTag", SERVER),
+        status: "manual",
+        note: "`revalidateTag(tag)`: the next read waits for the new value",
       },
       {
         name: "unstable_cache",
@@ -1154,14 +1160,15 @@ export const next: MigrationSource = {
       },
       ...["cacheLife", "unstable_cacheLife"].map((name) => ({
         name,
-        hamur: code("cache.maxAge"),
+        hamur: importedFrom("cacheLife", SERVER),
         status: "manual" as const,
-        note: "seconds, with `swr` and `staleMaxAge`, in `cache` of the `GET` handler",
+        note: "takes the event: `cacheLife(event, profile)` in a cached `GET` handler, or `cache: { profile }` of it",
       })),
-      ...["cacheTag", "unstable_cacheTag", "updateTag"].map((name) => ({
+      ...["cacheTag", "unstable_cacheTag"].map((name) => ({
         name,
-        status: "none" as const,
-        note: "re-read the data with `refresh(event, fn, input)` in the handler that changes it",
+        hamur: importedFrom("cacheTag", SERVER),
+        status: "manual" as const,
+        note: "takes the event: `await cacheTag(event, tag)` in a cached `GET` handler, or `cache: { tags }` of it",
       })),
     ]),
     ...imports("next/server", [
@@ -1172,7 +1179,12 @@ export const next: MigrationSource = {
         note: "a plain `Response`; a request step returns `rewrite(path)` or `redirect(to)`",
       },
       { name: "NextRequest", hamur: code("event.request"), status: "manual", note: "a plain `Request`, on the event" },
-      { name: "after", status: "none", note: "run the work before the handler returns" },
+      {
+        name: "after",
+        hamur: importedFrom("after", SERVER),
+        status: "manual",
+        note: "takes the event: `after(event, fn)`",
+      },
       {
         name: "connection",
         status: "none",
@@ -1273,7 +1285,13 @@ export const next: MigrationSource = {
         status: "none" as const,
         note: "remove it; a page renders on each request, and `cache` of a handler or a route rule says what is kept",
       })),
-      { key: "reactStrictMode", status: "none", note: "remove it" },
+      { key: "reactStrictMode", to: "react.strictMode", status: "manual", note: "`true` when it is not set" },
+      {
+        key: "cacheLife",
+        to: "server.cache.profiles",
+        status: "manual",
+        note: "a profile is `{ maxAge, staleMaxAge, clientMaxAge }`, in seconds",
+      },
     ]),
   ],
   transforms: {

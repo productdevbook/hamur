@@ -430,9 +430,8 @@ export const sveltekit: MigrationSource = {
     ),
     convention(
       "src/hooks.*",
-      "–",
-      "a universal hook has no counterpart; `reroute` is a route rule and `transport` is a payload reducer",
-      { status: "none" },
+      "app/reroute.ts",
+      "`reroute` is `input(url)` of `app/reroute.ts` and `transport` is the export of `app/transport.ts`",
     ),
     ...["ts", "js"].map((ext): MigrationRow => ({
       match: { kind: "file", glob: `src/env.${ext}` },

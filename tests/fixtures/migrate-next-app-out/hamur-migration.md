@@ -1,6 +1,6 @@
 # Migration report: Next.js
 
-`hamur migrate next` read 25 files: 32 uses, 14 same, 14 manual, 4 none. `--write` rewrites 21 of them.
+`hamur migrate next` read 25 files: 32 uses, 14 same, 15 manual, 3 none. `--write` rewrites 21 of them.
 
 | Source | Hamur | Status | Where | Rewrite | Note |
 |---|---|---|---|---|---|
@@ -34,5 +34,5 @@
 | `"use server"` | `defineHandler` (`hamur/server`) | manual | `lib/actions.ts:1` | no | there is no directive; a handler is an export of `server/index.ts`, and a form posts to it with `Form action={fn}` |
 | `redirect` | `redirect` (`hamur/app`) | manual | `lib/session.ts:1` | done | thrown in a handler or route middleware, not in a component; 302 where Next answers 307, unless you give the status; another origin needs `{ external: true }` |
 | `next.config.*` | `hamur.config.ts` | manual | `next.config.ts:1` | no | with `defineConfig` of `hamur` and `framework: "react"`; each key has a row of its own |
-| `reactStrictMode` | – | none | `next.config.ts:1` | no | remove it |
+| `reactStrictMode` | `react.strictMode` | manual | `next.config.ts:1` | no | `true` when it is not set |
 | `next` | `hamur`, `@hamur/adapter-react` | manual | `package.json:6` | no | `bun remove next`, then `bun add hamur @hamur/adapter-react` |

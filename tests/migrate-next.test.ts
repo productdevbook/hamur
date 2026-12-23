@@ -8,7 +8,7 @@ import { buildFixture } from "./utils/app.ts"
 const FIXTURE = join(import.meta.dir, "fixtures/migrate-next-in")
 const EXPECTED = join(import.meta.dir, "fixtures/migrate-next-report.md")
 const OUT = join(import.meta.dir, "fixtures/migrate-next-out")
-const SUMMARY = "hamur migrate next: 38 uses in 11 files: 7 same, 22 manual, 9 none"
+const SUMMARY = "hamur migrate next: 38 uses in 11 files: 7 same, 24 manual, 7 none"
 const made: string[] = []
 
 async function copy(fixture = FIXTURE): Promise<string> {
