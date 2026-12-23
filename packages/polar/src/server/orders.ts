@@ -1,14 +1,17 @@
 import type { Database } from "@hamur/db"
+import type { Logger } from "hamur/server"
+import { diagnostic } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
 import { checkoutById, markPaid, markRefunded, noteOrder } from "./checkouts.ts"
-import { checkBy, checkFrom } from "./copy.ts"
+import { checkBy, checkFrom, deleteAgain, deletedAt } from "./copy.ts"
 import type { NewEvent } from "./event-rows.ts"
 import type { Events } from "./events.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unreadable, type PolarCall } from "./request.ts"
 import { amount, fieldsOf, orNull, polarIdOf, readable, text, time } from "./state.ts"
+import { HAMUR_W7222 } from "../diagnostics/HAMUR_W7222.ts"
 
 /** What is read of an order of Polar. */
 export interface PolarOrder {
@@ -48,6 +51,7 @@ export interface OrdersOptions {
   events: Pick<Events, "write">
   /** For how many milliseconds the state Polar gives may be the one before a change. */
   settle: number
+  log(): Logger
   now(): number
 }
 
@@ -88,7 +92,7 @@ export const orderOf = (data: unknown): PolarOrder | undefined =>
   })
 
 /** What an order changes: the checkout it came from, and the events the app is told. */
-export function createOrders({ server, names, database, call, externalIdOf, events, settle, now }: OrdersOptions) {
+export function createOrders({ server, names, database, call, externalIdOf, events, settle, log, now }: OrdersOptions) {
   /** The buyer by the app's ID. Polar still names a deleted customer by it when a new one has it, and the order is not the new one's. */
   async function buyerOf({ id, externalId, deleted }: PolarOrder["customer"]): Promise<string | null> {
     if (deleted || externalId === null) return null
@@ -119,12 +123,14 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     if (product === undefined) return []
     const { id, currency, customer } = order
     // First, since the order is not looked at again once its events are written, and whose it is may have to be asked.
-    if (customer.externalId !== null && !customer.deleted) {
+    const gone = customer.externalId === null ? undefined : await deletedAt(database(), server, customer.externalId)
+    if (gone && !customer.deleted) await deleteAgain(database(), server, customer.externalId!, new Date(now()))
+    if (customer.externalId !== null && !customer.deleted && !gone) {
       const settled = new Date(at.getTime() + settle)
       if (settled.getTime() > now()) await checkFrom(database(), server, customer.externalId, settled)
       else await checkBy(database(), server, customer.externalId, new Date(now()))
     }
-    const shared = { customer: await buyerOf(customer), order: id, product, currency }
+    const shared = { customer: gone ? null : await buyerOf(customer), order: id, product, currency }
     const news: NewEvent[] = []
     if (paid)
       news.push({
@@ -148,6 +154,12 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     return news
   }
 
+  /** Warns of a payment for an account the app had deleted: its deletion ends the subscription and gives no money back. */
+  async function warnOfDeleted({ id, customer }: PolarOrder, paidAt: Date): Promise<void> {
+    const gone = customer.externalId === null ? undefined : await deletedAt(database(), server, customer.externalId)
+    if (gone && paidAt > gone) log().warn(diagnostic(HAMUR_W7222, { order: id }))
+  }
+
   async function markCheckout({ id, checkout, full, paid, createdAt, customer }: PolarOrder): Promise<string> {
     if (checkout === null) return "nothing to do"
     if (full) {
@@ -156,6 +168,11 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     }
     const row = await checkoutById(database(), server, checkout)
     if (!row || !paid) return "nothing to do"
+    // Polar may sell to a customer of the app who has the email address of the guest.
+    if (row.guest) {
+      await markPaid(database(), server, checkout, new Date(createdAt))
+      return "stored"
+    }
     if (customer.externalId !== row.customer) return "not stored, the order is another customer's than the checkout"
     await markPaid(database(), server, checkout, new Date(createdAt))
     await noteOrder(database(), server, checkout, id, new Date(now() + GRANTED_BY))
@@ -182,7 +199,8 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     async apply(order: PolarOrder, news: OrderNews): Promise<string> {
       const marked = await markCheckout(order)
       const told = await newsOf(order, news)
-      await events.write(told)
+      const written = await events.write(told)
+      if (news.paidAt && written.includes(paidEventId(order.id))) await warnOfDeleted(order, news.paidAt)
       return told.length && marked === "nothing to do" ? "stored" : marked
     },
   }

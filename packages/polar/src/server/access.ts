@@ -29,6 +29,8 @@ export interface Access {
   hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   getBilling(who: Who): Promise<Billing>
   refreshBilling(who: Who): Promise<Billing>
+  /** Who `who` is, for `call`; `undefined` for a request without a customer. */
+  asked(call: string, who: Who): Promise<Asked | undefined>
   /** Throws for a name the config does not list. */
   checkBenefit(call: string, benefit: unknown): void
   /** Whether the request's customer has `benefit`; `undefined` without a customer. */
@@ -38,7 +40,7 @@ export interface Access {
 }
 
 /** Who is asked about, and the event the copy is read for; no event in a task. */
-interface Asked {
+export interface Asked {
   id: string
   event: HamurEvent | undefined
 }
@@ -160,6 +162,7 @@ export function createAccess({ server, names, database, read, store, now, ...sou
   }
 
   return {
+    asked: askedOf,
     checkBenefit,
     customer,
     opens: (event, benefit) => opened("requireAccess", event, benefit),
