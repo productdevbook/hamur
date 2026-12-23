@@ -170,7 +170,8 @@ export const getCameraCaptureError = (error: unknown): CameraCaptureError =>
 
 /** Whether a request may have failed because the chosen camera is gone, so another can be tried. */
 export const isCameraCaptureDeviceMissing = (error: unknown) =>
-  getCameraCaptureError(error) === 'not-found'
+  getCameraCaptureError(error) === 'not-found' &&
+  ((error as { constraint?: string }).constraint || 'deviceId') === 'deviceId'
 
 export interface CameraCaptureRequest {
   facingMode: CameraCaptureFacingMode
@@ -312,7 +313,7 @@ export const DEFAULT_CAMERA_CAPTURE_LABELS: CameraCaptureLabels = {
   unsupported: 'This browser cannot use the camera. Choose a file instead.',
   insecureContext: 'The camera only works on a secure (HTTPS) page. Choose a file instead.',
   notAllowed:
-    'The camera is blocked. Allow it for this site in the browser settings and try again, or choose a file instead.',
+    'The camera was not allowed. Start it again and allow it. If the browser does not ask, allow it for this site in the browser settings, or choose a file instead.',
   notFound: 'No camera was found. Connect one and try again, or choose a file instead.',
   inUse: 'Another app is using the camera. Close it and try again.',
   interrupted: 'The camera stopped. Start it again.',

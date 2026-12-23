@@ -482,6 +482,11 @@ const components = [
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
+  'CameraCapture',
+  'CameraCaptureAvatar',
+  'CameraCaptureDocument',
+  'CameraCaptureScan',
+  'CameraCaptureDialog',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -2097,7 +2102,17 @@ const TIMER_CLOCK_START = Date.UTC(2026, 0, 1, 10)
 const clockedComponents = new Set(['Timer', 'TimerStopwatch', 'TimerTarget', 'TimerExtend'])
 /** Examples that measure frames or timing and fail when other pages share the CPU. */
 // The three keep their choice in localStorage, which the pages of a context share and hear.
-const serialComponents = new Set<string>(['ColorMode', 'ColorModeSegment', 'ColorModeToggle'])
+const serialComponents = new Set<string>([
+  'ColorMode',
+  'ColorModeSegment',
+  'ColorModeToggle',
+  // The pages of a browser share its test camera.
+  'CameraCapture',
+  'CameraCaptureAvatar',
+  'CameraCaptureDocument',
+  'CameraCaptureScan',
+  'CameraCaptureDialog',
+])
 interface TimerNode {
   textContent: string | null
   getAttribute(name: string): string | null
@@ -3963,6 +3978,19 @@ const loadingOverlayOf = (page: Page) => {
     status: root.locator('[role=status]'),
     note: page.locator('.host .loading-overlay-note').last(),
   }
+}
+const cameraOf = (page: Page) => {
+  const root = page.locator('.camera-capture')
+  const button = (name: string) => root.getByRole('button', { name, exact: true })
+  const statusIs = (want: string, step: string) => attributeIs(root, 'data-status', want, step)
+  const take = async () => {
+    await statusIs('live', 'the camera')
+    await attributeIs(button('Take photo'), 'aria-disabled', null, 'the first frame')
+    await button('Take photo').click()
+    await statusIs('captured', 'Take photo')
+    await root.getByRole('img').waitFor()
+  }
+  return { button, statusIs, take }
 }
 const headerOf = (page: Page) => ({
   frame: page.locator('.host .header-frame'),
@@ -17419,6 +17447,67 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await focusIs(start, true, 'a whole import')
     return 'Tab goes from the blocked region to Cancel, which ends the import and returns focus to its button; a second import moves the progress bar and finishes'
   },
+  async CameraCapture(page) {
+    const { button, statusIs, take } = cameraOf(page)
+    await statusIs('idle', 'on mount')
+    await button('Start camera').click()
+    await take()
+    await button('Retake').click()
+    await take()
+    await button('Use photo').click()
+    await statusIs('idle', 'Use photo')
+    await textIs(page.locator('.host .camera-capture-file-name'), 'photo.jpg', 'Use photo')
+    await focusIs(button('Start camera'), true, 'Use photo')
+    return 'the camera starts on a press, a photo is taken, retaken and handed to the file upload, and focus returns to Start'
+  },
+  async CameraCaptureAvatar(page) {
+    const { button, take } = cameraOf(page)
+    await button('Start camera').click()
+    await take()
+    await button('Use photo').click()
+    await page.locator('.host .camera-capture-area').waitFor()
+    await page.locator('.host').getByRole('button', { name: 'Save avatar' }).click()
+    await page.locator('.host').getByAltText('Your avatar').waitFor()
+    return 'the photo opens in the cropper and its crop is shown'
+  },
+  async CameraCaptureDocument(page) {
+    const { button, take } = cameraOf(page)
+    const note = page.locator('.host .camera-capture-hint').last()
+    await textIs(note, 'No document yet.', 'on mount')
+    await button('Start camera').click()
+    await take()
+    await button('Use photo').click()
+    await until(
+      page,
+      async () => /^document\.jpg, \d+ kB$/.test((await note.textContent())?.trim() ?? ''),
+      true,
+      () => 'the note does not name the document',
+    )
+    return 'the photo is handed over under its file name'
+  },
+  async CameraCaptureScan(page) {
+    const { button, statusIs } = cameraOf(page)
+    await button('Start scanning').click()
+    await statusIs('live', 'Start scanning')
+    await button('Stop camera').click()
+    await statusIs('idle', 'Stop camera')
+    await page.locator('.host').getByLabel('Code', { exact: true }).fill('4006381333931')
+    await page.keyboard.press('Enter')
+    await textIs(page.locator('.host .camera-capture-codes li'), '4006381333931', 'Enter')
+    return 'the camera starts and stops, and a typed code joins the list'
+  },
+  async CameraCaptureDialog(page) {
+    const { button, take } = cameraOf(page)
+    const open = page.locator('.host').getByRole('button', { name: 'Take a photo' })
+    const dialog = page.getByRole('dialog', { name: 'Take a photo' })
+    await open.click()
+    await take()
+    await button('Use photo').click()
+    await dialog.waitFor({ state: 'hidden' })
+    await page.locator('.host').getByAltText('The photo you took').waitFor()
+    await focusIs(open, true, 'Use photo')
+    return 'the camera starts with the dialog, and Use photo closes it, shows the photo and returns focus'
+  },
   async Sticky(page) {
     const header = page.locator('.host .sticky-bar')
     const frame = page.locator('.host .sticky-frame')
@@ -19485,7 +19574,10 @@ const jobs = Math.max(
     Math.min(4, Math.floor(availableParallelism() / 2)),
 )
 
-const browser = await chromium.launch()
+// The Camera Capture examples get Chromium's own test picture, with no prompt.
+const browser = await chromium.launch({
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+})
 for (const viewport of [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 390, height: 844 },

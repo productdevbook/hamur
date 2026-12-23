@@ -1777,7 +1777,7 @@ function createApi(context: Writer): Omit<FileUploadApi, 'fieldScope'> {
     focus[1](focused)
   }
   const actions: FileUploadActions = {
-    add: (files) => controller.add(files, REASONS.imperativeAction),
+    add: (files) => controller.add([...files], REASONS.imperativeAction),
   }
   let input: HTMLInputElement | null = null
   const items = new Map<string, Element>()

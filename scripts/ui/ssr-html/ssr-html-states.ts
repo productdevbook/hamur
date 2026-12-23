@@ -119,8 +119,7 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason:
-        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -651,6 +650,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         'A button is named by its text: where the server cannot read the children it renders, the SeekButton with text writes the default name (`labels.seekForward` with the amount), which the primitive drops once the element is bound and its text is read',
     },
   ],
+  'camera-capture': [
+    {
+      framework: 'svelte',
+      attribute: 'aria-label',
+      reason:
+        "As Clipboard's Trigger: a Trigger's children are a snippet the server cannot read, so it writes its default name (`labels.start`) and the primitive drops it once the element is bound and reads its text",
+    },
+  ],
   timer: [
     {
       framework: 'svelte',
@@ -756,7 +763,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
+        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
     },
   ],
 }
@@ -832,6 +839,14 @@ knownDivergences['angle-slider'] = [
     reason:
       "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's, the Label's and the input's ids from, nor the Value's `for` that names the input and the input's `aria-labelledby` that names the Label: each part writes them when it upgrades",
   })),
+]
+expectedLogs['camera-capture'] = [
+  {
+    match: /^(?:hamur-camera-capture|button): the upgrade wrote (?:data-status|hidden) again$/,
+    states: (state) => state.props.autoStart === true && state.props.disabled !== true,
+    reason:
+      '`autoStart` asks for the camera when the Root binds, so the status leaves `idle` and the triggers follow, as in the five in their effects after hydrating',
+  },
 ]
 expectedLogs['angle-slider'] = [
   {

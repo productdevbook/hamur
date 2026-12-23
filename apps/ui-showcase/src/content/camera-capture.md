@@ -8,11 +8,13 @@ The platform alone is often enough. When all you need is one photo on a phone, `
 
 The camera needs a secure (HTTPS) page, and in a cross-origin frame `allow="camera"`. It is asked for on a press on `StartTrigger`, or on mount with `autoStart`; nothing reads it while the server renders. `error` says why it cannot be used: `unsupported`, `insecure-context`, `not-allowed`, `not-found`, `in-use`, `interrupted` or `failed`, and `ErrorMessage` shows a text for it, which your children replace and `labels` translates. A browser may report a missing camera as `not-allowed`. Keep a file input or a FileUpload next to it, as the first example does: it is the way through for someone with no camera, who refuses it or who cannot aim it.
 
-The camera is turned off on `StopTrigger`, on confirm, when `disabled`, on unmount, on `pagehide` and when the Root is no longer displayed, and a stream that arrives after the request was given up is stopped at once. A hidden tab does not turn it off, and a Root that is scrolled or moved off the screen keeps it on: unmount the Root or call `actionsRef.current.stop()`. A track that ends, or stays muted for three seconds on a visible page, is `interrupted`; nothing restarts on its own.
+The camera is turned off on `StopTrigger`, on confirm, when `disabled`, on unmount, on `pagehide` and when the Root is no longer displayed, and a stream that arrives after the request was given up is stopped at once. A start on a Root that is not displayed waits until it is. A hidden tab does not turn the camera off, and a Root that is scrolled or moved off the screen, or hidden with `visibility` or `opacity`, keeps it on: unmount the Root or call `actionsRef.current.stop()`. During the review the picture is off and the camera is still held, so a retake needs no new permission; whether its light goes out meanwhile is up to the browser. A track that ends, or stays muted for three seconds on a visible page, is `interrupted`; nothing restarts on its own.
 
 The photo holds the whole frame, also where your CSS crops the picture with `object-fit: cover`. A front camera is mirrored on screen (`mirror="auto"`) and the file is not, unless `mirrorCapture` is set; the Preview looks as the live picture did.
 
 To read codes, pass `detector`: a `BarcodeDetector`, or any object with the same `detect`, such as a WebAssembly polyfill. No decoder is bundled and the browser's own is not picked up by itself, since several browsers have none. `onDetect` gets each value once until it leaves the frame.
+
+
 
 ## Pattern
 

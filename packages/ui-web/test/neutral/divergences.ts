@@ -60,6 +60,7 @@ import {
   listsWave5Divergences,
   listsWave5JsdomDivergences,
 } from './divergences-lists-wave5.ts'
+import { cameraCaptureDivergences } from './divergences-camera-capture.ts'
 import { logBrowserDivergences, logDivergences } from './divergences-log.ts'
 import {
   treesBrowserDivergences,
@@ -1026,6 +1027,7 @@ export const knownDivergences = [
   ...pickersDivergences,
   ...listsWave5Divergences,
   ...logDivergences,
+  ...cameraCaptureDivergences,
   ...treesDivergences,
 ]
 

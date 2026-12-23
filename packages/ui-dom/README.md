@@ -1087,8 +1087,8 @@ the Root's last child), `cameraCaptureTags`, `cameraCaptureDocs`, `cameraCapture
 ErrorMessage's text). One `getUserMedia` call is open at a time: the same request made again while the
 prompt is open takes it over, another waits for it, and a stream nobody waits for is stopped. The
 tracks are stopped on a stop, a confirm, `disabled`, unmount, `pagehide` and when a
-`ResizeObserver` sees the Root without a place on the page. A change of `deviceId`, `facingMode` or
-`constraints` stops the camera and asks again; a chosen camera that is gone is replaced by any other.
+`ResizeObserver` sees the Root without a place on the page. A start on a Root without
+a place waits for one. A change of `deviceId`, `facingMode` or `constraints` stops the camera and asks again; a chosen camera that is gone is replaced by any other.
 A track that ends, or stays muted for three seconds on a visible page, is `interrupted`. The photo is
 drawn to a canvas from the Video; the track is disabled, not stopped, until the retake. The Video sets
 `muted`, `autoplay` and `playsinline` on its element. Focus moves only when the element that has it goes

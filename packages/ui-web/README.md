@@ -1113,10 +1113,16 @@ events.
   <hamur-camera-capture-video><video></video></hamur-camera-capture-video>
   <hamur-camera-capture-preview><img /></hamur-camera-capture-preview>
   <hamur-camera-capture-error-message></hamur-camera-capture-error-message>
-  <hamur-camera-capture-start-trigger><button>Start camera</button></hamur-camera-capture-start-trigger>
-  <hamur-camera-capture-capture-trigger><button>Take photo</button></hamur-camera-capture-capture-trigger>
+  <hamur-camera-capture-start-trigger
+    ><button>Start camera</button></hamur-camera-capture-start-trigger
+  >
+  <hamur-camera-capture-capture-trigger
+    ><button>Take photo</button></hamur-camera-capture-capture-trigger
+  >
   <hamur-camera-capture-retake-trigger><button>Retake</button></hamur-camera-capture-retake-trigger>
-  <hamur-camera-capture-confirm-trigger><button>Use photo</button></hamur-camera-capture-confirm-trigger>
+  <hamur-camera-capture-confirm-trigger
+    ><button>Use photo</button></hamur-camera-capture-confirm-trigger
+  >
   <hamur-camera-capture-stop-trigger><button>Stop</button></hamur-camera-capture-stop-trigger>
   <hamur-camera-capture-device-select><select></select></hamur-camera-capture-device-select>
 </hamur-camera-capture>

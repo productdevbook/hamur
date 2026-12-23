@@ -61,7 +61,7 @@ const deviceSelect: PartHooks = {
   },
   bind(element, instance) {
     const select = element as HTMLSelectElement
-    const own = select.options.length > 0
+    const own = select.firstElementChild !== null
     const added: HTMLOptionElement[] = []
     const stop = instance.watch((tracker) => {
       const view = instance.view(tracker)

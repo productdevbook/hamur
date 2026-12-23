@@ -2,6 +2,18 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { loadKernel } from '../../ui-core/test/primitive/kernel'
 import { renderCameraCapture, stub } from './camera-capture-fixture'
 
+const isWebKit =
+  typeof navigator !== 'undefined' && /AppleWebKit(?!.*(Chrome|jsdom))/.test(navigator.userAgent)
+
+/** Firefox delivers no event a script dispatches on a real track. */
+function ownEvents(track: MediaStreamTrack) {
+  const events = new EventTarget()
+  for (const key of ['addEventListener', 'removeEventListener', 'dispatchEvent'] as const) {
+    stub(track, key, events[key].bind(events))
+  }
+  return track
+}
+
 // The picture of the fake camera: its left half is red, its right half blue.
 describe.skipIf(typeof document === 'undefined')('CameraCapture in a browser', () => {
   let k: Awaited<ReturnType<typeof loadKernel>>
@@ -36,7 +48,7 @@ describe.skipIf(typeof document === 'undefined')('CameraCapture in a browser', (
       async getUserMedia() {
         requests += 1
         const stream = canvas.captureStream(30)
-        tracks.push(...stream.getTracks())
+        for (const track of stream.getTracks()) tracks.push(ownEvents(track))
         return stream
       },
     })
@@ -61,8 +73,14 @@ describe.skipIf(typeof document === 'undefined')('CameraCapture in a browser', (
   type Rendered = ReturnType<typeof render>
   const statusOf = ({ root }: Rendered) => root.getAttribute('data-status')
   const ready = (rendered: Rendered) =>
-    vi.waitFor(() =>
-      expect(rendered.get('captureTrigger')?.hasAttribute('aria-disabled')).toBe(false),
+    vi.waitFor(
+      () => {
+        const video = rendered.get('video') as HTMLVideoElement
+        // WebKit gives an element that joins a canvas stream late no frame until it loads again.
+        if (isWebKit && video.readyState < 2) video.load()
+        expect(rendered.get('captureTrigger')?.hasAttribute('aria-disabled')).toBe(false)
+      },
+      { timeout: 5000, interval: isWebKit ? 500 : 50 },
     )
   const live = async (options?: Record<string, unknown>, container?: HTMLElement) => {
     const rendered = render(options, container)
@@ -176,6 +194,23 @@ describe.skipIf(typeof document === 'undefined')('CameraCapture in a browser', (
       dialog.close()
       await vi.waitFor(() => expect(tracks[0].readyState).toBe('ended'))
     })
+
+    it.each([{ display: 'block' }, { display: 'contents' }])(
+      'waits with `start()` until a Root with display: $display is shown',
+      async ({ display }) => {
+        const actionsRef = { current: null as { start(): void } | null }
+        const container = document.createElement('div')
+        container.style.display = 'none'
+        document.body.append(container)
+        const rendered = render({ actionsRef }, container)
+        rendered.root.style.display = display
+        actionsRef.current!.start()
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(requests).toBe(0)
+        container.style.display = ''
+        await vi.waitFor(() => expect(tracks[0]?.readyState).toBe('live'))
+      },
+    )
 
     it('stays on for a Root that is moved off the screen', async () => {
       const rendered = await live()

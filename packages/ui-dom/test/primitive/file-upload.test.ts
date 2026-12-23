@@ -143,6 +143,20 @@ describe('fileUploadPrimitive in the DOM', () => {
     expect(actionsRef.current).toBe(null)
   })
 
+  it('adds the files of the call, not what its array becomes while `validate` is pending', async () => {
+    const onValueChange = vi.fn()
+    const actionsRef = {
+      current: null as import('../../src/file-upload').FileUploadActions | null,
+    }
+    upload([], { onValueChange, actionsRef, validate: async () => null })
+    const photo = makeFile('photo.jpg', 'image/jpeg')
+    const files = [photo]
+    actionsRef.current!.add(files)
+    files.push(makeFile('later.jpg', 'image/jpeg'))
+    await flush()
+    expect(onValueChange.mock.calls[0][0]).toEqual([photo])
+  })
+
   it('keeps Clear disabled while there is nothing to clear', () => {
     const instance = create()
     const clear = instance.part('clear' as never).evaluate({})

@@ -185,10 +185,10 @@ const SUITES: {
         'menu,context-menu,menubar,navigation-menu,spotlight',
         'hotkeys,visually-hidden,skip-nav-link,sticky,header,loading-overlay,presence,live-announcer,clipboard,focus-trap,composite,qr-code,agent-avatar',
         'progress-group,meter-group,breadcrumb,pagination,segment-group,stepper,timer,overflow-list',
-        'splitter,floating-panel,carousel,marquee,tour,media-player,sidebar,lightbox,calendar-heatmap',
+        'splitter,floating-panel,carousel,marquee,tour,media-player,camera-capture,sidebar,lightbox,calendar-heatmap',
         'password-input,search-field,masked-input,currency-input,phone-input,textarea-autosize,editable,prompt-input',
         'rating,rating-display,angle-slider,image-compare,bottom-navigation,link-card,color-mode,loading-overlay,color-swatch,color-swatch-picker,color-picker',
-        'tag-group,tags-input,mention-input,signature-pad,file-upload,image-cropper,camera-capture',
+        'tag-group,tags-input,mention-input,signature-pad,file-upload,image-cropper',
         'date-field,date-time-field,time-field,month-field,year-field',
         'calendar,range-calendar,month-calendar,month-range-calendar,year-calendar,year-range-calendar,week-calendar',
         'date-picker,date-range-picker,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,week-picker,scheduler',
@@ -224,24 +224,9 @@ const BUILDS: Record<string, Build> = {
   solid: { cwd: 'packages/ui-solid', command: ['bun', 'run', 'build'] },
   web: { cwd: 'packages/ui-web', command: ['bun', 'run', 'build'] },
   // The size budget (BN-182): about a minute of one core, so only with `--size`.
-  size: {
-    cwd: '.',
-    command: [
-      'bun',
-      '--preload',
-      './scripts/ui/lib/typescript6.bun.ts',
-      'scripts/ui/perf/index.ts',
-      'size',
-    ],
-    optIn: 'size',
-  },
+  size: { cwd: '.', command: ['bun', '--preload', './scripts/ui/lib/typescript6.bun.ts', 'scripts/ui/perf/index.ts', 'size'], optIn: 'size' },
   // The generated docs data matches the sources (07 · Data): about 3s, so on every run.
-  docs: {
-    cwd: '.',
-    command: ['bun', 'scripts/ui/docs/gen.ts', '--check'],
-    check: true,
-    quick: true,
-  },
+  docs: { cwd: '.', command: ['bun', 'scripts/ui/docs/gen.ts', '--check'], check: true, quick: true },
   // Adapter logic does not grow over scripts/ui/reports/logic-budget-baseline.json (BN-288): under a second.
   'logic-budget': {
     cwd: '.',
@@ -497,12 +482,7 @@ function selectionOf(ref: string | undefined, named: string[] | undefined): Sele
       if (BUILDS[pkg]) selection.builds.add(pkg)
       reason = `${suitesOf(pkg).join(', ') || 'no suite'} in full${BUILDS[pkg] ? `, ${pkg}/build` : ''}`
     } else if (
-      [
-        'bun.lock',
-        'package.json',
-        'scripts/ui/vitest.config.mts',
-        'scripts/ui/vitest.shared.mts',
-      ].includes(file)
+      ['bun.lock', 'package.json', 'scripts/ui/vitest.config.mts', 'scripts/ui/vitest.shared.mts'].includes(file)
     ) {
       selection.all = true
       reason = 'every test'
@@ -1430,17 +1410,11 @@ function build(name: string): Promise<Outcome> {
 // The showcase's tsconfig extends the file `hamur typegen` writes, and Vitest reads it for every file of the app a test imports.
 const SHOWCASE = resolve(ROOT, 'apps/ui-showcase')
 if (jobsList.length && !existsSync(resolve(SHOWCASE, '.hamur/tsconfig.json'))) {
-  const typegen = spawnSync(
-    'bun',
-    [resolve(ROOT, 'packages/hamur/bin/hamur.ts'), 'typegen', SHOWCASE],
-    {
-      encoding: 'utf8',
-    },
-  )
+  const typegen = spawnSync('bun', [resolve(ROOT, 'packages/hamur/bin/hamur.ts'), 'typegen', SHOWCASE], {
+    encoding: 'utf8',
+  })
   if (typegen.status !== 0) {
-    process.stderr.write(
-      `hamur typegen failed in ${relative(ROOT, SHOWCASE)}\n${typegen.stdout}${typegen.stderr}`,
-    )
+    process.stderr.write(`hamur typegen failed in ${relative(ROOT, SHOWCASE)}\n${typegen.stdout}${typegen.stderr}`)
     process.exit(1)
   }
 }

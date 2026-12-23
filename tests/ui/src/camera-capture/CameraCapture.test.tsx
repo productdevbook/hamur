@@ -495,6 +495,27 @@ describe.skipIf(!ported)('<CameraCapture />', () => {
       await waitFor(() => expect(camera.calls).toHaveLength(1))
     })
 
+    it.skipIf(isJSDOM)('waits with start() until the Root is displayed', async () => {
+      const camera = installCamera()
+      const actions = actionsRef()
+      function Page({ hidden }: { hidden?: boolean }) {
+        return (
+          <div style={{ display: hidden ? 'none' : undefined }}>
+            <Camera rootProps={{ actionsRef: actions }} />
+          </div>
+        )
+      }
+      const { setProps } = await render(<Page hidden />)
+      await act(async () => {
+        actions.current.start()
+      })
+      expect([status(), camera.calls.length]).toEqual(['idle', 0])
+
+      await setProps({ hidden: false })
+      await waitFor(() => expect(camera.calls).toHaveLength(1))
+      expect(status()).toBe('starting')
+    })
+
     it('requests on mount with autoStart, once', async () => {
       const camera = installCamera()
       await render(<Camera rootProps={{ autoStart: true }} />)
@@ -507,8 +528,8 @@ describe.skipIf(!ported)('<CameraCapture />', () => {
 
   describe('errors', () => {
     it.each([
-      { name: 'NotAllowedError', expected: 'not-allowed', text: /camera is blocked/ },
-      { name: 'SecurityError', expected: 'not-allowed', text: /camera is blocked/ },
+      { name: 'NotAllowedError', expected: 'not-allowed', text: /camera was not allowed/ },
+      { name: 'SecurityError', expected: 'not-allowed', text: /camera was not allowed/ },
       { name: 'NotFoundError', expected: 'not-found', text: /No camera was found/ },
       { name: 'OverconstrainedError', expected: 'not-found', text: /No camera was found/ },
       { name: 'NotReadableError', expected: 'in-use', text: /Another app is using/ },
@@ -536,7 +557,7 @@ describe.skipIf(!ported)('<CameraCapture />', () => {
       await camera.last().refuse('NotAllowedError')
 
       expect(get('error')).toHaveTextContent('Allow the camera in settings.')
-      expect(get('error')).not.toHaveTextContent('blocked')
+      expect(get('error')).not.toHaveTextContent('was not allowed')
     })
 
     it('tries again from the error', async () => {
@@ -702,6 +723,19 @@ describe.skipIf(!ported)('<CameraCapture />', () => {
       await flush()
       expect(camera.last().constraints.video.deviceId).toEqual({ exact: 'b' })
       expect(camera.states()).toEqual(['ended'])
+    })
+
+    it('shows a controlled deviceId that changes after a stop', async () => {
+      const camera = installCamera()
+      const { setProps } = await render(<Camera rootProps={{ deviceId: null }} />)
+      await goLive(camera)
+      await press('stop')
+      expect(select().value).toBe('a')
+
+      await setProps({ rootProps: { deviceId: 'b' } })
+      await flush()
+      expect(select().value).toBe('b')
+      expect(camera.calls).toHaveLength(1)
     })
 
     it('falls back once to any camera when the chosen one is gone', async () => {

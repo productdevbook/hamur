@@ -14,22 +14,32 @@ import '../../src/camera-capture/index'
 
 const PRIMITIVE = cameraCapturePrimitive as unknown as Primitive
 
-/** The tree of `cameraCaptureTree` while `idle`: the StartTrigger and the status. */
+const TRIGGERS = [
+  ['startTrigger', 'Start camera'],
+  ['captureTrigger', 'Take photo'],
+  ['retakeTrigger', 'Retake'],
+  ['confirmTrigger', 'Use photo'],
+  ['stopTrigger', 'Stop'],
+] as const
+
+/** The tree of `cameraCaptureTree` while `idle`: the StartTrigger, or every trigger with `keepMounted`, and the status. */
 function cameraCapture(): WebBuilder {
   const names = nameOf(PRIMITIVE.name)
   return {
     tags: cameraCaptureTags,
     nameOf: names,
-    authored: optionNames(PRIMITIVE),
+    authored: [...optionNames(PRIMITIVE), 'keep-mounted'],
     properties: (props) => ({ [names('root')]: authoredOf(PRIMITIVE, props).properties }),
-    markup(props) {
+    markup({ keepMounted, ...props }) {
       const instance = serverInstance(PRIMITIVE, props)
       const at = partOf(instance, names, cameraCaptureTags)
       const html = element(
         names('root'),
         cameraCaptureTags.root,
         attributesOf(instance, 'root'),
-        at('startTrigger', { text: 'Start camera' }, 'Start camera') + at('status', {}),
+        TRIGGERS.slice(0, keepMounted ? undefined : 1)
+          .map(([slot, text]) => at(slot, { keepMounted, text }, text))
+          .join('') + at('status', {}),
         authoredOf(PRIMITIVE, props).attributes,
       )
       instance.destroy()

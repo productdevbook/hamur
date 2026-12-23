@@ -66,7 +66,10 @@ export interface CameraCaptureDetector {
 }
 
 export interface CameraCaptureActions {
-  /** Requests the camera; nothing while it runs or the component is disabled. */
+  /**
+   * Requests the camera, once the Root is displayed; nothing while it runs or the component is
+   * disabled.
+   */
   start(): void
   /** Turns the camera off and drops a photo that was not confirmed. */
   stop(): void
@@ -190,6 +193,9 @@ export interface CameraCaptureApi {
 
 const getSelectedDevice = (state: CameraCaptureView) => state.activeDeviceId ?? state.deviceId ?? ''
 
+// An empty control has a border while it is displayed, and no content.
+const BORDER_BOX: ResizeObserverOptions = { box: 'border-box' }
+
 const NO_DEVICES: readonly CameraCaptureDevice[] = []
 
 const parentOf = (element: Element): Element | null =>
@@ -209,6 +215,8 @@ function isRendered(element: Element): boolean {
   }
   return true
 }
+
+type Source = [reason: CameraCaptureStatusChangeReason, event?: Event | undefined]
 
 const stopTracks = (stream: MediaStream) => {
   for (const track of stream.getTracks()) track.stop()
@@ -246,7 +254,8 @@ function createCameraCaptureRuntime(context: {
   let isDetecting = false
   let isWaiting = false
   let brokenDetector: CameraCaptureDetector | null = null
-  let isAutoStartPending = false
+  /** A start that waits until the Root is displayed. */
+  let waiting: Source | null = null
   let observer: ResizeObserver | null = null
   let focus: { from: Element | null; part: CameraCapturePart } | null = null
   let movedTo: Element | null = null
@@ -463,9 +472,12 @@ function createCameraCaptureRuntime(context: {
 
   const connectVideo = () => {
     if (!video || !stream || video.srcObject === stream) return
-    video.srcObject = stream
-    // Rejected when the stream is taken away before it plays.
-    video.play()?.catch(() => {})
+    const playing = stream
+    video.srcObject = playing
+    video.play()?.catch((error: unknown) => {
+      const isCutShort = (error as Error | undefined)?.name === 'AbortError'
+      if (video?.srcObject === playing && !isCutShort) fail('failed', error)
+    })
   }
 
   const readFrame = () => {
@@ -528,11 +540,10 @@ function createCameraCaptureRuntime(context: {
     refreshDevices()
   }
 
-  type Source = [reason: CameraCaptureStatusChangeReason, event?: Event | undefined]
-
   const start = (...[reason, event]: Source) => {
     if (!root || options.disabled || (state.status !== 'idle' && state.status !== 'error')) return
-    isAutoStartPending = false
+    waiting = isRendered(root) ? null : [reason, event]
+    if (waiting) return
     isSwitching = false
     brokenDetector = null
     const isInsecure = ownerWindow(root).isSecureContext === false
@@ -546,7 +557,7 @@ function createCameraCaptureRuntime(context: {
   }
 
   const stop = (...[reason, event]: Source) => {
-    isAutoStartPending = false
+    waiting = null
     if (state.status === 'idle' || state.status === 'error') return
     release()
     dropPhoto()
@@ -575,51 +586,49 @@ function createCameraCaptureRuntime(context: {
 
   const capture = (...[reason, event]: Source) => {
     if (!root || !video || !state.ready || state.status !== 'live' || isEncoding) return
-    const { videoWidth: width, videoHeight: height } = video
-    const canvas = ownerDocument(root).createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const drawing = canvas.getContext('2d')
-    if (!drawing || !width || !height) {
-      fail('failed', undefined, reason, event)
-      return
-    }
+    if (video.readyState < 2) return
     const { mirrorCapture, fileName } = options
-    if (mirrorCapture) {
-      drawing.translate(width, 0)
-      drawing.scale(-1, 1)
-    }
-    drawing.drawImage(video, 0, 0, width, height)
     const mirrored = isCameraCaptureMirrored(options.mirror, state.facing) !== mirrorCapture
     const owner = generation
     isEncoding = true
-    canvas.toBlob(
-      (blob) => {
-        if (owner !== generation || !root) return
-        isEncoding = false
-        if (!blob) {
-          fail('failed', undefined, reason, event)
-          return
-        }
-        const win = ownerWindow(root) as Window & typeof globalThis
-        photo = new win.File([blob], getCameraCaptureFileName(fileName, blob.type), {
-          type: blob.type,
-          lastModified: Date.now(),
-        })
-        // The browser may let the camera rest until the retake, without asking again.
-        if (track) track.enabled = false
-        muted.clear()
-        stopDetection()
-        const next = confirming
-        confirming = null
-        move({ type: 'capture' }, reason, event, labels().captured, {
-          still: { url: win.URL.createObjectURL(photo), mirrored },
-        })
-        if (next) confirm(next.reason, next.event)
-      },
-      options.type,
-      options.quality,
-    )
+    const encoded = (blob: Blob | null) => {
+      if (owner !== generation || !root) return
+      isEncoding = false
+      if (!blob) {
+        fail('failed', undefined, reason, event)
+        return
+      }
+      const win = ownerWindow(root) as Window & typeof globalThis
+      photo = new win.File([blob], getCameraCaptureFileName(fileName, blob.type), {
+        type: blob.type,
+        lastModified: Date.now(),
+      })
+      // The browser may let the camera rest until the retake, without asking again.
+      if (track) track.enabled = false
+      muted.clear()
+      stopDetection()
+      const next = confirming
+      confirming = null
+      move({ type: 'capture' }, reason, event, labels().captured, {
+        still: { url: win.URL.createObjectURL(photo), mirrored },
+      })
+      if (next) confirm(next.reason, next.event)
+    }
+    try {
+      const { videoWidth: width, videoHeight: height } = video
+      const canvas = ownerDocument(root).createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const drawing = canvas.getContext('2d')!
+      if (mirrorCapture) {
+        drawing.translate(width, 0)
+        drawing.scale(-1, 1)
+      }
+      drawing.drawImage(video, 0, 0, width, height)
+      canvas.toBlob(encoded, options.type, options.quality)
+    } catch (error) {
+      fail('failed', error, reason, event)
+    }
   }
 
   const retake = (...[reason, event]: Source) => {
@@ -675,10 +684,11 @@ function createCameraCaptureRuntime(context: {
     if (!video || !root || !state.ready || ownerDocument(root).hidden) return
     if (state.status !== 'live') return
     isDetecting = true
-    const owner = generation
+    const known = seen
     const source = video
+    // A new session, also a retake on the same track, begins with a `seen` of its own.
     const isCurrent = () =>
-      owner === generation && state.status === 'live' && options.detector === detector
+      seen === known && state.status === 'live' && options.detector === detector
     const run = async () => detector.detect(source)
     run()
       .then(
@@ -719,6 +729,8 @@ function createCameraCaptureRuntime(context: {
     }
     if ((state.status === 'live' || state.status === 'starting') && requestKey !== keyOf()) {
       restart()
+    } else if (state.activeDeviceId && state.deviceId && state.deviceId !== requestedDevice) {
+      context.set('activeDeviceId', null)
     }
     changeEvent = undefined
     detect()
@@ -726,7 +738,7 @@ function createCameraCaptureRuntime(context: {
 
   const observe = (element: Element) => {
     observed.add(element)
-    observer?.observe(element)
+    observer?.observe(element, BORDER_BOX)
     return () => {
       observed.delete(element)
       observer?.unobserve(element)
@@ -736,7 +748,7 @@ function createCameraCaptureRuntime(context: {
   const checkPlace = () => {
     if (!root) return
     if (isRendered(root)) {
-      if (isAutoStartPending) start(REASONS.none)
+      if (waiting) start(...waiting)
     } else if (state.status !== 'idle') stop(REASONS.none)
   }
 
@@ -772,7 +784,7 @@ function createCameraCaptureRuntime(context: {
     place.clear()
     focus = null
     movedTo = null
-    isAutoStartPending = false
+    waiting = null
   }
 
   return {
@@ -784,7 +796,7 @@ function createCameraCaptureRuntime(context: {
       const win = ownerWindow(element) as Window & typeof globalThis
       if (win.ResizeObserver) {
         observer = new win.ResizeObserver(handleResize)
-        for (const each of observed) observer.observe(each)
+        for (const each of observed) observer.observe(each, BORDER_BOX)
       }
       const stops = [
         observe(element),
@@ -804,10 +816,7 @@ function createCameraCaptureRuntime(context: {
       )
       const stopProps = watchProps?.(sync)
       if (stopProps) stops.push(stopProps)
-      if (options.autoStart && !options.disabled) {
-        if (isRendered(element)) start(REASONS.none)
-        else isAutoStartPending = true
-      }
+      if (options.autoStart) start(REASONS.none)
       return () => {
         for (const each of stops) each()
         dispose()
@@ -822,12 +831,9 @@ function createCameraCaptureRuntime(context: {
       element.muted = true
       element.autoplay = true
       element.setAttribute('playsinline', '')
-      const stops = [
-        ...['loadedmetadata', 'loadeddata', 'playing', 'resize'].map((type) =>
-          addEventListener(element, type as 'resize', readFrame),
-        ),
-        observe(element),
-      ]
+      const stops = ['loadedmetadata', 'loadeddata', 'playing', 'resize'].map((type) =>
+        addEventListener(element, type as 'resize', readFrame),
+      )
       connectVideo()
       return () => {
         for (const each of stops) each()
@@ -842,12 +848,18 @@ function createCameraCaptureRuntime(context: {
     attachPart(part, element, watchProps) {
       const entry = { part, element }
       parts.add(entry)
+      const stops = [
+        observe(element),
+        // Without a `relatedTarget` the window lost the focus, as to the permission prompt.
+        addEventListener(element, 'blur', ({ relatedTarget }) => {
+          if (relatedTarget && movedTo === element) movedTo = null
+        }),
+      ]
       const stopProps = watchProps?.(settleFocus)
-      const stopObserving = part === 'preview' ? observe(element) : undefined
+      if (stopProps) stops.push(stopProps)
       settleFocus()
       return () => {
-        stopProps?.()
-        stopObserving?.()
+        for (const each of stops) each()
         parts.delete(entry)
       }
     },
@@ -863,12 +875,8 @@ function createCameraCaptureRuntime(context: {
       const { value } = select
       changeEvent = event
       context.change('deviceId', value, { reason: REASONS.inputChange, event })
-      if (state.deviceId === value) {
-        context.set('activeDeviceId', null)
-      } else {
-        // Shown again until a controlled `deviceId` follows.
-        select.value = getSelectedDevice(state)
-      }
+      // Shown again until a controlled `deviceId` follows.
+      if (state.deviceId !== value) select.value = getSelectedDevice(state)
     },
   }
 }
@@ -951,7 +959,7 @@ const attach = (name: CameraCapturePart | 'device') => (el: Element, part: Part)
 
 type Trigger = 'start' | 'capture' | 'retake' | 'confirm' | 'stop'
 
-interface TriggerProps extends Labelling {
+export interface CameraCaptureTriggerProps extends Labelling {
   readonly keepMounted: boolean
   readonly nativeButton: boolean
   readonly text?: string | undefined
@@ -968,7 +976,8 @@ const pressableTrigger = (trigger: Trigger) =>
     slot: `${trigger}Trigger`,
     disabled: (state: CameraCaptureView, options: CameraCaptureOptions) =>
       isTriggerDisabled(trigger, state, options),
-    native: (_: CameraCaptureOptions, props: TriggerProps) => props.nativeButton ?? true,
+    native: (_: CameraCaptureOptions, props: CameraCaptureTriggerProps) =>
+      props.nativeButton ?? true,
     focusableWhenDisabled: () => true,
   })
 
@@ -988,7 +997,11 @@ const triggerSlot = (trigger: Trigger) => ({
   },
   attrs: {
     hidden: (state: CameraCaptureView) => on(!isCameraCapturePartShown(trigger, state.status)),
-    'aria-label': (_: CameraCaptureView, options: CameraCaptureOptions, props: TriggerProps) =>
+    'aria-label': (
+      _: CameraCaptureView,
+      options: CameraCaptureOptions,
+      props: CameraCaptureTriggerProps,
+    ) =>
       props['aria-label'] ??
       (isClipboardTriggerNamed({
         label: undefined,
@@ -997,8 +1010,11 @@ const triggerSlot = (trigger: Trigger) => ({
       })
         ? undefined
         : getCameraCaptureLabels(options.labels)[trigger]),
-    'aria-labelledby': (_: CameraCaptureView, __: CameraCaptureOptions, props: TriggerProps) =>
-      props['aria-labelledby'],
+    'aria-labelledby': (
+      _: CameraCaptureView,
+      __: CameraCaptureOptions,
+      props: CameraCaptureTriggerProps,
+    ) => props['aria-labelledby'],
     // Enabled, a focusable button writes no `aria-disabled` (not `"false"`).
     'aria-disabled': (state: CameraCaptureView, options: CameraCaptureOptions) =>
       isTriggerDisabled(trigger, state, options) ? 'true' : undefined,
@@ -1006,7 +1022,7 @@ const triggerSlot = (trigger: Trigger) => ({
     'data-disabled': (state: CameraCaptureView, options: CameraCaptureOptions) =>
       on(isTriggerDisabled(trigger, state, options)),
   },
-  present: (state: CameraCaptureView, _: CameraCaptureOptions, props: TriggerProps) =>
+  present: (state: CameraCaptureView, _: CameraCaptureOptions, props: CameraCaptureTriggerProps) =>
     props.keepMounted || isCameraCapturePartShown(trigger, state.status),
   instant: true,
   press: (part: Part, event: Event) => part.api.press(trigger, event),

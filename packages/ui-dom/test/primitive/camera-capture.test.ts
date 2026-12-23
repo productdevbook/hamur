@@ -31,7 +31,7 @@ interface Call {
   /** The tracks that were live when the call was made. */
   live: number
   grant(deviceId?: string, facingMode?: string): Promise<FakeTrack>
-  refuse(name: string): Promise<void>
+  refuse(name: string, constraint?: string): Promise<void>
 }
 
 class FakeDevices extends EventTarget {
@@ -57,8 +57,8 @@ class FakeDevices extends EventTarget {
             await flush()
             return track
           },
-          refuse: async (name) => {
-            reject(Object.assign(new Error(name), { name }))
+          refuse: async (name, constraint) => {
+            reject(Object.assign(new Error(name), { name, constraint }))
             await flush()
           },
         })
@@ -100,6 +100,8 @@ describe('cameraCapturePrimitive', () => {
     undo.push(
       stub(navigator, 'mediaDevices', devices),
       stub(HTMLMediaElement.prototype, 'play', () => Promise.resolve()),
+      // A browser takes only a real stream.
+      stub(HTMLMediaElement.prototype, 'srcObject', null),
       stub(HTMLCanvasElement.prototype, 'getContext', () => drawing),
       stub(
         HTMLCanvasElement.prototype,
@@ -307,7 +309,7 @@ describe('cameraCapturePrimitive', () => {
 
   describe('a refusal', () => {
     it.each([
-      { name: 'NotAllowedError', error: 'not-allowed', text: /blocked/ },
+      { name: 'NotAllowedError', error: 'not-allowed', text: /was not allowed/ },
       { name: 'NotFoundError', error: 'not-found', text: /No camera/ },
       { name: 'NotReadableError', error: 'in-use', text: /Another app/ },
       { name: 'AbortError', error: 'failed', text: /could not be started/ },
@@ -420,7 +422,11 @@ describe('cameraCapturePrimitive', () => {
       expect(statusOf(rendered)).toBe('idle')
     })
 
-    it('waits with `autoStart` until the Root is displayed', async () => {
+    it.each([
+      { name: '`autoStart`', autoStart: true, stops: false, calls: 1 },
+      { name: '`start()`', autoStart: false, stops: false, calls: 1 },
+      { name: '`start()`, dropped by `stop()`,', autoStart: false, stops: true, calls: 0 },
+    ])('waits with $name until the Root is displayed', async ({ autoStart, stops, calls }) => {
       let resize = () => {}
       undo.push(
         stub(
@@ -439,14 +445,17 @@ describe('cameraCapturePrimitive', () => {
       const closed = document.createElement('div')
       closed.style.display = 'none'
       document.body.append(closed)
-      render({ autoStart: true }, { container: closed })
+      const actionsRef = { current: null as { start(): void; stop(): void } | null }
+      render({ autoStart, actionsRef }, { container: closed })
+      if (!autoStart) actionsRef.current!.start()
+      if (stops) actionsRef.current!.stop()
       resize()
       await flush()
       expect(devices.calls).toHaveLength(0)
       closed.style.display = 'block'
       resize()
       await flush()
-      expect(devices.calls).toHaveLength(1)
+      expect(devices.calls).toHaveLength(calls)
     })
 
     it('says nothing on unmount and calls nothing after', async () => {
@@ -556,6 +565,37 @@ describe('cameraCapturePrimitive', () => {
       expect(rendered.root.getAttribute('data-error')).toBe('failed')
       expect(track.readyState).toBe('ended')
     })
+
+    it.each(['getContext', 'toBlob'])(
+      'fails when `%s` throws, and can be taken again',
+      async (name) => {
+        const error = new Error('no memory')
+        const throws = () => {
+          throw error
+        }
+        const onError = vi.fn()
+        const { rendered, track } = await live({ onError })
+        const restore = stub(HTMLCanvasElement.prototype, name, throws)
+        rendered.press('captureTrigger')
+        restore()
+        expect(onError.mock.calls).toEqual([['failed', error]])
+        expect(track.readyState).toBe('ended')
+        rendered.press('startTrigger')
+        await last().grant()
+        frame(rendered)
+        take(rendered)
+      },
+    )
+
+    it('waits for a frame when the Video has none', async () => {
+      const { rendered, track } = await live()
+      frame(rendered, 0, 0, 0)
+      rendered.press('captureTrigger')
+      expect(encode).toHaveLength(0)
+      expect(track.readyState).toBe('live')
+      frame(rendered)
+      take(rendered)
+    })
   })
 
   describe('actionsRef', () => {
@@ -596,6 +636,32 @@ describe('cameraCapturePrimitive', () => {
       rendered.update({ disabled: false })
       rendered.press('startTrigger')
       expect(devices.calls).toHaveLength(1)
+    })
+  })
+
+  describe('a picture that does not play', () => {
+    const refusePlay = async (name: string) => {
+      const error = Object.assign(new Error(name), { name })
+      undo.push(stub(HTMLMediaElement.prototype, 'play', () => Promise.reject(error)))
+      const onError = vi.fn()
+      const rendered = render({ onError })
+      rendered.press('startTrigger')
+      const track = await last().grant()
+      return { rendered, track, onError, error }
+    }
+
+    it('is an error, and lets the camera go', async () => {
+      const { rendered, track, onError, error } = await refusePlay('NotAllowedError')
+      expect(onError.mock.calls).toEqual([['failed', error]])
+      expect(statusOf(rendered)).toBe('error')
+      expect(track.readyState).toBe('ended')
+    })
+
+    it('is none when the play was only cut short', async () => {
+      const { rendered, track, onError } = await refusePlay('AbortError')
+      expect(onError).not.toHaveBeenCalled()
+      expect(statusOf(rendered)).toBe('live')
+      expect(track.readyState).toBe('live')
     })
   })
 
@@ -751,12 +817,50 @@ describe('cameraCapturePrimitive', () => {
       },
     )
 
+    it.each([
+      { constraint: 'width', calls: 1, error: 'not-found' },
+      { constraint: 'deviceId', calls: 2, error: null },
+    ])(
+      'tries another camera when it is the chosen one that fails: $constraint',
+      async ({ constraint, calls, error }) => {
+        const rendered = render({
+          defaultDeviceId: 'b',
+          constraints: { width: { exact: 9000 } },
+        })
+        rendered.press('startTrigger')
+        await last().refuse('OverconstrainedError', constraint)
+        expect(devices.calls).toHaveLength(calls)
+        expect(rendered.root.getAttribute('data-error')).toBe(error)
+      },
+    )
+
     it('does not try another camera after a refused permission', async () => {
       const rendered = render({ defaultDeviceId: 'b' })
       rendered.press('startTrigger')
       await last().refuse('NotAllowedError')
       expect(devices.calls).toHaveLength(1)
       expect(statusOf(rendered)).toBe('error')
+    })
+
+    it.each([
+      { name: 'after a stop', from: live, leave: 'stopTrigger' as const },
+      { name: 'during the review', from: captured, leave: null },
+    ])('shows a controlled `deviceId` that changes $name', async ({ from, leave }) => {
+      const { rendered } = await from({ deviceId: null })
+      if (leave) rendered.press(leave)
+      const select = rendered.get('deviceSelect') as HTMLSelectElement
+      expect(select.value).toBe('a')
+      rendered.update({ deviceId: 'b' })
+      expect(select.value).toBe('b')
+    })
+
+    it('shows the one in use when the chosen one is gone', async () => {
+      const rendered = render({ defaultDeviceId: 'gone' })
+      rendered.press('startTrigger')
+      await last().refuse('NotFoundError')
+      await last().grant('a')
+      rendered.update({ quality: 0.5 })
+      expect((rendered.get('deviceSelect') as HTMLSelectElement).value).toBe('a')
     })
 
     it('changed during the review is asked for on the retake', async () => {
@@ -825,6 +929,24 @@ describe('cameraCapturePrimitive', () => {
       await last().grant()
       expect(statusOf(rendered)).toBe('live')
       expect(document.activeElement).toBe(stop)
+    })
+
+    it('stays on a StopTrigger the user came back to', async () => {
+      const outside = addButton()
+      const rendered = await start()
+      const stop = rendered.get('stopTrigger')!
+      expect(document.activeElement).toBe(stop)
+      outside.focus()
+      stop.focus()
+      await last().grant()
+      expect(document.activeElement).toBe(stop)
+    })
+
+    it('follows from a StopTrigger when the permission prompt took the window', async () => {
+      const rendered = await start()
+      rendered.get('stopTrigger')!.dispatchEvent(new FocusEvent('blur'))
+      await last().grant()
+      expect(document.activeElement).toBe(rendered.get('captureTrigger'))
     })
 
     it('is not taken from elsewhere', async () => {
@@ -925,6 +1047,32 @@ describe('cameraCapturePrimitive', () => {
       await wait(5000)
       expect(detector.detect).toHaveBeenCalledTimes(2)
     })
+
+    it.each(['resolve', 'reject'] as const)(
+      'drop what a detection from before the photo brings after the retake (%s)',
+      async (outcome) => {
+        const settle: Record<'resolve' | 'reject', (value: never) => void>[] = []
+        const detector = {
+          detect: vi.fn(
+            () => new Promise<never[]>((resolve, reject) => settle.push({ resolve, reject })),
+          ),
+        }
+        const onDetect = vi.fn()
+        const onError = vi.fn()
+        const { rendered } = await live({ detector, onDetect, onError })
+        take(rendered)
+        rendered.press('retakeTrigger')
+        frame(rendered)
+        settle[0][outcome]([code('old')] as never)
+        await wait(250)
+        expect(onDetect).not.toHaveBeenCalled()
+        expect(onError).not.toHaveBeenCalled()
+        expect(detector.detect).toHaveBeenCalledTimes(2)
+        settle[1].resolve([code('old')] as never)
+        await flush()
+        expect(onDetect.mock.calls).toEqual([[[code('old')]]])
+      },
+    )
 
     it('end with a detector that throws, and the camera stays on', async () => {
       const onError = vi.fn()

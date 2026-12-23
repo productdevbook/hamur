@@ -14,6 +14,8 @@ import { isJSDOM } from '#test-utils'
 export const CameraCapture = (CameraCaptureModule as Record<string, any>).CameraCapture
 export const ported = CameraCapture != null
 
+const isWebKit = !isJSDOM && /AppleWebKit(?!.*Chrome)/.test(navigator.userAgent)
+
 /** The size of the fake camera's picture. */
 export const SIZE = isJSDOM ? { width: 640, height: 480 } : { width: 320, height: 200 }
 
@@ -145,6 +147,14 @@ export function installCamera(options: { auto?: 'grant' | 'refuse' } = {}) {
             configurable: true,
             value: () => ({ deviceId, facingMode }),
           })
+          // Firefox delivers no event a script dispatches on a real track.
+          const events = new EventTarget()
+          for (const key of ['addEventListener', 'removeEventListener', 'dispatchEvent'] as const) {
+            Object.defineProperty(track, key, {
+              configurable: true,
+              value: events[key].bind(events),
+            })
+          }
           /** What the browser does to a track: it ends it, mutes it or unmutes it. */
           track.emit = (type: 'ended' | 'mute' | 'unmute') => {
             if (type === 'ended') {
@@ -283,9 +293,15 @@ export async function firstFrame() {
       video.dispatchEvent(new Event('loadeddata'))
     })
   }
-  await waitFor(() => {
-    expect(get('capture')).not.toHaveAttribute('aria-disabled')
-  })
+  await waitFor(
+    () => {
+      const video = get('video') as HTMLVideoElement
+      // WebKit gives an element that joins a canvas stream late no frame until it loads again.
+      if (isWebKit && video.readyState < 2) video.load()
+      expect(get('capture')).not.toHaveAttribute('aria-disabled')
+    },
+    { timeout: 5000, interval: isWebKit ? 500 : 50 },
+  )
 }
 
 /** Presses Start, grants the request and delivers the first frame. */
