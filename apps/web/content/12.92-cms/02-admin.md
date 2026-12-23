@@ -70,6 +70,10 @@ A field of a collection uses the field type by its name, `"x-hamur-cms": "acme-c
 
 @include samples/cms/extensions/color-field.ts
 
+The page registered by `shop.ts` also needs `extensions/stock-page.ts`:
+
+@include samples/cms/extensions/stock-page.ts
+
 The server still checks every save by the schema. When an element fails, the admin says which extension it belongs to, keeps the value and goes on.
 
 An extension is code of your app, and it can do all that the person who is signed in can. Add only code you trust. A package adds an extension through its module, with the hook [`cms:extensions`](/api-reference/cms#the-hook-cmsextensions). The whole of it is in [Extensions of the admin](/api-reference/cms#extensions-of-the-admin).
