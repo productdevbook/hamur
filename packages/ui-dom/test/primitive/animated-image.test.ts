@@ -47,6 +47,7 @@ describe('animatedImagePrimitive', () => {
     for (const unmount of unmounts.splice(0).toReversed()) unmount()
     document.body.innerHTML = ''
     window.matchMedia = matchMedia
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
     s.reset()
   })
@@ -140,6 +141,22 @@ describe('animatedImagePrimitive', () => {
       expect(button.hasAttribute('aria-label')).toBe(false)
     })
 
+    it('names each of two controls by its own text', async () => {
+      const { instance, button } = render({}, {}, { key: 'icon' })
+      const text = part(instance, 'playControl', { tag: 'button', props: { key: 'text' } })
+      text.element.textContent = 'Stop'
+      await tick()
+      expect(button.getAttribute('aria-label')).toBe('Stop animation')
+      expect(text.element.hasAttribute('aria-label')).toBe(false)
+      text.element.textContent = ''
+      await tick()
+      expect(text.element.getAttribute('aria-label')).toBe('Stop animation')
+      button.textContent = 'Stop'
+      await tick()
+      expect(button.hasAttribute('aria-label')).toBe(false)
+      expect(text.element.getAttribute('aria-label')).toBe('Stop animation')
+    })
+
     it('keeps a controlled `playing` and reports the press', () => {
       const onPlayingChange = vi.fn()
       const { button, root, instance } = render({ playing: true, onPlayingChange })
@@ -228,12 +245,34 @@ describe('animatedImagePrimitive', () => {
       const { img, button, still } = render({}, sources)
       const read = () => ['src', 'srcset', 'sizes'].map((name) => img.getAttribute(name))
       expect(read()).toEqual(['cat.gif', 'cat2.gif 2x', '50vw'])
+      img.dispatchEvent(new Event('load'))
       button.click()
       expect(read()).toEqual(['cat.jpg', null, null])
+      expect(img.style.opacity).toBe('0')
+      img.dispatchEvent(new Event('load'))
       expect(img.hasAttribute('style')).toBe(false)
       expect(still.isConnected).toBe(false)
       button.click()
       expect(read()).toEqual(['cat.gif', 'cat2.gif 2x', '50vw'])
+    })
+
+    it('leaves the still of a stopped image visible while it loads', () => {
+      stubImage(false, 0)
+      const { img } = render({ defaultPlaying: false }, sources)
+      expect(img.hasAttribute('data-loading')).toBe(true)
+      expect(img.style.opacity).toBe('')
+    })
+
+    it('stays visible when it is played and stopped before a render', () => {
+      stubImage(true, 40)
+      const { img, instance } = render({ defaultPlaying: false }, sources)
+      instance.batch(() => {
+        const { press } = instance.api as unknown as { press(event: Event, el: Element): void }
+        press(new Event('click'), img)
+        press(new Event('click'), img)
+      })
+      expect(img.getAttribute('src')).toBe('cat.jpg')
+      expect(img.style.opacity).toBe('')
     })
 
     it('has a reduced-motion source until the image is played', () => {
@@ -316,13 +355,15 @@ describe('animatedImagePrimitive', () => {
       const { img, still, button } = render()
       expect(still.isConnected).toBe(true)
       expect(still.getAttribute('aria-hidden')).toBe('true')
-      expect(drawImage).toHaveBeenLastCalledWith(img, 0, 0, 40, 20)
-      expect([still.width, still.height]).toEqual([40, 20])
+      expect(drawImage).not.toHaveBeenCalled()
+      expect(still.width * still.height).toBe(0)
       expect(still.hasAttribute('data-visible')).toBe(false)
       expect(still.style.visibility).toBe('hidden')
       expect(img.style.opacity).toBe('')
 
       button.click()
+      expect(drawImage).toHaveBeenLastCalledWith(img, 0, 0, 40, 20)
+      expect([still.width, still.height]).toEqual([40, 20])
       expect(still.hasAttribute('data-visible')).toBe(true)
       expect(still.style.visibility).toBe('')
       expect(img.style.opacity).toBe('0')
@@ -331,7 +372,31 @@ describe('animatedImagePrimitive', () => {
 
       button.click()
       expect(still.hasAttribute('data-visible')).toBe(false)
+      expect(still.width * still.height).toBe(0)
       expect(img.style.opacity).toBe('')
+    })
+
+    it('draws a `srcset` candidate in its own pixels on a denser screen', () => {
+      stubImage(true, 40)
+      stubCanvas()
+      vi.stubGlobal('devicePixelRatio', 3)
+      const src = new URL('cat.gif', document.baseURI).href
+      vi.spyOn(HTMLImageElement.prototype, 'currentSrc', 'get').mockReturnValue(src)
+      const { still, button } = render({}, { srcSet: 'cat.gif 1x' })
+      button.click()
+      expect([still.width, still.height]).toEqual([40, 20])
+    })
+
+    it('does not show the frame of an image that another one replaced', () => {
+      stubImage(true, 40)
+      stubCanvas()
+      const { instance, still, img } = render({ defaultPlaying: false })
+      expect(still.hasAttribute('data-visible')).toBe(true)
+      stubImage(false, 0)
+      const next = part(instance, 'image', { tag: 'img', props: { src: 'dog.gif' } }).element
+      expect(img).not.toBe(next)
+      expect(next.hasAttribute('data-loading')).toBe(true)
+      expect(still.hasAttribute('data-visible')).toBe(false)
     })
 
     it('hides a stopped image until its first frame is drawn', () => {
@@ -355,7 +420,8 @@ describe('animatedImagePrimitive', () => {
       const drawn = drawImage.mock.calls.length
       stubImage(false, 0)
       img.setAttribute('src', 'dog.gif')
-      await tick()
+      // A browser fails to load the file in the next task.
+      await Promise.resolve()
       expect(img.hasAttribute('data-loading')).toBe(true)
       expect(still.hasAttribute('data-visible')).toBe(true)
       expect(img.style.opacity).toBe('0')
@@ -376,12 +442,15 @@ describe('animatedImagePrimitive', () => {
       expect(img.style.opacity).toBe('')
     })
 
-    it('leaves the image visible when it cannot be drawn', () => {
+    it('hides a stopped image that cannot be drawn', () => {
       stubImage(true, 40)
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
       const { img, still, button } = render()
+      expect(img.style.opacity).toBe('')
       button.click()
       expect(still.hasAttribute('data-visible')).toBe(false)
+      expect(img.style.opacity).toBe('0')
+      button.click()
       expect(img.style.opacity).toBe('')
     })
   })

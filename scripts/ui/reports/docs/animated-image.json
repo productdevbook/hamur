@@ -822,7 +822,7 @@
     {
       "name": "Still",
       "export": "AnimatedImageStill",
-      "description": "The first frame of the Image, over it while it is stopped. Rendered only when the Image has no\n`stillSrc`, and hidden from assistive technology. Give it the box of the Image.\nRenders a `<canvas>` element.",
+      "description": "The first frame of the Image, over it while it is stopped. Rendered only when the Image has no\n`stillSrc`, and hidden from assistive technology. Give it the box, `object-fit` and\n`object-position` of the Image.\nRenders a `<canvas>` element.",
       "props": [
         {
           "name": "className",

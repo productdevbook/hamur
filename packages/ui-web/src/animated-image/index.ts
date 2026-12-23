@@ -1,6 +1,8 @@
 import { animatedImagePrimitive, animatedImageTags } from '@hamur/ui-dom/animated-image'
 import { getClipboardTriggerText } from '@hamur/ui-dom'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
+import { keyOf } from '../internals/composite'
+import { changeEvents } from '../internals/events'
 import { defineParts } from '../internals/primitive'
 
 function write(element: Element, attrs: Record<string, string | undefined>) {
@@ -45,10 +47,15 @@ const parts = defineParts(animatedImagePrimitive, animatedImageTags, {
   native: ['picture', 'source'],
   parts: {
     playControl: {
-      options: (host) => ({ text: getClipboardTriggerText(host.firstElementChild ?? host) }),
+      options: (host) => ({
+        key: keyOf(host),
+        text: getClipboardTriggerText(host.firstElementChild ?? host),
+      }),
     },
+    // Its loading status is a `loadingstatuschange` event.
     image: {
       rebind: true,
+      options: (host) => changeEvents(host, ['loadingStatus']),
       target: (host) => host.querySelector('img'),
       bind: (element, instance, { host }) =>
         bindPicture(element, instance, host.getAttribute('still-src')),

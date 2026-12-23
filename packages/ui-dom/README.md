@@ -1109,12 +1109,15 @@ app's class, ref and `render` stay on the `img`. The Source shows the still unde
 any script runs, on the server's markup too, and is gone once the image is played. A stopped Image
 loads `stillSrc`. Without it the first frame is drawn on the Still, a canvas that is rendered once the
 Image is bound and never on the server: a canvas always gets the first frame of an animated image,
-and one from another origin can be shown there but not read. The `img` under it is transparent, so it
+and one from another origin can be shown there but not read. It is drawn on the stop, in the pixels of
+the shown file, and dropped on play, so a playing image holds none. The `img` under it is transparent, so it
 keeps its name and its box, and playing goes on where the animation is; with `stillSrc` it starts from
-the beginning. The loading status is read from the `img` when it binds and when its source attributes
+the beginning in Chromium, while Firefox and WebKit may go on with one they have already shown. A stopped `img` is transparent whenever it could
+show the animation: also until `stillSrc` has loaded, and when the first frame cannot be drawn. Each PlayControl has a
+`key`, so its own text names it. The loading status is read from the `img` when it binds and when its source attributes
 change, then from `load` and `error`. `test/primitive/animated-image.test.ts` and, in a browser,
 `test/animated-image-browser.test.ts` (`VITEST_ENV=all-browsers`) cover it; the files in
-`test/fixtures/animated-image` are red for two seconds, then blue for a minute.
+`packages/ui-dom/test/fixtures/animated-image` are red for two seconds, then blue for a minute.
 
 ## Calendar Heatmap
 

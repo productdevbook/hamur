@@ -125,6 +125,10 @@ export function getAnimatedImageSrcSet(url: string) {
 export interface AnimatedImageStillFacts {
   playing: boolean
   imageLoadingStatus: ImageLoadingStatus
+  /** Whether the `img` has no `stillSrc`, so its first frame is drawn on the canvas. */
+  drawsStill: boolean
+  /** Whether the `img` may show the animation: until `stillSrc` has loaded, which can be long after the stop. */
+  animationShown: boolean
   /** Whether the canvas is in the page. */
   stillMounted: boolean
   /** Whether a first frame is drawn on it. */
@@ -136,28 +140,52 @@ export function isAnimatedImageStillVisible(facts: AnimatedImageStillFacts) {
 }
 
 /**
- * Whether the `img` is made transparent: under its still, and while it loads for one, when it would
- * move already. A failed image and one that could not be drawn stay visible.
+ * Whether the `img` is made transparent: stopped, it never shows the animation, with or without a
+ * still to show in its place. A failed image does not move, and one with neither a `stillSrc` nor a
+ * canvas stays visible.
  */
 export function isAnimatedImageHidden(facts: AnimatedImageStillFacts) {
   return (
     !facts.playing &&
-    facts.stillMounted &&
-    (facts.imageLoadingStatus === 'loading' ||
-      (facts.imageLoadingStatus === 'loaded' && facts.stillDrawn))
+    facts.animationShown &&
+    (facts.stillMounted || !facts.drawsStill) &&
+    (facts.imageLoadingStatus === 'loading' || facts.imageLoadingStatus === 'loaded')
   )
 }
 
-/** The canvas size: `density` undoes the scaling a `srcset` candidate's natural size has had. */
+/** The pixels of the shown file per pixel of its natural size, which the `srcset` candidate scales. */
+export function getAnimatedImageDensity(options: {
+  srcSet: string
+  currentSrc: string
+  naturalWidth: number
+  resolveUrl: (url: string) => string
+}) {
+  const candidates = options.srcSet.matchAll(/([^\s,]\S*[^\s,]|[^\s,])(?:\s+([\d.]+)([wx])[^,]*)?/g)
+  for (const [, url, value, unit] of candidates) {
+    if (value && options.resolveUrl(url) === options.currentSrc) {
+      return Number(value) / (unit === 'w' ? options.naturalWidth : 1)
+    }
+  }
+  return 1
+}
+
+// Safari draws nothing on a larger canvas.
+const MAX_STILL_PIXELS = 16_000_000
+
+/** The canvas size: the pixels of the file, or fewer when a canvas cannot hold them. */
 export function getAnimatedImageStillSize(options: {
   naturalWidth: number
   naturalHeight: number
   density: number
 }) {
-  const density = Math.max(1, options.density)
+  const { naturalWidth, naturalHeight } = options
+  const scale = Math.min(
+    Math.max(1, options.density),
+    Math.sqrt(MAX_STILL_PIXELS / (naturalWidth * naturalHeight)),
+  )
   return {
-    width: Math.max(1, Math.round(options.naturalWidth * density)),
-    height: Math.max(1, Math.round(options.naturalHeight * density)),
+    width: Math.max(1, Math.round(naturalWidth * scale)),
+    height: Math.max(1, Math.round(naturalHeight * scale)),
   }
 }
 

@@ -21,8 +21,8 @@ const IMAGE = part(AnimatedImageImage, 'img', {
 /** The template's `<picture>` around the Image with a `stillSrc`. */
 const Image: HostDef = {
   kind: 'host',
-  fn(props: Record<string, unknown>) {
-    const image = createElement(IMAGE, props)
+  fn({ srcSet, ...props }: Record<string, unknown>) {
+    const image = createElement(IMAGE, { ...props, srcset: srcSet })
     return props.stillSrc
       ? createElement(PICTURE, {}, createElement(SOURCE, { stillSrc: props.stillSrc }), image)
       : image

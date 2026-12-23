@@ -428,7 +428,18 @@ const loadingOverlayBrowser = [
   '<LoadingOverlay /> > in a browser > takes no layout but the app styles, and covers the region',
 ]
 
+/** Animated Image: its Root is a custom element, an absent part keeps its element, `hidden` (`absentPartKeepsElement`), a controlled key has no controlled mode (`noControlledMode`), and no `renderToString`. */
+const animatedImage = [
+  '<AnimatedImage /> > markup > renders a div',
+  '<AnimatedImage /> > stillSrc > needs no canvas',
+  '<AnimatedImage /> > Still > is gone after a load error, and the image says so',
+  '<AnimatedImage /> > controlled > keeps playing when the app does not follow',
+  '<AnimatedImage /> > reduced motion > asks a controlled Root to stop with reason initial',
+  '<AnimatedImage /> > server rendering > ',
+]
+
 export const layoutDivergences: string[] = [
+  ...animatedImage,
   ...header,
   ...loadingOverlay,
   ...sticky,

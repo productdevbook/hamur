@@ -7,6 +7,7 @@ import type {
   ImageLoadingStatus,
 } from '@hamur/ui-core'
 import { animatedImagePrimitive, animatedImageTags } from '@hamur/ui-dom/animated-image'
+import { keyed } from '../calendar-primitive'
 import { labelledLife } from '../labelledLife'
 import { createParts, toElement } from '../primitive'
 import type { PartLife } from '../primitive'
@@ -78,8 +79,10 @@ const fromAttrs = (keys: Record<string, readonly string[]>): PartLife => {
   })
 }
 
+const labelled = labelledLife({ slot: 'playControl' })
+
 const parts = createParts(animatedImagePrimitive, animatedImageTags, undefined, {
-  playControl: labelledLife({ slot: 'playControl' }),
+  playControl: (instance, props, ...rest) => labelled(instance, keyed(props), ...rest),
   source: fromAttrs({ stillSrc: ['stillSrc'] }),
   image: fromAttrs({ srcSet: ['srcset', 'srcSet'], sizes: ['sizes'] }),
 })
@@ -139,7 +142,8 @@ export const AnimatedImageImage = Image as unknown as typeof parts.Image
 
 /**
  * The first frame of the Image, over it while it is stopped. Rendered only when the Image has no
- * `stillSrc`, and hidden from assistive technology. Give it the box of the Image.
+ * `stillSrc`, and hidden from assistive technology. Give it the box, `object-fit` and
+ * `object-position` of the Image.
  * Renders a `<canvas>` element.
  */
 export const AnimatedImageStill = parts.Still

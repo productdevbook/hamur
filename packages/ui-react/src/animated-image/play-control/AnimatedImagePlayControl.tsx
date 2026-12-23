@@ -1,4 +1,5 @@
 'use client'
+import * as React from 'react'
 import { animatedImagePrimitive } from '@hamur/ui-dom/animated-image'
 import { instanceContext, usePart, useRootInstance } from '../../internals/primitive'
 import type { UsePartProps } from '../../internals/primitive'
@@ -13,10 +14,11 @@ import type { AnimatedImageRootState } from '../root/AnimatedImageRoot'
  */
 export function AnimatedImagePlayControl(componentProps: AnimatedImagePlayControl.Props) {
   const text = getChildrenText(componentProps.children)
+  const partKey = React.useId()
   return usePart(
     useRootInstance(instanceContext(animatedImagePrimitive), 'AnimatedImage'),
     'playControl',
-    { ...componentProps, text } as UsePartProps,
+    { ...componentProps, partKey, text } as UsePartProps,
     'button',
   )
 }

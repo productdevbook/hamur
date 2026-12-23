@@ -46,11 +46,16 @@ describe.skipIf(!ported)('<AnimatedImage />', () => {
   })
 
   describe('markup', () => {
+    it('renders a div', async () => {
+      await render(<AnimatedImageFixture />)
+
+      expect(root().tagName).toBe('DIV')
+    })
+
     it('renders a button before the image, described by it and without a pressed state', async () => {
       await render(<AnimatedImageFixture />)
       await settle()
 
-      expect(root().tagName).toBe('DIV')
       expect(root()).toHaveAttribute('data-playing')
       expect(root()).not.toHaveAttribute('data-reduced-motion')
       expect(playControl().tagName).toBe('BUTTON')
@@ -146,6 +151,25 @@ describe.skipIf(!ported)('<AnimatedImage />', () => {
       expect(playControl()).not.toHaveAttribute('aria-label')
       expect(playControl()).toHaveAccessibleName('Freeze')
     })
+  })
+
+  it('names each of two PlayControls by its own text', async () => {
+    const { user } = await render(
+      <AnimatedImage.Root data-testid="root">
+        <AnimatedImage.PlayControl />
+        <AnimatedImage.PlayControl>Motion</AnimatedImage.PlayControl>
+        <AnimatedImage.Image src={GIF} alt="" />
+        <AnimatedImage.Still />
+      </AnimatedImage.Root>,
+    )
+    await settle()
+    const [icon, text] = Array.from(root().querySelectorAll('button'))
+    expect(icon).toHaveAccessibleName(PAUSE)
+    expect(text).not.toHaveAttribute('aria-label')
+
+    await user.click(text)
+    expect(icon).toHaveAccessibleName(PLAY)
+    expect(text).toHaveAccessibleName('Motion')
   })
 
   describe('controlled', () => {
@@ -251,14 +275,26 @@ describe.skipIf(!ported)('<AnimatedImage />', () => {
     const imageProps = { stillSrc: STILL, srcSet: `${OTHER} 2x`, sizes: '32px' }
     const read = () => ['src', 'srcset', 'sizes'].map((name) => image().getAttribute(name))
 
-    it('takes the place of the source set while stopped, with no canvas', async () => {
+    it('needs no canvas', async () => {
+      await render(
+        <AnimatedImageFixture rootProps={{ defaultPlaying: false }} imageProps={imageProps} />,
+      )
+      await settle()
+
+      expect(still()).toBe(null)
+    })
+
+    it('takes the place of the source set while stopped', async () => {
       const { user } = await render(<AnimatedImageFixture imageProps={imageProps} />)
       expect(read()).toEqual([GIF, `${OTHER} 2x`, '32px'])
 
       await user.click(playControl())
       expect(read()).toEqual([STILL, null, null])
-      expect(still()).toBe(null)
-      expect(image().style.opacity).toBe('')
+      if (isJSDOM) {
+        expect(image().style.opacity).toBe('0')
+        fireEvent.load(image())
+      }
+      await waitFor(() => expect(image().style.opacity).toBe(''))
 
       await user.click(playControl())
       expect(read()).toEqual([GIF, `${OTHER} 2x`, '32px'])
@@ -320,7 +356,8 @@ describe.skipIf(!ported)('<AnimatedImage />', () => {
       stubImage(true)
       const drawImage = stubCanvas()
       const { user } = await render(<AnimatedImageFixture />)
-      await waitFor(() => expect(drawImage).toHaveBeenCalled())
+      await waitFor(() => expect(still()).not.toBe(null))
+      expect(drawImage).not.toHaveBeenCalled()
 
       expect(still()!.tagName).toBe('CANVAS')
       expect(still()).toHaveAttribute('aria-hidden', 'true')
@@ -328,6 +365,7 @@ describe.skipIf(!ported)('<AnimatedImage />', () => {
       expect(image().style.opacity).toBe('')
 
       await user.click(playControl())
+      expect(drawImage).toHaveBeenCalled()
       expect(still()).toHaveAttribute('data-visible')
       expect(image().style.opacity).toBe('0')
       expect(image()).not.toHaveAttribute('aria-hidden')

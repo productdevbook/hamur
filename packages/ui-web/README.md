@@ -1107,3 +1107,4 @@ The component writes no layout style, so the app positions the two:
   With `still-src` it wraps the `<img>` in a native `<picture>` with its `<source>`: a custom element
   between them would take the `<img>` out of the picture's source selection.
   `<hamur-animated-image-still>` adds its own `<canvas>`, which your CSS places over the image.
+  `loadingstatuschange` reports the loading of the shown image.

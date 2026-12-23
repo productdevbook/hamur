@@ -4,6 +4,7 @@ import {
   ANIMATED_IMAGE_CONTROL_WARNING,
   ANIMATED_IMAGE_ORDER_WARNING,
   ANIMATED_IMAGE_STILL_WARNING,
+  getAnimatedImageDensity,
   getAnimatedImageLabels,
   getAnimatedImagePlayControlLabel,
   getAnimatedImagePlaybackChange,
@@ -94,9 +95,13 @@ describe('animated image still', () => {
   const stopped = {
     playing: false,
     imageLoadingStatus: 'loaded',
+    drawsStill: true,
+    animationShown: true,
     stillMounted: true,
     stillDrawn: true,
   } as const
+
+  const withStillSrc = { drawsStill: false, stillMounted: false, stillDrawn: false }
 
   it.each([
     { name: 'stopped', facts: stopped, still: true, hidden: true },
@@ -111,7 +116,7 @@ describe('animated image still', () => {
       name: 'stopped with nothing drawn',
       facts: { ...stopped, stillDrawn: false },
       still: false,
-      hidden: false,
+      hidden: true,
     },
     {
       name: 'stopped while the first image loads',
@@ -124,6 +129,18 @@ describe('animated image still', () => {
       facts: { ...stopped, imageLoadingStatus: 'loading' },
       still: true,
       hidden: true,
+    },
+    ...(['loading', 'loaded'] as const).map((imageLoadingStatus) => ({
+      name: `stopped before \`stillSrc\` took over, ${imageLoadingStatus}`,
+      facts: { ...stopped, ...withStillSrc, imageLoadingStatus },
+      still: false,
+      hidden: true,
+    })),
+    {
+      name: 'stopped with `stillSrc` shown',
+      facts: { ...stopped, ...withStillSrc, animationShown: false },
+      still: false,
+      hidden: false,
     },
     {
       name: 'stopped after an error',
@@ -150,6 +167,35 @@ describe('animated image still', () => {
       width: 101,
       height: 50,
     })
+  })
+
+  it('keeps the canvas small enough to be drawn', () => {
+    const { width, height } = getAnimatedImageStillSize({
+      naturalWidth: 8000,
+      naturalHeight: 4000,
+      density: 2,
+    })
+    expect(width * height).toBeLessThanOrEqual(4096 * 4096)
+    expect(width / height).toBeCloseTo(2, 2)
+  })
+
+  it.each([
+    { srcSet: '', density: 1 },
+    { srcSet: 'a.gif', density: 1 },
+    { srcSet: 'a.gif 1x, b.gif 3x', density: 1 },
+    { srcSet: 'b.gif, a.gif 1.5x', density: 1.5 },
+    { srcSet: 'b.gif 400w,a.gif 800w', density: 4 },
+    { srcSet: 'a.gif?x,y 2x, a.gif 3x', density: 3 },
+    { srcSet: 'b.gif 2x', density: 1 },
+  ])('reads the density of the shown file from "$srcSet"', ({ srcSet, density }) => {
+    expect(
+      getAnimatedImageDensity({
+        srcSet,
+        currentSrc: 'https://hamur.dev/a.gif',
+        naturalWidth: 200,
+        resolveUrl: (url) => new URL(url, 'https://hamur.dev/').href,
+      }),
+    ).toBe(density)
   })
 })
 

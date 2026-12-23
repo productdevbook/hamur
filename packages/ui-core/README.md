@@ -1117,7 +1117,8 @@ actions, reduced motion at the start and later; nothing starts it but the user o
 PlayControl's `aria-label` (`getAnimatedImagePlayControlLabel`), what the `img` loads
 (`getAnimatedImageSource`: `stillSrc` in place of the whole source set while stopped,
 `getAnimatedImageSrcSet` for the reduced-motion `source`), when the canvas shows and the `img` is
-transparent under it (`isAnimatedImageStillVisible`, `isAnimatedImageHidden`), the canvas size and the
+transparent (`isAnimatedImageStillVisible`, `isAnimatedImageHidden`: stopped, it never shows the
+animation), the canvas size (`getAnimatedImageStillSize`, with `getAnimatedImageDensity` for a `srcset`) and the
 development warnings. `test/animated-image.test.ts` covers them.
 
 ## Calendar Heatmap

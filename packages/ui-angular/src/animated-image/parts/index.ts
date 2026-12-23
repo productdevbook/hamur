@@ -112,7 +112,7 @@ export type AnimatedImageSourceState = SlotStateOf<typeof PRIMITIVE, 'source'>
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.media]': "part.attr('media')",
-    '[attr.srcSet]': "part.attr('srcSet')",
+    '[attr.srcset]': "part.attr('srcset')",
   },
 })
 export class AnimatedImageSource {
@@ -133,7 +133,7 @@ export type AnimatedImageImageState = SlotStateOf<typeof PRIMITIVE, 'image'>
     '[attr.data-loading]': "part.attr('data-loading')",
     '[attr.data-error]': "part.attr('data-error')",
     '[attr.sizes]': "part.attr('sizes')",
-    '[attr.srcSet]': "part.attr('srcSet')",
+    '[attr.srcset]': "part.attr('srcset')",
     '[attr.src]': "part.attr('src')",
     '[attr.id]': 'part.id()',
   },

@@ -958,7 +958,7 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     typedRef: true,
     hidden: ['picture', 'source', 'image'],
     hooks: {
-      playControl: { from: '../../clipboard/labelled', name: 'useLabelled' },
+      playControl: { from: '../animatedImageParts.svelte', name: 'useAnimatedImagePlayControl' },
       source: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageSource' },
       image: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageImage' },
     },

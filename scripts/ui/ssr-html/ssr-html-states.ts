@@ -863,6 +863,26 @@ expectedLogs['image-compare'] = [
       'the Handle names its input with its own `aria-label` when it binds, and the value text is spelled in the runtime locale once hydrated (en-US on the server), as the five do in their effects after hydrating',
   },
 ]
+knownDivergences['animated-image'] = (['id', 'aria-describedby'] as const).map((attribute) => ({
+  framework: 'web' as const,
+  attribute,
+  reason:
+    "the web server template renders each part on its own (`renderAttributes`), with no id for the Image nor the PlayControl's `aria-describedby` that names it: both write them when they upgrade",
+}))
+expectedLogs['animated-image'] = [
+  {
+    match: /^img: the upgrade wrote data-loading again$/,
+    states: () => true,
+    reason:
+      'the Image reads its loading status from the `img` when it binds (`data-loading` until it loads), as the five do in their effects after hydrating',
+  },
+  {
+    match: /^(?:canvas: the upgrade wrote (?:data-slot|aria-hidden|style)|img: the upgrade wrote style) again$/,
+    states: (state) => state.props.stillSrc === undefined,
+    reason:
+      'the server writes no canvas; the Still adds one when it upgrades and hides the stopped image under it, which the five do in their effects after hydrating',
+  },
+]
 expectedLogs['color-swatch-picker'] = [
   { match: /-item: the upgrade wrote tabindex again$/, states: () => true, reason: ROVING_STOP },
 ]

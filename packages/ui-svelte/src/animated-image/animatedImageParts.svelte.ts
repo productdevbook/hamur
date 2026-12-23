@@ -1,4 +1,15 @@
+import { useLabelled } from '../clipboard/labelled'
+
 type Props = Record<string | symbol, any>
+
+/** A PlayControl is named by the author's `aria-label` or by its own text, so it has a key. */
+export function useAnimatedImagePlayControl(
+  slotProps: () => Props,
+  rest: () => Props,
+  uid: string,
+) {
+  return useLabelled(() => ({ ...slotProps(), key: uid }), rest)
+}
 
 /** `stillSrc` reaches the Source as an attribute; the slot reads it as its own prop. */
 export function useAnimatedImageSource(slotProps: () => Props, rest: () => Props) {

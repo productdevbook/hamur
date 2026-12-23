@@ -15,7 +15,9 @@ The platform alone is often enough. When reduced motion is all you need and nobo
 
 For a long animation use `video`, which is smaller than a GIF and pauses by itself. A moving image that starts by itself, lasts more than five seconds and sits beside other content needs a way to stop it (WCAG 2.2.2), which is what this component is for. A stop button does not make flashing content safe (WCAG 2.3.1).
 
-Stopping shows the first frame, not the frame on screen: the web has no way to freeze the current one. With `stillSrc` the animation is not downloaded until it plays and it then starts from the beginning; without it the image keeps running under the canvas, so Play goes on where the animation is. Only `stillSrc` is correct before the script has run: without it the image moves until it has loaded and the page has hydrated, also under reduced motion. An image of another origin works without CORS, as the canvas is only shown.
+Stopping shows the first frame, not the frame on screen: the web has no way to freeze the current one. With `stillSrc` the animation is not downloaded until it plays, and it then starts from the beginning in Chrome, while Firefox and Safari may go on with an animation they have already shown; without it the image keeps running under the canvas, so Play goes on where the animation is. A stopped image never moves: until `stillSrc` has loaded, and when the first frame cannot be drawn, its box is empty and its `alt` is still read. Only `stillSrc` is correct before the script has run: without it the image moves until it has loaded and the page has hydrated, also under reduced motion. An image of another origin works without CORS, as the canvas is only shown.
+
+
 
 ## Pattern
 
@@ -68,7 +70,7 @@ Stopping shows the first frame, not the frame on screen: the web has no way to f
 
 ## Animation
 
-AnimatedImage has no open or close state and animates no part of its own. Position the Root, give the Still the Image's box and raise the PlayControl above both.
+AnimatedImage has no open or close state and animates no part of its own. Position the Root, give the Still the Image's box and crop (`object-fit` and `object-position`, in one rule for both) and raise the PlayControl above both.
 
 ```css
 .Root {
@@ -84,6 +86,11 @@ AnimatedImage has no open or close state and animates no part of its own. Positi
   inset: 0;
   width: 100%;
   height: 100%;
+}
+.Image,
+.Still {
+  object-fit: cover;
+  object-position: center;
 }
 .PlayControl {
   position: absolute;

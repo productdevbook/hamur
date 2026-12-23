@@ -5,7 +5,8 @@ import { animatedImageParts } from './AnimatedImageRoot'
 
 /**
  * The first frame of the Image, over it while it is stopped. Rendered only when the Image has no
- * `stillSrc`, and hidden from assistive technology. Give it the box of the Image.
+ * `stillSrc`, and hidden from assistive technology. Give it the box, `object-fit` and
+ * `object-position` of the Image.
  * Renders a `<canvas>` element.
  */
 export function AnimatedImageStill(props: AnimatedImageStillProps): JSX.Element {

@@ -2,6 +2,7 @@ import {
   ANIMATED_IMAGE_REDUCED_MOTION_QUERY,
   REASONS,
   createAvatarStatusChangeFilter,
+  getAnimatedImageDensity,
   getAnimatedImagePlayControlLabel,
   getAnimatedImagePlaybackChange,
   getAnimatedImageSource,
@@ -56,12 +57,10 @@ export type AnimatedImageOptions = ResolvedOptions<typeof animatedImageOptions>
 
 export interface AnimatedImageView extends AnimatedImageStillFacts {
   readonly reducedMotion: boolean
-  /** Whether the bound Image has no `stillSrc`, so its first frame is drawn on the Still. */
-  readonly drawsStill: boolean
   /** Whether the Source is gone, which would show the still to a reader who asked to play. */
   readonly sourceReleased: boolean
-  /** The PlayControl's rendered text once bound; `null` before, when its `text` prop counts. */
-  readonly controlText: string | null
+  /** Each PlayControl's rendered text, by key, once bound; its `text` prop counts before. */
+  readonly controlTexts: Readonly<Record<string, string>>
 }
 
 interface ImagePart {
@@ -74,7 +73,7 @@ export interface AnimatedImageApi {
   press(event: Event, trigger: Element): void
   /** The Root's element: reduced motion is followed and `actionsRef` set while it is attached. */
   attachRoot(element: Element): () => void
-  attachPlayControl(element: Element): () => void
+  attachPlayControl(element: Element, key: string | undefined): () => void
   /** The `img`: its loading status, and the still drawn once it has loaded. */
   attachImage(element: HTMLImageElement, part: ImagePart): () => void
   attachStill(element: HTMLCanvasElement): () => void
@@ -98,6 +97,7 @@ function createAnimatedImageRuntime(context: {
   const report = createAvatarStatusChangeFilter()
   let image: HTMLImageElement | null = null
   let imagePart: ImagePart | null = null
+  let lastImage: HTMLImageElement | null = null
   let canvas: HTMLCanvasElement | null = null
   let startedStopped = false
   let wasPlaying = state.playing
@@ -140,22 +140,40 @@ function createAnimatedImageRuntime(context: {
     return source.subscribe(() => read('reduced-motion-change'))
   }
 
+  /** Holds pixels only while stopped: a page can have many images. */
   const draw = () => {
-    if (!image || !canvas || state.imageLoadingStatus !== 'loaded') return
-    const size = getAnimatedImageStillSize({
-      naturalWidth: image.naturalWidth,
-      naturalHeight: image.naturalHeight,
-      density: image.srcset ? ownerWindow(image).devicePixelRatio : 1,
-    })
+    if (!canvas) return
+    if (state.playing) {
+      if (canvas.width) canvas.width = 0
+      set('stillDrawn', false)
+      return
+    }
+    if (!image || state.imageLoadingStatus !== 'loaded') return
+    const { naturalWidth, naturalHeight, currentSrc, srcset: srcSet } = image
+    const link = image.ownerDocument.createElement('a')
+    const resolveUrl = (url: string) => {
+      link.href = url
+      return link.href
+    }
+    const density = getAnimatedImageDensity({ srcSet, currentSrc, naturalWidth, resolveUrl })
+    const size = getAnimatedImageStillSize({ naturalWidth, naturalHeight, density })
     canvas.width = size.width
     canvas.height = size.height
-    const surface = canvas.getContext('2d')
-    // Always the first frame, wherever the animation is, also from another origin.
-    surface?.drawImage(image, 0, 0, size.width, size.height)
-    set('stillDrawn', Boolean(surface))
+    let drawn = false
+    try {
+      const surface = canvas.getContext('2d')
+      // Always the first frame, wherever the animation is, also from another origin.
+      surface?.drawImage(image, 0, 0, size.width, size.height)
+      drawn = Boolean(surface)
+    } catch {}
+    set('stillDrawn', drawn)
   }
+  const isGivenAnimation = () => image?.getAttribute('src') !== imagePart?.props.stillSrc
   const setStatus = (status: ImageLoadingStatus) => {
     set('imageLoadingStatus', status)
+    // Browsers go on showing the last image while the next one loads.
+    if (isGivenAnimation()) set('animationShown', true)
+    else if (status !== 'loading') set('animationShown', false)
     draw()
     if (report(status)) {
       const props = instance.part('image' as never).props as
@@ -205,8 +223,10 @@ function createAnimatedImageRuntime(context: {
       })
       const stopPlaying = instance.watch((tracker) => {
         const { playing } = instance.view(tracker).state as AnimatedImageView
-        if (playing && !wasPlaying) set('sourceReleased', true)
+        if (playing === wasPlaying) return
         wasPlaying = playing
+        if (playing) set('sourceReleased', true)
+        draw()
       })
       const stopMedia = followMedia(root)
       check()
@@ -219,14 +239,19 @@ function createAnimatedImageRuntime(context: {
         checks.clear()
       }
     },
-    attachPlayControl(element) {
+    attachPlayControl(element, key = '') {
       controls.add(element)
       check()
-      const stop = observeTriggerText(element, (text) => set('controlText', text))
+      const stop = observeTriggerText(element, (text) => {
+        if (state.controlTexts[key] !== text) {
+          set('controlTexts', { ...state.controlTexts, [key]: text })
+        }
+      })
       return () => {
         stop()
         controls.delete(element)
-        set('controlText', null)
+        const { [key]: _, ...rest } = state.controlTexts
+        set('controlTexts', rest)
       }
     },
     attachImage(element, part) {
@@ -234,6 +259,11 @@ function createAnimatedImageRuntime(context: {
       imagePart = part
       const readStillSrc = () => set('drawsStill', !part.props.stillSrc)
       readStillSrc()
+      if (element !== lastImage) {
+        lastImage = element
+        set('stillDrawn', false)
+        set('animationShown', isGivenAnimation())
+      }
       readImage()
       check()
       const stopProps = part.watchProps?.(readStillSrc)
@@ -308,12 +338,13 @@ export const animatedImagePrimitive = /* @__PURE__ */ definePrimitive({
     imageLoadingStatus: 'idle' as ImageLoadingStatus,
     reducedMotion: false,
     drawsStill: false,
+    animationShown: false,
     stillMounted: false,
     stillDrawn: false,
     sourceReleased:
       (options.playing ?? (options as { defaultPlaying?: boolean | undefined }).defaultPlaying) ===
       false,
-    controlText: null as string | null,
+    controlTexts: {} as Readonly<Record<string, string>>,
   }),
   api: (context): AnimatedImageApi => {
     let runtime = runtimes.get(context.instance)
@@ -331,6 +362,8 @@ export const animatedImagePrimitive = /* @__PURE__ */ definePrimitive({
     }),
     playControl: slot({
       props: {
+        /** Tells the PlayControls of one Root apart. */
+        key: /* @__PURE__ */ opt.value<string>({ internal: true }),
         nativeButton: /* @__PURE__ */ opt.boolean({
           default: true,
           doc: 'Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).',
@@ -345,7 +378,7 @@ export const animatedImagePrimitive = /* @__PURE__ */ definePrimitive({
           getAnimatedImagePlayControlLabel({
             label: props['aria-label'],
             labelledBy: props['aria-labelledby'],
-            text: state.controlText ?? props.text ?? '',
+            text: state.controlTexts[props.key ?? ''] ?? props.text ?? '',
             labels: options.labels,
             playing: state.playing,
           }),
@@ -354,7 +387,7 @@ export const animatedImagePrimitive = /* @__PURE__ */ definePrimitive({
         ...rootAttrs,
       },
       press: ({ el, api }, event) => api.press(event, el),
-      bind: (el, part) => part.api.attachPlayControl(el),
+      bind: (el, part) => part.api.attachPlayControl(el, part.props.key),
       state: rootState,
     }),
     picture: slot({ attrs: { style: 'display:contents' } }),
@@ -362,7 +395,7 @@ export const animatedImagePrimitive = /* @__PURE__ */ definePrimitive({
       props: { stillSrc: /* @__PURE__ */ opt.string({ internal: true }) },
       attrs: {
         media: ANIMATED_IMAGE_REDUCED_MOTION_QUERY,
-        srcSet: (_, __, props) => props.stillSrc && getAnimatedImageSrcSet(props.stillSrc),
+        srcset: (_, __, props) => props.stillSrc && getAnimatedImageSrcSet(props.stillSrc),
       },
       present: (state, _, props) => Boolean(props.stillSrc) && !state.sourceReleased,
       instant: true,
@@ -383,9 +416,9 @@ export const animatedImagePrimitive = /* @__PURE__ */ definePrimitive({
         'data-loading': (state) => on(state.imageLoadingStatus === 'loading'),
         'data-error': (state) => on(state.imageLoadingStatus === 'error'),
         style: (state) => (isAnimatedImageHidden(state) ? 'opacity:0' : undefined),
-        // Last: Safari and Firefox fetch as soon as `src` lands and ignore a later `srcSet`.
+        // Last: Safari and Firefox fetch as soon as `src` lands and ignore a later `srcset`.
         sizes: (state, _, props) => getAnimatedImageSource(props, state.playing).sizes,
-        srcSet: (state, _, props) => getAnimatedImageSource(props, state.playing).srcSet,
+        srcset: (state, _, props) => getAnimatedImageSource(props, state.playing).srcSet,
         src: (state, _, props) => getAnimatedImageSource(props, state.playing).src,
       },
       on: {
@@ -483,7 +516,7 @@ export const animatedImageDocs = {
       slot: 'still',
       export: 'AnimatedImageStill',
       description:
-        'The first frame of the Image, over it while it is stopped. Rendered only when the Image has no\n`stillSrc`, and hidden from assistive technology. Give it the box of the Image.\nRenders a `<canvas>` element.',
+        'The first frame of the Image, over it while it is stopped. Rendered only when the Image has no\n`stillSrc`, and hidden from assistive technology. Give it the box, `object-fit` and\n`object-position` of the Image.\nRenders a `<canvas>` element.',
       attributes: {
         'data-visible': 'Present while the still is shown.',
       },

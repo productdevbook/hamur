@@ -10,6 +10,7 @@ const files = {
 const STILL = new URL('./fixtures/animated-image/still.gif', import.meta.url).href
 const RED = [255, 0, 0]
 const BLUE = [0, 0, 255]
+const WHITE = [255, 255, 255]
 
 const readPixel = (source: CanvasImageSource) => {
   const canvas = document.createElement('canvas')
@@ -40,7 +41,11 @@ describe.skipIf(typeof document === 'undefined')('AnimatedImage in a browser', (
 
   const render = (
     image: Record<string, unknown>,
-    { options = {}, element }: { options?: object; element?: HTMLImageElement } = {},
+    {
+      options = {},
+      element,
+      css = '',
+    }: { options?: object; element?: HTMLImageElement; css?: string } = {},
   ) => {
     const instance = k.kernel.createInstance(module.animatedImagePrimitive, {
       host: k.testHost.host(),
@@ -86,7 +91,7 @@ describe.skipIf(typeof document === 'undefined')('AnimatedImage in a browser', (
     const style = document.createElement('style')
     style.textContent =
       '.shown{position:relative;width:32px;height:32px}' +
-      '.shown img,.shown canvas{position:absolute;inset:0;width:32px;height:32px}'
+      `.shown img,.shown canvas{position:absolute;inset:0;width:32px;height:32px;${css}}`
     document.body.append(style)
     const root = document.createElement('div')
     root.className = 'shown'
@@ -155,26 +160,102 @@ describe.skipIf(typeof document === 'undefined')('AnimatedImage in a browser', (
     document.body.append(element)
     await waitForColor(element, BLUE)
     const { root, button, still } = render({ src: files.GIF }, { element })
-    expect(element.hasAttribute('data-loading')).toBe(false)
+    // Firefox loads an `img` again when it moves into the `picture`.
+    await vi.waitFor(() => expect(element.hasAttribute('data-loading')).toBe(false))
     press(button)
     expect(still.hasAttribute('data-visible')).toBe(true)
     expect(readPixel(still)).toEqual(RED)
     expect(await see(root)).toEqual(RED)
   })
 
-  it('plays from the beginning after `stillSrc`', async () => {
+  it('shows `stillSrc`, then the animation again', async () => {
     const { root, button, img, still } = render({ src: files.GIF, stillSrc: STILL })
     await waitForColor(root, BLUE)
     press(button)
-    await img.decode()
-    expect(img.currentSrc).toBe(STILL)
+    await vi.waitFor(() => expect(img.currentSrc).toBe(STILL))
+    await vi.waitFor(() => expect(img.hasAttribute('data-loading')).toBe(false))
     expect(await see(root)).toEqual(RED)
     expect(still.isConnected).toBe(false)
     press(button)
-    await img.decode()
-    expect(img.currentSrc).toBe(files.GIF)
-    expect(await see(root)).toEqual(RED)
+    await vi.waitFor(() => expect(img.currentSrc).toBe(files.GIF))
+    await vi.waitFor(() => expect(img.hasAttribute('data-loading')).toBe(false))
+    // Firefox and WebKit may go on with an animation they have already shown.
+    if (browser.server.browser === 'chromium') expect(await see(root)).toEqual(RED)
     await waitForColor(root, BLUE)
+  })
+
+  it('shows nothing that moves while `stillSrc` loads', async () => {
+    const commands = browser.commands as unknown as Record<
+      'holdRequests' | 'releaseRequests',
+      () => Promise<void>
+    >
+    await commands.holdRequests()
+    try {
+      const { root, button, img } = render({ src: files.GIF, stillSrc: `${STILL}?held` })
+      await waitForColor(root, BLUE)
+      press(button)
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(root.hasAttribute('data-playing')).toBe(false)
+      expect(img.hasAttribute('data-loading')).toBe(true)
+      expect(await see(root)).toEqual(WHITE)
+      expect(img.getAttribute('alt')).toBe('')
+      await commands.releaseRequests()
+      await waitForColor(root, RED)
+      expect(img.hasAttribute('data-loading')).toBe(false)
+    } finally {
+      await commands.releaseRequests()
+    }
+  })
+
+  it('shows the failed image, not the animation, when `stillSrc` fails', async () => {
+    const { root, button, img } = render({ src: files.GIF, stillSrc: 'data:image/gif;base64,AAAA' })
+    await waitForColor(root, BLUE)
+    press(button)
+    await vi.waitFor(() => expect(img.hasAttribute('data-error')).toBe(true))
+    expect(getComputedStyle(img).opacity).toBe('1')
+    expect(await see(root)).not.toEqual(BLUE)
+  })
+
+  it.each([
+    { name: 'there is no 2d context', getContext: () => null },
+    {
+      name: 'drawing throws',
+      getContext: () => ({
+        drawImage() {
+          throw new DOMException('no memory', 'InvalidStateError')
+        },
+      }),
+    },
+  ])('hides a stopped image when $name', async ({ getContext }) => {
+    const { root, button, img, still } = render({ src: files.GIF })
+    await waitForColor(root, BLUE)
+    vi.spyOn(still, 'getContext').mockImplementation(getContext as never)
+    press(button)
+    expect(still.hasAttribute('data-visible')).toBe(false)
+    expect(getComputedStyle(img).opacity).toBe('0')
+    expect(img.hasAttribute('aria-hidden')).toBe(false)
+    expect(await see(root)).toEqual(WHITE)
+    press(button)
+    expect(await see(root)).toEqual(BLUE)
+  })
+
+  it('keeps the crop of the image with the same `object-fit` and `object-position`', async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 16
+    const context = canvas.getContext('2d')!
+    context.fillStyle = 'red'
+    context.fillRect(0, 0, 64, 16)
+    context.fillStyle = 'blue'
+    context.fillRect(32, 0, 32, 16)
+    const { root, button, still } = render(
+      { src: canvas.toDataURL() },
+      { css: 'object-fit:cover;object-position:right center' },
+    )
+    await waitForColor(root, BLUE)
+    press(button)
+    expect(still.hasAttribute('data-visible')).toBe(true)
+    expect(await see(root)).toEqual(BLUE)
   })
 
   it('stops an image of another origin', async () => {
@@ -193,9 +274,10 @@ describe.skipIf(typeof document === 'undefined')('AnimatedImage in a browser', (
     )
     const { root, button, img, still } = render({ src })
     await vi.waitFor(() => expect(img.complete && img.naturalWidth).toBe(16))
-    await vi.waitFor(() => expect(still.width).toBe(16))
+    await vi.waitFor(() => expect(img.hasAttribute('data-loading')).toBe(false))
     press(button)
     expect(still.hasAttribute('data-visible')).toBe(true)
+    expect(still.width).toBe(16)
     expect(() => still.toDataURL()).toThrow()
     expect(await see(root)).toEqual(RED)
   })

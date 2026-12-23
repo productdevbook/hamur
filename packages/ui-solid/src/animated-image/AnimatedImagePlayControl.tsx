@@ -1,3 +1,4 @@
+import { createUniqueId, merge } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { animatedImagePrimitive } from '@hamur/ui-dom/animated-image'
 import type { PartProps } from '../internals/Element'
@@ -16,7 +17,9 @@ export function AnimatedImagePlayControl(props: AnimatedImagePlayControlProps): 
   return usePart(
     instance,
     'playControl',
-    withChildrenText(props, instance, 'playControl') as UsePartProps,
+    merge(withChildrenText(props, instance, 'playControl'), {
+      key: createUniqueId(),
+    }) as UsePartProps,
     'button',
   )
 }
