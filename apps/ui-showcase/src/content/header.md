@@ -8,12 +8,10 @@ A header of one row that only stays in place needs no component: `position: stic
 
 `scrollPolicy` is a Row's answer to scrolling.
 
-| `scrollPolicy`     | The Row                                                       | Your CSS uses                                 |
-| ------------------ | ------------------------------------------------------------- | --------------------------------------------- |
-| `sticky` (default) | stays                                                         | nothing                                       |
-| `static`           | scrolls away with the page; the Rows before the others only   | `--header-static-height` on the Root's `top`  |
-| `hide`             | moves out on the way down and comes back on the way up        | `data-shifted` and `--header-row-shift`       |
-| `compact`          | stays, with `data-compact` once the page has scrolled past it | `data-compact` and `--header-expanded-height` |
+- `sticky` (default): the Row stays. Your CSS needs nothing.
+- `static`: the Row scrolls away with the page; for the Rows before the others only. Your CSS uses `--header-static-height` on the Root's `top`.
+- `hide`: the Row moves out on the way down and comes back on the way up. Your CSS uses `data-shifted` and `--header-row-shift`.
+- `compact`: the Row stays, with `data-compact` once the page has scrolled past it. Your CSS uses `data-compact` and `--header-expanded-height`.
 
 A `hide` Row does not hide while focus is in the header or a popup opened from it is open, a popup in a portal included. A `static` Row stays while the focus or the popup is in that Row or another `static` one. A `compact` Row follows the scroll position alone, so it gets smaller with focus inside it too. A hidden header does not come back at the end of the page, so it does not cover what was just reached. A change of `aria-current="page"` and a hash change bring it back.
 
