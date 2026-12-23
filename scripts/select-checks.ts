@@ -96,6 +96,7 @@ const RULES: Rule[] = [
       "packages/hamur/src/shared/runtimes.test.ts",
     ],
   },
+  { paths: ["apps/migrate/**"], skip: OPTIONAL, tests: [] },
   {
     paths: ["examples/**"],
     skip: OPTIONAL,
@@ -143,7 +144,10 @@ export function selectChecks(paths: readonly string[] | undefined): Selection {
   const own = [...new Bun.Glob("scripts/**/*.test.ts").scanSync(join(import.meta.dir, ".."))]
     .map((path) => path.replaceAll("\\", "/"))
     .filter((path) => !path.startsWith("scripts/ui/"))
-  return { skip, tests: [...new Set([...own, "apps/web", ...rules.flatMap((rule) => rule!.tests!)])].sort() }
+  return {
+    skip,
+    tests: [...new Set([...own, "apps/web", "apps/migrate", ...rules.flatMap((rule) => rule!.tests!)])].sort(),
+  }
 }
 
 /**

@@ -156,6 +156,7 @@ describe("vercel-static", () => {
     const at = (predicate: (route: Record<string, unknown>) => boolean) => config.routes.findIndex(predicate)
     const header = at((route) => route.src === "^/docs(?:/(.*))?$")
     const old = at((route) => route.src === "^/old/?$")
+    const bare = at((route) => route.src === "^/moved/?$")
     const moved = at((route) => route.src === "^/moved(?:/(.*))?$")
     const files = at((route) => route.handle === "filesystem")
     expect(config.routes[header]).toEqual({
@@ -170,13 +171,20 @@ describe("vercel-static", () => {
       status: 308,
       headers: { location: "/about" },
     })
+    expect(config.routes[bare]).toEqual({
+      src: "^/moved/?$",
+      caseSensitive: true,
+      status: 307,
+      headers: { location: "/new" },
+    })
     expect(config.routes[moved]).toEqual({
       src: "^/moved(?:/(.*))?$",
       caseSensitive: true,
       status: 307,
       headers: { location: "/new/$1" },
     })
-    expect(header).toBeLessThan(Math.min(old, moved))
+    expect(header).toBeLessThan(Math.min(old, bare))
+    expect(bare).toBeLessThan(moved)
     expect(Math.max(old, moved)).toBeLessThan(files)
     expect(config.routes.some((route) => route.dest !== undefined)).toBe(false)
     expect(config.routes.at(-1)).toEqual({ handle: "filesystem" })

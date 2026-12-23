@@ -183,7 +183,7 @@ export function releaseElement(el: Element, adapter: AdapterIslandEntry, release
   })
 }
 
-export type LoadIsland = (specifier: string) => Promise<{ default?: unknown }>
+export type LoadIsland = (specifier: string, from?: string) => Promise<{ default?: unknown }>
 
 /** Reads the payload's text and makes its `chunks` the chunk table, before any island of its page connects. */
 export function adoptIslandChunks(text: string | null | undefined): IslandPayload {
@@ -195,7 +195,7 @@ export function adoptIslandChunks(text: string | null | undefined): IslandPayloa
 
 /** `#hamur/chunk-graph`, which installs the chunk graph's readers: its `importChunk` is `preload.ts`'s. */
 export interface ChunkGraphModule {
-  importChunk(specifier: string): Promise<unknown>
+  importChunk(specifier: string, from?: string): Promise<unknown>
 }
 
 const CHUNK_GRAPH_SPECIFIER = `${chunkPrefix()}${CHUNK_GRAPH_CHUNK}`
@@ -208,11 +208,11 @@ let chunkGraphURL: string | undefined
  * that module's own import as a call of this function, so it is imported by the last URL a table gave it: the table of a page
  * without islands, which a swap brings in, does not name it.
  */
-export const loadIslandChunk: LoadIsland = (specifier) => {
+export const loadIslandChunk: LoadIsland = (specifier, from) => {
   const url = tableURL(specifier) ?? (specifier === CHUNK_GRAPH_SPECIFIER ? (chunkGraphURL ?? specifier) : undefined)
   if (url !== undefined) return import(/* @hamur-ignore */ url) as Promise<{ default?: unknown }>
   return (chunkGraph ? chunkGraph() : import("./preload.ts")).then(
-    ({ importChunk }) => importChunk(specifier) as Promise<{ default?: unknown }>,
+    ({ importChunk }) => importChunk(specifier, from) as Promise<{ default?: unknown }>,
   )
 }
 
@@ -360,23 +360,9 @@ export interface SwapRuntime {
   fail(el: Element, error: unknown): void
 }
 
-/** What runs the island elements the page made in the browser: those of an `Island` an island renders after it hydrated. */
-export interface MadeIslands {
-  connected(el: Element): void
-  /** `props` or `component` was written. */
-  changed(el: Element, name: string, before: string | null, after: string | null): void
-  disconnected(el: Element): void
-}
-
-/** `<hamur-island>` as an island page defines it. */
-export interface PageIslandElement {
-  /** Gives `islands` the elements made until now and each later one; a second call does nothing. */
-  take(islands: MadeIslands): void
-}
-
 /**
- * The islands runtime: defines `<hamur-island>`, whose every element the server wrote hydrates on its own as it connects. One made in
- * the browser has no `uid`: it waits for `defineIslands`, which `connectIslands` calls as its `Island` mounts.
+ * The islands runtime: defines `<hamur-island>`, whose every element the server wrote hydrates on its own as it connects. One an
+ * island made in the browser is `defineIslands`'s, which `connectIslands` calls as its `Island` mounts.
  */
 export function startIslands(
   {
@@ -439,8 +425,9 @@ export function startIslands(
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
   const loadedEntries = new Map<string, AdapterIslandEntry>()
   const libraryOf = (el: Element): string | undefined => {
-    const name = el.getAttribute("library")
-    return name !== null && libraries.includes(name) ? name : undefined
+    const name = el.getAttribute("library")!
+    // The server's have the `uid` `i<n>`; one made in the browser has none or `c<n>`, and `defineIslands` runs it.
+    return libraries.includes(name) && el.getAttribute("uid")?.[0] === "i" ? name : undefined
   }
   // What an island that starts now waits on: the plugins at load, the last swap's `page:start` after it.
   let ready: Promise<void> = Promise.resolve()
@@ -476,27 +463,8 @@ export function startIslands(
         (error: unknown) => logClient("error", error),
       )
   }
-  const made = new WeakSet<Element>()
-  const waiting = new Set<Element>()
-  let madeIslands: MadeIslands | undefined
   class HamurIsland extends HTMLElement {
-    static observedAttributes = ["props", "component"]
-    static take(islands: MadeIslands): void {
-      if (madeIslands) return
-      madeIslands = islands
-      for (const el of waiting) islands.connected(el)
-      waiting.clear()
-    }
-    attributeChangedCallback(name: string, before: string | null, after: string | null): void {
-      if (made.has(this)) madeIslands?.changed(this, name, before, after)
-    }
     connectedCallback(): void {
-      if (made.has(this) || !this.hasAttribute("uid")) {
-        made.add(this)
-        if (madeIslands) madeIslands.connected(this)
-        else waiting.add(this)
-        return
-      }
       const name = libraryOf(this)
       if (name === undefined || started.has(this)) return
       started.add(this)
@@ -507,8 +475,6 @@ export function startIslands(
       hydrateElement(this, entryOf(name), context, load, { fresh: emptied.has(this), failed: report }).catch(report)
     }
     disconnectedCallback(): void {
-      waiting.delete(this)
-      if (made.has(this)) return madeIslands?.disconnected(this)
       const name = libraryOf(this)
       const entry = name === undefined ? undefined : loadedEntries.get(name)
       if (entry)

@@ -268,7 +268,7 @@ function headKeys(masked: string, open: number, close: number): Edit[] | string 
   return edits
 }
 
-const DEFAULT_COMPONENT = /(?<![\w$.])export\s+default\s+component\$\s*\(\s*(?:async\s*)?\(\s*\)\s*=>\s*(?=[{(])/
+const DEFAULT_COMPONENT = /(?<![\w$.])export\s+default\s+component\$\s*(\(\s*(?:async\s*)?\(\s*\)\s*=>\s*)(?=[{(<])/
 
 /** `export const head = ({ resolveValue }) => …` becomes `useHead(() => …)` at the start of the default component, `resolveValue(useX)` read as the data of the page; the object `head` of a not-found component becomes `useHead({ … })`. */
 function headFunction(file: SourceFile, found: RegExpExecArray, open: number): FixResult {
@@ -302,8 +302,12 @@ function headFunction(file: SourceFile, found: RegExpExecArray, open: number): F
   const insert = DEFAULT_COMPONENT.exec(masked)
   if (!insert) return leave("the default export is not `component$(() => { … })`; write `useHead(() => …)` by hand")
   const componentAt = insert.index + insert[0].length
-  const componentClose = closing(masked, componentAt)
-  if (componentClose === -1)
+  const callClose = closing(masked, componentAt - insert[1]!.length)
+  const componentClose =
+    masked[componentAt] === "<"
+      ? componentAt + masked.slice(componentAt, callClose).replace(/[\s,]+$/, "").length - 1
+      : closing(masked, componentAt)
+  if (componentClose === -1 || callClose === -1)
     return leave("the default export is not written in place; write `useHead(() => …)` by hand")
   const edits: Edit[] = []
   const literal = masked[bodyAt] === "{" ? bodyAt : bodyAt + 1 + masked.slice(bodyAt + 1).search(/\S/)
@@ -478,8 +482,37 @@ const list = (elements: string[], indent: number): string =>
     ? `[${elements.join(", ")}]`
     : `[\n${elements.map((element) => `${" ".repeat(indent)}${element},`).join("\n")}\n${" ".repeat(indent - 2)}]`
 
+const ENTRY_SSR = /^src\/entry\.ssr\.[jt]sx?$/
+
+/** The attributes of `<html>` that `src/entry.ssr.*` gives in `containerAttributes`: those written as strings, and the names of the others. */
+function containerAttributes(texts: ReadonlyMap<string, string>): { written: Record<string, string>; left: string[] } {
+  const found = { written: {} as Record<string, string>, left: [] as string[] }
+  for (const [path, source] of texts) {
+    if (!ENTRY_SSR.test(path)) continue
+    const { masked } = sourceFile(path, source)
+    const key = /(?<![\w$.])containerAttributes\s*:\s*\{/.exec(masked)
+    if (!key) continue
+    const open = key.index + key[0].length - 1
+    for (const member of members(masked, open, closing(masked, open))) {
+      const text = source.slice(member.start, member.end).trim()
+      const entry = /^(?:([\w$]+)|"([\w-]+)"|'([\w-]+)')\s*:\s*(?:"([^"\\]*)"|'([^'\\]*)')$/.exec(text)
+      if (entry) found.written[(entry[1] ?? entry[2] ?? entry[3])!] = (entry[4] ?? entry[5])!
+      else if (!text.startsWith("...")) found.left.push(/^["']?([\w$-]+)/.exec(text)?.[1] ?? text)
+    }
+  }
+  return found
+}
+
+/** `/server` of `.gitignore`, the build output of Qwik Router, which is the source of a Hamur server. */
+const IGNORED_SERVER = /^\/?server\/?[ \t]*(?:\r?\n|$)/m
+
+function gitignore({ source }: SourceFile): FixResult {
+  const found = IGNORED_SERVER.exec(source)
+  return { edits: found ? [{ start: found.index, end: found.index + found[0].length, text: "" }] : [], left: [] }
+}
+
 /** `qwikRouter({ … })` of `vite.config.*` becomes a new `hamur.config.ts`: `app.trailingSlash: "always"` for its trailing slash, `@hamur/tailwind` in `use` for `@tailwindcss/vite`, and its `mdx` and `mdxPlugins` as `markdown`, with the imports and top-level statements its plugins use. */
-function hamurConfig(file: SourceFile): FixResult {
+function hamurConfig(file: SourceFile, texts: ReadonlyMap<string, string>): FixResult {
   const { source, masked } = file
   const statements = parseImports(source, masked)
   const found = binding(file, "@qwik.dev/router/vite", "qwikRouter")
@@ -583,10 +616,25 @@ function hamurConfig(file: SourceFile): FixResult {
     ...(rehype.length ? [`    rehypePlugins: ${list(rehype, 6)},`] : []),
     ...(flags.rehypeAutolinkHeadings ? [`    headingLinks: ${string("prepend")},`] : []),
   ]
+  const html = containerAttributes(texts)
+  const attributes = Object.entries(html.written).map(
+    ([key, value]) => `${/^[A-Za-z_$][\w$]*$/.test(key) ? key : string(key)}: ${string(value)}`,
+  )
+  const slash = trailing?.text !== "false"
+  const app = [
+    ...(attributes.length ? [`    head: { htmlAttrs: { ${attributes.join(", ")} } },`] : []),
+    ...(slash ? [`    trailingSlash: ${string("always")},`] : []),
+  ]
+  const notes = [
+    ...(slash ? ["`/about` goes to `/about/` with 308, where Qwik Router answers 301"] : []),
+    ...(html.left.length
+      ? [`write ${html.left.map(code).join(", ")} of \`containerAttributes\` in \`app.head.htmlAttrs\` by hand`]
+      : []),
+  ]
   const body = [
     `  framework: ${string("qwik")},`,
     ...(tailwind ? ["  use: [tailwind()],"] : []),
-    ...(trailing?.text === "false" ? [] : [`  app: {\n    trailingSlash: ${string("always")},\n  },`]),
+    ...(app.length ? [`  app: {\n${app.join("\n")}\n  },`] : []),
     ...(markdown.length ? [`  markdown: {\n${markdown.join("\n")}\n  },`] : []),
   ]
   const lines = [
@@ -599,7 +647,12 @@ function hamurConfig(file: SourceFile): FixResult {
     .sort((a, b) => a.start - b.start)
     .map((statement) => source.slice(statement.start, statement.end))
   const text = `${lines.join("\n")}\n\n${prelude.length ? `${prelude.join("\n")}\n\n` : ""}export default defineConfig(() => ({\n${body.join("\n")}\n}))${semicolon}\n`
-  return { edits: [], left: [], files: [{ path: "hamur.config.ts", text }] }
+  return {
+    edits: [],
+    left: [],
+    files: [{ path: "hamur.config.ts", text }],
+    ...(notes.length ? { note: notes.join("; ") } : {}),
+  }
 }
 
 /** The reader of the menus that moved to `app/content/menus/`: Qwik Router's `useContent().menu` as `menuOf(path)`. */
@@ -842,6 +895,7 @@ const hasMdx = (text: string): boolean => {
 
 /** A `plugin*` file of `src/routes/` that exports no `onRequest`, `onGet`, … is a module of the app, which moves to `app/`; a `.tsx`, `.jsx`, `.mdx` or `.md` beside a route, which Qwik Router does not route, moves as `_<name>`, which Hamur's scan does not route either. */
 const place: NonNullable<MigrationSource["place"]> = (path, to, paths, texts) => {
+  if (path === ".gitignore") return IGNORED_SERVER.test(texts.get(path) ?? "") ? undefined : false
   if (to?.endsWith("/index.md") && MARKDOWN_INDEX.test(path) && hasMdx(texts.get(path) ?? ""))
     return { to: to.replace(/\.md$/, ".mdx") }
   if (to !== undefined && path === providerFile(paths, texts)) return { to: `app/mdx-components${extname(path)}` }
@@ -896,6 +950,7 @@ export const qwikCity: MigrationSource = {
     "vite.config.js",
     "vite.config.mjs",
     "tsconfig.json",
+    ".gitignore",
   ],
   skip: ["node_modules", "/dist", "/server", "/tmp"],
   extensions: [".md", ".mdx", ".css"],
@@ -952,7 +1007,7 @@ export const qwikCity: MigrationSource = {
       "plugin*.{ts,tsx,js}",
       { root: "defineRouteMiddleware", below: "defineRouteMiddleware" },
       {
-        note: "`onRequest`, `onGet` and `onPost` of a plugin are a route middleware, or `defineHandler({ route, raw: true })` for an endpoint",
+        note: "`onRequest`, `onGet` and `onPost` of a plugin are a route middleware, `defineHandler({ route, raw: true })` for an endpoint, or `routeRules` with `redirect: { to, status }` for a redirect",
       },
     ),
     ...routes(
@@ -976,7 +1031,7 @@ export const qwikCity: MigrationSource = {
       match: { kind: "file", glob: "src/entry.*" },
       hamur: code("delete src/{unnumbered}"),
       status: "same",
-      note: "removed: the core renders",
+      note: "removed: the core renders; `containerAttributes` of `renderToStream` is `app.head.htmlAttrs` in the new `hamur.config.ts`",
       rewrite: { kind: "delete" },
     },
     {
@@ -1010,6 +1065,19 @@ export const qwikCity: MigrationSource = {
       note: "`staticAdapter({ origin })` is the `static` preset, `site.url` and a `prerender` list",
     },
     {
+      match: { kind: "file", glob: "adapters/*/vite.config.*" },
+      hamur: code("preset"),
+      status: "manual",
+      note: "the host is the `preset` of `hamur.config.ts`, `bun` when there is none; delete the file and its script",
+    },
+    {
+      match: { kind: "file", glob: ".gitignore" },
+      hamur: code("server/"),
+      status: "manual",
+      note: "`/server` is the build output of Qwik Router and the source of a Hamur server; the line is removed, delete the old output",
+      rewrite: { kind: "transform", name: "gitignore" },
+    },
+    {
       match: { kind: "import", from: "@qwik.dev/core", name: "Slot" },
       hamur: importedFrom("Outlet", QWIK),
       status: "same",
@@ -1022,11 +1090,18 @@ export const qwikCity: MigrationSource = {
         status: "same",
         rewrite: { kind: "transform", name: "routeLoader" },
       },
+      {
+        name: "z",
+        hamur: importedFrom("z", "zod"),
+        status: "manual",
+        note: '`bun add zod`; an empty field of a form is `undefined`, not `""`: give the string its message with `z.string({ error })`',
+        rewrite: { kind: "import", from: "zod" },
+      },
       ...["routeAction$", "globalAction$", "zod$", "valibot$", "validator$"].map((name) => ({
         name,
         hamur: `${code("defineHandler")}, ${code("Form")}`,
         status: "manual" as const,
-        note: "a handler exported from `server/index.ts`, posted to with `Form action={fn}` or called with `useAction(fn)`",
+        note: "a handler exported from `server/index.ts`, posted to with `Form action={fn}` or called with `useAction($(fn))`",
       })),
       {
         name: "server$",
@@ -1144,6 +1219,17 @@ export const qwikCity: MigrationSource = {
       status: "same",
       note: "removed: the adapter compiles",
     },
+    ...(
+      [
+        { kind: "import", from: "@qwik.dev/router/adapters", below: true },
+        { kind: "import", from: "@qwik.dev/router/vite", name: "extendConfig" },
+      ] as const
+    ).map((match): MigrationRow => ({
+      match,
+      hamur: code("preset"),
+      status: "same",
+      note: "removed with its file: the host is the `preset` of `hamur.config.ts`",
+    })),
     {
       match: { kind: "import", from: "@qwik.dev/router/vite", name: "qwikRouter" },
       hamur: "–",
@@ -1195,6 +1281,6 @@ export const qwikCity: MigrationSource = {
       note: "MDX runs the plugins of `markdown`; `remarkGfm` is `remark-gfm` listed there and `rehypeAutolinkHeadings` is `markdown.headingLinks`",
     })),
   ],
-  transforms: { layoutSlot, routeLoader, head, endpoint, hamurConfig, tsconfig, linkProps, menuReader },
+  transforms: { layoutSlot, routeLoader, head, endpoint, gitignore, hamurConfig, tsconfig, linkProps, menuReader },
   renames: { tilde, linkHref: qwikLinkHref, frontmatterMeta },
 }

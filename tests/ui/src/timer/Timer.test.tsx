@@ -571,6 +571,26 @@ describe.skipIf(!ported)('<Timer />', () => {
       expect(drawn()).toBe(text)
     })
 
+    it.each([{ status: 'running' }, { status: 'paused' }] as const)(
+      'changes nothing for a negative amount while $status',
+      async ({ status: from }) => {
+        const actionsRef: ActionsRef = { current: null }
+        const onValueChange = vi.fn()
+        const onComplete = vi.fn()
+        await render(<Actions actionsRef={actionsRef} rootProps={{ onValueChange, onComplete }} />)
+        await reach(actionsRef, from)
+        const text = drawn()
+        onValueChange.mockClear()
+
+        await perform(() => actionsRef.current!.add(-2 * DURATION))
+
+        expect(status()).toBe(from)
+        expect(drawn()).toBe(text)
+        expect(onValueChange).not.toHaveBeenCalled()
+        expect(onComplete).not.toHaveBeenCalled()
+      },
+    )
+
     it.each(AVAILABILITY)(
       'runs the same table through actionsRef: $action while $status leads to $after',
       async ({ status: from, action, after }) => {

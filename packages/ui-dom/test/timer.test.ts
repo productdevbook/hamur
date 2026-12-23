@@ -402,6 +402,24 @@ describe('TimerController', () => {
     expect(text()).toBe('5:20')
   })
 
+  it('ignores a negative amount while running and while paused', async () => {
+    const { controller, onValueChange, onComplete } = setup()
+    controller.actions.start()
+    await flush()
+    vi.advanceTimersByTime(10000)
+    controller.actions.add(-600000)
+    await flush()
+    expect(controller.getSnapshot().status).toBe('running')
+    controller.actions.pause()
+    await flush()
+    onValueChange.mockClear()
+    controller.actions.add(-600000)
+    await flush()
+    expect(controller.getSnapshot().status).toBe('paused')
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(onComplete).not.toHaveBeenCalled()
+  })
+
   it('ticks on animation frames under 50 ms', async () => {
     const { controller } = setup({ interval: 16 })
     controller.actions.start()

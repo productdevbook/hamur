@@ -504,6 +504,7 @@ test("a module's directive gets its options as the serializer's text parses them
 
 /** A stand-in for `<hamur-island>`: attributes, children holding one server node, connected. */
 class FakeIsland {
+  localName = "hamur-island"
   attributes = new Map<string, string>()
   childNodes: object[] = [{ server: true }]
   isConnected = true
@@ -548,7 +549,7 @@ async function onIslandPage(
   }) => Promise<void>,
 ): Promise<void> {
   const g = globalThis as Record<string, unknown>
-  const names = ["HTMLElement", "customElements", "document", "window", "location", "reportError"]
+  const names = ["HTMLElement", "customElements", "document", "window", "location", "reportError", "MutationObserver"]
   const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const))
   let defined: (new () => IslandElement) | undefined
   const reports = { infos: [] as unknown[], logged: [] as string[] }
@@ -812,6 +813,28 @@ test("an island unmounted as it left the document mounts again when it is put ba
   })
 })
 
+/** The page's `MutationObserver` and the `<hamur-island>` elements it holds; each call reports one change to every observer. */
+function observeMade(present: IslandElement[]) {
+  const callbacks: MutationCallback[] = []
+  const tell = (record: object) => {
+    for (const call of callbacks) call([record] as MutationRecord[], undefined as never)
+  }
+  const g = globalThis as Record<string, unknown>
+  g.MutationObserver = class {
+    constructor(callback: MutationCallback) {
+      callbacks.push(callback)
+    }
+    observe(): void {}
+  }
+  ;(g.document as { querySelectorAll: () => unknown[] }).querySelectorAll = () => present
+  return {
+    moved: (el: IslandElement) =>
+      tell({ type: "childList", addedNodes: el.isConnected ? [el] : [], removedNodes: el.isConnected ? [] : [el] }),
+    wrote: (target: IslandElement, attributeName: string, oldValue: string | null) =>
+      tell({ type: "attributes", target, attributeName, oldValue, addedNodes: [], removedNodes: [] }),
+  }
+}
+
 test("an island page mounts the elements an island makes under c<n>, gives them new props, and leaves the server's to its own runtime", () =>
   onIslandPage(async ({ make, reports, settle }) => {
     const { entry, calls } = failingEntry(() => {})
@@ -823,18 +846,27 @@ test("an island page mounts the elements an island makes under c<n>, gives them 
     await settle()
     expect(calls).toEqual(["hydrate #hamur-chunk/islands/Host"])
     const app = pageApp(reports)
+    const observed = observeMade([early])
     defineIslands({ app }, load)
     defineIslands({ app }, load)
     const late = make({ ...made({ start: 2 }) }, [])
+    observed.moved(late)
     await settle()
     expect([early.getAttribute("uid"), late.getAttribute("uid")]).toEqual(["c0", "c1"])
     expect(calls.slice(1)).toEqual([`mount ${COUNTER}`, `mount ${COUNTER}`])
     const before = late.getAttribute("props")
     late.setAttribute("props", stringify({ start: 3 }, "props"))
-    late.attributeChangedCallback!("props", before, late.getAttribute("props"))
+    observed.wrote(late, "props", before)
     await settle()
     expect(calls.slice(3)).toEqual([`update ${COUNTER}`])
-    await putBack(late, settle)
+    late.isConnected = false
+    late.disconnectedCallback()
+    observed.moved(late)
+    await settle()
+    late.isConnected = true
+    late.connectedCallback()
+    observed.moved(late)
+    await settle()
     expect(calls.slice(4)).toEqual([`unmount ${COUNTER}`, `mount ${COUNTER}`])
     expect(reports.infos).toEqual([])
   }))

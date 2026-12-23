@@ -21,7 +21,9 @@ export interface StoredCheckout {
 }
 
 export interface ReturningCheckout {
+  /** A random ID for a guest. */
   customer: string
+  guest: boolean
   product: string
   to: string
   back: string
@@ -35,6 +37,7 @@ export interface DueCheckout {
   /** Polar's ID of the order that paid it, once an order said so. */
   order: string | undefined
   paidAt: Date | undefined
+  expiresAt: Date
   checkAt: Date
   /** `check_at` as the database gave it, which the one who takes it compares. */
   read: Date | string
@@ -106,6 +109,26 @@ export async function releaseCheckout(
   await db.run`update polar_checkouts set expires_at = ${FREE} where server = ${server} and customer_id = ${customer} and product = ${product} and url is null and expires_at = ${until}`
 }
 
+/** Writes down the checkout of a guest. A random ID stands for the customer, since guests share no checkout, and none of it is looked at again. */
+export async function addGuestCheckout(
+  db: Database,
+  server: PolarServer,
+  {
+    id,
+    url,
+    product,
+    to,
+    back,
+    expiresAt,
+  }: Omit<ReturningCheckout, "customer" | "guest"> & { id: string; url: string; expiresAt: Date },
+): Promise<void> {
+  await db.run`insert into polar_checkouts (server, customer_id, product, guest, checkout_id, url, to_path, back_path, expires_at) values (${server}, ${crypto.randomUUID()}, ${product}, 1, ${id}, ${url}, ${to}, ${back}, ${expiresAt})`
+}
+
+export async function deleteGuestCheckouts(db: Database, server: PolarServer, before: Date): Promise<void> {
+  await db.run`delete from polar_checkouts where server = ${server} and guest = 1 and expires_at < ${before}`
+}
+
 export async function checkoutById(
   db: Database,
   server: PolarServer,
@@ -113,11 +136,19 @@ export async function checkoutById(
 ): Promise<ReturningCheckout | undefined> {
   const row = await db.first<{
     customer_id: string
+    guest: number
     product: string
     to_path: string
     back_path: string
-  }>`select customer_id, product, to_path, back_path from polar_checkouts where server = ${server} and checkout_id = ${id}`
-  return row && { customer: row.customer_id, product: row.product, to: row.to_path, back: row.back_path }
+  }>`select customer_id, guest, product, to_path, back_path from polar_checkouts where server = ${server} and checkout_id = ${id}`
+  if (!row) return undefined
+  return {
+    customer: row.customer_id,
+    guest: Number(row.guest) === 1,
+    product: row.product,
+    to: row.to_path,
+    back: row.back_path,
+  }
 }
 
 /** The first time stays, whoever says it: the way back, a webhook or the next checkout. One that was given back stays unpaid. */
@@ -136,7 +167,28 @@ export async function noteOrder(
   await db.run`update polar_checkouts set order_id = ${order}, check_at = ${checkAt} where server = ${server} and checkout_id = ${checkoutId} and order_id is null and url is not null`
 }
 
-/** The checkouts to look at, the longest due first: those an order paid, or all others. */
+interface DueRow {
+  checkout_id: string
+  customer_id: string
+  product: string
+  order_id: string | null
+  paid_at: Date | string | null
+  expires_at: Date | string
+  check_at: Date | string
+}
+
+const dueCheckout = (row: DueRow): DueCheckout => ({
+  id: row.checkout_id,
+  customer: row.customer_id,
+  product: row.product,
+  order: row.order_id ?? undefined,
+  paidAt: row.paid_at === null ? undefined : new Date(row.paid_at),
+  expiresAt: new Date(row.expires_at),
+  checkAt: new Date(row.check_at),
+  read: row.check_at,
+})
+
+/** The checkouts of accounts that are not deleted to look at, the longest due first: those an order paid, or all others. */
 export async function dueCheckouts(
   db: Database,
   server: PolarServer,
@@ -144,27 +196,28 @@ export async function dueCheckouts(
   at: Date,
   limit: number,
 ): Promise<DueCheckout[]> {
-  interface Row {
-    checkout_id: string
-    customer_id: string
-    product: string
-    order_id: string | null
-    paid_at: Date | string | null
-    check_at: Date | string
-  }
   const rows = paid
-    ? await db.sql<Row>`select checkout_id, customer_id, product, order_id, paid_at, check_at from polar_checkouts where server = ${server} and check_at <= ${at} and order_id is not null order by check_at limit ${limit}`
-    : await db.sql<Row>`select checkout_id, customer_id, product, order_id, paid_at, check_at from polar_checkouts where server = ${server} and check_at <= ${at} and order_id is null order by check_at limit ${limit}`
-  return rows.map((row) => ({
-    id: row.checkout_id,
-    customer: row.customer_id,
-    product: row.product,
-    order: row.order_id ?? undefined,
-    paidAt: row.paid_at === null ? undefined : new Date(row.paid_at),
-    checkAt: new Date(row.check_at),
-    read: row.check_at,
-  }))
+    ? await db.sql<DueRow>`select c.checkout_id, c.customer_id, c.product, c.order_id, c.paid_at, c.expires_at, c.check_at from polar_checkouts c where c.server = ${server} and c.check_at <= ${at} and c.order_id is not null and not exists (select 1 from polar_customers d where d.server = c.server and d.id = c.customer_id and d.deleted_at is not null) order by c.check_at limit ${limit}`
+    : await db.sql<DueRow>`select c.checkout_id, c.customer_id, c.product, c.order_id, c.paid_at, c.expires_at, c.check_at from polar_checkouts c where c.server = ${server} and c.check_at <= ${at} and c.order_id is null and not exists (select 1 from polar_customers d where d.server = c.server and d.id = c.customer_id and d.deleted_at is not null) order by c.check_at limit ${limit}`
+  return rows.map(dueCheckout)
 }
+
+/** The checkouts of deleted accounts to look at, the longest due first. */
+export async function dueOfDeleted(
+  db: Database,
+  server: PolarServer,
+  at: Date,
+  limit: number,
+): Promise<Array<DueCheckout & { deletedAt: Date }>> {
+  const rows = await db.sql<
+    DueRow & { deleted_at: Date | string }
+  >`select c.checkout_id, c.customer_id, c.product, c.order_id, c.paid_at, c.expires_at, c.check_at, d.deleted_at from polar_checkouts c join polar_customers d on d.server = c.server and d.id = c.customer_id where c.server = ${server} and c.check_at <= ${at} and d.deleted_at is not null order by c.check_at limit ${limit}`
+  return rows.map((row) => ({ ...dueCheckout(row), deletedAt: new Date(row.deleted_at) }))
+}
+
+/** Has the checkouts looked at that the customer can still pay. One that is being made has its look once it is there. */
+export const checkOpen = (db: Database, server: PolarServer, customer: string, at: Date): ReturnType<Database["run"]> =>
+  db.run`update polar_checkouts set check_at = ${at} where server = ${server} and customer_id = ${customer} and url is not null and paid_at is null and expires_at > ${at}`
 
 /** Takes the look at a checkout, which is then done; `false` when another call has it. */
 export async function takeCheck(db: Database, server: PolarServer, { id, read }: DueCheckout): Promise<boolean> {

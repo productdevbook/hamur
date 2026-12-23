@@ -82,7 +82,7 @@ A page file next to a folder of the same name is the parent of the pages in that
 
 Route middleware runs before a page renders. This one, in `app/middleware/auth.ts`, sends visitors who are not logged in to the login page:
 
-@include samples/auth-middleware.ts
+@include samples/middleware/auth.ts
 
 Import it in the page:
 

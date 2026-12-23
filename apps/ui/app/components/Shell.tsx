@@ -15,6 +15,7 @@ import { langOf } from '../home/lang'
 import { WALLS, docsNav, styledNav, type Area } from '../lib/nav'
 import type { DocPage } from '../lib/pages'
 import type { DocsFramework } from '../lib/web'
+import { Ci } from './Ci'
 import { Footer } from './Footer'
 import { Header } from './Header'
 import { useFrameworkParam, useInAppLinks } from './links'
@@ -69,7 +70,7 @@ export function Shell({
         : []
   const nav = <SideGroups groups={groups} />
   return (
-    <div className="ds" onClick={onClick}>
+    <div className="ds" data-hamur-prefetch="hover tap" onClick={onClick}>
       <a href="#main" className="ds-skip">
         {t.skip}
       </a>
@@ -89,6 +90,7 @@ export function Shell({
           {children}
         </main>
       </div>
+      <Ci lang={t.lang} words={t.ci} />
       <Footer t={t} />
     </div>
   )

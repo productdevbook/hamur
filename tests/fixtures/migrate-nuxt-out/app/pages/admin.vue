@@ -8,9 +8,11 @@ export const meta = { layout: "admin", middleware: [auth] } satisfies PageMeta;
 <script setup lang="ts">
 import { useApp } from "@hamur/adapter-vue";
 
+const { upper: $upper } = useApp();
 const app = useApp();
+const title = app.upper("admin");
 </script>
 
 <template>
-  <h1>Admin</h1>
+  <h1>{{ $upper("the") }} {{ title }}</h1>
 </template>

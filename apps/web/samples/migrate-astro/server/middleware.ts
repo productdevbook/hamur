@@ -1,8 +1,9 @@
 import { redirect } from "hamur/app"
-import { defineMiddleware, getCookie } from "hamur/server"
+import { defineMiddleware, useSession } from "hamur/server"
 
-export const session = defineMiddleware(({ event }) => {
-  event.context.user = getCookie(event, "user") ?? null
+export const session = defineMiddleware(async ({ event }) => {
+  const { data } = await useSession<{ user?: string }>(event)
+  event.context.user = data.user ?? null
 })
 
 export const admin = defineMiddleware(({ event }) => {

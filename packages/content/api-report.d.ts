@@ -80,7 +80,7 @@ declare module "@hamur/content" {
     src: string
     width: number
     height: number
-    format: string
+    format: ImageMeta["format"]
   }
   export interface ContentLoader {
     name: string
@@ -333,6 +333,20 @@ declare module "@hamur/content" {
     parse?(file: ContentFile): Record<string, unknown> | Promise<Record<string, unknown>>
     transform?(entry: ContentEntry): Record<string, unknown> | Promise<Record<string, unknown>>
   }
+  interface ZodElement {
+    version: any
+    def: any
+    deferred: any
+    run: any
+    parse: any
+    traits: Set<string>
+    pattern: any
+    constr: any
+    bag: any
+    isst: any
+    input: string
+    output: ContentImage
+  }
   const _default: import("hamur/kit").HamurModule<ContentOptions, ContentOptions>
   export { _default as default }
   export function defineCollection<T extends CollectionDefinition>(collection: T): T
@@ -351,7 +365,9 @@ declare module "@hamur/content" {
   export function file(path: string): ContentLoader
   export function fromComponent<M = unknown>(path: string): PropsSchemaOf<M>
   export function glob({ pattern, base, exclude, prefix }: GlobOptions): ContentLoader
-  export function image(): StandardSchemaV1<unknown, ContentImage>
+  export function image(): StandardSchemaV1<unknown, ContentImage> & {
+    _zod: ZodElement
+  }
 }
 declare module "hamur" {
   interface HamurDevEvents {
@@ -374,17 +390,12 @@ declare module "hamur" {
 
 // @hamur/content/render
 declare module "@hamur/content/render" {
-  type ContentEntry = PageEntry | DataEntry
-  interface DataEntry extends DataFields {
-    [field: string]: unknown
-  }
   interface DataFields {
     collection: string
     id: string
     stem: string
     extension: string
   }
-  interface PageEntry extends DataEntry, PageFields {}
   interface PageFields extends DataFields {
     path: string
     title: string | undefined
@@ -413,7 +424,7 @@ declare module "@hamur/content/render" {
     headings: MdHeading[]
     ast: MdRoot
   }
-  export function renderEntry(entry: ContentEntry): Promise<RenderedEntry>
+  export function renderEntry(entry: DataFields | PageFields): Promise<RenderedEntry>
 }
 
 // @hamur/content/query

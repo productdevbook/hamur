@@ -50,7 +50,7 @@ The page waits for its reads, so a handler can decide what the visitor gets:
 
 `/books/unknown` is a 404 with your [error page](/errors), and `/books/emma-1815` answers with the redirect and its status. An error that is not yours is a 500. A click on a link does the same without a new document.
 
-A handler can also set cookies and headers: they are on the answer of the page. A handler that answers with `cache-control: private` or `no-store` keeps the page out of every cache. Say how long a page may be cached in its [route rule](/route-rules), not in a handler.
+A handler can also set cookies and headers: they are on the answer of the page, except the headers that describe the handler's own answer, such as `cache-control`, `etag` and `content-type`. So `cache-control: max-age=60` in a handler says nothing of the page, while `private` or `no-store` there keeps the page out of every cache. Say how long a page may be cached in its [route rule](/route-rules), not in a handler.
 
 ## Data the page does not wait for
 

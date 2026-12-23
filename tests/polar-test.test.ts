@@ -34,11 +34,21 @@ export default defineConfig(() => ({
 
 const CUSTOMER = `export default async (event) => {
   const id = event.request.headers.get("x-user")
-  return id === null ? null : { id, email: id + "@buyer.test" }
+  return id === null || id === "guest" ? null : { id, email: id + "@buyer.test" }
 }
 `
 
-const BILLING = `import { changePlan, getBilling, getProducts, openPortal, polarRequest, startCheckout } from "@hamur/polar/server"
+const BILLING = `import {
+  changePlan,
+  claimPurchases,
+  deleteCustomer,
+  getBilling,
+  getProducts,
+  openPortal,
+  polarRequest,
+  startCheckout,
+  trackUsage,
+} from "@hamur/polar/server"
 import { requireAccess } from "@hamur/polar/middleware"
 import { defineHandler } from "hamur/server"
 
@@ -67,6 +77,42 @@ export const manage = defineHandler({ method: "POST", handler: (_, { event }) =>
 
 export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
 
+export const buyAsGuest = defineHandler({
+  route: "/guest",
+  method: "POST",
+  raw: true,
+  handler: (_, { event }) => startCheckout(event, "handbook", { guest: true, to: "/thanks" }),
+})
+
+export const count = defineHandler({
+  route: "/count",
+  method: "POST",
+  raw: true,
+  async handler(_, { event }) {
+    await trackUsage(event, "api-calls", { id: event.url.searchParams.get("id") ?? undefined })
+    return { counted: true }
+  },
+})
+
+export const claim = defineHandler({
+  route: "/claim",
+  method: "POST",
+  raw: true,
+  handler: async (_, { event }) => ({
+    result: await claimPurchases(event, { verifiedEmail: String(event.url.searchParams.get("email")) }),
+  }),
+})
+
+export const leave = defineHandler({
+  route: "/leave",
+  method: "POST",
+  raw: true,
+  async handler(_, { event }) {
+    await deleteCustomer(event.request.headers.get("x-user")!)
+    return getBilling(event)
+  },
+})
+
 export const buy = defineHandler({
   route: "/buy",
   method: "POST",
@@ -84,7 +130,7 @@ export const buy = defineHandler({
 
 const SERVER = `import { createError, defineMiddleware, defineServer } from "hamur/server"
 
-export { billing, buy, buyPro, buyYearly, goYearly, manage, prices, pro } from "./billing.ts"
+export { billing, buy, buyAsGuest, buyPro, buyYearly, claim, count, goYearly, leave, manage, prices, pro } from "./billing.ts"
 export { runSync, toldEvents } from "./told.ts"
 
 export default defineServer({
@@ -338,6 +384,47 @@ test("the plan is changed and cancelled from forms without a script", async () =
   await fakePolar.pay("u2", "pro-monthly")
   const called = await call("u2", manage)
   expect([called.kind, called.answer.external]).toEqual(["redirect", true])
+})
+
+const post = (user: string, path: string) => askAs(user, path, { method: "POST" })
+
+test("usage is counted once by its id, after the answer", async () => {
+  await fakePolar.pay("u20", "pro-monthly")
+  for (const id of ["a", "a", "b"]) expect((await post("u20", "/count?id=" + id)).status).toBe(200)
+  for (let left = 100; left > 0 && (await fakePolar.usage("u20", "api-calls")) < 2; left--) await Bun.sleep(50)
+  await post("u20", "/count?id=a")
+  await Bun.sleep(1_200)
+  expect(await fakePolar.usage("u20", "api-calls")).toBe(2)
+  expect((await post("guest", "/count")).status).toBe(401)
+})
+
+test("a guest buys, claims it with an account and deletes that", async () => {
+  await fakePolar.holdWebhooks()
+  const checkout = (await post("guest", "/guest")).headers.get("location")!
+  const paid = await fetch(below(checkout), {
+    method: "POST",
+    body: new URLSearchParams({ action: "pay", email: "grace@buyer.test" }),
+    redirect: "manual",
+  })
+  const back = await fetch(below(paid.headers.get("location")!), { redirect: "manual" })
+  expect([back.status, back.headers.get("location")]).toEqual([303, "/shop/thanks"])
+  const claimed = async (user: string, email: string) =>
+    (await (await post(user, "/claim?email=" + email)).json()).result
+  expect(await claimed("u21", "nobody@buyer.test")).toBe("none")
+  expect(await claimed("u21", "grace@buyer.test")).toBe("claimed")
+  expect(await claimed("u22", "grace@buyer.test")).toBe("taken")
+  const access = async () => (await (await askAs("u21", "/billing")).json()).access
+  expect(await access()).toEqual(["handbook"])
+  expect((await (await post("u21", "/leave")).json()).access).toEqual([])
+  expect(await access()).toEqual([])
+})
+
+test("one address opens at most 10 checkouts a minute as a guest", async () => {
+  const statuses: number[] = []
+  // The minute may end once in between.
+  while (statuses.length < 21 && statuses.at(-1) !== 429) statuses.push((await post("guest", "/guest")).status)
+  expect(new Set(statuses.slice(0, -1))).toEqual(new Set([303]))
+  expect(statuses.at(-1)).toBe(429)
 })
 
 test("the prices are those of Polar", async () => {

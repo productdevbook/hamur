@@ -184,16 +184,32 @@ export interface Declaration {
   edits: Edit[]
 }
 
-/** `export const getServerSideProps = async (ctx) => { … }` or `export async function getServerSideProps(ctx) { … }`, at `at`; `name` is another exported function's. */
-export function declarationAt(masked: string, at: number, name = "getServerSideProps"): Declaration | undefined {
+/** The end of the expression that starts at `from`: its `;`, the bracket around it, or the line break after which no line goes on with it. */
+function expressionEnd(masked: string, from: number): number {
+  let depth = 0
+  for (let i = from; i < masked.length; i++) {
+    const c = masked[i]!
+    if ("([{".includes(c)) depth++
+    else if (")]}".includes(c) && depth-- === 0) return i
+    else if (depth === 0 && c === ";") return i
+    else if (depth === 0 && c === "\n") {
+      const before = masked.slice(from, i).trimEnd()
+      if (before && !CONTINUES_AFTER.test(before) && !CONTINUES_BEFORE.test(masked.slice(i).trimStart())) return i
+    }
+  }
+  return masked.length
+}
+
+/** `export const getServerSideProps = async (ctx) => { … }` or `export async function getServerSideProps(ctx) { … }`, at `at`; `name` is another exported function's, which may be an arrow function with an expression for its body. */
+export function declarationAt(masked: string, at: number, name?: string): Declaration | undefined {
   const text = masked.slice(at)
   const edits: Edit[] = [{ start: at, end: at + /^export\s+/.exec(text)![0].length, text: "" }]
   let open: number
   let arrow = false
-  const declared = functionDeclaration(name).exec(text)
+  const declared = functionDeclaration(name ?? "getServerSideProps").exec(text)
   if (declared) open = at + declared[0].length - 1
   else {
-    const constant = constDeclaration(name).exec(text)
+    const constant = constDeclaration(name ?? "getServerSideProps").exec(text)
     if (!constant) return undefined
     if (constant[1]) {
       const start = at + constant[0].indexOf(constant[1])
@@ -208,7 +224,18 @@ export function declarationAt(masked: string, at: number, name = "getServerSideP
   const close = closing(masked, open)
   if (close === -1) return undefined
   const before = (arrow ? /^\s*(?::[^=]*?)?=>\s*\{/ : /^\s*\{/).exec(masked.slice(close + 1))
-  if (!before) return undefined
+  if (!before) {
+    const expression = name !== undefined && arrow && /^\s*(?::[^=]*?)?=>\s*/.exec(masked.slice(close + 1))
+    if (!expression) return undefined
+    const start = close + 1 + expression[0].length
+    const last = expressionEnd(masked, start)
+    return {
+      end: last + (masked[last] === ";" ? 1 : 0),
+      params: { open, close },
+      body: { open: start - 1, close: last },
+      edits,
+    }
+  }
   const body = close + before[0].length
   const end = closing(masked, body)
   if (end === -1) return undefined
@@ -878,7 +905,7 @@ export const next: MigrationSource = {
       ...["middleware.*", "proxy.*"].map((glob) => ({
         glob,
         hamur: "defineServer({ middleware })",
-        note: "a request step in `server/index.ts`; `NextResponse.rewrite(url)` becomes `return rewrite(path)`",
+        note: "a request step in `server/index.ts`; `NextResponse.rewrite(url)` becomes `return rewrite(path)` and `NextResponse.redirect(url)` `return redirect(to, 307)`; it does not run on a client navigation, so each handler that a guarded page reads checks the user too",
       })),
       {
         glob: "pages/_app.*",
@@ -887,9 +914,8 @@ export const next: MigrationSource = {
       },
       {
         glob: "pages/_document.*",
-        hamur: "–",
-        status: "none",
-        note: "Hamur writes the document; put its tags in `app.head` of `hamur.config.ts`",
+        hamur: "app.head",
+        note: "Hamur writes the document; put the tags and the attributes of `<html>` in `app.head` of `hamur.config.ts`",
       },
       ...["_error", "500"].map((name) => ({
         glob: `pages/${name}.*`,
@@ -923,6 +949,18 @@ export const next: MigrationSource = {
       status: "none",
       note: "remove it; every component renders on the server and hydrates in the browser",
       rewrite: { kind: "remove" },
+    },
+    ...["use cache", "use cache: remote", "use cache: private"].map((name): MigrationRow => ({
+      match: { kind: "directive", name },
+      hamur: code("cache"),
+      status: "manual",
+      note: "`cache: { maxAge }` on the `GET` handler that reads the data, or an `isr` or `prerender` route rule for the whole page; an answer that depends on who asks has no `cache`",
+    })),
+    {
+      match: { kind: "global", name: "process.env" },
+      hamur: code("app/env.ts"),
+      status: "manual",
+      note: "each variable is an entry of `defineEnv`, read from `#hamur/env/private` on the server; a `NEXT_PUBLIC_` one has `public: true` and comes from `#hamur/env/public`, since `process.env` in client code fails the build",
     },
     {
       match: { kind: "directive", name: "use server" },
@@ -1064,7 +1102,7 @@ export const next: MigrationSource = {
         name: "redirect",
         hamur: importedFrom("redirect", APP),
         status: "manual",
-        note: "thrown in a handler or route middleware, not in a component; another origin needs `{ external: true }`",
+        note: "thrown in a handler or route middleware, not in a component; 302 where Next answers 307, unless you give the status; another origin needs `{ external: true }`",
         rewrite: { kind: "transform", name: "redirect" },
       },
       {
@@ -1098,14 +1136,21 @@ export const next: MigrationSource = {
     ...imports("next/cache", [
       {
         name: "revalidatePath",
-        hamur: importedFrom("refresh", SERVER),
+        hamur: importedFrom("revalidatePath", SERVER),
         status: "manual",
-        note: "`refresh(event, fn, input)` in the handler primes the read the page makes next",
+        note: "it drops the cached answers of the path; the reads of the page run again after a handler succeeds, without a call",
       },
       {
         name: "revalidateTag",
-        status: "none",
-        note: "re-read the data with `refresh(event, fn, input)` in the handler",
+        hamur: importedFrom("revalidateTag", SERVER),
+        status: "manual",
+        note: '`revalidateTag(tag, "max")` becomes `revalidateTag(tag, { mode: "stale" })`; the tag is in `cache: { tags }` of a `GET` handler or in `cacheTag`',
+      },
+      {
+        name: "updateTag",
+        hamur: importedFrom("revalidateTag", SERVER),
+        status: "manual",
+        note: "`revalidateTag(tag)`: the next read waits for the new value",
       },
       {
         name: "unstable_cache",
@@ -1113,6 +1158,18 @@ export const next: MigrationSource = {
         status: "manual",
         note: "or `cache` on a `GET` handler",
       },
+      ...["cacheLife", "unstable_cacheLife"].map((name) => ({
+        name,
+        hamur: importedFrom("cacheLife", SERVER),
+        status: "manual" as const,
+        note: "takes the event: `cacheLife(event, profile)` in a cached `GET` handler, or `cache: { profile }` of it",
+      })),
+      ...["cacheTag", "unstable_cacheTag"].map((name) => ({
+        name,
+        hamur: importedFrom("cacheTag", SERVER),
+        status: "manual" as const,
+        note: "takes the event: `await cacheTag(event, tag)` in a cached `GET` handler, or `cache: { tags }` of it",
+      })),
     ]),
     ...imports("next/server", [
       {
@@ -1122,7 +1179,17 @@ export const next: MigrationSource = {
         note: "a plain `Response`; a request step returns `rewrite(path)` or `redirect(to)`",
       },
       { name: "NextRequest", hamur: code("event.request"), status: "manual", note: "a plain `Request`, on the event" },
-      { name: "after", status: "none", note: "run the work before the handler returns" },
+      {
+        name: "after",
+        hamur: importedFrom("after", SERVER),
+        status: "manual",
+        note: "takes the event: `after(event, fn)`",
+      },
+      {
+        name: "connection",
+        status: "none",
+        note: "remove it; a page renders on each request unless a route rule prerenders it",
+      },
     ]),
     ...imports("next/image", [
       {
@@ -1178,7 +1245,7 @@ export const next: MigrationSource = {
         key: "redirects",
         to: "routeRules",
         status: "manual",
-        note: "each `{ source, destination }` becomes `routeRules[source] = { redirect: destination }`, and `permanent: true` is `status: 308`",
+        note: "each `{ source, destination }` becomes `routeRules[source] = { redirect: destination }`, 307 as `permanent: false`, and `permanent: true` is `status: 308`; a target with no `**` or `:name` drops the query, which Next keeps",
       },
       { key: "headers", to: "routeRules", status: "manual", note: "`headers` on a rule" },
       { key: "env", to: "runtimeConfig.public", status: "manual", note: "read with `useRuntimeConfig()`" },
@@ -1207,7 +1274,24 @@ export const next: MigrationSource = {
         status: "manual",
         note: "the origins a form may post from besides the app's own",
       },
-      { key: "reactStrictMode", status: "none", note: "remove it" },
+      {
+        key: "trailingSlash",
+        to: "app.trailingSlash",
+        status: "manual",
+        note: '`true` is `"always"`, and Next\'s default is `"redirect"`',
+      },
+      ...["cacheComponents", "partialPrefetching"].map((key) => ({
+        key,
+        status: "none" as const,
+        note: "remove it; a page renders on each request, and `cache` of a handler or a route rule says what is kept",
+      })),
+      { key: "reactStrictMode", to: "react.strictMode", status: "manual", note: "`true` when it is not set" },
+      {
+        key: "cacheLife",
+        to: "server.cache.profiles",
+        status: "manual",
+        note: "a profile is `{ maxAge, staleMaxAge, clientMaxAge }`, in seconds",
+      },
     ]),
   ],
   transforms: {

@@ -2,5 +2,8 @@ import { renderToStream, type RenderToStreamOptions } from "@qwik.dev/core/serve
 import Root from "./root";
 
 export default function (opts: RenderToStreamOptions) {
-  return renderToStream(<Root />, opts);
+  return renderToStream(<Root />, {
+    ...opts,
+    containerAttributes: { lang: "en-us", ...opts.containerAttributes },
+  });
 }

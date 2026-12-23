@@ -7,6 +7,7 @@ import {
   createCache,
   declaredLength,
   entryLimit,
+  fetchLifetime,
   isCachedResponse,
   SKIPPED,
   type CachedResponse,
@@ -18,43 +19,13 @@ import { requestStore } from "./context.ts"
 import { skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { sharedCredential, takeLive, type BufferedAnswer, type FetchCacheCall } from "./fetch.ts"
-import type { ServerCacheOptions } from "../shared/fetch.ts"
 
 const OWNER = "$fetch serverCache"
 const CREDENTIALS = ["cookie", "authorization"]
 const UNCACHEABLE = /(^|[\s,])(no-store|no-cache|private)([\s,=]|$)/i
 
 type Filled = CachedResponse | Response
-type FetchEntries = ReturnType<typeof createCache<Filled>>
-
-const caches = new Map<string, FetchEntries>()
-
-/** One engine per lifetime, so concurrent calls with the same options share a fill; tags go with each call. */
-function entriesOf({
-  maxAge,
-  swr,
-  staleMaxAge,
-  profile,
-  maxResolveTime,
-  staleIfError,
-}: ServerCacheOptions): FetchEntries {
-  const id = [maxAge, swr, staleMaxAge, profile, maxResolveTime, staleIfError]
-    .map((value) => (typeof value === "string" ? JSON.stringify(value) : String(value)))
-    .join(",")
-  let entries = caches.get(id)
-  if (!entries) {
-    entries = createCache<Filled>(
-      "fetch",
-      cacheFetch,
-      { maxAge, swr, staleMaxAge, profile, maxResolveTime, staleIfError },
-      isCachedResponse,
-      "fetch",
-      OWNER,
-    )
-    caches.set(id, entries)
-  }
-  return entries
-}
+let engine: ReturnType<typeof createCache<Filled>> | undefined
 
 function namesOf(value: unknown, field: string, check: (name: string) => string): string[] {
   if (value === undefined) return []
@@ -106,7 +77,8 @@ export async function cacheFetch({
   const varies = [...new Set(namesOf(options.varies, "varies", (name) => name.toLowerCase()))].sort()
   const tags = namesOf(options.tags, "tags", (tag) => checkCacheTag(tag, false))
   for (const name of CREDENTIALS) if (headers.has(name) && !varies.includes(name)) throw sharedCredential(name)
-  const entries = entriesOf(options)
+  const entries = (engine ??= createCache<Filled>("fetch", cacheFetch, {}, isCachedResponse, "fetch", OWNER))
+  const lifetime = fetchLifetime(options)
   const current = event ?? requestStore()?.event
   if (skipsCaches(current)) return run()
   const implicit = path === undefined ? undefined : pathTag(path)
@@ -127,6 +99,7 @@ export async function cacheFetch({
     state && ((_life, _tags, status) => state(status === "HIT" ? "hit" : status === "STALE" ? "stale" : "miss")),
     undefined,
     current,
+    lifetime,
   )
   if (stored === SKIPPED) return run()
   if (stored instanceof Response) return stored

@@ -23,7 +23,7 @@ const pathOf = (pathname: string) => pathname.replace(/\/+$/, '') || '/'
 
 /**
  * What a page shares when its link is posted. A docs or Compare page shares the component's card
- * (`scripts/og/build.ts` writes `/og/<id>.png` at build time). A page whose read `page` holds a
+ * (`scripts/og/build.ts` writes `/og/<id>.png` at build time), a `/ui` page the styled layer's. A page whose read `page` holds a
  * `share` (the blog) or whose `meta` holds one (Components, Apply, Privacy) shares that, with
  * its own card when it names one. Every other page shares the site's.
  */
@@ -38,7 +38,8 @@ function shareOf(path: string, own: Share | undefined): Share & { image: string 
     }
   }
   if (own) return { ...own, image: `${ORIGIN}${own.image ?? '/og.png'}` }
-  return { title: SHARE_TITLE, text: SHARE_TEXT, image: `${ORIGIN}/og.png` }
+  const card = path === '/ui' || path.startsWith('/ui/') ? '/og/styled.png' : '/og.png'
+  return { title: SHARE_TITLE, text: SHARE_TEXT, image: `${ORIGIN}${card}` }
 }
 
 const PUBLISHER = {

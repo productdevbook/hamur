@@ -18,8 +18,8 @@ export interface StaticOptions {
   baseURL?: string
   /** Build assets directory relative to the public directory, e.g. `_hamur/`; files below it are immutable. */
   assetsPath?: string
-  /** Every file `read` may find, where the build listed them; a precompressed variant is named by the `encodings` of its file. */
-  table?: Record<string, { encodings?: string[] }>
+  /** Every file `read` may find, where the build listed them; a precompressed variant is named by the `encodings` of its file. `page`: the HTML of a prerendered page. */
+  table?: Record<string, { encodings?: string[]; page?: true }>
   /** The files are behind an access rule: their answers say `private`, so a shared cache keeps no copy. */
   guarded?: boolean
 }

@@ -1,5 +1,6 @@
 import { Database as SQLite } from "bun:sqlite"
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
+import { readdir } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput } from "../../../../tests/utils/app.ts"
 import { customerState, signedWebhook, stateChanged, WEBHOOK_SECRET } from "../../../../tests/utils/polar.ts"
@@ -71,10 +72,17 @@ for (const preset of ["bun", "node", "cloudflare"] as const) {
   describe(`on the ${preset} preset`, () => {
     let app: FakeApp
     let output: ServedOutput
+    let warnings: string[]
     beforeAll(async () => {
       app = await createApp(FILES, config(preset))
       await linkPackages(app.root)
-      await build(await createContext({ rootDir: app.root }))
+      const warn = spyOn(console, "warn")
+      try {
+        await build(await createContext({ rootDir: app.root }))
+        warnings = warn.mock.calls.map((call) => String(call[0]))
+      } finally {
+        warn.mockRestore()
+      }
       if (preset === "cloudflare") {
         await app.write(".data/.gitkeep", "")
         await app.write("worker/.output/server/index.mjs", worker(app.root))
@@ -92,6 +100,14 @@ for (const preset of ["bun", "node", "cloudflare"] as const) {
       file.run("PRAGMA busy_timeout = 5000")
       return file.query("select server, id, state from polar_customers").all() as Array<Record<string, string>>
     }
+
+    test("the build warns of no storage mount that counts, since guests are counted in the database", async () => {
+      const server = join(app.root, ".output/server")
+      const files = (await readdir(server, { recursive: true })).filter((file) => file.endsWith(".mjs"))
+      const texts = await Promise.all(files.map((file) => Bun.file(join(server, file)).text()))
+      expect(texts.some((text) => text.includes("polar_guests"))).toBe(true)
+      expect(warnings.filter((line) => line.includes("HAMUR_W2048"))).toEqual([])
+    })
 
     test("a webhook is answered before the app's own guard, and stored", async () => {
       expect((await fetch(`${output.origin}/account`)).status).toBe(401)

@@ -2,6 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
+import { checkOpen } from "./checkouts.ts"
 import { checkAfter, insertEvent, jsonValue, type NewEvent } from "./event-rows.ts"
 import {
   accessChange,
@@ -27,6 +28,8 @@ export interface CustomerCopy {
 }
 
 const REPEATS = 5
+/** Longer than a purchase takes at Polar, whose customer is not to be deleted in the middle of it. */
+const PURCHASE = 60_000
 
 /** SQLite gives the text back, the others the value. */
 const parsed = ({ state }: StateRow): CustomerState | undefined =>
@@ -82,6 +85,7 @@ const accessEvents = (id: string, asOf: Date, { granted, revoked }: AccessChange
  * A webhook can hold a state a little older than its time, so the copy may go back for a moment; it ends at the latest state.
  * One from before the time a customer who waits is due to be read at leaves that time: what they paid for may not be in it.
  * Of two states with one time nothing says which is the later, so the customer is then due to be read from Polar.
+ * For a deleted account nothing is stored: a customer that Polar has for it has paid since, and is due to be deleted there too.
  */
 export async function storeState(
   db: Database,
@@ -95,6 +99,10 @@ export async function storeState(
     const row = await db.first<
       StateRow & { gone: Date | string | null }
     >`select polar_id, state, as_of, coalesce(deleted_at, delete_at) as gone from polar_customers where server = ${server} and id = ${id}`
+    if (row?.gone) {
+      if (polarId && !deleted) await deleteAgain(db, server, id, asOf)
+      return dropped
+    }
     // The last word about a deleted customer does not count for a new one who has the external ID now.
     if (deleted && polarId && row?.polar_id && row.polar_id !== polarId) return dropped
     const read = row?.as_of ?? null
@@ -106,7 +114,7 @@ export async function storeState(
         await db.run`update polar_customers set check_at = ${asOf} where server = ${server} and id = ${id} and as_of = ${read}`
       return dropped
     }
-    const change = tells && !row?.gone ? accessChange(held, state, asOf, tells.benefits, tells.settle) : undefined
+    const change = tells ? accessChange(held, state, asOf, tells.benefits, tells.settle) : undefined
     const next = following(held, state, asOf)
     if (change?.leaving.length) next.leaving = change.leaving
     const events = change ? await accessEvents(id, asOf, change) : []
@@ -186,4 +194,71 @@ export async function readCopy(db: Database, server: PolarServer, id: string): P
   >`select state, as_of, coalesce(deleted_at, delete_at) as gone from polar_customers where server = ${server} and id = ${id}`
   if (!row) return { state: undefined, asOf: undefined }
   return { state: row.gone === null ? parsed(row) : undefined, asOf: dateOf(row.as_of) }
+}
+
+/** Ends what the customer has, and has them deleted at Polar; `deleted_at` is when the app said so, `delete_at` when Polar is told next. */
+export async function markDeleted(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
+  await db.batch([
+    newRow(db, server, id),
+    db.run`update polar_customers set state = null, as_of = coalesce(as_of, ${at}), check_at = null, waiting = 0, version = ${crypto.randomUUID()}, deleted_at = coalesce(deleted_at, ${at}), delete_at = ${at} where server = ${server} and id = ${id}`,
+    checkOpen(db, server, id, at),
+  ])
+}
+
+/** When the app deleted the account; `undefined` for one it did not. */
+export async function deletedAt(db: Database, server: PolarServer, id: string): Promise<Date | undefined> {
+  const row = await db.first<{
+    gone: Date | string | null
+  }>`select coalesce(deleted_at, delete_at) as gone from polar_customers where server = ${server} and id = ${id}`
+  return row ? dateOf(row.gone) : undefined
+}
+
+/** Has a customer who paid at `paid` for a deleted account deleted at Polar too, once the purchase is done or sooner if that was due. */
+export async function deleteAgain(db: Database, server: PolarServer, id: string, paid: Date): Promise<void> {
+  const at = new Date(paid.getTime() + PURCHASE)
+  await db.run`update polar_customers set delete_at = case when delete_at < ${at} then delete_at else ${at} end where server = ${server} and id = ${id} and deleted_at is not null`
+}
+
+/** A customer to delete at Polar. */
+export interface DueDeletion {
+  id: string
+  /** `delete_at` as the database gave it, or as it was set since. */
+  read: Date | string
+  /** When the app deleted the account. */
+  deletedAt: Date
+}
+
+/** The customers to delete at Polar, the longest due first; with `id` only that one. */
+export async function dueDeletions(
+  db: Database,
+  server: PolarServer,
+  at: Date,
+  limit: number,
+  id?: string,
+): Promise<DueDeletion[]> {
+  const rows =
+    id === undefined
+      ? await db.sql<{
+          id: string
+          delete_at: Date | string
+          deleted_at: Date | string
+        }>`select id, delete_at, deleted_at from polar_customers where server = ${server} and delete_at <= ${at} order by delete_at limit ${limit}`
+      : await db.sql<{
+          id: string
+          delete_at: Date | string
+          deleted_at: Date | string
+        }>`select id, delete_at, deleted_at from polar_customers where server = ${server} and delete_at <= ${at} and id = ${id}`
+  return rows.map((row) => ({ id: row.id, read: row.delete_at, deletedAt: new Date(row.deleted_at) }))
+}
+
+/** Sets when a deletion is due next, `null` once it is done; `false` when another call has set it since it was read. */
+export async function moveDeletion(
+  db: Database,
+  server: PolarServer,
+  { id, read }: Pick<DueDeletion, "id" | "read">,
+  next: Date | null,
+): Promise<boolean> {
+  const { changes } =
+    await db.run`update polar_customers set delete_at = ${next} where server = ${server} and id = ${id} and delete_at = ${read}`
+  return changes > 0
 }

@@ -6,7 +6,9 @@ import { createError } from "../app/error.ts"
 import { redirect } from "../app/redirect.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { functionFormAction, type Handler } from "../app/server-function.ts"
+import { setCookie } from "../server/cookie.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
+import { sendRedirect } from "../server/utils.ts"
 import { setReroute } from "../shared/reroute.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler, getCallContext, nameServerFunction } from "./function.ts"
@@ -461,6 +463,24 @@ test("route.query never holds _fn, a GET ignores it; a POST without it is 405, a
   )
   expect([put.status, put.headers.get("allow")]).toEqual([405, "GET, HEAD"])
   expect(ran).toEqual([1])
+})
+
+test("a form post whose handler sets a cookie and returns sendRedirect answers with both", async () => {
+  const { post, rendered } = app({
+    signIn: defineHandler({
+      handler: (_: unknown, { event }) => {
+        setCookie(event, "session", "s1")
+        return sendRedirect(event, "/account", 303)
+      },
+    }),
+  })
+  const answer = await post("?_fn=signIn", "a=1", URLENCODED)
+  expect([answer.status, answer.headers.get("location"), answer.headers.getSetCookie()[0]?.split(";")[0]]).toEqual([
+    303,
+    "/account",
+    "session=s1",
+  ])
+  expect(rendered).toEqual([])
 })
 
 test("a Response, File and Blob go out as at the endpoint; a stream is text/event-stream with no page", async () => {

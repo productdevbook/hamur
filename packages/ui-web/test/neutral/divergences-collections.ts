@@ -51,6 +51,7 @@ const noRender = [
 
 /** A controlled key's attribute is its value from then on (`noControlledMode`): a `value` the app does not write back still changes, and a MentionInput's controlled text moves the caret as its own. */
 const noControlledMode = [
+  '<FileUpload /> > the value > leaves out a file the controlled value did not take from the next change',
   '<TagGroup /> > selection > follows a controlled value',
   '<TagsInput /> > reasons and details > follows a controlled inputValue',
   '<MentionInput /> > value > keeps the caret when a controlled change leaves the text before it unchanged',

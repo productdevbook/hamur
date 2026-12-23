@@ -1,7 +1,8 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
-import { afterAll, afterEach, beforeAll, beforeEach, expect, setSystemTime, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { createHooks } from "../hooks/index.ts"
+import * as cache from "./cache.ts"
 import { bypassCache, defineCachedFunction, revalidatePath, revalidateTag, setCacheConfig, sha256 } from "./cache.ts"
 import { sharedRequestContext, type RequestStore } from "./context.ts"
 import { createEvent, eventInternals, type HamurEvent } from "./event.ts"
@@ -467,4 +468,64 @@ test("bypassCache called by parallel code while the entry is read or filled: the
     mountStorage("cache", driver)
     expect([during, await createFetch({ local: () => app })("/api/x", options)]).toEqual([during, { n: 2 }])
   }
+})
+
+test("varying serverCache lifetimes for one stored answer does not create an engine per call", async () => {
+  const { app, calls } = upstream()
+  const fetch = createFetch({ local: () => app })
+  const created = spyOn(cache, "createCache")
+  try {
+    for (let maxAge = 701; maxAge < 801; maxAge++) await fetch("/rates", { serverCache: { maxAge } })
+    expect(calls()).toBe(1)
+    expect(created.mock.calls.length).toBeLessThanOrEqual(1)
+  } finally {
+    created.mockRestore()
+  }
+})
+
+test("only calls with the same lifetime join a fill, even though their storage key is the same", async () => {
+  const { app, calls } = upstream()
+  const gate = Promise.withResolvers<void>()
+  const entered = Promise.withResolvers<void>()
+  const slow: AppFetch = async (request) => (entered.resolve(), await gate.promise, app(request))
+  const call = (maxAge: number) =>
+    createFetch({ local: () => slow, event: visitor() })("/rates", { serverCache: { maxAge } })
+  const results = [call(60), call(30), call(60)]
+  await entered.promise
+  gate.resolve()
+  const [first, other, joined] = await Promise.all(results)
+  expect(joined).toEqual(first)
+  expect(other).not.toEqual(first)
+  expect(calls()).toBe(2)
+  expect((await useStorage("cache").getKeys()).filter((key) => key.startsWith("fetch:"))).toHaveLength(1)
+})
+
+test("a failed refresh pauses only its lifetime and an intervening call cannot reset the pause", async () => {
+  const waits: Promise<unknown>[] = []
+  const event = createEvent(new Request("http://localhost/page"), { waitUntil: (promise) => void waits.push(promise) })
+  let calls = 0
+  const get = async (maxAge: number) => {
+    await cacheFetch({
+      options: { maxAge },
+      method: "GET",
+      headers: new Headers(),
+      url: "http://localhost/refresh",
+      path: undefined,
+      event,
+      run: async () => {
+        if (++calls === 2) throw new Error("upstream unavailable")
+        return Response.json(calls)
+      },
+    })
+    await Promise.all(waits.splice(0))
+  }
+  setSystemTime(new Date("2026-01-01T00:00:00Z"))
+  await get(1)
+  setSystemTime(new Date("2026-01-01T00:00:04Z"))
+  await get(1)
+  await get(60)
+  await get(1)
+  expect(calls).toBe(2)
+  await get(2)
+  expect(calls).toBe(3)
 })

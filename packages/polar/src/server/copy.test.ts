@@ -259,7 +259,7 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
       const same = interrupted(db, () => store(emptyState(), at(20)))
       expect(await told(holding("handbook", "pro"), at(20), same)).toEqual({ stored: false, events: [] })
       await db.run`update polar_customers set delete_at = ${at(30)}`
-      expect(await told(holding("handbook", "pro"), at(31))).toEqual({ stored: true, events: [] })
+      expect(await told(holding("handbook", "pro"), at(31))).toEqual({ stored: false, events: [] })
       expect(await kinds()).toEqual(["polar.access.granted u1 handbook"])
     })
 

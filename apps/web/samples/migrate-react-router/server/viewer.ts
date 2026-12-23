@@ -1,11 +1,12 @@
 import { redirect } from "hamur/app"
-import { defineHandler, getCookie } from "hamur/server"
+import { defineHandler } from "hamur/server"
+import { getSession } from "./session.ts"
 
 export const getViewer = defineHandler({
   method: "GET",
-  handler(_input: unknown, { event }) {
-    const user = getCookie(event, "user")
-    if (!user) throw redirect("/login")
-    return { user }
+  async handler(_input: unknown, { event }) {
+    const { data } = await getSession(event)
+    if (!data.user) throw redirect("/login")
+    return { user: data.user }
   },
 })

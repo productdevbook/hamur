@@ -6,11 +6,10 @@ import { inLang } from '../home/lang'
 import { UI_ON } from '../lib/nav'
 import { keepSnow, snowWanted, startSnow } from '../lib/snow'
 import { BLUESKY_URL, PACKAGES_URL, SERVER_URL, X_URL } from '../lib/urls'
-import { NavLink } from './links'
-import { LogoArt } from './Logo'
+import { Foot, type FootColumn } from './Frame'
 
 export function Footer({ t }: { t: Chrome }) {
-  const columns: [string, [string, string][]][] = [
+  const columns: FootColumn[] = [
     [
       t.foot.docs,
       [
@@ -51,31 +50,9 @@ export function Footer({ t }: { t: Chrome }) {
     ],
   ]
   return (
-    <footer className="ds-foot">
-      <div className="ds-foot-cols">
-        <div>
-          <LogoArt height={30} />
-          <p>{t.foot.about}</p>
-          <Snow label={t.foot.snow} />
-        </div>
-        {columns.map(([title, links]) => (
-          <div key={title}>
-            <h2>{title}</h2>
-            <ul>
-              {links.map(([href, label]) => (
-                <li key={href}>
-                  {/^https?:|\.\w+$/.test(href) ? (
-                    <a href={href}>{label}</a>
-                  ) : (
-                    <NavLink to={href}>{label}</NavLink>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </footer>
+    <Foot about={t.foot.about} columns={columns}>
+      <Snow label={t.foot.snow} />
+    </Foot>
   )
 }
 

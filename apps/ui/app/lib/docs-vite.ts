@@ -8,8 +8,10 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { VitePluginLike } from '@hamur/vite-compat'
-import { fileOf, frameworks } from '../../../ui-showcase/src/site.ts'
-import { codeURL, extraEntries, hostOf, pages } from './pages.ts'
+import { frameworks } from '../../../ui-showcase/src/shared.ts'
+import { fileOf } from '../../../ui-showcase/src/site.ts'
+import { extraEntries, hostOf } from './extra-entries.ts'
+import { codeURL, coming, pages } from './pages.ts'
 
 const ID = 'virtual:docs/hosts'
 const REPORTS = fileURLToPath(new URL('../../../../scripts/ui/reports/docs/', import.meta.url))
@@ -44,6 +46,17 @@ export function docsHosts(): VitePluginLike {
     name: 'docs-hosts',
     resolveId: { filter: { id: /^virtual:docs\/hosts$/ }, handler: (source: string) => `\0${source}` },
     load: (id: string) => (id === `\0${ID}` ? `export const hosts = ${JSON.stringify(hostMap())}` : null),
+  }
+}
+
+/** `pages-list.ts` as the lists it computes, for the browser and the server. */
+export function docsPages(): VitePluginLike {
+  return {
+    name: 'docs-pages',
+    load: {
+      filter: { id: /\/app\/lib\/pages-list\.ts$/ },
+      handler: () => `export const pages = ${json(pages)}\nexport const coming = ${json(coming)}`,
+    },
   }
 }
 

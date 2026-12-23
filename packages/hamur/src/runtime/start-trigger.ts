@@ -202,7 +202,7 @@ export function startTrigger(
         const mark = graph.indexOf("?")
         const query = mark < 0 ? "" : graph.slice(mark)
         const path = mark < 0 ? graph : graph.slice(0, mark)
-        const folder = path.slice(0, path.lastIndexOf("/") + 1)
+        const folder = path.replace(path.endsWith("/entry.json") ? /[^/]+\/[^/]+\/[^/]*$/ : /[^/]*$/, "")
         const edgesOf = (at: number): number[] => [...(chunks.imports[at] ?? []), ...(render[String(at)] ?? [])]
         const rendered = new Set<number>()
         const entryAt = chunkKeys.at(-1) === "entry" ? [chunkKeys.length - 1] : []

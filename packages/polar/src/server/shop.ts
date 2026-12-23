@@ -5,7 +5,7 @@ import { absoluteUrl, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import type { PolarProduct, PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
-import { checkBy, readCopy } from "./copy.ts"
+import { checkBy, deletedAt, readCopy } from "./copy.ts"
 import type { Customer } from "./customer.ts"
 import type { Events } from "./events.ts"
 import { customerPath } from "./read-state.ts"
@@ -27,6 +27,8 @@ export interface ShopOptions {
   externalIdOf(polarId: string): Promise<string | null>
   /** The customer of the request, whose answer no cache keeps. */
   customer(event: HamurEvent): Promise<Customer | undefined>
+  /** Counts a checkout of a guest by the address it is asked from, and throws a 429 above the limit. */
+  limitGuest(event: HamurEvent): Promise<void>
   /** The origin that Polar sends the buyer back to. */
   origin(event: HamurEvent): string
   sleep(ms: number): Promise<void>
@@ -55,7 +57,7 @@ export interface PolarCustomer {
 const MINUTE = 60_000
 
 /** All but those that are over: a payment that failed can still go through, and a paused one can go on. */
-const OPEN = ["active", "trialing", "past_due", "unpaid", "paused"]
+export const OPEN = ["active", "trialing", "past_due", "unpaid", "paused"]
 
 /** What else can wait for the next period, or say that the seller planned it. */
 const PLANNED = ["seats", "units", "discount_id", "catalog_migration_id"]
@@ -80,9 +82,11 @@ export function createShop(options: ShopOptions) {
   return {
     ...options,
 
+    /** The customer of the request; a 401 without one, and for one whose account is deleted, whose session elsewhere may still go on. */
     async buyer(event: HamurEvent): Promise<Customer> {
       const found = await customer(event)
-      if (!found) throw createError({ status: 401, message: "Unauthorized" })
+      if (!found || (await deletedAt(database(), server, found.id)))
+        throw createError({ status: 401, message: "Unauthorized" })
       return found
     },
 

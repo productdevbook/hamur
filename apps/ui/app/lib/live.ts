@@ -4,7 +4,7 @@
  * the part tree for Anatomy. No transform and no popup container: an example's popups portal into
  * the document as upstream's do. Nothing here names a part or a prop.
  */
-import { COPY_SCOPE } from '../../../ui-showcase/src/site'
+import { COPY_SCOPE } from '../../../ui-showcase/src/shared'
 import {
   defaultValue,
   elementOf,

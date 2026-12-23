@@ -25,13 +25,7 @@ import {
 } from "../presets/index.ts"
 import { BUILTIN_CACHE_PROFILES } from "../server/cache-profile.ts"
 import { show } from "../config/checks.ts"
-import {
-  moduleRuleProblems,
-  routeRuleProblems,
-  routeRuleWarnings,
-  streamRuleWarning,
-  unknownRuleKeyLines,
-} from "../config/validate.ts"
+import { moduleRuleProblems, routeRuleProblems, routeRuleWarnings, streamRuleWarning } from "../config/validate.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import type { ConfigHead } from "../config/types.ts"
 import {
@@ -1074,8 +1068,6 @@ export function addRouteRules(rules: Record<string, RouteRule>): void {
     if (problem !== undefined)
       throw new DiagnosticError("HAMUR_E1286", diagnostic("HAMUR_E1286", { problem, origin: "addRouteRules" }))
   }
-  for (const line of unknownRuleKeyLines(rules, ruleKeys.keys()))
-    buildLogger("hamur").warn(`${prefix}${diagnostic("HAMUR_W0259", line)}`)
   for (const warning of routeRuleWarnings(rules)) buildLogger("hamur").warn(`${prefix}${warning}`)
   const state = kitState(hamur)
   const scan = extending("pages:extend") !== undefined || extending("server:extend") !== undefined
@@ -1203,8 +1195,6 @@ export function reportPageRules(hamur: HamurContext): void {
               diagnostic("HAMUR_E1286", { problem, origin: `meta.rules of ${shown}` }),
             )
           const from = ` (from meta.rules of ${shown})`
-          for (const line of unknownRuleKeyLines({ [pattern]: route.rules }, ruleKeys.keys(), from))
-            logger.warn(diagnostic("HAMUR_W0259", line))
           if (config[pattern] !== undefined)
             logger.warn(
               diagnostic("HAMUR_W1233", diagnostic("HAMUR_W1233", { pattern: JSON.stringify(pattern), shown })),

@@ -104,6 +104,7 @@ A form body is flat; `formToObject` makes it an object in one pass:
 | a name of more than 126 keys               | 400 `Form field "a.a…" nests deeper than 128`                                         |
 | `a[0]=x&a.length=2`                        | 400 `Form field "a.length" sets the length of a list`                                 |
 
+- An empty text field is missing for the schema: a required field fails with its message for a wrong type (`Required` with `std`), and an optional one passes. How to write the message is in [Forms and login](/forms-and-login).
 - Use `formToObject` yourself in a route without a schema, and `readValidatedForm(event, schema)` from `hamur/server` in a handler that reads the event: it reads the form, decodes it, validates it, and throws a 400 `Validation failed` with `data: { issues }` as `readValidatedBody` does.
 
 ## Field helpers

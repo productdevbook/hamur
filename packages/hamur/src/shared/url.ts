@@ -1,5 +1,5 @@
 import { stripBase } from "./strip-base.ts"
-import { blockedScheme, cleanTarget, isLinkProtocol, SCHEME } from "./link-scheme.ts"
+import { blockedScheme, cleanTarget, isLinkProtocol, SCHEME, slashForm } from "./link-scheme.ts"
 
 import { DiagnosticError } from "./diagnostic-link.ts"
 import { HAMUR_E2169 } from "./diagnostics/server/HAMUR_E2169.ts"
@@ -12,6 +12,14 @@ export { blockedScheme, DEFAULT_LINK_PROTOCOLS, linkScheme, setLinkProtocols, sl
 /** The values of `app.trailingSlash`. */
 export const TRAILING_SLASH = ["ignore", "redirect", "always", "strict"] as const
 export type TrailingSlash = (typeof TRAILING_SLASH)[number]
+
+/** The other form of `pathname` where `app.trailingSlash` answers it with a redirect; undefined for a path in the right form. */
+export function redirectedForm(pathname: string, baseURL: string, trailingSlash: TrailingSlash): string | undefined {
+  if (trailingSlash === "always") return slashForm(pathname, baseURL)
+  if (trailingSlash !== "redirect") return undefined
+  const below = stripBase(pathname, baseURL)
+  return below !== undefined && below.length > 1 && below.endsWith("/") ? pathname.slice(0, -1) : undefined
+}
 
 import { codedError, type HamurError } from "../app/error.ts"
 import { HAMUR_E3015 } from "./diagnostics/client/HAMUR_E3015.ts"

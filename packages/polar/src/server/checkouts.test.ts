@@ -66,7 +66,12 @@ onEachDatabase("hamur_polar_checkouts", (db) => {
   test("a checkout is found by its ID on its own server, and the first time it was paid stays", async () => {
     await claim(at(1), undefined)
     await record(at(1), "one")
-    expect(await checkoutById(db(), "sandbox", "one")).toEqual({ customer: "u1", product: "handbook", ...PATHS })
+    expect(await checkoutById(db(), "sandbox", "one")).toEqual({
+      customer: "u1",
+      guest: false,
+      product: "handbook",
+      ...PATHS,
+    })
     expect(await checkoutById(db(), "production", "one")).toBeUndefined()
     expect(await checkoutById(db(), "sandbox", "two")).toBeUndefined()
     await markPaid(db(), "sandbox", "two", at(5))

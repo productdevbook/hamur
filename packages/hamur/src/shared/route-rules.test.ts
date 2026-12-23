@@ -29,6 +29,8 @@ import {
   rewriteQuery,
   ruleCache,
   ruleNoindex,
+  ruleRedirect,
+  ruleRewrite,
   ruleTarget,
   sortRouteRules,
   type PathShape,
@@ -121,7 +123,34 @@ test("** in a redirect or proxy target takes what ** matched in the pattern that
     "https://up.example/v1/users/1",
   )
   expect(ruleTarget("/fixed", old, "redirect")).toBe("/fixed")
-  expect(ruleTarget("/new/**", rules.match("/old"), "redirect")).toBe("/new/")
+})
+
+test("a path that ** matched nothing of goes to the redirect or rewrite target without its /**; a proxy target keeps the slash", () => {
+  const rules = createRouteRules(
+    {
+      "/m/**": { redirect: "/films/**" },
+      "/all/**": { redirect: "/**" },
+      "/asked/**": { redirect: "/films/**?from=m" },
+      "/root/**": { redirect: "/**?from=m" },
+      "/away/**": { redirect: "https://films.example/list/**" },
+      "/inside/**": { redirect: "/films/**/reviews" },
+      "/named/**:path": { redirect: "/films/:path" },
+      "/shown/**": { rewrite: "/films/**" },
+      "/up/**": { proxy: "https://up.example/v1/**" },
+    },
+    true,
+  )
+  const redirected = (path: string, search = "") => ruleRedirect(rules.match(path), search)?.to
+  expect(redirected("/m", "?a=1")).toBe("/films?a=1")
+  expect(redirected("/m/one")).toBe("/films/one")
+  expect(redirected("/all")).toBe("/")
+  expect(redirected("/asked")).toBe("/films?from=m")
+  expect(redirected("/root")).toBe("/?from=m")
+  expect(redirected("/away")).toBe("https://films.example/list")
+  expect(redirected("/inside")).toBe("/films/reviews")
+  expect(redirected("/named")).toBe("/films")
+  expect(ruleRewrite(rules.match("/shown"))).toBe("/films")
+  expect(ruleTarget("https://up.example/v1/**", rules.match("/up"), "proxy")).toBe("https://up.example/v1/")
 })
 
 test("a proxy or redirect target with ** right after the host is refused, so the request cannot choose the host", () => {
@@ -448,7 +477,7 @@ test("a file under two access rules needs each of them; the same credentials cou
 test("a rewrite target fills ** as a redirect does and must be an app path; its query is the request's with the target's keys over it", () => {
   const rules = createRouteRules({ "/old/**": { rewrite: "/new/**" }, "/old/fixed": { rewrite: "/about?tab=1" } }, true)
   expect(ruleTarget("/new/**", rules.match("/old/a/b"), "rewrite")).toBe("/new/a/b")
-  expect(ruleTarget("/new/**", rules.match("/old"), "rewrite")).toBe("/new/")
+  expect(ruleTarget("/new/**", rules.match("/old"), "rewrite")).toBe("/new")
   expect(fillRewrite("/about?tab=1", "")).toBe("/about?tab=1")
   for (const to of [
     "https://example.com/x",
@@ -876,6 +905,26 @@ test("named params, constraints, permanent and target params are checked at load
   expect(problems({ routeRules: { "/a": { redirect: { to: "/b", permanent: true } } } })).toEqual([
     'routeRules["/a"].redirect has no key "permanent"; write status: 308',
   ])
+  expect(
+    problems({
+      routeRules: {
+        "/a": { redirect: { to: "/b", statusCode: 301 } },
+        "/b": { redirect: { to: "/c", stauts: 301, query: true } },
+        "/c": { cache: { maxage: 60 } },
+        "/d": { cors: { origins: ["https://example.com"] } },
+        "/e": [{ when: { has: [{ type: "header", key: "x-a", vlaue: "1" }], mising: [] }, redirect: "/f" }],
+        "/f": { redirect: { to: "/g", status: undefined } },
+      },
+    }),
+  ).toEqual([
+    'routeRules["/a"].redirect has no key "statusCode"; write status: 301',
+    'routeRules["/b"].redirect has no key "stauts"; did you mean "status"?',
+    'routeRules["/b"].redirect has no key "query"; use to or status',
+    'routeRules["/c"].cache has no key "maxage"; did you mean "maxAge"?',
+    'routeRules["/d"].cors has no key "origins"; did you mean "origin"?',
+    'routeRules["/e"][0].when has no key "mising"; did you mean "missing"?',
+    'routeRules["/e"][0].when.has[0] has no key "vlaue"; did you mean "value"?',
+  ])
   expect(problems({ routeRules: { "/a/:x": { redirect: "/b/:y" } } })).toEqual([
     'routeRules["/a/:x"].redirect uses :y, which the key does not define',
   ])
@@ -958,6 +1007,9 @@ test("the redirects file is read with the design's messages", async () => {
         ]),
       ),
     ).rejects.toThrow('r.json: HAMUR_E0047 "/A/" is listed twice (entries 1 and 2)')
+    await expect(read("k.json", JSON.stringify([{ from: "/a", to: "/b", statusCode: 301 }]))).rejects.toThrow(
+      'HAMUR_E0289 Unknown key in the redirects JSON: k.json entry 1 has no key "statusCode"; write status: 301',
+    )
     await expect(read("t.json", JSON.stringify([{ from: "/a", to: "javascript:alert(1)" }]))).rejects.toThrow(
       't.json entry 1: HAMUR_E0044 Redirect target "javascript:alert(1)" uses the scheme "javascript:"; only http: and https: are allowed',
     )
@@ -1207,7 +1259,7 @@ test("a redirect line is left out of _redirects when a more specific key that th
   }
   for (const preset of ["cloudflare", "cloudflare-pages", "netlify"]) {
     const { redirects, listed } = await read(preset)
-    expect(redirects).toBe("/other/* /o 307\n/other /o 307\n")
+    expect(redirects).toBe("/other /o 307\n/other/* /o 307\n")
     expect(listed).toEqual(["/keep /k 307"])
   }
   const { redirects, listed } = await read("static")

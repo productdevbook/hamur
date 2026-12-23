@@ -1,5 +1,5 @@
 /** The adapters as five keys on one switch body, the shared core: the blog's drawing. */
-import { frameworks } from '../../../ui-showcase/src/site'
+import { frameworks } from '../../../ui-showcase/src/shared'
 
 const STEP = 126
 

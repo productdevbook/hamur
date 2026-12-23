@@ -1,4 +1,5 @@
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
+import { availableParallelism } from "node:os"
 import { basename, dirname, extname, join } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { contentType } from "../shared/static.ts"
@@ -71,7 +72,31 @@ const unchanged = async (bundled: Bundled): Promise<boolean> =>
 
 const isScript = (file: string): boolean => SCRIPT_EXTENSIONS.has(extname(file).slice(1).toLowerCase())
 
-async function run(hamur: HamurContext, file: string, shown: string, pageScript?: PageScriptJob): Promise<Bundled> {
+/** Each query starts a separate Bun process. Pass the slot directly to the next file, even on failure. */
+export function limitSubBuilds<A extends unknown[], R>(limit: number, build: (...args: A) => Promise<R>) {
+  let active = 0
+  const waiting: Array<() => void> = []
+  return async (...args: A): Promise<R> => {
+    if (active < limit) active++
+    else await new Promise<void>((resolve) => waiting.push(resolve))
+    try {
+      return await build(...args)
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else active--
+    }
+  }
+}
+
+const run = limitSubBuilds(availableParallelism(), subBuild)
+
+async function subBuild(
+  hamur: HamurContext,
+  file: string,
+  shown: string,
+  pageScript?: PageScriptJob,
+): Promise<Bundled> {
   const script = isScript(file)
   const { rootDir, dev } = hamur.options
   const argument = JSON.stringify({ file, rootDir, script, minify: !dev, pageScript })

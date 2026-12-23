@@ -188,7 +188,7 @@ function bothVary(first: string | null, second: string): string {
 }
 
 /** The event's headers on a handler's own `Response`, whose own win but for `Vary`, which both add to; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
-function withHeaders(response: Response, extra: Headers | undefined): Response {
+export function withWrittenHeaders(response: Response, extra: Headers | undefined): Response {
   if (!extra || extra.keys().next().done) return response
   const headers = new Headers(extra)
   for (const [name, value] of response.headers)
@@ -225,7 +225,7 @@ export function answerHeaders(written: Headers | undefined, type: string | undef
 
 /** Turns what a handler returned into the response, with the status and headers set on the event. */
 export function toResponse(value: unknown, event: HamurEvent): Response {
-  if (value instanceof Response) return withHeaders(value, writtenHeaders(event))
+  if (value instanceof Response) return withWrittenHeaders(value, writtenHeaders(event))
   const { status, statusText } = event.response
   const written = writtenHeaders(event)
   const init = (type?: string): ResponseInit => {

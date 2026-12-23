@@ -121,16 +121,15 @@ describe("readApp", () => {
     const migration = await readApp(dir, nuxt)
     expect(rows(migration)).toEqual([
       "nuxt.config.ts:1 nuxt.config.ts same yes",
-      "nuxt.config.ts:2 runtimeConfig same no",
+      "nuxt.config.ts:2 runtimeConfig manual no",
       "nuxt.config.ts:3 app.head same yes",
       "nuxt.config.ts:3 app.rootId same no",
       "nuxt.config.ts:4 unknownKey none no",
       "nuxt.config.ts:5 @nuxt/image manual yes",
       "nuxt.config.ts:5 modules same yes",
-      "nuxt.config.ts:5 nuxt-unknown none no",
+      "nuxt.config.ts:5 nuxt-unknown none yes",
     ])
     expect(migration.uses.filter((use) => !use.rewrite && use.status === "same").map((use) => use.note)).toEqual([
-      "value is not a literal; move it by hand",
       "value is not a literal; move it by hand",
     ])
     expect(migration.uses.find((use) => use.source === "unknownKey")!.note).toBe("not in the migration table")
@@ -358,7 +357,7 @@ describe("planApp", () => {
         'import { defineConfig } from "hamur";',
         "",
         "export default defineConfig(() => ({",
-        '  use: [image(), "nuxt-unknown"],',
+        "  use: [image()],",
         '  css: ["~/assets/main.css"],',
         "  ssr: false,",
         "}))",
@@ -377,7 +376,7 @@ describe("planApp", () => {
       "nuxt.config.ts:2 @nuxt/ui none yes",
       "nuxt.config.ts:2 @vueuse/nuxt none yes",
       "nuxt.config.ts:2 modules same yes",
-      "nuxt.config.ts:2 nuxt-unknown none no",
+      "nuxt.config.ts:2 nuxt-unknown none yes",
       "nuxt.config.ts:3 css manual no",
       "nuxt.config.ts:4 ui none yes",
       "nuxt.config.ts:5 compatibilityDate none yes",

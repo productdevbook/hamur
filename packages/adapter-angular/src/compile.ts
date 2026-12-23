@@ -459,17 +459,12 @@ function reuseSourceFiles(
   }
 }
 
-/** What the programs of the builds parsed, per compiler: the app's program and one per generated module read the same thousands of files. */
-let buildSources = new WeakMap<Angular, Map<string, ParsedFile>>()
+/** One transform pass shares parsed files across the app, linked packages and generated modules. Only the emit crosses passes. */
+const buildSources = new WeakMap<AdapterBuildContext, Map<string, ParsedFile>>()
 
-/** Drops the parsed files, which hold hundreds of megabytes, at the end of a build. */
-export function releaseBuildSources(): void {
-  buildSources = new WeakMap()
-}
-
-function sourcesOf(ng: Angular): Map<string, ParsedFile> {
-  let parsed = buildSources.get(ng)
-  if (!parsed) buildSources.set(ng, (parsed = new Map()))
+export function sourcesOf(ctx: AdapterBuildContext): Map<string, ParsedFile> {
+  let parsed = buildSources.get(ctx)
+  if (!parsed) buildSources.set(ctx, (parsed = new Map()))
   return parsed
 }
 
@@ -591,12 +586,20 @@ interface PackageEmit {
   files: Map<string, AngularEmit>
 }
 
+/** Decorated sources with package-specific options need the app's checks but only their own program's emit. */
+function packagePrograms(ng: Angular, ctx: AdapterBuildContext) {
+  return sourceDirs(ctx).map((prefix) => ({
+    prefix,
+    options: packageEmitOptions(ng.ts, prefix.slice(0, -1)),
+    roots: new Set<string>(),
+  }))
+}
+
 /**
  * Emits the decorated files of each Angular package linked in source under the emit options of that package's own
  * `tsconfig.json`, in a program of its own: the options of a program apply to every file in it, and a class field set from a
- * base constructor is only kept when `useDefineForClassFields` is what the package was written for. `files` holds the app
- * program's emit, whose entries of these files are replaced. In `hamur dev` (`dev`) the errors of these programs are not read and
- * a package whose files did not change keeps its last emit.
+ * base constructor is only kept when `useDefineForClassFields` is what the package was written for.
+ * In dev a package whose files did not change keeps its last emit and these programs skip diagnostics.
  */
 async function emitPackages(
   ng: Angular,
@@ -604,13 +607,14 @@ async function emitPackages(
   options: AngularCli.CompilerOptions,
   files: Map<string, AngularEmit>,
   parsed: Map<string, ParsedFile> | undefined,
+  linked: ReturnType<typeof packagePrograms>,
   dev?: { cache: Map<string, PackageEmit>; modified: boolean },
 ): Promise<void> {
-  const packages = sourceDirs(ctx)
-  for (const prefix of packages) {
-    const own = packageEmitOptions(ng.ts, prefix.slice(0, -1))
+  const packages = linked.map(({ prefix }) => prefix)
+  for (const { prefix, options: own, roots: selected } of linked) {
     if (!own) continue
-    const roots = [...files.keys()].filter((file) => file.startsWith(prefix))
+    for (const file of files.keys()) if (file.startsWith(prefix)) selected.add(file)
+    const roots = [...selected]
     if (!roots.length) continue
     const stamp = roots
       .map((file) => `${file}:${stampOf(file)}`)
@@ -660,19 +664,28 @@ export function angularProgram(ctx: AdapterBuildContext): Promise<Map<string, An
   const emits = emitScope(ctx)
   const files = loadAngular(ctx.rootDir).then(async (ng) => {
     const options = compilerOptions(ng.ts, ctx)
-    const parsed = ctx.dev ? undefined : sourcesOf(ng)
+    const parsed = ctx.dev ? undefined : sourcesOf(ctx)
+    const linked = packagePrograms(ng, ctx)
     const emitted = await emitProgram(
       ng,
       ctx.rootDir,
       roots,
       options,
       ctx.preprocessStyle,
-      emits,
+      (file, text) => {
+        if (!emits(file, text)) return false
+        const pkg = linked.find(({ prefix, options }) => options && file.startsWith(prefix))
+        if (!pkg || !DECORATED.test(text)) return true
+        pkg.roots.add(file)
+        return false
+      },
       parsed,
       (program) => defaultExportErrors(ng.ts, program, ctx.rootDir, roots),
-      sourceDirs(ctx),
+      linked.map(({ prefix }) => prefix),
     )
-    await emitPackages(ng, ctx, options, emitted, parsed)
+    // At 5,698 parsed files, collecting the finished app program before package emit freed 2.9 GiB in 0.7 s.
+    if (parsed && parsed.size >= 5_000) Bun.gc(true)
+    await emitPackages(ng, ctx, options, emitted, parsed, linked)
     return emitted
   })
   programs.set(key, { stamp, files })
@@ -956,7 +969,7 @@ export class AngularDevProgram {
       ...defaultExportErrors(ng.ts, program.getTsProgram(), this.ctx.rootDir, roots),
     ]
     emitOnly(program, (path, text) => this.emits(path, text))
-    await emitPackages(ng, this.ctx, options, written, this.sourceFiles, {
+    await emitPackages(ng, this.ctx, options, written, this.sourceFiles, packagePrograms(ng, this.ctx), {
       cache: this.packages,
       modified: modified.length > 0,
     })
@@ -1007,7 +1020,7 @@ function compileGenerated(ctx: AdapterBuildContext, id: string, code: string): P
       { ...compilerOptions(ng.ts, ctx), _enableHmr: false },
       ctx.preprocessStyle,
       (file) => file === path,
-      ctx.dev ? angularDevProgram(ctx).sourceFiles : sourcesOf(ng),
+      ctx.dev ? angularDevProgram(ctx).sourceFiles : sourcesOf(ctx),
     )
     const emitted = files.get(path)
     if (!emitted)

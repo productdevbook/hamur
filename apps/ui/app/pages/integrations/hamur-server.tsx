@@ -5,7 +5,7 @@
 import { read, useData, useHead } from '@hamur/adapter-react'
 import { getHamurServer } from '#server'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
-import { frameworks } from '../../../../ui-showcase/src/site'
+import { frameworks } from '../../../../ui-showcase/src/shared'
 import { Cap } from '../../components/Cap'
 import { Highlighted } from '../../components/Code'
 import { FrameworkCaps } from '../../components/FrameworkCaps'

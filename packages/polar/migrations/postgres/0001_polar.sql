@@ -39,6 +39,7 @@ create table polar_checkouts (
   server text not null check (server in ('production', 'sandbox', 'fake')),
   customer_id text not null,
   product text not null,
+  guest integer not null default 0,
   checkout_id text,
   url text,
   to_path text not null,
@@ -53,6 +54,14 @@ create table polar_checkouts (
 create index polar_checkouts_checkout on polar_checkouts (server, checkout_id);
 
 create index polar_checkouts_check on polar_checkouts (server, check_at);
+
+create table polar_guests (
+  server text not null check (server in ('production', 'sandbox', 'fake')),
+  address text not null,
+  minute timestamptz not null,
+  used integer not null,
+  primary key (server, address, minute)
+);
 
 create table polar_events (
   server text not null check (server in ('production', 'sandbox', 'fake')),
@@ -69,14 +78,18 @@ create index polar_events_due on polar_events (server, emitted_at, due_at);
 create table polar_usage (
   server text not null check (server in ('production', 'sandbox', 'fake')),
   id text not null,
+  call_id text,
   customer_id text not null,
   meter text not null,
   amount double precision not null,
   used_at timestamptz not null,
-  claimed_until timestamptz,
+  due_at timestamptz,
+  claim text,
   error text,
   primary key (server, id)
 );
+
+create index polar_usage_due on polar_usage (server, due_at);
 
 create table polar_sync (
   server text not null check (server in ('production', 'sandbox', 'fake')),

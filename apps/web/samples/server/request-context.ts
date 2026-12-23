@@ -4,13 +4,12 @@ export function requestPath(): string {
   return useEvent().url.pathname
 }
 
-export async function currentSession(): Promise<{ id: string; path: string } | null> {
+export async function currentTheme(): Promise<{ theme: string; path: string }> {
   await Promise.resolve()
-  const id = getCookie("sid")
-  return id ? { id, path: requestPath() } : null
+  return { theme: getCookie("theme") ?? "light", path: requestPath() }
 }
 
-export const whoAmI = defineHandler({
+export const theme = defineHandler({
   method: "GET",
-  handler: () => currentSession(),
+  handler: () => currentTheme(),
 })

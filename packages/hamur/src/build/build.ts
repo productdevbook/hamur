@@ -7,14 +7,15 @@ import { PROBE_FILE } from "../dev/watch.ts"
 import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
 import { warnOutputLimit } from "../presets/output-limit.ts"
-import { writePublicAssets } from "../presets/public-assets.ts"
+import { pageFiles, writePublicAssets } from "../presets/public-assets.ts"
 import { withholdGuardedFiles, withholdsGuardedFiles } from "../presets/access-rules.ts"
 import { rewriteHTMLProblems } from "./rewrite-html.ts"
 import { getPreset, hasEdgeRule, outputLimitOf, presetSource, runtimeName, type Preset } from "../presets/index.ts"
 import { checkPreset } from "../presets/check.ts"
 import { presetContext } from "./preset-context.ts"
 import { appRuleNameProblems, isrCookieProblems, isrTenantProblems, shellRuleProblems } from "../config/validate.ts"
-import { isPublicPath } from "../shared/static.ts"
+import { slashPath } from "../shared/slash-path.ts"
+import { isPublicPath, routeOfFile } from "../shared/static.ts"
 import { unknownDocuments } from "../scan/documents.ts"
 import { unknownLayouts } from "../scan/layouts.ts"
 import { hiddenOutlets } from "../scan/outlets.ts"
@@ -24,6 +25,7 @@ import type { RouteRecord } from "../scan/types.ts"
 import { hasNoPages, pagesLabel, publicDirs } from "./layers.ts"
 import { buildCacheDir, openBuildCache } from "./build-cache.ts"
 import { contentMemo } from "./memo.ts"
+import { scanPublicFiles } from "./client-paths.ts"
 import { buildClient, clientOutDir } from "./client.ts"
 import { inlineDocuments } from "./client-bundle.ts"
 import { closeUnreachedHandlers, metaWithoutRoute, unexportedRoutes, unreachedWarning } from "./functions.ts"
@@ -65,6 +67,7 @@ import { serverBundles } from "./server-bundles.ts"
 import { modeNoindexWarning } from "./site-env.ts"
 import { transportFiles } from "./transport.ts"
 import { phasesOf } from "./phases.ts"
+import { tailwindWarning } from "./tailwind-directives.ts"
 import type { TraceArgs } from "./trace.ts"
 import { routePageScripts } from "./page-script-report.ts"
 import {
@@ -95,6 +98,20 @@ async function publishable(publicDir: string, source: string): Promise<boolean> 
   if (path === ".well-known" && (await stat(source)).isDirectory()) return true
   buildLogger("hamur").warn(diagnostic("HAMUR_W1185", diagnostic("HAMUR_W1185", { path })))
   return false
+}
+
+/** One warning for each HTML file of `public/` that stands for the path of a page, which it answers instead of the page. */
+async function hiddenPages(hamur: HamurContext): Promise<string[]> {
+  const { rootDir, publicDir } = hamur.options
+  const shown = (file: string) => slashPath(relative(rootDir, file))
+  const pages = new Map(leaves(hamur.routes).map((route) => [route.path, route.file]))
+  return (await scanPublicFiles(publicDirs(hamur.options))).flatMap((file) => {
+    const path = file.endsWith(".html") ? routeOfFile(file) : undefined
+    const page = path && pages.get(path)
+    return path && page
+      ? [diagnostic("HAMUR_W1509", { file: `${shown(publicDir)}${file}`, path, page: shown(page) })]
+      : []
+  })
 }
 
 async function copyPublic(hamur: HamurContext): Promise<void> {
@@ -177,6 +194,8 @@ async function compile(hamur: HamurContext, edge: boolean, analyze: BuildOptions
   const sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
   const unreached = unreachedWarning(hamur)
   if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
+  const directives = await tailwindWarning(hamur, clientOutDir(hamur), client.output.metafile!)
+  if (directives) log.warn(diagnostic("HAMUR_W1508", directives))
   const assetsWarning = await trace.step("server-assets-warning", () => serverAssetsWarning(hamur))
   if (assetsWarning) log.warn(diagnostic("HAMUR_W1187", assetsWarning))
   const afterServer = async (server: Bun.BuildOutput): Promise<string[] | undefined> => {
@@ -363,6 +382,7 @@ async function runSteps(
       ...isrTenantProblems(hamur.routeRules, preset.name, servesTenants(hamur)),
     ]
     if (ruleProblems.length) throw new Error(ruleProblems.join("\n"))
+    for (const warning of await hiddenPages(hamur)) log.warn(diagnostic("HAMUR_W1509", warning))
     const graphqlWarning = await graphqlOffWarning(hamur)
     if (graphqlWarning) log.warn(diagnostic("HAMUR_W1192", graphqlWarning))
     for (const warning of await scriptsWarnings(hamur)) log.warn(diagnostic("HAMUR_W1193", warning))
@@ -529,10 +549,11 @@ async function runSteps(
         args,
       )
     }
-    if (withholdsGuardedFiles(preset)) await trace.step("output/guarded", () => withholdGuardedFiles(hamur, preset))
+    if (withholdsGuardedFiles(preset))
+      await trace.step("output/guarded", () => withholdGuardedFiles(hamur, preset, pageFiles(prerendered.pages)))
     if (preset.serveStatic)
       await trace.step("output/public-assets", () =>
-        writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json")),
+        writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json"), pageFiles(prerendered.pages)),
       )
     const finalize = preset.finalize
     if (finalize)
