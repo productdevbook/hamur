@@ -99,10 +99,9 @@ const linkedIslandCss = ({ css, islandCss = [], routeCss = [], held = [] }: Omit
   )
 }
 
+/** The stylesheets of a document. */
 export function assetTags(
   {
-    entry,
-    js,
     css,
     islandCss = [],
     routeCss = [],
@@ -110,9 +109,8 @@ export function assetTags(
     layoutCss = 0,
     held = [],
     keepIslandCss = false,
-  }: DocumentAssets,
+  }: Omit<DocumentAssets, "entry" | "js">,
   nonce?: string,
-  bare = false,
   subresources: Subresources = {},
 ): string[] {
   const seen = new Set<string>()
@@ -131,13 +129,38 @@ export function assetTags(
       : `<style data-hamur-href="${escapeHtml(url)}"${extra}${nonceAttr(nonce)}>${styleText(text)}</style>`
   }
   return [
-    ...(bare ? [] : once([entry, ...js])).map((url) => link("modulepreload", url, LOW_PRIORITY)),
     ...once(css).map((url) => sheet(url)),
     ...once(linkedIslandCss({ css, islandCss, routeCss, held })).map((url) => sheet(url)),
     ...once(routeCss.slice(0, layoutCss)).map((url) => sheet(url, " data-hamur-css")),
     ...once(componentCss.filter((url) => !routeCss.includes(url))).map((url) => sheet(url)),
     ...once(routeCss.slice(layoutCss)).map((url) => sheet(url, " data-hamur-css")),
   ]
+}
+
+/** The `modulepreload` links of `urls`. They go behind the page's content, since a server or proxy may send every file at one priority, whatever `fetchpriority` says. */
+export function modulePreloads(urls: readonly string[], nonce?: string, subresources: Subresources = {}): string {
+  return [...new Set(urls)]
+    .filter(Boolean)
+    .map(
+      (url) =>
+        `<link rel="modulepreload" href="${escapeHtml(url)}"${attributes("modulepreload", url, nonce, subresources)}${LOW_PRIORITY}>`,
+    )
+    .join("")
+}
+
+/** `modulePreloads` as a script that adds the links to the head and removes itself: between two parts of a streamed body a link would stay among the nodes the client hydrates. */
+export function modulePreloadScript(urls: readonly string[], nonce?: string, subresources: Subresources = {}): string {
+  const links = [...new Set(urls)].filter(Boolean).map((url) => [
+    ["href", url],
+    ...assetAttributes("modulepreload", undefined, {
+      nonce,
+      integrity: subresources.integrity?.[url],
+      crossOrigin: subresources.crossOrigin,
+    }),
+  ])
+  return links.length
+    ? `<script${nonceAttr(nonce)}>${jsonForScript(links).replace(/&/g, "\\u0026")}.forEach(function(a){var l=document.createElement("link");l.rel="modulepreload";l.setAttribute("fetchpriority","low");a.forEach(function(p){l.setAttribute(p[0],p[1])});document.head.append(l)});document.currentScript.remove()</script>`
+    : ""
 }
 
 /** Preloads of the linked stylesheets. They go before the import map, which would hold back the links after it. */

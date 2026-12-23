@@ -7,7 +7,7 @@ GET /r/to-about
     content-type: text/html; charset=utf-8
     x-from: r
     x-to: about
-    body: 1226 bytes, sha256 5ece4ea72127e07e
+    body: 1226 bytes, sha256 0099acb64d3e5621
     calls: hook request > read user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /users/to-about {accept: text/html}
@@ -15,7 +15,7 @@ GET /users/to-about {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     x-to: about
-    body: 1230 bytes, sha256 b2e242d7a903257c
+    body: 1230 bytes, sha256 47da0ee99da4005c
     calls: hook request > read user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /r/to-rule {accept: text/html}
@@ -25,7 +25,7 @@ GET /r/to-rule
     content-type: text/html; charset=utf-8
     x-from: r
     x-to: about
-    body: 1225 bytes, sha256 9c429728da11cb0c
+    body: 1225 bytes, sha256 805caae2d930d678
     calls: hook request > read user > read user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /users/to-rule {accept: text/html}
@@ -33,7 +33,7 @@ GET /users/to-rule {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     x-to: about
-    body: 1229 bytes, sha256 c26559b6a6288c20
+    body: 1229 bytes, sha256 2175516ffc40bc10
     calls: hook request > read user > read user > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /r/to-self {accept: text/html}
@@ -43,7 +43,7 @@ GET /r/to-self {accept: text/html}
     vary: accept
     x-from: r
     x-request-id: <uuid>
-    body: 707 bytes, sha256 d8e7e528300dd597
+    body: 707 bytes, sha256 689e454d02270ba0
     calls: hook request > read user > log error Rewrite loop: /r/to-self → /users/to-self → /r/to-self > hook error read: Rewrite loop: /r/to-self → /users/to-self → /r/to-self > render error > hook render:html > hook beforeResponse 508 > waitUntil > hook afterResponse 508
 
 GET /users/to-self {accept: text/html}
@@ -53,7 +53,7 @@ GET /users/to-self {accept: text/html}
     vary: accept
     x-from: r
     x-request-id: <uuid>
-    body: 700 bytes, sha256 6398b529de58ca21
+    body: 700 bytes, sha256 591f81449e3c0004
     calls: hook request > read user > log error Rewrite loop: /users/to-self → /r/to-self → /users/to-self > hook error request: Rewrite loop: /users/to-self → /r/to-self → /users/to-self > render error > hook render:html > hook beforeResponse 508 > waitUntil > hook afterResponse 508
 
 GET /r/to-self
@@ -73,7 +73,7 @@ GET /r/to-nothing
     content-type: text/html; charset=utf-8
     vary: accept
     x-from: r
-    body: 562 bytes, sha256 76e89cadc3ecc1ff
+    body: 562 bytes, sha256 28436302877d982b
     calls: hook request > read user > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /users/to-nothing {accept: text/html}
@@ -81,7 +81,7 @@ GET /users/to-nothing {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 566 bytes, sha256 ac8dc7eff9ac069e
+    body: 566 bytes, sha256 013a1e857bbeed23
     calls: hook request > read user > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /r/7 {accept: text/html}
@@ -90,13 +90,13 @@ GET /r/7
     the default security headers
     content-type: text/html; charset=utf-8
     x-from: r
-    body: 1281 bytes, sha256 a5585f3f211d1995
+    body: 1281 bytes, sha256 fd0c4822f43dff4a
     calls: hook request > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /users/7 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1264 bytes, sha256 8e99e4166ee4966d
+    body: 1264 bytes, sha256 75e34c3fd4d580fd
     calls: hook request > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
