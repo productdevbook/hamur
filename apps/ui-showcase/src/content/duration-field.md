@@ -8,6 +8,8 @@ A length of time typed in segments, such as 1 hr 30 min. Each segment is a real 
 
 For a single unit, such as a timeout in minutes, a [NumberField](number-field) or `<input type="number">` is enough. The platform has no input for a duration: `<input type="time">` holds a time of day, not a length. Not in this version: weeks, months, years, negative durations and typed text such as "1h 30m".
 
+A duration string (`PT90M`), or exactly as many numbers as there are segments (`1:30`), fills the field. A pasted string keeps units finer than the segments, as a value does, until the next edit. Text with letters or a leading minus is ignored, as is a set with a number too large for its segment. Digits that are not a whole set are typed into the focused segment.
+
 ## Pattern
 
 Group of spin buttons, one real input per segment
@@ -26,10 +28,6 @@ Group of spin buttons, one real input per segment
 | `Delete` | Clears the segment | Segment | `../behavior-tests/src/duration-field/DurationField.test.tsx` "is null once every segment is cleared" |
 
 `Enter` and `Escape` are not captured, and shortcuts with `Control`, `Meta` or `Alt` are left to the browser.
-
-## Paste
-
-A duration string (`PT90M`), or exactly as many numbers as there are segments (`1:30`), fills the field. A pasted string keeps units finer than the segments, as a value does, until the next edit. Text with letters or a leading minus is ignored, as is a set with a number too large for its segment. Digits that are not a whole set are typed into the focused segment.
 
 ## Accessibility
 
