@@ -105,9 +105,9 @@
     "to": 100028
   },
   "vue/week-picker": {
-    "decision": "183",
-    "from": 81666,
-    "to": 120641
+    "decision": "803",
+    "from": 119832,
+    "to": 121044
   },
   "vue/year-picker": {
     "decision": "817",
@@ -1950,9 +1950,9 @@
     "to": 42736
   },
   "angular/date-picker": {
-    "decision": "183",
-    "from": 100594,
-    "to": 129806
+    "decision": "803",
+    "from": 128467,
+    "to": 129767
   },
   "angular/date-range-picker": {
     "decision": "183",
@@ -2210,14 +2210,14 @@
     "to": 41919
   },
   "angular/year-picker": {
-    "decision": "183",
-    "from": 100810,
-    "to": 130408
+    "decision": "803",
+    "from": 128980,
+    "to": 130270
   },
   "angular/year-range-picker": {
-    "decision": "183",
-    "from": 102732,
-    "to": 131449
+    "decision": "803",
+    "from": 129929,
+    "to": 131258
   },
   "solid/accordion": {
     "decision": "183",
@@ -3263,5 +3263,35 @@
     "decision": "804",
     "from": 24855,
     "to": 25132
+  },
+  "next-react/citation": {
+    "decision": "803",
+    "from": 65409,
+    "to": 66775
+  },
+  "vue/citation": {
+    "decision": "803",
+    "from": 69505,
+    "to": 70791
+  },
+  "svelte/citation": {
+    "decision": "803",
+    "from": 68460,
+    "to": 69538
+  },
+  "angular/citation": {
+    "decision": "803",
+    "from": 71966,
+    "to": 73343
+  },
+  "solid/citation": {
+    "decision": "803",
+    "from": 67640,
+    "to": 68815
+  },
+  "web/citation": {
+    "decision": "803",
+    "from": 67428,
+    "to": 68937
   }
 }
