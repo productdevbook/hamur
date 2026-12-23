@@ -1,6 +1,6 @@
 # @hamur/ui-angular
 
-Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Treegrid, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
+Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, DurationField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Treegrid, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
 
 This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
@@ -382,6 +382,14 @@ HeaderCell and Day write their default text (month name, short weekday, day numb
 template gives them no content. A Day whose date another visible month shows is taken out of the
 document with `useHostPresence`, which leaves a comment in its place, as React renders nothing
 there. A Heading's `id` is `<root id>-heading-<offset>`, which names the grid of that offset.
+
+### DurationField
+
+Not in upstream. `DurationField` is the array of Root, Input, Segment and Clear over dom's
+`durationFieldPrimitive`: the Root is generated (`bun scripts/ui/gen-parts.ts duration-field
+--framework angular`) and the other parts are DateField's, selected by `hamurDurationFieldInput`,
+`hamurDurationFieldSegment` and `hamurDurationFieldClear`. The value is an ISO 8601 duration string,
+the hidden input is `type="text"` and there is no `incompleteChange`.
 
 ### DateField, TimeField, DateTimeField, MonthField and YearField
 
@@ -1035,6 +1043,19 @@ anatomy: `<nav hamurBottomNavigationRoot aria-label>`, `<ul hamurBottomNavigatio
 hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `collapseOnScroll`,
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
+
+### Drill-down Menu
+
+Not in upstream. `DrillDownMenu` is the array of Root, Viewport, Level, Back, Title, List, Item, Link
+and Trigger, generated over dom's `drillDownMenuPrimitive` and `drillDownMenuLevelPrimitive` (`bun
+scripts/ui/gen-parts.ts drill-down-menu --framework angular`, and `drill-down-menu-level` for the
+Level's parts); a Level is given the Root's instance (`src/drill-down-menu/drillDownMenuParts.ts`).
+Put the attributes on the elements of the anatomy: `<nav hamurDrillDownMenuRoot aria-label>`,
+`<div hamurDrillDownMenuViewport>`, `<div hamurDrillDownMenuLevel value>`, and inside it a
+`<button hamurDrillDownMenuBack>`, an `<h2 hamurDrillDownMenuTitle>`, a `<ul hamurDrillDownMenuList>`
+of `<li hamurDrillDownMenuItem>`, each with an `<a hamurDrillDownMenuLink [active]>` or a
+`<button hamurDrillDownMenuTrigger value>`. The Root emits `pathChange` (`{ path, details }`) and
+`pathChangeComplete` (the path).
 
 ### Log
 
@@ -2760,6 +2781,24 @@ element, on dom's `presencePrimitive`; its file is generated (`bun scripts/ui/ge
   binding that is `watching`, `bindSlot` adds a `write`-phase `afterRenderEffect` on the part's evaluation
   that calls `unbind.update` with a new object (a change of props keeps the props effect's call).
 
+### Truncated Text
+
+Not in upstream. `TruncatedText` is the array of Root, Text, Portal, Positioner, Popup and Arrow,
+generated over dom's `truncatedTextPrimitive` (`bun scripts/ui/gen-parts.ts truncated-text
+--framework angular`), with the hooks in `src/truncated-text/truncatedTextParts.ts`. An empty Text
+shows its `text` input, which `truncate="middle"` needs; an empty Popup shows the whole string.
+
+```html
+<ng-container hamurTruncatedTextRoot truncate="middle">
+  <span hamurTruncatedTextText [text]="path"></span>
+  <ng-template hamurTruncatedTextPortal>
+    <div hamurTruncatedTextPositioner>
+      <div hamurTruncatedTextPopup></div>
+    </div>
+  </ng-template>
+</ng-container>
+```
+
 ### Popconfirm
 
 Not in upstream: decision 87 in `docs/design/log/popconfirm.md` and
@@ -3196,6 +3235,28 @@ in the app's stylesheet:
 
 In a shadow root the style is also added there.
 
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-angular/table-of-contents'`: the array of Root, List, Item and Link; the Root has the inputs `value`, `defaultValue`, `focusTarget` and `labels` and the output `valueChange`.
+
+```html
+<nav hamurTableOfContentsRoot>
+  <ul hamurTableOfContentsList>
+    <li hamurTableOfContentsItem>
+      <a hamurTableOfContentsLink href="#install">Install</a>
+      <ul hamurTableOfContentsList>
+        <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#options">Options</a></li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
+
 ## Header
 
 `Header` from `@hamur/ui-angular/header` is the array of `HeaderRoot` (`<header hamurHeader>`) and
@@ -3244,6 +3305,35 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
   --header-static-height: 0px !important;
 }
 ```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-angular/section-nav' // imports: [SectionNav]
+```
+
+```html
+<nav hamurSectionNavRoot aria-label="Repository">
+  <ul hamurSectionNavList>
+    <li hamurSectionNavItem><a hamurSectionNavLink href="/code" [active]="true">Code</a></li>
+    <li hamurSectionNavItem><a hamurSectionNavLink href="/issues">Issues</a></li>
+    <li hamurSectionNavIndicator [renderBeforeHydration]="true"></li>
+  </ul>
+</nav>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
 
 ## Loading Overlay
 

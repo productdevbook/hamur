@@ -52,7 +52,6 @@ export interface ClicksState {
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   go(to: string, options: GoOptions, popstate: boolean): Promise<unknown>
   trimmedTarget(to: string): Promise<string>
-  dropSharedPrefetches(page: string): void
   matchPath(pathname: string): TableMatch | undefined
   interceptOf(match: TableMatch): Intercepted | undefined
   /** `match` holds a route with `fixedParams: "document"` whose params are not those the server answered this document for. */
@@ -60,9 +59,9 @@ export interface ClicksState {
   missingFeatures(to: ResolvedRoute, call: unknown): Record<"transitions" | "viewTransitions" | "keepAlive", boolean>
   heldCss(chain: LazyRoute[], layout: string | undefined): string[] | undefined
   stylesheet(url: string): Element | undefined
-  loaderChain(chain: LazyRoute[], meta: ResolvedRoute["meta"] | undefined): LazyRoute[]
   readonly heldModules: ReturnType<typeof createPayload>["heldModules"]
-  readonly heldData: ReturnType<typeof createPayload>["heldData"]
+  /** Whether `match` or the layout of `route` has `reads`. */
+  hasReads(match: TableMatch, route: ResolvedRoute): boolean
 }
 
 export function createClicks(parent: ClicksState) {
@@ -89,24 +88,21 @@ export function createClicks(parent: ClicksState) {
     loadDocument,
     go,
     trimmedTarget,
-    dropSharedPrefetches,
     matchPath,
     interceptOf,
     opensDocument,
     missingFeatures,
     heldCss,
     stylesheet,
-    loaderChain,
     heldModules,
-    heldData,
+    hasReads,
     state,
   } = parent
   let clickCounter = 0
-  let clickPage = ""
 
   /**
    * Whether a navigation to `to` needs nothing fetched, known now without awaiting: its route is discovered and not
-   * redirected, rewritten or loaded as a document, every module it imports is held, and its data is held. Any doubt is false.
+   * redirected, rewritten or loaded as a document, every module it imports is held, and it has no `reads`. Any doubt is false.
    */
   function heldNavigation(to: URL, call?: unknown): boolean {
     try {
@@ -140,9 +136,7 @@ export function createClicks(parent: ClicksState) {
       if (Object.values(missingFeatures(route, call)).some(Boolean)) return false
       const css = heldCss(match.chain, layout)
       if (!css || css.some((url) => !(stylesheet(url) as HTMLLinkElement | undefined)?.sheet)) return false
-      const loaders = loaderChain(match.chain, route.meta)
-      if (loaders.some((record) => record.sharedLoader && peekChunk(record.sharedLoader) === undefined)) return false
-      return heldData(to, match, route, loaders)
+      return !hasReads(match, route)
     } catch {
       return false
     }
@@ -219,11 +213,6 @@ export function createClicks(parent: ClicksState) {
       return true
     }
     const click = ++clickCounter
-    const page = pageOf(target.href)
-    clickPage = page
-    const abandon = () => {
-      if (state.destroyed || clickPage !== page) dropSharedPrefetches(page)
-    }
     if (
       options.mask === undefined &&
       !anchor.hasAttribute("data-hamur-trim") &&
@@ -231,15 +220,12 @@ export function createClicks(parent: ClicksState) {
     ) {
       const seen = state.navigations
       nextTask(() => {
-        if (state.destroyed || click !== clickCounter) return abandon()
-        if (seen !== state.navigations) return dropSharedPrefetches(page)
-        begin()
+        if (!state.destroyed && click === clickCounter && seen === state.navigations) begin()
       })
       return true
     }
     void new Promise<void>((resolve) => requestAnimationFrame(() => void setTimeout(resolve, 0))).then(() => {
-      if (state.destroyed || click !== clickCounter) return abandon()
-      begin()
+      if (!state.destroyed && click === clickCounter) begin()
     })
     return true
   }

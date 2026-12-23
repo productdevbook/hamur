@@ -6,6 +6,7 @@ import { createDocumentCookieJar } from "../app/cookie.ts"
 import { createServerCookieJar } from "../runtime/cookie.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 import { deleteCookie, flushSignedCookies, getSignedCookie, setCookie } from "./cookie.ts"
 import { APP_KEY_NOT_SET, configureAppKey } from "./crypto/app-key.ts"
 import { seal } from "./crypto/seal.ts"
@@ -345,14 +346,6 @@ describe("through the app handler", () => {
   const key = base64(keyBytes(3))
   const lines: Array<[string, string]> = []
   const html = { accept: "text/html" }
-  const loaderPage = (name: string, load: (event: Parameters<typeof setCookie>[0]) => unknown): LazyRoute =>
-    ({
-      name,
-      path: `/${name}`,
-      children: [],
-      component: async () => ({ default: name }),
-      loader: async () => ({ load: async ({ event }: { event: Parameters<typeof setCookie>[0] }) => load(event) }),
-    }) as unknown as LazyRoute
   const plainPage = (name: string): LazyRoute =>
     ({ name, path: `/${name}`, children: [], component: async () => ({ default: name }) }) as LazyRoute
   /** What each render read: the verified value and the raw cookie text of every name in `?read=a,b`. */
@@ -361,7 +354,10 @@ describe("through the app handler", () => {
     process.env.HAMUR_KEY = key
     return createAppHandler({
       routes: [
-        loaderPage("p", (event) => void setCookie(event, "sid", "ada", { signed: true })),
+        {
+          ...plainPage("p"),
+          ...readsOf({ sid: (_input, { event }) => void setCookie(event, "sid", "ada", { signed: true }) }),
+        },
         plainPage("h"),
         plainPage("r"),
         plainPage("w"),
@@ -432,7 +428,7 @@ describe("through the app handler", () => {
   const verifies = async (cookie: string, name: string, expected: string) =>
     expect(await read(cookie, name, [base64url(keyBytes(3))])).toBe(expected)
 
-  test("a loader sets a signed cookie without await, the line is signed, and the next request reads it back", async () => {
+  test("a read sets a signed cookie without await, the line is signed, and the next request reads it back", async () => {
     const app = handler()
     const first = await get(app, "/p")
     expect(first.status).toBe(200)
@@ -584,12 +580,12 @@ describe("through the app handler", () => {
           path: "/boom",
           children: [],
           component: async () => ({ default: "b" }),
-          loader: async () => ({
-            load: async () => {
+          ...readsOf({
+            boom: () => {
               throw new Error("boom")
             },
           }),
-        } as unknown as LazyRoute,
+        },
       ],
       adapter: {
         render: async (ctx) => {

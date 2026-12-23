@@ -1,0 +1,142 @@
+/*
+ * Truncated Text. Each box is resizable from its corner, so a text can be seen becoming cut and
+ * fitting again.
+ */
+.truncated-text-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
+  color: var(--demo-text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.truncated-text-box {
+  box-sizing: border-box;
+  width: 280px;
+  min-width: 120px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--demo-border);
+  overflow: hidden;
+  resize: horizontal;
+}
+.truncated-text-wide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.truncated-text-toggle {
+  padding: 4px 8px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+}
+.truncated-text-stack:has(.truncated-text-toggle option[value='box-wide']:checked) .truncated-text-box {
+  width: 100%;
+}
+.truncated-text-caption {
+  display: block;
+  color: var(--demo-muted);
+  font-size: 12px;
+}
+.truncated-text-line:focus-visible,
+.truncated-text-link:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.truncated-text-popup {
+  box-sizing: border-box;
+  max-width: min(360px, var(--available-width));
+  padding: 5px 9px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.truncated-text-popup[data-starting-style],
+.truncated-text-popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.truncated-text-popup[data-instant] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .truncated-text-popup {
+    transition: none;
+  }
+}
+.truncated-text-arrow {
+  width: 8px;
+  height: 8px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.truncated-text-arrow[data-side='top'] {
+  bottom: -5px;
+  border-top: 0;
+  border-left: 0;
+}
+.truncated-text-arrow[data-side='bottom'] {
+  top: -5px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.truncated-text-table {
+  width: 100%;
+  max-width: 460px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: var(--demo-text);
+  font-size: 14px;
+  text-align: left;
+}
+.truncated-text-table th,
+.truncated-text-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--demo-border);
+}
+.truncated-text-table th {
+  color: var(--demo-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.truncated-text-link {
+  display: block;
+  color: inherit;
+}
+.truncated-text-records {
+  width: 100%;
+  max-width: 360px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.truncated-text-record {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--demo-border);
+}
+.truncated-text-record-name {
+  flex: 1;
+  min-width: 0;
+}
+.truncated-text-record-popup {
+  width: 260px;
+  padding: 12px 14px;
+  font-size: 14px;
+}

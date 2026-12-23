@@ -17,12 +17,12 @@ import { setSearchCodec } from "../search-codec.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
 import { functionPageOf, type Navigator, type NavigatorOptions } from "./index.ts"
 import { addRouteMiddleware, defineRouteMiddleware, type Middleware } from "../middleware.ts"
-import type { LoaderContext } from "../loader.ts"
 import {
   install,
   jsonResponse,
   makeNavigator,
   page,
+  readPage,
   pop,
   quiet,
   root,
@@ -972,7 +972,7 @@ describe("a lazy read", () => {
     const answer = Promise.withResolvers<string>()
     answers.late = () => answer.promise
     release()
-    expect(await navigator.prefetch("/posts/2")).toEqual({ type: "loaded", data: {} })
+    expect(await navigator.prefetch("/posts/2")).toEqual({ type: "loaded" })
     await navigator.navigate("/posts/2")
     expect(settledOf(lateOf(shown()))).toBeUndefined()
     expect(signals["read late 2"]!.aborted).toBe(false)
@@ -1040,17 +1040,14 @@ describe("a lazy read", () => {
       expect(reads()).toHaveLength(4)
     },
   )
-
-  const load = { hasLoader: true, sharedLoader: async () => ({ load: () => ({}) }) }
-  test.each<[what: string, source: typeof POST, more: Partial<LazyRoute>]>([
-    ["a lazy read", LATE, {}],
-    ["no lazy read", POST, {}],
-    ["a lazy read and a load file", LATE, load],
-  ])("refresh() asks shouldRefresh of a page with %s once", async (_, source, more) => {
+  test.each<[what: string, source: typeof POST]>([
+    ["a lazy read", LATE],
+    ["no lazy read", POST],
+  ])("refresh() asks shouldRefresh of a page with %s once", async (_, source) => {
     let asked = 0
     const { navigator, reads, release } = site({
       source,
-      post: { module: { shouldRefresh: () => (asked++, true) }, more },
+      post: { module: { shouldRefresh: () => (asked++, true) } },
     })
     release()
     await navigator.navigate("/posts/2")
@@ -1164,7 +1161,7 @@ describe("a prefetch", () => {
     await clicked()
     expect(log.toSorted()).toEqual(["chunk posts", "read post 2"])
     release()
-    expect(await hover).toEqual({ type: "loaded", data: {} })
+    expect(await hover).toEqual({ type: "loaded" })
     expect(paints).toEqual([])
     await navigator.navigate("/posts/2")
     expect(log).toHaveLength(2)
@@ -1205,6 +1202,40 @@ describe("a prefetch", () => {
     expect(reads()).toEqual(["read post 2"])
     expect(shown()).toEqual({ posts: { post: "shared" } })
   })
+
+  test("of a page a navigation is reading takes the answer of that read and sends none", async () => {
+    const { navigator, answers, reads, release, clicked, shown } = site()
+    const answer = Promise.withResolvers<string>()
+    answers.post = () => answer.promise
+    release()
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    const hover = navigator.prefetch("/posts/2")
+    await Bun.sleep(10)
+    answer.resolve("shared")
+    await done
+    expect(await hover).toEqual({ type: "loaded" })
+    expect(reads()).toEqual(["read post 2"])
+    expect(shown()).toEqual({ posts: { post: "shared" } })
+  })
+
+  test.each([false, true])(
+    "whose read is on its way when another page shows ends it and resolves skipped, with a click that waits for it: %p",
+    async (clicks) => {
+      const { navigator, answers, signals, release, clicked, paints } = site()
+      answers.post = () => new Promise(() => {})
+      release()
+      const hover = navigator.prefetch("/posts/2")
+      await clicked()
+      const left = clicks ? navigator.navigate("/posts/2").catch(() => {}) : undefined
+      await Bun.sleep(10)
+      await navigator.navigate("/about")
+      expect(await hover).toEqual({ type: "skipped" })
+      await left
+      expect(signals["read post 2"]!.aborted).toBe(true)
+      expect(paints.map(({ route }) => route.path)).toEqual(["/about"])
+    },
+  )
 
   test.each<[what: string, set: Parameters<typeof site>[0], act: (made: Navigator) => unknown]>([
     ["middleware of the page", { post: { waits: ["middleware"] } }, () => {}],
@@ -1260,44 +1291,13 @@ describe("a prefetch", () => {
     expect(shown()).toEqual({ posts: { post: "new" } })
   })
 
-  /** Two pages whose middleware is `run`: /here, which has a load and no reads, and /closed. */
+  /** Two pages whose middleware is `run`: /here, which has a read, and /closed. */
   const running = (run: () => unknown): LazyRoute[] =>
     ["here", "closed"].map((name) => ({
-      ...page(name, `/${name}`, name === "here"),
+      ...(name === "here" ? readPage(name, "/here", () => ({})) : page(name, `/${name}`)),
       component: async () => ({ default: name, meta: { middleware: async () => run() } }) as never,
       waits: ["middleware"],
-      ...(name === "here"
-        ? {
-            sharedLoader: async () => ({
-              load: ({ depends }: LoaderContext) => {
-                depends("user")
-                return {}
-              },
-            }),
-          }
-        : {}),
     }))
-
-  test("is not shown after a refresh of a key ran middleware that switched the tenant", async () => {
-    let tenant = "old"
-    let switches = false
-    const { navigator, answers, release, shown } = site({
-      routes: running(async () => {
-        if (!switches) return
-        await fetch("/switch-tenant")
-        tenant = "new"
-      }),
-    })
-    answers.post = () => tenant
-    release()
-    await navigator.navigate("/here")
-    await navigator.prefetch("/posts/2")
-    switches = true
-    await navigator.refresh("user")
-    expect(tenant).toBe("new")
-    await navigator.navigate("/posts/2")
-    expect(shown()).toEqual({ posts: { post: "new" } })
-  })
 
   test.each<[what: string, answer: false | undefined]>([
     ["goes on", undefined],
@@ -1825,26 +1825,6 @@ describe("a navigation that does not show its page", () => {
     expect(signals["read post 2"]!.aborted).toBe(true)
     expect(reads()).toHaveLength(1)
     expect(paints).toEqual([])
-  })
-
-  test("aborts what it sent when a load leaves for another page", async () => {
-    const { navigator, answers, signals, paints, release } = site({
-      post: {
-        more: {
-          hasLoader: true,
-          sharedLoader: async () => ({
-            load: () => {
-              throw redirect("/about")
-            },
-          }),
-        },
-      },
-    })
-    answers.post = () => new Promise(() => {})
-    release()
-    await navigator.navigate("/posts/2")
-    expect(paints.at(-1)!.route.path).toBe("/about")
-    expect(signals["read post 2"]!.aborted).toBe(true)
   })
 
   test("asks again for what was sent before a drop of the data", async () => {

@@ -58,6 +58,8 @@
   <url><loc>https://hamur.dev/docs/dialog</loc></url>
   <url><loc>https://hamur.dev/docs/direction-provider</loc></url>
   <url><loc>https://hamur.dev/docs/drawer</loc></url>
+  <url><loc>https://hamur.dev/docs/drill-down-menu</loc></url>
+  <url><loc>https://hamur.dev/docs/duration-field</loc></url>
   <url><loc>https://hamur.dev/docs/editable</loc></url>
   <url><loc>https://hamur.dev/docs/emoji-picker</loc></url>
   <url><loc>https://hamur.dev/docs/field</loc></url>
@@ -116,6 +118,7 @@
   <url><loc>https://hamur.dev/docs/scheduler</loc></url>
   <url><loc>https://hamur.dev/docs/scroll-area</loc></url>
   <url><loc>https://hamur.dev/docs/search-field</loc></url>
+  <url><loc>https://hamur.dev/docs/section-nav</loc></url>
   <url><loc>https://hamur.dev/docs/segment-group</loc></url>
   <url><loc>https://hamur.dev/docs/select</loc></url>
   <url><loc>https://hamur.dev/docs/separator</loc></url>
@@ -130,6 +133,7 @@
   <url><loc>https://hamur.dev/docs/sticky</loc></url>
   <url><loc>https://hamur.dev/docs/swipe-actions</loc></url>
   <url><loc>https://hamur.dev/docs/switch</loc></url>
+  <url><loc>https://hamur.dev/docs/table-of-contents</loc></url>
   <url><loc>https://hamur.dev/docs/tabs</loc></url>
   <url><loc>https://hamur.dev/docs/tag-group</loc></url>
   <url><loc>https://hamur.dev/docs/tags-input</loc></url>
@@ -148,6 +152,7 @@
   <url><loc>https://hamur.dev/docs/tree</loc></url>
   <url><loc>https://hamur.dev/docs/tree-select</loc></url>
   <url><loc>https://hamur.dev/docs/treegrid</loc></url>
+  <url><loc>https://hamur.dev/docs/truncated-text</loc></url>
   <url><loc>https://hamur.dev/docs/virtualizer</loc></url>
   <url><loc>https://hamur.dev/docs/visually-hidden</loc></url>
   <url><loc>https://hamur.dev/docs/week-calendar</loc></url>
@@ -183,6 +188,7 @@
   <url><loc>https://hamur.dev/compare/tooltip</loc></url>
   <url><loc>https://hamur.dev/compare/tour</loc></url>
   <url><loc>https://hamur.dev/compare/tree-select</loc></url>
+  <url><loc>https://hamur.dev/compare/truncated-text</loc></url>
   <url><loc>https://hamur.dev/compare/week-picker</loc></url>
   <url><loc>https://hamur.dev/compare/year-picker</loc></url>
   <url><loc>https://hamur.dev/compare/year-range-picker</loc></url>

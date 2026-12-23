@@ -171,7 +171,7 @@ browserDescribe("not-found components in the adapters", () => {
       }
 
       browserTest(
-        "a client navigation from / to /shop/7, whose load calls notFound(), shows the shop not-found component in the shop page",
+        "a client navigation from / to /shop/7, whose read calls notFound(), shows the shop not-found component in the shop page",
         target,
         async (page) => {
           await page.goto("/")
@@ -271,10 +271,9 @@ const prepareStandalone = async (root: string) => {
   await write("app/islands/Why.tsx", WHY)
   await write("app/error.tsx", ISLAND_PAGE("Error page island", "./", true))
   await write("app/pages/_not-found.tsx", ISLAND_PAGE("Not-found island", "../"))
-  await write("app/pages/boom.tsx", `export default function Boom() {\n  return <h1>Boom</h1>\n}\n`)
   await write(
-    "app/pages/boom.load.ts",
-    `import { createError } from "hamur/app"\n\nexport const load = () => {\n  throw createError({ status: 500, message: "boom" })\n}\n`,
+    "app/pages/boom.tsx",
+    `import { createError, read } from "hamur/app"\n\nconst fail = async () => {\n  throw createError({ status: 500, message: "boom" })\n}\n\nexport const reads = { boom: read(fail) }\n\nexport default function Boom() {\n  return <h1>Boom</h1>\n}\n`,
   )
   await write(
     "app/pages/start.tsx",

@@ -1,7 +1,9 @@
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
-import { ownerDocument } from '@hamur/ui-utils/owner'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { createChangeEventDetails, REASONS } from '@hamur/ui-core'
+import { LONG_PRESS_DELAY, LongPressController } from '../long-press'
+import type { LongPressDetails, LongPressEventLike, LongPressState } from '../long-press'
 import { stopEvent } from './event'
 import { findRootOwnerId } from './menuTrigger'
 import { contextMenuRuntimePreset } from './popupRuntimePresets'
@@ -48,59 +50,67 @@ export function createContextMenuRefs() {
   }
 }
 
-export const CONTEXT_MENU_LONG_PRESS_DELAY = 500
-const TOUCH_MOVE_THRESHOLD = 10
+export const CONTEXT_MENU_LONG_PRESS_DELAY = LONG_PRESS_DELAY
 
 /** The styles the trigger needs: iOS shows its own callout on a long press otherwise. */
 export const CONTEXT_MENU_TRIGGER_STYLE = { WebkitTouchCallout: 'none' } as const
-
-interface TouchEventLike {
-  touches: ArrayLike<{ clientX: number; clientY: number }>
-  stopPropagation(): void
-}
 
 interface ContextMenuTriggerParams {
   context: ContextMenuRootContextValue
   disabled: boolean
   getTriggerElement(): Element | null
+  /** Called when a touch or pen press starts, when it opens the menu, and when it ends. */
+  onPressStateChange?: ((state: LongPressState) => void) | undefined
 }
 
 /**
- * The trigger of a context menu: a right click (`contextmenu`) or a long touch press opens the
- * menu at the pointer, and releasing the mouse away from the menu after a long right press
+ * The trigger of a context menu: a right click (`contextmenu`) or a long touch or pen press opens
+ * the menu at the pointer, and releasing the mouse away from the menu after a long right press
  * closes it again. Handlers take native events or framework events wrapping them (`nativeEvent`).
  */
 export class ContextMenuTriggerController {
-  private readonly longPressTimeout = new Timeout()
   private readonly allowMouseUpTimeout = new Timeout()
   private allowMouseUp = false
-  private touchPosition: { x: number; y: number } | null = null
   private mouseUpAbortController: AbortController | null = null
+  private readonly longPress: LongPressController
 
-  constructor(private readonly getParams: () => ContextMenuTriggerParams) {}
+  constructor(private readonly getParams: () => ContextMenuTriggerParams) {
+    this.longPress = new LongPressController(() => ({
+      element: this.getParams().getTriggerElement(),
+      disabled: this.getParams().disabled,
+      delay: CONTEXT_MENU_LONG_PRESS_DELAY,
+      onPressStart: () => {
+        this.getParams().context.allowMouseUpTriggerRef.current = false
+        this.getParams().onPressStateChange?.('pressing')
+      },
+      onLongPress: this.handleLongPress,
+      onPressEnd: () => this.getParams().onPressStateChange?.('idle'),
+    }))
+  }
 
-  private handleLongPress(x: number, y: number, event: MouseEvent | TouchEvent) {
+  private handleLongPress = ({ x, y, event }: LongPressDetails) => {
+    this.getParams().onPressStateChange?.('held')
+    this.openFromTouch(x, y, event)
+  }
+
+  /** The mouse events a browser sends after a touch are no release of the right button. */
+  private openFromTouch(x: number, y: number, event: MouseEvent) {
+    this.mouseUpAbortController?.abort()
+    this.allowMouseUpTimeout.clear()
+    this.allowMouseUp = false
+    this.openAt(x, y, 10, event)
+  }
+
+  private openAt(x: number, y: number, size: number, event: MouseEvent) {
     const { context } = this.getParams()
-    const isTouchEvent = event.type.startsWith('touch')
 
     context.initialCursorPointRef.current = { x, y }
     context.setAnchor({
       getBoundingClientRect() {
-        return DOMRect.fromRect({
-          width: isTouchEvent ? 10 : 0,
-          height: isTouchEvent ? 10 : 0,
-          x,
-          y,
-        })
+        return DOMRect.fromRect({ width: size, height: size, x, y })
       },
     })
-
-    this.allowMouseUp = false
     context.actionsRef.current?.setOpen(true, createChangeEventDetails(REASONS.triggerPress, event))
-
-    this.allowMouseUpTimeout.start(CONTEXT_MENU_LONG_PRESS_DELAY, () => {
-      this.allowMouseUp = true
-    })
   }
 
   onContextMenu = (event: any) => {
@@ -108,10 +118,22 @@ export class ContextMenuTriggerController {
     if (disabled) {
       return
     }
-    context.allowMouseUpTriggerRef.current = true
     stopEvent(event)
     const nativeEvent: MouseEvent = event.nativeEvent ?? event
-    this.handleLongPress(nativeEvent.clientX, nativeEvent.clientY, nativeEvent)
+    if (this.longPress.ignoresContextMenu(nativeEvent)) {
+      return
+    }
+    if ((nativeEvent as PointerEvent).pointerType === 'touch') {
+      context.allowMouseUpTriggerRef.current = false
+      this.openFromTouch(nativeEvent.clientX, nativeEvent.clientY, nativeEvent)
+      return
+    }
+    context.allowMouseUpTriggerRef.current = true
+    this.allowMouseUp = false
+    this.openAt(nativeEvent.clientX, nativeEvent.clientY, 0, nativeEvent)
+    this.allowMouseUpTimeout.start(CONTEXT_MENU_LONG_PRESS_DELAY, () => {
+      this.allowMouseUp = true
+    })
     const doc = ownerDocument(getTriggerElement())
 
     // Abort a listener from a previous press that never saw its mouseup, and scope this one to a
@@ -151,68 +173,31 @@ export class ContextMenuTriggerController {
     )
   }
 
+  onPointerDown = (event: LongPressEventLike) => {
+    this.longPress.onPointerDown(event)
+  }
+
   cancelLongPress = () => {
-    this.longPressTimeout.clear()
-    this.touchPosition = null
-  }
-
-  onTouchStart = (event: TouchEventLike & { nativeEvent?: TouchEvent }) => {
-    const { context, disabled } = this.getParams()
-    if (disabled) {
-      this.cancelLongPress()
-      return
-    }
-    context.allowMouseUpTriggerRef.current = false
-    if (event.touches.length !== 1) {
-      this.cancelLongPress()
-      return
-    }
-
-    event.stopPropagation()
-    const touch = event.touches[0]
-    const touchPosition = { x: touch.clientX, y: touch.clientY }
-    this.touchPosition = touchPosition
-    const nativeEvent = (event.nativeEvent ?? event) as TouchEvent
-    this.longPressTimeout.start(CONTEXT_MENU_LONG_PRESS_DELAY, () => {
-      this.handleLongPress(touchPosition.x, touchPosition.y, nativeEvent)
-    })
-  }
-
-  onTouchMove = (event: TouchEventLike) => {
-    if (event.touches.length !== 1) {
-      this.cancelLongPress()
-      return
-    }
-
-    if (this.longPressTimeout.isStarted() && this.touchPosition) {
-      const touch = event.touches[0]
-      const deltaX = Math.abs(touch.clientX - this.touchPosition.x)
-      const deltaY = Math.abs(touch.clientY - this.touchPosition.y)
-
-      if (deltaX > TOUCH_MOVE_THRESHOLD || deltaY > TOUCH_MOVE_THRESHOLD) {
-        this.cancelLongPress()
-      }
-    }
+    this.longPress.cancel()
   }
 
   /** The trigger's handlers, merged before the consumer's props. */
   getProps() {
     return {
       onContextMenu: this.onContextMenu,
-      onTouchStart: this.onTouchStart,
-      onTouchMove: this.onTouchMove,
-      onTouchEnd: this.cancelLongPress,
-      onTouchCancel: this.cancelLongPress,
+      onPointerDown: this.onPointerDown,
       style: CONTEXT_MENU_TRIGGER_STYLE,
     }
   }
 
   /**
-   * Suppresses the browser's own menu over the trigger and the backdrops while enabled.
-   * @returns A function that removes the listener.
+   * Suppresses the browser's own menu over the trigger and the backdrops while enabled, and watches
+   * for presses on the trigger that its content keeps.
+   * @returns A function that removes the listeners.
    */
-  connectDocumentContextMenu() {
+  connect() {
     const { getTriggerElement } = this.getParams()
+    const element = getTriggerElement()
     const handleDocumentContextMenu = (event: MouseEvent) => {
       const { context, disabled } = this.getParams()
       if (disabled) {
@@ -227,17 +212,27 @@ export class ContextMenuTriggerController {
         event.preventDefault()
       }
     }
-    return addEventListener(
-      ownerDocument(getTriggerElement()),
+    const stopContextMenu = addEventListener(
+      ownerDocument(element),
       'contextmenu',
       handleDocumentContextMenu,
     )
+    // The press that wakes a sleeping root binds this trigger midway, at the latest on the document.
+    const stopPointerDown = addEventListener(ownerWindow(element), 'pointerdown', (event) => {
+      if (contains(element, getTarget(event) as Element | null)) {
+        this.longPress.trackPointerDown(event)
+      }
+    })
+    return () => {
+      stopContextMenu()
+      stopPointerDown()
+    }
   }
 
-  /** Aborts a pending mouseup listener when the trigger goes away before it fires. */
+  /** Aborts a pending press and mouseup listener when the trigger goes away before it fires. */
   dispose() {
     this.mouseUpAbortController?.abort()
-    this.longPressTimeout.clear()
+    this.longPress.dispose()
     this.allowMouseUpTimeout.clear()
   }
 }
@@ -246,7 +241,11 @@ export class ContextMenuTriggerController {
  * What a menu runtime adds for a ContextMenu (`createMenuRuntime`'s `contextMenu`): the root's
  * context, its preset and its triggers. A Menu's runtime never reaches it.
  */
-export function createContextMenuRuntime(rootId: string, onAnchor: () => void) {
+export function createContextMenuRuntime(
+  rootId: string,
+  onAnchor: () => void,
+  onPressStateChange: (state: LongPressState) => void,
+) {
   let anchor = createInitialContextMenuAnchor()
   const value: ContextMenuRootContextValue = {
     ...createContextMenuRefs(),
@@ -259,7 +258,7 @@ export function createContextMenuRuntime(rootId: string, onAnchor: () => void) {
     },
     rootId,
   }
-  const triggers = new WeakMap<Element, ContextMenuTriggerController>()
+  const triggers = new Map<Element, ContextMenuTriggerController>()
   return {
     value,
     preset: contextMenuRuntimePreset,
@@ -268,14 +267,18 @@ export function createContextMenuRuntime(rootId: string, onAnchor: () => void) {
         context: value,
         disabled: disabled(),
         getTriggerElement: () => element,
+        onPressStateChange,
       }))
       triggers.set(element, trigger)
-      const stop = trigger.connectDocumentContextMenu()
+      const stop = trigger.connect()
       return () => {
         stop()
         trigger.dispose()
         triggers.delete(element)
       }
+    },
+    cancelLongPress() {
+      for (const trigger of triggers.values()) trigger.cancelLongPress()
     },
     triggerEvent(type: string, event: Event, element: Element) {
       const trigger = triggers.get(element)
@@ -284,14 +287,10 @@ export function createContextMenuRuntime(rootId: string, onAnchor: () => void) {
         case 'contextmenu':
           trigger.onContextMenu(event)
           break
-        case 'touchstart':
-          trigger.onTouchStart(event as never)
-          break
-        case 'touchmove':
-          trigger.onTouchMove(event as never)
+        case 'pointerdown':
+          trigger.onPointerDown(event as PointerEvent)
           break
         default:
-          trigger.cancelLongPress()
       }
     },
   }

@@ -4,7 +4,7 @@ import type { Manifest } from "../../build/context.ts"
 import type { ResolvedCsp } from "../../config/types.ts"
 import type { Logger } from "../../log/logger.ts"
 import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
-import type { HamurEvent } from "../../server/event.ts"
+import { inputOf, type HamurEvent } from "../../server/event.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { DocumentTemplate } from "../../shared/document-template.ts"
 import type { SiteConfig } from "../../shared/site.ts"
@@ -192,7 +192,7 @@ export function documentMode(
   const { csp } = context
   if (!csp) return undefined
   if (requestNonce(event)) return "nonce"
-  const mode = csp.mode === "auto" ? (cached || isPrerender(event.request) ? "hash" : "nonce") : csp.mode
+  const mode = csp.mode === "auto" ? (cached || isPrerender(inputOf(event)) ? "hash" : "nonce") : csp.mode
   if (mode === "nonce") event.context.nonce = createNonce()
   return mode
 }
@@ -233,7 +233,7 @@ export async function documentPolicy(
   for (const hash of adapterHashes) hashes.add(hash)
   const listed = [...hashes]
   const styleHashes = await Promise.all([...new Set(inlineStylesOf(head))].map((text) => cspHash(text)))
-  if (isPrerender(event.request))
+  if (isPrerender(inputOf(event)))
     return csp!.reportOnly
       ? { path }
       : { meta: cspMetaTag(cspPolicy(csp!, { hashes: listed, styleHashes, integrity }, true)), path }

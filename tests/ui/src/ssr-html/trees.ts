@@ -92,6 +92,7 @@ import { treeTree } from '../../../../packages/ui-dom/src/tree'
 import { treeSelectTree } from '../../../../packages/ui-dom/src/tree-select'
 import { dateFieldTree } from '../../../../packages/ui-dom/src/date-field'
 import { timeFieldTree } from '../../../../packages/ui-dom/src/time-field'
+import { durationFieldTree } from '../../../../packages/ui-dom/src/duration-field'
 import { dateTimeFieldTree } from '../../../../packages/ui-dom/src/date-time-field'
 import { monthFieldTree } from '../../../../packages/ui-dom/src/month-field'
 import { yearFieldTree } from '../../../../packages/ui-dom/src/year-field'
@@ -112,10 +113,14 @@ import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
 import { swipeActionsTree } from '../../../../packages/ui-dom/src/swipe-actions'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
+import { sectionNavTree } from '../../../../packages/ui-dom/src/section-nav'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
 import { zoomableViewTree } from '../../../../packages/ui-dom/src/zoomable-view'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
+import { tableOfContentsTree } from '../../../../packages/ui-dom/src/table-of-contents'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
+import { truncatedTextTree } from '../../../../packages/ui-dom/src/truncated-text'
+import { drillDownMenuTree } from '../../../../packages/ui-dom/src/drill-down-menu'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { listDetailTree } from '../../../../packages/ui-dom/src/list-detail'
 import { logTree } from '../../../../packages/ui-dom/src/log'
@@ -229,6 +234,7 @@ export const trees: Record<string, PartTree> = {
   'visually-hidden': visuallyHiddenTree,
   'date-field': dateFieldTree,
   'time-field': timeFieldTree,
+  'duration-field': durationFieldTree,
   sidebar: sidebarTree,
   lightbox: lightboxTree,
   'calendar-heatmap': calendarHeatmapTree,
@@ -236,13 +242,17 @@ export const trees: Record<string, PartTree> = {
   'image-compare': imageCompareTree,
   'bottom-navigation': bottomNavigationTree,
   'swipe-actions': swipeActionsTree,
+  'section-nav': sectionNavTree,
   sticky: stickyTree,
+  'table-of-contents': tableOfContentsTree,
   header: headerTree,
+  'drill-down-menu': drillDownMenuTree,
   'link-card': linkCardTree,
   'animated-image': animatedImageTree,
   'phone-input': phoneInputTree,
   'list-detail': listDetailTree,
   log: logTree,
+  'truncated-text': truncatedTextTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,

@@ -328,6 +328,13 @@ describe('<DateField />', () => {
       expect(seg('day')).toHaveFocus()
     })
 
+    it('replaces a filled date typed with its separators', async () => {
+      const { user } = await render(<Dates rootProps={{ defaultValue: '2020-01-05' }} />)
+      await focus('month')
+      await user.keyboard('12/25/2027')
+      expect(texts()).toEqual(['12', '/', '25', '/', '2027'])
+    })
+
     it('does not move on when the separator is typed into an empty segment', async () => {
       const { user } = await render(<Dates />)
       await focus('month')

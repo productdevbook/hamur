@@ -107,30 +107,19 @@ test("a pending component's chunk and CSS are listed under each route it covers"
   expect((await graphCss(app.root, manifest))["pending/dash-a"]).toBe(assets.css[0]!)
 })
 
-test.each([0, 16384])(
-  "the manifest lists the chunk of each client plugin and of each shared loader the browser awaits (minChunkSize %d)",
-  async (minChunkSize) => {
-    const { build: run } = await build(
-      {
-        "app/plugins/analytics.client.ts": `export default () => { (globalThis as any).analytics = "client"; };`,
-        "app/plugins/seed.server.ts": `export default () => { (globalThis as any).seed = "server"; };`,
-        "app/pages/post.ts": `export default () => "post";`,
-        "app/pages/post.load.ts": `export const load = () => ({ title: "post" }); export const head = () => ({ title: "post" });`,
-        "app/layouts/wide.ts": `export default ({ children }: { children: string }) => children;`,
-        "app/layouts/wide.load.ts": `export const load = () => ({ wide: true });`,
-      },
-      minChunkSize,
-    )
-    const { manifest } = await run()
-    expect(manifest.plugins!.js.length).toBeGreaterThan(0)
-    expect(manifest.plugins!.js).not.toContain(manifest.entry)
-    expect(manifest.plugins!.css).toEqual([])
-    expect(manifest.loaders!.post!.js.length).toBeGreaterThan(0)
-    expect(manifest.loaders!["layout:wide"]!.js.length).toBeGreaterThan(0)
-    expect(Object.keys(manifest.loaders!).sort()).toEqual(["layout:wide", "post"])
-    expect(manifest.loaders!.post!.js).not.toEqual(manifest.routes.post!.js)
-  },
-)
+test.each([0, 16384])("the manifest lists the chunk of each client plugin (minChunkSize %d)", async (minChunkSize) => {
+  const { build: run } = await build(
+    {
+      "app/plugins/analytics.client.ts": `export default () => { (globalThis as any).analytics = "client"; };`,
+      "app/plugins/seed.server.ts": `export default () => { (globalThis as any).seed = "server"; };`,
+    },
+    minChunkSize,
+  )
+  const { manifest } = await run()
+  expect(manifest.plugins!.js.length).toBeGreaterThan(0)
+  expect(manifest.plugins!.js).not.toContain(manifest.entry)
+  expect(manifest.plugins!.css).toEqual([])
+})
 
 test.each([0, 16384])(
   "CSS that the client entry reaches through static imports fails the build (minChunkSize %d)",

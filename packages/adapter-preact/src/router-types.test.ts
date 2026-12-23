@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { clearError, useRouter, useFetch, useData } from "./index.ts"
+import { clearError, useRouter, useFetch } from "./index.ts"
 import type {
   UseAsyncDataResult,
   ErrorBoundaryFallbackProps,
@@ -80,16 +80,6 @@ test("data is T | D when default is given", () => {
       Equal<typeof withoutDefault.data, Post[] | undefined>,
       Equal<typeof nullable.data, Post[] | null>,
     ] = [true, true, true]
-    return same
-  }
-  expect(typeof typed).toBe("function")
-})
-
-test("useData<T> still gives T and useData() gives unknown", () => {
-  const typed = () => {
-    const data = useData<{ a: 1 }>()
-    const unnamed = useData()
-    const same: [Equal<typeof data, { a: 1 }>, Equal<typeof unnamed, unknown>] = [true, true]
     return same
   }
   expect(typeof typed).toBe("function")

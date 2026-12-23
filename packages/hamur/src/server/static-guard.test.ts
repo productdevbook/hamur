@@ -8,35 +8,35 @@ const staticReadMessage = (...args: Parameters<typeof staticReadValues>) =>
 
 const stack = (frames: string[]) => ["Error", ...frames.map((frame) => `    at ${frame}`)].join("\n")
 
-test("the message names the load file and the frame of the read, skipping Hamur's own frames", () => {
+test("the message names the page file and the frame of the read, skipping Hamur's own frames", () => {
   const frames = stack([
     "getCookie (/srv/node_modules/hamur/dist/server.js:10:5)",
-    "getSession (/srv/app/pages/x.load.ts:4:12)",
-    "load (/srv/app/pages/x.load.ts:9:3)",
+    "getSession (/srv/app/pages/x.ts:4:12)",
+    "user (/srv/app/pages/x.ts:9:3)",
   ])
-  expect(staticReadMessage(["app/pages/x.load.ts"], 'the cookie "x"', frames)).toBe(
-    'app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request (at getSession app/pages/x.load.ts:4)',
+  expect(staticReadMessage(["app/pages/x.ts"], 'the cookie "x"', frames)).toBe(
+    'app/pages/x.ts reads the cookie "x"; a static page cannot read the request (at getSession app/pages/x.ts:4)',
   )
 })
 
-test("a read in a handler the page calls names the page's load file and the handler's frame", () => {
+test("a read in a handler the page calls names the page file and the handler's frame", () => {
   const frames = stack([
     "getRequestHeader (/srv/packages/hamur/src/server/utils.ts:30:3)",
     "currentUser (/srv/app/lib/user.ts:7:10)",
-    "load (/srv/app/pages/x.load.ts:3:3)",
+    "user (/srv/app/pages/x.ts:3:3)",
   ])
-  expect(staticReadMessage(["app/pages/x.load.ts"], 'the header "cookie"', frames)).toBe(
-    'app/pages/x.load.ts reads the header "cookie"; a static page cannot read the request (at currentUser app/lib/user.ts:7)',
+  expect(staticReadMessage(["app/pages/x.ts"], 'the header "cookie"', frames)).toBe(
+    'app/pages/x.ts reads the header "cookie"; a static page cannot read the request (at currentUser app/lib/user.ts:7)',
   )
 })
 
 test("without a usable frame the message has no frame", () => {
-  expect(staticReadMessage(["app/pages/x.load.ts"], "the session", undefined)).toBe(
-    "app/pages/x.load.ts reads the session; a static page cannot read the request",
+  expect(staticReadMessage(["app/pages/x.ts"], "the session", undefined)).toBe(
+    "app/pages/x.ts reads the session; a static page cannot read the request",
   )
 })
 
-const APP = "load (/srv/app/pages/x.load.ts:9:3)"
+const APP = "user (/srv/app/pages/x.ts:9:3)"
 const callerOf = (...frames: string[]) => calledFromInternals(stack(["read (/srv/guard.ts:1:1)", ...frames, APP]))
 
 test("only the hamur package and @hamur packages are Hamur's own callers", () => {
@@ -56,51 +56,51 @@ test("the engine's own frames are skipped to find the caller", () => {
   expect(callerOf("Request (unknown)", "get (/srv/node_modules/hamur/src/app/request.ts:3:1)")).toBe(true)
 })
 
-test("a stack with no frame of the app is not Hamur's own read: Bun drops a load's tail-call frame", () => {
-  const loader = stack(["read (/srv/guard.ts:1:1)", "run (/srv/node_modules/hamur/src/app/loader.ts:280:5)"])
-  expect(calledFromInternals(loader)).toBe(false)
+test("a stack with no frame of the app is not Hamur's own read: Bun drops a function's tail-call frame", () => {
+  const read = stack(["read (/srv/guard.ts:1:1)", "run (/srv/node_modules/hamur/src/runtime/handler/reads.ts:151:20)"])
+  expect(calledFromInternals(read)).toBe(false)
 })
 
 test("a Windows frame and Bun's anonymous frame after an await name the file and line", () => {
   const frames = stack([
-    "<anonymous> (C:\\srv\\app\\pages\\x.load.ts:4:12)",
-    "run (C:\\srv\\node_modules\\hamur\\src\\app\\loader.ts:280:5)",
+    "<anonymous> (C:\\srv\\app\\pages\\x.ts:4:12)",
+    "run (C:\\srv\\node_modules\\hamur\\src\\runtime\\handler\\reads.ts:151:20)",
   ])
-  expect(staticReadMessage(["app/pages/x.load.ts"], 'the cookie "x"', frames)).toBe(
-    'app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request (at app/pages/x.load.ts:4)',
+  expect(staticReadMessage(["app/pages/x.ts"], 'the cookie "x"', frames)).toBe(
+    'app/pages/x.ts reads the cookie "x"; a static page cannot read the request (at app/pages/x.ts:4)',
   )
 })
 
 const ON_WINDOWS = [
-  "D:\\a\\_temp\\hamur-app-x\\app\\pages\\x.load.ts",
-  "file:///D:/a/_temp/hamur-app-x/app/pages/x.load.ts",
-  "d:/a/_temp/hamur-app-x\\app/pages\\x.load.ts",
+  "D:\\a\\_temp\\hamur-app-x\\app\\pages\\x.ts",
+  "file:///D:/a/_temp/hamur-app-x/app/pages/x.ts",
+  "d:/a/_temp/hamur-app-x\\app/pages\\x.ts",
 ]
 
-test.each(ON_WINDOWS)("a Windows frame %s matches its load file, whatever the separators and drive letter", (path) => {
+test.each(ON_WINDOWS)("a Windows frame %s matches its page file, whatever the separators and drive letter", (path) => {
   const frames = stack([
     "getCookie (D:\\a\\hamur\\hamur\\packages\\hamur\\src\\server\\cookie.ts:18:3)",
-    `load (${path}:9:3)`,
+    `user (${path}:9:3)`,
   ])
-  expect(staticReadMessage(["app/pages/x.load.ts"], 'the cookie "x"', frames)).toBe(
-    'app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request (at load app/pages/x.load.ts:9)',
+  expect(staticReadMessage(["app/pages/x.ts"], 'the cookie "x"', frames)).toBe(
+    'app/pages/x.ts reads the cookie "x"; a static page cannot read the request (at user app/pages/x.ts:9)',
   )
-  expect(staticReadMessage(["app/pages/other.load.ts", "app/pages/x.load.ts"], 'the cookie "x"', frames)).toContain(
-    "app/pages/x.load.ts reads",
+  expect(staticReadMessage(["app/pages/other.ts", "app/pages/x.ts"], 'the cookie "x"', frames)).toContain(
+    "app/pages/x.ts reads",
   )
 })
 
 test("a Windows file URL with a percent-encoded space names the file", () => {
-  const frames = stack(["load (file:///C:/my%20app/app/pages/x.load.ts:2:1)"])
-  expect(staticReadMessage(["app/pages/x.load.ts"], "the session", frames)).toBe(
-    "app/pages/x.load.ts reads the session; a static page cannot read the request (at load app/pages/x.load.ts:2)",
+  const frames = stack(["user (file:///C:/my%20app/app/pages/x.ts:2:1)"])
+  expect(staticReadMessage(["app/pages/x.ts"], "the session", frames)).toBe(
+    "app/pages/x.ts reads the session; a static page cannot read the request (at user app/pages/x.ts:2)",
   )
 })
 
 test("a Windows frame of Hamur's own package is Hamur's caller, and one of the app is not", () => {
   const from = (file: string) =>
     calledFromInternals(
-      stack(["read (C:\\srv\\guard.ts:1:1)", `helper (${file}:3:1)`, "load (c:\\srv\\app\\pages\\x.load.ts:9:3)"]),
+      stack(["read (C:\\srv\\guard.ts:1:1)", `helper (${file}:3:1)`, "user (c:\\srv\\app\\pages\\x.ts:9:3)"]),
     )
   expect(from("file:///C:/srv/node_modules/hamur/src/server/utils.ts")).toBe(true)
   expect(from("D:\\a\\hamur\\hamur\\packages\\hamur\\src\\server\\utils.ts")).toBe(true)

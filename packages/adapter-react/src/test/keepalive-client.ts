@@ -39,7 +39,7 @@ function page(name: string): () => null {
     component = () => {
       const [count, setCount] = useState(0)
       counts.set(name, count)
-      seen.add(`${name} ${useRoute().path} ${String(useData())} ${String(useData(reads).own)}`)
+      seen.add(`${name} ${useRoute().path} ${String(useData(reads).own)}`)
       setters.set(name, setCount)
       onPageActivated(() => log.push(`+${name}`))
       onPageDeactivated(() => log.push(`-${name}`))
@@ -74,7 +74,7 @@ async function run(
       meta: {},
       matched: [{ name, path: `/${name}`, meta: {} }],
     }
-    const payload = { data: { [name]: name }, reads: { [name]: { own: `read ${name}` } } }
+    const payload = { reads: { [name]: { own: `read ${name}` } } }
     const tree = keep.paint(
       {
         components: [

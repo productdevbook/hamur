@@ -21,6 +21,7 @@ export type {
 } from './context'
 
 export * as SliderRootDataAttributes from './SliderRootDataAttributes'
+export * as SliderRootCssVariables from './SliderRootCssVars'
 export * as SliderControlDataAttributes from './SliderControlDataAttributes'
 export * as SliderTrackDataAttributes from './SliderTrackDataAttributes'
 export * as SliderThumbDataAttributes from './SliderThumbDataAttributes'

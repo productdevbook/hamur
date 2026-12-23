@@ -139,6 +139,7 @@
 /dev-server
 /devtools
 /directory-structure
+/docs
 /environment
 /errors
 /errors/HAMUR_E0001
@@ -825,6 +826,7 @@
 /errors/HAMUR_E1504
 /errors/HAMUR_E1505
 /errors/HAMUR_E1506
+/errors/HAMUR_E1507
 /errors/HAMUR_E2001
 /errors/HAMUR_E2002
 /errors/HAMUR_E2003
@@ -1230,6 +1232,7 @@
 /errors/HAMUR_E2486
 /errors/HAMUR_E2488
 /errors/HAMUR_E2489
+/errors/HAMUR_E2490
 /errors/HAMUR_E3015
 /errors/HAMUR_E3018
 /errors/HAMUR_E3019

@@ -321,6 +321,11 @@ attribute and CSS variable modules. The Trigger drops `openOnHover`, `delay` and
 `popupParts`' Trigger, so React does not write Popover's hover props to the element. Its tests are
 the neutral suite in `tests/ui/src/popconfirm/`.
 
+`truncated-text` is not upstream: `TruncatedText` (Root, Text, Portal, Positioner, Popup, Arrow), the
+popup renderer's parts over dom's `truncatedTextPrimitive` (`src/truncated-text/`). The Text passes
+its string child as `text` and the nearest `Tooltip.Provider`, and renders the two runs of
+`truncate="middle"`; a Popup without children shows the whole string.
+
 `spotlight` is not upstream either (`docs/design/log/spotlight.md`, decision 88, BN-541):
 `Spotlight`, eighteen parts in `src/spotlight/`. Root, Trigger, Portal, Backdrop, Viewport, Title,
 Description and Close are dom's `spotlightPrimitive` through `popupParts`; Popup is its Popup with
@@ -421,7 +426,8 @@ primitive (BN-744);
 `yearFieldPrimitive` (BN-494 to BN-496), one shared segment layer: each Root is
 `createSegmentFieldRoot(primitive)` (`src/internals/segment-field/segmentField.tsx`, the Field
 link, the value text and the hidden input after the Root), and DateField's `Input`, `Segment` and
-`Clear` are the five fields' parts, on dom's `DateFieldController` (which resets the month and year
+`Clear` are the five fields' parts (and those of `duration-field`, not upstream, the same
+`createSegmentFieldRoot` over dom's `durationFieldPrimitive`), on dom's `DateFieldController` (which resets the month and year
 kinds with their form). `DateFieldRootImpl` maps a picker's kind to its Root. `date-picker` and `date-range-picker` are the generic renderer's parts of dom's
 `datePickerPrimitive` and `dateRangePickerPrimitive` (BN-501), one shared picker layer: each Root
 is `createPickerRoot(primitive)` (`src/internals/picker/picker.tsx`, a `PopoverRoot` around the
@@ -468,7 +474,10 @@ dom's `logPrimitive` (`src/log/`): the Viewport renders the prehydration script 
 and the Status takes no children, since the primitive writes them. `link-card` (not upstream) is
 `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`); the Root's handlers for a press run after
 the React handlers inside it. `loading-overlay` (not upstream) is `createParts` over dom's `loadingOverlayPrimitive`
-(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`). `list-detail` (not
+(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`).
+`drill-down-menu` (not upstream) is `createParts` over dom's
+`drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level and its parts:
+each Level its own instance, given the Root's) (`src/drill-down-menu/`). `list-detail` (not
 upstream) is `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty)
 (`src/list-detail/`). Nothing else here differs from upstream's exports.
 
@@ -745,6 +754,30 @@ in the app's stylesheet:
 }
 ```
 
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-react/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value`, `defaultValue`, `onValueChange`, `focusTarget` and `labels`.
+
+```tsx
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
+
 ## Header
 
 `import { Header } from '@hamur/ui-react/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
@@ -793,6 +826,41 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
   --header-static-height: 0px !important;
 }
 ```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-react/section-nav'
+```
+
+```tsx
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>
+        Code
+      </SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
 
 ## Loading Overlay
 

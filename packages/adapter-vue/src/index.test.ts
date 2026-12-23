@@ -87,14 +87,7 @@ import { HttpHeader, HttpStatusCode, setResponseStatus, useResponseHeader } from
 import { callOnce, clearState, useAsyncDataEntry, useState } from "./index.ts"
 import { useHeadSafe, useServerSeoMeta } from "./index.ts"
 import { BodyAttrs, HeadLink, HeadMeta, HeadScript, HeadStyle, HeadTitle, HtmlAttrs } from "./index.ts"
-import {
-  createUseAsyncData,
-  createUseFetch,
-  useLazyAsyncData,
-  useLazyFetch,
-  useMatches,
-  useRouteData,
-} from "./index.ts"
+import { createUseAsyncData, createUseFetch, useLazyAsyncData, useLazyFetch, useMatches } from "./index.ts"
 import { useLayoutSegment, useLayoutSegments, useMarkdownPage, useOutletContext } from "./index.ts"
 import { fetchKey } from "hamur/adapter"
 import {
@@ -892,31 +885,6 @@ describe("teleports", () => {
 })
 
 describe("useData", () => {
-  test("reads the data of the page entry; a layout gets null", async () => {
-    const Layout = {
-      setup: (_: unknown, { slots }: { slots: { default?: () => VNode[] } }) => {
-        const data = useData()
-        return () => h("main", [h("i", JSON.stringify(data.value)), ...(slots.default?.() ?? [])])
-      },
-    }
-    const Page = {
-      setup: () => {
-        const data = useData()
-        return () => h("b", JSON.stringify(data.value))
-      },
-    }
-    const result = await render(
-      context(
-        [
-          { id: "layout:default", component: Layout },
-          { id: "blog", component: Page },
-        ],
-        { payload: { data: { blog: { post: "hi" } } } },
-      ),
-    )
-    expect(await text(result.body)).toBe("<main><i>null</i><b>{&quot;post&quot;:&quot;hi&quot;}</b></main>")
-  })
-
   test("useData(reads) gives each level the data of its own declaration, and a page that of its layout", async () => {
     const own = { post: read((input: { id: string }) => input.id, { id: param("id") }) }
     const above = { user: read(() => "") }
@@ -1561,7 +1529,7 @@ describe("useAction and useFormStatus", () => {
     )
   })
 
-  test("run calls the function with the input and an abort signal, then refreshes the route's loaders unless refresh is false", async () => {
+  test("run calls the function with the input and an abort signal, then refreshes the route's data unless refresh is false", async () => {
     const calls: string[] = []
     const navigator = {
       get: () => ({ state: "idle" }) as NavigationState,
@@ -3111,21 +3079,17 @@ describe("createUseFetch, lazy variants, pending and deep", () => {
   })
 })
 
-describe("useRouteData and useMatches", () => {
+describe("useMatches", () => {
   const matched = [
     { name: "parent", path: "/p", meta: {} },
     { name: "child", path: "/p/:id", meta: {} },
   ]
-  const data = { parent: { title: "Parent" }, child: { title: "Child" }, other: { title: "Other" } }
+  const reads = { parent: { title: "Parent" }, child: { title: "Child" }, other: { title: "Other" } }
   const show = async (component: object, overrides: Partial<RenderContext> = {}) =>
     String((await render(context([{ id: "layout:default", component }], overrides))).body)
   const layout = {
     setup: () => {
       const matches = useMatches()
-      const other = useRouteData("other" as never)
-      const nope = useRouteData("nope" as never)
-      const child = useRouteData("child" as never)
-      const own = useData()
       return () => {
         const titles = matches.value.map((entry) => entry.data?.title).join(",")
         const params = matches.value
@@ -3135,25 +3099,22 @@ describe("useRouteData and useMatches", () => {
               .join("&"),
           )
           .join(";")
-        return h(
-          "p",
-          `${titles}|${String(other.value)}|${String(nope.value)}|${(child.value as { title: string }).title}|${JSON.stringify(own.value)}|${params}`,
-        )
+        return h("p", `${titles}|${params}`)
       }
     },
   }
 
-  test("a layout shows the titles of the matched routes, the data of a route in the chain, nothing for a route that is not matched, and its own useData stays scoped", async () => {
-    const body = await show(layout, { route: route({ matched, params: { id: "7" } }), payload: { data } })
-    expect(body).toBe("<p>Parent,Child|undefined|undefined|Child|null|;id=7</p>")
+  test("a layout shows the reads of the matched routes and nothing of a route that is not matched", async () => {
+    const body = await show(layout, { route: route({ matched, params: { id: "7" } }), payload: { reads } })
+    expect(body).toBe("<p>Parent,Child|;id=7</p>")
   })
 
-  test("a matched route without data has data undefined and keeps its params", async () => {
+  test("a matched route without reads has data undefined and keeps its params", async () => {
     const body = await show(layout, {
       route: route({ matched, params: { id: "1" } }),
-      payload: { data: { child: { title: "Child" } } },
+      payload: { reads: { child: { title: "Child" } } },
     })
-    expect(body).toBe("<p>,Child|undefined|undefined|Child|null|;id=1</p>")
+    expect(body).toBe("<p>,Child|;id=1</p>")
   })
 })
 
@@ -3326,7 +3287,7 @@ describe("useRoute status, error and renderMode", () => {
     )
   }
 
-  test("a loader's status, the page's render mode and no error on an ordinary page", async () => {
+  test("a read's status, the page's render mode and no error on an ordinary page", async () => {
     expect(await show({ serverRendered: true, status: 203 })).toBe("<p>203|ssr|none</p>")
     expect(await show({ serverRendered: true })).toBe("<p>200|ssr|none</p>")
   })

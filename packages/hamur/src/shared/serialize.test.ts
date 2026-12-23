@@ -727,12 +727,12 @@ test("with taint a plain tree still runs its checks, and a custom reducer still 
 
 test("a deferred writer streams around plain data", () => {
   const pending = new Promise<number>(() => {})
-  const data = { rows: [{ id: 1 }], later: pending }
+  const data = { page: { rows: [{ id: 1 }], later: pending } }
   const sink = { ids: deferredIds(data), pending: [] as number[] }
   const text = stringify(data, "payload", undefined, undefined, undefined, sink)
-  expect(JSON.parse(text)).toEqual({ rows: [{ id: 1 }], later: ["$Q", 0] })
+  expect(JSON.parse(text)).toEqual({ page: { rows: [{ id: 1 }], later: ["$Q", 0] } })
   expect(sink.pending).toEqual([0])
-  const plain = { rows: [{ id: 1 }] }
+  const plain = { page: { rows: [{ id: 1 }] } }
   expect(stringify(plain, "payload", undefined, undefined, undefined, { ids: deferredIds(plain) })).toBe(
     viaSlowPath(plain),
   )

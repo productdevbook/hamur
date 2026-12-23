@@ -32,6 +32,12 @@ test("the entry is left out, and a URL the table lacks is kept where it is, once
   ).toEqual(["/extra.js", "/_hamur/d.js", "/_hamur/c.js", "/_hamur/b.js"])
 })
 
+test("cycles and repeated edges preserve depth-first order across roots", () => {
+  const chunks = { ...manifest.chunks, imports: [[1, 2, 1], [1, 0, 3], [3], [0], [2]] }
+  const [a, b, c, d, e] = chunks.urls
+  expect(chunkClosure({ ...manifest, chunks }, [a!, "/extra", e!, b!])).toEqual([d, b, c, a, "/extra", e])
+})
+
 test("without a table the URLs are returned as they are, without repeats", () => {
   expect(chunkClosure({ entry: "/e.js" }, ["/a.js", "/b.js", "/a.js", "/e.js"])).toEqual(["/a.js", "/b.js"])
 })

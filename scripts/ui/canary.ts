@@ -228,6 +228,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'date-field': /^(DateField|dateField\.|date-field\.)/,
   'time-field': /^(TimeField|dateField\.|date-field\.)/,
   'date-time-field': /^(DateTimeField|dateField\.|date-field\.)/,
+  'duration-field': /^(DurationField|durationField\.|duration-field\.)/,
   'date-picker': /^(DatePicker|datePicker\.|date-picker\.)/,
   'date-range-picker': /^(DateRangePicker|datePicker\.|date-picker\.|date-range-picker\.)/,
   pagination: /^(Pagination|pagination\.)/,
@@ -304,6 +305,8 @@ const TEST_FILES: Record<string, RegExp> = {
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
   'swipe-actions': /^(SwipeActions|swipe-actions\.)/,
   'animated-image': /^(AnimatedImage|animated-image\.)/,
+  'drill-down-menu': /^(DrillDownMenu|drill-down-menu\.)/,
+  'section-nav': /^(SectionNav|section-nav\.)/,
   log: /^(Log|log\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
   'list-detail': /^(ListDetail|list-detail\.)/,
@@ -316,10 +319,12 @@ const TEST_FILES: Record<string, RegExp> = {
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
   'zoomable-view': /^(ZoomableView|zoomable-view[.-])/,
+  'table-of-contents': /^(TableOfContents|table-of-contents\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
   popconfirm: /^(Popconfirm|popconfirm\.)/,
+  'truncated-text': /^(TruncatedText|truncated-text\.)/,
   spotlight: /^(Spotlight|spotlight\.)/,
   // The adapters' own RangeCalendar tests live in calendar.test.ts beside Calendar's.
   'range-calendar': /^(RangeCalendar|range-calendar\.|calendar\.test\.)/,
@@ -377,6 +382,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     popover: {
       file: 'packages/ui-angular/src/popover/parts/index.ts',
       insertAfter: /export class PopoverRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+    },
+    'truncated-text': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
     },
     popconfirm: {
       file: 'packages/ui-angular/src/popconfirm/parts/index.ts',
@@ -520,7 +529,19 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'table-of-contents': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'bottom-navigation': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'drill-down-menu': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'section-nav': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -735,6 +756,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
         'packages/ui-angular/test/dateField.test.ts',
         'packages/ui-angular/test/date-field-idioms.test.ts',
       ],
+    },
+    'duration-field': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+      tests: ['packages/ui-angular/test/duration-field.test.ts'],
     },
     'date-time-field': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
@@ -955,6 +981,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/internals/segment-field/segmentField.tsx',
       'SegmentFieldRoot',
     ),
+    'duration-field': react(
+      'packages/ui-react/src/internals/segment-field/segmentField.tsx',
+      'SegmentFieldRoot',
+    ),
     'time-field': react(
       'packages/ui-react/src/internals/segment-field/segmentField.tsx',
       'SegmentFieldRoot',
@@ -1156,6 +1186,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'drill-down-menu': react(
+      'packages/ui-react/src/drill-down-menu/level/DrillDownMenuLevel.tsx',
+      'DrillDownMenuLevel',
+    ),
     'loading-overlay': react(
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
@@ -1171,6 +1205,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     popconfirm: react(
       'packages/ui-react/src/popconfirm/trigger/PopconfirmTrigger.tsx',
       'PopconfirmTriggerPart',
+    ),
+    'truncated-text': react(
+      'packages/ui-react/src/truncated-text/text/TruncatedTextText.tsx',
+      'TruncatedTextText',
     ),
     spotlight: react('packages/ui-react/src/spotlight/popup/SpotlightPopup.tsx', 'SpotlightPopup'),
   },
@@ -1195,6 +1233,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: DOM_POPOVER_RUNTIME,
     },
     popconfirm: VUE_PRIMITIVE_ROOT,
+    'truncated-text': VUE_PRIMITIVE_ROOT,
     spotlight: VUE_PRIMITIVE_ROOT,
     tooltip: VUE_PRIMITIVE_ROOT,
     'preview-card': VUE_PRIMITIVE_ROOT,
@@ -1263,8 +1302,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     breadcrumb: VUE_PRIMITIVE_ROOT,
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
     'animated-image': VUE_PRIMITIVE_ROOT,
+    'section-nav': VUE_PRIMITIVE_ROOT,
+    'table-of-contents': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
+    'drill-down-menu': VUE_PRIMITIVE_ROOT,
     log: VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
     'swipe-actions': VUE_PRIMITIVE_ROOT,
@@ -1357,6 +1399,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'year-range-picker': VUE_PICKER_ROOT,
     'date-time-field': VUE_SEGMENT_FIELD_ROOT,
     'time-field': VUE_SEGMENT_FIELD_ROOT,
+    'duration-field': VUE_SEGMENT_FIELD_ROOT,
     'number-field': {
       file: 'packages/ui-vue/src/primitive.ts',
       insertAfter: VUE_PARTS_ROOT_SETUP,
@@ -1451,6 +1494,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'alert-dialog': {
       file: 'packages/ui-svelte/src/alert-dialog/parts/AlertDialogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'truncated-text': {
+      file: 'packages/ui-svelte/src/truncated-text/parts/TruncatedTextRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     popconfirm: {
@@ -1594,6 +1641,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: SVELTE_SCRIPT,
       tests: SVELTE_PICKER_TESTS,
     },
+    'duration-field': {
+      file: 'packages/ui-svelte/src/duration-field/parts/DurationFieldRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'time-field': {
       file: 'packages/ui-svelte/src/time-field/parts/TimeFieldRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1675,6 +1726,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'drill-down-menu': {
+      file: 'packages/ui-svelte/src/drill-down-menu/parts/DrillDownMenuRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'loading-overlay': {
       file: 'packages/ui-svelte/src/loading-overlay/parts/LoadingOverlayRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1687,8 +1742,16 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/zoomable-view/parts/ZoomableViewRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'table-of-contents': {
+      file: 'packages/ui-svelte/src/table-of-contents/parts/TableOfContentsRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'bottom-navigation': {
       file: 'packages/ui-svelte/src/bottom-navigation/parts/BottomNavigationRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'section-nav': {
+      file: 'packages/ui-svelte/src/section-nav/parts/SectionNavRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     log: {

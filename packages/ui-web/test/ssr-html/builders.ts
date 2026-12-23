@@ -73,6 +73,8 @@ import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
 import { headerBuilders } from './header'
+import { drillDownMenuBuilders } from './drill-down-menu'
+import { sectionNavBuilders } from './section-nav'
 import { logBuilders } from './log'
 import { linkCardBuilders } from './link-card'
 import { swipeActionsBuilders } from './swipe-actions'
@@ -80,6 +82,7 @@ import { listDetailBuilders } from './list-detail'
 import { loadingOverlayBuilders } from './loading-overlay'
 import { animatedImageBuilders } from './animated-image'
 import { zoomableViewBuilders } from './zoomable-view'
+import { tableOfContentsBuilders } from './table-of-contents'
 import { phoneInputBuilders } from './phone-input'
 import { treegridBuilders } from './treegrid'
 import { emojiPickerBuilders } from './emoji-picker'
@@ -93,6 +96,8 @@ import { emojiPickerBuilders } from './emoji-picker'
 export interface WebBuilder {
   /** The server template for `props`, with the elements `defineParts` defines. */
   markup(props: Record<string, unknown>): string
+  /** When a state switch stands for a different root option (expanded rows, multiple values). */
+  rootOptions?(props: Record<string, unknown>): Record<string, unknown>
   /** The slots' tags, as given to `defineParts`. */
   tags: Record<string, string>
   /** The element name of a slot (`hamur-switch`, `hamur-switch-thumb`). */
@@ -111,6 +116,14 @@ export interface WebBuilder {
   transparent?: readonly string[] | ((props: Record<string, unknown>) => readonly string[])
   /** The `data-slot` of the parts whose element is the author's native one (a table's rows). */
   native?: readonly string[]
+}
+
+export function webTemplate(build: WebBuilder, markup: string, props: Record<string, unknown>) {
+  const template = document.createElement('template')
+  template.innerHTML = markup
+  for (const [selector, values] of Object.entries(build.properties?.(props) ?? {}))
+    for (const target of template.content.querySelectorAll(selector)) Object.assign(target, values)
+  return template
 }
 
 let defined = false
@@ -140,6 +153,13 @@ const conformance: WebBuilder = {
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 const ATTRIBUTE = /^(?:string|number|boolean|enum)$/
 
+/** Only a controlled option has a synthetic default. A declared defaultOpen is its own option. */
+function optionKey(target: Primitive, key: string) {
+  if (key in target.options || !/^default[A-Z]/.test(key)) return key
+  const base = key.charAt(7).toLowerCase() + key.slice(8)
+  return target.options[base]?.controlled ? base : key
+}
+
 /**
  * What the author writes on a root for `props`: the attribute options (a controlled key's default
  * is its attribute), the attribute names (`authored`), and the options that are properties.
@@ -149,12 +169,12 @@ export function authoredOf(target: Primitive, props: Record<string, unknown>) {
   const properties: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(props)) {
     if (value === undefined) continue
-    const base = /^default[A-Z]/.test(key) ? key.charAt(7).toLowerCase() + key.slice(8) : key
+    const base = optionKey(target, key)
     const descriptor = target.options[base]
     if (!descriptor) continue
     if (!ATTRIBUTE.test(descriptor.kind)) properties[base] = value
     else if (value === false) {
-      if (descriptor.default === true) attributes.push(`${kebab(base)}="false"`)
+      if (descriptor.default !== false) attributes.push(`${kebab(base)}="false"`)
     } else attributes.push(value === true ? kebab(base) : `${kebab(base)}="${value}"`)
   }
   return { attributes: attributes.join(' '), properties }
@@ -185,6 +205,7 @@ function single(target: Primitive, tags: Record<string, string>, text?: string):
     tags,
     nameOf: names,
     authored: optionNames(target),
+    properties: (props) => ({ [names('root')]: authoredOf(target, props).properties }),
     markup(props) {
       const { attributes } = authoredOf(target, props)
       // A Button that is not a native button wraps the element the author gives it (a `<span>`).
@@ -675,6 +696,7 @@ function scrollArea(): WebBuilder {
     tags,
     nameOf: names,
     transparent: PROVIDERS,
+    properties: (props) => ({ [names('root')]: authoredOf(target, props).properties }),
     authored: [...optionNames(target), ...slotPropNames(target)],
     markup({ keepMounted, horizontal, rtl, disableStyleElements, ...props }) {
       // The root's id names its viewport's and scrollbars' `data-id`: the five generate it.
@@ -752,7 +774,9 @@ export const builders: Record<string, WebBuilder> = {
   ...promptInputBuilders(),
   ...imageCompareBuilders(),
   ...bottomNavigationBuilders(),
+  ...sectionNavBuilders(),
   ...headerBuilders(),
+  ...drillDownMenuBuilders(),
   ...logBuilders(),
   ...linkCardBuilders(),
   ...swipeActionsBuilders(),
@@ -760,6 +784,7 @@ export const builders: Record<string, WebBuilder> = {
   ...loadingOverlayBuilders(),
   ...animatedImageBuilders(),
   ...zoomableViewBuilders(),
+  ...tableOfContentsBuilders(),
   ...phoneInputBuilders(),
   ...treegridBuilders(),
   ...emojiPickerBuilders(),

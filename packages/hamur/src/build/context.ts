@@ -156,8 +156,6 @@ export interface Manifest {
   pending?: Record<string, { js: string[]; css: string[] }>
   /** The chunks of the app plugins that run in the browser before the app mounts; every fully hydrated page preloads them with their static imports, an island page only its island plugins' (`islands.plugins`). Only when a plugin has its own chunk. */
   plugins?: { js: string[]; css: string[] }
-  /** The chunk of each shared loader (`x.load.ts`) the browser awaits at hydration, by route name and `layout:<name>` for a layout's; no CSS. */
-  loaders?: Record<string, { js: string[]; css: string[] }>
   /** Assets of `app/app.<ext>`; present only when the app has one. */
   root?: { js: string[]; css: string[] }
   /**

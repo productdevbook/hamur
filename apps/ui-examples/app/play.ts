@@ -32,9 +32,12 @@ export function withOwn(set: PartProps | undefined, own?: PartProps): PartProps 
   return out
 }
 
-/** The props `library`'s examples give `part`, after the part's own (`own`), whose handlers still run. */
-export const propsOf = (library: Library, part: string, own?: PartProps): PartProps =>
-  withOwn(current[library]?.[part], own)
+/**
+ * The props `library`'s examples give `part`, after the part's own (`own`), whose handlers still run.
+ * An example that repeats a part passes whether this one is the page's instead (`item === ITEMS[0]`).
+ */
+export const propsOf = (library: Library, part: string, own?: PartProps | boolean): PartProps =>
+  own === false ? NONE : withOwn(current[library]?.[part], own === true ? undefined : own)
 
 /** Sets the props of every part of `library`'s examples, and tells its examples. */
 export function setPlay(library: Library, parts: Record<string, PartProps>): void {

@@ -12,6 +12,7 @@ import { Collapsible } from '@base-ui/react/collapsible'
 import { CurrencyInput } from '@base-ui/react/currency-input'
 import { DateField } from '@base-ui/react/date-field'
 import { DateTimeField } from '@base-ui/react/date-time-field'
+import { DurationField } from '@base-ui/react/duration-field'
 import { Combobox } from '@base-ui/react/combobox'
 import { Composite } from '@base-ui/react/composite'
 import { ContextMenu } from '@base-ui/react/context-menu'
@@ -69,15 +70,19 @@ import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
 import { SwipeActions } from '@base-ui/react/swipe-actions'
+import { SectionNav } from '@base-ui/react/section-nav'
 import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { ZoomableView } from '@base-ui/react/zoomable-view'
 import { Sticky } from '@base-ui/react/sticky'
+import { TableOfContents } from '@base-ui/react/table-of-contents'
 import { Header } from '@base-ui/react/header'
+import { DrillDownMenu } from '@base-ui/react/drill-down-menu'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { ListDetail } from '@base-ui/react/list-detail'
 import { Log } from '@base-ui/react/log'
 import { LinkCard } from '@base-ui/react/link-card'
 import { AnimatedImage } from '@base-ui/react/animated-image'
+import { TruncatedText } from '@base-ui/react/truncated-text'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
 import { TagsInput } from '@base-ui/react/tags-input'
@@ -350,6 +355,7 @@ const components: Record<string, unknown> = {
   CurrencyInput,
   DateField,
   DateTimeField,
+  DurationField,
   Combobox,
   Composite,
   ContextMenu,
@@ -461,10 +467,14 @@ const components: Record<string, unknown> = {
   PromptInput,
   ImageCompare,
   PhoneInput,
+  TruncatedText,
   BottomNavigation,
   ListDetail,
   Sticky,
+  TableOfContents,
   Header,
+  DrillDownMenu,
+  SectionNav,
   Log,
   LinkCard,
   AnimatedImage,
