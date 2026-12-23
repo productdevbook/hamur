@@ -371,6 +371,11 @@
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Descriptions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
+  "zoomable-view": {
+    "angular:Viewport:id:extra": "The Viewport is a target of the buttons' `aria-controls`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "web:Instructions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "loading-overlay": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },

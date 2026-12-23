@@ -79,6 +79,7 @@ import { swipeActionsBuilders } from './swipe-actions'
 import { listDetailBuilders } from './list-detail'
 import { loadingOverlayBuilders } from './loading-overlay'
 import { animatedImageBuilders } from './animated-image'
+import { zoomableViewBuilders } from './zoomable-view'
 import { phoneInputBuilders } from './phone-input'
 import { treegridBuilders } from './treegrid'
 import { emojiPickerBuilders } from './emoji-picker'
@@ -758,6 +759,7 @@ export const builders: Record<string, WebBuilder> = {
   ...listDetailBuilders(),
   ...loadingOverlayBuilders(),
   ...animatedImageBuilders(),
+  ...zoomableViewBuilders(),
   ...phoneInputBuilders(),
   ...treegridBuilders(),
   ...emojiPickerBuilders(),

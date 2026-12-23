@@ -218,6 +218,7 @@ const NEW_COMPONENTS = [
   'swipe-actions',
   'animated-image',
   'list-detail',
+  'zoomable-view',
   'signature-pad',
   'sortable-list',
   'splitter',

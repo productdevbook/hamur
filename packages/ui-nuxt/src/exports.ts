@@ -1180,6 +1180,16 @@ export const components: Record<string, string[]> = {
     'YearRangePickerSeparator',
     'YearRangePickerTrigger',
   ],
+  'zoomable-view': [
+    'ZoomableViewContent',
+    'ZoomableViewPan',
+    'ZoomableViewReset',
+    'ZoomableViewRoot',
+    'ZoomableViewValue',
+    'ZoomableViewViewport',
+    'ZoomableViewZoomIn',
+    'ZoomableViewZoomOut',
+  ],
 }
 
 /** The composables of each module of `./components/`. */

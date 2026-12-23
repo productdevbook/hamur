@@ -878,6 +878,28 @@ writes the offsets as CSS variables (`--lightbox-pan-x`, `--lightbox-pan-y`, `--
 `getLightboxValueText` the Value's text, and `LightboxHandle` (Dialog's handle, the payload being
 the index) `createLightboxHandle`. `test/primitive/lightbox.test.ts` covers it.
 
+## Zoomable View
+
+`zoomable-view` exports `zoomableViewPrimitive` (Root, Viewport, Content, ZoomIn, ZoomOut, Reset,
+Pan with its `direction`, Value, and the `instructions` and `status` slots a renderer writes as the
+Root's last children), `zoomableViewTags`, `zoomableViewDocs`, `zoomableViewTree`,
+`zoomableViewSamples`, and the texts of Value and the instructions (`getZoomableViewValueText`,
+`getZoomableViewInstructionsText`). The Viewport is a focusable `group`; it acts on keys only while
+it has focus itself, and Escape fits before it reaches a dialog around it. The Content gets
+`--zoomable-view-zoom`, `--zoomable-view-pan-x` and `--zoomable-view-pan-y`; the app's CSS writes
+the `transform`. A zoom by a key, a button, a double tap or an action is announced once it is
+applied. A new `src` or `srcset` fits the image again (`image-change`), and an image with `srcset`,
+`width` and `height` gets a `sizes` that follows the zoom until it is unmounted or changed.
+
+`pan-zoom` holds `PanZoomController`, the gestures it is built on: a drag, a pinch about its moving
+midpoint, a double tap or double click, the wheel and Safari's gesture events. Its owner holds the
+zoom: the controller asks for one (`onZoom`) and moves the pan in `sync()`, once the zoom is
+applied, so a canceled or a controlled change leaves no wrong pan. A turn of the wheel belongs to
+the box or to the page until it rests, and one over a scroller inside the content to that scroller.
+`readPanZoomFrame` reads the box from the layout, which a transform or its transition does not
+change. `test/primitive/zoomable-view.test.ts` covers both, and
+`test/zoomable-view-browser.test.ts` the touches, the wheel and the layout in a browser.
+
 ## Prompt Input
 
 `prompt-input` exports `promptInputPrimitive` (Root form, Submit, and the key description and

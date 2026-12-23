@@ -489,6 +489,7 @@ const COMPONENTS = [
   'swipe-actions',
   'animated-image',
   'list-detail',
+  'zoomable-view',
 ] as const
 
 /**
@@ -667,6 +668,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'swipe-actions',
   'animated-image',
   'list-detail',
+  'zoomable-view',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -969,6 +971,18 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     exports: ["export { default as Image } from '../AnimatedImageImage.svelte'"],
   },
   'visually-hidden': {},
+  'zoomable-view': {
+    typedRef: true,
+    skip: ['instructions', 'status'],
+    hooks: { viewport: { from: '../zoomableViewParts.svelte', name: 'useZoomableViewViewport' } },
+    content: {
+      root: { from: '../ZoomableViewRootContent.svelte', name: 'ZoomableViewRootContent' },
+      value: { from: '../ZoomableViewValueText.svelte', name: 'ZoomableViewValueText' },
+    },
+    exports: [
+      "export type { ZoomableViewRootProps, ZoomableViewRootState, ZoomableViewRootActions, ZoomableViewViewportProps, ZoomableViewViewportState, ZoomableViewContentProps, ZoomableViewContentState, ZoomableViewZoomInProps, ZoomableViewZoomInState, ZoomableViewZoomOutProps, ZoomableViewZoomOutState, ZoomableViewResetProps, ZoomableViewResetState, ZoomableViewPanProps, ZoomableViewPanState, ZoomableViewValueProps, ZoomableViewValueState, ZoomableViewDirection, ZoomableViewLabels, ZoomableViewOffset, ZoomableViewWheelZoom, ZoomableViewZoomChangeEventReason, ZoomableViewZoomChangeEventDetails, ZoomableViewPanChangeEventReason, ZoomableViewPanChangeEventDetails } from '../types'",
+    ],
+  },
   sticky: {
     typedRef: true,
     preface: { from: '../StickyStyle.svelte', name: 'StickyStyle' },
@@ -8080,6 +8094,32 @@ const ANGULAR_NAMES: Record<
       hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
       transforms: { nativeButton: defaultTrueBoolean },
     },
+  },
+  'zoomable-view': {
+    root: {
+      hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewRoot' },
+      afterContent: { from: '../zoomableViewParts', name: 'appendZoomableViewRegions' },
+      transforms: { pinchZoom: defaultTrueBoolean, doubleTapZoom: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewViewport' } },
+    zoomIn: { transforms: { nativeButton: defaultTrueBoolean } },
+    zoomOut: { transforms: { nativeButton: defaultTrueBoolean } },
+    reset: { transforms: { nativeButton: defaultTrueBoolean } },
+    pan: {
+      transforms: { nativeButton: defaultTrueBoolean },
+      own: ['direction'],
+      inputs: {
+        direction: {
+          type: "'up' | 'down' | 'left' | 'right'",
+          initial: 'undefined',
+          required: true,
+          doc: 'The way the view moves over the content.',
+        },
+      },
+    },
+    value: { hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewValue' } },
+    instructions: { skip: true },
+    status: { skip: true },
   },
   log: {
     root: {

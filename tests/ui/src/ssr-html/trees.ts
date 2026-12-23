@@ -113,6 +113,7 @@ import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
 import { swipeActionsTree } from '../../../../packages/ui-dom/src/swipe-actions'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
+import { zoomableViewTree } from '../../../../packages/ui-dom/src/zoomable-view'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
@@ -132,6 +133,7 @@ import { directionProviderTree } from '../../../../packages/ui-core/src/directio
 /** The ids whose server HTML tree is their primitive's `<camel id>Tree` (BN-626). */
 export const trees: Record<string, PartTree> = {
   'loading-overlay': loadingOverlayTree,
+  'zoomable-view': zoomableViewTree,
   accordion: accordionTree,
   'alert-dialog': alertDialogTree,
   'angle-slider': angleSliderTree,

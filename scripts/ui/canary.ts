@@ -315,6 +315,7 @@ const TEST_FILES: Record<string, RegExp> = {
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
+  'zoomable-view': /^(ZoomableView|zoomable-view[.-])/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
@@ -512,6 +513,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'animated-image': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'zoomable-view': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1155,6 +1160,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
     ),
+    'zoomable-view': REACT_PRIMITIVE_ROOT,
     'live-announcer': react(
       'packages/ui-react/src/live-announcer/LiveAnnouncer.tsx',
       'LiveAnnouncer',
@@ -1264,6 +1270,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'swipe-actions': VUE_PRIMITIVE_ROOT,
     'list-detail': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    'zoomable-view': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1674,6 +1681,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'animated-image': {
       file: 'packages/ui-svelte/src/animated-image/parts/AnimatedImageRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'zoomable-view': {
+      file: 'packages/ui-svelte/src/zoomable-view/parts/ZoomableViewRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'bottom-navigation': {

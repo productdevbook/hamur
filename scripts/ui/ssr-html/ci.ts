@@ -66,6 +66,7 @@ export const components = [
   'toolbar',
   'treegrid',
   'visually-hidden',
+  'zoomable-view',
 ]
 
 export const ungated = {

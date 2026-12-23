@@ -212,6 +212,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
     },
   ],
+  'zoomable-view': [
+    {
+      match: /^hamur-zoomable-view-instructions: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason: 'the instructions, always hidden, write the `hidden` the server wrote again when they bind',
+    },
+  ],
   accordion: [
     {
       match: /^(button|hamur-accordion-item(-header|-panel)?): the upgrade wrote data-index again$/,
@@ -503,6 +510,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "the Viewport's id is generated, and Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
     },
   ],
+  'zoomable-view': (['id', 'aria-controls', 'aria-describedby'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the ids of the Viewport and the instructions are generated, and the buttons and the Viewport name them: the elements write both when they upgrade (the README's server references)",
+  })),
   'file-upload': [
     {
       framework: 'svelte',
@@ -2750,6 +2763,8 @@ export const residues: Record<string, Residue> = {
   'list-detail': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
+  // The Viewport with its Content, the six buttons, Value, the instructions and the status region (`zoomableViewTree`).
+  'zoomable-view': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],

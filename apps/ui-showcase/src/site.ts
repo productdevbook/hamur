@@ -3000,6 +3000,48 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'zoomable-view',
+    label: 'Zoomable View',
+    group: 'Display',
+    blurb:
+      'A box in the page that zooms and pans a picture or a drawing.',
+    more: 'The page still scrolls over a fitted view, and every gesture has a key and a button.',
+    parts: ['Root', 'Viewport', 'Content', 'ZoomIn', 'ZoomOut', 'Reset', 'Pan', 'Value'],
+    keys: [
+      ['+ - 0', 'Zooms in, out, or back to fit'],
+      ['← → ↑ ↓', 'Moves the content while zoomed'],
+      ['Esc', 'Fits a zoomed content'],
+    ],
+  },
+  {
+    id: 'zoomable-view-controlled',
+    label: 'Zoomable View Controlled',
+    group: 'Display',
+    blurb:
+      'A view whose zoom the page holds.',
+    more: 'zoom with its change event: buttons outside set a level and a readout shows it.',
+    parts: ['Root', 'Viewport', 'Content'],
+    keys: [
+      ['+ - 0', 'Zooms in, out, or back to fit'],
+      ['← → ↑ ↓', 'Moves the content while zoomed'],
+      ['Esc', 'Fits a zoomed content'],
+    ],
+  },
+  {
+    id: 'zoomable-view-diagram',
+    label: 'Zoomable View Diagram',
+    group: 'Display',
+    blurb:
+      'A drawing zoomed by the plain wheel.',
+    more: 'wheelZoom="always", with the Viewport named by a heading.',
+    parts: ['Root', 'Viewport', 'Content', 'ZoomIn', 'ZoomOut', 'Reset', 'Pan'],
+    keys: [
+      ['+ - 0', 'Zooms in, out, or back to fit'],
+      ['← → ↑ ↓', 'Moves the content while zoomed'],
+      ['Esc', 'Fits a zoomed content'],
+    ],
+  },
+  {
     id: 'lightbox',
     label: 'Lightbox',
     group: 'Display',
@@ -6796,13 +6838,13 @@ export const newComponents = new Set([
   'swipe-actions',
   'animated-image',
   'list-detail',
+  'zoomable-view',
   'log',
   'loading-overlay',
   'header',
   'color-mode',
   'sticky',
   'link-card',
-  'bottom-navigation',
 ])
 
 /** `0` -> `01` */
