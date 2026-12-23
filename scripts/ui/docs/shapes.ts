@@ -161,11 +161,7 @@ async function hero(browser: Browser, url: string): Promise<Shapes> {
   return shapes
 }
 
-async function places(
-  browser: Browser,
-  url: string,
-  set: Record<string, Place>,
-): Promise<Shapes> {
+async function places(browser: Browser, url: string, set: Record<string, Place>): Promise<Shapes> {
   const shapes: Shapes = {}
   for (const [name, { path, part, parts, first }] of Object.entries(set))
     for (const phone of [false, true]) {
@@ -176,7 +172,7 @@ async function places(
         await page.mouse.wheel(0, 500)
         await page.waitForTimeout(250)
       }
-      await target.scrollIntoViewIfNeeded()
+      await target.scrollIntoViewIfNeeded().catch(() => {})
       ;(shapes[name] ??= []).push(
         (await settled(page, target))
           .split(';')

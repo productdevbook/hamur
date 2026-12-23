@@ -35,7 +35,10 @@ export default function StyledParts({ fw }: { fw: FrameworkInfo }) {
         <b>
           {fw.label} {runtimeVersion[fw.id]}
         </b>
-        {measured?.fw === fw.id && ` · mounted in ${measured.ms} ms`}
+        {/* Its room is kept: on a phone it is a line of its own. */}
+        <span style={measured?.fw === fw.id ? undefined : { visibility: 'hidden' }}>
+          {` · mounted in ${measured?.ms ?? 100} ms`}
+        </span>
       </p>
     </div>
   )
