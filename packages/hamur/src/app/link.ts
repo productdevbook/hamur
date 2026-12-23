@@ -1,6 +1,7 @@
 import type { RouteValue } from "../adapter/api.ts"
 import type { ResolvedRoute, RouteMatch } from "../adapter/types.ts"
 import { locationHref, matchHref, routesOfHref, type RouteLocation } from "./location.ts"
+import { customSearchCodec } from "./search-codec.ts"
 import type { Navigation } from "./navigation.ts"
 import type { AppContext } from "./app.ts"
 import { prefetchAttribute, type PrefetchOn, type PrefetchProps, type PrefetchResult } from "./prefetch.ts"
@@ -22,7 +23,7 @@ type LinkRoute = Pick<ResolvedRoute, "path" | "params" | "matched" | "query">
 function normalise(path: string): string {
   let decoded = path
   try {
-    decoded = decodeURIComponent(path)
+    if (path.includes("%")) decoded = decodeURIComponent(path)
   } catch {}
   return decoded.length > 1 && decoded.endsWith("/") ? decoded.slice(0, -1) : decoded
 }
@@ -39,10 +40,21 @@ function routeQuery(query: LinkRoute["query"]): string {
   return sortedQuery(params)
 }
 
-/** The pattern of `match` filled with the params of the page on screen; `undefined` when one it needs is missing. */
+// A matched literal has the same canonical path for all links on the page. A custom codec can
+// write a query even for an empty input, and a parameter can change while the match lives.
+const literals = new WeakMap<RouteMatch, { pattern: string; path: string }>()
+
 function filledPath(match: RouteMatch, params: LinkRoute["params"]): string | undefined {
+  const { path } = match
+  const literal = !path.includes(":") && !customSearchCodec()
+  if (literal) {
+    const held = literals.get(match)
+    if (held?.pattern === path) return held.path
+  }
   try {
-    return normalise(matchHref(match, params))
+    const filled = normalise(matchHref(match, params))
+    if (literal) literals.set(match, { pattern: path, path: filled })
+    return filled
   } catch {
     return undefined
   }
@@ -56,8 +68,9 @@ export function linkState(to: string, route: LinkRoute): LinkState {
   const leaf = route.matched.at(-1)
   if (target === normalise(route.path) || (leaf && target === filledPath(leaf, route.params)))
     return { active: true, exact: sortedQuery(new URLSearchParams(search)) === routeQuery(route.query) }
-  const active = route.matched.slice(0, -1).some((match) => filledPath(match, route.params) === target)
-  return { active, exact: false }
+  for (let i = 0; i < route.matched.length - 1; i++)
+    if (filledPath(route.matched[i]!, route.params) === target) return { active: true, exact: false }
+  return { active: false, exact: false }
 }
 
 export type LinkBeforeNavigate = (nav: Navigation) => void
@@ -135,8 +148,9 @@ export function linkDefaultsOf(
   const layers = [app?.config?.link, defaults]
   const merged: Record<string, unknown> = { ...LINK_DEFAULTS }
   for (const layer of layers) {
-    for (const [key, value] of Object.entries(layer ?? {})) if (value !== undefined) merged[key] = value
-    if (layer?.prefetchOn !== undefined && layer.prefetch === undefined) merged.prefetch = true
+    if (!layer) continue
+    for (const [key, value] of Object.entries(layer)) if (value !== undefined) merged[key] = value
+    if (layer.prefetchOn !== undefined && layer.prefetch === undefined) merged.prefetch = true
   }
   return merged as unknown as ResolvedLinkDefaults
 }

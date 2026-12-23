@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { isQueryLocation, pageTarget, type RouteLocation } from "./location.ts"
-import { searchCodecFor, searchOf } from "./search-codec.ts"
+import { customSearchCodec, searchCodecFor, searchOf } from "./search-codec.ts"
 
 type Query = Record<string, unknown>
 type Outcome = Record<string, unknown> | undefined
@@ -169,6 +169,7 @@ export async function queryTarget(
  */
 export function retainTarget(to: string | RouteLocation, route: SearchRoute | undefined): string | RouteLocation {
   if (!route || (typeof to === "string" && !isAppTarget(to))) return to
+  if (!customSearchCodec() && !route.matched?.some((entry) => entry.searchRetain?.length)) return to
   const codec = searchCodecFor()
   if (typeof to !== "string") {
     const added = retainedMissing(route, (key) => Object.hasOwn(to.query ?? {}, key))
