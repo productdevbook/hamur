@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
 import { readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { Database } from "bun:sqlite"
@@ -28,6 +28,7 @@ beforeEach(async () => {
   polar = await fakeApp()
 })
 afterEach(async () => {
+  setSystemTime()
   for (const context of contexts.splice(0)) await context.hooks.callHook("close")
   for (const app of apps.splice(0)) await app.cleanup()
   await polar.close()
@@ -94,7 +95,10 @@ async function migrated(hamur: HamurContext): Promise<string> {
 }
 
 /** Polar on a wire that the test holds: the fake answers, and time passes only where the command waits. */
-function wire(answer: (request: Request) => Promise<Response | undefined> = (request) => polar.fake.answer(request)) {
+function wire(
+  answer: (request: Request) => Promise<Response | undefined> = (request) => polar.fake.answer(request),
+  waited: (ms: number) => unknown = () => {},
+) {
   const sent: Array<{ method: string; host: string; at: number }> = []
   const waits: number[] = []
   let clock = 0
@@ -108,6 +112,7 @@ function wire(answer: (request: Request) => Promise<Response | undefined> = (req
     async sleep(ms) {
       waits.push(ms)
       clock += ms
+      await waited(ms)
     },
     timeout: () => new AbortController().signal,
     now: () => clock,
@@ -121,7 +126,17 @@ async function run(command: "check" | "sync", hamur: HamurContext, deps?: PolarD
   const cli = (await import(Bun.resolveSync("@hamur/polar/cli", hamur.options.rootDir))) as {
     runPolarCommand: typeof runPolarCommand
   }
-  const code = await cli.runPolarCommand({ command, all, out: (line) => void lines.push(line) }, hamur, deps)
+  const code = await cli.runPolarCommand(
+    {
+      command,
+      all,
+      out(line) {
+        if (lines.push(line) > 500) throw new Error("the command goes on without an end")
+      },
+    },
+    hamur,
+    deps,
+  )
   return { code, lines }
 }
 
@@ -209,16 +224,20 @@ test(
   TIMEOUT,
 )
 
-/** Gives Polar `count` customers, the first of whom has had a subscription for some days. */
-async function sold(count: number): Promise<void> {
+/** Gives Polar `count` customers, the first of whom, or each, has had a subscription for some days. */
+async function sold(count: number, each = false): Promise<void> {
   polar.state.now = Date.now() - 10 * 86_400_000
   await polar.act("holdWebhooks")
   await polar.act("pay", "u0", "pro-monthly")
   await polar.act("releaseWebhooks", { drop: true })
   const data = JSON.parse(await readFile(polar.file, "utf8")) as FakeData
   const [first] = data.customers
-  for (let at = 1; at < count; at++)
-    data.customers.push({ ...first!, id: crypto.randomUUID(), externalId: `u${at}`, email: `u${at}@buyer.test` })
+  const [subscription] = data.subscriptions
+  for (let at = 1; at < count; at++) {
+    const id = crypto.randomUUID()
+    data.customers.push({ ...first!, id, externalId: `u${at}`, email: `u${at}@buyer.test` })
+    if (each) data.subscriptions.push({ ...subscription!, id: crypto.randomUUID(), customer: id })
+  }
   await writeFile(polar.file, JSON.stringify(data))
   polar.state.now = Date.now()
 }
@@ -279,10 +298,10 @@ test(
     const stopped = await run("sync", hamur, deps, true)
     expect(stopped.code).toBe(1)
     expect(stopped.lines.at(-1)).toBe(
-      "Polar answers no more after 2 customers; run it again later and it goes on from there",
+      "Polar answers no more after 2 customers; run it again without --all later and it goes on from there",
     )
     expect(waits.filter((ms) => ms === 60_000)).toHaveLength(4)
-    const again = await run("sync", hamur, wire().deps, true)
+    const again = await run("sync", hamur, wire().deps)
     expect(again).toEqual({ code: 0, lines: ["Read 3 customers; nothing is due"] })
   },
   TIMEOUT,
@@ -297,6 +316,81 @@ test(
     polar.state.now -= 86_400_000
     const { code, lines } = await run("sync", hamur, wire().deps, true)
     expect({ code, last: lines.at(-1) }).toEqual({ code: 0, last: "Read 3 customers; nothing is due" })
+  },
+  TIMEOUT,
+)
+
+test(
+  "sync ends only when all are read, however far Polar's clock is behind",
+  async () => {
+    const hamur = await contextOf(true)
+    await migrated(hamur)
+    await sold(230, true)
+    polar.state.now -= 2 * 86_400_000
+    const { code, lines } = await run("sync", hamur, wire().deps, true)
+    expect({ code, last: lines.at(-1) }).toEqual({ code: 0, last: "Read 230 customers; nothing is due" })
+  },
+  TIMEOUT,
+)
+
+test(
+  "a customer who is read after Polar was away for a while is not told of as missing",
+  async () => {
+    const hamur = await contextOf(true)
+    await migrated(hamur)
+    await sold(5)
+    let isAway = true
+    const { deps } = wire(
+      async (request) =>
+        isAway && request.url.endsWith("/state") ? new Response(null, { status: 503 }) : polar.fake.answer(request),
+      (ms) => {
+        if (ms !== 60_000) return
+        isAway = false
+        polar.state.now += 61 * ms
+        setSystemTime(new Date(Date.now() + 61 * ms))
+      },
+    )
+    const { code, lines } = await run("sync", hamur, deps, true)
+    expect({ code, last: lines.at(-1) }).toEqual({ code: 0, last: "Read 5 customers; nothing is due" })
+  },
+  TIMEOUT,
+)
+
+test(
+  "sync waits while another process has the list of customers",
+  async () => {
+    const hamur = await contextOf(true)
+    await migrated(hamur)
+    await sold(3)
+    const asked = Promise.withResolvers<void>()
+    const free = Promise.withResolvers<void>()
+    const other = run(
+      "sync",
+      hamur,
+      wire(async (request) => {
+        if (new URL(request.url).pathname === "/v1/customers/") {
+          asked.resolve()
+          await free.promise
+        }
+        return polar.fake.answer(request)
+      }).deps,
+      true,
+    )
+    await asked.promise
+    const { deps, waits } = wire(undefined, async (ms) => {
+      if (ms !== 10_000) return
+      free.resolve()
+      await other
+    })
+    expect(await run("sync", hamur, deps)).toEqual({
+      code: 0,
+      lines: [
+        "Another polar:sync is at the list of Polar's customers; waiting until it is done",
+        "Read 0 customers; nothing is due",
+      ],
+    })
+    expect(waits.filter((ms) => ms === 10_000)).toHaveLength(1)
+    expect((await other).lines.at(-1)).toBe("Read 3 customers; nothing is due")
   },
   TIMEOUT,
 )

@@ -307,6 +307,8 @@ export function createSync({ server, names, database, call, read, events, orders
         const state = await read(customer.id)
         asking.heard()
         await events.store(customer.id, state)
+        // A clock far ahead of Polar's has them due again at once, and before those who had no turn yet.
+        await db.run`update polar_customers set check_at = ${at()} where server = ${server} and id = ${customer.id} and waiting = 0 and check_at < ${at()}`
         count++
       } catch (error) {
         asking.failed(error)
@@ -387,7 +389,6 @@ export function createSync({ server, names, database, call, read, events, orders
         { asks: true, again: true, work: async (own) => void (customers = await readCustomers(own)) },
         { asks: false, work: checkPaid },
         { asks: false, work: runDaily },
-        { asks: false, work: () => fill.finish(() => waits(false)) },
       ]
       for (const { asks, again, work } of parts) {
         if (signal.aborted) break
@@ -409,7 +410,7 @@ export function createSync({ server, names, database, call, read, events, orders
     /** Whether a run now would find something to do. */
     async isDue(): Promise<boolean> {
       const db = database()
-      if (await fill.isLeft()) return true
+      if ((await fill.left()) === "due") return true
       const job =
         await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' limit 1`
       if (job || (await waits(true)) || (await waits(false))) return true
@@ -417,12 +418,15 @@ export function createSync({ server, names, database, call, read, events, orders
       return checkouts.some((rows) => rows.length > 0)
     },
 
-    /** How many customers are due. */
-    async due(): Promise<number> {
-      const row = await database().first<{
-        n: number | string
-      }>`select count(*) as n from polar_customers where server = ${server} and check_at <= ${at()} and delete_at is null and deleted_at is null and id not in ('.', '..')`
-      return Number(row?.n ?? 0)
+    /** Whether the list of Polar's customers goes on in the next run, or another process is at it. */
+    listLeft: () => fill.left(),
+
+    /** The customers that are due. */
+    async due(): Promise<string[]> {
+      const rows = await database().sql<{
+        id: string
+      }>`select id from polar_customers where server = ${server} and check_at <= ${at()} and delete_at is null and deleted_at is null and id not in ('.', '..')`
+      return rows.map(({ id }) => id)
     },
   }
 }

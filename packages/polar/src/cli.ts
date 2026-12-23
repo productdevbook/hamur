@@ -5,6 +5,7 @@ import { CONNECTION, connectionOf, dbCli } from "./build/migrations.ts"
 import { chooseServer, requireSecrets, siteUrlOf } from "./build/server.ts"
 import { resolvedOptions } from "./module.ts"
 import type { ResolvedPolarOptions } from "./options.ts"
+import { isAboutOne } from "./server/asking.ts"
 import { createEvents } from "./server/events.ts"
 import { createOrders } from "./server/orders.ts"
 import { createProducts } from "./server/products.ts"
@@ -29,6 +30,8 @@ const PACE = { production: 200, sandbox: 1000 }
 /** How long a Polar that answers no more is left alone, and how many times in a row. */
 const PAUSE = 60_000
 const MOST_PAUSES = 3
+/** How long to wait before looking again whether another process is done with the list of customers. */
+const HELD_PAUSE = 10_000
 
 const DEPS: PolarDeps = {
   fetch: (url, init) => fetch(url, init),
@@ -101,6 +104,7 @@ async function runSync({ options, hamur, access, deps, out }: Run, all: boolean)
     const db = databases.use(CONNECTION)
     const log = useLogger("polar")
     const done = new Set<string>()
+    const missed = new Set<string>()
     const call: PolarCall = (method, path, request) => callPolar(access, method, path, request, slow)
     const base = {
       server,
@@ -108,9 +112,15 @@ async function runSync({ options, hamur, access, deps, out }: Run, all: boolean)
       database: () => db,
       call,
       async read(id: string) {
-        const state = await readState(access, id, slow)
-        done.add(id)
-        return state
+        try {
+          const state = await readState(access, id, slow)
+          done.add(id)
+          missed.delete(id)
+          return state
+        } catch (error) {
+          if (isAboutOne(error) && !done.has(id)) missed.add(id)
+          throw error
+        }
       },
       now: () => Date.now(),
       settle: SETTLE,
@@ -123,33 +133,43 @@ async function runSync({ options, hamur, access, deps, out }: Run, all: boolean)
     const products = createProducts(base)
     const orders = createOrders({ ...base, externalIdOf: products.externalIdOf, events })
     const sync = createSync({ ...base, events, orders, products })
-    let missed = 0
+    const pause = (ms: number) => Promise.race([deps.sleep(ms), interrupted])
+    // `--all` reads those again who were read before it was stopped.
+    const again = all ? "run it again without --all" : "run it again"
     let pauses = 0
+    let isTold = false
     for (let first = true; ; first = false) {
       const before = done.size
-      const { read, unread, stopped } = await sync.run({ signal: stop.signal, log, all: all && first })
-      missed += unread
+      const { read, stopped } = await sync.run({ signal: stop.signal, log, all: all && first })
       if (stop.signal.aborted) {
-        out(`Stopped after ${plural(done.size, "customer")}; run it again and it goes on from there`)
+        out(`Stopped after ${plural(done.size, "customer")}; ${again} and it goes on from there`)
         return 1
       }
+      const list = await sync.listLeft()
+      const waiting = (await sync.due()).filter((id) => !done.has(id)).length
       // A clock ahead of Polar's has whoever was read due again at once.
-      const again = read > 0 && done.size === before
-      if (!stopped && (again || !(await sync.isDue()))) break
+      const isRepeated = read > 0 && done.size === before && !waiting
+      if (!stopped && !list && (isRepeated || !(await sync.isDue()))) break
+      if (!stopped && list === "held" && !waiting) {
+        if (!isTold) out("Another polar:sync is at the list of Polar's customers; waiting until it is done")
+        isTold = true
+        await pause(HELD_PAUSE)
+        continue
+      }
       pauses = stopped && read === 0 ? pauses + 1 : 0
       if (pauses > MOST_PAUSES) {
-        out(
-          `Polar answers no more after ${plural(done.size, "customer")}; run it again later and it goes on from there`,
-        )
+        out(`Polar answers no more after ${plural(done.size, "customer")}; ${again} later and it goes on from there`)
         return 1
       }
       out(
-        `Read ${plural(done.size, "customer")}, ${await sync.due()} waiting${stopped ? "; Polar does not answer now, trying again in a minute" : ""}`,
+        `Read ${plural(done.size, "customer")}, ${waiting} waiting${stopped ? "; Polar does not answer now, trying again in a minute" : ""}`,
       )
-      if (stopped) await Promise.race([deps.sleep(PAUSE), interrupted])
+      if (stopped) await pause(PAUSE)
     }
-    if (missed) {
-      out(`Read ${plural(done.size, "customer")}; Polar did not answer for ${missed}, who are due again within an hour`)
+    if (missed.size) {
+      out(
+        `Read ${plural(done.size, "customer")}; Polar did not answer for ${missed.size}, who are due again within an hour`,
+      )
       return 1
     }
     out(`Read ${plural(done.size, "customer")}; nothing is due`)

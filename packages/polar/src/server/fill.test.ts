@@ -84,9 +84,34 @@ onEachDatabase("hamur_polar_fill", (db) => {
     await all()
     expect(listed()).toBe(14)
     expect(await rows()).toBe(1151)
-    expect(await places()).toEqual(["fill:read:1"])
+    expect(await places()).toEqual([])
     await all()
-    expect(listed()).toBe(14)
+    expect(listed()).toBe(24)
+  })
+
+  test("a list begun while the one before it is still being read finds who came since", async () => {
+    await people(150)
+    await all()
+    expect(await unread()).toBe(50)
+    await people(1, () => ({ externalId: "late", email: "late@buyer.test" }))
+    await all(1)
+    await app.sync(1)
+    expect(statesRead()).toContain("late")
+    expect(await unread()).toBe(0)
+  })
+
+  test("a clock days ahead of Polar's, which has whoever was read due again at once, keeps nobody from a turn", async () => {
+    await unheard(() => app.act("pay", "u1", "pro-monthly"))
+    const { state } = await app.readAt("u1")
+    await people(230)
+    app.state.answerState = async () => {
+      app.state.now += 10
+      return { state, polarId: undefined, asOf: new Date(app.state.now - 2 * DAY) }
+    }
+    await all()
+    await app.sync(1)
+    await app.sync(1)
+    expect(await unread()).toBe(0)
   })
 
   test("a list that Polar does not answer is told as stopped, and the next run goes on with it", async () => {

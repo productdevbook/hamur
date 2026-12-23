@@ -11,8 +11,8 @@ export interface FillOptions {
   now(): number
 }
 
-/** Where the list of all customers is: at a page of those with a subscription, then of all, then at an end while they are read. */
-type Part = "active" | "all" | "read"
+/** Where the list of all customers is: at a page of those with a subscription, then of all. At its end its row goes. */
+type Part = "active" | "all"
 
 interface Place {
   part: Part
@@ -63,6 +63,11 @@ export function createFill({ server, database, call, now }: FillOptions) {
     return changes > 0 ? { ...from, part, page, name, read: due } : undefined
   }
 
+  /** Forgets the list, unless another run has it by now. */
+  async function end({ name, read }: Place): Promise<undefined> {
+    await database().run`delete from polar_sync where server = ${server} and name = ${name} and due_at = ${read}`
+  }
+
   async function read(part: Part, page: number): Promise<{ customers: ListedCustomer[]; last: boolean }> {
     const active = part === "active"
     const query = { ...(active ? { active } : {}), sorting: "created_at", page, limit: PAGE }
@@ -94,11 +99,11 @@ export function createFill({ server, database, call, now }: FillOptions) {
     /** Lists some pages. `heard` runs after each answer, and `goesOn` says whether to ask for another. */
     async list({ heard, goesOn }: { heard(): void; goesOn(): boolean }): Promise<void> {
       const held = await place()
-      if (!held?.due || held.part === "read") return
+      if (!held?.due) return
       // Who left the list since the last run moved the others a place forward, perhaps to the page before.
       let next = await move(held, held.part, Math.max(1, held.page - 1), at(CLAIM))
       try {
-        for (let pages = 0; next && next.part !== "read" && pages < MOST_PAGES && goesOn(); pages++) {
+        for (let pages = 0; next && pages < MOST_PAGES && goesOn(); pages++) {
           const { part, page, since }: Place = next
           const { customers, last } = await read(part, page)
           heard()
@@ -107,26 +112,18 @@ export function createFill({ server, database, call, now }: FillOptions) {
             since,
             due: part === "active" ? new Date(since.getTime() - 1) : at(),
           })
-          const following: Part = part === "active" ? "all" : "read"
-          next = await move(next, last ? following : part, last ? 1 : page + 1, at(CLAIM))
+          if (!last) next = await move(next, part, page + 1, at(CLAIM))
+          else next = part === "active" ? await move(next, "all", 1, at(CLAIM)) : await end(next)
         }
       } finally {
         if (next) await move(next, next.part, next.page, at())
       }
     },
 
-    /** Forgets a list that is at its end, once nobody of it waits. */
-    async finish(waits: () => Promise<boolean>): Promise<void> {
+    /** Whether pages of the list are left, for the next run or while another one has them; `undefined` when none are. */
+    async left(): Promise<"due" | "held" | undefined> {
       const held = await place()
-      if (held?.part !== "read" || (await waits())) return
-      await database()
-        .run`delete from polar_sync where server = ${server} and name = ${held.name} and due_at = ${held.read}`
-    },
-
-    /** Whether pages of the list are left. */
-    async isLeft(): Promise<boolean> {
-      const held = await place()
-      return held !== undefined && held.part !== "read"
+      return held && (held.due ? "due" : "held")
     },
   }
 }
