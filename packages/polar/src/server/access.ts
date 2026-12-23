@@ -4,8 +4,9 @@ import { callerOf, clearMemo, DiagnosticError, isCacheFork, leaveCache, memoized
 import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import { benefitsOf, billingOf, type Billing, type Names } from "./billing.ts"
+import { paidSince } from "./checkouts.ts"
 import { readCopy, storeState, type CustomerCopy } from "./copy.ts"
-import { customerId, requestCustomer, type CustomerSources } from "./customer.ts"
+import { customerId, requestCustomer, type Customer, type CustomerSources } from "./customer.ts"
 import type { DatedState } from "./state.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
@@ -30,6 +31,8 @@ export interface Access {
   checkBenefit(call: string, benefit: unknown): void
   /** Whether the request's customer has `benefit`; `undefined` without a customer. */
   opens(event: HamurEvent, benefit: BenefitName): Promise<boolean | undefined>
+  /** The customer of the request, which leaves every cache; `undefined` without one. */
+  customer(event: HamurEvent): Promise<Customer | undefined>
 }
 
 /** Who is asked about, and the event the copy is read for; no event in a task. */
@@ -39,8 +42,12 @@ interface Asked {
 }
 
 const REFRESH_EVERY = 5_000
+/** How long a paid product is said to be on its way. */
+const ACTIVATING = 3_600_000
 /** The paths this instance logged, so one asked again does not log again. */
 const LOGGED_MAX = 1_000
+
+const ASKED = "asked what a customer has"
 
 function runningEvent(): HamurEvent | undefined {
   try {
@@ -76,6 +83,14 @@ export function createAccess({ server, names, database, read, now, ...sources }:
   }
 
   /** The request leaves every cache before it is known who asks, so no answer about one customer is stored for another. */
+  async function customer(event: HamurEvent): Promise<Customer | undefined> {
+    if (!leaveCache(event, ASKED)) {
+      lateRead(event)
+      return undefined
+    }
+    return isForEveryone(event) ? undefined : requestCustomer(event, sources)
+  }
+
   async function askedOf(call: string, who: Who): Promise<Asked | undefined> {
     const given: unknown = who
     if (typeof given !== "object" || given === null)
@@ -84,20 +99,14 @@ export function createAccess({ server, names, database, read, now, ...sources }:
         expected: "the event or { customer: id }",
         shown: given === null ? "null" : typeof given,
       })
-    const did = "asked what a customer has"
     if (!("request" in who)) {
       const id = customerId(`${call}: customer`, who.customer)
       const event = runningEvent()
-      if (event) leaveCache(event, did)
+      if (event) leaveCache(event, ASKED)
       return { id, event }
     }
-    if (!leaveCache(who, did)) {
-      lateRead(who)
-      return undefined
-    }
-    if (isForEveryone(who)) return undefined
-    const id = await requestCustomer(who, sources)
-    return id === undefined ? undefined : { id, event: who }
+    const found = await customer(who)
+    return found && { id: found.id, event: who }
   }
 
   /** The copy, read once for a request. A socket keeps its event for hours, so each question on one reads the copy. */
@@ -127,7 +136,8 @@ export function createAccess({ server, names, database, read, now, ...sources }:
     return true
   }
 
-  const billing = ({ state }: CustomerCopy) => billingOf(state, names)
+  const billing = async (id: string, { state }: CustomerCopy) =>
+    billingOf(state, names, await paidSince(database(), server, id, new Date(now() - ACTIVATING)))
 
   function checkBenefit(call: string, benefit: unknown): void {
     if (typeof benefit === "string" && benefits.includes(benefit)) return
@@ -149,22 +159,23 @@ export function createAccess({ server, names, database, read, now, ...sources }:
 
   return {
     checkBenefit,
+    customer,
     opens: (event, benefit) => opened("requireAccess", event, benefit),
     hasAccess: async (who, benefit) => (await opened("hasAccess", who, benefit)) ?? false,
     async getBilling(who) {
       const asked = await askedOf("getBilling", who)
-      return asked ? billing(await copyOf(asked)) : billingOf(undefined, names)
+      return asked ? billing(asked.id, await copyOf(asked)) : billingOf(undefined, names)
     },
     async refreshBilling(who) {
       const asked = await askedOf("refreshBilling", who)
       if (!asked) return billingOf(undefined, names)
-      if (!mayRefresh(asked.id)) return billing(await freshCopyOf(asked))
+      if (!mayRefresh(asked.id)) return billing(asked.id, await freshCopyOf(asked))
       const copy = await freshCopyOf(asked)
       // Another instance may have asked: the row says when Polar last did.
-      if (copy.asOf && Math.abs(now() - copy.asOf.getTime()) < REFRESH_EVERY) return billing(copy)
+      if (copy.asOf && Math.abs(now() - copy.asOf.getTime()) < REFRESH_EVERY) return billing(asked.id, copy)
       const answer = await read(asked.id)
       await storeState(database(), server, asked.id, answer)
-      return billing(await freshCopyOf(asked))
+      return billing(asked.id, await freshCopyOf(asked))
     },
   }
 }

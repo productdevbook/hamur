@@ -54,17 +54,20 @@ export async function customersOf(db: Database, server: PolarServer, polarId: st
 /**
  * Stores the state Polar gave at `asOf`, unless the copy is as late or later: `false`. The one update holds only while
  * `as_of` is what was read, so of two states that are written at once the later one stays, without a transaction.
+ * A webhook can hold a state a little older than its time, so the copy may go back for a moment; it ends at the latest state.
  * Of two states with one time nothing says which is the later, so the customer is then due to be read from Polar.
  */
 export async function storeState(
   db: Database,
   server: PolarServer,
   id: string,
-  { state, polarId, asOf }: DatedState,
+  { state, polarId, asOf, deleted }: DatedState,
 ): Promise<boolean> {
   for (let repeated = 0; repeated <= REPEATS; repeated++) {
     const row =
       await db.first<StateRow>`select polar_id, state, as_of from polar_customers where server = ${server} and id = ${id}`
+    // The last word about a deleted customer does not count for a new one who has the external ID now.
+    if (deleted && polarId && row?.polar_id && row.polar_id !== polarId) return false
     const read = row?.as_of ?? null
     const before = dateOf(read)
     const held = row && parsed(row)
@@ -86,6 +89,14 @@ export async function storeState(
     if (written.at(-1)!.changes > 0) return true
   }
   throw createError({ status: 500, message: "The copy of a customer kept changing while it was written" })
+}
+
+/** Has the customer read from Polar again at `at`, or sooner if that was due. */
+export async function checkBy(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
+  await db.batch([
+    newRow(db, server, id),
+    db.run`update polar_customers set check_at = ${at} where server = ${server} and id = ${id} and (check_at is null or check_at > ${at})`,
+  ])
 }
 
 /** What `server` last said the customer has. A customer who is deleted, or is about to be, has nothing. */

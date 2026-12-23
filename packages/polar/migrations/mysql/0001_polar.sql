@@ -26,6 +26,8 @@ create table polar_products (
   trial_days int,
   amount bigint,
   currency varchar(8),
+  on_sale int not null,
+  as_of datetime(3) not null,
   primary key (server, polar_id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
 

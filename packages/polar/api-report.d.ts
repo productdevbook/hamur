@@ -57,9 +57,32 @@ declare module "@hamur/polar/server" {
     >
     activating: ProductName[]
   }
+  export type CheckoutFailure =
+    | {
+        reason: "subscribed" | "unpaid"
+        product: ProductName | null
+      }
+    | {
+        reason: "owned" | "busy"
+      }
+    | {
+        reason: "email"
+        problem: "missing" | "unverified" | "refused" | "taken"
+      }
+  export interface CheckoutOptions {
+    to?: string
+    back?: string
+    trial?: false
+    discount?: string
+    metadata?: Record<string, string | number | boolean>
+    additional?: boolean
+  }
   interface HamurPolar {}
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  export interface PlanFailure {
+    reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
+  }
   type PolarInterval = "day" | "week" | "month" | "year"
   type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   export class PolarRefusedError extends Error {
@@ -72,6 +95,20 @@ declare module "@hamur/polar/server" {
     body?: unknown
     query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
   }
+  export interface PortalFailure {
+    reason: "none"
+  }
+  export interface Product {
+    name: ProductName
+    title: string
+    description: string | null
+    interval: PolarInterval | null
+    trialDays: number | null
+    price: {
+      amount: number
+      currency: string
+    } | null
+  }
   type ProductName = NameOf<"product">
   type QueryValue = string | number | boolean
   export type Who =
@@ -79,10 +116,21 @@ declare module "@hamur/polar/server" {
     | {
         customer: string
       }
+  export function changePlan(
+    event: HamurEvent,
+    product: ProductName,
+  ): Promise<HamurRedirect | ActionFailure<PlanFailure>>
   export function getBilling(who: Who): Promise<Billing>
+  export function getProducts(): Promise<Product[]>
   export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
+  export function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>>
   export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
   export function refreshBilling(who: Who): Promise<Billing>
+  export function startCheckout(
+    event: HamurEvent,
+    product: ProductName,
+    options?: CheckoutOptions,
+  ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>>
 }
 
 // @hamur/polar/middleware

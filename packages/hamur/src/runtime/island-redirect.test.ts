@@ -82,6 +82,14 @@ test("an island page does not follow a redirect to another origin, and reports w
   expect(String((logged.mock.calls[0]![0] as Error).message)).toContain("external: true")
 })
 
+test("an island page follows a redirect to another origin that the handler gave external: true", async () => {
+  const loaded = islandPage()
+  const { logged } = answers({ redirect: "https://pay.example/c/1", external: true })
+  expect(isRedirect(await go().catch((error) => error))).toBe(true)
+  expect(loaded).toEqual([["assign", "https://pay.example/c/1"]])
+  expect(logged).not.toHaveBeenCalled()
+})
+
 test("a navigator that fails is reported, and the call still rejects with the redirect", async () => {
   const failure = new Error("navigation failed")
   setNavigateTarget({

@@ -128,7 +128,7 @@ export const DIAGNOSTICS = {
   HAMUR_W7220: {
     title: "The Polar webhook endpoint has another API version",
     message:
-      "the webhook endpoint sends API version {sent} and @hamur/polar reads {read}; the customer was read from Polar instead. Run hamur polar check",
+      "the webhook endpoint sends API version {sent} and @hamur/polar reads {read}; {what} was read from Polar instead. Run hamur polar check",
     cause: "The endpoint in Polar was made with another API version than the one the module reads.",
     fix: "Run `hamur polar check`, which prints the command that corrects the endpoint.",
   },

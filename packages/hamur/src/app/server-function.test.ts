@@ -97,6 +97,18 @@ describe("the redirect of an answer", () => {
     expect(calls).toEqual([["replace", "/posts", { external: false }]])
   })
 
+  test("to another origin is followed when the handler gave external: true, and refused without it", async () => {
+    const { calls } = page("redirect", { redirect: "https://pay.example/c/1", external: true })
+    expect(await call()).toMatchObject({ to: "https://pay.example/c/1", external: true })
+    expect(calls).toEqual([["openRedirect", "https://pay.example/c/1", { external: true, replace: false }]])
+    const refused = page("redirect", { redirect: "https://evil.example/" })
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    restores.push(() => logged.mockRestore())
+    await call()
+    expect(refused.calls).toEqual([])
+    expect(logged).toHaveBeenCalledTimes(1)
+  })
+
   test("with a navigation started since the call only refreshes the page, and does nothing for a GET call", async () => {
     const { calls, started } = page("redirect", { redirect: "/posts" })
     const written = call()

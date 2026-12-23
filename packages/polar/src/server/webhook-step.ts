@@ -3,6 +3,7 @@ import { polar, webhookSecret } from "#hamur/polar/access"
 import { useDatabase } from "@hamur/db/server"
 import { defineMiddleware } from "hamur/server"
 import { readState } from "./read-state.ts"
+import { products } from "./runtime.ts"
 import { createWebhook } from "./webhook.ts"
 
 const answer = createWebhook({
@@ -10,6 +11,7 @@ const answer = createWebhook({
   secret: webhookSecret,
   database: () => useDatabase(),
   read: (id) => readState(polar, id),
+  products,
   now: () => Date.now(),
 })
 

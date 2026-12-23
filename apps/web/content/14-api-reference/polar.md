@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, and a fake Polar for `hamur dev` and tests. It starts no checkout. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -75,7 +75,7 @@ The interface behind the three names. Typegen fills it in from the options, in `
 
 ### The webhook
 
-The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed` and `customer.deleted`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
+The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed`, `customer.deleted`, `product.created`, `product.updated`, `order.paid` and `order.refunded`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
 
 A webhook is Polar's when one of the secrets signed its ID, its time and its bytes ([Standard Webhooks](https://www.standardwebhooks.com)), and its time is at most 5 minutes from the server's.
 
@@ -87,9 +87,11 @@ A webhook is Polar's when one of the secrets signed its ID, its time and its byt
 | 500    | the database failed or the payload could not be read; Polar sends it again                                                                                                         |
 | 503    | the variable of `polar.webhookSecret` is not set                                                                                                                                   |
 
-The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them and Polar's own ID of the customer, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row. A customer deleted in Polar is found by that ID, since Polar takes the external one away, and has nothing from then on.
+The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them and Polar's own ID of the customer, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row: that of the latest state. For a second or two it can go back to a state a little older, since Polar may send one with a later time. A customer deleted in Polar has nothing from then on, and what Polar still says of them does not count for a new customer with the same external ID.
 
-An endpoint with another API version sends other fields. The module then reads the customer from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
+A product webhook changes the row of `polar_products` that [`getProducts`](#getproducts) reads. An order webhook marks the checkout it came from as paid, and as open to buy again once the whole order is refunded.
+
+An endpoint with another API version sends other fields. The module then reads the customer or the product from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
 
 The log names a webhook's type, its ID and what was done, and never its body.
 
@@ -154,7 +156,7 @@ interface Billing {
 }
 ```
 
-A Polar organization may serve several apps, so a benefit or a meter that the options do not list is left out. A subscription whose payment failed is not in `subscriptions`; `access` keeps its benefits for as long as Polar does. `activating` is empty in this version, which starts no checkout.
+A Polar organization may serve several apps, so a benefit or a meter that the options do not list is left out. A subscription whose payment failed is not in `subscriptions`; `access` keeps its benefits for as long as Polar does. `activating` names what was paid in the last hour through [`startCheckout`](#startcheckout) and has a benefit that is not granted yet.
 
 ### `refreshBilling`
 
@@ -163,6 +165,177 @@ function refreshBilling(who: Who): Promise<Billing>
 ```
 
 Reads the customer from Polar, stores that and answers it, for a page that cannot wait for the webhook. Polar is asked at most once in 5 seconds for one customer; a call between answers from the copy, and so does one within 5 seconds of a stored state. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does, and the copy stays.
+
+### `getProducts`
+
+```ts
+function getProducts(): Promise<Product[]>
+```
+
+The products of the options, in their order, with what Polar says of each, for a pricing page. They come out of the database: the first call asks Polar for those that have no row there, all in one request, and [the webhook](#the-webhook) changes a row when the product changes. The price a buyer pays is the one the checkout shows.
+
+```ts
+export const listPrices = defineHandler({ method: "GET", handler: () => getProducts() })
+```
+
+A product that Polar does not sell under its name is an error that says how to correct it: `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`. The access token needs the scope `products:read`.
+
+### `Product`
+
+```ts
+interface Product {
+  name: ProductName // the key in polar.products
+  title: string
+  description: string | null
+  interval: PolarInterval | null // null for a one-time purchase
+  trialDays: number | null // null without a trial
+  price: { amount: number; currency: string } | null // in the smallest unit of the currency
+}
+```
+
+`price` is the first fixed price. It is `null` for a free product and for a price the buyer chooses or that goes by seats, units or usage; write that one on the page yourself. A month of trial counts as 30 days and a year as 365.
+
+### `startCheckout`
+
+```ts
+function startCheckout(
+  event: HamurEvent,
+  product: ProductName,
+  options?: CheckoutOptions,
+): Promise<HamurRedirect | ActionFailure<CheckoutFailure>>
+```
+
+Sends the visitor to Polar's checkout for one product. Return its answer from a handler that a form posts to; the form works without JavaScript too.
+
+```ts
+// server/billing.ts
+import { startCheckout } from "@hamur/polar/server"
+import { defineHandler } from "hamur/server"
+
+export const buyPro = defineHandler({
+  method: "POST",
+  handler: (_, { event }) => startCheckout(event, "pro-monthly", { back: "/pricing" }),
+})
+```
+
+The buyer is the customer of the event, as for [`Who`](#who); without one it throws a 401. Polar gets their ID, the email and the name when the user or the file of `polar.customer` has them, and the visitor's address when it is a public one. The access token needs the scopes `checkouts:write`, `checkouts:read`, `subscriptions:read`, `customers:read` and `customers:write`.
+
+Before a checkout is made, the buyer is made a customer in Polar with their ID and email, unless Polar has that ID. Without this Polar would sell to whichever customer has the email address. So a buyer needs an address of their own: from the user, or from the file of `polar.customer`. When the app has another address than Polar, Polar's customer gets the app's.
+
+An address without `emailVerified` is one the app vouches for: an app where anyone can sign up with any address must say `emailVerified: false` until it is confirmed, or a buyer can take the address of someone else. With `@hamur/auth` the user is what your app puts in the session, so put it there, and again when the address is [confirmed](/auth#sign-in-links-and-verified-addresses):
+
+```ts
+await setUserSession(event, { user: { id: user.id, email: user.email, emailVerified: user.emailVerified } })
+```
+
+A file of `polar.customer` returns `{ id, email, emailVerified, name }`, of which only `id` is needed.
+
+A customer has one open checkout for a product. A second click, a second tab and another instance get the same address, with the options of the first call, until the checkout is paid, fails, expires after 24 hours or is that of a customer deleted in Polar. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does.
+
+### `CheckoutOptions`
+
+```ts
+interface CheckoutOptions {
+  to?: string // the page after the payment, default polar.redirect.account
+  back?: string // the page of a buyer who does not pay, default polar.redirect.pricing
+  trial?: false // sells without the product's trial
+  discount?: string // the ID of a discount in Polar
+  metadata?: Record<string, string | number | boolean>
+  additional?: boolean // sells beside what the customer has
+}
+```
+
+`to` and `back` are paths of the app without `app.baseURL`. Another address is an error, so one out of a query leads nowhere else: `startCheckout: to must be a path of the app, such as "/account" (got "https://evil.example/")`.
+
+### `CheckoutFailure`
+
+```ts
+type CheckoutFailure =
+  | { reason: "subscribed" | "unpaid"; product: ProductName | null } // null: a product the config does not list
+  | { reason: "owned" | "busy" }
+  | { reason: "email"; problem: "missing" | "unverified" | "refused" | "taken" }
+```
+
+The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
+
+| `reason`     | When                                                                                                                                                                                                                                                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscribed` | the product is a subscription and the customer has one, of `product`                                                                                                                                                                                                                                        |
+| `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed or that is paused                                                                                                                                                                                                  |
+| `owned`      | every benefit of the product is open already, or the customer paid for it within the hour and Polar has not granted it yet. A product without benefits is never owned                                                                                                                                       |
+| `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                                                                                                                                                                   |
+| `email`      | Polar cannot have the customer with this address. `missing`: the app gives no email. `unverified`: the app says `emailVerified: false`; have them confirm it first. `refused`: Polar does not take the address, such as one of a domain without mail. `taken`: another customer of your organization has it |
+
+A purchase that was refunded in full is no longer `owned` for its payment; its benefits count for as long as Polar leaves them open.
+
+`additional: true` leaves out the first three. It does not make a second checkout beside an open one.
+
+### The way back
+
+Polar sends the buyer to `GET /_hamur/polar/return` below `app.baseURL`, on the origin of `site.url`, or under `hamur dev` on the one the browser asked. It answers a redirect to `to` when the checkout is paid and to `back` when it is not. A payment that is still under way after 4 seconds leads to `to` as well; the webhook says when it has arrived. After a payment it reads the customer from Polar, up to four times in 4 seconds, so access is there before the webhook is. The ID in the address opens nothing: one that is unknown or another customer's leads to `polar.redirect.account`. A checkout that Polar gave to another of its customers is an error in the log, with the ID of the checkout, and is not taken for a paid one.
+
+Polar adds `customer_session_token` to this address, a login to the customer's portal. The module never logs it, and its answer sends the browser on without it. A proxy, a CDN or a tracer in front of the app must not keep the query of `/_hamur/polar/return`.
+
+It answers before the steps of the app's own `server/index.ts`, so a file of `polar.customer` must find the customer from the request, not from what such a step put in `event.context`.
+
+When Polar takes longer than that, [`getBilling`](#getbilling) names the product in `activating`, for a page that says the payment has arrived.
+
+### `openPortal`
+
+```ts
+function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>>
+```
+
+Sends the customer of the event to a new session of Polar's portal, where they cancel, change the card and read their invoices. The portal leads back to `polar.redirect.account`. Each call opens a session of its own, and its address is in no log line and no cache.
+
+```ts
+export const manage = defineHandler({ method: "POST", handler: (_, { event }) => openPortal(event) })
+```
+
+Without a customer it throws a 401. The access token needs the scope `customer_sessions:write`.
+
+### `PortalFailure`
+
+```ts
+interface PortalFailure {
+  reason: "none"
+}
+```
+
+The data of a `fail(409)`: Polar does not know the customer, who has bought nothing yet.
+
+### `changePlan`
+
+```ts
+function changePlan(event: HamurEvent, product: ProductName): Promise<HamurRedirect | ActionFailure<PlanFailure>>
+```
+
+Moves the customer's one active subscription to `product`, which must have an `interval`. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed.
+
+```ts
+export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
+```
+
+Without a customer it throws a 401. A plan may show in `getBilling` some seconds after the redirect, when Polar's webhook has come. The access token needs the scopes `subscriptions:read`, `subscriptions:write` and `customers:read`.
+
+### `PlanFailure`
+
+```ts
+interface PlanFailure {
+  reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
+}
+```
+
+The data of the failure when the plan stays as it is:
+
+| `reason`    | Status | When                                                                                                                                                  |
+| ----------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`      | 409    | the customer has no subscription; sell one with [`startCheckout`](#startcheckout)                                                                     |
+| `unpaid`    | 409    | the last payment failed or the subscription is paused; send them to [`openPortal`](#openportal)                                                       |
+| `several`   | 409    | the customer has more than one active subscription                                                                                                    |
+| `cancelled` | 409    | the subscription ends with its period; the customer resumes it in the portal of [`openPortal`](#openportal)                                           |
+| `busy`      | 409    | Polar is changing the subscription at this moment, or a change of yours, such as of the seats, the discount or the catalog, waits for the next period |
+| `payment`   | 402    | the card was refused                                                                                                                                  |
 
 ### `polarRequest`
 
@@ -185,15 +358,15 @@ const orders = await polarRequest("GET", "/v1/orders/", { query: { external_cust
 
 Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost connection, any other method only after a 429. `Retry-After` is waited for up to 5 seconds; a longer one ends the call.
 
-| What happened                                                   | What is thrown                                                                                                                                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| the variable is not set                                         | `polar.accessToken reads POLAR_ACCESS_TOKEN, which is not set`; a built server also logs it when it starts                                                                           |
-| 401                                                             | `Polar refused the access token (401); polar.server is "sandbox", and a token works only where it was made`                                                                          |
-| 403 for a scope                                                 | `Polar refused POST /v1/checkouts/ (403): the access token has no scope checkouts:write`                                                                                             |
-| 404 that is not Polar's `ResourceNotFound` in the version asked | `Polar no longer answers API version 2027-01; update @hamur/polar`                                                                                                                   |
-| 422 for a product of the body                                   | `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`                                 |
-| no answer, a 3xx, a 429 or a 5xx                                | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
-| any other 4xx                                                   | a [`PolarRefusedError`](#polarrefusederror)                                                                                                                                          |
+| What happened                                               | What is thrown                                                                                                                                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| the variable is not set                                     | `polar.accessToken reads POLAR_ACCESS_TOKEN, which is not set`; a built server also logs it when it starts                                                                           |
+| 401                                                         | `Polar refused the access token (401); polar.server is "sandbox", and a token works only where it was made`                                                                          |
+| 403 for a scope                                             | `Polar refused POST /v1/checkouts/ (403): the access token has no scope checkouts:write`                                                                                             |
+| 404 without the version asked in its `polar-version` header | `Polar no longer answers API version 2027-01; update @hamur/polar`                                                                                                                   |
+| 422 for a product of the body                               | `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`                                 |
+| no answer, a 3xx, a 429 or a 5xx                            | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
+| any other 4xx                                               | a [`PolarRefusedError`](#polarrefusederror)                                                                                                                                          |
 
 The log has the status and Polar's error type, and never a body, the token, a query or an ID of the path. With `"fake"` no request leaves the process: [the fake](#the-fake) answers.
 

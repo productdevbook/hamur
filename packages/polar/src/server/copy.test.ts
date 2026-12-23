@@ -10,7 +10,7 @@ import type { Connector } from "../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import { customersOf, readCopy, storeState } from "./copy.ts"
+import { checkBy, customersOf, readCopy, storeState } from "./copy.ts"
 import { emptyState, type CustomerState } from "./state.ts"
 
 const holding = (...benefits: string[]): CustomerState => ({
@@ -83,6 +83,20 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
         [],
         ["u1"],
       ])
+    })
+
+    test("a customer is due at the earlier of two times, with and without a row", async () => {
+      const due = async (id: string) => {
+        const row = await db.first<{ check_at: Date | string }>`select check_at from polar_customers where id = ${id}`
+        return new Date(row!.check_at)
+      }
+      await store(holding("pro"), at(1))
+      for (const id of ["u1", "u7"]) {
+        await checkBy(db, "sandbox", id, at(9))
+        await checkBy(db, "sandbox", id, at(12))
+        expect(await due(id)).toEqual(at(9))
+      }
+      expect(await copy()).toEqual({ state: holding("pro"), asOf: at(1) })
     })
 
     test("another state of the same millisecond makes the customer due, and the same one does not", async () => {

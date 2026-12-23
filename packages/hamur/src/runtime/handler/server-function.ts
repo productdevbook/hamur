@@ -4,7 +4,7 @@ import type { AppHooks } from "../../app/hooks.ts"
 import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
 import { hookResults, type Hooks } from "../../hooks/index.ts"
 import { createError, isHamurError, type HamurError } from "../../app/error.ts"
-import { isRedirect, redirectFlags, type HamurRedirect } from "../../app/redirect.ts"
+import { isRedirect, answerFlags, type HamurRedirect } from "../../app/redirect.ts"
 import { withEvent } from "../../server/context.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { inputOf, eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
@@ -503,7 +503,7 @@ async function composeEndpoint(
             if (isRedirect(outcome.error)) {
               try {
                 const answered = answerable(outcome.error, event, new URL(request.url), true)
-                return { redirect: answered.to, ...redirectFlags(answered) }
+                return { redirect: answered.to, ...answerFlags(answered) }
               } catch (error) {
                 return { error: await failedOnce(error) }
               }
@@ -518,7 +518,7 @@ async function composeEndpoint(
       const answerOf = (value: unknown, status: number, init: Headers): Response => {
         if (isRedirect(value)) {
           const answered = answerable(value, event, new URL(request.url), true)
-          return reply("redirect", { redirect: answered.to, ...redirectFlags(answered) }, 200, init)
+          return reply("redirect", { redirect: answered.to, ...answerFlags(answered) }, 200, init)
         }
         if (isActionFailure(value)) return reply("failure", { failure: value.data }, value.status, init)
         return directAnswer(context, event, value, status, init, failed) ?? reply("value", { value }, status, init)

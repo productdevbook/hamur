@@ -15,9 +15,11 @@ import type { Database } from "../../../db/src/types.ts"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { claimCheckout, readCheckout, recordCheckout } from "./checkouts.ts"
 import { readCopy, storeState } from "./copy.ts"
 import { readState } from "./read-state.ts"
-import type { PolarDeps } from "./request.ts"
+import { createProducts } from "./products.ts"
+import { callPolar, type PolarDeps } from "./request.ts"
 import { createWebhook, type WebhookOptions } from "./webhook.ts"
 
 const NOW = Date.parse("2027-01-10T10:00:00Z")
@@ -46,12 +48,23 @@ const deps: PolarDeps = {
   },
 }
 
+const ACCESS = { server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } } as const
+
+const products = createProducts({
+  server: "sandbox",
+  names: { products: { handbook: { benefits: ["handbook"] } }, meters: [] },
+  database: () => db,
+  call: (method, path, options) => callPolar(ACCESS, method, path, options, deps),
+  now: () => now,
+})
+
 const webhook = (options: Partial<WebhookOptions> = {}) => {
   const answer = createWebhook({
     server: "sandbox",
     secret: () => WEBHOOK_SECRET,
     database: () => db,
-    read: (id) => readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, id, deps),
+    read: (id) => readState(ACCESS, id, deps),
+    products,
     now: () => now,
     ...options,
   })
@@ -123,14 +136,24 @@ describe("a customer's state", () => {
     expect(await benefits()).toEqual([])
   })
 
-  // Polar takes the external ID away before it sends either of the two.
+  test("is not emptied by the last word about a deleted customer whose external ID it has now", async () => {
+    const DELETED = { deleted_at: "2027-01-10T10:00:01.123456Z" }
+    const former = { ...customerState("u1", DELETED), id: "5c0e6f7a-0000-4000-8000-00000000000f" }
+    await send(paid(2, "pro"))
+    expect(await send(stateChanged(at(3), former))).toBe(202)
+    expect(await send({ ...stateChanged(at(4), former), type: "customer.deleted" })).toBe(202)
+    expect(await benefits()).toEqual(["pro"])
+    expect(await send(stateChanged(at(5), customerState("u1", DELETED)))).toBe(202)
+    expect(await benefits()).toEqual([])
+  })
+
   const DELETED = { deleted_at: "2027-01-10T10:00:05.123456Z" }
   const deleted = (second: number, version?: string) => ({
     ...stateChanged(at(second), customerState(null, DELETED), version),
     type: "customer.deleted",
   })
 
-  test("is empty once Polar deletes the customer, whose webhooks have no external ID", async () => {
+  test("is empty once Polar deletes the customer, also by a webhook without an external ID", async () => {
     const changed = stateChanged(at(5), customerState(null, DELETED))
     for (const gone of [deleted(5), changed]) {
       await db.run`delete from polar_customers`
@@ -200,7 +223,7 @@ describe("a read of the state while a customer changes", () => {
   const readEarly = async (...names: string[]) => {
     took = 600
     answers = [answer(200, customerState("u1", { benefits: names }), 2)]
-    return readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, "u1", deps)
+    return readState(ACCESS, "u1", deps)
   }
 
   test.each([
@@ -220,6 +243,85 @@ describe("a read of the state while a customer changes", () => {
       }
     },
   )
+})
+
+describe("a product", () => {
+  const handbook = (amount: number) => ({
+    id: "0b7e5a5e-0000-4000-8000-000000000002",
+    external_id: "handbook",
+    name: "The handbook",
+    description: null,
+    recurring_interval: null,
+    trial_interval: null,
+    trial_interval_count: null,
+    is_archived: false,
+    is_current: true,
+    prices: [{ amount_type: "fixed", price_amount: amount, price_currency: "usd", is_archived: false }],
+  })
+  const changed = (second: number, amount: number, type = "product.updated", version?: string) => ({
+    ...stateChanged(at(second), handbook(amount), version),
+    type,
+  })
+  const amount = async () => (await products.getProducts())[0]?.price?.amount
+  beforeEach(async () => {
+    await db.run`delete from polar_products`
+  })
+
+  test("is stored when it is made and when it changes, whichever way the webhooks come", async () => {
+    expect(await send(changed(1, 1000, "product.created"))).toBe(202)
+    expect(await amount()).toBe(1000)
+    expect(await send(changed(3, 3000))).toBe(202)
+    expect(await send(changed(2, 2000))).toBe(202)
+    expect(await amount()).toBe(3000)
+    expect(asked).toEqual([])
+  })
+
+  test("of another API version is read from Polar", async () => {
+    answers = [answer(200, handbook(4000), 2)]
+    expect(await send(changed(1, 1000, "product.updated", "2026-10"))).toBe(202)
+    expect(asked).toEqual(["https://sandbox-api.polar.sh/v1/products/0b7e5a5e-0000-4000-8000-000000000002"])
+    expect(await amount()).toBe(4000)
+    expect(warnings("HAMUR_W7220")[0]).toContain("the product was read from Polar instead")
+  })
+
+  test("that cannot be read is an error, so Polar sends it again", async () => {
+    await expect(send({ ...changed(1, 1000), data: { id: "p1" } })).rejects.toThrow(
+      "Polar sent a product.updated webhook that cannot be read",
+    )
+  })
+})
+
+describe("an order", () => {
+  test("marks its checkout as paid at the time it was made, until all of it is given back", async () => {
+    const key = { server: "sandbox", customer: "u1", product: "handbook" } as const
+    const until = at(0)
+    await claimCheckout(db, key, undefined, { to: "/account", back: "/pricing", until })
+    await recordCheckout(db, key, until, { id: "checkout-1", url: "https://polar.test/c", expiresAt: at(60) })
+    const order = (type: string, second: number, checkout: string | null, version?: string, status = "paid") => ({
+      ...stateChanged(
+        at(second),
+        { id: "order-1", created_at: at(second).toISOString(), checkout_id: checkout, status },
+        version,
+      ),
+      type,
+    })
+    expect(await send(order("order.paid", 1, null))).toBe(202)
+    expect(await send(order("order.paid", 1, "another"))).toBe(202)
+    expect((await readCheckout(db, key))?.paidAt).toBeUndefined()
+    for (const id of ["u2", null]) {
+      const sold = order("order.paid", 1, "checkout-1")
+      expect(await send({ ...sold, data: { ...(sold.data as object), customer: customerState(id) } })).toBe(202)
+      expect((await readCheckout(db, key))?.paidAt, String(id)).toBeUndefined()
+    }
+    expect(await send(order("order.paid", 2, "checkout-1", "2026-10"))).toBe(202)
+    expect(await send(order("order.refunded", 3, "checkout-1", undefined, "partially_refunded"))).toBe(202)
+    expect((await readCheckout(db, key))?.paidAt).toEqual(at(2))
+    expect(await send(order("order.refunded", 4, "checkout-1", undefined, "refunded"))).toBe(202)
+    expect(await send(order("order.paid", 2, "checkout-1"))).toBe(202)
+    expect(await readCheckout(db, key)).toMatchObject({ paidAt: undefined, url: undefined, expiresAt: new Date(0) })
+    expect(asked).toEqual([])
+    expect(logged.join("\n")).not.toContain("checkout-1")
+  })
 })
 
 describe("a payload of another API version", () => {

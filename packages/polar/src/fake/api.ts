@@ -362,7 +362,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     "PATCH /v1/customers/{id}"({ change, key, body }) {
       const customer = change.data.customers.find(({ id, deletedAt }) => id === key && deletedAt === null)
       if (!customer) throw notFound()
-      known(body, [...POLAR_FIELDS.schemas.CustomerUpdate, "email", "name", "metadata"])
+      known(body, [...POLAR_FIELDS.schemas.CustomerUpdate, "name", "metadata"])
       const others = change.data.customers.filter((other) => other !== customer && other.deletedAt === null)
       const mail = email(body, "email")
       if (mail !== null && others.some((other) => other.email.toLowerCase() === mail.toLowerCase()))
@@ -386,6 +386,10 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       })
       actions.sendState(change, customer)
       return { status: 200, body: bodies.customer(customer) }
+    },
+
+    "GET /v1/customers/external/{external_id}"({ change, key }) {
+      return { status: 200, body: bodies.customer(customerWith(change, key)) }
     },
 
     "GET /v1/customers/external/{external_id}/state"({ change, key }) {
@@ -420,7 +424,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     "PATCH /v1/subscriptions/{id}"({ change, key, body }) {
       const row = change.data.subscriptions.find(({ id }) => id === key)
       if (!row) throw notFound()
-      known(body, ["external_product_id", "product_id", "cancel_at_period_end", "revoke"])
+      known(body, ["external_product_id", "product_id", "cancel_at_period_end", "revoke", "pending_update"])
       if (Object.keys(body).length !== 1) throw new Unanswered()
       const customer = change.data.customers.find(({ id }) => id === row.customer)!
       const before = bodies.state(change.data, customer)
@@ -445,6 +449,8 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
             "This subscription is not scheduled to be canceled, so it cannot be uncanceled.",
           )
         actions.resume(change, row)
+      } else if (body.pending_update === null) {
+        delete row.pending
       } else {
         const field = body.product_id === undefined ? "external_product_id" : "product_id"
         const name = text(body, field)

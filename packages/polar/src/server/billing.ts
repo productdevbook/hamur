@@ -50,7 +50,8 @@ const subscriptionOf = (
   trialEndsAt: status === "trialing" ? trialEnd : null,
 })
 
-export function billingOf(state: CustomerState | undefined, names: Names): Billing {
+/** `paid`: the products whose checkout was paid a short time ago. */
+export function billingOf(state: CustomerState | undefined, names: Names, paid: readonly string[] = []): Billing {
   const { benefits, subscriptions, meters: counted } = state ?? emptyState()
   const granted = new Set(benefits.map(({ benefit }) => benefit))
   const meters = counted
@@ -60,6 +61,8 @@ export function billingOf(state: CustomerState | undefined, names: Names): Billi
     access: benefitsOf(names).filter((benefit) => granted.has(benefit)) as BenefitName[],
     subscriptions: subscriptions.map((subscription) => subscriptionOf(subscription, names)),
     meters: Object.fromEntries(meters) as Billing["meters"],
-    activating: [],
+    activating: Object.entries(names.products)
+      .filter(([name, { benefits }]) => paid.includes(name) && !benefits.every((benefit) => granted.has(benefit)))
+      .map(([name]) => name as ProductName),
   }
 }
