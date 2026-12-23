@@ -362,7 +362,7 @@
     },
     "repeater": {
       "min": 109836,
-      "gzip": 32247
+      "gzip": 32782
     },
     "scheduler": {
       "min": 137757,
@@ -660,7 +660,7 @@
     },
     "bottom-navigation": {
       "min": 49719,
-      "gzip": 16639
+      "gzip": 16851
     },
     "breadcrumb": {
       "min": 37814,
@@ -772,7 +772,7 @@
     },
     "editable": {
       "min": 86259,
-      "gzip": 26833
+      "gzip": 27126
     },
     "emoji-picker": {
       "min": 107683,
@@ -824,7 +824,7 @@
     },
     "infinite-scroll": {
       "min": 74346,
-      "gzip": 23273
+      "gzip": 23531
     },
     "input": {
       "min": 53992,
@@ -852,7 +852,7 @@
     },
     "loading-overlay": {
       "min": 46521,
-      "gzip": 15628
+      "gzip": 15854
     },
     "log": {
       "min": 159541,
@@ -992,7 +992,7 @@
     },
     "repeater": {
       "min": 112378,
-      "gzip": 33231
+      "gzip": 33805
     },
     "scheduler": {
       "min": 138870,
@@ -1622,7 +1622,7 @@
     },
     "repeater": {
       "min": 118784,
-      "gzip": 33751
+      "gzip": 34256
     },
     "scheduler": {
       "min": 154048,
@@ -2252,7 +2252,7 @@
     },
     "repeater": {
       "min": 130309,
-      "gzip": 36256
+      "gzip": 36757
     },
     "scheduler": {
       "min": 176549,
@@ -2886,7 +2886,7 @@
     },
     "repeater": {
       "min": 112800,
-      "gzip": 32983
+      "gzip": 33493
     },
     "scheduler": {
       "min": 141627,
@@ -3380,7 +3380,7 @@
     },
     "loading-overlay": {
       "min": 53228,
-      "gzip": 17046
+      "gzip": 17222
     },
     "log": {
       "min": 70690,
@@ -3520,7 +3520,7 @@
     },
     "repeater": {
       "min": 121787,
-      "gzip": 35422
+      "gzip": 35961
     },
     "scheduler": {
       "min": 172130,
@@ -3532,7 +3532,7 @@
     },
     "search-field": {
       "min": 81580,
-      "gzip": 24855
+      "gzip": 25132
     },
     "segment-group": {
       "min": 135435,
