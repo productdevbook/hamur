@@ -183,7 +183,7 @@ body {
   background: var(--subtle);
   color: var(--muted);
 }
-.ds-head[data-on] .ds-search {
+.ds-head:where([data-on]) .ds-search {
   border-color: #fff;
   background: #fff;
   color: #4a505c;
@@ -606,6 +606,39 @@ body {
   padding-block: 9px;
 }
 
+/* What a page says for a moment: "Copied". */
+.cp-toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+}
+.cp-toast {
+  padding: 11px 16px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow-pop);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.cp-toast:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.cp-toast-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 @media (max-width: 1240px) {
   .ds-main-nav :is([data-area='changelog'], [data-area='benchmarks'], [data-area='blog']) {
     display: none;
@@ -646,7 +679,14 @@ body {
     background: none;
     color: inherit;
   }
-  .ds-search > :not(svg) {
+  .ds-search > span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .ds-search > kbd {
     display: none;
   }
   .ds-foot-cols {

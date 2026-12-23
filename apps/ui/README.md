@@ -103,6 +103,11 @@ which also keeps the site's own links in the app).
 - `app/components/Search.tsx`: the search (⌘K or Ctrl+K), a Combobox with its input inside the
   popup: the pages by showcase group in the boards' order (`groups` in `app/lib/pages.ts`), "new"
   on `newComponents`, ✓ on the current one; ↑ ↓, Enter and Esc are the Combobox's.
+- `app/components/Frame.tsx` (the bar, the phone menu, the footer), `SearchButton.tsx`, `PickSheet.tsx` and
+  `app/lib/key-names.ts`: the parts of the shell that hold none of this site's data. `apps/migrate`
+  imports them, `Cap.tsx`, `parts.tsx` and the CSS.
+- `app/components/MoveApp.tsx` and `app/lib/move-app.css` (`ma-`): the caps and the prompt that move an
+  app to Hamur Server; the table and the prompt are `apps/migrate/data`'s.
 - `app/home/`: the bakery: `/`, `/changelog` and `/blog`, each in ten languages (`lang.ts`;
   `app/pages/[lang]/` has the other nine). `chrome.ts` types the header's and footer's words,
   `copy.<language>.ts` has the words, `bakery.css` the Tailwind CSS theme of these pages, `shift.ts` and

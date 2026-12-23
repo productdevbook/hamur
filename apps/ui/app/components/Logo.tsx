@@ -2,7 +2,7 @@
 import { ContextMenu } from '@hamur/ui-react/context-menu'
 import { useEffect, useState } from 'react'
 import { LOGO, brandSvg, copyPng, copyText, pageGround } from '../lib/brand'
-import { NavLink } from './links'
+import { NavLink } from './NavLink'
 
 /** The mark and the word, drawn from the brand's own file. */
 export const LogoArt = ({ height }: { height: number }) => (
@@ -15,7 +15,16 @@ export const LogoArt = ({ height }: { height: number }) => (
   />
 )
 
-export function Logo({ href, label }: { href: string; label: string }) {
+export function Logo({
+  href,
+  label,
+  brand = '/brand',
+}: {
+  href: string
+  label: string
+  /** The page of the logo's files. */
+  brand?: string
+}) {
   const [status, setStatus] = useState('')
   useEffect(() => {
     if (!status) return
@@ -63,7 +72,7 @@ export function Logo({ href, label }: { href: string; label: string }) {
               <ContextMenu.LinkItem
                 className="ds-menu-item"
                 closeOnClick
-                render={<a href="/brand" />}
+                render={<a href={brand} />}
               >
                 Brand assets
               </ContextMenu.LinkItem>

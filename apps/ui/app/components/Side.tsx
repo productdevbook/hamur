@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useRoute } from '@hamur/adapter-react'
 import type { NavEntry, NavGroup } from '../lib/nav'
-import { NavLink } from './links'
+import { NavLink } from './NavLink'
 
 const here = (path: string, entry: NavEntry) =>
   !!entry.href && entry.href.split(/[?#]/)[0] === path.replace(/\/+$/, '')

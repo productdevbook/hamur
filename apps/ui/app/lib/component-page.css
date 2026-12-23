@@ -259,39 +259,6 @@ html[data-keys] :is(.cp-stage, [data-hamur-portal]) :focus {
   text-underline-offset: 3px;
 }
 
-/* The toasts. */
-.cp-toasts {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: calc(100vw - 32px);
-}
-.cp-toast {
-  padding: 11px 16px;
-  border-radius: 10px;
-  background: var(--ink);
-  color: #fff;
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--shadow-pop);
-  transition:
-    opacity 0.15s,
-    transform 0.15s;
-}
-.cp-toast:is([data-starting-style], [data-ending-style]) {
-  opacity: 0;
-  transform: translateY(6px);
-}
-.cp-toast-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
 /* A short window: the title beside the stage, so the keys stay in view. */
 @media (max-height: 720px) and (min-width: 1121px) {
   .cp-head .u-wall {

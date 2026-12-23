@@ -4,7 +4,7 @@
  * (`ArrowDown`) and gives the legend and the width; `children` write a legend of their own.
  */
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
-import { KEYS } from '../lib/keys'
+import { KEYS } from '../lib/key-names'
 import { Icon, type IconName } from './icons'
 
 const ARROWS: Record<string, IconName> = {
