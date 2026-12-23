@@ -8,7 +8,7 @@
  * part, Coming from Base UI, previous and next. The rail lists the sections, each example and part.
  */
 import { Tabs } from '@hamur/ui-react/tabs'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { param, read, searchParam, useData, useHead, useRouter } from '@hamur/adapter-react'
 import { $fetch, type PageMeta } from 'hamur/app'
 import { getDocsPage, listDocsParams } from '#server'
