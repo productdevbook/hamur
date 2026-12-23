@@ -239,7 +239,7 @@ export function useCompare(info: CompareData) {
 function said(f: CompareFw, last: Last | undefined) {
   if (!f.controlled)
     return {
-      name: 'It does not follow the others: this example keeps its own open state.',
+      name: 'Opens on its own, apart from the others',
       args: '',
     }
   if (!last) return { name: 'No event yet', args: '' }
