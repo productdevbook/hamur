@@ -216,7 +216,7 @@ const fitToSite: PostcssPlugin = {
   },
 }
 
-/** The plugins of `css({ postcss })`: Tailwind CSS on its two stylesheets, the fitting on the previews' one. */
+/** The plugins of `css({ postcss })`: Tailwind CSS on the previews' stylesheet, then the fitting. */
 export function uiPostcss(): unknown[] {
   const pack = tailwind() as unknown as { plugins: PostcssPlugin[] }
   return [...pack.plugins.map((plugin) => onEntry(ENTRY, plugin)), onEntry(ENTRY, fitToSite)]
