@@ -1526,7 +1526,6 @@ with `[data-hidden]`. `actionsRef` gives `save`, `discard`, `check`, `commit` an
 Its parts are generated over dom's `saveBarPrimitive` (`bun scripts/ui/gen-parts.ts save-bar
 --framework svelte`); the Bar is written by hand, for `STICKY_CSS` before it.
 
-
 ## Reasoning Disclosure
 
 `import { ReasoningDisclosure } from '@hamur/ui-svelte/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's

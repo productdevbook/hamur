@@ -3530,7 +3530,6 @@ input. `#bar="hamurSaveBarRoot"` gives `bar.actions`, as `actionsRef` does. Rend
 beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
 with `[data-hidden]`.
 
-
 ## Reasoning Disclosure
 
 `import { ReasoningDisclosure } from '@hamur/ui-angular/reasoning-disclosure'`: the directives `hamurReasoningDisclosureRoot`, `-Trigger`, `-Time`, `-Panel`, `-Viewport` and `-Status`, for `imports: [ReasoningDisclosure]`, over dom's

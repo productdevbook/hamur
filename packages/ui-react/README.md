@@ -985,7 +985,6 @@ The component writes no layout style, so the app positions the two:
 beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
 with `[data-hidden]`. `actionsRef` gives `save`, `discard`, `check`, `commit` and `isDirty`.
 
-
 ## Reasoning Disclosure
 
 `import { ReasoningDisclosure } from '@hamur/ui-react/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's

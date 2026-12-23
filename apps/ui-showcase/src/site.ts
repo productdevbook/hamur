@@ -7586,6 +7586,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'save-bar',
   'search-highlight',
   'availability-grid',
   'voice-recorder',
@@ -7595,7 +7596,6 @@ export const newComponents = new Set([
   'token-field',
   'rolling-number',
   'message-thread',
-  'payment-card',
 ])
 
 /** `0` -> `01` */

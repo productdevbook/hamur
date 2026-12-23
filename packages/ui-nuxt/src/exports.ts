@@ -847,7 +847,6 @@ export const components: Record<string, string[]> = {
   ],
   rating: ['RatingClear', 'RatingItem', 'RatingRoot', 'RatingValue'],
   'rating-display': ['RatingDisplayItem', 'RatingDisplayRoot'],
-  'save-bar': ['SaveBarBar', 'SaveBarDiscard', 'SaveBarRoot', 'SaveBarSave', 'SaveBarStatus'],
   'reasoning-disclosure': [
     'ReasoningDisclosurePanel',
     'ReasoningDisclosureRoot',
@@ -867,6 +866,7 @@ export const components: Record<string, string[]> = {
     'RepeaterUndo',
   ],
   'rolling-number': ['RollingNumber'],
+  'save-bar': ['SaveBarBar', 'SaveBarDiscard', 'SaveBarRoot', 'SaveBarSave', 'SaveBarStatus'],
   scheduler: [
     'SchedulerAgenda',
     'SchedulerAgendaDay',

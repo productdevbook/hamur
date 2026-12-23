@@ -1313,7 +1313,6 @@ beside it, an empty `<hamur-save-bar-status>`; `<hamur-save-bar-save>` and
 `dirtychange` is dispatched with `{ value, details }`. Position the Bar in your CSS and hide it with
 `[data-hidden]`.
 
-
 ## Rolling Number
 
 `import '@hamur/ui-web/rolling-number'` defines `<hamur-rolling-number value="1234">`, which renders
