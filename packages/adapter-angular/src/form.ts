@@ -179,8 +179,8 @@ export interface InjectFormInstance<I, O> {
   readonly fields: FieldsOf<I>
   /** True while a run of this handler and instance is in `pendingRuns`. */
   readonly pending: Signal<boolean>
-  /** What the last run returned, a `fail()` included. */
-  readonly result: Signal<O | undefined>
+  /** What the last run returned, a `fail()` included; a `redirect()` is followed and leaves it. */
+  readonly result: Signal<HandlerFormInstance<I, O>["result"]>
 }
 
 export interface InjectFormResult<I, O> extends InjectFormInstance<I, O> {

@@ -1,13 +1,13 @@
 /**
  * `bun scripts/ui/showcase-check.ts --docs [--only dialog] [--shots <dir>]`: the docs site (07 ·
  * Checks), against its built, prerendered pages (`apps/ui`, built with `hamur build --preset bun`
- * and served with `hamur preview` by `showcase-check.ts --docs`). Every page is in the docs shell (`DocsLayout`, Home and
- * Main3 boards of 2026-11-05): the sidebar from 820px, the right rail from 1060px, a top bar under
- * 820px whose menu button opens the sidebar as a dialog.
+ * and served with `hamur preview` by `showcase-check.ts --docs`). Every page is in the site's shell (`components/Shell.tsx`):
+ * the header, the sidebar and the rail beside the text from 1121px, and under that a menu button that opens the
+ * navigation as a dialog.
  *
- * The shell, on every page checked (`shellProblems`): the sidebar, rail and top bar for the width;
+ * The shell, on every page checked (`shellProblems`): the sidebar, the rail and the menu button for the width;
  * the theme on `html[data-theme]`; the search (⌘K) and the framework menu in reach; the
- * footer's Privacy link; nothing scrolls sideways; under 820px the navigation
+ * footer's Privacy link; nothing scrolls sideways; under 1121px the navigation
  * dialog lists every component and Esc closes it.
  *
  * Each component page, for each framework, at 1440 dark and 390 light (`--all`: 1440, 1024 and 390 in both themes): the preview
@@ -35,9 +35,9 @@
  * examples carries a `play('<Part>')` mark. A component with no content file fails.
  *
  * The home page, once per run: `/` and its other languages at the same widths and themes (the blocks in order, the
- * language, nothing sideways, axe); the theme kept from `/docs/dialog` and back; the stations that
- * pan with the scroll, follow the focus and stack with reduced motion; the switch between the two
- * languages; the prompt of "Move your app" and its copy button (`homeProblems`).
+ * language, nothing sideways, axe); the theme kept from `/docs/dialog` and back; the keyboard whose lit
+ * keys follow each live part, the key that moves six packages, the caps and the list; the switch
+ * between the languages; the prompt that moves an app and its copy button (`homeProblems`).
  *
  * Apply, once per run (`takePartProblems`): the page at 1440 and 390 in both themes (the shell,
  * axe, the form's own messages and focus); and, with the worker behind the URL (`bun run serve` in
@@ -49,7 +49,7 @@
  * a match for `/docs/dialgo` (when the host answers 404); the showcase's old address forms.
  *
  * Brand, once per run (`brandProblems`): `/brand` at 1440, 1024 and 390 in both themes (the shell,
- * its six sections in order, every image loaded, axe); the kit's files and images answer; the
+ * its seven sections in order, every image loaded, axe); the kit's files and images answer; the
  * logo's context menu copies the logo in the theme's colors and its last item opens `/brand`.
  * `--only brand` runs the site-wide checks and this, and no component page.
  *
@@ -98,9 +98,17 @@ const SHARED = ['className', 'style', 'render']
 /** The component page's sections (routes/docs.tsx), in order. */
 const SECTIONS = ['installation', 'anatomy', 'examples', 'api', 'keyboard']
 /** The home page's blocks (app/home/Home.tsx), in order, in each of its languages. */
-const HOME_SECTIONS = ['shift', 'cut', 'label', 'two', 'shelf', 'fresh', 'move', 'sponsors', 'ask']
+const HOME_SECTIONS = ['lanes', 'caps', 'find', 'dressed', 'fresh', 'server', 'ask', 'sponsors']
 const HOME_PAGES = Object.fromEntries(LANGS.map(({ code, tag }) => [tag, inLang(code, '/')]))
-const STATIONS = 12
+/** The hero's live parts, and keys their closed or resting example answers. */
+const HOME_DEMOS: Record<string, string[]> = {
+  menu: ['Enter', 'Space', 'ArrowDown', 'ArrowUp'],
+  slider: ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'],
+  switch: ['Enter', 'Space'],
+  select: ['Enter', 'Space', 'ArrowDown'],
+  tabs: ['Enter', 'Space', 'ArrowLeft', 'ArrowRight', 'Home', 'End'],
+  dialog: ['Enter', 'Space'],
+}
 const HEADINGS = [
   'Intro',
   'Pattern',
@@ -118,9 +126,8 @@ const COVERED_TRIGGER = new Set(['tour', 'spotlight'])
 const WIDTHS = [1440, 1024, 390]
 const THEMES = ['dark', 'light'] as const
 const combos = (widths: number[]) => docsCombos(widths, process.argv.includes('--all'))
-/** The shell's breakpoints (shell.css): the rail from 1060px, the sidebar from 820px, the top bar under it. */
-const RAIL_FROM = 1060
-const SIDE_FROM = 820
+/** The shell's breakpoint (shell.css): the sidebar and the rail from 1121px. */
+const SIDE_FROM = 1121
 const FRAMEWORKS: Fw[] = ['react', 'vue', 'svelte', 'angular', 'solid']
 const EXT: Record<Fw, string> = {
   react: 'tsx',
@@ -214,8 +221,9 @@ export async function runDocs(o: {
 }) {
   const { browser, base, root, only, shots } = o
   const json = (p: string) => JSON.parse(readFileSync(resolve(root, p), 'utf8'))
-  const index: { id: string; component: string; parts: number; props: number }[] =
-    json('scripts/ui/reports/docs/index.json').components
+  const index: { id: string; component: string; parts: number; props: number }[] = json(
+    'scripts/ui/reports/docs/index.json',
+  ).components
   const sizes = json('scripts/ui/reports/size-baseline.json')
   const perf = json('scripts/ui/reports/perf.json')
   const tbc = json('scripts/ui/reports/tests-by-component.json').components
@@ -297,12 +305,7 @@ export async function runDocs(o: {
   await yieldIfWanted()
   report(
     'home',
-    await homeProblems(
-      browser,
-      base,
-      axePath,
-      shots,
-    ),
+    await homeProblems(browser, base, axePath, shots),
     (what) => HOME_OK[what] ?? 'the language, the blocks in order, no sideways scroll, axe',
   )
 
@@ -329,14 +332,16 @@ export async function runDocs(o: {
       ? 'the logo menu copies the logo in the theme colors and opens /brand'
       : what === 'files'
         ? 'the kit SVG and PNG files and the images answer'
-        : 'the shell, six sections in order, every image loaded, axe',
+        : 'the shell, seven sections in order, every image loaded, axe',
   )
   if (brandOnly && !ids.length) return failed
 
   for (const id of ids) {
     const row = index.find((r) => r.id === id)
     const dataPath = resolve(root, `scripts/ui/reports/docs/${id}.json`)
-    const data: Data | null = existsSync(dataPath) ? json(`scripts/ui/reports/docs/${id}.json`) : null
+    const data: Data | null = existsSync(dataPath)
+      ? json(`scripts/ui/reports/docs/${id}.json`)
+      : null
     if (!row || !data) {
       fail(id, 'no scripts/ui/reports/docs data for this component')
       continue
@@ -403,10 +408,7 @@ export async function runDocs(o: {
      * `'present'` when only its presence is known, `'absent'` for a metric no framework measures
      * (the card shows no cell for it), `undefined` for a metric this check does not know.
      */
-    const expected = (
-      metric: string,
-      fw: Fw,
-    ): number | null | undefined | 'present' | 'absent' => {
+    const expected = (metric: string, fw: Fw): number | null | undefined | 'present' | 'absent' => {
       const timing = perf.runtime.timing?.[runKey(fw)]?.[id] as Record<string, number>[] | undefined
       switch (metric) {
         case 'size':
@@ -459,7 +461,12 @@ export async function runDocs(o: {
             if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
             if (width === 1440 && theme === 'dark') {
               notes.push(...(await counts(page, row, expectedRows(fw))))
-              notes.push(...(await structure(page, data, label, hasComing(root, id))))
+              notes.push(
+                ...(await structure(page, data, label, [
+                  ...(hasSection(root, id, 'Or something else') ? ['other'] : []),
+                  ...(hasSection(root, id, COMING) ? ['coming'] : []),
+                ])),
+              )
               notes.push(...(await neighbours(page, id)))
               if (file) notes.push(...(await readout(page, data, fw, id)))
               notes.push(...(await metrics(page, expected, label, siteLabels, history)))
@@ -537,15 +544,14 @@ export async function runDocs(o: {
   return failed
 }
 
-/* The shell (components/DocsLayout.tsx). */
+/* The shell (components/Shell.tsx). */
 
 /**
- * The shell at a width: the sidebar from 820px, the rail from 1060px and the top bar under 820px, the rail's
- * controls in the sidebar between; the
- * search and the framework menu in reach (the menu lists the five frameworks, Esc closes it); the
- * footer's Privacy link; the controls' row inside the window; no sideways
- * scroll. Under 820px the top bar's menu button opens the sidebar as a dialog named Navigation,
- * listing every component, and Esc closes it.
+ * The shell at a width: the header with the search, the framework menu (it lists the five
+ * frameworks and Web, Esc closes it) and every control inside the window; from `SIDE_FROM` the
+ * sidebar, on the areas that have one, and the rail beside the text, under it on a narrower window;
+ * the footer's Privacy link; no sideways scroll. Under `SIDE_FROM` the menu button opens a dialog
+ * named Navigation, which lists every component of an area with a sidebar, and Esc closes it.
  */
 async function shellProblems(
   page: Page,
@@ -554,51 +560,47 @@ async function shellProblems(
   menuCount = FRAMEWORKS.length + 1,
 ) {
   const notes: string[] = []
-  // The narrow layout is chosen after hydration: the top bar's search is not there on the first frame.
-  if (width < SIDE_FROM)
-    await page
-      .locator('.ds-topbar [data-picker]')
-      .waitFor({ timeout: 5000 })
-      .catch(() => {})
+  const wide = width >= SIDE_FROM
   const seen = await page.evaluate(() => {
     const shown = (sel: string) =>
       [...document.querySelectorAll(sel)].some((el) => {
         const r = el.getBoundingClientRect()
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
       })
-    // The row of controls in view: the rail's, the sidebar's, or the top bar's.
-    const rows = [
-      ...document.querySelectorAll('.ds-rail-row, .ds-side-controls, .ds-topbar'),
-    ].filter((r) => r.getBoundingClientRect().width > 0)
-    const cut = rows.flatMap((row) =>
-      [...row.children]
-        .filter((c) => {
-          const b = c.getBoundingClientRect()
-          return b.width > 0 && b.right > innerWidth + 1
-        })
-        .map((c) => (c.textContent ?? '').trim().slice(0, 20) || c.tagName.toLowerCase()),
-    )
+    const text = document.querySelector('.u-prose')?.getBoundingClientRect()
+    const rail = document.querySelector('.ds-rail')?.getBoundingClientRect()
+    const cut = [...document.querySelector('.ds-head')!.children]
+      .filter((c) => {
+        const b = c.getBoundingClientRect()
+        return b.width > 0 && b.right > innerWidth + 1
+      })
+      .map((c) => (c.textContent ?? '').trim().slice(0, 20) || c.tagName.toLowerCase())
     return {
+      hasSide: !!document.querySelector('.ds-frame[data-side]'),
       side: shown('.ds-side'),
-      rail: shown('.ds-rail'),
-      topbar: shown('.ds-topbar'),
-      sideControls: shown('.ds-side-controls'),
+      rail:
+        text && rail
+          ? rail.left >= text.right
+            ? 'beside'
+            : rail.top >= text.bottom
+              ? 'under'
+              : 'over'
+          : null,
+      menu: shown('[data-k="menu"]'),
       main: !!document.querySelector('.ds main#main'),
       search: shown('[data-picker]'),
       framework: shown('.ds-fw'),
-      privacy: !!document.querySelector('.ds-footer a[href="/privacy"]'),
+      privacy: !!document.querySelector('.ds-foot a[href="/privacy"]'),
       cut: cut.join(', '),
       scroll: document.documentElement.scrollWidth - innerWidth,
     }
   })
-  if (seen.side !== width >= SIDE_FROM)
+  if (seen.side !== (wide && seen.hasSide))
     notes.push(`the sidebar ${seen.side ? 'shows' : 'is hidden'} at ${width}px`)
-  if (seen.rail !== width >= RAIL_FROM)
-    notes.push(`the rail ${seen.rail ? 'shows' : 'is hidden'} at ${width}px`)
-  if (seen.topbar !== width < SIDE_FROM)
-    notes.push(`the top bar ${seen.topbar ? 'shows' : 'is hidden'} at ${width}px`)
-  if (seen.sideControls !== (width >= SIDE_FROM && width < RAIL_FROM))
-    notes.push(`the sidebar's controls ${seen.sideControls ? 'show' : 'are hidden'} at ${width}px`)
+  if (seen.rail && seen.rail !== (wide ? 'beside' : 'under'))
+    notes.push(`the rail is ${seen.rail} the text at ${width}px`)
+  if (seen.menu !== !wide)
+    notes.push(`the menu button ${seen.menu ? 'shows' : 'is hidden'} at ${width}px`)
   if (!seen.main) notes.push('no main')
   if (!seen.search) notes.push('no search button in view')
   if (!seen.framework) notes.push('no framework menu in view')
@@ -606,7 +608,6 @@ async function shellProblems(
   if (seen.cut) notes.push(`the controls run past the window: ${seen.cut}`)
   if (seen.scroll > 0) notes.push(`scrolls sideways by ${seen.scroll}px`)
 
-  // The framework menu: the five frameworks and Web, on every page; Esc closes it.
   if (seen.framework) {
     await page.locator('.ds-fw:visible').first().click()
     const items = page.getByRole('menuitemradio')
@@ -623,15 +624,14 @@ async function shellProblems(
       .catch(() => notes.push('Escape does not close the framework menu'))
   }
 
-  // Under 820px: the sidebar as a dialog.
-  if (width < SIDE_FROM) {
+  if (!wide) {
     await page.getByRole('button', { name: 'Open navigation' }).click()
     const dialog = page.getByRole('dialog', { name: 'Navigation' })
     await dialog
       .waitFor({ timeout: 3000 })
       .catch(() => notes.push('the menu button opens no Navigation dialog'))
     const listed = await dialog.locator('.ds-nav a[href^="/docs/"]').count()
-    if (listed !== pageCount)
+    if (seen.hasSide && listed !== pageCount)
       notes.push(`the navigation dialog lists ${listed} components, the site has ${pageCount}`)
     await page.keyboard.press('Escape')
     await dialog
@@ -641,10 +641,10 @@ async function shellProblems(
   return notes
 }
 
-/** The rail's "On this page": exactly `ids`, in order, each with its target. */
-async function tocProblems(page: Page, ids: string[]) {
+/** The rail's "On this page", or the keys on the wall: exactly `ids`, in order, each with its target. */
+async function tocProblems(page: Page, ids: string[], links = '.ds-rail .ds-toc a') {
   const listed = await page
-    .locator('.ds-rail .ds-toc a')
+    .locator(links)
     .evaluateAll((els) => els.map((e) => (e.getAttribute('href') ?? '').replace(/^#/, '')))
   const notes: string[] = []
   if (listed.join() !== ids.join())
@@ -666,7 +666,10 @@ async function tocFollows(page: Page, ids: string[]) {
     for (let pass = 0; pass < 3; pass++) {
       reaches = await page.evaluate((s) => {
         const el = document.getElementById(s)!
-        const margin = Number.parseFloat(getComputedStyle(el).scrollMarginTop)
+        const px = (value: string) => Number.parseFloat(value) || 0
+        const margin =
+          px(getComputedStyle(el).scrollMarginTop) +
+          px(getComputedStyle(document.documentElement).scrollPaddingTop)
         const to = el.getBoundingClientRect().top + scrollY - margin
         scrollTo(0, to)
         return to <= document.documentElement.scrollHeight - innerHeight
@@ -695,12 +698,18 @@ async function tocFollows(page: Page, ids: string[]) {
 
 const HOME_OK: Record<string, string> = {
   site: 'the theme holds between / and /docs/dialog; its links into the site resolve; no upstream, no release date',
-  shift: `the scroll brings each of the ${STATIONS} stations into view, in order, and bakes the loaf; a focused link brings its station; reduced motion stacks them`,
-  languages: 'every language links the others, as hreflang too; the menu changes the page and its lang',
-  blog: 'the list and the post open in a language, with the English post as the canonical one; the slices follow the scroll',
-  changelog: 'every release of both products is on the roll; the filter and its hash keep one product',
-  benchmarks: 'each app and each measurement has its chart, with the page changes and the p99 beside the rates, in a language too; the menu of a narrow header leads to the page',
-  winter: 'it snows in winter only, the button stops it for good, and reduced motion has neither',
+  keyboard:
+    'each live part lights the keys it answers; the drawn Enter opens the menu, which lights Escape',
+  lanes: 'one key, drawn or real, moves the six packages, each with its event',
+  caps: 'each cap changes the drawing and the four parts; the filter finds a part and shows it',
+  languages:
+    'every language links the others, as hreflang too; the menu changes the page and its lang',
+  blog: 'the newest note and its post open in a language, with the English post as the canonical one; a number key goes to its section',
+  changelog:
+    'every release of both products is there; the filter and its hash keep one product, or the releases with breaking changes',
+  benchmarks:
+    'each app and each measurement has its bars and its chart, with the p99 beside the rates, in a language too; the menu of a narrow header leads to the page',
+  snow: 'it snows once the footer switch is on, on the next page too, until it is off',
   prompt: 'the prompt follows the framework and the goal, and the copy button copies it',
 }
 interface History {
@@ -713,23 +722,12 @@ interface History {
   }[]
 }
 
-/** The station whose middle is nearest the middle of the window. */
-const stationInView = (page: Page) =>
-  page.evaluate(() => {
-    const stations = [...document.querySelectorAll('[data-st]')]
-    const off = stations.map((el) => {
-      const box = el.getBoundingClientRect()
-      return Math.abs(box.left + box.width / 2 - innerWidth / 2)
-    })
-    return off.indexOf(Math.min(...off)) + 1
-  })
+const litKeys = (page: Page, board: string) =>
+  page
+    .locator(`${board} [data-lit][data-key]`)
+    .evaluateAll((els) => [...new Set(els.map((el) => (el as HTMLElement).dataset.key!))])
 
-async function homeProblems(
-  browser: Browser,
-  base: string,
-  axePath: string,
-  shots: string,
-) {
+async function homeProblems(browser: Browser, base: string, axePath: string, shots: string) {
   const results: [string, string[]][] = []
   for (const [lang, path] of Object.entries(HOME_PAGES))
     for (const [width, theme] of combos(WIDTHS)) {
@@ -743,12 +741,10 @@ async function homeProblems(
         const seen = await page.evaluate(() => ({
           lang: document.documentElement.lang,
           titles: document.querySelectorAll('h1').length,
-          stations: document.querySelectorAll('[data-st]').length,
           scroll: document.documentElement.scrollWidth - innerWidth,
         }))
         if (seen.lang !== lang) notes.push(`html lang is ${seen.lang}`)
         if (seen.titles !== 1) notes.push(`${seen.titles} h1`)
-        if (seen.stations !== STATIONS) notes.push(`${seen.stations} stations`)
         if (seen.scroll > 0) notes.push(`scrolls sideways by ${seen.scroll}px`)
         const axe = await runAxe(page, axePath)
         if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
@@ -756,7 +752,10 @@ async function homeProblems(
         if (shots && width !== 1024) {
           mkdirSync(shots, { recursive: true })
           await page.evaluate(() => scrollTo(0, 0))
-          await page.screenshot({ path: `${shots}/home-${lang}-${width}-${theme}.png`, fullPage: true })
+          await page.screenshot({
+            path: `${shots}/home-${lang}-${width}-${theme}.png`,
+            fullPage: true,
+          })
         }
       } catch (e) {
         notes.push(firstLine(e))
@@ -784,62 +783,100 @@ async function homeProblems(
     await page.locator('.cp-page').waitFor()
     await page.waitForLoadState('networkidle')
     if ((await themeOf(page)) !== 'light') notes.push('dark before the toggle (no stored theme)')
-    await page.locator('.ds-rail [aria-label="Dark mode"]').click()
+    await page.locator('.ds-head [aria-label="Dark mode"]').click()
     if ((await page.evaluate(() => localStorage.getItem('docs-theme'))) !== 'dark')
       notes.push('the docs toggle does not store dark')
     await page.goto(`${base}/`)
     await page.waitForLoadState('networkidle')
     if ((await themeOf(page)) !== 'dark') notes.push('dark theme lost going to /')
     const inside = await page
-      .locator('.bk a[href^="/"]')
+      .locator('.hm a[href^="/"]')
       .evaluateAll((els) => [...new Set(els.map((el) => (el as HTMLAnchorElement).pathname))])
     if (!inside.includes('/docs/dialog')) notes.push('/ does not link /docs/dialog')
     for (const path of inside) {
       const res = await fetch(`${base}${path}`).catch(() => null)
       if (!res?.ok) notes.push(`${path} answers ${res?.status ?? 'nothing'}`)
     }
-    const dialog = page.locator('[data-st]:last-child a[href="/docs/dialog"]')
+    const dialog = page.locator('#find a[href^="/docs/"]:visible').first()
     await dialog.focus()
     await dialog.click()
     await page.locator('.cp-page').waitFor()
     if ((await themeOf(page)) !== 'dark') notes.push('dark theme lost going to /docs/dialog')
     await page.goto(`${base}/`)
-    const text = await page.locator('.bk').innerText()
+    const text = await page.locator('.hm').innerText()
     if (/upstream|@base-ui\/react|Base UI today/i.test(text)) notes.push('the page names upstream')
     if (RELEASE_DATE.test(text)) notes.push(`release date: "${text.match(RELEASE_DATE)![0]}"`)
   })
 
-  await check('shift', async (notes) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await check('keyboard', async (notes) => {
     await page.goto(`${base}/`)
     await page.waitForLoadState('networkidle')
-    const loaf = page.locator('[data-k="dough"]')
-    const raw = await loaf.getAttribute('fill')
-    for (let station = 1; station <= STATIONS; station++) {
-      await page.evaluate(
-        ([at, last]) => {
-          const box = document.querySelector('#shift')!.getBoundingClientRect()
-          scrollTo(0, scrollY + box.top + ((box.height - innerHeight) * at) / last)
-        },
-        [station - 1, STATIONS - 1],
-      )
-      await page.waitForTimeout(900)
-      const seen = await stationInView(page)
-      if (seen !== station) notes.push(`station ${seen} is in view, want ${station}`)
+    const board = '.hm-board'
+    for (const [demo, keys] of Object.entries(HOME_DEMOS)) {
+      await page.locator(`[data-demo="${demo}"]`).click()
+      const example = page
+        .locator('[data-hm-stage] .cp-mount')
+        .locator('button, input, [role="switch"]')
+        .first()
+      await example.waitFor()
+      await example.focus()
+      await page.waitForTimeout(300)
+      const lit = await litKeys(page, board)
+      const dark = keys.filter((key) => !lit.includes(key))
+      if (dark.length) notes.push(`${demo}: ${dark.join(', ')} not lit (${lit.join(', ')})`)
     }
-    if ((await loaf.getAttribute('fill')) === raw) notes.push('the loaf is not baked at the end')
-    await page.locator('[data-st]:nth-child(3) a').first().focus()
-    await page.waitForTimeout(900)
-    const focused = await stationInView(page)
-    if (focused !== 3) notes.push(`a link of station 3 has the focus, station ${focused} is in view`)
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.waitForTimeout(300)
-    const tops = await page
-      .locator('[data-st]')
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
-    if (tops.some((top, i) => i > 0 && top <= tops[i - 1]))
-      notes.push('reduced motion does not stack the stations')
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.locator('[data-demo="menu"]').click()
+    const item = page.getByRole('menuitem').first()
+    await page.locator('[data-hm-stage] .cp-mount button').first().focus()
+    await page.locator(`${board} [data-key="Enter"]`).first().click()
+    await item.waitFor()
+    if (!(await litKeys(page, board)).includes('Escape'))
+      notes.push('Escape is dark on an open menu')
+    await page.keyboard.press('Escape')
+    await item.waitFor({ state: 'detached' })
+  })
+
+  await check('lanes', async (notes) => {
+    const lanes = page.locator('[data-lane]')
+    await lanes.first().scrollIntoViewIfNeeded()
+    await page.waitForFunction(() => {
+      const all = [...document.querySelectorAll('[data-lane]')]
+      return all.length === 6 && all.every((lane) => lane.querySelector('[aria-valuenow]'))
+    })
+    const values = () =>
+      lanes.evaluateAll((els) =>
+        els.map((el) => Number(el.querySelector('[aria-valuenow]')!.getAttribute('aria-valuenow'))),
+      )
+    const [before] = await values()
+    await page.locator('.hm-lane-keys [data-key="ArrowRight"]').click()
+    await page.waitForTimeout(400)
+    if ((await values()).some((value) => value !== before + 1))
+      notes.push(`the drawn key leaves them at ${(await values()).join(', ')}`)
+    await lanes.nth(2).locator('[aria-valuenow]').first().focus()
+    await page.keyboard.press('End')
+    await page.waitForTimeout(400)
+    if ((await values()).some((value) => value !== 100))
+      notes.push(`the real key leaves them at ${(await values()).join(', ')}`)
+  })
+
+  await check('caps', async (notes) => {
+    const caps = page.locator('button[data-look]')
+    for (let i = 0; i < (await caps.count()); i++) {
+      const look = await caps.nth(i).getAttribute('data-look')
+      await caps.nth(i).click()
+      await page.locator(`.hm-looks[data-look="${look}"] > *`).first().waitFor()
+      if ((await caps.nth(i).getAttribute('aria-pressed')) !== 'true')
+        notes.push(`the cap ${look} is not chosen`)
+    }
+    await page.locator('[data-hm-filter]').fill('date pick')
+    const found = page.locator('#find a[data-component]:visible')
+    await page.locator('#find a[data-component="date-picker"]').waitFor()
+    if (await page.locator('#find a[data-component="dialog"]:visible').count())
+      notes.push('the filter keeps Dialog for "date pick"')
+    await page.locator('[data-hm-filter]').press('ArrowDown')
+    await page
+      .locator(`[data-peek="${await found.first().getAttribute('data-component')}"]`)
+      .waitFor()
   })
 
   await check('languages', async (notes) => {
@@ -857,15 +894,27 @@ async function homeProblems(
     await trigger.click()
     await items.first().waitFor()
     const names = await items.allInnerTexts()
-    if (names.join() !== LANGS.map(({ name }) => name).join()) notes.push(`the menu lists ${names.join()}`)
+    if (names.join() !== LANGS.map(({ name }) => name).join())
+      notes.push(`the menu lists ${names.join()}`)
     await page.keyboard.press('Escape')
     await items.first().waitFor({ state: 'detached' })
     for (const width of [1440, 900, 640, 360]) {
       await page.setViewportSize({ width, height: 900 })
+      if (!(await trigger.isVisible())) {
+        await page.locator('[data-k="menu"]').click()
+        const sheet = page.locator('.ds-sheet a[hreflang]')
+        await sheet.first().waitFor()
+        if ((await sheet.count()) !== LANGS.length)
+          notes.push(`the phone menu does not list the languages at ${width}px`)
+        await page.keyboard.press('Escape')
+        await sheet.first().waitFor({ state: 'detached' })
+        continue
+      }
       await trigger.click()
       await items.first().waitFor()
       const box = (await page.getByRole('menu').boundingBox())!
-      if (box.x < 0 || box.x + box.width > width) notes.push(`the menu leaves the window at ${width}px`)
+      if (box.x < 0 || box.x + box.width > width)
+        notes.push(`the menu leaves the window at ${width}px`)
       await page.keyboard.press('Escape')
       await items.first().waitFor({ state: 'detached' })
     }
@@ -881,19 +930,23 @@ async function homeProblems(
   await check('blog', async (notes) => {
     await page.goto(`${base}/de/blog`)
     await page.waitForLoadState('networkidle')
-    await page.locator('main ol a').first().click()
+    await page.locator('.bl-newest').click()
     await page.waitForURL((u) => u.pathname.startsWith('/de/blog/'), { timeout: 10000 })
     await page.locator('.bl-prose').waitFor()
     const canonical = await page.locator('link[rel="canonical"]').getAttribute('href')
     const slug = new URL(page.url()).pathname.replace('/de', '').replace(/\/$/, '')
-    if (canonical !== `https://hamur.dev${slug}`) notes.push(`the canonical address is ${canonical}`)
-    if (await page.locator('[data-slice="eaten"]').count()) notes.push('a slice is eaten at the top')
-    await page.locator('[data-k="end"]').scrollIntoViewIfNeeded()
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    await page.waitForTimeout(400)
-    const slices = await page.locator('[aria-labelledby="slices-left"] li').count()
-    const eaten = await page.locator('[data-slice="eaten"]').count()
-    if (!slices || eaten < slices - 1) notes.push(`${eaten} of ${slices} slices are eaten at the end`)
+    if (canonical !== `https://hamur.dev${slug}`)
+      notes.push(`the canonical address is ${canonical}`)
+    const keys = page.locator('.u-toc-case a')
+    const want = await keys.nth(1).getAttribute('href')
+    await page.keyboard.press('2')
+    await page.waitForURL((u) => u.hash === want, { timeout: 5000 }).catch(() => {})
+    if (new URL(page.url()).hash !== want)
+      notes.push(`the key 2 goes to ${new URL(page.url()).hash}, not ${want}`)
+    if ((await keys.count()) !== (await page.locator('.bl-prose h2[id]').count()))
+      notes.push('a section has no key')
+    if ((await page.locator('[data-k="end"] > *').count()) !== 2)
+      notes.push('the end does not name an older and a newer post')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
   })
@@ -901,14 +954,26 @@ async function homeProblems(
   await check('changelog', async (notes) => {
     await page.goto(`${base}/changelog`)
     await page.waitForLoadState('networkidle')
-    const shown = () => page.locator('[data-release]:visible').evaluateAll((els) => els.map((el) => el.id))
+    const shown = () =>
+      page.locator('[data-release]:visible').evaluateAll((els) => els.map((el) => el.id))
     const all = await shown()
     const ui = all.filter((id) => id.startsWith('ui-'))
-    if (!ui.length || ui.length === all.length) notes.push(`the roll holds ${all.join()}`)
-    await page.locator('[data-k="pick"]').getByRole('button', { name: 'UI', exact: true }).click()
+    if (!ui.length || ui.length === all.length) notes.push(`the page holds ${all.join()}`)
+    const pick = (name: RegExp) =>
+      page.locator('[data-k="pick"]').getByRole('button', { name }).click()
+    await pick(/^UI \d+$/)
     if ((await shown()).join() !== ui.join()) notes.push('the UI filter keeps other releases')
+    await pick(/^Breaking \d+$/)
+    const breaking = await shown()
+    const marked = await page
+      .locator('[data-release]:visible:has(.cl-badge, .cl-breaking)')
+      .evaluateAll((els) => els.map((el) => el.id))
+    if (!breaking.length || breaking.join() !== marked.join())
+      notes.push(`the breaking filter shows ${breaking.join()}, marked are ${marked.join()}`)
     await page.goto(`${base}/tr/changelog#server`)
-    await page.locator('[data-k="pick"] [aria-pressed="true"]', { hasText: 'Server' }).waitFor({ timeout: 5000 })
+    await page
+      .locator('[data-k="pick"] [aria-pressed="true"]', { hasText: 'Server' })
+      .waitFor({ timeout: 5000 })
     if ((await shown()).some((id) => id.startsWith('ui-'))) notes.push('#server shows UI releases')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
@@ -918,27 +983,29 @@ async function homeProblems(
     await page.goto(`${base}/benchmarks`)
     await page.waitForLoadState('networkidle')
     const main = page.locator('main')
-    for (const [app, framework, other] of [['React', 'Next.js', 'Nuxt'], ['Vue', 'Nuxt', 'Next.js']]) {
+    for (const [app, framework, other] of [
+      ['React', 'Next.js', 'Nuxt'],
+      ['Vue', 'Nuxt', 'Next.js'],
+    ]) {
       await page.locator('[data-k="app"]').getByRole('button', { name: app, exact: true }).click()
-      const names = (await main.locator('ol').allInnerTexts()).join()
-      if (!names.includes(framework) || names.includes(other)) notes.push(`the ${app} bars are ${names}`)
+      const names = (await main.locator('.bm-bars').allInnerTexts()).join()
+      if (!names.includes(framework) || names.includes(other))
+        notes.push(`the ${app} bars are ${names}`)
     }
     const charts = new Set<string>()
-    const picks = page.locator('[data-k="trend"] button')
+    const bars = new Set<string>()
+    const picks = page.locator('[data-k="metric"] button')
+    let p99 = 0
     for (const pick of await picks.all()) {
       await pick.click()
       charts.add(await main.locator('svg[role="img"]').innerHTML())
+      bars.add(await main.locator('.bm-bars').innerText())
+      p99 += await main.locator('.bm-bars small', { hasText: /^p99 / }).count()
     }
-    if (charts.size !== (await picks.count())) notes.push(`${charts.size} different charts`)
-    const phone = page.locator('[data-k="nav"] button')
-    const phoneBars = new Set<string>()
-    for (const pick of await phone.all()) {
-      await pick.click()
-      phoneBars.add(await page.locator('section:has([data-k="nav"]) ol').innerText())
-    }
-    if ((await phone.count()) !== 0 && phoneBars.size !== (await phone.count()))
-      notes.push(`${phoneBars.size} different page change charts`)
-    if (!(await main.locator('small', { hasText: /^p99 / }).count())) notes.push('no p99 beside the rates')
+    const measured = await picks.count()
+    if (!measured || charts.size !== measured || bars.size !== measured)
+      notes.push(`${measured} measurements, ${charts.size} charts and ${bars.size} sets of bars`)
+    if (!p99) notes.push('no p99 beside the rates')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
     await page.setViewportSize({ width: 340, height: 800 })
@@ -951,7 +1018,9 @@ async function homeProblems(
     await page.waitForLoadState('networkidle')
     await page.locator('[data-k="menu"]').click()
     await page.getByRole('dialog').getByRole('link', { name: 'Benchmarks' }).click()
-    await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/de/benchmarks', { timeout: 10000 })
+    await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/de/benchmarks', {
+      timeout: 10000,
+    })
     await page.locator('[data-k="past"]').waitFor()
     if (await page.getByRole('dialog').count()) notes.push('the menu stays open')
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
@@ -959,38 +1028,38 @@ async function homeProblems(
     await page.setViewportSize({ width: 1440, height: 900 })
   })
 
-  await check('winter', async (notes) => {
+  await check('snow', async (notes) => {
     const snow = page.locator('[data-k="snow"]')
-    const at = async (day: string) => {
-      await page.clock.setFixedTime(new Date(day))
+    const sky = page.locator('.ds-snow-sky')
+    const reads = async (want: string) => {
       await page.goto(`${base}/`)
       await page.waitForLoadState('networkidle')
-      return snow.isVisible()
+      if ((await snow.getAttribute('aria-pressed')) !== want)
+        notes.push(`the snow is not ${want} on load`)
+      if ((await sky.count()) !== (want === 'true' ? 1 : 0))
+        notes.push(`${await sky.count()} skies`)
     }
-    if (await at('2027-07-01T12:00:00')) notes.push('it snows in July')
-    if (!(await at('2027-01-10T12:00:00'))) notes.push('it does not snow in January')
+    await reads('false')
     await snow.click()
-    if (!(await at('2027-01-10T12:00:00'))) notes.push('the button is gone after a reload')
-    if ((await snow.getAttribute('aria-pressed')) !== 'false') notes.push('the snow is back after a reload')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    if (await snow.isVisible()) notes.push('reduced motion shows the snow button')
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await reads('true')
+    await snow.click()
+    await reads('false')
   })
 
   await check('prompt', async (notes) => {
     await page.goto(`${base}/`)
     await page.waitForLoadState('networkidle')
-    const prompt = page.locator('#move pre')
-    const pick = (name: string) => page.locator('#move').getByRole('button', { name, exact: true }).click()
-    await pick('Astro')
-    await pick('Move the app')
+    const prompt = page.locator('[data-hm-prompt]')
+    await page.locator('[data-hm-from]').selectOption('Astro')
+    await page.locator('[data-goal="move"]').click()
     const text = await prompt.innerText()
-    if (!text.startsWith('Move this project from Astro')) notes.push(`it reads "${text.slice(0, 60)}"`)
+    if (!text.startsWith('Move this project from Astro'))
+      notes.push(`it reads "${text.slice(0, 60)}"`)
     if (!text.includes('/migrating-from-astro.md')) notes.push("it does not name Astro's guide")
-    await pick('Copy the prompt')
+    await page.locator('[data-hm-copy]').click()
     if ((await page.evaluate('navigator.clipboard.readText()')) !== (await prompt.textContent()))
       notes.push('the copy button copies something else')
-    await pick('Something else')
+    await page.locator('[data-hm-from]').selectOption('')
     if (!(await prompt.innerText()).includes('/llms.txt'))
       notes.push('a framework with no guide does not name llms.txt')
   })
@@ -1040,7 +1109,7 @@ async function webProblems(page: Page, source: string, data: Data) {
     )
     .catch(() => {})
   const seen = await page.evaluate((prefix) => {
-    const tabs = [...document.querySelectorAll('.cp-preview .u-tabs [role=tab]')].map((e) => [
+    const tabs = [...document.querySelectorAll('.cp-code .u-tabs [role=tab]')].map((e) => [
       e.getAttribute('data-framework'),
       e.getAttribute('aria-selected'),
     ])
@@ -1056,7 +1125,7 @@ async function webProblems(page: Page, source: string, data: Data) {
       names,
       undefinedNames: names.filter((n) => !customElements.get(n)),
       line: document.querySelector('.cp-preview .u-rendered')?.textContent ?? '',
-      code: document.querySelector('.cp-codebar')?.textContent ?? '',
+      code: document.querySelector('.cp-code')?.textContent ?? '',
       install: document.querySelector('#installation')?.parentElement?.textContent ?? '',
       anatomy: !!document.querySelector('#anatomy'),
       status: !!document.querySelector('#status'),
@@ -1068,7 +1137,8 @@ async function webProblems(page: Page, source: string, data: Data) {
   if (selected.join() !== 'web')
     notes.push(`the preview's tabs mark ${selected.join(', ') || 'none'}`)
   if (!seen.tabs.some(([f]) => f === 'web')) notes.push('no Web tab')
-  if (!seen.line.includes('custom elements')) notes.push(`the preview line reads "${seen.line}"`)
+  if (!seen.line.toLowerCase().includes('custom elements'))
+    notes.push(`the preview line reads "${seen.line}"`)
   // An entry with no elements (`@hamur/ui-web/hotkeys`) has an example with none.
   if (!seen.names.length && source.includes(`<${ELEMENT_PREFIX}-`))
     notes.push(`the preview holds no ${ELEMENT_PREFIX}-* element`)
@@ -1098,9 +1168,9 @@ async function webApiProblems(page: Page, data: Data) {
         part.getAttribute('data-api-part'),
         {
           title: part.querySelector('h3 code')?.textContent ?? '',
-          names: [...part.querySelectorAll('[data-api-table] [data-prop] td:first-child > code')].map(
-            (code) => code.textContent ?? '',
-          ),
+          names: [
+            ...part.querySelectorAll('[data-api-table] [data-prop] td:first-child > code'),
+          ].map((code) => code.textContent ?? ''),
         },
       ]),
     ),
@@ -1115,9 +1185,15 @@ async function webApiProblems(page: Page, data: Data) {
       notes.push(`API ${part.name} is titled "${row.title}", want <${part.element}>`)
     const want = part.props
       .filter((p) => !SHARED.includes(p.name) && p.frameworks.web)
-      .map((p) => (p.frameworks.web!.via === 'property' ? `.${p.frameworks.web!.name}` : p.frameworks.web!.name))
+      .map((p) =>
+        p.frameworks.web!.via === 'property'
+          ? `.${p.frameworks.web!.name}`
+          : p.frameworks.web!.name,
+      )
     if (row.names.join() !== want.join())
-      notes.push(`API ${part.name} names ${row.names.slice(0, 3).join(', ')}, want ${want.slice(0, 3).join(', ')}`)
+      notes.push(
+        `API ${part.name} names ${row.names.slice(0, 3).join(', ')}, want ${want.slice(0, 3).join(', ')}`,
+      )
   }
   return notes
 }
@@ -1146,7 +1222,7 @@ async function layout(page: Page, fw: Fw, web: boolean) {
   else if (!head.inOrder)
     notes.push('the head, preview and status card are not before Installation')
   const tabs = await page
-    .locator('.cp-preview .u-tabs [role=tab]')
+    .locator('.cp-code .u-tabs [role=tab]')
     .evaluateAll((els) =>
       els.map((e) => [e.getAttribute('data-framework'), e.getAttribute('aria-selected')]),
     )
@@ -1165,6 +1241,7 @@ const CONTROL = 'button, input, select, textarea, a[href], [role=button], [tabin
  * server's page and in the hydrated one.
  */
 async function previewContent(page: Page) {
+  if (await page.locator('.cp-stage-note', { hasText: 'nothing to look at' }).count()) return []
   const live = await page.evaluate((control) => {
     const mount = document.querySelector('.cp-preview .cp-mount')
     return {
@@ -1185,13 +1262,18 @@ async function previewContent(page: Page) {
       const mount = new DOMParser()
         .parseFromString(text, 'text/html')
         .querySelector('.cp-preview .cp-mount')
-      return { found: !!mount && mount.children.length > 0, control: !!mount?.querySelector(control) }
+      return {
+        found: !!mount && mount.children.length > 0,
+        control: !!mount?.querySelector(control),
+      }
     },
     [html, CONTROL],
   )
   if (!served.found) notes.push('the server rendered an empty preview')
   else if (served.control !== live.control)
-    notes.push(`the preview's first control is ${served.control ? 'on the server only' : 'in the browser only'}`)
+    notes.push(
+      `the preview's first control is ${served.control ? 'on the server only' : 'in the browser only'}`,
+    )
   return notes
 }
 
@@ -1285,8 +1367,8 @@ async function runAxe(
 
 const EMAIL_RULE = 'Enter an email address like name@example.com.'
 const GITHUB_RULE = 'Use a GitHub username: letters, numbers and single dashes, up to 39.'
-const APPLY = 'Apply for early access'
-const APPLY_TITLE = `${APPLY} · hamur`
+const APPLY = 'Apply'
+const APPLY_TITLE = 'Apply for early access · hamur'
 
 const alerts = (page: Page) =>
   page
@@ -1414,10 +1496,10 @@ async function infoProblems(
         notes.push(...(await shellProblems(page, width, pages.length)))
         const axe = await runAxe(page, axePath)
         if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
-        const cards = await page.locator('.ip-card[data-component]').evaluateAll((els) =>
+        const cards = await page.locator('.ip-part[data-component]').evaluateAll((els) =>
           els.map((e) => ({
             id: e.getAttribute('data-component')!,
-            label: e.querySelector('.ip-card-name')?.textContent ?? '',
+            label: e.querySelector('b')?.textContent ?? '',
             parts: e.querySelector('[data-parts]')?.getAttribute('data-parts') ?? null,
           })),
         )
@@ -1463,10 +1545,10 @@ async function infoProblems(
       await page.goto(`${base}/privacy/`)
       await page.waitForLoadState('networkidle')
       const h = await page
-        .locator('#main h1, #main h2')
+        .locator('#main h1, [data-section-id] h2')
         .evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()))
       const want = [
-        'What we keep.',
+        'What we keep',
         'What we store',
         'How we use it',
         'Changing or deleting it',
@@ -1474,8 +1556,8 @@ async function infoProblems(
       ]
       if (JSON.stringify(h) !== JSON.stringify(want)) notes.push(`headings ${JSON.stringify(h)}`)
       const sections = await page
-        .locator('[data-ip-section]')
-        .evaluateAll((els) => els.map((e) => e.getAttribute('data-ip-section')))
+        .locator('[data-section-id]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-section-id')))
       if (sections.join() !== 'stored,use,delete,terms')
         notes.push(`sections ${sections.join(', ')}`)
       notes.push(...(await tocProblems(page, ['stored', 'use', 'delete', 'terms'])))
@@ -1500,7 +1582,7 @@ async function infoProblems(
         await page.goto(`${base}${missing}`)
         await page.waitForLoadState('networkidle')
         const h1 = (await page.locator('#main h1').first().textContent())?.trim()
-        if (h1 !== 'This page isn’t here.') notes.push(`${missing} shows ${JSON.stringify(h1)}`)
+        if (h1 !== 'No key here') notes.push(`${missing} shows ${JSON.stringify(h1)}`)
         const path = await page.locator('[data-ip-path]').getAttribute('data-ip-path')
         if (path !== missing) notes.push(`You asked for says ${JSON.stringify(path)}`)
         if (!(await page.locator('[data-ip-matches] a[data-component="dialog"]').count()))
@@ -1544,7 +1626,7 @@ async function infoProblems(
 
 /* Brand (routes/brand.tsx, lib/brand.ts, scripts/ui/og/brand.ts). */
 
-const BRAND_SECTIONS = ['logo', 'space', 'colors', 'type', 'images', 'usage']
+const BRAND_SECTIONS = ['logo', 'space', 'downloads', 'images', 'colors', 'type', 'usage']
 
 async function brandProblems(browser: Browser, base: string, axePath: string, pageCount: number) {
   const results: [string, string[]][] = []
@@ -1558,13 +1640,14 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         if ((await themeOf(page)) !== theme) notes.push('theme not applied')
         notes.push(...(await shellProblems(page, width, pageCount)))
         const sections = await Promise.all(
-          (await page.locator('[data-ip-section]').all()).map((l) =>
-            l.getAttribute('data-ip-section'),
+          (await page.locator('[data-section-id]').all()).map((l) =>
+            l.getAttribute('data-section-id'),
           ),
         )
         if (sections.join() !== BRAND_SECTIONS.join()) notes.push(`sections ${sections.join(', ')}`)
-        if (width >= RAIL_FROM) notes.push(...(await tocProblems(page, BRAND_SECTIONS)))
-        if ((await page.locator('.ip-tile').count()) !== 4) notes.push('not four logo tiles')
+        notes.push(...(await tocProblems(page, BRAND_SECTIONS, '.u-toc-case a')))
+        if ((await page.locator('[data-brand-tile]').count()) !== 4)
+          notes.push('not four logo tiles')
         const broken: string[] = await page.evaluate(`(async () => {
           const images = [...document.querySelectorAll('#main img')]
           for (const img of images) img.loading = 'eager'
@@ -1590,7 +1673,16 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         ['svg', 'png'].map((ext) => `/brand/hamur-${asset}-${ground}.${ext}`),
       ),
     )
-    for (const file of [...files, '/brand/readme-dark.png', '/brand/github.png', '/og.png', '/og/home-tr.png', '/og/changelog.png', '/og/benchmarks.png', '/og/dialog.png']) {
+    for (const file of [
+      ...files,
+      '/brand/readme-dark.png',
+      '/brand/github.png',
+      '/og.png',
+      '/og/home-tr.png',
+      '/og/changelog.png',
+      '/og/benchmarks.png',
+      '/og/dialog.png',
+    ]) {
       const res = await fetch(`${base}${file}`).catch(() => null)
       const type = res?.headers.get('content-type') ?? ''
       const want = file.endsWith('.svg') ? 'image/svg+xml' : 'image/png'
@@ -1608,7 +1700,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
       await page.goto(`${base}/docs/dialog/`)
       await page.waitForLoadState('networkidle')
-      const logo = page.locator('.ds-side .ds-logo')
+      const logo = page.locator('.ds-head .ds-logo')
       const open = async () => {
         await logo.click({ button: 'right' })
         await page.getByRole('menu').waitFor({ timeout: 3000 })
@@ -1623,7 +1715,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         notes.push('no separator before Brand assets')
       await page.getByRole('menuitem', { name: 'Copy logo as SVG' }).click()
       await page
-        .locator('.ds-side .ds-logo-status')
+        .locator('.ds-head .ds-logo-status')
         .filter({ hasText: /copied/i })
         .waitFor({ timeout: 3000 })
         .catch(() => notes.push('no copied status after Copy logo as SVG'))
@@ -1632,7 +1724,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         notes.push(`the copied logo is not the dark-theme SVG: ${text.slice(0, 60)}`)
       await open()
       await page.getByRole('menuitem', { name: 'Copy logo as PNG' }).click()
-      const status = page.locator('.ds-side .ds-logo-status')
+      const status = page.locator('.ds-head .ds-logo-status')
       await status
         .filter({ hasText: /as PNG|could not/i })
         .waitFor({ timeout: 5000 })
@@ -1647,7 +1739,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
       await page.getByRole('menuitem', { name: 'Brand assets' }).click()
       await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/brand', { timeout: 5000 })
       await page
-        .locator('#main h1', { hasText: 'The hamur kit.' })
+        .locator('#main h1', { hasText: 'Take the logo' })
         .waitFor({ timeout: 5000 })
         .catch(() => notes.push('Brand assets does not open the brand page'))
       await page.goto(`${base}/docs/dialog/`)
@@ -1670,13 +1762,13 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
  * One `h2` per section, the head's title and framework, On this page in the page's order and
  * following the scroll, every example's code clamped on load.
  */
-/** Whether the component's content file has its migration section, which the page then shows. */
-const hasComing = (root: string, id: string) => {
+/** Whether the component's content file has this section, which the page then shows. */
+const hasSection = (root: string, id: string, section: string) => {
   const path = resolve(root, `apps/ui-showcase/src/content/${id}.md`)
-  return existsSync(path) && readFileSync(path, 'utf8').split('\n').includes(`## ${COMING}`)
+  return existsSync(path) && readFileSync(path, 'utf8').split('\n').includes(`## ${section}`)
 }
 
-async function structure(page: Page, data: Data, label: string, coming: boolean) {
+async function structure(page: Page, data: Data, label: string, last: string[]) {
   const notes: string[] = []
   const heads = await page.evaluate((ids) => {
     const out: string[] = []
@@ -1693,7 +1785,7 @@ async function structure(page: Page, data: Data, label: string, coming: boolean)
   const fw = new URL(page.url()).searchParams.get('framework') as Fw
   const head = await page.evaluate(() => ({
     h1: document.querySelector('.cp-head h1')?.textContent?.trim() ?? '',
-    eyebrow: document.querySelector('.cp-head .u-eyebrow b')?.textContent?.trim() ?? '',
+    eyebrow: document.querySelector('.cp-head .u-crumb b')?.textContent?.trim() ?? '',
   }))
   if (head.h1 !== label) notes.push(`the head says "${head.h1}", not "${label}"`)
   if (head.eyebrow !== LABEL[fw]) notes.push(`the eyebrow names ${head.eyebrow}, not ${LABEL[fw]}`)
@@ -1709,7 +1801,7 @@ async function structure(page: Page, data: Data, label: string, coming: boolean)
     'api',
     ...data.parts.map((p) => `api-${p.name}`),
     'keyboard',
-    ...(coming ? ['coming'] : []),
+    ...last,
   ]
   notes.push(...(await tocProblems(page, toc)))
   notes.push(...(await tocFollows(page, ['examples', 'api'])))
@@ -1876,6 +1968,7 @@ async function siteProblems(
   const strays = sideIds.filter((id) => !ids.includes(id))
   if (strays.length) notes.push(`the sidebar lists ${strays.join(', ')}, which have no page`)
   // The search (⌘K) finds every page by its label and marks the new ones.
+  await page.waitForLoadState('networkidle')
   await page.keyboard.press('ControlOrMeta+k')
   const input = page.locator('.ds-pick input')
   await input.waitFor({ timeout: 5000 })
@@ -1892,13 +1985,13 @@ async function siteProblems(
       groupOf.set(
         id,
         (await option.evaluate(
-          (e) => e.closest('[role=group]')?.querySelector('.ds-pick-glabel span')?.textContent,
+          (e) => e.closest('[role=group]')?.querySelector('.ds-pick-label span')?.textContent,
         )) ?? '',
       )
   }
   await input.fill('')
   const tagged = await page
-    .locator('.ds-pick [role=option]:has(.u-meta)')
+    .locator('.ds-pick [role=option]:has(.u-tag)')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-component')!))
   const newIds = newComponents.filter((id) => ids.includes(id))
   if (tagged.toSorted().join() !== newIds.toSorted().join())
@@ -2093,7 +2186,7 @@ async function tabReach(page: Page) {
         el.closest('dialog:not([open]), [inert], [hidden]')
       )
         continue
-      if (!el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue
+      if (!el.getClientRects().length || !el.checkVisibility({ visibilityProperty: true })) continue
       el.dataset.tabId = String(n++)
     }
     // Start the sequential focus at the top of the page, not after the last control used.
@@ -2238,29 +2331,29 @@ function contentProblems(root: string, id: string, data: Data, ids: string[]) {
   return [...new Set(out)]
 }
 
-/* Compare (`--docs --compare`; 07 · Compare page). */
+/* Compare (`--docs --compare`). */
 
 const COMPARE_WIDTHS = [1440, 390]
 type Locator = ReturnType<Page['locator']>
 /** How a reader opens each example: a press on its first button, unless the component says otherwise. */
 const OPENERS: Record<string, (tile: Locator) => Promise<void>> = {
-  combobox: (t) => t.locator('.host [aria-label="Open popup"]').first().click(),
+  combobox: (t) => t.locator('.cp-mount [aria-label="Open popup"]').first().click(),
   autocomplete: async (t) => {
-    await t.locator('.host input').first().click()
-    await t.locator('.host input').first().pressSequentially('e')
+    await t.locator('.cp-mount input').first().click()
+    await t.locator('.cp-mount input').first().pressSequentially('e')
   },
   'context-menu': (t) => t.getByText('Right click here').first().click({ button: 'right' }),
-  tooltip: (t) => t.locator('.host button').first().hover(),
+  tooltip: (t) => t.locator('.cp-mount button').first().hover(),
   'truncated-text': async (t) => {
     await t.page().locator('[data-cmp-tile]:has([data-truncated])').nth(4).waitFor()
-    await t.locator('.host [data-truncated]').first().hover()
+    await t.locator('.cp-mount [data-truncated]').first().hover()
   },
-  'preview-card': (t) => t.locator('.host a').first().hover(),
+  'preview-card': (t) => t.locator('.cp-mount a').first().hover(),
 }
 const openTile = (id: string, tile: Locator) =>
-  (OPENERS[id] ?? ((t: Locator) => t.locator('.host button').first().click()))(tile)
+  (OPENERS[id] ?? ((t: Locator) => t.locator('.cp-mount button').first().click()))(tile)
 
-/** The `open` prop as the page writes it for a framework Sync set. */
+/** The `open` prop as the page writes it for a frame it moves with the others. */
 const openAttr = (fw: Fw, open: boolean) =>
   fw === 'vue' ? `:open="${open}"` : fw === 'angular' ? `[open]="${open}"` : `open={${open}}`
 const POPUP_ATTRS = ['role', 'aria-modal', 'aria-labelledby', 'data-open']
@@ -2269,12 +2362,12 @@ const EVENT_ARGS = /reason: '[a-z-]+'|^(?:true|false) · [a-z-]+$/
 
 /**
  * For each component with a popup, at 1440 and 390 in both themes: the five tiles load and wrap
- * in rows of equal tiles at least 170px wide (one column when the panel is narrower than two),
+ * in rows of equal tiles at least 170px wide,
  * the popup table has a cell per framework and attribute, nothing scrolls sideways, and axe finds
  * no serious or critical violation (closed, and with the popups open). Each tile is opened and
- * closed with Sync on and off: the tiles' states, the events row (each framework's event name from
+ * closed moving together and alone: the tiles' states, the events row (each framework's event name from
  * the data with its reason, `(true, { reason: '…' })` or Vue's and Angular's `true · reason`, the
- * `open` Sync set, or "No change"), and the popup table, which reads every open popup and says
+ * `open` the page set, or no change), and the popup table, which reads every open popup and says
  * "Same in all five" only when the five agree.
  */
 export async function runCompare(o: {
@@ -2294,7 +2387,9 @@ export async function runCompare(o: {
   const ids = index
     .map((r) => r.id)
     .filter(
-      (id) => (!only.length || only.includes(id)) && isComparable(json(`scripts/ui/reports/docs/${id}.json`)),
+      (id) =>
+        (!only.length || only.includes(id)) &&
+        isComparable(json(`scripts/ui/reports/docs/${id}.json`)),
     )
   let failed = 0
   const fail = (what: string, why: string) => {
@@ -2340,7 +2435,10 @@ export async function runCompare(o: {
           for (const tile of await page.locator('[data-cmp-tile]').all()) {
             await tile.scrollIntoViewIfNeeded()
             await page.evaluate(
-              () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+              () =>
+                new Promise((resolve) =>
+                  requestAnimationFrame(() => requestAnimationFrame(resolve)),
+                ),
             )
           }
           await page.evaluate(() => scrollTo(0, 0))
@@ -2360,7 +2458,7 @@ export async function runCompare(o: {
             notes.push(`not synced, no play marks: ${notSynced.map((f) => LABEL[f]).join(', ')}`)
           for (const sync of [true, false]) {
             await page.click('[data-cmp-reset]')
-            const on = (await page.getAttribute('[data-cmp-sync]', 'aria-checked')) === 'true'
+            const on = await page.isChecked('[data-cmp-sync]')
             if (on !== sync) await page.click('[data-cmp-sync]')
             for (const fw of controlled) {
               notes.push(...(await driveTile(page, id, fw, sync, controlled, eventName(event, fw))))
@@ -2390,7 +2488,7 @@ export async function runCompare(o: {
           else
             ok(
               what,
-              `tiles in rows, axe, ${controlled.length} tiles opened and closed with Sync on and off, events rows and popups`,
+              `tiles in rows, axe, ${controlled.length} tiles opened and closed together and alone, events rows and popups`,
             )
         } catch (e) {
           fail(what, [...notes, (e as Error).message.split('\n')[0]].join('; '))
@@ -2403,8 +2501,7 @@ export async function runCompare(o: {
 }
 
 /**
- * The tiles wrap from 170px (compare-page.css): each row's tiles equal and at least 170px wide,
- * unless the panel is narrower than two (one column); the popup table has a cell per framework
+ * Each row's tiles are equal and at least 170px wide; the popup table has a cell per framework
  * and attribute; no sideways scroll.
  */
 async function compareLayout(page: Page) {
@@ -2415,11 +2512,9 @@ async function compareLayout(page: Page) {
         const r = el.getBoundingClientRect()
         return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) }
       })
-    const panel = document.querySelector('.cx-tiles')?.getBoundingClientRect().width ?? 0
     return {
       tiles: box('[data-cmp-tile]'),
       cells: document.querySelectorAll('td[data-pop][data-attr]').length,
-      panel: Math.round(panel),
       scroll: document.documentElement.scrollWidth - innerWidth,
     }
   })
@@ -2429,8 +2524,7 @@ async function compareLayout(page: Page) {
   for (const t of tiles) rows.set(t.y, [...(rows.get(t.y) ?? []), t.w])
   for (const widths of rows.values()) {
     if (widths.some((w) => Math.abs(w - widths[0]) > 2)) notes.push('tiles of a row not equal')
-    if (boxes.panel >= 340 && widths.some((w) => w < 168))
-      notes.push(`a tile narrower than 170px (${widths.join(', ')})`)
+    if (widths.some((w) => w < 170)) notes.push(`a tile narrower than 170px (${widths.join(', ')})`)
   }
   if (boxes.cells !== 5 * POPUP_ATTRS.length)
     notes.push(`the popup table has ${boxes.cells} cells, not ${5 * POPUP_ATTRS.length}`)
@@ -2486,7 +2580,7 @@ async function driveTile(
   name: string,
 ) {
   const notes: string[] = []
-  const where = `${LABEL[fw]}, Sync ${sync ? 'on' : 'off'}`
+  const where = `${LABEL[fw]}, ${sync ? 'together' : 'alone'}`
   const key = await page.evaluate(() => document.querySelector('[data-ev-row]')?.outerHTML ?? '')
   // A hover opens only when the pointer comes in.
   await page.mouse.move(0, 0)
@@ -2494,7 +2588,7 @@ async function driveTile(
   const expectOpen = sync ? controlled : [fw]
   if (!(await tilesOpen(page, expectOpen)))
     return [`${where}: tiles ${await tileStates(page)}, expected open: ${expectOpen.join(', ')}`]
-  // Sync sets the others two frames after the tile you used; let the row take them.
+  // The page sets the others two frames after the tile you used; let the row take them.
   await page.waitForTimeout(250)
   const top = await topRow(page)
   const fresh = await page.evaluate(
@@ -2503,7 +2597,7 @@ async function driveTile(
   )
   if (!fresh) notes.push(`${where}: no new events row`)
   if (top.kind !== 'open') notes.push(`${where}: top row is "${top.head}"`)
-  if (!top.head.includes(`from ${LABEL[fw]}`) || !top.head.includes(sync ? 'Sync on' : 'Sync off'))
+  if (!top.head.includes(`from ${LABEL[fw]}`) || top.head.includes('all together') !== sync)
     notes.push(`${where}: row head "${top.head}"`)
   const own = top.cells[fw]
   if (own?.kind !== 'event' || own.name !== name || !EVENT_ARGS.test(own.args.trim()))
@@ -2545,7 +2639,7 @@ async function driveTile(
 
 /** Escape closes what the tile opened, and the row says so. */
 async function closeTile(page: Page, fw: Fw, sync: boolean) {
-  const where = `${LABEL[fw]}, Sync ${sync ? 'on' : 'off'}`
+  const where = `${LABEL[fw]}, ${sync ? 'together' : 'alone'}`
   await page.keyboard.press('Escape')
   if (!(await tilesOpen(page, []))) {
     const states = await tileStates(page)

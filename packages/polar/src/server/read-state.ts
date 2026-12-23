@@ -4,7 +4,7 @@ import {
   isMissing,
   PolarRefusedError,
   shownPath,
-  unavailable,
+  unreadable,
   type PolarAccess,
   type PolarDeps,
 } from "./request.ts"
@@ -30,7 +30,6 @@ export async function readState(access: PolarAccess, id: string, deps?: PolarDep
   const answer = await callPolar(access, "GET", path, {}, deps)
   if (!answer.ok && !isMissing(answer)) throw new PolarRefusedError(request, answer.status, answer.type, answer.detail)
   const state = answer.ok ? stateOf(answer.data) : emptyState()
-  if (!state || !answer.at)
-    throw unavailable(`answered ${request} without ${state ? "a date" : "a customer state"}`, {})
+  if (!state || !answer.at) throw unreadable(`answered ${request} without ${state ? "a date" : "a customer state"}`)
   return { state, polarId: answer.ok ? polarIdOf(answer.data) : undefined, asOf: answer.at }
 }

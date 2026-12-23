@@ -6,6 +6,14 @@ declare module "@hamur/polar" {
   export interface HamurPolar {}
   export type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  export interface PolarAccessGranted {
+    customer: string
+    benefit: BenefitName
+  }
+  export interface PolarAccessRevoked {
+    customer: string
+    benefit: BenefitName
+  }
   export interface PolarConfig {
     products: Record<string, PolarProduct>
     meters?: string[]
@@ -19,6 +27,25 @@ declare module "@hamur/polar" {
     }
   }
   export type PolarInterval = "day" | "week" | "month" | "year"
+  export interface PolarOrderPaid {
+    customer: string | null
+    order: string
+    product: ProductName
+    amount: number
+    tax: number
+    currency: string
+    reason: string
+    subscription: string | null
+    paidAt: string
+  }
+  export interface PolarOrderRefunded {
+    customer: string | null
+    order: string
+    product: ProductName
+    refunded: number
+    currency: string
+    full: boolean
+  }
   export interface PolarProduct {
     benefits: string[]
     interval?: PolarInterval

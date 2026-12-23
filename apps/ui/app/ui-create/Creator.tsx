@@ -1,22 +1,20 @@
 /**
- * `/ui/create`'s builder: the choices in a sidebar of their own, the theme on live components, and
- * the command that adds it. The theme is one `<style>` (`liveCss`) that goes with the page, and the
+ * `/ui/create`'s builder: the keys on the wall, the choices beside the theme on live components, and
+ * the commands that add it. The theme is one `<style>` (`liveCss`) that goes with the page, and the
  * site's own light and dark are the preview's.
  */
-import { Button } from '@hamur/ui-react/button'
 import { DirectionProvider } from '@hamur/ui-react/direction-provider'
-import { Menu } from '@hamur/ui-react/menu'
 import { Popover } from '@hamur/ui-react/popover'
+import { Switch } from '@hamur/ui-react/switch'
 import { useRouter } from '@hamur/adapter-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { frameworks } from '../../../ui-showcase/src/site'
-import { useCopyText } from '../components/LivePreview'
-import { MARK } from '../lib/brand'
-import { byBoardOrder } from '../lib/live'
+import type { FrameworkInfo } from '../../../ui-showcase/src/site'
+import { Cap } from '../components/Cap'
+import { Case } from '../components/parts'
+import { useCopyText } from '../components/Toasts'
+import { useShortcutsOn } from '../lib/shortcuts'
 import { useTheme } from '../lib/theme'
-import { useUiFramework } from '../lib/ui-framework'
 import {
-  BASES,
   FONTS,
   ICONS,
   ORDER,
@@ -35,23 +33,17 @@ import {
   type CreateData,
 } from '../lib/ui-create'
 import { CARDS } from './cards'
-import { Components } from './Components'
-import { CodeWindow, FindWindow, OpenWindow, Segments } from './dialogs'
+import { CardWall, Components } from './Components'
 import { IconContext, usePreviewIcons } from './icons'
-import { GROUPS, Look, OPTIONS, TITLES, ThemeLook, cap, hueName, type Row } from './options'
+import { GROUPS, Look, OPTIONS, TITLES, ThemeLook, type Row } from './options'
 import { Screens } from './Screens'
+import { OpenCode, Segments, TakeIt } from './take'
 
 const PATHS = {
-  menu: 'M4 6h16M4 12h16M4 18h16',
   shuffle: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
   locked: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z',
   unlocked: 'M7 11V7a5 5 0 0 1 9.9-1M5 11h14v10H5z',
-  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
-  redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
-  search: 'M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0M21 21l-4.3-4.3',
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4',
-  moon: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9',
-  close: 'M18 6 6 18M6 6l12 12',
+  chevron: 'M7 10l5 5 5-5',
 }
 const Glyph = ({ name }: { name: keyof typeof PATHS }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className="uc-glyph">
@@ -176,15 +168,18 @@ function Choose({
       <Popover.Root open={open} onOpenChange={onOpenChange}>
         <Popover.Trigger className="uc-pick">
           <span className="uc-pick-label">{label}</span>
-          <span className="uc-pick-value">{value}</span>
           {look}
+          <span className="uc-pick-value">
+            <span>{value}</span>
+            <Glyph name="chevron" />
+          </span>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Positioner
             className="uc-popper"
             side="right"
             align="start"
-            sideOffset={16}
+            sideOffset={48}
             collisionPadding={12}
           >
             <Popover.Popup
@@ -249,33 +244,58 @@ function Choice({
 
 const CHECKS: [label: string, text: string, ground: string][] = [
   ['Text', 'foreground', 'background'],
-  ['Muted', 'muted-foreground', 'card'],
-  ['Button', 'primary-foreground', 'primary'],
+  ['Muted text', 'muted-foreground', 'card'],
+  ['Button text', 'primary-foreground', 'primary'],
 ]
 const WIDTHS = [
   ['full', 'Full'],
   ['768px', 'Tablet'],
   ['390px', 'Phone'],
 ] as const
-type Page = 'app' | 'screens' | 'parts' | 'components'
+const PAGES = [
+  ['app', 'App'],
+  ['screens', 'Screens'],
+  ['parts', 'Parts'],
+  ['components', 'Components'],
+] as const
+type Page = (typeof PAGES)[number][0]
 
-export function Creator({ data }: { data: CreateData }) {
+/** The builder's keys: the legend, what it does, its width and what `aria-keyshortcuts` calls it. */
+const KEYS = [
+  ['r', 'R', 'Shuffle', 1, 'R'],
+  ['d', 'D', 'Dark', 1, 'D'],
+  ['o', 'O', 'Presets', 1, 'O'],
+  ['f', 'F', 'Find', 1, 'F'],
+  ['undo', '⌘Z', 'Undo', 1.5, 'Meta+Z Control+Z'],
+  ['redo', '⇧⌘Z', 'Redo', 1.9, 'Shift+Meta+Z Shift+Control+Z'],
+  ['reset', '⇧R', 'Start over', 1.5, 'Shift+R'],
+] as const
+type Act = (typeof KEYS)[number][0]
+
+export function Creator({
+  data,
+  fw,
+  setFramework,
+}: {
+  data: CreateData
+  fw: FrameworkInfo
+  setFramework: (id: string) => void
+}) {
   const { config, code, canUndo, canRedo, commit, undo, redo } = useConfig()
   const [trying, setTrying] = useState<Partial<Config>>({})
   const [comparing, setComparing] = useState(false)
   const [open, setOpen] = useState<Row | 'preset' | null>(null)
   const [locks, setLocks] = useState<Partial<Record<Choice, boolean>>>({})
-  const [turns, setTurns] = useState(0)
   const [saved, setSaved] = useSaved()
   const [page, setPage] = useState<Page>('app')
-  const [only, setOnly] = useState('')
   const [rtl, setRtl] = useState(false)
   const [width, setWidth] = useState<string>('full')
-  const [shown, setShown] = useState<'code' | 'open' | 'find' | null>(null)
   const [manager, setManager] = useState(3)
   const [tint, setTint] = useState<string | null>(null)
-  const [fw, setFramework] = useUiFramework()
   const [mode, toggleMode] = useTheme()
+  const [keysOn] = useShortcutsOn()
+  const board = useRef<HTMLDivElement>(null)
+  const finder = useRef<HTMLInputElement>(null)
   const copy = useCopyText()
 
   const c: Config = comparing ? START : { ...config, ...trying }
@@ -298,7 +318,6 @@ export function Creator({ data }: { data: CreateData }) {
   }
   const shuffle = (rows?: Choice[]) => {
     pick(shuffled(config, (key) => !locks[key] && (!rows || rows.includes(key))))
-    setTurns((n) => n + 1)
   }
   const reset = () => {
     pick(START)
@@ -309,33 +328,48 @@ export function Creator({ data }: { data: CreateData }) {
     setTrying({})
     setComparing(false)
   }
-  const show = (name: string) => {
-    setOnly(name)
-    setShown(null)
+  const find = () => {
+    setPage('components')
+    // The field is there once the page of components is.
+    requestAnimationFrame(() => finder.current?.focus())
+  }
+  const acts: Record<Act, () => void> = {
+    r: () => shuffle(),
+    d: toggleMode,
+    o: () => openRow('preset', true),
+    f: find,
+    undo: () => step(undo),
+    redo: () => step(redo),
+    reset,
   }
 
   const keys = useRef<(event: globalThis.KeyboardEvent) => void>(() => {})
   keys.current = (event) => {
+    if (event.defaultPrevented || event.altKey) return
+    const at = event.target as HTMLElement
+    if (at.closest('input, textarea, select, [contenteditable], [role="menu"], [role="listbox"]'))
+      return
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
     const command = event.metaKey || event.ctrlKey
     const key = event.key.toLowerCase()
-    if (event.defaultPrevented || event.altKey) return
-    if (command && key === 'k') {
-      event.preventDefault()
-      setShown('find')
-      return
-    }
-    const at = event.target as HTMLElement
-    if (shown || at.closest('input, textarea, select, [contenteditable], [role="menu"]')) return
-    if (command && key === 'z') {
-      event.preventDefault()
-      step(event.shiftKey ? redo : undo)
-    } else if (command) return
-    else if (key === 'r' && event.shiftKey) reset()
-    else if (key === 'r') shuffle()
-    else if (key === 'o') {
-      event.preventDefault()
-      setShown('open')
-    } else if (key === 'd') toggleMode()
+    const act: Act | undefined =
+      command && key === 'z'
+        ? event.shiftKey
+          ? 'redo'
+          : 'undo'
+        : command || !keysOn
+          ? undefined
+          : key === 'r'
+            ? event.shiftKey
+              ? 'reset'
+              : 'r'
+            : (['d', 'o', 'f'] as const).find((one) => one === key)
+    if (!act) return
+    event.preventDefault()
+    const drawn = board.current?.querySelector(`[data-act="${act}"] .u-cap`)
+    drawn?.setAttribute('data-down', '')
+    setTimeout(() => drawn?.removeAttribute('data-down'), 150)
+    acts[act]()
   }
   useEffect(() => {
     const listen = (event: globalThis.KeyboardEvent) => keys.current(event)
@@ -352,7 +386,7 @@ export function Creator({ data }: { data: CreateData }) {
     })),
   ]
   const theme = themes.find((t) => codeOf(t.config) === code)
-  const start = { ...START, pointer: config.pointer }
+  const start = codeOf({ ...START, pointer: config.pointer })
   const colors = colorsOf(c, mode, data.bases)
   const badTint = tint !== null && tint.trim() !== '' && !/^#?[0-9a-f]{6}$/i.test(tint.trim())
   const brandNote = badTint
@@ -370,7 +404,7 @@ export function Creator({ data }: { data: CreateData }) {
       commit({ brand: `#${hex[1].toLowerCase()}` }, true)
     }
   }
-  const cards = CARDS.filter((card) => (only ? card.names.includes(only) : card.page === page))
+  const cards = CARDS.filter((card) => card.page === page)
   const allLocked = ORDER.every((key) => key === 'pointer' || locks[key])
 
   const presetRow = (
@@ -401,6 +435,7 @@ export function Creator({ data }: { data: CreateData }) {
           </div>
         ))}
       </div>
+      <OpenCode onPick={pick} />
       {theme?.own && (
         <button
           type="button"
@@ -428,33 +463,6 @@ export function Creator({ data }: { data: CreateData }) {
         locked={locks[key] === true}
         onLock={() => setLocks({ ...locks, [key]: !locks[key] })}
       >
-        {key === 'accent' && (
-          <div className="uc-brand">
-            <label htmlFor="uc-brand">Your brand color</label>
-            <div>
-              <input
-                type="color"
-                aria-label="Pick your brand color"
-                value={config.brand || '#b4532a'}
-                onChange={(event) => tintTo(event.currentTarget.value)}
-              />
-              <input
-                id="uc-brand"
-                className="uc-input"
-                value={tint ?? config.brand}
-                placeholder="#b4532a"
-                spellCheck={false}
-                autoComplete="off"
-                aria-invalid={badTint || undefined}
-                aria-describedby="uc-brand-note"
-                onChange={(event) => tintTo(event.currentTarget.value)}
-              />
-            </div>
-            <p id="uc-brand-note" className="uc-note" data-bad={badTint || undefined}>
-              {brandNote}
-            </p>
-          </div>
-        )}
         <div className="uc-options" onKeyDown={moveFocus} onPointerLeave={() => setTrying({})}>
           {OPTIONS[key].map((option, at) => {
             const patch = key === 'accent' ? { accent: at, brand: '' } : { [key]: at }
@@ -491,78 +499,54 @@ export function Creator({ data }: { data: CreateData }) {
     )
   }
 
-  const item = (text: string, hint: string, run: () => void, disabled = false) => (
-    <Menu.Item className="uc-menu-item" onClick={run} disabled={disabled}>
-      {text}
-      <kbd>{hint}</kbd>
-    </Menu.Item>
-  )
+  const copyCommand = (names: string[]) =>
+    void copy(componentsCommand(config, names, fw.id, manager, data), 'Command copied')
 
   return (
     <div className="uc" data-ui-create={code}>
       <style data-ui-create-live="">{css}</style>
-      <div aria-hidden="true" className="uc-accent" style={{ background: fw.color }} />
-      <div className="uc-shell">
-        <aside className="uc-side" aria-label="Theme options">
-          <header className="uc-head">
-            <a href="/" className="uc-logo" aria-label="hamur home">
-              <svg
-                key={turns}
-                data-turned={turns > 0 || undefined}
-                width="26"
-                height="19"
-                viewBox={`0 0 ${MARK.width} ${MARK.height}`}
-                aria-hidden="true"
+      <header className="u-wall uc-make">
+        <div className="uc-top">
+          <h1>Make a theme</h1>
+          <Case join ref={board} className="uc-keys" role="group" aria-label="Shortcuts">
+            {KEYS.map(([act, legend, text, size, shortcut]) => {
+              const off = (act === 'undo' && !canUndo) || (act === 'redo' && !canRedo)
+              return (
+                <button
+                  key={act}
+                  type="button"
+                  data-act={act}
+                  aria-keyshortcuts={shortcut}
+                  aria-pressed={act === 'd' ? mode === 'dark' : undefined}
+                  disabled={off}
+                  onClick={acts[act]}
+                >
+                  <Cap aria-hidden="true" size={42} width={size} off={off}>
+                    {legend}
+                  </Cap>
+                  {text}
+                </button>
+              )
+            })}
+          </Case>
+        </div>
+        <div className="uc-frame">
+          <section className="uc-side" aria-label="Choices">
+            {presetRow}
+            {!theme && (
+              <button
+                type="button"
+                className="uc-keep"
+                onClick={() => {
+                  const used = saved.map(({ name }) => Number(/^Yours (\d+)$/.exec(name)?.[1] ?? 0))
+                  const name = `Yours ${Math.max(0, ...used) + 1}`
+                  setSaved([...saved, { name, code }])
+                }}
               >
-                <path
-                  d={MARK.body}
-                  fill="var(--bg)"
-                  stroke="currentColor"
-                  strokeWidth={MARK.bodyStroke}
-                  strokeLinejoin="round"
-                />
-                <path
-                  d={MARK.fold}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={MARK.foldStroke}
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span aria-hidden="true">hamur</span>
-            </a>
-            <Menu.Root>
-              <Menu.Trigger className="uc-button" data-icon="" aria-label="Menu">
-                <Glyph name="menu" />
-              </Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Positioner className="uc-popper" align="end" sideOffset={6}>
-                  <Menu.Popup className="uc-layer uc-menu">
-                    {item('Find a component', '⌘K', () => setShown('find'))}
-                    {item('Open a theme', 'O', () => setShown('open'))}
-                    {item('Shuffle', 'R', () => shuffle())}
-                    {item(mode === 'dark' ? 'Light mode' : 'Dark mode', 'D', toggleMode)}
-                    <Menu.Separator className="uc-menu-line" />
-                    {item('Undo', '⌘Z', () => step(undo), !canUndo)}
-                    {item('Redo', '⇧⌘Z', () => step(redo), !canRedo)}
-                    {item('Start over', '⇧R', reset)}
-                    <Menu.Separator className="uc-menu-line" />
-                    <Menu.LinkItem className="uc-menu-item" href="/ui">
-                      Back to UI
-                    </Menu.LinkItem>
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
-          </header>
-          <div className="uc-intro">
-            <p>
-              UI <span aria-hidden="true">·</span> <b>Create</b>
-            </p>
-            <h1>Shape your own UI</h1>
-          </div>
-          <div className="uc-rows">
-            {GROUPS.map(({ title, tip, rows }, at) => (
+                Keep it in this browser
+              </button>
+            )}
+            {GROUPS.map(({ title, tip, rows }) => (
               <div key={title} role="group" aria-label={title} className="uc-group">
                 <div className="uc-group-title">
                   <span>{title}</span>
@@ -575,257 +559,113 @@ export function Creator({ data }: { data: CreateData }) {
                     <Glyph name="shuffle" />
                   </button>
                 </div>
-                {at === 0 && presetRow}
                 {rows.map(([key, label]) => row(key, label))}
+                {title === 'Color' && (
+                  <div className="uc-brand">
+                    <label htmlFor="uc-brand">Brand</label>
+                    <input
+                      type="color"
+                      aria-label="Pick your brand color"
+                      value={config.brand || '#b4532a'}
+                      onChange={(event) => tintTo(event.currentTarget.value)}
+                    />
+                    <input
+                      id="uc-brand"
+                      className="uc-input"
+                      value={tint ?? config.brand}
+                      placeholder="#b4532a"
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-invalid={badTint || undefined}
+                      aria-describedby="uc-brand-note"
+                      onChange={(event) => tintTo(event.currentTarget.value)}
+                    />
+                    <p id="uc-brand-note" className="uc-note" data-bad={badTint || undefined}>
+                      {brandNote}
+                    </p>
+                  </div>
+                )}
               </div>
             ))}
-          </div>
-          <footer className="uc-foot">
-            <div className="uc-code">
-              <code>{code}</code>
-              <button type="button" onClick={() => void copy(code, 'Code copied')}>
-                Copy
+            <label className="uc-switch">
+              <span>Hand cursor on buttons</span>
+              <Switch.Root
+                checked={config.pointer === 1}
+                onCheckedChange={(on) => commit({ pointer: on ? 1 : 0 })}
+              >
+                <Switch.Thumb />
+              </Switch.Root>
+            </label>
+          </section>
+
+          <div className="uc-stage">
+            <div className="uc-bar">
+              <Segments label="Preview" options={PAGES} value={page} onChange={setPage} />
+              <Segments label="Preview width" options={WIDTHS} value={width} onChange={setWidth} />
+              <button
+                type="button"
+                className="uc-button"
+                aria-pressed={rtl}
+                onClick={() => setRtl(!rtl)}
+              >
+                Right to left
               </button>
-            </div>
-            <div className="uc-actions">
-              <Button
-                className="uc-button"
-                data-icon=""
-                aria-label="Undo"
-                disabled={!canUndo}
-                onClick={() => step(undo)}
-              >
-                <Glyph name="undo" />
-              </Button>
-              <Button
-                className="uc-button"
-                data-icon=""
-                aria-label="Redo"
-                disabled={!canRedo}
-                onClick={() => step(redo)}
-              >
-                <Glyph name="redo" />
-              </Button>
-              <Button className="uc-button" onClick={() => setShown('open')}>
-                Open
-              </Button>
-              <Button className="uc-button" onClick={() => shuffle()}>
-                Shuffle
-              </Button>
-            </div>
-            <Button className="uc-button" data-primary="" onClick={() => setShown('code')}>
-              Get the code
-            </Button>
-          </footer>
-        </aside>
-
-        <main className="uc-stage">
-          <div className="uc-bar">
-            <div role="group" aria-label="Framework" className="uc-frameworks">
-              {byBoardOrder(frameworks).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={f.id === fw.id}
-                  onClick={() => setFramework(f.id)}
-                >
-                  <span aria-hidden="true" style={{ background: f.color }} />
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="uc-find"
-              aria-label="Find a component"
-              onClick={() => setShown('find')}
-            >
-              <Glyph name="search" />
-              <span>Find a component</span>
-            </button>
-            <Segments
-              label="Preview"
-              options={[
-                ['app', 'App'],
-                ['screens', 'Screens'],
-                ['parts', 'Parts'],
-                ['components', 'Components'],
-              ]}
-              value={only ? null : page}
-              onChange={(next: Page) => {
-                setPage(next)
-                setOnly('')
-              }}
-            />
-            <button
-              type="button"
-              className="uc-button"
-              data-quiet=""
-              aria-pressed={rtl}
-              title="Right to left"
-              onClick={() => setRtl(!rtl)}
-            >
-              RTL
-            </button>
-            <button
-              type="button"
-              className="uc-button"
-              data-icon=""
-              aria-pressed={mode === 'dark'}
-              aria-label="Dark mode"
-              onClick={toggleMode}
-            >
-              <Glyph name={mode === 'dark' ? 'sun' : 'moon'} />
-            </button>
-          </div>
-
-          <div className="uc-summary">
-            <p>
-              <b>{comparing ? 'Default theme' : (theme?.name ?? 'Your own')}</b>
-              <span>
-                {[
-                  STYLES[c.style].name,
-                  cap(BASES[c.base]),
-                  c.brand || hueName(c.accent),
-                  FONTS[c.heading][0],
-                ].join(', ')}
-              </span>
-            </p>
-            <dl aria-label="Contrast">
-              {CHECKS.map(([label, text, ground]) => {
-                const ratio = contrast(colors[text], colors[ground])
-                const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'too low'
-                return (
-                  <div
-                    key={label}
-                    title={`${label} contrast, 4.5 is the minimum`}
-                    data-low={ratio < 4.5 || undefined}
-                  >
-                    <dt>{label}</dt>
-                    <dd>
-                      {(Math.floor(ratio * 10) / 10).toFixed(1)} {grade}
-                    </dd>
-                  </div>
-                )
-              })}
-            </dl>
-            {codeOf(start) !== code && (
               <button
                 type="button"
                 className="uc-button"
                 aria-pressed={comparing}
                 title="See the default theme"
+                disabled={start === code}
                 onClick={() => setComparing(!comparing)}
               >
                 Compare
               </button>
-            )}
-            {!theme && (
-              <button
-                type="button"
-                className="uc-button"
-                title="Keep it in this browser"
-                onClick={() => {
-                  const used = saved.map(({ name }) => Number(/^Yours (\d+)$/.exec(name)?.[1] ?? 0))
-                  const name = `Yours ${Math.max(0, ...used) + 1}`
-                  setSaved([...saved, { name, code }])
-                }}
-              >
-                Save
-              </button>
-            )}
-            <Segments label="Preview width" options={WIDTHS} value={width} onChange={setWidth} />
-          </div>
-
-          {only && (
-            <p className="uc-filter">
-              {cards.length ? 'Cards with' : 'Component'} <b>{only}</b>
-              <button type="button" className="uc-button" onClick={() => setOnly('')}>
-                <Glyph name="close" />
-                Show all
-              </button>
-            </p>
-          )}
-
-          <DirectionProvider direction={rtl ? 'rtl' : 'ltr'}>
-            <IconContext.Provider value={library}>
-              <div
-                className="uc-preview ui-surface"
-                data-ui-create-preview=""
-                dir={rtl ? 'rtl' : 'ltr'}
-                style={{ maxWidth: width === 'full' ? undefined : width }}
-              >
-                {page === 'screens' && !only ? (
-                  <Screens config={c} data={data} />
-                ) : (page === 'components' && !only) || (only && !cards.length) ? (
-                  <Components
-                    items={
-                      only ? data.components.filter(({ name }) => name === only) : data.components
-                    }
-                    onCopy={(name) =>
-                      void copy(
-                        componentsCommand(config, [name], fw.id, manager, data),
-                        'Command copied',
-                      )
-                    }
-                  />
-                ) : (
-                  <div className="uc-wall">
-                    {cards.map(({ names, label, Card }) => (
-                      <section key={label ?? names.join()} className="uc-card">
-                        {label ? (
-                          <p className="uc-card-name">{label}</p>
-                        ) : (
-                          <button
-                            type="button"
-                            className="uc-card-name"
-                            title="Copy the add command"
-                            onClick={() =>
-                              void copy(
-                                componentsCommand(config, names, fw.id, manager, data),
-                                'Command copied',
-                              )
-                            }
-                          >
-                            {names.join(' · ')}
-                            <span>Copy command</span>
-                          </button>
-                        )}
-                        <Card />
-                      </section>
-                    ))}
+            </div>
+            <DirectionProvider direction={rtl ? 'rtl' : 'ltr'}>
+              <IconContext.Provider value={library}>
+                <div className="uc-view">
+                  <div
+                    className="uc-preview ui-surface"
+                    data-ui-create-preview=""
+                    data-page={page}
+                    dir={rtl ? 'rtl' : 'ltr'}
+                    style={{ maxWidth: width === 'full' ? undefined : width }}
+                  >
+                    {page === 'screens' ? (
+                      <Screens config={c} data={data} />
+                    ) : page === 'components' ? (
+                      <Components items={data.components} finder={finder} onCopy={copyCommand} />
+                    ) : (
+                      <CardWall cards={cards} onCopy={copyCommand} />
+                    )}
                   </div>
-                )}
-              </div>
-            </IconContext.Provider>
-          </DirectionProvider>
-        </main>
-      </div>
-
-      <CodeWindow
-        open={shown === 'code'}
-        onClose={() => setShown(null)}
+                </div>
+              </IconContext.Provider>
+            </DirectionProvider>
+            <dl className="uc-contrast" aria-label="Contrast">
+              {CHECKS.map(([label, text, ground]) => {
+                const ratio = contrast(colors[text], colors[ground])
+                const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'too low'
+                return (
+                  <div key={label} data-low={ratio < 4.5 || undefined}>
+                    <dt>{label}</dt>
+                    <dd>
+                      {(Math.floor(ratio * 10) / 10).toFixed(1)} to 1, {grade}
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </div>
+        </div>
+      </header>
+      <TakeIt
         config={config}
         data={data}
         fw={fw}
         onFramework={setFramework}
         manager={manager}
         onManager={setManager}
-        onPointer={(on) => commit({ pointer: on ? 1 : 0 })}
-      />
-      <OpenWindow
-        open={shown === 'open'}
-        onClose={() => setShown(null)}
-        onPick={(next) => {
-          pick(next)
-          setShown(null)
-        }}
-      />
-      <FindWindow
-        open={shown === 'find'}
-        onClose={() => setShown(null)}
-        onPick={show}
-        items={data.components}
       />
     </div>
   )

@@ -1,15 +1,16 @@
-import { component$, useSignal } from "@qwik.dev/core"
+import { $, component$ } from "@qwik.dev/core"
+import { useAction } from "@hamur/adapter-qwik"
 import { saveSubmit } from "#server"
 
 export default component$(() => {
-  const saved = useSignal<string>()
+  const save = useAction($(saveSubmit))
   return (
     <main>
       <h1>Submit</h1>
-      <button type="button" onClick$={async () => (saved.value = (await saveSubmit({ title: "json" })).saved)}>
+      <button type="button" onClick$={() => save.run({ title: "json" })}>
         Submit JSON
       </button>
-      <p>{`Saved: ${saved.value ?? "none"}`}</p>
+      <p>{`Saved: ${save.state?.saved ?? "none"}`}</p>
     </main>
   )
 })

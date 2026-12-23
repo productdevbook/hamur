@@ -1,0 +1,162 @@
+/* The site's tokens, light and dark through `light-dark()`: `data-theme` is set before the first
+   paint (lib/theme.ts), else the system's scheme applies. `data-wall` on <html> is the area's
+   color (components/Shell.tsx). */
+@layer site, properties, theme, base, components, utilities;
+
+:root {
+  color-scheme: light dark;
+  /* The walls, and the ink that reads on every one of them in both themes. */
+  --pink: light-dark(#ff9fb8, #f28aa6);
+  --green: light-dark(#4fc58a, #43b57c);
+  --blue: light-dark(#7db4ff, #6ba4f2);
+  --orange: light-dark(#ff7a4d, #f06d42);
+  --grey: light-dark(#c9cfda, #a7afbd);
+  --wall: var(--pink);
+  --ink: #17181c;
+  /* The page. */
+  --bg: light-dark(#ffffff, #121317);
+  --subtle: light-dark(#f1f3f6, #1c1e24);
+  --raise: light-dark(#e4e8ee, #2b2e36);
+  --fg: light-dark(#17181c, #f1f3f7);
+  --fg2: light-dark(#363a44, #d4d9e3);
+  --muted: light-dark(#5a606c, #a7aebb);
+  --muted2: light-dark(#626977, #99a1b0);
+  --line-soft: light-dark(#e6e9ee, #2a2d36);
+  --line: light-dark(#d9dde4, #343843);
+  --line-strong: light-dark(#8b93a2, #6f7686);
+  --link: light-dark(#1c4fc4, #93bcff);
+  --focus: var(--link);
+  --danger: light-dark(#b3182f, #ff8c9c);
+  --code: var(--subtle);
+  --scrim-bg: light-dark(rgb(15 17 22 / 0.5), rgb(0 0 0 / 0.6));
+  --shadow-pop: 0 14px 34px light-dark(rgb(10 14 22 / 0.2), rgb(0 0 0 / 0.6));
+  /* The case: the dark band that holds the keys. */
+  --case: light-dark(#17181c, #23262e);
+  --case-2: light-dark(#2b2e36, #363a45);
+  --case-fg: #ffffff;
+  --case-fg2: #d4d9e3;
+  --case-muted: light-dark(#a9b0be, #adb4c2);
+  --foot: light-dark(#17181c, #0b0c0f);
+  /* The cap: its top, its side and its legend; `--u` is its height, `--w` its width in heights. */
+  --cap: light-dark(#ffffff, #eceff4);
+  --cap-side: light-dark(#bcc3d0, #9aa2b1);
+  --cap-leg: #17181c;
+  --cap-off: light-dark(#30333d, #3b3f4a);
+  --cap-off-side: light-dark(#08090b, #121418);
+  --cap-off-leg: light-dark(#8d95a5, #a0a7b5);
+  /* Type. */
+  --font-sans: Onest, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --text-page: clamp(40px, 5.4vw, 80px);
+  --text-part: clamp(38px, 4.4vw, 64px);
+  --text-h2: 34px;
+  --text-h3: 22px;
+  --text-lead: clamp(17px, 1.4vw, 20px);
+  /* Measures. */
+  --head: 64px;
+  --side: 264px;
+  --pad: clamp(20px, 3.2vw, 48px);
+  --radius-case: 16px;
+  --radius: 12px;
+  --radius-control: 9px;
+  /* The examples' tokens (ui-examples' stylesheets), on <html>: their popups portal out. */
+  --demo-text: var(--fg);
+  --demo-muted: var(--muted);
+  --demo-border: light-dark(#d4d9e1, #3c414d);
+  --demo-border-strong: var(--line-strong);
+  --demo-surface: light-dark(#ffffff, #1c1e24);
+  --demo-hover: light-dark(#ffe0e8, #3a2a31);
+  --demo-accent: var(--fg);
+  --demo-on-accent: var(--bg);
+  --demo-track: light-dark(#d4d9e1, #3c414d);
+  --demo-thumb: var(--fg);
+  --demo-ring: var(--focus);
+  --demo-font: var(--font-sans);
+  --demo-mono: var(--font-mono);
+  --demo-danger: light-dark(#c5203e, #ff8c9c);
+  --demo-on-danger: light-dark(#ffffff, #17181c);
+  --demo-error: var(--danger);
+  --demo-shadow: 0 14px 34px -8px light-dark(rgb(10 14 22 / 0.28), rgb(0 0 0 / 0.7));
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+[data-wall='green'] {
+  --wall: var(--green);
+}
+[data-wall='blue'] {
+  --wall: var(--blue);
+}
+[data-wall='orange'] {
+  --wall: var(--orange);
+}
+[data-wall='grey'] {
+  --wall: var(--grey);
+}
+/* Chinese shares its characters with Japanese: each language asks for its own faces. */
+:root:lang(ja) {
+  --font-sans: Onest, 'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', system-ui, sans-serif;
+}
+:root:lang(ko) {
+  --font-sans:
+    Onest, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', system-ui, sans-serif;
+}
+:root:lang(zh) {
+  --font-sans: Onest, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+}
+
+/* What the site's own elements start from. It is in a layer under the styled layer's, so a class of
+   either wins over it, and it stops at an example. */
+@layer site {
+  html,
+  body {
+    margin: 0;
+    background: var(--bg);
+    font: 16px/1.45 var(--demo-font);
+  }
+  html {
+    scroll-padding-top: calc(var(--head) + 20px);
+    -webkit-text-size-adjust: 100%;
+  }
+  :where(.ds, .ds *):where(:not(.cp-mount *, .ui-surface, .ui-surface *)) {
+    box-sizing: border-box;
+  }
+  :where(.ds)
+    :where(h1, h2, h3, h4, p, ul, ol, dl, dd, pre, figure, table):where(
+      :not(.cp-mount *, .ui-surface *)
+    ) {
+    margin: 0;
+  }
+  :where(.ds) :where(h1, h2, h3, h4):where(:not(.cp-mount *, .ui-surface *)) {
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  :where(.ds) :where(ul, ol):where(:not(.cp-mount *, .ui-surface *)) {
+    padding: 0;
+    list-style: none;
+  }
+  :where(.ds) :where(p):where(:not(.cp-mount *, .ui-surface *)) {
+    text-wrap: pretty;
+  }
+  :where(.ds) :where(a):where(:not(.cp-mount *, .ui-surface *)) {
+    color: inherit;
+  }
+  :where(.ds) :where(button, input, select):where(:not(.cp-mount *, .ui-surface *)) {
+    font: inherit;
+    color: inherit;
+  }
+  :where(.ds) :where(button):where(:not(.cp-mount *, .ui-surface *)) {
+    cursor: pointer;
+  }
+  :where(.ds) :where(code, pre, kbd):where(:not(.cp-mount *, .ui-surface *)) {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+  }
+}

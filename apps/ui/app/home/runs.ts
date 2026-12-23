@@ -3,7 +3,7 @@ import type { Result, Run } from '../../../../bench/history'
 import history from '../../../../scripts/ui/reports/benchmarks.json'
 import type { Copy } from './copy'
 import { langOf, type Lang } from './lang'
-import { APPS, CHARTS, LONGER, METRICS, NAVS, P99, TRENDS, type App, type Chart, type Metric, type Nav, type Trend } from './metrics'
+import { APPS, CHARTS, LONGER, METRICS, P99, type App, type Chart, type Metric } from './metrics'
 
 const CHARTED = 30
 const LISTED = 10
@@ -28,12 +28,12 @@ export interface Line {
 
 export interface AppRuns {
   /** A figure the newest run lacks has no bars. */
-  bars: Record<Nav | Chart, Bar[]>
+  bars: Record<Chart, Bar[]>
   /** A figure the newest run lacks has no line. */
-  trends: Partial<Record<Trend, { lines: Line[]; max: number; ticks: string[] }>>
+  trends: Partial<Record<Chart, { lines: Line[]; max: number; ticks: string[] }>>
   dates: string[]
   past: { key: string; date: string; shown: string; commit: string; cells: string[]; ran: string }[]
-  table: { name: string; cells: string[] }[]
+  table: { name: string; version: string | null; cells: string[] }[]
 }
 
 const runs = history.runs as Run[]
@@ -64,7 +64,13 @@ const FORMAT: Record<Metric, Intl.NumberFormatOptions> = {
   navSecond: MILLISECONDS,
   homeP99: { ...MILLISECONDS, maximumFractionDigits: 1 },
   postsP99: { ...MILLISECONDS, maximumFractionDigits: 1 },
-  build: { style: 'unit', unit: 'second', unitDisplay: 'narrow', minimumFractionDigits: 2, maximumFractionDigits: 2 },
+  build: {
+    style: 'unit',
+    unit: 'second',
+    unitDisplay: 'narrow',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  },
   cold: { style: 'unit', unit: 'millisecond', unitDisplay: 'narrow', maximumFractionDigits: 0 },
   install: { style: 'unit', unit: 'megabyte', unitDisplay: 'short', maximumFractionDigits: 0 },
   home: { maximumFractionDigits: 0 },
@@ -72,11 +78,18 @@ const FORMAT: Record<Metric, Intl.NumberFormatOptions> = {
   js: { style: 'unit', unit: 'kilobyte', unitDisplay: 'short', maximumFractionDigits: 0 },
 }
 
-export function readRuns(lang: Lang, t: Copy['benchmarks'], date: (iso: string, month: 'short' | 'long') => string) {
+export function readRuns(
+  lang: Lang,
+  t: Copy['benchmarks'],
+  date: (iso: string, month: 'short' | 'long') => string,
+) {
   const tag = lang === 'en' ? 'en-GB' : langOf(lang).tag
-  const say = (metric: Metric, value: number) => new Intl.NumberFormat(tag, FORMAT[metric]).format(value)
+  const say = (metric: Metric, value: number) =>
+    new Intl.NumberFormat(tag, FORMAT[metric]).format(value)
   const nameOf = ({ framework, runtime }: Pick<Result, 'framework' | 'runtime'>) =>
-    framework === 'Hamur' ? t.on.replace('{runtime}', runtime === 'bun' ? 'Bun' : 'Node') : framework
+    framework === 'Hamur'
+      ? t.on.replace('{runtime}', runtime === 'bun' ? 'Bun' : 'Node')
+      : framework
   const newest = runs[0]
 
   const NONE = '—'
@@ -84,7 +97,8 @@ export function readRuns(lang: Lang, t: Copy['benchmarks'], date: (iso: string, 
     const value = VALUE[metric](result)
     return value === undefined ? NONE : say(metric, value)
   }
-  const has = (results: Result[], metric: Metric) => results.filter((r) => VALUE[metric](r) !== undefined)
+  const has = (results: Result[], metric: Metric) =>
+    results.filter((r) => VALUE[metric](r) !== undefined)
 
   /** Hamur's two rows are one where they say the same. */
   const merged = (all: Result[], metric: Metric) => {
@@ -98,7 +112,7 @@ export function readRuns(lang: Lang, t: Copy['benchmarks'], date: (iso: string, 
       .map((result) => ({ result, name: same && isHamur(result) ? 'Hamur' : nameOf(result) }))
   }
 
-  const bars = (results: Result[], metric: Nav | Chart): Bar[] => {
+  const bars = (results: Result[], metric: Chart): Bar[] => {
     const value = (result: Result) => VALUE[metric](result)!
     const max = Math.max(...has(results, metric).map(value))
     const order = LONGER.includes(metric) ? -1 : 1
@@ -114,7 +128,7 @@ export function readRuns(lang: Lang, t: Copy['benchmarks'], date: (iso: string, 
       }))
   }
 
-  const trend = (app: App, metric: Trend, charted: Run[]) => {
+  const trend = (app: App, metric: Chart, charted: Run[]) => {
     const lines = merged(newest[app], metric).map(({ result, name }): Line => {
       const { framework, runtime } = result
       return {
@@ -136,9 +150,12 @@ export function readRuns(lang: Lang, t: Copy['benchmarks'], date: (iso: string, 
     const charted = runs.slice(0, CHARTED).toReversed()
     const cells = (result: Result) => METRICS.map((metric) => cell(result, metric))
     return {
-      bars: Object.fromEntries([...NAVS, ...CHARTS].map((m) => [m, bars(newest[app], m)])) as AppRuns['bars'],
+      bars: Object.fromEntries(CHARTS.map((m) => [m, bars(newest[app], m)])) as AppRuns['bars'],
       trends: Object.fromEntries(
-        TRENDS.filter((m) => has(newest[app], m).length > 0).map((m) => [m, trend(app, m, charted)]),
+        CHARTS.filter((m) => has(newest[app], m).length > 0).map((m) => [
+          m,
+          trend(app, m, charted),
+        ]),
       ) as AppRuns['trends'],
       dates: charted.map((run) => date(run.date, 'short')),
       past: runs.slice(0, LISTED).map((run) => ({
@@ -149,11 +166,14 @@ export function readRuns(lang: Lang, t: Copy['benchmarks'], date: (iso: string, 
         cells: cells(run[app].find((r) => isHamur(r) && r.runtime === 'bun')!),
         ran: `Bun ${run.bun}, Node ${run.node.split('.')[0]}`,
       })),
-      table: newest[app].toSorted((a, b) => Number(isHamur(b)) - Number(isHamur(a))).map((r) => ({ name: nameOf(r), cells: cells(r) })),
+      table: newest[app].map((r) => ({
+        name: nameOf(r),
+        version: isHamur(r) ? null : (r.version ?? null),
+        cells: cells(r),
+      })),
     }
   }
 
-  const others = [...newest.react, ...newest.vue].filter((r) => !isHamur(r))
   return {
     newest,
     apps: { react: appRuns('react'), vue: appRuns('vue') },
@@ -161,6 +181,5 @@ export function readRuns(lang: Lang, t: Copy['benchmarks'], date: (iso: string, 
       APPS.map((app) => [app, say('install', newest[app].find(isHamur)!.sourceMb ?? 0)]),
     ) as Record<App, string>,
     navigation: has(newest.react, 'navFirst').length > 0,
-    versions: new Intl.ListFormat(tag).format(others.map((r) => `${r.framework} ${r.version}`)),
   }
 }

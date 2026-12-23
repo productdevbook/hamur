@@ -8,7 +8,7 @@ import { uiItems } from './ui-registry.server.ts'
 import type { UiSearchEntry } from './ui-code.ts'
 
 const GUIDES: UiSearchEntry[] = [
-  ['Introduction', '/ui/introduction'],
+  ['Introduction', '/ui'],
   ['Installation', '/ui/installation'],
   ['Theming', '/ui/theming'],
   ['Dark mode', '/ui/dark-mode'],

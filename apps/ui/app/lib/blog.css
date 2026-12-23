@@ -1,207 +1,118 @@
-/* A Markdown article (prefix `bl-`): a guide of the handbook, and the text of a post. Tokens are shell.css's, the
-   shared parts ui.css's; text is Inter, and dates, labels, tags and code are Paper Mono. */
-
-/* A post: its head. */
-.bl-post {
-  max-width: 720px;
+/* The blog (prefix `bl-`): the newest post on the wall, a post's title and text. */
+.bl-newest {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 40px;
+  margin-top: 28px;
+  text-decoration: none;
 }
-.bl-title {
-  text-wrap: balance;
+.bl-newest h2 {
+  font-size: clamp(28px, 2.9vw, 42px);
 }
-/* The article. Text keeps a reading measure of 640px (about 75 characters at 17px); code,
-   tables and figures may use the article's full 720px. */
-.bl-prose {
-  margin-top: 40px;
-  font: 17px/29px var(--font-sans);
-  color: var(--fg2);
-  overflow-wrap: break-word;
+.bl-newest:hover h2 {
+  text-decoration: underline 3px;
+  text-underline-offset: 6px;
 }
-.bl-prose > :is(p, ul, ol, blockquote, h2, h3) {
-  max-width: 640px;
+.bl-newest > :last-child {
+  padding-bottom: 34px;
 }
-.bl-prose > :first-child {
-  margin-top: 0;
+.bl-newest p {
+  margin-top: 14px;
 }
-.bl-prose p {
-  margin: 0 0 20px;
-}
-/* More room above a heading than below it, as on every page of the site. */
-.bl-prose :is(h2, h3) {
-  color: var(--fg);
-  text-wrap: balance;
-  scroll-margin-top: 16px;
-}
-.bl-prose h2 {
-  margin: 56px 0 14px;
-  font: 900 27px/32px var(--font-display);
-  letter-spacing: 0;
-}
-.bl-prose h3 {
-  margin: 36px 0 10px;
-  font: 600 18px/26px var(--font-sans);
-  letter-spacing: -0.01em;
-}
-.bl-prose h2 + h3 {
-  margin-top: 20px;
-}
-.bl-prose strong {
-  font-weight: 600;
-  color: var(--fg);
-}
-/* A link keeps its color: the underline is thin and grey at rest, thick and dark on hover. */
-.bl-prose a {
-  text-decoration: underline 1px var(--muted2);
-  text-underline-offset: 3px;
-}
-.bl-prose a:hover {
-  text-decoration: underline 2px currentColor;
-}
-.bl-prose :not(pre) > code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--raise);
-  font-family: var(--font-mono);
-  font-size: 0.84em;
-  color: var(--fg);
-  overflow-wrap: anywhere;
-}
-.bl-prose :is(ul, ol) {
-  margin: 0 0 20px;
-  padding-left: 24px;
-}
-.bl-prose li {
-  margin: 6px 0;
-  padding-left: 4px;
-}
-.bl-prose li::marker {
-  color: var(--muted2);
-}
-.bl-prose ol > li::marker {
-  font: 13px var(--font-mono);
-}
-.bl-prose li > :is(ul, ol) {
-  margin: 6px 0 0;
-}
-.bl-prose li > p {
-  margin: 10px 0 0;
-}
-/* A quote is set larger and darker, behind a 2px bar of the text color. */
-.bl-prose blockquote {
-  margin: 28px 0;
-  padding: 2px 0 2px 20px;
-  border-left: 2px solid var(--fg);
-  font-size: 19px;
-  line-height: 30px;
-  letter-spacing: -0.005em;
-  color: var(--fg);
-}
-.bl-prose blockquote > :last-child {
-  margin-bottom: 0;
-}
-.bl-prose hr {
-  margin: 44px 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-/* A code block: the site's code panel (ui.css `u-code`) under a bar with its name and Copy. */
-.bl-code,
-.bl-table,
-.bl-figure {
-  margin: 28px 0;
-}
-.bl-code {
-  border: 1px solid var(--line);
-  border-radius: 10px;
+.bl-art {
+  padding: 34px 34px 0;
   overflow: hidden;
+  border-radius: var(--radius-case) var(--radius-case) 0 0;
+  background: var(--bg);
 }
-.bl-code-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
-  padding: 0 6px 0 18px;
-  border-bottom: 1px solid var(--line-soft);
-  background: var(--subtle);
-  font: 12px/16px var(--font-mono);
+.bl-core {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: -6px;
+}
+.bl-core text {
+  font-weight: 700;
+  text-anchor: middle;
+}
+.bl-core-body {
+  fill: light-dark(#17181c, #3a3e4a);
+}
+.bl-by {
+  margin-top: 14px;
+  font-weight: 600;
+}
+.bl-by > * {
+  white-space: nowrap;
+}
+.bl-list > li + li {
+  margin-top: 34px;
+}
+.u-wall h1:has(> .bl-title) {
+  max-width: 18em;
+  font-size: clamp(36px, 4.6vw, 66px);
+}
+.bl-english {
   color: var(--muted);
 }
-.bl-code .u-code pre {
-  padding: 16px 18px;
+.bl-prose .u-code pre {
+  max-height: none;
 }
-/* A table: ui.css `u-tbl` in a box that scrolls sideways when the page is narrower than it. */
-.bl-table .u-tbl {
+.bl-prose .u-tbl {
   min-width: 520px;
-  font-size: 14px;
-  line-height: 22px;
 }
-.bl-table .u-tbl td {
-  color: var(--fg2);
+.bl-prose blockquote {
+  margin-inline: 0;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: var(--subtle);
 }
-.bl-table .u-tbl td:first-child {
-  font-weight: 500;
-  color: var(--fg);
-}
-.bl-table .u-tbl [data-num] {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.bl-table .u-tbl td[data-num] {
-  font: 13px/22px var(--font-mono);
-}
-.bl-table:focus-visible {
-  outline-offset: -2px;
-  border-radius: 8px;
+.bl-prose hr {
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 .bl-figure img {
   display: block;
   max-width: 100%;
   height: auto;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--subtle);
+  border-radius: var(--radius);
 }
 .bl-figure figcaption {
   margin-top: 10px;
-  font: 12px/18px var(--font-mono);
   color: var(--muted);
+  font-size: 15px;
 }
-
-.bl-pager {
-  max-width: 720px;
+.bl-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
 }
-.bl-pager a {
-  max-width: 46%;
-  text-wrap: balance;
+.bl-none {
+  max-width: 20em;
+  padding: 16px 0;
 }
-
-/* Under 820px the top bar is sticky: a heading reached from a link stops below it. */
-@media (max-width: 819.98px) {
-  .bl-prose :is(h2, h3) {
-    scroll-margin-top: 68px;
-  }
-  .bl-prose {
-    margin-top: 32px;
-  }
-  .bl-prose h2 {
-    margin-top: 44px;
-    font-size: 22px;
-    line-height: 30px;
-  }
+.bl-none + * {
+  justify-self: end;
 }
-@media (max-width: 640px) {
-  .bl-prose {
-    font-size: 16px;
-    line-height: 27px;
+.bl-none:last-child {
+  text-align: right;
+}
+.u-pager .bl-none > :last-child {
+  color: var(--fg);
+  font-size: 17px;
+}
+@media (max-width: 720px) {
+  .bl-newest {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
   }
-  .bl-prose blockquote {
-    padding-left: 16px;
-    font-size: 17px;
-    line-height: 28px;
+  .bl-newest > :last-child {
+    grid-row: 1;
+    padding-bottom: 0;
   }
-  .bl-code .u-code pre {
-    padding: 14px;
-    font-size: 12.5px;
+  .bl-art {
+    padding: 22px 18px 0;
   }
 }

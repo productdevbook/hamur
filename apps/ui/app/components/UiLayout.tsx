@@ -1,153 +1,96 @@
 /**
- * The `/ui` section's pages in the docs shell (10 · Docs): `DocsLayout` with the section's
- * remembered framework (`lib/ui-framework.ts`), the eyebrow and title every page starts with, and
- * the small pieces the pages share (a copyable command, a step's heading).
+ * The `/ui` section's pages: the shell with the section's remembered framework
+ * (`lib/ui-framework.ts`), and the small pieces its pages share.
  */
-import { Button } from '@hamur/ui-react/button'
-import { Collapsible } from '@hamur/ui-react/collapsible'
-import { useId, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import type { FrameworkInfo } from '../../../ui-showcase/src/site'
 import { named } from '../lib/live'
-import { landsAt, langOf } from '../lib/ui-code'
+import { landsAt, langOf, type ProofTools } from '../lib/ui-code'
 import { useUiFramework } from '../lib/ui-framework'
-import { DocsLayout, type RailLink, type TocItem } from './DocsLayout'
-import { Code, PageToasts, useCopyText } from './LivePreview'
-import { PageTitle } from './PageActions'
-import '../lib/component-page.css'
+import { CodeBlock } from './parts'
+import { Shell, type RailLink } from './Shell'
 import '../lib/ui-pages.css'
 
-/** The section's pages, for the sidebar's UI group and the pages' previous and next. */
-export const UI_GUIDES = [
-  { href: '/ui/introduction', label: 'Introduction' },
-  { href: '/ui/installation', label: 'Installation' },
-  { href: '/ui/theming', label: 'Theming' },
-  { href: '/ui/dark-mode', label: 'Dark mode' },
-  { href: '/ui/cli', label: 'CLI' },
-  { href: '/ui/themes', label: 'Themes' },
-  { href: '/ui/create', label: 'Create' },
-  { href: '/ui/components', label: 'Components' },
-]
-
+/** `children` give the page, a `Wall` and what is under it, in the section's framework. */
 export function UiLayout({
-  section,
-  title,
-  lead,
-  toc,
-  links,
   counterpart,
-  actions,
+  framework,
   children,
 }: {
-  /** The eyebrow after "UI". */
-  section: string
-  /** This page in the docs (the headless component's page), for the section switch. */
+  /** This page in the docs (the headless component's page), for the header's links. */
   counterpart?: string | null
-  title: string
-  lead: ReactNode
-  toc?: TocItem[]
-  links?: RailLink[]
-  /** The title row's actions (a component page's `PageActions`), in the page's framework. */
-  actions?: (fw: FrameworkInfo) => ReactNode
+  /** The framework the page's own address names. */
+  framework?: string | null
   children: (fw: FrameworkInfo, setFramework: (id: string) => void) => ReactNode
 }) {
-  const [fw, setFramework] = useUiFramework()
+  const [fw, setFramework] = useUiFramework(framework)
   return (
-    <PageToasts>
-      <DocsLayout
-        framework={fw}
-        onFrameworkChange={setFramework}
-        toc={toc}
-        links={links}
-        counterpart={counterpart}
-      >
-        <div className="cp-page ui-page" data-fw={fw.id}>
-          <header className="cp-head">
-            <p className="u-row u-eyebrow">
-              <span>UI</span>
-              <span aria-hidden="true">·</span>
-              <span>{section}</span>
-              <span aria-hidden="true">·</span>
-              <span className="ds-dot" style={{ background: fw.color }} aria-hidden="true" />
-              <b data-ui-framework={fw.id}>{fw.label}</b>
-            </p>
-            <PageTitle title={title}>{actions?.(fw)}</PageTitle>
-            <p className="u-lead">{lead}</p>
-          </header>
-          {children(fw, setFramework)}
-        </div>
-      </DocsLayout>
-    </PageToasts>
+    <Shell area="styled" framework={[fw, setFramework]} counterpart={counterpart}>
+      <div className="ui-page" data-fw={fw.id} data-ui-framework={fw.id}>
+        {children(fw, setFramework)}
+      </div>
+    </Shell>
   )
 }
 
-export function UiSection({
-  id,
-  title,
-  children,
+export const UI_CRUMB = <a href="/ui">Styled layer</a>
+
+/** The rail's links of a page whose source is `path` in the repository. */
+export const uiLinks = (path: string): RailLink[] => [
+  { href: `${GITHUB_URL}/blob/HEAD/${path}`, label: 'Edit this page' },
+  { href: `${GITHUB_URL}/tree/HEAD/packages/ui`, label: 'View source' },
+  { href: `${GITHUB_URL}/issues/new`, label: 'Report an issue' },
+]
+
+/** Where a framework's items are under `/r/`: SvelteKit installs shadcn-svelte's. */
+export const registryDir = (fw: string) => (fw === 'svelte' ? 'shadcn-svelte' : fw)
+
+/** The CLI command for a framework: shadcn's, or shadcn-svelte's for a SvelteKit app. */
+export function addCommand(fw: string, url: string, tools: ProofTools) {
+  return `npx ${fw === 'svelte' ? tools.shadcnSvelte : tools.shadcn} add ${url}`
+}
+
+/** The page before and after this one. */
+export function UiPager({
+  prev,
+  next,
 }: {
-  id: string
-  title: string
-  children: ReactNode
+  prev?: { href: string; label: string }
+  next?: { href: string; label: string }
 }) {
   return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className="u-h2">
-        {title}
-      </h2>
-      {children}
-    </section>
+    <nav aria-label="Pagination" className="u-pager">
+      {prev && (
+        <a href={prev.href} rel="prev">
+          <span>Previous</span>
+          {prev.label}
+        </a>
+      )}
+      {next && (
+        <a href={next.href} rel="next">
+          <span>Next</span>
+          {next.label}
+        </a>
+      )}
+    </nav>
   )
 }
 
-/** A command in the install box, with Copy. */
-export function Command({ command, label = 'Command' }: { command: string; label?: string }) {
-  const copy = useCopyText()
+/** A file the reader writes. */
+export function FileBlock({ name, code, lang }: { name: string; code: string; lang: string }) {
   return (
-    <div className="u-row u-install ui-command" data-ui-command="">
-      <code>{command}</code>
-      <Button
-        className="u-btn"
-        data-variant="ghost"
-        onClick={() => void copy(command, `${label} copied`)}
-      >
-        Copy
-      </Button>
+    <div className="ui-file">
+      <CodeBlock code={code} lang={lang} name={name} />
     </div>
   )
 }
 
-/** The CLI command for a framework: shadcn's, or shadcn-svelte's for a SvelteKit app. */
-export function addCommand(
-  fw: string,
-  url: string,
-  tools: { shadcn: string; shadcnSvelte: string },
-) {
-  return `npx ${fw === 'svelte' ? tools.shadcnSvelte : tools.shadcn} add ${url}`
-}
-
-/** One emitted file, clamped until opened, as the component pages clamp an example's code. */
+/** One emitted file of a registry item, where the CLI puts it. */
 export function EmittedFile({ fw, target, code }: { fw: string; target: string; code: string }) {
-  const [open, setOpen] = useState(false)
-  const id = useId()
-  const shown = named(code)
   return (
-    <div className="u-box ui-file" data-ui-file={target}>
-      <div className="u-row cp-codehead">
-        <span className="cp-filetab" data-current="">
-          {landsAt(target, fw)}
-        </span>
-      </div>
-      <Collapsible.Root open={open} onOpenChange={setOpen}>
-        <div className="cp-clamp" data-expanded={open || undefined}>
-          <Code code={shown} lang={langOf(target)} id={id} />
-          {!open && <div aria-hidden="true" className="cp-fade" />}
-        </div>
-        <div className="u-row cp-clamp-foot">
-          <Collapsible.Trigger className="u-btn" data-variant="ghost" aria-controls={id}>
-            {open ? 'Hide code' : 'Show code'}
-          </Collapsible.Trigger>
-        </div>
-      </Collapsible.Root>
+    <div className="ui-file" data-ui-file={target}>
+      <CodeBlock code={named(code)} lang={langOf(target)} name={landsAt(target, fw)} />
     </div>
   )
 }

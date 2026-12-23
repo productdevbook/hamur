@@ -35,4 +35,12 @@ export const DIAGNOSTICS = {
       "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
     fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
   },
+  HAMUR_E4106: {
+    title: "useCookie of the Vue adapter runs outside a component on the server",
+    message:
+      'useCookie("{name}") of @hamur/adapter-vue needs a component on the server; in a route middleware use useCookie("{name}", {{ app: ctx.app }}).get() of hamur/app',
+    cause:
+      "`useCookie` of `@hamur/adapter-vue` finds the request it reads through the component that calls it. A route middleware, a plugin or a function called after an `await` has no component, and a server answers many requests at once, so the cookies could be another visitor's.",
+    fix: 'In a route middleware import `useCookie` from `hamur/app` and give it the app of the third argument: `useCookie("session", { app: ctx.app })`. It has `get()` and `set(value)` in place of `.value`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>
