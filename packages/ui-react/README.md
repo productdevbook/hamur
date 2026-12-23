@@ -462,7 +462,9 @@ own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are t
 `tests/ui/src/bottom-navigation/`) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance)
 (`src/bottom-navigation/`). `header` (not upstream) is `createParts` over dom's `headerPrimitive` (Root) and
-`headerRowPrimitive` (Row: each its own instance) (`src/header/`). Nothing else here differs from upstream's exports.
+`headerRowPrimitive` (Row: each its own instance) (`src/header/`). `drill-down-menu` (not upstream) is `createParts` over dom's
+`drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level and its parts:
+each Level its own instance, given the Root's) (`src/drill-down-menu/`). Nothing else here differs from upstream's exports.
 
 ## Color Mode
 

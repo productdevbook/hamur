@@ -70,6 +70,7 @@ import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
 import { Sticky } from '@base-ui/react/sticky'
 import { Header } from '@base-ui/react/header'
+import { DrillDownMenu } from '@base-ui/react/drill-down-menu'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
@@ -457,6 +458,7 @@ const components: Record<string, unknown> = {
   BottomNavigation,
   Sticky,
   Header,
+  DrillDownMenu,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

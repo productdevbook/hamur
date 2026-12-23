@@ -302,6 +302,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
+  'drill-down-menu': /^(DrillDownMenu|drill-down-menu\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -502,6 +503,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'bottom-navigation': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'drill-down-menu': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1124,6 +1129,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'drill-down-menu': react(
+      'packages/ui-react/src/drill-down-menu/level/DrillDownMenuLevel.tsx',
+      'DrillDownMenuLevel',
+    ),
     'live-announcer': react(
       'packages/ui-react/src/live-announcer/LiveAnnouncer.tsx',
       'LiveAnnouncer',
@@ -1227,6 +1236,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
+    'drill-down-menu': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1629,6 +1639,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     header: {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'drill-down-menu': {
+      file: 'packages/ui-svelte/src/drill-down-menu/parts/DrillDownMenuRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'bottom-navigation': {

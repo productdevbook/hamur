@@ -175,6 +175,14 @@ const SHARED: Record<string, Record<string, string>> = {
     Label: 'bottom-navigation-item-label',
     Badge: 'bottom-navigation-item-badge',
   },
+  'drill-down-menu': {
+    Back: 'drill-down-menu-level-back',
+    Title: 'drill-down-menu-level-title',
+    List: 'drill-down-menu-level-list',
+    Item: 'drill-down-menu-level-item',
+    Link: 'drill-down-menu-level-link',
+    Trigger: 'drill-down-menu-level-trigger',
+  },
   sidebar: {
     MenuButton: 'sidebar-menu-item-button',
     MenuLabel: 'sidebar-menu-item-label',

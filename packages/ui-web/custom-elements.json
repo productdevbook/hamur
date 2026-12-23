@@ -63565,6 +63565,323 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/drill-down-menu/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-drill-down-menu",
+          "attributes": [
+            {
+              "name": "navigation-keys",
+              "fieldName": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Up, Down, Home and End move focus between the rows of the Level, the arrow toward the end\nopens the focused Trigger and the arrow toward the start goes back."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "path",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `pathchange` event. The values of the open Levels below the root, the last one shown. An empty array shows the root."
+            },
+            {
+              "kind": "field",
+              "name": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Up, Down, Home and End move focus between the rows of the Level, the arrow toward the end\nopens the focused Trigger and the arrow toward the start goes back.",
+              "attribute": "navigation-keys",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the menu: `back`, the name of a Back with no text of its own (\"Back\")."
+            },
+            {
+              "kind": "field",
+              "name": "onPathChangeComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once the slide to another Level has finished."
+            }
+          ],
+          "events": [
+            {
+              "name": "pathchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `path` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-drill-down-menu-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu",
+          "declaration": {
+            "name": "Root",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/drill-down-menu/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-drill-down-menu-level",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value a Trigger and `path` name the Level by. The root Level has none."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value a Trigger and `path` name the Level by. The root Level has none.",
+              "attribute": "value",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Back",
+          "tagName": "hamur-drill-down-menu-back",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Title",
+          "tagName": "hamur-drill-down-menu-title",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-drill-down-menu-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-drill-down-menu-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-drill-down-menu-link",
+          "attributes": [
+            {
+              "name": "active",
+              "fieldName": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current page: it gets `aria-current=\"page\"` and `data-active`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current page: it gets `aria-current=\"page\"` and `data-active`.",
+              "attribute": "active",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-drill-down-menu-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The `value` of the Level it opens."
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu-level",
+          "declaration": {
+            "name": "Root",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu-back",
+          "declaration": {
+            "name": "Back",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu-title",
+          "declaration": {
+            "name": "Title",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drill-down-menu-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/drill-down-menu/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

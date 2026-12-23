@@ -2657,6 +2657,8 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // The root Level and the Levels Men and Shoes, each with its Back and Title (`drillDownMenuTree`).
+  'drill-down-menu': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],

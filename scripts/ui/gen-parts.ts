@@ -481,6 +481,8 @@ const COMPONENTS = [
   'sticky',
   'header',
   'header-row',
+  'drill-down-menu',
+  'drill-down-menu-level',
 ] as const
 
 /**
@@ -653,6 +655,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'sticky',
   'header',
   'header-row',
+  'drill-down-menu',
+  'drill-down-menu-level',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -749,6 +753,10 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
   'bottom-navigation-item': {
     root: 'hamur-bottom-navigation-item',
     parts: 'hamur-bottom-navigation',
+  },
+  'drill-down-menu-level': {
+    root: 'hamur-drill-down-menu-level',
+    parts: 'hamur-drill-down-menu',
   },
 }
 
@@ -1146,6 +1154,12 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     component: 'BottomNavigation',
     root: 'Item',
     names: { root: 'Item' },
+  },
+  'drill-down-menu-level': {
+    component: 'DrillDownMenu',
+    root: 'Level',
+    names: { root: 'Level' },
+    before: { from: '../drillDownMenuParts.svelte', name: 'useDrillDownMenuLevel' },
   },
   'progress-group-item': {
     component: 'ProgressGroup',
@@ -4963,6 +4977,50 @@ const ANGULAR_NAMES: Record<
       class: 'SidebarSubmenu',
       selector: 'hamurSidebarSubmenu',
       exportAs: 'hamurSidebarSubmenu',
+    },
+  },
+  'drill-down-menu': {
+    root: {
+      payloads: { onPathChangeComplete: 'path' },
+      types: { onPathChangeComplete: 'string[]' },
+    },
+  },
+  'drill-down-menu-level': {
+    root: {
+      class: 'DrillDownMenuLevel',
+      selector: 'hamurDrillDownMenuLevel',
+      exportAs: 'hamurDrillDownMenuLevel',
+      hooks: { from: '../drillDownMenuParts', name: 'injectDrillDownMenuLevel' },
+    },
+    back: {
+      class: 'DrillDownMenuBack',
+      selector: 'hamurDrillDownMenuBack',
+      exportAs: 'hamurDrillDownMenuBack',
+    },
+    title: {
+      class: 'DrillDownMenuTitle',
+      selector: 'hamurDrillDownMenuTitle',
+      exportAs: 'hamurDrillDownMenuTitle',
+    },
+    list: {
+      class: 'DrillDownMenuList',
+      selector: 'hamurDrillDownMenuList',
+      exportAs: 'hamurDrillDownMenuList',
+    },
+    item: {
+      class: 'DrillDownMenuItem',
+      selector: 'hamurDrillDownMenuItem',
+      exportAs: 'hamurDrillDownMenuItem',
+    },
+    link: {
+      class: 'DrillDownMenuLink',
+      selector: 'hamurDrillDownMenuLink',
+      exportAs: 'hamurDrillDownMenuLink',
+    },
+    trigger: {
+      class: 'DrillDownMenuTrigger',
+      selector: 'hamurDrillDownMenuTrigger',
+      exportAs: 'hamurDrillDownMenuTrigger',
     },
   },
   'bottom-navigation-item': {
@@ -10137,6 +10195,13 @@ const SHARED_MODULES: Record<
     types: 'bottom-navigation',
     dir: 'bottom-navigation/item',
     webModule: 'src/bottom-navigation/index.ts',
+  },
+  'drill-down-menu-level': {
+    module: 'drill-down-menu',
+    tags: 'drillDownMenuLevelTags',
+    types: 'drill-down-menu',
+    dir: 'drill-down-menu/level',
+    webModule: 'src/drill-down-menu/index.ts',
   },
   'header-row': {
     module: 'header',

@@ -107,6 +107,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { DrillDownMenu } from '../../src/drill-down-menu'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1555,6 +1556,36 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  DrillDownMenu: {
+    covers: ['drill-down-menu'],
+    render: () => (
+      <DrillDownMenu.Root aria-label="All departments" defaultPath={['men']}>
+        <DrillDownMenu.Viewport>
+          <DrillDownMenu.Level id="departments">
+            <DrillDownMenu.List>
+              <DrillDownMenu.Item>
+                <DrillDownMenu.Trigger value="men">Men</DrillDownMenu.Trigger>
+              </DrillDownMenu.Item>
+              <DrillDownMenu.Item>
+                <DrillDownMenu.Link href="#women">Women</DrillDownMenu.Link>
+              </DrillDownMenu.Item>
+            </DrillDownMenu.List>
+          </DrillDownMenu.Level>
+          <DrillDownMenu.Level id="departments-men" value="men">
+            <DrillDownMenu.Back>All departments</DrillDownMenu.Back>
+            <DrillDownMenu.Title>Men</DrillDownMenu.Title>
+            <DrillDownMenu.List>
+              <DrillDownMenu.Item>
+                <DrillDownMenu.Link href="#men" active>
+                  All Men
+                </DrillDownMenu.Link>
+              </DrillDownMenu.Item>
+            </DrillDownMenu.List>
+          </DrillDownMenu.Level>
+        </DrillDownMenu.Viewport>
+      </DrillDownMenu.Root>
     ),
   },
   BottomNavigation: {

@@ -45,6 +45,7 @@ const anatomy = {
   dialog: [K.dialogCover, K.dialogDrawing],
   'direction-provider': [K.directionProviderCover, K.directionProviderDrawing],
   drawer: [K.drawerCover, K.drawerDrawing],
+  'drill-down-menu': [K.drillDownMenuCover, K.drillDownMenuDrawing],
   editable: [K.editableCover, K.editableDrawing],
   'emoji-picker': [K.emojiPickerCover, K.emojiPickerDrawing],
   field: [K.fieldCover, K.fieldDrawing],

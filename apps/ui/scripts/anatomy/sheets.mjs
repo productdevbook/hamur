@@ -9451,3 +9451,81 @@ export function headerCover() {
     bar(80, 74, 84, 3),
   ])
 }
+
+// ════ Drill-down Menu ════════════════════════════════════════════════════════════════════════
+// Root around the Viewport, which clips the Levels side by side: the one behind to the left, the
+// active one in the frame with its Back, Title and List of Items, each a Link or a Trigger
+export function drillDownMenuDrawing() {
+  const x0 = 170,
+    w = 190,
+    top = 66,
+    h = 196,
+    row = (k) => top + 76 + k * 28
+  return frame({
+    name: 'Drill Down Menu',
+    total: 9,
+    scale: 1,
+    parts: [
+      ['Root', 'nav · data-depth'],
+      ['Viewport', 'clips · height'],
+      ['Level', 'div · inert'],
+      ['Back', 'button'],
+      ['Title', 'h2 · focused'],
+      ['List', 'ul · named by Title'],
+      ['Item', 'li'],
+      ['Link', 'a · aria-current'],
+      ['Trigger', 'button · expanded'],
+    ],
+    rowH: 20,
+    body: [
+      rect(x0 - 8, top - 8, w + 16, h + 16, 6, 'thin'),
+      rect(x0, top, w, h, 4, 'part'),
+      rect(x0 - 96, top, 88, h, 4, 'thin dashed'),
+      bar(x0 - 84, row(0), 56, 4),
+      bar(x0 - 84, row(1), 44, 4),
+      path(`M${x0 + 18} ${top + 13}L${x0 + 13} ${top + 18}L${x0 + 18} ${top + 23}`, 'ink'),
+      bar(x0 + 28, top + 18, 60, 4),
+      bar(x0 + 14, top + 46, 70, 7),
+      rect(x0 + 6, top + 62, w - 12, 112, 2, 'thin dashed'),
+      rect(x0 + 10, row(0) - 11, w - 20, 22, 2, 'thin dashed'),
+      bar(x0 + 14, row(0), 92, 4),
+      rect(x0 + 10, row(1) - 11, w - 20, 22, 2, 'part tintp'),
+      bar(x0 + 14, row(1), 68, 4),
+      bar(x0 + 14, row(2), 82, 4),
+      path(
+        `M${x0 + w - 22} ${row(2) - 5}L${x0 + w - 17} ${row(2)}L${x0 + w - 22} ${row(2) + 5}`,
+        'ink',
+      ),
+      bar(x0 + 14, row(3), 56, 4),
+      text(x0 - 96, top - 26, '--drill-down-menu-height', 'dim start'),
+      text(x0 - 96, top - 12, '[data-active] · [data-behind]', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w + 8, top - 4, 40],
+      [2, x0 + w, top + 4, 62],
+      [3, x0 + w - 4, top + 34, 84],
+      [4, x0 + 90, top + 18, 106],
+      [5, x0 + 86, top + 46, 128],
+      [6, x0 + w - 6, top + 66, 150],
+      [7, x0 + w - 10, row(0), 172],
+      [8, x0 + 84, row(1), 196],
+      [9, x0 + w - 17, row(2), 224],
+    ],
+  })
+}
+export function drillDownMenuCover() {
+  const x0 = 95,
+    w = 100,
+    top = 10
+  return cover('Drill Down Menu', [
+    rect(x0 - 50, top, 44, 80, 4, 'thin dashed'),
+    bar(x0 - 42, 34, 26, 3),
+    bar(x0 - 42, 48, 20, 3),
+    rect(x0, top, w, 80, 4, 'part'),
+    path(`M${x0 + 12} 18L${x0 + 8} 22L${x0 + 12} 26`, 'ink'),
+    bar(x0 + 8, 38, 40, 6),
+    bar(x0 + 8, 54, 56, 3),
+    bar(x0 + 8, 68, 44, 3),
+    path(`M${x0 + w - 14} 64L${x0 + w - 10} 68L${x0 + w - 14} 72`, 'ink'),
+  ])
+}

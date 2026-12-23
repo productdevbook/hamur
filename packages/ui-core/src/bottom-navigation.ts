@@ -4,6 +4,7 @@
  * warnings. Nothing here reads the DOM.
  */
 
+import { HORIZONTAL_LIST_KEYS, getListKeyTarget } from './list-keys'
 import {
   SCROLL_DIRECTION_SHOW_THRESHOLD,
   createScrollDirectionState,
@@ -150,24 +151,7 @@ export function getBottomNavigationKeyTarget(
   rtl: boolean,
 ): number | null {
   if (index < 0 || index >= count) return null
-  let next: number
-  switch (key) {
-    case 'ArrowRight':
-      next = index + (rtl ? -1 : 1)
-      break
-    case 'ArrowLeft':
-      next = index + (rtl ? 1 : -1)
-      break
-    case 'Home':
-      next = 0
-      break
-    case 'End':
-      next = count - 1
-      break
-    default:
-      return null
-  }
-  return next < 0 || next >= count || next === index ? null : next
+  return getListKeyTarget(key, index, count, HORIZONTAL_LIST_KEYS, rtl)
 }
 
 export const BOTTOM_NAVIGATION_ACTIVE_WARNING =

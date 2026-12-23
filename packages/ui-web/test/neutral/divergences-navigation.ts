@@ -1,6 +1,6 @@
 /**
  * The divergences of ProgressGroup, MeterGroup, Breadcrumb, Pagination, SegmentGroup, Stepper,
- * Timer, OverflowList, Sidebar and BottomNavigation (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
+ * Timer, OverflowList, Sidebar, BottomNavigation and DrillDownMenu (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
  * is a fragment of the full test name.
  */
 
@@ -109,6 +109,7 @@ const noRender = [
 
 /** The element is the part's custom element, not the slot's tag (`customElementRef` in `divergences.ts`): the tests that read a `tagName` (`NAV`, `OL`, `LI`, `SPAN`, `TIME`, `DIV`), the Timer's spoken and drawn texts, which the fixture finds as `span` children of the Value, and Breadcrumb's warning for a Separator that is an `li` inside an Item. */
 const customElementRef = [
+  '<DrillDownMenu /> > markup > renders a nav, divs, a ul, li, a, buttons and an h2, each with its data-slot',
   '<BottomNavigation /> > markup > renders a nav, a ul, an li and an a',
   '<BottomNavigation /> > markup > gives the List and the Items no aria attribute of their own',
   '<Breadcrumb.Ellipsis /> > renders a span hidden from assistive technology with … by default',
@@ -301,6 +302,7 @@ const noChildrenFunction = [
 
 /** The adapter has no `renderToString` (`serverRendering` in `divergences.ts`): the server markup is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
+  '<DrillDownMenu /> > server rendering > ',
   '<BottomNavigation /> > server rendering > ',
   'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
   'Sidebar > stored collapsedTo and controlled values > applies the stored state before hydration, and hydration keeps it',
@@ -339,6 +341,7 @@ const serverRendering = [
 
 /** A part has no `className` function of its state (`noStateCallback` in `divergences.ts`): its data attributes carry the state. */
 const noStateCallback = [
+  '<DrillDownMenu /> > markup > hands each part its public state',
   '<BottomNavigation /> > markup > hands the Root its collapsed and keyboardOpen state and the Link its active state',
   '<MeterGroup /> > state > passes an empty Indicator empty in its state',
   '<MeterGroup /> > state > passes each part its state in className',
@@ -355,6 +358,7 @@ const partOwnsRole = [
 
 /** A controlled key has no controlled mode (`noControlledMode` in `divergences.ts`): a `value` or `pageSize` the author does not write back still changes, and a Sidebar's `open` or `width` is its own state, which its `storageKey` stores. */
 const noControlledMode = [
+  '<DrillDownMenu /> > prop: path > stays where the app holds it when a Trigger is pressed',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while open is controlled',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while width is controlled',
   '<Pagination /> > PageSize > keeps a controlled pageSize until the prop changes',

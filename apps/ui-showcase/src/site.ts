@@ -6588,6 +6588,38 @@ const unsorted: ComponentInfo[] = [
     parts: ['Root', 'Row'],
     keys: [['Tab', 'Moves on as through any content']],
   },
+  {
+    id: 'drill-down-menu',
+    label: 'Drill Down Menu',
+    group: 'Layout',
+    blurb: 'A multi-level list of links shown one level at a time, with a back button.',
+    more: 'Links and disclosure buttons, not an ARIA menu: focus follows the level and Escape goes back.',
+    parts: ['Root', 'Viewport', 'Level', 'Back', 'Title', 'List', 'Item', 'Link', 'Trigger'],
+    keys: [
+      ['Tab', 'Moves through the rows of the level shown'],
+      ['↑ ↓ Home End', 'Moves between the rows'],
+      ['← →', 'Goes back or opens a level, mirrored right to left'],
+      ['Esc', 'Goes back a level'],
+    ],
+  },
+  {
+    id: 'drill-down-menu-drawer',
+    label: 'Drill Down Menu Drawer',
+    group: 'Layout',
+    blurb: 'A menu button that opens the levels in a panel, at the current page.',
+    more: 'A followed link closes the Drawer; Escape goes back a level before it closes it.',
+    parts: ['Root', 'Viewport', 'Level', 'Back', 'Title', 'List', 'Item', 'Link', 'Trigger'],
+    keys: [['Esc', 'Goes back a level, at the root closes the panel']],
+  },
+  {
+    id: 'drill-down-menu-responsive',
+    label: 'Drill Down Menu Responsive',
+    group: 'Layout',
+    blurb: 'A wide header with a Navigation Menu, a drill-down in a panel when it is narrow.',
+    more: 'One tree of links, two navigations, one of them displayed.',
+    parts: ['Root', 'Viewport', 'Level', 'Back', 'Title', 'List', 'Item', 'Link', 'Trigger'],
+    keys: [['Esc', 'Goes back a level, at the root closes the panel']],
+  },
 ]
 /** By name, as the sidebar and the compare select list them. */
 export const components = [...unsorted].sort((a, b) => a.label.localeCompare(b.label, 'en'))
@@ -6597,6 +6629,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'drill-down-menu',
   'header',
   'color-mode',
   'sticky',
@@ -6606,7 +6639,6 @@ export const newComponents = new Set([
   'image-compare',
   'prompt-input',
   'calendar-heatmap',
-  'lightbox',
 ])
 
 /** `0` -> `01` */

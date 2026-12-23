@@ -1036,6 +1036,19 @@ hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
 
+### Drill-down Menu
+
+Not in upstream. `DrillDownMenu` is the array of Root, Viewport, Level, Back, Title, List, Item, Link
+and Trigger, generated over dom's `drillDownMenuPrimitive` and `drillDownMenuLevelPrimitive` (`bun
+scripts/ui/gen-parts.ts drill-down-menu --framework angular`, and `drill-down-menu-level` for the
+Level's parts); a Level is given the Root's instance (`src/drill-down-menu/drillDownMenuParts.ts`).
+Put the attributes on the elements of the anatomy: `<nav hamurDrillDownMenuRoot aria-label>`,
+`<div hamurDrillDownMenuViewport>`, `<div hamurDrillDownMenuLevel value>`, and inside it a
+`<button hamurDrillDownMenuBack>`, an `<h2 hamurDrillDownMenuTitle>`, a `<ul hamurDrillDownMenuList>`
+of `<li hamurDrillDownMenuItem>`, each with an `<a hamurDrillDownMenuLink [active]>` or a
+`<button hamurDrillDownMenuTrigger value>`. The Root emits `pathChange` (`{ path, details }`) and
+`pathChangeComplete` (the path).
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the

@@ -136,6 +136,10 @@
       "min": 208180,
       "gzip": 58821
     },
+    "drill-down-menu": {
+      "min": 52769,
+      "gzip": 17521
+    },
     "editable": {
       "min": 82565,
       "gzip": 25591
@@ -670,6 +674,10 @@
       "min": 215974,
       "gzip": 61310
     },
+    "drill-down-menu": {
+      "min": 54540,
+      "gzip": 18164
+    },
     "editable": {
       "min": 86259,
       "gzip": 26833
@@ -1200,6 +1208,10 @@
       "min": 220458,
       "gzip": 61284
     },
+    "drill-down-menu": {
+      "min": 60182,
+      "gzip": 18550
+    },
     "editable": {
       "min": 88965,
       "gzip": 26561
@@ -1729,6 +1741,10 @@
     "drawer": {
       "min": 234133,
       "gzip": 63791
+    },
+    "drill-down-menu": {
+      "min": 66894,
+      "gzip": 20179
     },
     "editable": {
       "min": 116847,
@@ -2264,6 +2280,10 @@
       "min": 214453,
       "gzip": 60562
     },
+    "drill-down-menu": {
+      "min": 55196,
+      "gzip": 18127
+    },
     "editable": {
       "min": 83791,
       "gzip": 25642
@@ -2797,6 +2817,10 @@
     "drawer": {
       "min": 214298,
       "gzip": 60211
+    },
+    "drill-down-menu": {
+      "min": 61430,
+      "gzip": 19637
     },
     "editable": {
       "min": 105449,
