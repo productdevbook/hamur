@@ -1,9 +1,9 @@
 <script lang="ts">
   import { getContext } from "svelte"
   import type { Snippet } from "svelte"
-  import { DiagnosticError, renderServerIsland, serverIslandProps } from "hamur/adapter"
-  import { APP_KEY, PENDING_ISLANDS_KEY } from "./context.ts"
-  import type { AppState } from "./context.ts"
+  import { DiagnosticError, renderServerIsland, serverIslandProps, asyncDataOf } from "hamur/adapter"
+  import { APP_KEY, PENDING_ISLANDS_KEY } from "./contexts.ts"
+  import type { AppState } from "./contexts.ts"
   import type { Source } from "./store.ts"
   import { settledIsland } from "./island-html.ts"
   import { HAMUR_E4202 } from "./diagnostics/HAMUR_E4202.ts"
@@ -19,7 +19,7 @@
           renderServerIsland(app, id, name, props).attributes,
           getContext<Promise<void>[] | undefined>(PENDING_ISLANDS_KEY),
         ) ?? {})
-      : app.asyncData.hydrating
+      : asyncDataOf(app).hydrating
         ? {}
         : { name, ...(Object.keys(props).length ? { props: serverIslandProps(name, props) } : {}) }
 </script>

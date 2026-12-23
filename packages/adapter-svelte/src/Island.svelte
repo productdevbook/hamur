@@ -11,8 +11,8 @@
     renderIsland,
   } from "hamur/adapter"
   import type { IslandComponent, IslandOn } from "hamur/adapter"
-  import { APP_KEY, PENDING_ISLANDS_KEY } from "./context.ts"
-  import type { AppState } from "./context.ts"
+  import { APP_KEY, PENDING_ISLANDS_KEY } from "./contexts.ts"
+  import type { AppState } from "./contexts.ts"
   import type { Source } from "./store.ts"
   import { keptServerHTML } from "./hydrating.ts"
   import { settledIsland } from "./island-html.ts"

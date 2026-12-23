@@ -25,6 +25,7 @@ import {
   cspHash,
   fetchKey,
   locationHref,
+  routerFrom,
   setNavigateTarget,
 } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
@@ -2267,7 +2268,8 @@ test("useRouter().navigate in an island throws on an island page and navigates o
     idPrefix: "i0",
   }
   const { islandSource } = await import("./context.ts")
-  const routerOn = (context: Parameters<typeof islandSource>[2]) => islandSource(() => "", {}, context).get().router
+  const routerOn = (context: Parameters<typeof islandSource>[2]) =>
+    routerFrom(islandSource(() => "", {}, context).get().router)
   const calls: unknown[] = []
   const navigator = {
     navigate: async (to: string, options?: { replace?: boolean }) => void calls.push([to, options]),
