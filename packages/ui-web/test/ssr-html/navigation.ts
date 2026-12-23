@@ -194,10 +194,12 @@ function breadcrumb(): WebBuilder {
   }
 }
 
+const getPageHref = (page: number) => `#page-${page}`
+
 const paginationOptions = ({ link, roving, unknown, ...props }: Record<string, unknown>) => ({
   ...props,
   totalPages: unknown ? undefined : 10,
-  getPageHref: link ? (page: number) => `#page-${page}` : undefined,
+  getPageHref: link ? getPageHref : undefined,
   focusMode: roving ? 'roving' : 'tab',
 })
 

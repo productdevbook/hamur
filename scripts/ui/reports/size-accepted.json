@@ -3100,9 +3100,9 @@
     "to": 16697
   },
   "web/bottom-navigation": {
-    "decision": "220",
-    "from": 17607,
-    "to": 17898
+    "decision": "793",
+    "from": 17898,
+    "to": 18087
   },
   "web/virtualizer": {
     "decision": "221",

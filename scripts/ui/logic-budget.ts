@@ -209,6 +209,7 @@ const NEW_COMPONENTS = [
   'image-compare',
   'phone-input',
   'bottom-navigation',
+  'section-nav',
   'sticky',
   'color-mode',
   'header',

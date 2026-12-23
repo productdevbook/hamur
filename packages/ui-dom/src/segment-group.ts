@@ -27,12 +27,13 @@ import { closest } from '@hamur/ui-utils/shadowDom'
 import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
 import { warn } from '@hamur/ui-utils/warn'
 import { FormReset } from './form-reset'
+import { getMeasuredGeometry, isSameGeometry } from './indicator-geometry'
 import { Timeout } from './popups/timeout'
 import { radioPrimitive, radioTags } from './radio'
 import type { RadioView } from './radio'
 import { radioGroupPrimitive, radioGroupTags } from './radio-group'
 import type { RadioGroupApi, RadioGroupFlags, RadioGroupView } from './radio-group'
-import { TabsListObserver, computeTabActivationDirection, getTabIndicatorGeometry } from './tabs'
+import { TabsListObserver, computeTabActivationDirection } from './tabs'
 
 export interface SegmentGroupControllerParams {
   value: unknown
@@ -66,30 +67,11 @@ const INITIAL_SNAPSHOT: SegmentGroupSnapshot = {
   resizing: false,
 }
 
-function sameGeometry(a: TabIndicatorGeometry | null, b: TabIndicatorGeometry | null) {
-  if (a === null || b === null) {
-    return a === b
-  }
-  return (
-    a.left === b.left &&
-    a.right === b.right &&
-    a.top === b.top &&
-    a.bottom === b.bottom &&
-    a.width === b.width &&
-    a.height === b.height
-  )
-}
-
 function getHiddenInput(item: Element) {
   const sibling = item.nextElementSibling
   return sibling?.tagName === 'INPUT' && (sibling as HTMLInputElement).type === 'radio'
     ? (sibling as HTMLInputElement)
     : null
-}
-
-function getMeasuredGeometry(item: HTMLElement, root: HTMLElement) {
-  const geometry = getTabIndicatorGeometry(item, root)
-  return geometry.width > 0 && geometry.height > 0 ? geometry : null
 }
 
 function hasName(element: Element) {
@@ -290,7 +272,7 @@ export class SegmentGroupController {
       return
     }
 
-    if (sameGeometry(previous.geometry, geometry)) {
+    if (isSameGeometry(previous.geometry, geometry)) {
       return
     }
 
@@ -318,7 +300,7 @@ export class SegmentGroupController {
   private publish(next: SegmentGroupSnapshot) {
     const current = this.snapshot
     if (
-      sameGeometry(current.geometry, next.geometry) &&
+      isSameGeometry(current.geometry, next.geometry) &&
       current.activationDirection === next.activationDirection &&
       current.resizing === next.resizing
     ) {

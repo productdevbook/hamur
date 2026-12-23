@@ -5,6 +5,22 @@ Each entry is a dated decision of `docs/design/README.md` (Decisions) that break
 
 ## Unreleased
 
+- **2026-12-22 · ContextMenu · React (`@hamur/ui-react`), Vue (`@hamur/ui-vue`), Svelte
+  (`@hamur/ui-svelte`), Angular (`@hamur/ui-angular`), Solid (`@hamur/ui-solid`) and web
+  (`@hamur/ui-web`) · long press on Pointer Events.**
+  `ContextMenu.Trigger` listens to `pointerdown` and `contextmenu`; it no longer listens to
+  `touchstart`, `touchmove`, `touchend` and `touchcancel`, and no longer stops the propagation of
+  `touchstart`. A pen long presses too. A press is dropped on a move of more than 10 px (before:
+  10 px on either axis), a scroll, a second pointer, Escape, `pointercancel`, a lost window focus
+  and a hidden page. The click that follows a hold is swallowed, and outside presses are ignored
+  until 500 ms after the finger lifts (before: after the menu opened). While a finger or a pen is
+  down on the Trigger, no text selection starts inside it. The Trigger has `data-pressing` while a
+  press is pending.
+  Migration: see [Context Menu, Coming from @base-ui/react](apps/ui-showcase/src/content/context-menu.md).
+  Tests fire `PointerEvent`s (`pointerType: 'touch'`, `isPrimary: true`, `button: 0`) instead of
+  touch events; an opt-out in `onTouchStart` moves to `onPointerDown`; code that reads
+  `onOpenChange`'s `event` as a `TouchEvent` reads a `PointerEvent` or a `MouseEvent`.
+
 - **2026-12-09 · Decision 218 · every UI package · `@hamur/core`, `@hamur/dom`, `@hamur/react`,
   `@hamur/vue`, `@hamur/svelte`, `@hamur/angular`, `@hamur/solid`, `@hamur/web`, `@hamur/mcp` and
   `@hamur/behavior-tests` · rename.**

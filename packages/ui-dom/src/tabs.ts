@@ -1,15 +1,5 @@
-import {
-  findTabKey,
-  getTabActivationDirection,
-  pickTabOffsets,
-  resolveTranslateLength,
-} from '@hamur/ui-core'
-import type {
-  TabActivationDirection,
-  TabIndicatorGeometry,
-  TabsOrientation,
-  TabValue,
-} from '@hamur/ui-core'
+import { findTabKey, getTabActivationDirection } from '@hamur/ui-core'
+import type { TabActivationDirection, TabsOrientation, TabValue } from '@hamur/ui-core'
 import {
   findFirstEnabledTabValue,
   findSelectedTab,
@@ -42,49 +32,18 @@ import type {
   PartContext,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
-import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { ownerDocument } from '@hamur/ui-utils/owner'
 import { activeElement, closest, contains } from '@hamur/ui-utils/shadowDom'
-import { getParentNode, isHTMLElement, isLastTraversableNode } from '@floating-ui/utils/dom'
+import { getElementTransform, getIndicatorGeometry } from './indicator-geometry'
 import { createAnimationsFinished } from './popups/animations'
 import { CompositeListController } from './popups/compositeList'
 import { ACTIVE_COMPOSITE_ITEM } from './popups/compositeRoot'
-import { getCssDimensions } from './popups/cssDimensions'
 import { Frame, flushStyles } from './popups/timeout'
 import { rovingFocusRoot, rovingFocusSlots } from './roving-focus'
 import type { RovingFocus, RovingFocusRootApi, RovingFocusSlotsApi } from './roving-focus'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 
-/**
- * Extracts the 2D translation and scale from the element's computed `transform` matrix.
- * The `translate`, `rotate` and `scale` longhands are separate properties and are not reflected
- * in the computed `transform` value.
- *
- * Pass `computedStyle` when the caller has already resolved it to avoid a second lookup.
- */
-export function getElementTransform(element: HTMLElement, computedStyle?: CSSStyleDeclaration) {
-  const transform = (computedStyle ?? ownerWindow(element).getComputedStyle(element)).transform
-  let translateX = 0
-  let translateY = 0
-  let scale = 1
-
-  if (transform && transform !== 'none') {
-    const matrix = transform.match(/matrix(?:3d)?\(([^)]+)\)/)
-    if (matrix) {
-      const values = matrix[1].split(', ').map(parseFloat)
-      if (values.length === 6) {
-        translateX = values[4]
-        translateY = values[5]
-        scale = Math.sqrt(values[0] * values[0] + values[1] * values[1])
-      } else if (values.length === 16) {
-        translateX = values[12]
-        translateY = values[13]
-        scale = values[0]
-      }
-    }
-  }
-
-  return { x: translateX, y: translateY, scale }
-}
+export { getElementTransform, getIndicatorGeometry as getTabIndicatorGeometry }
 
 /** The direction the selection moved, from the tabs' positions on screen. */
 export function computeTabActivationDirection(
@@ -190,127 +149,6 @@ export class TabPressTracker {
     doc.addEventListener('pointerup', handlePointerEnd)
     doc.addEventListener('pointercancel', handlePointerEnd)
   }
-}
-
-/**
- * The position and size of the active tab inside the tab list, for the indicator's custom
- * properties.
- */
-export function getTabIndicatorGeometry(
-  activeTab: HTMLElement,
-  tabsListElement: HTMLElement,
-): TabIndicatorGeometry {
-  const { width: computedWidth, height: computedHeight } = getCssDimensions(activeTab)
-  const { width: tabListWidth, height: tabListHeight } = getCssDimensions(tabsListElement)
-  const tabRect = activeTab.getBoundingClientRect()
-  const tabsListRect = tabsListElement.getBoundingClientRect()
-  const scaleX = tabListWidth > 0 ? tabsListRect.width / tabListWidth : 1
-  const scaleY = tabListHeight > 0 ? tabsListRect.height / tabListHeight : 1
-
-  // Layout offsets are immune to transforms, but lose sub-pixel precision.
-  const layoutOffset = getLayoutOffset(activeTab, tabsListElement)
-
-  const rectLeft =
-    (tabRect.left - tabsListRect.left) / scaleX +
-    tabsListElement.scrollLeft -
-    tabsListElement.clientLeft
-  const rectTop =
-    (tabRect.top - tabsListRect.top) / scaleY +
-    tabsListElement.scrollTop -
-    tabsListElement.clientTop
-
-  // The rect-based offset is sub-pixel-precise but is derived from projected viewport geometry: a
-  // rotation, skew, flip, perspective or 3D transform on the tab or any ancestor warps it beyond
-  // what the scale division can undo. The active tab's own translation moves the rect but not the
-  // layout offset, so it is stripped from the comparison; the indicator is a sibling of the tab and
-  // does not inherit its transform.
-  const { left, top } = pickTabOffsets({
-    layout: layoutOffset,
-    rect: { left: rectLeft, top: rectTop },
-    tabTranslation: getActiveTabTranslation(activeTab),
-  })
-
-  const width = computedWidth
-  const height = computedHeight
-  return {
-    left,
-    top,
-    width,
-    height,
-    right: tabsListElement.scrollWidth - left - width,
-    bottom: tabsListElement.scrollHeight - top - height,
-  }
-}
-
-function getLayoutOffset(element: HTMLElement, ancestor: HTMLElement) {
-  const elementOffset = getCumulativeOffset(element)
-  const ancestorOffset = getCumulativeOffset(ancestor)
-
-  let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft
-  let top = elementOffset.top - ancestorOffset.top - ancestor.clientTop
-
-  // `offsetLeft`/`offsetTop` describe layout, and scrolling doesn't change layout: a scroll
-  // container between the tab and the list moves the tab on screen while its layout slot stays
-  // put. Subtract that scroll so this offset remains comparable with the rect-based one, otherwise
-  // the difference reads as transform distortion, the rect offset is rejected, and the indicator
-  // is left behind by the full scroll amount. The list's own scroll is deliberately excluded: the
-  // indicator sits inside it and scrolls along with the tab.
-  //
-  // `getParentNode` crosses shadow boundaries (and slots), so a tab inside a shadow root still
-  // reaches the scroll containers between it and the list.
-  let node: Node | null = getParentNode(element)
-  while (isHTMLElement(node) && node !== ancestor && !isLastTraversableNode(node)) {
-    left -= node.scrollLeft
-    top -= node.scrollTop
-    node = getParentNode(node)
-  }
-
-  return { left, top }
-}
-
-function getCumulativeOffset(element: HTMLElement) {
-  let left = 0
-  let top = 0
-  let currentElement: HTMLElement | null = element
-
-  while (currentElement != null) {
-    left += currentElement.offsetLeft
-    top += currentElement.offsetTop
-
-    const offsetParent = currentElement.offsetParent as HTMLElement | null
-    if (offsetParent != null) {
-      left += offsetParent.clientLeft
-      top += offsetParent.clientTop
-    }
-
-    currentElement = offsetParent
-  }
-
-  return { left, top }
-}
-
-// The active tab's own 2D translation, in CSS pixels: the translation component of the computed
-// `transform` matrix plus the `translate` longhand. CSS composes the two as
-// `translate -> rotate -> scale -> transform`, so adding them is only exact when no rotation or
-// scale is in play. That is enough here: with either of those present the agreement check rejects
-// the rect-based offset regardless of the translation, and the tab's layout slot is used instead.
-function getActiveTabTranslation(element: HTMLElement) {
-  const computedStyle = ownerWindow(element).getComputedStyle(element)
-  const { x, y } = getElementTransform(element, computedStyle)
-  let translateX = x
-  let translateY = y
-
-  // The `translate` longhand is a separate property and is not reflected in the computed
-  // `transform` matrix. `getComputedStyle` resolves absolute and font-relative lengths to pixels
-  // but keeps percentages, which resolve against the tab's border box.
-  const { translate } = computedStyle
-  if (translate && translate !== 'none') {
-    const parts = translate.split(' ')
-    translateX += resolveTranslateLength(parts[0], element.offsetWidth)
-    translateY += resolveTranslateLength(parts[1], element.offsetHeight)
-  }
-
-  return { x: translateX, y: translateY }
 }
 
 export type TabsChangeExtra = { activationDirection: TabActivationDirection }
@@ -462,7 +300,7 @@ function indicatorOf(state: TabsView): TabIndicatorRenderState {
     state.value != null && list
       ? (findTabKey(state.tabMap, state.value) as HTMLElement | null)
       : null
-  const result = getTabIndicatorRenderState(tab && list ? getTabIndicatorGeometry(tab, list) : null)
+  const result = getTabIndicatorRenderState(tab && list ? getIndicatorGeometry(tab, list) : null)
   measured = { key, result }
   return result
 }

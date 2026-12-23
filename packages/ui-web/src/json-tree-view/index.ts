@@ -17,7 +17,7 @@ import { named } from '../internals/list'
 import { changeEvents } from '../internals/own-parts'
 import { followSelect, joinHooks } from '../internals/picker'
 import { ELEMENT_PREFIX } from '../internals/prefix'
-import { defineParts, hasChildren, instanceOf, wrote } from '../internals/primitive'
+import { attach, defineParts, hasChildren, instanceOf, wrote } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { partsIn, renderEach, templateIn } from '../internals/template'
 import type { Each } from '../internals/template'
@@ -139,7 +139,11 @@ const ownContent = (
   write: (element: Element, instance: AnyInstance) => void,
 ): PartHooks => ({
   bind(element, instance) {
-    if (hasChildren(element) && element.textContent !== text(element, instance)) return undefined
+    if (hasChildren(element) && element.textContent !== text(element, instance)) {
+      const list = element.closest(VIRTUALIZER)
+      const part = list && templateIn(list)?.content.querySelector(element.localName)
+      if (!part || hasChildren(part)) return undefined
+    }
     owned.add(element)
     write(element, instance)
     const stop = followSelect(
@@ -228,7 +232,6 @@ function renderVirtual(element: HTMLElement, instance: AnyInstance) {
   for (const group of template.content.querySelectorAll(GROUP)) group.remove()
   const served = element.querySelector<HTMLElement>(`:scope > ${VIRTUALIZER}`)
   const virtualizer = (served ?? doc.createElement(VIRTUALIZER)) as HTMLElement & Props
-  virtualizer.append(template)
   virtualizer.scrollElement = null
   virtualizer.host = createVirtualizerHost({
     componentName: 'JsonTreeView',
@@ -257,9 +260,12 @@ function renderVirtual(element: HTMLElement, instance: AnyInstance) {
     current = next
     virtualizer.hostState = hostStateOf(next)
   })
+  virtualizer.prepend(template)
   // Upgrade with the host collection in place so the server's rows never become an empty list.
-  if (served) doc.defaultView?.customElements.upgrade(served)
-  else if (own) own.after(virtualizer)
+  if (served) {
+    doc.defaultView?.customElements.upgrade(served)
+    attach(served)
+  } else if (own) own.after(virtualizer)
   else element.prepend(virtualizer)
   return () => {
     stop()
@@ -294,11 +300,8 @@ const root: PartHooks = named(TreeNameCheck, {
   // descriptions after the Root.
   bind(element, instance, { host }) {
     const removeStatus = addStatus(host, STATUS, 'after')
-    const removeDescriptions = addStatus(
-      host.nextElementSibling as HTMLElement,
-      DESCRIPTIONS,
-      'after',
-    )
+    const status = host.nextElementSibling as HTMLElement
+    const removeDescriptions = addStatus(status, DESCRIPTIONS, 'after')
     const removeEmpty = addStatus(host, EMPTY, 'append')
     let shown: boolean | undefined
     let stopRows: (() => void) | undefined
