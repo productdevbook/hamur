@@ -3857,21 +3857,28 @@ declare module "hamur/app" {
     data: T
   }
   export interface Field {
-    as(type: string, value?: string): FieldAttributes
+    as<T extends string>(type: T, value?: string): FieldAttributes<T>
     issues(): FormIssue[]
     allIssues(): FormIssue[]
     value(): unknown
     set(value: unknown): void
   }
-  export interface FieldAttributes {
+  export type FieldAttributes<T extends string = string> = {
     name: string
-    type?: string
     value?: string
     checked?: boolean
     defaultValue?: string
     defaultChecked?: boolean
     "aria-invalid"?: "true"
-  }
+  } & (string extends T
+    ? {
+        type?: string
+      }
+    : T extends "select" | "textarea"
+      ? {}
+      : {
+          type: T
+        })
   export type FieldKind = "string" | "number" | "boolean"
   type FieldLeaf = string | number | bigint | boolean | Date | Blob
   export type Fields = Field & {
