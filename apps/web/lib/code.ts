@@ -39,6 +39,7 @@ const LANGUAGES: Record<string, { label: string; tokens?: RegExp }> = {
   mdx: { label: "MDX" },
   md: { label: "Markdown" },
   css: { label: "CSS" },
+  scss: { label: "SCSS" },
   sh: { label: "Shell", tokens: SHELL },
   bash: { label: "Shell", tokens: SHELL },
   yml: { label: "YAML", tokens: SHELL },

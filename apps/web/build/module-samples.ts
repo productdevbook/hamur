@@ -33,12 +33,14 @@ export const MODULE_SAMPLES: Record<string, { configure?: string; use?: string }
 async function sample(root: string, module: string, named: string): Promise<CodeFile> {
   const [path, name] = named.split("#") as [string, string?]
   const file = Bun.file(join(root, "samples", path))
-  if (!(await file.exists())) throw new Error(`The page of @hamur/${module} shows samples/${path}, which does not exist`)
+  if (!(await file.exists()))
+    throw new Error(`The page of @hamur/${module} shows samples/${path}, which does not exist`)
   const text = (await file.text()).trimEnd()
   const shown = appFile(path, text)
   const [imports, ...parts] = text.split("\n\n")
   const part = name && parts.find((part) => part.startsWith(`export const ${name} =`))
-  if (name && !part) throw new Error(`The page of @hamur/${module} shows ${name} of samples/${path}, which has no such export`)
+  if (name && !part)
+    throw new Error(`The page of @hamur/${module} shows ${name} of samples/${path}, which has no such export`)
   return {
     ...(shown ? { name: shown } : {}),
     language: path.slice(path.lastIndexOf(".") + 1),

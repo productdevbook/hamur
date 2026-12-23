@@ -119,7 +119,9 @@ function blocks(list: MdNode[]): MdNode[] {
     if (isTag(node, "pre")) {
       const { filename, ...props } = node[1]
       const shown =
-        typeof filename === "string" ? namedFile(filename, textOf(node), list.slice(0, at).findLast(isBlock)) : undefined
+        typeof filename === "string"
+          ? namedFile(filename, textOf(node), list.slice(0, at).findLast(isBlock))
+          : undefined
       return ["pre", { ...props, ...(shown ? { filename: shown } : {}) }, ...childrenOf(node)] as MdElement
     }
     if (isTag(node, "table")) return table(node)
