@@ -5,7 +5,7 @@ import { absoluteUrl, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import type { PolarProduct, PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
-import { readCopy, storeState } from "./copy.ts"
+import { checkBy, readCopy, storeState } from "./copy.ts"
 import type { Customer } from "./customer.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
@@ -37,12 +37,33 @@ export interface OpenSubscription {
   /** The product's external ID. */
   product: string | null
   status: string
-  /** Polar's ID of the product it changes to when the next period begins. */
-  pending: string | null
+  /** What changes when the next period begins: Polar's ID of the product, and whether nothing but the customer's own change of it waits. */
+  pending: { product: string | null; alone: boolean } | null
 }
+
+/** Polar's customer with an ID of the app. */
+export interface PolarCustomer {
+  /** Polar's own ID. */
+  id: string
+  email: string | undefined
+}
+
+const MINUTE = 60_000
 
 /** All but those that are over: a payment that failed can still go through, and a paused one can go on. */
 const OPEN = ["active", "trialing", "past_due", "unpaid", "paused"]
+
+/** What else can wait for the next period, or say that the seller planned it. */
+const PLANNED = ["seats", "units", "discount_id", "catalog_migration_id"]
+
+function pendingOf(update: unknown): OpenSubscription["pending"] {
+  if (!isObject(update)) return null
+  const { product_id: product, discount_unset: unset } = update
+  return {
+    product: typeof product === "string" ? product : null,
+    alone: unset !== true && PLANNED.every((field) => update[field] === null || update[field] === undefined),
+  }
+}
 
 export const isRunning = ({ status }: { status: string }): boolean => status === "active" || status === "trialing"
 
@@ -50,7 +71,7 @@ export type Shop = ReturnType<typeof createShop>
 
 /** What the checkout, the portal and the change of a plan share. */
 export function createShop(options: ShopOptions) {
-  const { server, names, baseURL, database, call, read, customer, origin } = options
+  const { server, names, baseURL, database, call, read, customer, origin, now } = options
 
   return {
     ...options,
@@ -85,8 +106,11 @@ export function createShop(options: ShopOptions) {
       return (await readCopy(database(), server, id)).state
     },
 
-    /** Polar's own ID of the customer, asked of Polar; `undefined` for one it does not know. */
-    async polarIdAt(id: string): Promise<string | undefined> {
+    /** For a state that may be the one before a change: has it read again in a minute, since the webhook that corrects it may be lost. */
+    readAgain: (id: string): Promise<void> => checkBy(database(), server, id, new Date(now() + MINUTE)),
+
+    /** The customer, asked of Polar; `undefined` for one it does not know. */
+    async customerAt(id: string): Promise<PolarCustomer | undefined> {
       const path = customerPath(id)
       const answer = await call("GET", path)
       if (!answer.ok) {
@@ -95,7 +119,8 @@ export function createShop(options: ShopOptions) {
       }
       const polarId = polarIdOf(answer.data)
       if (polarId === undefined) throw unavailable("answered GET /v1/customers/external/<id> without a customer", {})
-      return polarId
+      const email = isObject(answer.data) ? answer.data.email : undefined
+      return { id: polarId, email: typeof email === "string" ? email : undefined }
     },
 
     async subscriptionsOf(id: string): Promise<OpenSubscription[]> {
@@ -108,12 +133,11 @@ export function createShop(options: ShopOptions) {
         if (!isObject(item) || typeof item.id !== "string" || typeof item.status !== "string")
           throw unavailable(`answered GET ${path} with what is no subscription`, {})
         const product = isObject(item.product) ? item.product.external_id : undefined
-        const pending = isObject(item.pending_update) ? item.pending_update.product_id : undefined
         return {
           id: item.id,
           status: item.status,
           product: typeof product === "string" ? product : null,
-          pending: typeof pending === "string" ? pending : null,
+          pending: pendingOf(item.pending_update),
         }
       })
     },

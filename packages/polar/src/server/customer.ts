@@ -2,10 +2,12 @@ import type { HamurEvent } from "hamur/server"
 import { DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 
-/** Who pays, as the app knows them; `email` and `name` are what the source has there. */
+/** Who pays, as the app knows them; all but `id` is what the source has there. */
 export interface Customer {
   id: string
   email?: unknown
+  /** `false` for an address that may be another's; left out, the app vouches for it. */
+  emailVerified?: unknown
   name?: unknown
 }
 
@@ -34,8 +36,8 @@ export async function requestCustomer(
 ): Promise<Customer | undefined> {
   const customerOf = (subject: string, found: unknown): Customer | undefined => {
     if (!found) return undefined
-    const { id, email, name } = found as Record<string, unknown>
-    return { id: customerId(subject, id), email, name }
+    const { id, email, emailVerified, name } = found as Record<string, unknown>
+    return { id: customerId(subject, id), email, emailVerified, name }
   }
   if (customerFile) return customerOf("the id that polar.customer returns", await customerFile(event))
   // A request with an access token has no session: its user is on the context.

@@ -2,7 +2,6 @@ import { redirect, type HamurRedirect } from "hamur/app"
 import { fail, type ActionFailure, type HamurEvent } from "hamur/server"
 import { clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
-import { checkBy } from "./copy.ts"
 import { isAbout, refused, unavailable } from "./request.ts"
 import { isRunning, noteFailure, sendTo, type OpenSubscription, type Shop } from "./shop.ts"
 import { isObject } from "./state.ts"
@@ -18,20 +17,22 @@ export interface PlanFailure {
   reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
 }
 
-const MINUTE = 60_000
 const SESSIONS = "/v1/customer-sessions/"
 
 /** `openPortal` and `changePlan`. */
 export function createPortal(shop: Shop) {
-  const { server, redirect: targets, database, call, now } = shop
+  const { redirect: targets, call } = shop
 
-  /** What Polar is to change for the subscription to be, or become, one for `name`; `undefined` when it is. */
-  async function changeTo(name: string, { product, pending }: OpenSubscription): Promise<object | undefined> {
-    if (pending !== null) {
-      if ((await shop.externalIdOf(pending)) === name) return undefined
-      if (product === name) return { pending_update: null }
-    }
-    return product === name ? undefined : { external_product_id: name }
+  /**
+   * What Polar is to change for the subscription to be, or become, one for `name`; `undefined` when it is, and `"busy"` when that
+   * would also undo what the seller planned for the next period.
+   */
+  async function changeTo(name: string, { product, pending }: OpenSubscription): Promise<object | "busy" | undefined> {
+    const next = pending?.product ?? null
+    if (next === null && product === name) return undefined
+    if (next !== null && (await shop.externalIdOf(next)) === name) return undefined
+    if (pending && !pending.alone) return "busy"
+    return product === name ? { pending_update: null } : { external_product_id: name }
   }
 
   return {
@@ -64,6 +65,7 @@ export function createPortal(shop: Shop) {
       const subscription = running[0]
       if (!subscription) return fail(409, { reason: open.length ? "unpaid" : "none" })
       const body = await changeTo(name, subscription)
+      if (body === "busy") return fail(409, { reason: "busy" })
       if (body) {
         const path = `/v1/subscriptions/${encodeURIComponent(subscription.id)}`
         const answer = await call("PATCH", path, { body })
@@ -79,8 +81,7 @@ export function createPortal(shop: Shop) {
       } catch (error) {
         noteFailure(event, error)
       }
-      // What was read may be the state before the change, and the webhook that corrects it may be lost.
-      if (body) await checkBy(database(), server, id, new Date(now() + MINUTE))
+      if (body) await shop.readAgain(id)
       clearMemo(event)
       return redirect(targets.account, 303)
     },

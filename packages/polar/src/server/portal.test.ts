@@ -126,11 +126,34 @@ describe("changePlan", () => {
     expect(await sold()).toMatchObject([{ product: "pro-monthly" }])
   })
 
+  const plan = async (pending: object) => {
+    const data = await stored()
+    data.subscriptions[0].pending = pending
+    await writeFile(app.file, JSON.stringify(data))
+  }
+
+  test.each([
+    { seats: 5 },
+    { units: 2 },
+    { discount_id: crypto.randomUUID() },
+    { discount_unset: true },
+    { catalog_migration_id: crypto.randomUUID() },
+  ])("is busy while the seller's own change waits too: %p", async (fields) => {
+    await app.act("pay", "u1", "pro-monthly")
+    await plan({ product: "pro-yearly", fields })
+    for (const product of ["pro-monthly", "team-monthly"])
+      expect(await change(product)).toEqual({ status: 409, reason: "busy" })
+    expect(await change("pro-yearly")).toEqual(ACCOUNT)
+    await plan({ product: null, fields })
+    expect(await change("pro-yearly")).toEqual({ status: 409, reason: "busy" })
+    expect(await change("pro-monthly")).toEqual(ACCOUNT)
+    expect(app.calls.filter((call) => call.startsWith("PATCH"))).toEqual([])
+    expect((await sold())[0].pending).toEqual({ product: null, fields })
+  })
+
   test("takes back a change that waits for the next period, and does not ask for it twice", async () => {
     await app.act("pay", "u1", "pro-monthly")
-    const data = await stored()
-    data.subscriptions[0].pending = "pro-yearly"
-    await writeFile(app.file, JSON.stringify(data))
+    await plan({ product: "pro-yearly" })
     const patches = () => app.calls.filter((call) => call.startsWith("PATCH")).length
     expect(await change("pro-yearly")).toEqual(ACCOUNT)
     expect(patches()).toBe(0)

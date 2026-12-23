@@ -242,8 +242,59 @@ describe("the customer at Polar", () => {
     expect((await checkouts())[0]!.customer).toBe((await customers())[1]!.id)
   })
 
-  test("whose new address Polar refuses at the checkout can try again at once", async () => {
+  test("gets the address the app has now, before the checkout", async () => {
     await app.act("pay", "u1", "tip")
+    app.state.email = "U1@buyer.test"
+    await start("tip")
+    expect(app.calls.filter((call) => call.startsWith("PATCH"))).toEqual([])
+    app.state.email = "ada@buyer.test"
+    const url = await start("handbook")
+    expect(url).toStartWith(ORIGIN)
+    expect(await customers()).toMatchObject([{ externalId: "u1", email: "ada@buyer.test" }])
+    expect(app.calls.findIndex((call) => call.startsWith("PATCH"))).toBeLessThan(app.calls.lastIndexOf(CHECKOUTS))
+    app.state.email = "ada@new.test"
+    expect(await start("handbook")).toBe(url)
+    expect(await customers()).toMatchObject([{ email: "ada@new.test" }])
+  })
+
+  test("keeps the address when the new one is another customer's or refused, and nothing is sold", async () => {
+    await app.act("pay", "u1", "tip")
+    await app.act("pay", "u2", "tip")
+    app.state.email = "u2@buyer.test"
+    expect(await start("handbook")).toEqual({ status: 409, reason: "email", problem: "taken" })
+    app.state.email = "u1@localhost"
+    expect(await start("handbook")).toEqual({ status: 409, reason: "email", problem: "refused" })
+    expect((await customers()).map(({ email }) => email)).toEqual(["u1@buyer.test", "u2@buyer.test"])
+    expect(made()).toBe(0)
+  })
+
+  test("is not made with an address the app has not verified, and Polar hears nothing of it", async () => {
+    for (const unverified of [false, 0, null]) {
+      app.state.emailVerified = unverified
+      expect(await start("pro-monthly")).toEqual({ status: 409, reason: "email", problem: "unverified" })
+    }
+    expect(app.calls).toEqual([])
+    app.state.emailVerified = true
+    expect(await start("pro-monthly")).toStartWith(ORIGIN)
+  })
+
+  test("has a new checkout when the open one is that of a customer who was deleted", async () => {
+    const first = await start("handbook")
+    await app.call("DELETE", "/v1/customers/external/u1", { query: { anonymize: true } })
+    const second = await start("handbook")
+    expect(second).toStartWith(ORIGIN)
+    expect(second).not.toBe(first)
+    expect((await checkouts())[1]!.customer).toBe((await customers())[1]!.id)
+    expect(await start("handbook")).toBe(second)
+    expect(await back(await pay(second))).toBe("/account")
+    expect(await app.benefits()).toEqual(["handbook"])
+  })
+
+  test("whose address Polar refuses only at the checkout can try again at once", async () => {
+    await app.act("pay", "u1", "tip")
+    const data = JSON.parse(await readFile(app.file, "utf8"))
+    data.customers[0].email = "u1@localhost"
+    await writeFile(app.file, JSON.stringify(data))
     app.state.email = "u1@localhost"
     expect(await start("handbook")).toEqual({ status: 409, reason: "email", problem: "refused" })
     app.state.email = undefined
@@ -392,6 +443,30 @@ describe("the way back", () => {
     expect(await activating()).toEqual([])
     expect(await back(location)).toBe("/account")
     expect(await app.benefits()).toEqual(["handbook"])
+  })
+
+  const due = async (): Promise<number | undefined> => {
+    const row = await app.db.first<{ check_at: string | null }>`select check_at from polar_customers where id = ${"u1"}`
+    return row?.check_at ? Date.parse(row.check_at) - app.state.now : undefined
+  }
+
+  test("has the customer read again within a minute when an old state took the place of the webhook's", async () => {
+    const location = await pay(await start("handbook"))
+    expect(await app.benefits()).toEqual(["handbook"])
+    app.state.ungranted = 4
+    await back(location)
+    expect([await app.benefits(), await due()]).toEqual([[], 60_000])
+    await back(location)
+    expect(await app.benefits()).toEqual(["handbook"])
+  })
+
+  test("has the customer read again within a minute when the state cannot be read", async () => {
+    await app.act("holdWebhooks")
+    const location = await pay(await start("handbook"))
+    app.state.failRead = true
+    expect(await back(location)).toBe("/account")
+    expect(await due()).toBe(60_000)
+    logged = []
   })
 
   test("names a product that is paid and not granted yet, until it is or an hour is over", async () => {

@@ -41,10 +41,13 @@ interface FakeAppState {
   ungranted: number
   /** The email that the app has of a visitor, in the place of one at buyer.test. */
   email: string | undefined
+  emailVerified: unknown
   /** Runs once, before Polar is asked to make a customer. */
   beforeCustomer: (() => Promise<unknown>) | undefined
   /** Runs once, after Polar made a checkout and before the app has its answer. */
   afterCheckout: (() => Promise<unknown>) | undefined
+  /** No state can be read. */
+  failRead: boolean
   /** The status that a `PATCH` fails with. */
   failPatch: number | undefined
   /** What waiting is, in the place of moving the clock. */
@@ -72,8 +75,10 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     down: false,
     ungranted: 0,
     email: undefined,
+    emailVerified: undefined,
     beforeCustomer: undefined,
     afterCheckout: undefined,
+    failRead: false,
     failPatch: undefined,
     sleep: undefined,
     slept: [],
@@ -119,6 +124,7 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
   }
   const read = async (id: string) => {
     calls.push("GET state")
+    if (state.failRead) throw new Error("no state")
     const answer = await readState(polar, id)
     return state.ungranted-- > 0 ? { ...answer, state: { ...answer.state, benefits: [] } } : answer
   }
@@ -136,7 +142,8 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     ...shared,
     customerFile: async (event) => {
       const id = event.request.headers.get("x-user")
-      return id === null ? null : { id, email: state.email ?? `${id}@buyer.test`, name: "Ada Lovelace" }
+      const { email = `${id}@buyer.test`, emailVerified } = state
+      return id === null ? null : { id, email, emailVerified, name: "Ada Lovelace" }
     },
     sessionUser: undefined,
   })

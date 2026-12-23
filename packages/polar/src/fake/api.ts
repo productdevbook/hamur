@@ -362,7 +362,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     "PATCH /v1/customers/{id}"({ change, key, body }) {
       const customer = change.data.customers.find(({ id, deletedAt }) => id === key && deletedAt === null)
       if (!customer) throw notFound()
-      known(body, [...POLAR_FIELDS.schemas.CustomerUpdate, "email", "name", "metadata"])
+      known(body, [...POLAR_FIELDS.schemas.CustomerUpdate, "name", "metadata"])
       const others = change.data.customers.filter((other) => other !== customer && other.deletedAt === null)
       const mail = email(body, "email")
       if (mail !== null && others.some((other) => other.email.toLowerCase() === mail.toLowerCase()))

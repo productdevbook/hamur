@@ -14,9 +14,9 @@ import {
   type CheckoutKey,
 } from "./checkouts.ts"
 import type { Customer } from "./customer.ts"
-import { isAbout, isMissing, refused, unavailable } from "./request.ts"
+import { isAbout, isMissing, refused, unavailable, type PolarRefusal } from "./request.ts"
 import { holds, isRunning, noteFailure, sendTo, type Shop } from "./shop.ts"
-import { isObject } from "./state.ts"
+import { isObject, polarIdOf } from "./state.ts"
 import { HAMUR_E7213 } from "../diagnostics/HAMUR_E7213.ts"
 
 export interface CheckoutOptions {
@@ -37,8 +37,8 @@ export interface CheckoutOptions {
 export type CheckoutFailure =
   | { reason: "subscribed" | "unpaid"; product: ProductName | null }
   | { reason: "owned" | "busy" }
-  /** Polar cannot make the customer: there is no email, Polar does not take it, or another customer has it. */
-  | { reason: "email"; problem: "missing" | "refused" | "taken" }
+  /** The app has no email or has not verified it, Polar does not take it, or another customer has it. */
+  | { reason: "email"; problem: "missing" | "unverified" | "refused" | "taken" }
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -53,6 +53,13 @@ const PAUSES = [0, 1_000, 1_000, 2_000]
 const PATH = "/v1/checkouts/"
 const CUSTOMERS = "/v1/customers/"
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
+
+/** What a refusal of the address in `field` says; `undefined` for a refusal of something else. */
+function emailFailure(answer: PolarRefusal, field: string): CheckoutFailure | undefined {
+  if (!isAbout(answer, field)) return undefined
+  // Polar has one error for a value it cannot read and another for one that does not go with its data.
+  return { reason: "email", problem: answer.type === "PolarRequestValidationError" ? "taken" : "refused" }
+}
 
 const text = (value: unknown): value is string => typeof value === "string" && value !== ""
 
@@ -99,7 +106,8 @@ export function createCheckout(shop: Shop) {
 
   /** Whether the paid checkout `id` is the customer's own. Polar can sell to another one, who has the same email address. */
   async function isOwn(event: HamurEvent, id: string, { customer }: CheckoutState, buyer: string): Promise<boolean> {
-    if (customer === (await shop.polarIdAt(buyer))) return true
+    const own = await shop.customerAt(buyer)
+    if (own && customer === own.id) return true
     event.log
       .child({ name: "polar" })
       .error(`the checkout ${id} was paid, and Polar gave it to another customer than the one it was made for`)
@@ -131,22 +139,36 @@ export function createCheckout(shop: Shop) {
     return undefined
   }
 
-  const isKnown = async (id: string) => (await shop.polarIdAt(id)) !== undefined
-
   /**
-   * Makes the buyer a customer of Polar under the app's ID, or says why that cannot be. Polar sells a checkout for an ID it does not
-   * know to whoever has the email address, and its answer is asked for each time: a customer in the copy may be deleted there.
+   * Makes the buyer a customer of Polar under the app's ID, with the email the app has now: Polar's own ID of them, or why that
+   * cannot be. Polar sells a checkout for an ID it does not know to whoever has the email address, and it is asked each time: a
+   * customer in the copy may be deleted there.
    */
-  async function introduce({ id, email, name }: Customer): Promise<CheckoutFailure | undefined> {
-    if (await isKnown(id)) return undefined
+  async function introduce({ id, email, name }: Customer): Promise<string | CheckoutFailure> {
+    const known = await shop.customerAt(id)
+    if (known) {
+      if (!text(email) || email.toLowerCase() === known.email?.toLowerCase()) return known.id
+      const path = `${CUSTOMERS}${encodeURIComponent(known.id)}`
+      const answer = await call("PATCH", path, { body: { email } })
+      if (answer.ok) return known.id
+      const failure = emailFailure(answer, "email")
+      if (failure) return failure
+      throw refused("PATCH", path, answer)
+    }
     if (!text(email)) return { reason: "email", problem: "missing" }
     const body = { external_id: id, email, ...(text(name) ? { name: name.slice(0, LONGEST_NAME) } : {}) }
     const answer = await call("POST", CUSTOMERS, { body })
+    if (answer.ok) {
+      const made = polarIdOf(answer.data)
+      if (made === undefined) throw unavailable(`answered POST ${CUSTOMERS} without a customer`, {})
+      return made
+    }
     // Another call for the same buyer may have been first.
-    if (answer.ok || (answer.status === 422 && (await isKnown(id)))) return undefined
-    if (!isAbout(answer, "email")) throw refused("POST", CUSTOMERS, answer)
-    // Polar has one error for a value it cannot read and another for one that does not go with its data.
-    return { reason: "email", problem: answer.type === "PolarRequestValidationError" ? "taken" : "refused" }
+    const other = answer.status === 422 ? await shop.customerAt(id) : undefined
+    if (other) return other.id
+    const failure = emailFailure(answer, "email")
+    if (failure) return failure
+    throw refused("POST", CUSTOMERS, answer)
   }
 
   async function create({
@@ -172,7 +194,8 @@ export function createCheckout(shop: Shop) {
     }
     const answer = await call("POST", PATH, { body })
     if (!answer.ok) {
-      if (isAbout(answer, "customer_email")) return { reason: "email", problem: "refused" }
+      const failure = emailFailure(answer, "customer_email")
+      if (failure) return failure
       throw refused("POST", PATH, answer)
     }
     const { id, url, expires_at: expires }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
@@ -188,7 +211,7 @@ export function createCheckout(shop: Shop) {
     const { to, back } = sale
     let waited = 0
     let cleared: string | undefined
-    let introduced = false
+    let polarId: string | undefined
     for (let round = 0; round < MOST_ROUNDS; round++) {
       const row = await readCheckout(database(), key)
       if (row && row.url === undefined && row.expiresAt.getTime() > now()) {
@@ -201,7 +224,13 @@ export function createCheckout(shop: Shop) {
         if (waited > 0) return row.url
         const found = await read(row.checkoutId!)
         if (found.status !== "succeeded") {
-          if (found.status !== "expired" && found.status !== "failed") return row.url
+          if (found.status !== "expired" && found.status !== "failed") {
+            const own = await introduce(sale.buyer)
+            if (typeof own !== "string") return own
+            // Polar may have deleted the customer it was made for, and whoever pays it now would pay for that one.
+            if (found.customer === own) return row.url
+            polarId = own
+          }
         } else if (await isOwn(sale.event, row.checkoutId!, found, sale.buyer.id)) {
           await markPaid(database(), server, row.checkoutId!, new Date(now()))
           continue
@@ -212,10 +241,10 @@ export function createCheckout(shop: Shop) {
         if (failure) return failure
         cleared = row.checkoutId
       }
-      if (!introduced) {
-        const failure = await introduce(sale.buyer)
-        if (failure) return failure
-        introduced = true
+      if (polarId === undefined) {
+        const own = await introduce(sale.buyer)
+        if (typeof own !== "string") return own
+        polarId = own
       }
       const until = new Date(now() + CLAIM)
       if (!(await claimCheckout(database(), key, row, { to, back, until }))) continue
@@ -235,13 +264,16 @@ export function createCheckout(shop: Shop) {
     return { reason: "busy" }
   }
 
-  /** Reads the state until the product's benefits are in the copy, for as long as a buyer waits for a page. */
-  async function awaitBenefits(id: string, product: PolarProduct | undefined): Promise<void> {
+  /** Reads the state until the product's benefits are in the copy, for as long as a buyer waits for a page; whether they are. */
+  async function awaitBenefits(id: string, product: PolarProduct | undefined): Promise<boolean> {
     for (const pause of PAUSES) {
       if (pause) await sleep(pause)
       const state = await shop.refresh(id)
-      if (!product || holds(state, product)) return
+      // Without a benefit nothing in the state tells whether the payment is in it.
+      if (!product?.benefits.length) return false
+      if (holds(state, product)) return true
     }
+    return false
   }
 
   /** The checkout as it is now. One the buyer has just confirmed is asked about again, since the payment takes a moment. */
@@ -264,7 +296,12 @@ export function createCheckout(shop: Shop) {
       const product = shop.productOf("startCheckout", name)
       const to = pathOf("to", options.to, targets.account)
       const back = pathOf("back", options.back, targets.pricing)
-      const sale: Sale = { event, buyer: await shop.buyer(event), name, product, to, back, options }
+      const buyer = await shop.buyer(event)
+      const { email, emailVerified } = buyer
+      // An address of someone else would take it from them at Polar. A database may have 0 or null for false.
+      if (text(email) && emailVerified !== undefined && !emailVerified)
+        return fail(409, { reason: "email", problem: "unverified" })
+      const sale: Sale = { event, buyer, name, product, to, back, options }
       const failure = options.additional ? undefined : await refusal(sale)
       const opened = failure ?? (await open(sale))
       if (typeof opened !== "string") return fail(409, opened)
@@ -294,11 +331,13 @@ export function createCheckout(shop: Shop) {
       await markPaid(database(), server, id, new Date(now()))
       const { products } = shop.names
       const product = Object.hasOwn(products, row.product) ? products[row.product] : undefined
+      let granted = false
       try {
-        await awaitBenefits(visitor.id, product)
+        granted = await awaitBenefits(visitor.id, product)
       } catch (error) {
         noteFailure(event, error)
       }
+      if (!granted) await shop.readAgain(visitor.id)
       return row.to
     },
   }
