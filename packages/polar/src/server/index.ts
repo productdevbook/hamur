@@ -7,12 +7,14 @@ import type { Who } from "./access.ts"
 import type { Billing } from "./billing.ts"
 import type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
 import type { Product } from "./products.ts"
-import { access, checkout, products } from "./runtime.ts"
+import type { PlanFailure, PortalFailure } from "./portal.ts"
+import { access, checkout, portal, products } from "./runtime.ts"
 import { requestPolar, type PolarMethod, type PolarRequestOptions } from "./request.ts"
 
 export type { Who } from "./access.ts"
 export type { Billing } from "./billing.ts"
 export type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
+export type { PlanFailure, PortalFailure } from "./portal.ts"
 export type { Product } from "./products.ts"
 export { PolarRefusedError } from "./request.ts"
 
@@ -41,6 +43,19 @@ export function startCheckout(
   options?: CheckoutOptions,
 ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>> {
   return checkout.startCheckout(event, product, options)
+}
+
+/** Sends the customer of the request to a new session of Polar's portal, where they cancel, change the card and read their invoices. */
+export function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>> {
+  return portal.openPortal(event)
+}
+
+/** Moves the one active subscription of the request's customer to `product`, which Polar charges for as the organization is set up. */
+export function changePlan(
+  event: HamurEvent,
+  product: ProductName,
+): Promise<HamurRedirect | ActionFailure<PlanFailure>> {
+  return portal.changePlan(event, product)
 }
 
 /** The products of the config in its order, with the name, the text and the price they have in Polar, out of the copy in the database. */

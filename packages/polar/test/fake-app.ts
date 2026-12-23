@@ -10,6 +10,7 @@ import { createFake } from "../src/fake/fake.ts"
 import { createAccess } from "../src/server/access.ts"
 import { createCheckout } from "../src/server/checkout.ts"
 import { readCopy } from "../src/server/copy.ts"
+import { createPortal } from "../src/server/portal.ts"
 import { createProducts } from "../src/server/products.ts"
 import { readState } from "../src/server/read-state.ts"
 import { callPolar, type PolarAccess, type PolarMethod, type PolarRequestOptions } from "../src/server/request.ts"
@@ -40,6 +41,8 @@ interface FakeAppState {
   ungranted: number
   /** Runs once, after Polar made a checkout and before the app has its answer. */
   afterCheckout: (() => Promise<unknown>) | undefined
+  /** The status that a `PATCH` fails with. */
+  failPatch: number | undefined
   /** What waiting is, in the place of moving the clock. */
   sleep: ((ms: number) => Promise<unknown>) | undefined
   /** The milliseconds the app waited. */
@@ -65,6 +68,7 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     down: false,
     ungranted: 0,
     afterCheckout: undefined,
+    failPatch: undefined,
     sleep: undefined,
     slept: [],
   }
@@ -91,7 +95,10 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
   const calls: string[] = []
   const call = async (method: PolarMethod, path: string, options?: PolarRequestOptions) => {
     calls.push(`${method} ${path}`)
+    const failing = method === "PATCH" ? state.failPatch : undefined
+    if (failing) await fake.control({ method: "fail", args: [failing] })
     const answer = await callPolar(polar, method, path, options)
+    if (failing) await fake.control({ method: "fail", args: [null] })
     const after = state.afterCheckout
     if (method === "POST" && after) {
       state.afterCheckout = undefined
@@ -158,6 +165,7 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     products,
     access,
     checkout: createCheckout(shop),
+    portal: createPortal(shop),
     calls,
     call,
     /** The request of a visitor, `undefined` for one nobody knows. */

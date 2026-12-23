@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -261,6 +261,62 @@ Polar sends the buyer to `GET /_hamur/polar/return` below `app.baseURL`, on the 
 It answers before the steps of the app's own `server/index.ts`, so a file of `polar.customer` must find the customer from the request, not from what such a step put in `event.context`.
 
 When Polar takes longer than that, [`getBilling`](#getbilling) names the product in `activating`, for a page that says the payment has arrived.
+
+### `openPortal`
+
+```ts
+function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>>
+```
+
+Sends the customer of the event to a new session of Polar's portal, where they cancel, change the card and read their invoices. The portal leads back to `polar.redirect.account`. Each call opens a session of its own, and its address is in no log line and no cache.
+
+```ts
+export const manage = defineHandler({ method: "POST", handler: (_, { event }) => openPortal(event) })
+```
+
+Without a customer it throws a 401. The access token needs the scope `customer_sessions:write`.
+
+### `PortalFailure`
+
+```ts
+interface PortalFailure {
+  reason: "none"
+}
+```
+
+The data of a `fail(409)`: Polar does not know the customer, who has bought nothing yet.
+
+### `changePlan`
+
+```ts
+function changePlan(event: HamurEvent, product: ProductName): Promise<HamurRedirect | ActionFailure<PlanFailure>>
+```
+
+Moves the customer's one active subscription to `product`, which must have an `interval`. Polar charges the difference as your organization's proration setting says. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have already it only redirects.
+
+```ts
+export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
+```
+
+Without a customer it throws a 401. A subscription that is cancelled at the end of its period cannot be changed: Polar refuses it with a 403, a [`PolarRefusedError`](#polarrefusederror), until the customer resumes it in the portal. The access token needs the scopes `subscriptions:read`, `subscriptions:write` and `customers:read`.
+
+### `PlanFailure`
+
+```ts
+interface PlanFailure {
+  reason: "none" | "unpaid" | "several" | "busy" | "payment"
+}
+```
+
+The data of the failure when the plan stays as it is:
+
+| `reason`  | Status | When                                                                                            |
+| --------- | ------ | ----------------------------------------------------------------------------------------------- |
+| `none`    | 409    | the customer has no subscription; sell one with [`startCheckout`](#startcheckout)               |
+| `unpaid`  | 409    | the last payment failed or the subscription is paused; send them to [`openPortal`](#openportal) |
+| `several` | 409    | the customer has more than one active subscription                                              |
+| `busy`    | 409    | Polar is changing the subscription at this moment                                               |
+| `payment` | 402    | the card was refused                                                                            |
 
 ### `polarRequest`
 

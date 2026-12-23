@@ -7,6 +7,7 @@ import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { DiagnosticError, ownRequestURL } from "hamur/server/internal"
 import { createAccess } from "./access.ts"
 import { createCheckout } from "./checkout.ts"
+import { createPortal } from "./portal.ts"
 import { createProducts } from "./products.ts"
 import { readState } from "./read-state.ts"
 import { callPolar, type PolarCall } from "./request.ts"
@@ -46,3 +47,5 @@ const shop = createShop({
 })
 
 export const checkout = createCheckout(shop)
+
+export const portal = createPortal(shop)

@@ -38,9 +38,9 @@ const CUSTOMER = `export default async (event) => {
 }
 `
 
-const SERVER = `import { getBilling, getProducts, polarRequest, startCheckout } from "@hamur/polar/server"
+const BILLING = `import { changePlan, getBilling, getProducts, openPortal, polarRequest, startCheckout } from "@hamur/polar/server"
 import { requireAccess } from "@hamur/polar/middleware"
-import { createError, defineHandler, defineServer } from "hamur/server"
+import { defineHandler } from "hamur/server"
 
 export const pro = defineHandler({
   route: "/pro",
@@ -63,6 +63,10 @@ export const buyPro = defineHandler({ method: "POST", handler: (_, { event }) =>
 
 export const buyYearly = defineHandler({ method: "POST", handler: (_, { event }) => startCheckout(event, "pro-yearly") })
 
+export const manage = defineHandler({ method: "POST", handler: (_, { event }) => openPortal(event) })
+
+export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
+
 export const buy = defineHandler({
   route: "/buy",
   method: "POST",
@@ -76,15 +80,20 @@ export const buy = defineHandler({
       },
     }),
 })
+`
+
+const SERVER = `import { createError, defineMiddleware, defineServer } from "hamur/server"
+
+export { billing, buy, buyPro, buyYearly, goYearly, manage, prices, pro } from "./billing.ts"
 
 export default defineServer({
   middleware: [
     {
       route: "/**",
-      handler: ({ event, next }) => {
+      handler: defineMiddleware(({ event, next }) => {
         if (!event.request.headers.get("x-user")) throw createError({ status: 401 })
         return next()
-      },
+      }),
     },
   ],
 })
@@ -94,6 +103,12 @@ const PRICING = `import { Form } from "@hamur/adapter-html"
 import { buyPro, buyYearly } from "#server"
 
 export default () => Form({ action: buyPro }, "<button>Monthly</button>") + Form({ action: buyYearly }, "<button>Yearly</button>")
+`
+
+const ACCOUNT = `import { Form } from "@hamur/adapter-html"
+import { goYearly, manage } from "#server"
+
+export default () => Form({ action: manage }, "<button>Manage</button>") + Form({ action: goYearly }, "<button>Yearly</button>")
 `
 
 const BUILT = `import { fetch, setup } from "hamur/test"
@@ -224,6 +239,33 @@ test("a form with and without JavaScript ends on the account page with access, w
   expect((await press("u1", yearly)).status).toBe(409)
 })
 
+test("the plan is changed and cancelled from forms without a script", async () => {
+  const [manage, yearly] = (await formsOf("/account")) as [string, string]
+  expect((await press("u1", manage)).status).toBe(409)
+  await fakePolar.pay("u1", "pro-monthly")
+
+  const changed = await press("u1", yearly)
+  expect([changed.status, changed.headers.get("location")]).toEqual([303, "/shop/account"])
+  const billing = async () => (await (await ask("/billing")).json()).subscriptions[0]
+  const subscription = await billing()
+  expect(subscription).toMatchObject({ product: "pro-yearly", endsAt: null })
+
+  const opened = await press("u1", manage)
+  expect([opened.status, opened.headers.get("cache-control")]).toEqual([303, "private, no-store"])
+  const portal = below(opened.headers.get("location")!)
+  expect(await (await fetch(portal)).text()).toContain('href="https://acme.dev/shop/account"')
+  const body = new URLSearchParams({ action: "cancel", subscription: subscription.id })
+  await fetch(portal, { method: "POST", body, redirect: "manual" })
+  expect(await billing()).toMatchObject({ renewsAt: null, endsAt: expect.any(String) })
+  expect(await status()).toBe(200)
+  await fakePolar.renew("u1")
+  expect(await status()).toBe(403)
+
+  await fakePolar.pay("u2", "pro-monthly")
+  const called = await call("u2", manage)
+  expect([called.kind, called.answer.external]).toEqual(["redirect", true])
+})
+
 test("the prices are those of Polar", async () => {
   const prices = (await (await ask("/prices")).json()) as Array<{ name: string; price: unknown }>
   expect(prices.map(({ name, price }) => [name, price])).toEqual([
@@ -240,6 +282,28 @@ test("control takes JSON alone, and a wrong name is an error of the test", async
     'fakePolar.pay: product must be one of polar.products ("pro-monthly", "pro-yearly", "handbook") (got "nope")',
   )
   expect(await fakePolar.usage("u1", "api-calls")).toBe(0)
+})
+`
+
+const DEV = `import { fetch, setup, url } from "hamur/test"
+import { fakePolar } from "@hamur/polar/test"
+import { expect, test } from "bun:test"
+
+setup({ rootDir: import.meta.dir + "/..", dev: true })
+
+test("a purchase in hamur dev comes back to the server that was asked, not to site.url", async () => {
+  await fakePolar.reset()
+  const headers = { "x-user": "u1" }
+  const action = /<form[^>]* action="\\/shop([^"]+)"/.exec(await (await fetch("/pricing", { headers })).text())![1]!
+  const posted = await fetch(action, { method: "POST", headers, body: new URLSearchParams(), redirect: "manual" })
+  const checkout = new URL(posted.headers.get("location")!)
+  const paid = await fetch(checkout.pathname.replace("/shop", ""), {
+    method: "POST",
+    body: new URLSearchParams({ action: "pay", email: "u1@example.com" }),
+    redirect: "manual",
+  })
+  const back = new URL(paid.headers.get("location")!)
+  expect([back.origin, back.pathname]).toEqual([new URL(url("/")).origin, "/shop/_hamur/polar/return"])
 })
 `
 
@@ -278,11 +342,13 @@ function appRoot(): Promise<string> {
     const files: Record<string, string> = {
       "hamur.config.ts": CONFIG,
       "server/customer.ts": CUSTOMER,
+      "server/billing.ts": BILLING,
       "server/index.ts": SERVER,
       "app/pages/index.ts": `export default () => "<main>home</main>"\n`,
       "app/pages/pricing.ts": PRICING,
-      "app/pages/account.ts": `export default () => "<main>account</main>"\n`,
+      "app/pages/account.ts": ACCOUNT,
       "test/built.test.ts": BUILT,
+      "test/dev.test.ts": DEV,
       "test/source.test.ts": SOURCE,
     }
     for (const [file, source] of Object.entries(files)) {
@@ -310,6 +376,14 @@ test(
   "fakePolar sells, renews and cancels in the app of setup",
   async () => {
     expect(await bunTest("test/built.test.ts")).toMatchObject({ code: 0 })
+  },
+  TIMEOUT,
+)
+
+test(
+  "a purchase in hamur dev comes back to it",
+  async () => {
+    expect(await bunTest("test/dev.test.ts")).toMatchObject({ code: 0 })
   },
   TIMEOUT,
 )

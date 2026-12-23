@@ -76,6 +76,9 @@ declare module "@hamur/polar/server" {
   interface HamurPolar {}
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  export interface PlanFailure {
+    reason: "none" | "unpaid" | "several" | "busy" | "payment"
+  }
   type PolarInterval = "day" | "week" | "month" | "year"
   type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   export class PolarRefusedError extends Error {
@@ -87,6 +90,9 @@ declare module "@hamur/polar/server" {
   interface PolarRequestOptions {
     body?: unknown
     query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
+  }
+  export interface PortalFailure {
+    reason: "none"
   }
   export interface Product {
     name: ProductName
@@ -106,9 +112,14 @@ declare module "@hamur/polar/server" {
     | {
         customer: string
       }
+  export function changePlan(
+    event: HamurEvent,
+    product: ProductName,
+  ): Promise<HamurRedirect | ActionFailure<PlanFailure>>
   export function getBilling(who: Who): Promise<Billing>
   export function getProducts(): Promise<Product[]>
   export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
+  export function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>>
   export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
   export function refreshBilling(who: Who): Promise<Billing>
   export function startCheckout(

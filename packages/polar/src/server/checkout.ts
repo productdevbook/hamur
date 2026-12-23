@@ -1,5 +1,5 @@
 import { fail, getRequestIP, type ActionFailure, type HamurEvent } from "hamur/server"
-import { redirect, type HamurRedirect } from "hamur/app"
+import type { HamurRedirect } from "hamur/app"
 import { DiagnosticError, privateAddress } from "hamur/server/internal"
 import { isAppPath } from "../app-path.ts"
 import type { ProductName } from "../index.ts"
@@ -15,7 +15,7 @@ import {
 } from "./checkouts.ts"
 import type { Customer } from "./customer.ts"
 import { refused, unavailable } from "./request.ts"
-import { holds, isRunning, type Shop } from "./shop.ts"
+import { holds, isRunning, noteFailure, sendTo, type Shop } from "./shop.ts"
 import { isObject } from "./state.ts"
 import { HAMUR_E7213 } from "../diagnostics/HAMUR_E7213.ts"
 
@@ -69,13 +69,6 @@ interface Sale {
   to: string
   back: string
   options: CheckoutOptions
-}
-
-/** A failure on the way back shows no error page to someone who may have paid: a webhook stores what was not read here. */
-function noteFailure(event: HamurEvent, error: unknown): void {
-  // A Polar that is down is in the log already.
-  if ((error as { status?: unknown }).status !== 503) event.log.child({ name: "polar" }).error((error as Error).message)
-  event.response.headers.delete("retry-after")
 }
 
 /** `startCheckout` and the address a buyer comes back to. */
@@ -217,8 +210,7 @@ export function createCheckout(shop: Shop) {
       const failure = options.additional ? undefined : await refusal(sale)
       const opened = failure ?? (await open(sale))
       if (typeof opened !== "string") return fail(409, opened)
-      event.response.headers.set("cache-control", "private, no-store")
-      return redirect(opened, { status: 303, external: true })
+      return sendTo(event, opened)
     },
 
     /**

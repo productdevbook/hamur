@@ -1,4 +1,5 @@
 import type { Database } from "@hamur/db"
+import { redirect, type HamurRedirect } from "hamur/app"
 import { createError, type HamurEvent } from "hamur/server"
 import { absoluteUrl, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
@@ -99,4 +100,17 @@ export function createShop(options: ShopOptions) {
 export function holds(state: CustomerState | undefined, { benefits }: PolarProduct): boolean {
   const granted = new Set(state?.benefits.map(({ benefit }) => benefit))
   return benefits.every((benefit) => granted.has(benefit))
+}
+
+/** The answer that sends the visitor to a page of Polar. Its address opens the checkout or the portal to whoever has it. */
+export function sendTo(event: HamurEvent, url: string): HamurRedirect {
+  event.response.headers.set("cache-control", "private, no-store")
+  return redirect(url, { status: 303, external: true })
+}
+
+/** A state that could not be read shows no error page to someone who may have paid: a webhook stores it later. */
+export function noteFailure(event: HamurEvent, error: unknown): void {
+  // A Polar that is down is in the log already.
+  if ((error as { status?: unknown }).status !== 503) event.log.child({ name: "polar" }).error((error as Error).message)
+  event.response.headers.delete("retry-after")
 }
