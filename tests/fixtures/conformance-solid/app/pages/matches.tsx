@@ -1,6 +1,9 @@
-import { Link, Outlet, useRouter } from "@hamur/adapter-solid"
+import { Link, Outlet, read, useRouter } from "@hamur/adapter-solid"
+import { loadMatches } from "#server"
 
 export const meta = { layout: "matches" }
+
+export const reads = { matches: read(loadMatches) }
 
 export default function Matches() {
   const router = useRouter()
@@ -13,7 +16,7 @@ export default function Matches() {
       <p>
         <Link to="/matches">Matches parent</Link>
       </p>
-      <button onClick={() => void router.refresh("matches:parent")}>Invalidate matches</button>
+      <button onClick={() => void router.refresh(loadMatches)}>Invalidate matches</button>
       <Outlet />
     </section>
   )

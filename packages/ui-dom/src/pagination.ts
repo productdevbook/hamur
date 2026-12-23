@@ -10,6 +10,7 @@ import {
   getPaginationPageAfterPageSizeChange,
   getPaginationPageSizeOptions,
   getPaginationStatusMessage,
+  isModifiedClick,
   toNativeEvent,
 } from '@hamur/ui-core'
 import type {
@@ -53,18 +54,7 @@ export function createPaginationChangeDetails<Reason extends PaginationChangeRea
 }
 
 /** A click that opens a link elsewhere (a modifier key, or not the primary button). */
-export function isPaginationModifiedClick(event: {
-  button?: number
-  ctrlKey?: boolean
-  metaKey?: boolean
-  shiftKey?: boolean
-  altKey?: boolean
-}) {
-  return (
-    (event.button ?? 0) !== 0 ||
-    Boolean(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
-  )
-}
+export const isPaginationModifiedClick = isModifiedClick
 
 export interface PaginationControlOptions {
   model: PaginationModel

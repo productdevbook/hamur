@@ -1,3 +1,7 @@
 import { component$ } from "@qwik.dev/core"
+import { loadK61Slow } from "#server"
+import { read } from "@hamur/adapter-qwik"
+
+export const reads = { k61Slow: read(loadK61Slow) }
 
 export default component$(() => <h1 id="slow">K61 slow</h1>)

@@ -27,7 +27,7 @@ async function page(cookie?: string): Promise<{ renders: number; draft: string; 
   }
 }
 
-test("an swr page is cached; after GET /api/draft it renders fresh with ctx.draft and private, no-store; without the cookie the cached page answers", async () => {
+test("an swr page is cached; after GET /api/draft it renders fresh with draft mode on and private, no-store; without the cookie the cached page answers", async () => {
   expect(await page()).toMatchObject({ renders: 1, draft: "false" })
   const cached = await page()
   expect(cached).toMatchObject({ renders: 1, draft: "false" })

@@ -89,7 +89,7 @@ Default: `true`.
 
 Default: `true`.
 
-- In `hamur dev`, the browser writes a `performance.measure` for each app plugin setup, app hook call, route middleware, loader run, navigation and hydration, named `hamur:plugin:<name>`, `hamur:hook:<name>`, `hamur:middleware:<name>`, `hamur:loader:<route>` and `hamur:navigation`, on a `Hamur` track of Chrome's Performance panel; a loader's `ctx.fetch` sends a `traceparent` so the devtools Timeline can nest the server spans.
+- In `hamur dev`, the browser writes a `performance.measure` for each app plugin setup, app hook call, route middleware, read the browser sends, navigation and hydration, named `hamur:plugin:<name>`, `hamur:hook:<name>`, `hamur:middleware:<name>`, `hamur:read:<name>` and `hamur:navigation`, on a `Hamur` track of Chrome's Performance panel; the request of a read sends a `traceparent` so the devtools Timeline can nest the server spans.
 - `false` writes none.
 - A build holds none of it.
 - Must be a boolean: `devServer.timing must be a boolean (got "yes")`.
@@ -150,7 +150,7 @@ Default: `true`.
 
 Default: `4000`.
 
-- Milliseconds after which a loader, route middleware, app plugin setup or async-data handler that is still running logs once, on the side where it runs: `[hamur] loader of blog-slug is still running after 4 s (/blog/x)`, and `middleware <name>`, `plugin <name>` or `async data <key>` for the others.
+- Milliseconds after which a read, route middleware, app plugin setup or async-data handler that is still running logs once, on the side where it runs: `[hamur] read post of blog-slug is still running after 4 s (/blog/x)`, and `middleware <name>`, `plugin <name>` or `async data <key>` for the others. Reads that share a run log one line, and a read of a layout reads `read nav of layout:default`.
 - The server logs it as a record, the browser as a `console.warn` that `devServer.console` forwards to the terminal.
 - `false` sets no timer.
 - Must be a positive number or `false`: `devServer.slowWarning must be a positive number of milliseconds or false (got -1)`.

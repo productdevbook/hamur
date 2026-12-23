@@ -11,6 +11,7 @@ import { visuallyHiddenCssText } from '@hamur/ui-core/visually-hidden'
 import { ownerDocument } from '@hamur/ui-utils/owner'
 import { activeElement } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
+import { focusWithTabIndex } from './temporary-focus'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 
 function findTarget(link: Element, targetId: string) {
@@ -20,10 +21,6 @@ function findTarget(link: Element, targetId: string) {
       ? (root as ShadowRoot | Document)
       : ownerDocument(link)
   return scope.getElementById(targetId) as HTMLElement | null
-}
-
-function isFocused(element: HTMLElement) {
-  return activeElement(ownerDocument(element)) === element
 }
 
 /**
@@ -39,20 +36,9 @@ export function activateSkipNavTarget(link: Element, targetId: string) {
     return false
   }
 
-  target.focus({ preventScroll: true })
-  if (!isFocused(target)) {
-    if (target.hasAttribute('tabindex')) {
-      warnUnfocusable(targetId)
-      return false
-    }
-    target.setAttribute('tabindex', '-1')
-    target.focus({ preventScroll: true, focusVisible: false } as FocusOptions)
-    if (!isFocused(target)) {
-      target.removeAttribute('tabindex')
-      warnUnfocusable(targetId)
-      return false
-    }
-    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
+  if (!focusWithTabIndex(target)) {
+    warnUnfocusable(targetId)
+    return false
   }
 
   target.scrollIntoView?.({ block: 'start', inline: 'nearest' })

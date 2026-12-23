@@ -1,8 +1,20 @@
+<script module lang="ts">
+  import { loadFetcher } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { fetcher: read(loadFetcher) }
+</script>
+
 <script lang="ts">
   import { Form, useData, useForm } from "@hamur/adapter-svelte"
   import { likeFetcher } from "#server"
 
-  const data = useData<{ likes: number }>()
+  const loaded = useData(reads)
+  const data = {
+    get value() {
+      return loaded.value.fetcher
+    },
+  }
   const runs = useForm(likeFetcher)
   const running = $derived(["like", "first", "second"].filter((instance) => runs.for(instance).pending).length)
 </script>

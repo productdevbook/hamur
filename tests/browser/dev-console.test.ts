@@ -17,7 +17,7 @@ const HANDLER = `import { defineHandler } from "hamur/server";
 export const loadConsole = defineHandler({
   method: "GET",
   handler(_input: void, { event }) {
-    event.log.info("c874 loader says hi");
+    event.log.info("c874 read says hi");
     return { ok: true };
   },
 });
@@ -35,12 +35,8 @@ browserDescribe("log forwarding", () => {
           `${await Bun.file(join(root, "server/index.ts")).text()}export { loadConsole } from "./pages/console.ts";\n`,
         )
         await Bun.write(
-          join(root, "app/pages/console.load.ts"),
-          `import { loadConsole } from "#server";\n\nexport const load = () => loadConsole();\n`,
-        )
-        await Bun.write(
           join(root, "app/pages/console.ts"),
-          `export default (): string => "<main><h1>Console</h1></main>";\n`,
+          `import { read } from "hamur/app";\nimport { loadConsole } from "#server";\n\nexport const reads = { console: read(loadConsole) };\nexport default (): string => "<main><h1>Console</h1></main>";\n`,
         )
         await Bun.write(join(root, "app/plugins/c874.client.ts"), PLUGIN)
       })),
@@ -66,7 +62,7 @@ browserDescribe("log forwarding", () => {
   )
 
   browserTest(
-    "the browser console gets one [ssr] group with the loader's log line, and app:ssrLogs gets the records first",
+    "the browser console gets one [ssr] group with the log line of a read, and app:ssrLogs gets the records first",
     target,
     async (page) => {
       await page.goto("/console")
@@ -78,11 +74,11 @@ browserDescribe("log forwarding", () => {
       expect(
         page.console.filter((entry) => entry.level === "startGroupCollapsed" && entry.text.startsWith("[ssr]")),
       ).toHaveLength(1)
-      expect(page.console.some((entry) => entry.level === "info" && entry.text.includes("c874 loader says hi"))).toBe(
+      expect(page.console.some((entry) => entry.level === "info" && entry.text.includes("c874 read says hi"))).toBe(
         true,
       )
       const seen = await page.evaluate<string[]>("window.__ssrLogs")
-      expect(seen.some((line) => line.includes("c874 loader says hi"))).toBe(true)
+      expect(seen.some((line) => line.includes("c874 read says hi"))).toBe(true)
       expect(server.output()).not.toContain("[browser] info")
     },
   )

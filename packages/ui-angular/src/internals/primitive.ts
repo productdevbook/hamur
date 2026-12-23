@@ -317,7 +317,9 @@ export interface PartHooks {
   readonly attrs?: ((own: Props) => Record<string, string | undefined>) | undefined
   readonly defaults?: Readonly<Record<string, unknown>> | undefined
   /** Style entries written after the author's `styleFn`. */
-  readonly style?: (() => Record<string, unknown> | undefined) | undefined
+  readonly style?:
+    | ((own: Record<string, string>) => Record<string, unknown> | undefined)
+    | undefined
   readonly state?: (() => Record<string, unknown>) | undefined
   readonly present?: (() => boolean) | undefined
   readonly bound?:
@@ -529,10 +531,10 @@ export function injectPart(
     const classes = `${resolve(read('className'), current) ?? ''}`.split(/\s+/).filter(Boolean)
     const text = evaluated.attrs().style
     const own = text ? parseStyleText(text) : {}
-    const fn = { ...(resolve(read('styleFn'), current) as object), ...hooks.style?.() } as Record<
-      string,
-      unknown
-    >
+    const fn = {
+      ...(resolve(read('styleFn'), current) as object),
+      ...hooks.style?.(own),
+    } as Record<string, unknown>
     if (
       !classes.length &&
       !text &&

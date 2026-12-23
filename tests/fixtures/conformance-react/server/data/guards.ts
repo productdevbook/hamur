@@ -14,3 +14,15 @@ export const k78RedirectUser = defineMiddleware({
     return next({ context: { user: "ada" } })
   },
 })
+
+export const k80WithUser = defineMiddleware<
+  {},
+  { user: { name: string; token: string; side: string; greet(): string } }
+>({
+  server({ next }) {
+    const name = "ada"
+    return next({
+      context: { user: { name, token: "k80-secret-token", side: "server", greet: () => `hi ${name}` } },
+    })
+  },
+})

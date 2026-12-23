@@ -168,6 +168,68 @@ for (const library of LIBRARIES)
       expect(page.problems()).toEqual([])
     })
 
+    browserTest(
+      "a click between two pages that share one component asks for the input of the second alone",
+      target,
+      async (page) => {
+        await open(page, "/cards/first")
+        await page.waitForLines(["Post first", "View: none"])
+        await page.click("Second card")
+        await page.waitForLines(["Post second", "View: full"], ["Post first"])
+        expect(await page.path()).toBe("/cards/second")
+        expect(dataRequests(page)).toEqual([`/_hamur/fn/${doorId("getPost")}`])
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "an intercepted click asks for the reads of the intercepting page alone, and a visit shows the page",
+      target,
+      async (page) => {
+        await open(page, "/gallery")
+        await page.waitForLines(["Gallery", "No picture open"])
+        await page.click("Open picture")
+        await page.waitForLines(["Gallery", "Over the gallery: Section of one"], ["No picture open"])
+        expect(await page.path()).toBe("/picture/one")
+        expect(dataRequests(page)).toEqual([`/_hamur/fn/${doorId("getSection")}`])
+        expect(page.documents).toHaveLength(1)
+        await open(page, "/picture/one")
+        await page.waitForLines(["Post one"], ["Gallery"])
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "a click to a prerendered page with a listed query reads the file of that query",
+      target,
+      async (page) => {
+        await open(page, "/links")
+        await page.click("Archive")
+        await page.waitForLines(["Archive", "Page 2 of 2026"], ["Page 1 of 2026"])
+        expect(page.requests.map((url) => new URL(url).pathname)).toContain(
+          "/archive/2026/_search/page~3D2/_payload.json",
+        )
+        expect(dataRequests(page)).toEqual([])
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest("a form shows the list its handler read again, with one request", target, async (page) => {
+      await open(page, "/tasks")
+      const list = /^List: .+$/m.exec(await page.text())?.[0]
+      expect(list).toBeDefined()
+      await page.click("Save")
+      await page.waitForLines([`${list}, added`])
+      await page.waitForQuiet()
+      // html and qwik post the document, whose answer is the page with the new list.
+      const posted = library === "html" || library === "qwik"
+      expect(dataRequests(page)).toEqual(posted ? [] : [`/_hamur/fn/${doorId("addTask")}`])
+      expect(page.documents).toHaveLength(posted ? 2 : 1)
+      expect(page.problems()).toEqual([])
+    })
+
     if (library === "qwik")
       browserTest(
         "a resumed instance that two pages with one component and one meta.key share shows the second page's data on the second",
@@ -266,7 +328,22 @@ browserDescribe("page reads · a static site", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     server = await previewFixture("page-reads-html", "page-reads-static", async (root) => {
-      for (const name of ["posts", "charts", "shelf", "twin", "account.ts", "browser.ts", "links.ts"])
+      for (const name of [
+        "archive",
+        "cards",
+        "charts",
+        "gallery",
+        "gallery.ts",
+        "picture",
+        "posts",
+        "rates",
+        "shelf",
+        "twin",
+        "account.ts",
+        "browser.ts",
+        "links.ts",
+        "tasks.ts",
+      ])
         await rm(join(root, "app/pages", name), { recursive: true })
       for (const [name, source] of Object.entries(STATIC_PAGES)) await writeFile(join(root, name), source)
     })

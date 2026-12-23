@@ -1,8 +1,17 @@
+<script lang="ts">
+import { loadK78Chain } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { k78Chain: read(loadK78Chain) }
+</script>
+
 <script setup lang="ts">
 import { Form, Link, Outlet, useData } from "@hamur/adapter-vue"
 import { k78SignOut } from "#server"
+import { computed } from "vue"
 
-const data = useData()
+const loaded = useData(reads)
+const data = computed(() => loaded.value.k78Chain)
 </script>
 
 <template>

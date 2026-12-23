@@ -1,9 +1,12 @@
-import { Form, useData } from "@hamur/adapter-solid"
-import { actionStatus } from "#server"
+import { Form, useData, read } from "@hamur/adapter-solid"
+import { actionStatus, loadStatus } from "#server"
 import SubmitButton from "../components/SubmitButton"
 
+export const reads = { status: read(loadStatus) }
+
 export default function StatusPage() {
-  const data = useData<{ saved: number }>()
+  const loaded = useData(reads)
+  const data = () => loaded().status
   return (
     <main>
       <h1>Status</h1>

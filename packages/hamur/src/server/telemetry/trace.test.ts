@@ -102,7 +102,12 @@ const page = (path: string, headers: Record<string, string> = {}) =>
 
 function blogApp(seen: Array<string | null> = []) {
   return {
-    routes: [loaderRoute("blog-slug", "/blog/:slug", () => ({ title: "a" }))],
+    routes: [
+      {
+        ...loaderRoute("blog-slug", "/blog/:slug"),
+        ...readsTable({ post: readHandler("blogPost", () => ({ title: "a" })) }),
+      },
+    ],
     middleware: [{ name: "auth", load: async () => ({ default: () => undefined }) }],
     adapter: fetchingAdapter("/api/x?q=1"),
     adapterName: "fake",
@@ -151,7 +156,7 @@ test("one sampled page gives the spans of the table under one trace, without the
   expect(root.spanId).toMatch(/^[0-9a-f]{16}$/)
   const children = {
     "route middleware auth": { "hamur.middleware": "auth" },
-    "loader blog-slug": { "hamur.route.name": "blog-slug" },
+    "read post": { "hamur.route.name": "blog-slug", "hamur.function": "posts.ts#blogPost" },
     "render blog-slug": { "hamur.route.name": "blog-slug", "hamur.adapter": "fake", "hamur.render.stream": false },
   }
   for (const [name, attributes] of Object.entries(children)) {
@@ -634,11 +639,10 @@ test("a prerendered page of a build with tracing on has no traceparent meta", as
   )
 })
 
-test("a prerendered page whose loader fetches another page in process has no traceparent meta", async () => {
+test("a prerendered page whose read fetches another page in process has no traceparent meta", async () => {
   const app = await createApp(
     {
-      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-      "app/pages/index.load.ts": `import { readLive } from "#server"; export const load = async () => ({ inner: await readLive() });`,
+      "app/pages/index.ts": `import { read } from "hamur/app";\nimport { readLive } from "#server";\nexport const reads = { inner: read(readLive) };\nexport default () => "<h1>home</h1>";`,
       "server/index.ts": `export { readLive } from "./live.ts";`,
       "server/live.ts": `import { $fetch, defineHandler } from "hamur/server";\nexport const readLive = defineHandler({ method: "GET", handler: async () => $fetch("/live", { headers: { accept: "text/html" }, responseType: "text" }) });`,
       "app/pages/live.ts": `export default () => "<h1>live</h1>";`,

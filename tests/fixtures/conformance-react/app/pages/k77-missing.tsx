@@ -1,7 +1,10 @@
-import { useData } from "@hamur/adapter-react"
+import { useData, read } from "@hamur/adapter-react"
+import { k77Missing } from "#server"
+
+export const reads = { value: read(k77Missing) }
 
 export default function K77Missing() {
-  const data = useData()
+  const data = useData(reads)
   return (
     <main>
       <h1>K77 missing</h1>

@@ -30,9 +30,9 @@ test("bundles.json maps each branch page to its branch", async () => {
   })
 })
 
-test("each loader is only in its branch's bundle", async () => {
-  expect(await holding("admin-loader-marker-530")).toEqual(["admin/index.mjs"])
-  expect(await holding("blog-loader-marker-530")).toEqual(["blog/index.mjs"])
+test("the function a page reads is only in its branch's bundle", async () => {
+  expect(await holding("admin-read-marker-530")).toEqual(["admin/index.mjs"])
+  expect(await holding("blog-read-marker-530")).toEqual(["blog/index.mjs"])
   expect(await holding("main-page-530")).not.toContain("admin/index.mjs")
 })
 
@@ -41,7 +41,7 @@ test("the built app answers a branch page and a main-bundle page", async () => {
   expect(admin.status).toBe(200)
   const html = await admin.text()
   expect(html).toContain("<h1>Admin 3 users</h1>")
-  expect(html).toContain("admin-loader-marker-530")
+  expect(html).toContain("admin-read-marker-530")
   expect(await fixture.html("/blog/first")).toContain("<h1>Post first</h1>")
   expect(await fixture.html("/")).toContain("main-page-530")
 })

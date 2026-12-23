@@ -143,24 +143,35 @@ export function createRepaint(parent: RepaintContext) {
   }
 
   /** Repaints the page on screen with `next` through the adapter's `update`: same route, same tree, no history entry, no scroll. */
-  async function repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean> {
+  async function repaint(
+    stale: () => boolean,
+    next: Payload,
+    committed?: () => void,
+    changed?: ResolvedRoute["meta"],
+  ): Promise<boolean> {
     const url = pageURL()
     const match = matchPath(url.pathname)
     const route = state.currentRoute
     if (!match || !route) return false
+    const meta = changed ?? route.meta
     let modules: PageModule[]
     let extras: [ResolvedLayout | undefined, unknown, (Covering | undefined)[], unknown[], LoadedSlot[]]
     let loadHeads: HeadInput[] = []
     try {
       modules = await loadModules(match.chain)
       extras = await Promise.all([
-        loadLayout(route.meta, layouts),
-        loadAppRoot(appRootOf(appRoot, route.meta)),
+        loadLayout(meta, layouts),
+        loadAppRoot(appRootOf(appRoot, meta)),
         startBoundaries(match.chain),
         loadTemplates(match.chain),
         loadSlots(match, true, startBoundaries),
       ])
-      loadHeads = await screenHeads(match, route, url, (next.data ?? {}) as Record<string, unknown>)
+      loadHeads = await screenHeads(
+        match,
+        changed ? { ...route, meta } : route,
+        url,
+        (next.data ?? {}) as Record<string, unknown>,
+      )
     } catch (error) {
       if (!stale()) pageFailed(error)
       return false

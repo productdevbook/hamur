@@ -1,4 +1,3 @@
-import { ownerWindow } from '@hamur/ui-utils/owner'
 import { contains } from '@hamur/ui-utils/shadowDom'
 import { isEditableTarget } from './editable-target'
 import { getItemControls } from './item-controls'
@@ -114,18 +113,4 @@ export function handleCellControlKey(
   } else {
     options.focusCell()
   }
-}
-
-/** Whether a press ended with selected text inside `root` (Data Table decision 25). */
-export function hasTextSelectionIn(root: HTMLElement | null) {
-  if (!root) {
-    return false
-  }
-  const selection = ownerWindow(root).getSelection?.()
-  if (!selection || selection.isCollapsed || selection.toString() === '') {
-    return false
-  }
-  const node = selection.anchorNode
-  const element = node && node.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null)
-  return contains(root, element)
 }

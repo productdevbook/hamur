@@ -1,13 +1,22 @@
+<script lang="ts">
+import { loadForm } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { form: read(loadForm) }
+</script>
+
 <script setup lang="ts">
 import { Form, useAction, useData, useForm, useNavigation, useRouter } from "@hamur/adapter-vue"
 import { saveForm } from "#server"
+import { computed } from "vue"
 
 interface Result {
   errors?: { title?: string }
   saved?: string
 }
 
-const data = useData<{ loads: number }>()
+const loaded = useData(reads)
+const data = computed(() => loaded.value.form)
 const save = useAction(saveForm)
 const saving = useForm(saveForm)
 const navigation = useNavigation()

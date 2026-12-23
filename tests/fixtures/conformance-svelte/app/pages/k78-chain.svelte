@@ -1,8 +1,20 @@
+<script module lang="ts">
+  import { loadK78Chain } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { k78Chain: read(loadK78Chain) }
+</script>
+
 <script lang="ts">
   import { Form, Link, Outlet, useData } from "@hamur/adapter-svelte"
   import { k78SignOut } from "#server"
 
-  const data = useData()
+  const loaded = useData(reads)
+  const data = {
+    get value() {
+      return loaded.value.k78Chain
+    },
+  }
 </script>
 
 <main>

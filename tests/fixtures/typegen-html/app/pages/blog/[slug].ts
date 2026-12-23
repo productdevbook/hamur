@@ -1,7 +1,9 @@
-import { useData } from "@hamur/adapter-html"
-import type { Route } from "./+types/[slug]"
+import { param, read, useData } from "@hamur/adapter-html"
+import { loadBlogSlug } from "#server"
+
+export const reads = { post: read(loadBlogSlug, { slug: param("slug") }) }
 
 export default function Post(): string {
-  const data = useData<Route.Name>()
-  return `<h1>${data.slug}</h1>`
+  const { post } = useData(reads)
+  return `<h1>${post.slug}</h1>`
 }

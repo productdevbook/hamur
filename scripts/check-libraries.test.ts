@@ -27,6 +27,7 @@ const only = (text: string) => checkLibraries(tree({ "a.md": text }), ["a.md"])
 test("a text that names every published adapter, in any order, passes", () => {
   expect(only("for React, Vue, Preact, Svelte, Solid, Angular and plain HTML.")).toEqual([])
   expect(only("Angular, HTML, Solid, Svelte, Preact, Vue and React")).toEqual([])
+  expect(only("in React, Vue, Preact, Svelte, Solid, Angular or plain HTML.")).toEqual([])
 })
 
 test("a text without Angular names what it lists and what is published", () => {

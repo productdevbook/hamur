@@ -1,11 +1,14 @@
-import { Await, Island, useData } from "@hamur/adapter-react"
+import { Await, Island, useData, read } from "@hamur/adapter-react"
 import type { PageMeta } from "hamur/app"
 import SolidCounter from "#app/islands/solid/Counter"
+import { loadSlowLate } from "#server"
+
+export const reads = { late: read(loadSlowLate, undefined, { lazy: true }) }
 
 export const meta = { rules: { stream: true } } satisfies PageMeta
 
 export default function Slow() {
-  const { late } = useData<{ late: Promise<string> }>()
+  const { late } = useData(reads)
   return (
     <main>
       <h1>Slow</h1>

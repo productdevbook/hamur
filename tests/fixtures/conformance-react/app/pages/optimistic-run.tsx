@@ -1,9 +1,13 @@
-import { Form, useData, useForm, useOptimistic } from "@hamur/adapter-react"
+import { Form, useData, useForm, useOptimistic, read } from "@hamur/adapter-react"
 import type { PendingRun } from "hamur/app"
-import { addRow } from "#server"
+import { addRow, loadOptimisticRun } from "#server"
+
+export const reads = { optimisticRun: read(loadOptimisticRun) }
 
 export default function OptimisticRunPage() {
-  const { rows } = useData<{ rows: string[] }>()
+  const {
+    optimisticRun: { rows },
+  } = useData(reads)
   const form = useForm(addRow)
   const shown = useOptimistic<string[], PendingRun>(rows, (current, pending) => [
     ...current,

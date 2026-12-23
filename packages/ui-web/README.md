@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `announcement-banner`; `sticky`; `header`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `announcement-banner`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -136,6 +136,8 @@ what the input would.
   takes the `<input>` you write inside it, with your attributes on it (`aria-label`, `tabindex`).
   `<hamur-slider>` is form-associated with no value of its own, for reset, a disabled fieldset and
   the form owner. A thumb is keyed by its `key` property, else its `index`, else its element.
+  `<hamur-slider>` sets `--slider-range-start` and `--slider-range-end` in its style: the first and
+  the last value as percentages of `min` to `max`, both measured from `min`.
 - **Submit buttons.** A Button wraps your `<button>`, so `type="submit"`, `name` and `value` are
   the button's own: only the pressed one submits its value. A wrapped control's `type` is the one
   attribute your markup keeps over the part's.
@@ -768,6 +770,12 @@ what the input would.
   `<hamur-image-compare-handle>`, which holds the `<input type="range">` (the author's, else one it
   adds) and moves its own `aria-label` and `aria-labelledby` onto it. The direction is read from
   `dir` or a `direction` around the Root; a `value` attribute is the starting value.
+- **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
+  `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
+  empty `<hamur-log-status>`. The elements have no prehydration script.
+- **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
+  listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
+  a custom element, so it cannot be a table row.
 - **Bottom Navigation.** `<hamur-bottom-navigation>` (`role="navigation"`) with
   `<hamur-bottom-navigation-list>` and one `<hamur-bottom-navigation-item>` per destination, holding
   `<hamur-bottom-navigation-link>`, which wraps your `<a>`, and its `-icon`, `-label` and `-badge`.
@@ -1074,5 +1082,74 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Section Nav
+
+`import '@hamur/ui-web/section-nav'` defines `<hamur-section-nav>` (`role="navigation"`),
+`<hamur-section-nav-list>`, one `<hamur-section-nav-item>` per section around a
+`<hamur-section-nav-link>`, which wraps your `<a>`, and `<hamur-section-nav-indicator>`. Name the Root
+with `aria-label` or `aria-labelledby`.
+
+```html
+<hamur-section-nav aria-label="Repository">
+  <hamur-section-nav-list>
+    <hamur-section-nav-item>
+      <hamur-section-nav-link active><a href="/code">Code</a></hamur-section-nav-link>
+    </hamur-section-nav-item>
+    <hamur-section-nav-item>
+      <hamur-section-nav-link><a href="/issues">Issues</a></hamur-section-nav-link>
+    </hamur-section-nav-item>
+    <hamur-section-nav-indicator></hamur-section-nav-indicator>
+  </hamur-section-nav-list>
+</hamur-section-nav>
+```
+
+`navigation-keys` and `scroll-active-into-view` are attributes of the Root and `active` of a Link. An
+`aria-current` other than `page` written on the `<a>` wins. In server HTML, to place the Indicator
+before the elements upgrade, write the script of `getSectionNavPrehydrationScript`
+(`@hamur/ui-dom`) in a `<script>` directly after the Indicator.
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+## Loading Overlay
+
+`import '@hamur/ui-web/loading-overlay'` defines `<hamur-loading-overlay>`,
+`<hamur-loading-overlay-content>` and `<hamur-loading-overlay-overlay>`. `loading`, `delay` and
+`min-duration` are attributes, `labels` and `finalFocus` properties, and `blockedchange` reports the
+change.
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The children of an Overlay that is not shown leave the document. With `keep-mounted` they stay in it,
+so a script can find a Cancel button or a progress bar there before the first load.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  display: block;
+  position: relative;
+}
+[data-slot='loading-overlay-content'] {
+  display: block;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
+}
+[data-slot='loading-overlay-overlay'][hidden] {
+  display: none;
 }
 ```

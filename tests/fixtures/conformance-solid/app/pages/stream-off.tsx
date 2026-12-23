@@ -1,4 +1,7 @@
-import { Await, useData, useHead } from "@hamur/adapter-solid"
+import { Await, useData, useHead, read } from "@hamur/adapter-solid"
+import { loadStreamOffChild } from "#server"
+
+export const reads = { child: read(loadStreamOffChild, undefined, { lazy: true }) }
 
 function Child(props: { text: string }) {
   useHead({ meta: [{ name: "k67-child", content: "set" }] })
@@ -6,7 +9,7 @@ function Child(props: { text: string }) {
 }
 
 export default function K67StreamOff() {
-  const data = useData<{ child: Promise<string> }>()
+  const data = useData(reads)
   return (
     <main>
       <h1>K67 stream off</h1>

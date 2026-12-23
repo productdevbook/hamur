@@ -63339,6 +63339,193 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/section-nav/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-section-nav",
+          "attributes": [
+            {
+              "name": "navigation-keys",
+              "fieldName": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Left, Right, Home and End move focus between the Links, and to the first focusable\nelement of an entry of the List without one. Every Link stays in the tab order."
+            },
+            {
+              "name": "scroll-active-into-view",
+              "fieldName": "scrollActiveIntoView",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link\nbecomes active, and on a resize unless focus is on another Link. It never scrolls the page."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Left, Right, Home and End move focus between the Links, and to the first focusable\nelement of an entry of the List without one. Every Link stays in the tab order.",
+              "attribute": "navigation-keys",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scrollActiveIntoView",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link\nbecomes active, and on a resize unless focus is on another Link. It never scrolls the page.",
+              "attribute": "scroll-active-into-view",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-section-nav-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-section-nav-indicator",
+          "attributes": [
+            {
+              "name": "render-before-hydration",
+              "fieldName": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to place the Indicator, and scroll the List to the active Link, from the server HTML\nbefore the page hydrates."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to place the Indicator, and scroll the List to the active Link, from the server HTML\nbefore the page hydrates.",
+              "attribute": "render-before-hydration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav",
+          "declaration": {
+            "name": "Root",
+            "module": "src/section-nav/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/section-nav/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/section-nav/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/section-nav/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-section-nav-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-section-nav-link",
+          "attributes": [
+            {
+              "name": "active",
+              "fieldName": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current section: it gets `aria-current=\"page\"`, the link and its Item get\n`data-active`, and the Indicator moves to it. An `aria-current` given to the link wins: `location`\nor `true` for a page below the section."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current section: it gets `aria-current=\"page\"`, the link and its Item get\n`data-active`, and the Indicator moves to it. An `aria-current` given to the link wins: `location`\nor `true` for a page below the section.",
+              "attribute": "active",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-item",
+          "declaration": {
+            "name": "Root",
+            "module": "src/section-nav/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-section-nav-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/section-nav/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/sticky/index.ts",
       "declarations": [
         {
@@ -63795,6 +63982,572 @@
           "declaration": {
             "name": "Close",
             "module": "src/announcement-banner/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/log/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-log",
+          "attributes": [
+            {
+              "name": "following",
+              "fieldName": "following",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `following`."
+            },
+            {
+              "name": "end-threshold",
+              "fieldName": "endThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "16",
+              "description": "How close to the end counts as at the end, in px."
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "\"text\" | \"count\" | \"off\" | \"native\""
+              },
+              "default": "\"text\"",
+              "description": "What screen readers hear of new Items: their `text`, only their `count`, or nothing (`off`).\n`native` leaves the announcements to the browser and the `log` role, for plain appended text."
+            },
+            {
+              "name": "announce-delay",
+              "fieldName": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long new Items are collected before they are announced together, in milliseconds."
+            },
+            {
+              "name": "announce-limit",
+              "fieldName": "announceLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The most Items announced by their text at once; above it their number is announced."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "following",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `followingchange` event. Whether the log stays at its end as lines are added. Scrolling away from the end releases\nit; returning to the end follows again."
+            },
+            {
+              "kind": "field",
+              "name": "endThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "16",
+              "description": "How close to the end counts as at the end, in px.",
+              "attribute": "end-threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "\"text\" | \"count\" | \"off\" | \"native\""
+              },
+              "default": "\"text\"",
+              "description": "What screen readers hear of new Items: their `text`, only their `count`, or nothing (`off`).\n`native` leaves the announcements to the browser and the `log` role, for plain appended text.",
+              "attribute": "announce",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long new Items are collected before they are announced together, in milliseconds.",
+              "attribute": "announce-delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The most Items announced by their text at once; above it their number is announced.",
+              "attribute": "announce-limit",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default: JumpToEnd's (`jumpToEnd`, and `unread` with new Items) and\nthe announcement of several Items (`added`). `{count}` is replaced; an empty `added` is not\nannounced."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `scrollToEnd()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "followingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `following` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-log-viewport",
+          "attributes": [
+            {
+              "name": "render-before-hydration",
+              "fieldName": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to the end before React hydrates, so\nserver-rendered HTML shows the latest lines at once."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to the end before React hydrates, so\nserver-rendered HTML shows the latest lines at once.",
+              "attribute": "render-before-hydration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-log-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-log-item",
+          "attributes": [
+            {
+              "name": "pending",
+              "fieldName": "pending",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the item is still being written. It is announced once, when this turns `false`."
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the item is announced. Pass `false` for the reader's own message or a noisy line."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "pending",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the item is still being written. It is announced once, when this turns `false`.",
+              "attribute": "pending",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the item is announced. Pass `false` for the reader's own message or a noisy line.",
+              "attribute": "announce",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "JumpToEnd",
+          "tagName": "hamur-log-jump-to-end",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the button in the DOM, `inert`, while the log follows its end."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the button in the DOM, `inert`, while the log follows its end.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-log-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-log",
+          "declaration": {
+            "name": "Root",
+            "module": "src/log/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-log-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/log/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-log-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/log/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-log-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/log/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-log-jump-to-end",
+          "declaration": {
+            "name": "JumpToEnd",
+            "module": "src/log/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-log-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/log/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/link-card/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-link-card",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-link-card-link",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-link-card",
+          "declaration": {
+            "name": "Root",
+            "module": "src/link-card/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-link-card-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/link-card/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/loading-overlay/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-loading-overlay",
+          "attributes": [
+            {
+              "name": "loading",
+              "fieldName": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the region is busy. The component never changes it."
+            },
+            {
+              "name": "delay",
+              "fieldName": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "200",
+              "description": "The milliseconds before the overlay shows and the region is blocked. A shorter load shows\nnothing; `0` blocks at once."
+            },
+            {
+              "name": "min-duration",
+              "fieldName": "minDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "500",
+              "description": "The milliseconds the overlay stays once shown."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the region is busy. The component never changes it.",
+              "attribute": "loading",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "200",
+              "description": "The milliseconds before the overlay shows and the region is blocked. A shorter load shows\nnothing; `0` blocks at once.",
+              "attribute": "delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "500",
+              "description": "The milliseconds the overlay stays once shown.",
+              "attribute": "min-duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The announced texts, in English by default. An empty text announces nothing."
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Determines the element to focus when the region is given back, when focus was in it or is in\nthe Overlay: the element that was focused by default, `false` to leave focus on the Root."
+            },
+            {
+              "kind": "field",
+              "name": "onBlockedChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the region is blocked and when it is given back. On `false` its\ncontrols can be focused already."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-loading-overlay-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Overlay",
+          "tagName": "hamur-loading-overlay-overlay",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the overlay is not shown."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the overlay is not shown.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-loading-overlay-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-loading-overlay",
+          "declaration": {
+            "name": "Root",
+            "module": "src/loading-overlay/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-loading-overlay-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/loading-overlay/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-loading-overlay-overlay",
+          "declaration": {
+            "name": "Overlay",
+            "module": "src/loading-overlay/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-loading-overlay-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/loading-overlay/index.ts"
           }
         }
       ]

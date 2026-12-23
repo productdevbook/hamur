@@ -1,6 +1,6 @@
 import { useSiteConfig } from "../server/config.ts"
 import { requestStore } from "../server/context.ts"
-import { eventInternals } from "../server/event.ts"
+import { inputOf, eventInternals } from "../server/event.ts"
 import { getRequestURL } from "../server/utils.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2115 } from "../shared/diagnostics/server/HAMUR_E2115.ts"
@@ -10,7 +10,7 @@ import { isPrerender } from "../shared/prerender.ts"
 export function __hamurAssetBase(): string {
   if (typeof location === "object") return location.href
   const event = requestStore()?.event
-  if (event && (!isPrerender(event.request) || eventInternals(event).settings.origin)) return getRequestURL(event).href
+  if (event && (!isPrerender(inputOf(event)) || eventInternals(event).settings.origin)) return getRequestURL(event).href
   try {
     const { url } = useSiteConfig()
     if (url !== undefined) return `${url}/`

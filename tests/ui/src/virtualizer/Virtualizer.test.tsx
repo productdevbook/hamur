@@ -7,6 +7,7 @@ import {
   COLUMN_WIDTH,
   COUNT,
   Chat,
+  ChatInPage,
   Disabled,
   Feed,
   GROUPS,
@@ -839,6 +840,28 @@ describe.skipIf(!ported)('<Virtualizer />', () => {
 
       await waitFor(() => {
         expect(near(offsetIn(msg(1100), virtualizer()), before)).toBe(true)
+      })
+    })
+
+    describe('when its scroller shrinks, with content after the list', () => {
+      const END = ABOVE + 200 * ROW_SIZE - VIEWPORT
+
+      it.each([
+        { reader: 'at the end', top: END, expected: END + 100 },
+        { reader: 'past the end', top: END + 200, expected: END + 200 },
+      ])('a reader $reader', async ({ top, expected }) => {
+        await render(<ChatInPage />)
+        await settle()
+        const scroller = byId('scroller')
+        await scrollTop(scroller, top)
+        expect(near(scroller.scrollTop, top)).toBe(true)
+
+        await act(async () => {
+          scroller.style.height = `${VIEWPORT - 100}px`
+        })
+        await settle()
+
+        expect(near(scroller.scrollTop, expected)).toBe(true)
       })
     })
 

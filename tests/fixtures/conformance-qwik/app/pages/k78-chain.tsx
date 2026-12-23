@@ -1,9 +1,12 @@
-import { component$ } from "@qwik.dev/core"
-import { Form, Link, Outlet, useData } from "@hamur/adapter-qwik"
-import { k78SignOut } from "#server"
+import { component$, useComputed$ } from "@qwik.dev/core"
+import { Form, Link, Outlet, useData, read } from "@hamur/adapter-qwik"
+import { k78SignOut, loadK78Chain } from "#server"
+
+export const reads = { k78Chain: read(loadK78Chain) }
 
 export default component$(() => {
-  const data = useData()
+  const loaded = useData(reads)
+  const data = useComputed$(() => loaded.value.k78Chain)
   return (
     <main>
       <h1>K78 chain</h1>

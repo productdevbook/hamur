@@ -23,6 +23,7 @@ import {
   getSliderIndicatorStyle,
   getSliderInsetPosition,
   getSliderKeyDownValue,
+  getSliderRootStyle,
   getSliderThumbStyle,
   getSliderValue,
   getSliderValueAtPointer,
@@ -1526,6 +1527,14 @@ export const sliderPrimitive = /* @__PURE__ */ definePrimitive({
         role: 'group',
         id: (state, options) => options.id ?? state.field.id,
         'aria-labelledby': labelledBy(),
+        style: (state, options) =>
+          styleToString(
+            getSliderRootStyle(
+              getSliderViewValues(state, options).values,
+              options.min,
+              options.max,
+            ),
+          ),
         ...shared,
       },
       bind: (el, part) => part.api.attachRoot(el, part),
@@ -1741,6 +1750,18 @@ export const sliderDocs = {
       },
       internal: ['data-filled'],
       accepted: ['id', 'aria-labelledby'],
+      cssVariables: {
+        '--slider-range-start': {
+          description:
+            'The first value as a percentage of `min` to `max`, inherited by every part. `0%` with one value.',
+          type: 'percentage',
+        },
+        '--slider-range-end': {
+          description:
+            'The last value as a percentage of `min` to `max`, measured from `min` and inherited by every part.',
+          type: 'percentage',
+        },
+      },
       props: {
         defaultValue: {
           type: 'Value',

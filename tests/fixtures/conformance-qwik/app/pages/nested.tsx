@@ -1,8 +1,9 @@
-import { component$ } from "@qwik.dev/core"
-import { Link, Outlet, useData } from "@hamur/adapter-qwik"
+import { component$, useComputed$ } from "@qwik.dev/core"
+import { Link, Outlet, useMatches } from "@hamur/adapter-qwik"
 
 export default component$(() => {
-  const data = useData()
+  const matches = useMatches()
+  const data = useComputed$(() => matches.value.find((match) => match.name === "nested")?.data ?? null)
   return (
     <section>
       <h1>Parent</h1>

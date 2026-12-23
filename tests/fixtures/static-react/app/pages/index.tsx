@@ -1,7 +1,12 @@
-import { Link, useData } from "@hamur/adapter-react"
+import { Link, useData, read } from "@hamur/adapter-react"
+import { loadIndex } from "#server"
+
+export const reads = { index: read(loadIndex) }
 
 export default function Home() {
-  const { greeting } = useData<{ greeting: string }>()
+  const {
+    index: { greeting },
+  } = useData(reads)
   return (
     <main>
       <h1>{greeting}</h1>

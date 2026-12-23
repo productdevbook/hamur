@@ -1,7 +1,9 @@
-import { Component } from "@angular/core"
-import { Form, injectData } from "@hamur/adapter-angular"
-import { actionStatus } from "#server"
+import { Component, computed } from "@angular/core"
+import { Form, injectData, read } from "@hamur/adapter-angular"
+import { actionStatus, loadStatus } from "#server"
 import SubmitButton from "../components/SubmitButton.ts"
+
+export const reads = { status: read(loadStatus) }
 
 @Component({
   imports: [Form, SubmitButton],
@@ -16,5 +18,6 @@ import SubmitButton from "../components/SubmitButton.ts"
 })
 export default class Status {
   readonly actionStatus = actionStatus
-  readonly data = injectData<{ saved: number }>()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().status)
 }

@@ -12,6 +12,7 @@ import {
   entry,
   install,
   jsonResponse,
+  loadPage,
   makeNavigator,
   page,
   pop,
@@ -237,7 +238,7 @@ describe("the repaint before a click navigation", () => {
     test("a click to a page whose kept data is old starts in the task after the click; with staleReload blocking it waits for the frame", async () => {
       for (const staleReload of ["background", "blocking"] as const) {
         const { started, navigator } = await heldSetup(undefined, {
-          routes: [page("index", "/"), page("fast", "/fast", true)],
+          routes: [page("index", "/"), loadPage("fast", "/fast")],
           fetch: async () => routesAnswer({ fast: 1 }),
           data: { staleReload },
         })
@@ -365,7 +366,7 @@ describe("the repaint before a click navigation", () => {
       navigator = makeNavigator({
         app,
         root,
-        routes: [page("index", "/"), page("docs", "/docs", true)],
+        routes: [page("index", "/"), loadPage("docs", "/docs")],
         baseURL: "/",
         payload: {},
         adapter: { update() {} },
@@ -394,7 +395,7 @@ describe("the repaint before a click navigation", () => {
       navigator = makeNavigator({
         app,
         root,
-        routes: [page("index", "/"), page("docs", "/docs", true), page("other", "/other")],
+        routes: [page("index", "/"), loadPage("docs", "/docs"), page("other", "/other")],
         baseURL: "/",
         payload: {},
         adapter: { update() {} },
@@ -444,7 +445,7 @@ test("a folder config's middleware keeps the whole query in the key of a shared 
       routes: [
         page("index", "/"),
         {
-          ...page("posts", "/posts", true),
+          ...loadPage("posts", "/posts"),
           searchKeys: ["page"],
           sharedLoader: async () => ({ load: () => (runs++, {}) }),
           component: async () => ({ default: "posts", ...(meta ? { meta } : {}) }),
@@ -474,7 +475,7 @@ test("a module's middleware keeps the whole query in the key of a shared load", 
       routes: [
         page("index", "/"),
         {
-          ...page("posts", "/posts", true),
+          ...loadPage("posts", "/posts"),
           searchKeys: ["page"],
           sharedLoader: async () => ({ load: () => (runs++, {}) }),
           component: async () => ({ default: "posts" }),

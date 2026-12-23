@@ -1,0 +1,70 @@
+<div class="stack">
+  <input
+    type="search"
+    class="log-input"
+    id="query"
+    aria-label="Highlight"
+    placeholder="Highlight, for example 500"
+  />
+  <hamur-log class="log-box" id="requests" announce="count">
+    <hamur-log-viewport class="log-viewport log-mono log-numbered" aria-label="Server requests">
+      <hamur-log-content></hamur-log-content>
+    </hamur-log-viewport>
+    <hamur-log-jump-to-end>
+      <button type="button" class="button log-jump"></button>
+    </hamur-log-jump-to-end>
+    <hamur-log-status></hamur-log-status>
+  </hamur-log>
+  <p class="muted" id="matches">0 matches</p>
+</div>
+
+<style>
+  hamur-log,
+  hamur-log-viewport,
+  hamur-log-content,
+  hamur-log-item,
+  hamur-log-status {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/log'
+
+  const requests = ['GET /', 'GET /assets/app.js', 'POST /api/session', 'GET /api/projects']
+  const log = document.querySelector('#requests')
+
+  log.querySelector('hamur-log-content').append(
+    ...Array.from({ length: 60 }, (_, index) => {
+      const status = index % 11 === 10 ? 500 : index % 7 === 6 ? 404 : 200
+      const item = document.createElement('hamur-log-item')
+      item.className = 'log-line'
+      item.textContent = `${requests[index % requests.length]} ${status} in ${8 + ((index * 13) % 90)} ms`
+      return item
+    }),
+  )
+
+  function highlight(root, query) {
+    const ranges = []
+    const needle = query.trim().toLowerCase()
+    if (root && needle) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent.toLowerCase()
+        for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + needle.length)) {
+          const found = new Range()
+          found.setStart(node, at)
+          found.setEnd(node, at + needle.length)
+          ranges.push(found)
+        }
+      }
+    }
+    CSS.highlights?.set('log-search', new Highlight(...ranges))
+    return ranges.length
+  }
+
+  document.querySelector('#query').addEventListener('input', (event) => {
+    const matches = highlight(log, event.target.value)
+    document.querySelector('#matches').textContent = `${matches} matches`
+  })
+</script>

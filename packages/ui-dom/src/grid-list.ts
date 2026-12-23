@@ -38,13 +38,8 @@ import { warn } from '@hamur/ui-utils/warn'
 import { Typeahead } from './popups/typeahead'
 import { Timeout } from './popups/timeout'
 import { isEditableTarget } from './editable-target'
-import {
-  TabEntry,
-  getItemControls,
-  getTabbableOutside,
-  handleItemTab,
-  isInsideControl,
-} from './item-controls'
+import { TabEntry, getItemControls, getTabbableOutside, handleItemTab } from './item-controls'
+import { isInsideControl } from './surface-press'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent } from './row-selection'
 import { LiveStatus } from './live-status'

@@ -1,7 +1,10 @@
-import { Link, useData } from "@hamur/adapter-react"
+import { Link, useData, read } from "@hamur/adapter-react"
+import { k78Go } from "#server"
+
+export const reads = { user: read(k78Go) }
 
 export default function K78Loadgo() {
-  const data = useData()
+  const data = useData(reads)
   return (
     <main>
       <h1>K78 load redirect page</h1>

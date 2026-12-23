@@ -1,6 +1,9 @@
 import { Component } from "@angular/core"
-import { injectData, injectDeferred } from "@hamur/adapter-angular"
+import { injectData, injectDeferred, read } from "@hamur/adapter-angular"
 import K67Child from "../components/K67Child.ts"
+import { loadStreamOffChild } from "#server"
+
+export const reads = { child: read(loadStreamOffChild, undefined, { lazy: true }) }
 
 @Component({
   imports: [K67Child],
@@ -14,6 +17,6 @@ import K67Child from "../components/K67Child.ts"
   </main>`,
 })
 export default class StreamOff {
-  readonly data = injectData<{ child: Promise<string> }>()
+  readonly data = injectData(reads)
   readonly child = injectDeferred(this.data().child)
 }

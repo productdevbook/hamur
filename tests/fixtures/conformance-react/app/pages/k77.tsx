@@ -1,7 +1,10 @@
-import { Link, Outlet, useData } from "@hamur/adapter-react"
+import { Link, Outlet, read, useData } from "@hamur/adapter-react"
+import { k77Read } from "#server"
+
+export const reads = { value: read(k77Read, { from: "k77" }) }
 
 export default function K77() {
-  const data = useData()
+  const data = useData(reads)
   return (
     <main>
       <h1>K77</h1>

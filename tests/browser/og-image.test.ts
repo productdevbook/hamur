@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../utils/app.ts"
+import { STATIC_CONFIG } from "../utils/pages.ts"
 import { browserDescribe, SERVER_TIMEOUT } from "./runner.ts"
 import ogImage from "../../packages/og-image/src/index.ts"
 
@@ -35,9 +36,9 @@ for (const preset of ["static", "bun"] as const)
       app = await buildFixture("conformance-html", {
         preset,
         config: {
+          ...(preset === "static" ? STATIC_CONFIG : { prerender: { failOnError: false } }),
           use: [ogImage()],
           site: { url: "https://example.com" },
-          prerender: { failOnError: false },
           routeRules: Object.fromEntries(["a", "b", "c", "d"].map((name) => [`/og/${name}`, { prerender: true }])),
         },
         prepare: async (root) => {
@@ -113,9 +114,9 @@ browserDescribe("fonts inlined into the template, no network", () => {
     app = await buildFixture("conformance-html", {
       preset: "static",
       config: {
+        ...STATIC_CONFIG,
         use: [ogImage({ fonts: ["Inter:400"], emoji: false })],
         site: { url: "https://example.com" },
-        prerender: { failOnError: false },
       },
       prepare: async (root) => {
         await mkdir(join(root, "app/og"), { recursive: true })

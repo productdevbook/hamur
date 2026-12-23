@@ -90,6 +90,7 @@ import { Separator } from '../../src/separator'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { LoadingOverlay } from '../../src/loading-overlay'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -108,6 +109,9 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { AnnouncementBanner } from '../../src/announcement-banner'
+import { SectionNav } from '../../src/section-nav'
+import { Log } from '../../src/log'
+import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1576,6 +1580,24 @@ export const compositions: Record<string, Composition> = {
       </AnnouncementBanner.Root>
     ),
   },
+  SectionNav: {
+    covers: ['section-nav'],
+    render: () => (
+      <SectionNav.Root aria-label="Repository">
+        <SectionNav.List>
+          <SectionNav.Item>
+            <SectionNav.Link href="/code" active>
+              Code
+            </SectionNav.Link>
+          </SectionNav.Item>
+          <SectionNav.Item>
+            <SectionNav.Link href="/issues">Issues 12</SectionNav.Link>
+          </SectionNav.Item>
+          <SectionNav.Indicator renderBeforeHydration />
+        </SectionNav.List>
+      </SectionNav.Root>
+    ),
+  },
   BottomNavigation: {
     covers: ['bottom-navigation'],
     render: () => (
@@ -1596,6 +1618,34 @@ export const compositions: Record<string, Composition> = {
           </BottomNavigation.Item>
         </BottomNavigation.List>
       </BottomNavigation.Root>
+    ),
+  },
+  Log: {
+    covers: ['log'],
+    render: () => (
+      <Log.Root>
+        <Log.Viewport aria-label="Build output" renderBeforeHydration>
+          <Log.Content>
+            <Log.Item>Installing</Log.Item>
+            <Log.Item>Compiling</Log.Item>
+            <Log.Item pending>Testing</Log.Item>
+          </Log.Content>
+        </Log.Viewport>
+        <Log.JumpToEnd />
+        <Log.Status />
+      </Log.Root>
+    ),
+  },
+  LinkCard: {
+    covers: ['link-card'],
+    render: () => (
+      <LinkCard.Root>
+        <h3>
+          <LinkCard.Link href="/post">Title</LinkCard.Link>
+        </h3>
+        <p>Text</p>
+        <button type="button">Save</button>
+      </LinkCard.Root>
     ),
   },
   Marquee: {
@@ -1932,6 +1982,15 @@ export const compositions: Record<string, Composition> = {
         </Header.Row>
         <Header.Row scrollPolicy="hide">Departments</Header.Row>
       </Header.Root>
+    ),
+  },
+  LoadingOverlay: {
+    covers: ['loading-overlay'],
+    render: () => (
+      <LoadingOverlay.Root loading delay={0}>
+        <LoadingOverlay.Content>Saved addresses</LoadingOverlay.Content>
+        <LoadingOverlay.Overlay>Saving</LoadingOverlay.Overlay>
+      </LoadingOverlay.Root>
     ),
   },
   LiveAnnouncer: {

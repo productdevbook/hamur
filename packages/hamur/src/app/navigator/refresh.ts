@@ -348,9 +348,9 @@ export function createRefresh(host: NavigatorHost): Refresh {
   ): Promise<boolean | "left"> {
     primedKeys.clear()
     following = []
-    const reading = only ? undefined : await loadReads()
+    let reading = only ? undefined : await loadReads()
     if (reading && state.resumePending) await resumeShown()
-    const asksReads = !!(await reading?.shows())
+    const asksReads = !!(await reading?.shows(state.currentRoute))
     if (stale()) return false
     const url = pageURL()
     const shown = new URL(entries.location)
@@ -404,7 +404,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
       return true
     }
     const context = createRouteContextValues()
+    /** The page as it shows once this is committed: until then the screen keeps the layout it has. */
+    let to = route
     if (!fromFile) {
+      const { layout } = route.meta
       let target: HamurRedirect | HamurRewrite | false | undefined
       let next: HamurRedirect | undefined
       try {
@@ -423,24 +426,34 @@ export function createRefresh(host: NavigatorHost): Refresh {
       } catch (error) {
         if (!stale()) pageFailed(error)
         return false
+      } finally {
+        if (route.meta.layout !== layout) {
+          to = { ...route, meta: { ...route.meta } }
+          if (layout === undefined) delete route.meta.layout
+          else route.meta.layout = layout
+        }
       }
       if (stale() || target === false) return false
       if (next) {
         await go(next.to, { replace: true, fresh: true, ...(next.document ? { document: true } : {}) }, false)
         return "left"
       }
-      const chosen = loaderChain(match.chain, route.meta)
+      const chosen = loaderChain(match.chain, to.meta)
       if (chosen.length !== chain.length || chosen[0] !== chain[0]) {
         chain = chosen
         kept = keptOf(chain)
       }
+      if (only && to !== route) {
+        reading = await loadReads()
+        if (stale()) return false
+      }
     }
     const startTime = now()
-    pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
+    pageHook("page:start", to, { refresh: true, action: "refresh", startTime })
     const sendReads = async (file?: DataResult) => {
-      if (!asksReads || !reading) return undefined
       const gone = leaving()
-      const asked = await reading.refresh({ match, url, ask })
+      if (!reading || !(await reading.shows(to))) return undefined
+      const asked = await reading.refresh({ match, url, route: to, ask, ...(only ? { functions: [] } : {}) })
       const inFile = file?.type === "data" ? file.reads : undefined
       // They show when they are there, and the refresh waits only for the entry of a component that follows one.
       for (const lazy of asked.lazy) {
@@ -468,7 +481,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const sentMark = state.markCount
     try {
       const held = (state.shownPayload.data ?? {}) as Record<string, unknown>
-      const load = () => localData(chain, url, route, kept, (name) => held[name], signal, context, shown)
+      const load = () => localData(chain, url, to, kept, (name) => held[name], signal, context, shown)
       data = fromFile
         ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
         : await (taken ? taken.answer(load, stale) : loads ? load() : NO_DATA)
@@ -503,6 +516,13 @@ export function createRefresh(host: NavigatorHost): Refresh {
       return false
     }
     if (stale()) return false
+    /** An automatic run that has no value for the layout it would show leaves the page as it is. */
+    const keepsPage = () => {
+      const missed = automatic ? group?.missed() : undefined
+      if (missed) readsFailed([missed.error], automatic)
+      return missed !== undefined
+    }
+    if (keepsPage()) return false
     const left = await leavesWith(result, url.href)
     if (left !== undefined || data.type !== "data") return left ?? false
     const previous = (state.shownPayload.data ?? {}) as Record<string, unknown>
@@ -534,6 +554,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
         payload,
         () => {
           committed = true
+          if (to !== route) state.currentRoute!.meta.layout = to.meta.layout
           if (loads)
             commitRoutes(chain, match.params, url.search, (name) => !kept.has(name), deps, marked, {
               data: next,
@@ -552,6 +573,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
           readsFailed(group?.failed() ?? [], automatic)
           if (!only) clearDirty(kept, marked)
         },
+        to === route ? undefined : to.meta,
       )
       if (repainted || committed || stale() || !moved()) break
       try {
@@ -562,6 +584,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
       }
     }
     if (!repainted && !committed && !stale()) {
+      if (keepsPage()) {
+        endHydration(hydration)
+        return false
+      }
       const left = await leavesWith(result, url.href)
       if (left !== undefined) {
         endHydration(hydration)
@@ -705,6 +731,15 @@ export function createRefresh(host: NavigatorHost): Refresh {
     if (refreshAfterPage) return Promise.resolve()
     refreshAfterPage = true
     void navigationEnded()
+      .then(async () => {
+        // Until the values of the first page are taken, `due` knows none of them.
+        try {
+          await (await loadReads())?.seeded()
+        } catch (error) {
+          logClient("error", error)
+        }
+        await navigationEnded()
+      })
       .then(() => {
         const byUser = afterByUser
         const last = !afterCall

@@ -1,9 +1,12 @@
 import { For } from "solid-js"
-import { Form, useAction, useData, useForm } from "@hamur/adapter-solid"
-import { createTodo, removeTodo } from "#server"
+import { Form, useAction, useData, useForm, read } from "@hamur/adapter-solid"
+import { createTodo, removeTodo, loadTodos } from "#server"
+
+export const reads = { todos: read(loadTodos) }
 
 export default function TodosPage() {
-  const data = useData<{ todos: string[] }>()
+  const loaded = useData(reads)
+  const data = () => loaded().todos
   const create = useAction(createTodo)
   const creating = useForm(createTodo)
   const remove = useAction(removeTodo)

@@ -12,28 +12,28 @@ afterAll(() => fixture.close())
 const HTML = { accept: "text/html" }
 const SIGNED_IN = { ...HTML, cookie: "grp=ok" }
 const document = (path: string, headers: Record<string, string>) => fixture.fetch(path, { headers, redirect: "manual" })
-const loads = async () => (await fixture.json<{ group: number }>("/api/calls")).group
+const reads = async () => (await fixture.json<{ group: number }>("/api/calls")).group
 
-test("the group's middleware redirects an anonymous user from every child, and its load does not run", async () => {
-  const before = await loads()
+test("the group's middleware redirects an anonymous user from every child, and its read does not run", async () => {
+  const before = await reads()
   for (const path of ["/settings", "/profile"]) {
     const response = await document(path, HTML)
     expect(response.status).toBe(302)
     expect(response.headers.get("location")).toBe("/login")
   }
-  expect(await loads()).toBe(before)
+  expect(await reads()).toBe(before)
 })
 
-test("a signed-in user gets the group layout around the page, with the group's load run once per document", async () => {
-  const before = await loads()
+test("a signed-in user gets the group layout around the page, with the group's read run once per document", async () => {
+  const before = await reads()
   const response = await document("/settings", SIGNED_IN)
   const html = await response.text()
   expect(response.status).toBe(200)
   expect(html).toContain(`Group layout, loads: ${before + 1}`)
   expect(html).toContain("<h1>Settings</h1>")
-  expect(await loads()).toBe(before + 1)
+  expect(await reads()).toBe(before + 1)
   await (await document("/profile", SIGNED_IN)).text()
-  expect(await loads()).toBe(before + 2)
+  expect(await reads()).toBe(before + 2)
 })
 
 test("route.groups is the page's group folders and each match names the group record", async () => {
@@ -43,12 +43,12 @@ test("route.groups is the page's group folders and each match names the group re
   expect(html).toContain("[null,[&quot;app&quot;]]")
 })
 
-test("a page outside the group has neither the layout nor the load", async () => {
-  const before = await loads()
+test("a page outside the group has neither the layout nor the read", async () => {
+  const before = await reads()
   const html = await fixture.html("/")
   expect(html).toContain("<h1>Home</h1>")
   expect(html).not.toContain("Group layout")
-  expect(await loads()).toBe(before)
+  expect(await reads()).toBe(before)
 })
 
 test("a group folder's _meta middleware redirects an anonymous user from every page below it and leaves / alone", async () => {
@@ -71,37 +71,37 @@ test("the folder's layout covers its pages, and a page's own meta.layout overrid
   expect(audit).not.toContain("Admin layout")
 })
 
-const adminLoads = async () => (await fixture.json<{ admin: number }>("/api/calls")).admin
+const adminReads = async () => (await fixture.json<{ admin: number }>("/api/calls")).admin
 
-test("meta.parents: false renders the page without its parent page, whose load does not run", async () => {
-  const before = await adminLoads()
+test("meta.parents: false renders the page without its parent page, whose read does not run", async () => {
+  const before = await adminReads()
   const html = await (await document("/admin/print", SIGNED_IN)).text()
   expect(html).toContain("<h1>Print</h1>")
   expect(html).not.toContain("Admin wrapper")
-  expect(await adminLoads()).toBe(before)
+  expect(await adminReads()).toBe(before)
 })
 
-test("a sibling without meta.parents keeps the parent page, its load and its middleware", async () => {
+test("a sibling without meta.parents keeps the parent page, its read and its middleware", async () => {
   const anonymous = await document("/admin/stats", HTML)
   expect(anonymous.status).toBe(302)
   expect(anonymous.headers.get("location")).toBe("/login")
-  const before = await adminLoads()
+  const before = await adminReads()
   const html = await (await document("/admin/stats", SIGNED_IN)).text()
   expect(html).toContain("Admin wrapper")
   expect(html).toContain("<h1>Stats</h1>")
-  expect(await adminLoads()).toBe(before + 1)
+  expect(await adminReads()).toBe(before + 1)
 })
 
-test("meta.parents with the name of a parent keeps that one, its load and its middleware, and drops the one below it", async () => {
+test("meta.parents with the name of a parent keeps that one, its read and its middleware, and drops the one below it", async () => {
   expect((await document("/admin/tools/print", HTML)).status).toBe(302)
-  const before = await adminLoads()
+  const before = await adminReads()
   const response = await document("/admin/tools/print", SIGNED_IN)
   const html = await response.text()
   expect(response.status).toBe(200)
   expect(html).toContain("Admin wrapper")
   expect(html).toContain("<h1>Tools print</h1>")
   expect(html).not.toContain("Tools wrapper")
-  expect(await adminLoads()).toBe(before + 1)
+  expect(await adminReads()).toBe(before + 1)
 })
 
 test("the parent page's middleware does not guard a page with meta.parents: false", async () => {

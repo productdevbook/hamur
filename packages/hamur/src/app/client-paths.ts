@@ -1,20 +1,13 @@
+import { decodeSegment, type AppRule } from "../shared/route-rules.ts"
+import { compileRules } from "./path-rules.ts"
 import { createRouter, expandOptional, MalformedPathError, parsePagePath, type Router } from "../router/index.ts"
-import {
-  compilePattern,
-  decodeSegment,
-  fillRewrite,
-  matchRule,
-  pathSegments,
-  type AppRule,
-  type CompiledPattern,
-} from "../shared/route-rules.ts"
 import { payloadKey } from "../shared/payload-key.ts"
-import { rewriteQuery } from "../shared/rewrite-query.ts"
 import { stripBase } from "../shared/url.ts"
 import { pagePatterns, type RouteTable } from "./routes.ts"
 
 /** `#hamur/client-paths`: what the server answers that is not a page. Everything is below `app.baseURL`. */
 export interface ClientPaths {
+  compileRules?: typeof compileRules
   /** Patterns of server routes that answer `GET`. */
   server: string[]
   /** Decoded file paths of `public/`; a directory with many files and no page under it is one `/<dir>/**` entry. */
@@ -68,27 +61,12 @@ export type PathReason = "public" | "rewrite" | "proxy" | "server-route" | "fall
 
 export const emptyClientPaths = (): ClientPaths => ({ server: [], public: [], proxy: [], redirect: [] })
 
-interface CompiledCondition {
-  type: ClientCondition["type"]
-  key?: string
-  test?: RegExp
-}
-
-interface CompiledEntry {
-  redirect: boolean
-  has: CompiledCondition[]
-  missing: CompiledCondition[]
-}
-
 interface Compiled {
   lists: unknown[]
   files: Set<string>
   prefixes: string[]
   server: Router<string>
-  proxy: CompiledPattern[]
-  redirect: Array<{ pattern: CompiledPattern; entries?: CompiledEntry[] }>
-  prerender: Array<{ pattern: CompiledPattern; reads: boolean }>
-  rewrite: Array<{ pattern: CompiledPattern; target: string | null }>
+  rules?: ReturnType<typeof compileRules>
 }
 
 const compiled = new WeakMap<ClientPaths, Compiled>()
@@ -97,12 +75,6 @@ const EXTENSION = /\.[A-Za-z0-9]+$/
 
 /** The app's `app.caseSensitive`, as the list carries it. */
 export const pathsCaseSensitive = (paths: ClientPaths | undefined): boolean => paths?.caseSensitive !== false
-
-function matchesRule(rules: CompiledPattern[], path: string): boolean {
-  if (!rules.length) return false
-  const { raw, decoded } = pathSegments(path)
-  return rules.some((rule) => matchRule(rule, decoded, raw) !== undefined)
-}
 
 function compile(paths: ClientPaths): Compiled {
   let entry = compiled.get(paths)
@@ -119,23 +91,14 @@ function compile(paths: ClientPaths): Compiled {
   if (!entry || entry.lists.some((list, index) => list !== lists[index])) {
     const server = createRouter<string>({ escapes: false })
     for (const pattern of new Set(paths.server)) server.insert(pattern, pattern)
-    const pattern = (text: string) => compilePattern(text, pathsCaseSensitive(paths))
     const dirs = paths.public.filter((path) => path.endsWith("/**"))
+    const rules = import.meta.client && import.meta.dev === false ? paths.compileRules : compileRules
     entry = {
+      rules: rules?.(paths),
       lists,
       files: new Set(paths.public.filter((path) => !path.endsWith("/**"))),
       prefixes: dirs.map((path) => path.slice(0, -2)),
       server,
-      proxy: paths.proxy.map(pattern),
-      redirect: paths.redirect.map((key) => {
-        const entries = paths.redirectWhen?.[key]
-        return { pattern: pattern(key), ...(entries ? { entries: entries.map(compileEntry) } : {}) }
-      }),
-      prerender: (paths.prerender ?? []).map((entry) => {
-        const reads = !entry.startsWith("!")
-        return { pattern: pattern(reads ? entry : entry.slice(1)), reads }
-      }),
-      rewrite: (paths.rewrite ?? []).map(([key, target]) => ({ pattern: pattern(key), target })).reverse(),
     }
     compiled.set(paths, entry)
   }
@@ -180,7 +143,7 @@ function pageClaims(pattern: string, extension: string): boolean {
 
 /** Why a URL path (below `baseURL`, as in `location.pathname`) is a normal browser load, or undefined when a page owns it. */
 export function clientPathReason(path: string, paths: ClientPaths, matchPage: PageProbe): PathReason | undefined {
-  const { files, prefixes, server, proxy } = compile(paths)
+  const { files, prefixes, server, rules } = compile(paths)
   let decoded = path
   try {
     decoded = decodeURIComponent(path)
@@ -196,7 +159,7 @@ export function clientPathReason(path: string, paths: ClientPaths, matchPage: Pa
   }
   if (rewritten === null) return "rewrite"
   if (rewritten !== undefined) return undefined
-  if (matchesRule(proxy, path)) return "proxy"
+  if (rules?.proxy(path)) return "proxy"
   const page = matchPage(path)
   let route
   try {
@@ -223,67 +186,13 @@ export function nativeReason(
   return path === undefined ? undefined : clientPathReason(path, paths, matchPage)
 }
 
-const compileCondition = (condition: ClientCondition): CompiledCondition =>
-  condition.type === "server"
-    ? { type: "server" }
-    : {
-        type: condition.type,
-        ...(condition.type === "query" ? { key: condition.key } : {}),
-        ...(condition.value === undefined ? {} : { test: new RegExp(`^(?:${condition.value})$`) }),
-      }
-
-const compileEntry = (entry: ClientRuleEntry): CompiledEntry => ({
-  redirect: entry.redirect === true,
-  has: (entry.has ?? []).map(compileCondition),
-  missing: (entry.missing ?? []).map(compileCondition),
-})
-
-/** Whether the condition holds for `url`, as the server tests the request; undefined when the client cannot know. */
-function holdsFor(condition: CompiledCondition, url: URL | undefined): boolean | undefined {
-  if (!url || condition.type === "server") return undefined
-  if (condition.type === "host") return condition.test!.test(url.hostname)
-  const values = url.searchParams.getAll(condition.key!)
-  return condition.test ? values.some((value) => condition.test!.test(value)) : values.length > 0
-}
-
-function appliesTo(entry: CompiledEntry, url: URL | undefined): boolean | undefined {
-  let known = true
-  for (const condition of entry.has) {
-    const held = holdsFor(condition, url)
-    if (held === false) return false
-    if (held === undefined) known = false
-  }
-  for (const condition of entry.missing) {
-    const held = holdsFor(condition, url)
-    if (held === true) return false
-    if (held === undefined) known = false
-  }
-  return known || undefined
-}
-
-/** True unless the entries surely choose no redirect for `url`: the first entry that applies is the key's rule. */
-function mayRedirect(entries: CompiledEntry[], url: URL | undefined): boolean {
-  for (const entry of entries) {
-    const applies = appliesTo(entry, url)
-    if (applies === false) continue
-    if (entry.redirect) return true
-    if (applies) return false
-  }
-  return false
-}
-
 /**
  * True when a `redirect` route rule may answer the path (below `baseURL`) of `url`: the server decides, so the navigator loads
  * the document. A conditional entry is tested against the host and the query of `url`; a header or cookie condition, or no `url`,
  * counts as one that may hold.
  */
 export function hasRedirectRule(path: string, paths: ClientPaths, url?: URL): boolean {
-  const { redirect } = compile(paths)
-  if (!redirect.length) return false
-  const { raw, decoded } = pathSegments(path)
-  return redirect.some(
-    ({ pattern, entries }) => matchRule(pattern, decoded, raw) !== undefined && (!entries || mayRedirect(entries, url)),
-  )
+  return compile(paths).rules?.redirect(path, url) ?? false
 }
 
 /**
@@ -294,10 +203,7 @@ export function hasRedirectRule(path: string, paths: ClientPaths, url?: URL): bo
 export function hasPayloadFile(path: string, paths: ClientPaths, listed?: ReadonlySet<string>, query = ""): boolean {
   if (query) return listed?.has(payloadKey(listedPath(path), query)) ?? false
   if (listed?.has(listedPath(path))) return true
-  const { prerender } = compile(paths)
-  if (!prerender.length) return false
-  const { raw, decoded } = pathSegments(path)
-  return prerender.findLast(({ pattern }) => matchRule(pattern, decoded, raw) !== undefined)?.reads === true
+  return compile(paths).rules?.prerender(path) ?? false
 }
 
 /** True when `empty`, the empty keys of `_payloads.json`, holds the page at `path` (below `baseURL`, without a query): its file holds nothing. */
@@ -342,13 +248,5 @@ export function startRewrite(
  * query filled in as the server fills them; `null` when that rule's target is not known here (the server decides), `undefined` without one.
  */
 export function ruleRewrite(path: string, search: string, paths: ClientPaths): string | null | undefined {
-  const { rewrite } = compile(paths)
-  if (!rewrite.length) return undefined
-  const { raw, decoded } = pathSegments(path)
-  for (const { pattern, target } of rewrite) {
-    const hit = matchRule(pattern, decoded, raw)
-    if (hit === undefined) continue
-    return target === null ? null : rewriteQuery(fillRewrite(target, hit.rest.join("/"), hit.params), search)
-  }
-  return undefined
+  return compile(paths).rules?.rewrite(path, search)
 }

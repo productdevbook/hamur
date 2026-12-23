@@ -1,10 +1,14 @@
 import { useState } from "react"
-import { Link, useApp, useData } from "@hamur/adapter-react"
+import { Link, useApp, useData, read } from "@hamur/adapter-react"
 import { Money, Tag } from "../../shared/money.ts"
-import { double } from "#server"
+import { double, loadPrice } from "#server"
+
+export const reads = { price: read(loadPrice) }
 
 export default function Price() {
-  const { price } = useData()
+  const {
+    price: { price },
+  } = useData(reads)
   const tag = useApp().state.get("tag")
   const [result, setResult] = useState("idle")
   const run = async () => {

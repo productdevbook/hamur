@@ -1,4 +1,7 @@
-import { useRoute } from "@hamur/adapter-preact"
+import { useRoute, read } from "@hamur/adapter-preact"
+import { loadNestedChild } from "#server"
+
+export const reads = { nestedChild: read(loadNestedChild) }
 
 export default function Child() {
   const route = useRoute()

@@ -34,7 +34,7 @@ test("the JSON table lists pages depth-first in match order, folds i18n copies a
     context(
       [
         record("slug", "/**:slug"),
-        record("blog-id", "/blog/:id", { loader: "/app/app/pages/blog-id.load.ts" }),
+        record("blog-id", "/blog/:id"),
         record("blog", "/blog", { children: [record("blog-new", "/blog/new")] }),
         record("about", "/about"),
         record("about___de", "/de/ueber"),
@@ -66,7 +66,6 @@ test("the JSON table lists pages depth-first in match order, folds i18n copies a
     layout: "wide",
     middleware: ["modules/log.ts"],
   })
-  expect(table.pages.find((page) => page.name === "blog-id")).toMatchObject({ loader: "app/pages/blog-id.load.ts" })
   expect(table.serverRoutes).toEqual([
     { method: "GET", path: "/api/ping", name: "ping", file: "server/ping.ts", rules: {} },
     { method: "*", path: "/api/**:rest", name: "all", file: "server/all.ts", rules: {} },
@@ -76,6 +75,11 @@ test("the JSON table lists pages depth-first in match order, folds i18n copies a
     "/about": { swr: 60 },
   })
   expect(JSON.parse(JSON.stringify(table))).toEqual(table)
+})
+
+test("the JSON table names the load file of a page", () => {
+  const { pages } = devRouteTable(context([record("blog", "/blog", { loader: "/app/app/pages/blog.load.ts" })]))
+  expect(pages).toMatchObject([{ name: "blog", loader: "app/pages/blog.load.ts" }])
 })
 
 test("pages of one shape that differ only in param names are listed together", () => {

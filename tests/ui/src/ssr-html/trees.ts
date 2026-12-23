@@ -111,10 +111,14 @@ import { calendarHeatmapTree } from '../../../../packages/ui-dom/src/calendar-he
 import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
+import { sectionNavTree } from '../../../../packages/ui-dom/src/section-nav'
+import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { announcementBannerTree } from '../../../../packages/ui-dom/src/announcement-banner'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
+import { logTree } from '../../../../packages/ui-dom/src/log'
+import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
 import { yearPickerTree } from '../../../../packages/ui-dom/src/year-picker'
@@ -126,6 +130,7 @@ import { directionProviderTree } from '../../../../packages/ui-core/src/directio
 
 /** The ids whose server HTML tree is their primitive's `<camel id>Tree` (BN-626). */
 export const trees: Record<string, PartTree> = {
+  'loading-overlay': loadingOverlayTree,
   accordion: accordionTree,
   'alert-dialog': alertDialogTree,
   'angle-slider': angleSliderTree,
@@ -227,10 +232,13 @@ export const trees: Record<string, PartTree> = {
   'prompt-input': promptInputTree,
   'image-compare': imageCompareTree,
   'bottom-navigation': bottomNavigationTree,
+  'section-nav': sectionNavTree,
   sticky: stickyTree,
   header: headerTree,
   'announcement-banner': announcementBannerTree,
+  'link-card': linkCardTree,
   'phone-input': phoneInputTree,
+  log: logTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,

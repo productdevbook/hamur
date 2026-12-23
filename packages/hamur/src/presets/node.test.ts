@@ -1,8 +1,11 @@
+import { join } from "node:path"
+import { build } from "../build/build.ts"
+import { createContext } from "../build/context.ts"
 import { expect, test } from "bun:test"
 import { EventEmitter } from "node:events"
 import { connect, type AddressInfo } from "node:net"
-import { createServer, type ServerResponse } from "node:http"
-import { freePort } from "../../../../tests/utils/app.ts"
+import { createServer, request as send, type ServerResponse } from "node:http"
+import { createApp, serveOutput, freePort } from "../../../../tests/utils/app.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { eventHandler, holdBody, markBufferedBody, markReadyBody } from "../server/handler.ts"
 import type { HamurServer } from "../server/plugin.ts"
@@ -480,3 +483,161 @@ test("a host with an underscore is the request's own, and one that is not a host
     await new Promise((resolve) => server.close(resolve))
   }
 })
+
+test("the built node server makes one Web request on first read and follows the client across that read", async () => {
+  const app = await createApp(
+    {
+      "probe.mjs": `
+      import { channel } from "node:diagnostics_channel"
+      const Native = globalThis.Request
+      let count = 0
+      globalThis.Request = class extends Native {
+        constructor(...args) { super(...args); count++ }
+      }
+      globalThis.probe = { pages: 0, Native, count: () => count }
+      channel("http.server.request.start").subscribe(({response, request}) => {
+        if (request.url.startsWith("/leave")) probe.closed = new Promise(resolve => response.once("close", resolve))
+      })
+    `,
+      "app/pages/plain-page.ts": `export default () => "<h1>rendered " + ++probe.pages + "</h1>"`,
+      "app/pages/read-page.ts": `
+        import { read } from "hamur/app"
+        import { pageRequest } from "#server"
+        export const reads = { path: read(pageRequest) }
+        export default () => "<h1>read page</h1>"
+      `,
+      "server/index.ts": `export {pageRequest,count,plain,read,replace,forward,fields,leave,post} from "./routes.ts"`,
+      "server/routes.ts": `
+      import { defineHandler, getRequestHeader, after } from "hamur/server"
+      export const pageRequest = defineHandler({method:"GET", handler: (_, {event}) => new URL(event.request.url).pathname})
+      export const count = defineHandler({route: "/count", method:"GET", handler: () => probe.count()})
+      export const plain = defineHandler({route: "/plain", method:"GET", handler: () => ({ok:true})})
+      export const post = defineHandler({route:"/post", method:"POST", handler: () => probe.count()})
+      export const read = defineHandler({route:"/read", method:"GET", async handler(_, {event}) {
+        const first = event.request
+        await Promise.resolve()
+        after(event, () => process.stdout.write("finished:" + (first === event.request && !first.signal.aborted) + "\\n"))
+        return [first === event.request, first instanceof probe.Native, first instanceof Request]
+      }})
+      export const replace = defineHandler({route:"/replace", method:"GET", handler(_, {event}) {
+        const other = new Request("http://example.org/other", {method:"POST"})
+        event.request = other
+        return [event.request === other, event.url.pathname, event.method]
+      }})
+      export const forward = defineHandler({route:"/forward", method:"GET", async handler(_, {event}) {
+        if (getRequestHeader(event, "x-forwarded-test")) return {ok:true}
+        const request = event.request
+        request.headers.set("x-forwarded-test", "1")
+        const clone = request.clone()
+        clone.headers.delete("x-forwarded-test")
+        return [new Request(request).url === request.url, clone !== request, event.request === request,
+          getRequestHeader(event, "x-forwarded-test"), await (await fetch(event.request)).json()]
+      }})
+      export const fields = defineHandler({route:"/fields", method:"GET", handler(_, {event}) {
+        const names = ["COOKIE","set-cookie","X-test","x-empty","x-absent"]
+        const count = probe.count()
+        const values = names.map(name => getRequestHeader(event, name) ?? null)
+        return [count === probe.count(), values, names.map(name => event.request.headers.get(name))]
+      }})
+      export const leave = defineHandler({route:"/leave/:when", method:"GET", async handler({when}, {event}) {
+        const before = when === "late" ? event.request.clone() : undefined
+        process.stdout.write("ready:" + when + "\\n")
+        await probe.closed
+        const signal = event.request.signal
+        const clone = before ?? event.request.clone()
+        process.stdout.write("left:" + when + ":" + (signal.aborted && clone.signal.aborted && signal.reason === clone.signal.reason) + "\\n")
+        return null
+      }})
+    `,
+    },
+    `import {defineConfig} from ${JSON.stringify(join(import.meta.dir, "../config/use.ts"))}
+    export default defineConfig(() => ({framework:"fake", preset:"node", server:{compress:true, requestLog:true, metrics:{prometheus:true}, tracing:{sample:1}}}))`,
+  )
+  try {
+    await build(await createContext({ rootDir: app.root }))
+    const server = await serveOutput(app.root, "node", { NODE_OPTIONS: "--import=./probe.mjs" })
+    try {
+      const get = (path: string, method = "GET") =>
+        new Promise<unknown>((resolve, reject) => {
+          const req = send(server.origin + path, { method }, (res) => {
+            let body = ""
+            res.on("data", (chunk) => (body += chunk))
+            res.on("end", () => {
+              if (res.statusCode !== 200) return reject(new Error(path + " " + body))
+              try {
+                resolve(body ? JSON.parse(body) : undefined)
+              } catch (error) {
+                reject(error)
+              }
+            })
+          })
+          req.on("error", reject)
+          req.end()
+        })
+      const output = async (text: string) => {
+        for (let i = 0; i < 200 && !server.output().includes(text); i++) await Bun.sleep(25)
+        expect(server.output()).toContain(text)
+      }
+      const start = Number(await get("/count"))
+      const page = async (path: string) => (await fetch(server.origin + path)).text()
+      expect(await page("/plain-page")).toContain("<h1>rendered 1</h1>")
+      expect(await page("/plain-page")).toContain("<h1>rendered 2</h1>")
+      expect(await get("/plain")).toEqual({ ok: true })
+      expect(await get("/plain", "HEAD")).toBeUndefined()
+      expect(await get("/count")).toBe(start)
+      expect(await get("/read")).toEqual([true, true, true])
+      await output("finished:true")
+      expect(await get("/count")).toBe(start + 1)
+      expect(await get("/replace")).toEqual([true, "/replace", "GET"])
+      expect(await get("/count")).toBe(start + 2)
+      expect(await get("/post", "POST")).toBe(start + 3)
+      expect(await get("/forward")).toEqual([true, true, true, "1", { ok: true }])
+      const count = Number(await get("/count"))
+      const missing = await fetch(server.origin + "/missing")
+      expect(missing.status).toBe(404)
+      await missing.text()
+      expect(await get("/count")).toBe(count)
+      expect(await page("/read-page")).toContain("<h1>read page</h1>")
+      expect(await get("/count")).toBe(count + 1)
+      const raw = (target: string, lines: string[] = []) =>
+        new Promise<string>((resolve, reject) => {
+          const socket = connect(Number(new URL(server.origin).port), "127.0.0.1", () => {
+            socket.write(
+              ["GET " + target + " HTTP/1.1", "Host: localhost", ...lines, "Connection: close", "", ""].join("\r\n"),
+            )
+          })
+          let text = ""
+          socket.on("data", (chunk) => (text += chunk))
+          socket.on("error", reject)
+          socket.on("end", () => resolve(text))
+        })
+      expect(await raw("http://user:password@localhost/plain")).toStartWith("HTTP/1.1 500 ")
+      const answer = await raw("/fields", [
+        "Cookie: a=1",
+        "cookie: b=2",
+        "Set-Cookie: x",
+        "Set-Cookie: y",
+        "x-test:  one\t",
+        "X-Test:",
+        "x-empty:",
+      ])
+      const fields = ["a=1; b=2", "x, y", "one,", "", null]
+      expect(answer).toContain(JSON.stringify([true, fields, fields]))
+      for (const when of ["early", "late"]) {
+        const socket = connect(Number(new URL(server.origin).port), "127.0.0.1", () => {
+          socket.write("GET /leave/" + when + " HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        })
+        try {
+          await output("ready:" + when)
+        } finally {
+          socket.destroy()
+        }
+        await output("left:" + when + ":true")
+      }
+    } finally {
+      await server.stop()
+    }
+  } finally {
+    await app.cleanup()
+  }
+}, 120_000)

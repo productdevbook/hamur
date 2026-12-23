@@ -1,5 +1,6 @@
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-const DIGITS = new Map([...BASE64].map((char, index) => [char, index]))
+const DIGITS = new Int8Array(128).fill(-1)
+for (let i = 0; i < BASE64.length; i++) DIGITS[BASE64.charCodeAt(i)] = i
 
 export interface RawSourceMap {
   sources: string[]
@@ -73,21 +74,35 @@ function encode(value: number): string {
   return out
 }
 
-function decodeValues(part: string): number[] {
-  const values: number[] = []
+/** Decode one segment into a reusable buffer and stop at its delimiter. */
+function readSegment(text: string, start: number, values: number[]): number {
   let value = 0
   let shift = 0
-  for (const char of part) {
-    const digit = DIGITS.get(char)
-    if (digit === undefined) throw new SyntaxError(`Invalid source map mapping "${part}"`)
+  let count = 0
+  let i = start
+  for (; i < text.length; i++) {
+    const char = text.charCodeAt(i)
+    if (char === 44 || char === 59) break // comma or semicolon
+    const digit = DIGITS[char]
+    if (digit === undefined || digit < 0) {
+      const part = text.slice(start).split(/[,;]/, 1)[0]
+      throw new SyntaxError(`Invalid source map mapping "${part}"`)
+    }
     value += (digit & 31) << shift
     if (digit & 32) shift += 5
     else {
-      values.push(value & 1 ? -(value >>> 1) : value >>> 1)
+      values[count++] = value & 1 ? -(value >>> 1) : value >>> 1
       value = 0
       shift = 0
     }
   }
+  values.length = count
+  return i
+}
+
+function decodeValues(part: string): number[] {
+  const values: number[] = []
+  readSegment(part, 0, values)
   return values
 }
 
@@ -240,34 +255,72 @@ export interface MapPiece {
 
 /** One `mappings` string over a single source, merged from the maps of the parts a module was joined from. */
 export function mergeMappings(pieces: MapPiece[]): string {
-  const generated = new Map<number, Array<[column: number, line: number, sourceColumn: number]>>()
-  for (const { map, line, sourceLine = 0, sourceColumn = 0 } of pieces) {
-    const state = { source: 0, line: 0, column: 0 }
-    map.mappings.split(";").forEach((text, index) => {
-      const segments = mappedLine(text, state)
-      if (segments.length === 0) return
-      const list = generated.get(line + index) ?? []
-      for (const [column, , srcLine, srcColumn] of segments)
-        list.push([column, srcLine + sourceLine, srcLine === 0 ? srcColumn + sourceColumn : srcColumn])
-      generated.set(line + index, list)
-    })
-  }
-  const last = Math.max(-1, ...generated.keys())
+  // Each piece has independent source deltas. Only segments on the same generated line can interleave.
+  const starts = pieces
+    .map((piece, index) => ({ piece, index, at: 0, line: 0, column: 0 }))
+    .sort((a, b) => a.piece.line - b.piece.line)
+  const active: typeof starts = []
+  const values: number[] = []
+  const row: [column: number, sourceLine: number, sourceColumn: number, piece: number][] = []
+  let next = 0
+  let written = 0
   let sourceLine = 0
   let sourceColumn = 0
-  const out: string[] = []
-  for (let line = 0; line <= last; line++) {
+  let out = ""
+  for (let line = 0; next < starts.length || active.length; line++) {
+    if (!active.length) {
+      const first = starts[next++]!
+      line = first.piece.line
+      active.push(first)
+    }
+    while (starts[next]?.piece.line === line) active.push(starts[next++]!)
+    row.length = 0
+    let ordered = active.length === 1
+    let kept = 0
+    for (const cursor of active) {
+      const {
+        map: { mappings },
+        sourceLine = 0,
+        sourceColumn = 0,
+      } = cursor.piece
+      let column = 0
+      while (cursor.at < mappings.length) {
+        const start = cursor.at
+        const end = readSegment(mappings, start, values)
+        cursor.at = end + 1
+        if (end > start) column += values[0]!
+        if (values.length >= 4) {
+          cursor.line += values[2]!
+          cursor.column += values[3]!
+          if (row.length && column < row[row.length - 1]![0]) ordered = false
+          row.push([
+            column,
+            cursor.line + sourceLine,
+            cursor.line === 0 ? cursor.column + sourceColumn : cursor.column,
+            cursor.index,
+          ])
+        }
+        if (mappings[end] !== ",") break
+      }
+      if (cursor.at < mappings.length) active[kept++] = cursor
+    }
+    active.length = kept
+    if (!row.length || line < 0 || !Number.isInteger(line)) continue
+    // Equal columns keep the input piece order, even when a later piece started on an earlier line.
+    if (!ordered) row.sort((a, b) => a[0] - b[0] || a[3] - b[3])
+    out += ";".repeat(line - written)
+    written = line
     let column = 0
-    const encoded: string[] = []
-    for (const [col, srcLine, srcColumn] of (generated.get(line) ?? []).sort((a, b) => a[0] - b[0])) {
-      encoded.push(encode(col - column) + encode(0) + encode(srcLine - sourceLine) + encode(srcColumn - sourceColumn))
+    for (let i = 0; i < row.length; i++) {
+      const [col, srcLine, srcColumn] = row[i]!
+      if (i) out += ","
+      out += encode(col - column) + "A" + encode(srcLine - sourceLine) + encode(srcColumn - sourceColumn)
       column = col
       sourceLine = srcLine
       sourceColumn = srcColumn
     }
-    out.push(encoded.join(","))
   }
-  return out.join(";")
+  return out
 }
 
 const INLINE_MAP = /\/\/# sourceMappingURL=data:application\/json;base64,([A-Za-z0-9+/=]+)\s*$/

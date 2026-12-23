@@ -13,6 +13,7 @@ import {
   type FixtureWorkspace,
   type WorkspaceFixture,
 } from "../utils/app.ts"
+import { STATIC_CONFIG } from "../utils/pages.ts"
 
 const FIXTURES = join(import.meta.dir, "../fixtures")
 
@@ -121,7 +122,7 @@ const DEFAULT_RUNS: Array<{ label: string; options: FixtureOptions }> = [
 const PRESET_OPTIONS = {
   bun: {},
   node: { preset: "node", serve: "node" },
-  static: { preset: "static", config: { prerender: { failOnError: false } } },
+  static: { preset: "static", config: STATIC_CONFIG },
   cloudflare: { preset: "cloudflare", serve: "workerd" },
   vercel: { preset: "vercel" },
   netlify: { preset: "netlify" },
@@ -147,7 +148,7 @@ const RUNS: typeof DEFAULT_RUNS = selected
   : DEFAULT_RUNS
 
 const NO_SERVER_ROUTES = "no server routes, the API paths are not files"
-const NOT_PRERENDERED = "only the pages the build crawled from / are files; no page links to /blog/:slug"
+const NOT_PRERENDERED = "the build knows no value of /blog/:slug, so a static build leaves the page out"
 const PER_REQUEST = "each page is rendered once at build, for every visitor"
 
 const BUILDS_STATIC = {
@@ -162,7 +163,7 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
     "K3 ·": NOT_PRERENDERED,
     "K25 ·": `${NOT_PRERENDERED}; ${NO_SERVER_ROUTES}`,
     "K31 ·": PER_REQUEST,
-    "K6 ·": "/boom throws at build, so no file is written",
+    "K6 ·": "the read of /boom throws, so a static build leaves the page out",
     "K16 · qwik:": "/boundary answers 500, so the build does not write it",
     "K47 · qwik:": "/lay-throw answers 500, so the build does not write it",
     "K7 ·": "a middleware redirect depends on the request; the build skips /admin",
@@ -179,7 +180,7 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
     "K37 ·": "a static page cannot set a cookie",
     "K46 ·": "a page is prerendered once per path, so the query is never on screen at build",
     "K58 · /request": PER_REQUEST,
-    "K98 · /boom": "/boom throws at build, so no file is written",
+    "K98 · /boom": "the read of /boom throws, so a static build leaves the page out",
     "K98 · /route-status-loader": "no page links to it, so the build does not write it",
     "K58 · a catch-all":
       "a static site has no request to answer with a status; the prerendered page keeps its own status",
@@ -195,7 +196,7 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
     "K74 · the endpoints": "a static site has no handler endpoint",
     "K75 · /v1/k75": "a route is a server route, which a static build drops",
     "K76 ·": "a static site has no server to post to",
-    "K77 ·": "a load that calls a handler decides the status per request; the build skips these pages",
+    "K77 ·": "the handler a page reads decides the status per request; a static site has one answer for all",
     "K78 ·": "a guard depends on the request's cookie; a static site has no request",
     "K79 ·": "a static site has no server to post to",
     "K80 ·": "no page links to /k80, so the build does not write it",
@@ -209,7 +210,7 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
     "K104 ·": "no page links to /lazy-hydration, so the build does not write it",
     "K105 ·": "no page links to /lazy-data-never or /lazy-data-visible, so the build does not write them",
     "K61 ·":
-      "a boundary, a not-found component, a redirect and a pending component answer a request; the build writes no file for a page whose load fails or redirects",
+      "a boundary, a not-found component, a redirect and a pending component answer a request; a static build leaves out the pages whose read refuses or redirects",
     "K62 ·": "a guard depends on the request's cookie; a static site has no request",
     "K63 ·": "only the pages the build crawled from / are files; no page links to /k63-nav or /items/:id",
     "K67 ·":
@@ -226,7 +227,7 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
   cloudflare: {
     ...BUILDS_STATIC,
     "K77 · signal":
-      "workerd stops a request's work when its client goes, so load sees no abort, which bun and node do give it",
+      "workerd stops a request's work when its client goes, so the read sees no abort, which bun and node do give it",
   },
   vercel: BUILDS_STATIC,
   netlify: BUILDS_STATIC,
@@ -237,7 +238,7 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
       "the buffered handler answers once the whole body is read, so no chunk reaches the client early",
     "K68 · (1) /deferred sends":
       "the buffered handler answers once the whole body is read, so no chunk reaches the client early",
-    "K77 · signal": "an API Gateway event carries no client connection, so load sees no abort",
+    "K77 · signal": "an API Gateway event carries no client connection, so the read sees no abort",
   },
 }
 
@@ -594,10 +595,10 @@ function pages(library: string) {
         expect(differences).toEqual([])
       })
 
-      kTest("K3 · /blog/hello has the loader data in markup and payload", async () => {
+      kTest("K3 · /blog/hello has the value of its read in markup and payload", async () => {
         const html = await app.html("/blog/hello")
         expect(visible(html)).toContain("Post: hello")
-        expect(Object.values(payload(html).data)).toContainEqual({ post: "hello" })
+        expect(payload(html).reads["blog-slug"]).toEqual({ blogSlug: { post: "hello" } })
       })
 
       kTest(
@@ -690,15 +691,15 @@ function pages(library: string) {
         expect(children(withChild)).toBe(children(parentOnly) + 1)
       })
 
-      kTest("K19 · useData in a parent page with no loader is null, not the child's data", async () => {
+      kTest("K19 · a parent page without reads has no data in useMatches(), not the child's", async () => {
         expect(visible(await app.html("/nested/child"))).toContain("Parent data: null")
         expect(visible(await app.html("/nested"))).toContain("Parent data: null")
       })
 
-      kTest("K20 · app/app wraps the layout and the page; its useData is null and useRoute is the page's", async () => {
+      kTest("K20 · app/app wraps the layout and the page; its useRoute is the page's", async () => {
         const home = visible(await app.html("/"))
         expect(home).toMatch(
-          /App root[\s\S]*Root data: null[\s\S]*Root route: index[\s\S]*Root count: 0[\s\S]*<header[^>]*>Conformance<\/header>[\s\S]*Home/,
+          /App root[\s\S]*Root route: index[\s\S]*Root count: 0[\s\S]*<header[^>]*>Conformance<\/header>[\s\S]*Home/,
         )
         const bare = visible(await app.html("/bare"))
         expect(bare).toMatch(/App root[\s\S]*Root route: bare[\s\S]*Bare/)
@@ -977,7 +978,7 @@ function pages(library: string) {
       const itemCalls = async () => (await app.json<{ calls: number }>("/api/k72-calls")).calls
 
       kTest(
-        "K71 · /k71 has no load: the handler's answer is in the markup and is the only entry of the payload",
+        "K71 · /k71 has no reads: the handler's answer is in the markup and is the only entry of the payload",
         async () => {
           const html = await app.html("/k71")
           expect(visible(html)).toContain("Notes: ")
@@ -1230,7 +1231,7 @@ function pages(library: string) {
         app.fetch(path, { headers, redirect: "manual" })
 
       kTest(
-        "K77 · /k77's load calls a handler with no event: its cookie, header and status reach the document, and it ran once",
+        "K77 · /k77 reads a handler: its cookie, header and status reach the document, and it ran once",
         async () => {
           const before = (await gate()).k77Reads
           const response = await document("/k77")
@@ -1239,13 +1240,13 @@ function pages(library: string) {
           expect(response.headers.get("set-cookie")).toContain("from_fn=1")
           expect(response.headers.get("x-from-fn")).toBe("yes")
           expect(visible(html)).toContain("read by k77")
-          expect(JSON.stringify(payload(html).data)).toContain("read by k77")
+          expect(payload(html).reads.k77).toEqual({ value: "read by k77" })
           expect((await gate()).k77Reads).toBe(before + 1)
         },
       )
 
       kTest(
-        "K77 · parent() gives a child load its parent's value, and the parent's load runs once for the document",
+        "K77 · a child whose handler calls its parent's handler has the parent's value, and that handler runs once for the document",
         async () => {
           const before = (await gate()).k77Reads
           const html = await (await document("/k77/child")).text()
@@ -1272,19 +1273,23 @@ function pages(library: string) {
         expect(await response.text()).toBe("")
       })
 
-      kTest("K77 · signal: aborting the document request aborts load's signal, which ends its wait", async () => {
-        const controller = new AbortController()
-        const before = (await gate()).k77Marks.length
-        const answer = app
-          .fetch("/k77-signal?wait=1", { headers: HTML, signal: controller.signal })
-          .catch((error: Error) => error)
-        const started = performance.now()
-        while ((await gate()).k77Marks.length === before && performance.now() - started < 10_000) await Bun.sleep(10)
-        controller.abort()
-        await answer
-        while ((await gate()).k77Marks.length < before + 2 && performance.now() - started < 10_000) await Bun.sleep(10)
-        expect((await gate()).k77Marks.slice(before)).toEqual(["started", "aborted"])
-      })
+      kTest(
+        "K77 · signal: aborting the document request aborts the signal of its read's handler, which ends its wait",
+        async () => {
+          const controller = new AbortController()
+          const before = (await gate()).k77Marks.length
+          const answer = app
+            .fetch("/k77-signal?wait=1", { headers: HTML, signal: controller.signal })
+            .catch((error: Error) => error)
+          const started = performance.now()
+          while ((await gate()).k77Marks.length === before && performance.now() - started < 10_000) await Bun.sleep(10)
+          controller.abort()
+          await answer
+          while ((await gate()).k77Marks.length < before + 2 && performance.now() - started < 10_000)
+            await Bun.sleep(10)
+          expect((await gate()).k77Marks.slice(before)).toEqual(["started", "aborted"])
+        },
+      )
 
       const GUARDED_DOCUMENTS: Array<[string, number, string | null]> = [
         ["/k78-list/page", 401, null],
@@ -1367,7 +1372,7 @@ function pages(library: string) {
       )
 
       kTest(
-        "K61 · /dash/broken, whose load throws 500, answers 500 with dash's nav and dash.error in the page's place",
+        "K61 · /dash/broken, whose read throws 500, answers 500 with dash's nav and dash.error in the page's place",
         async () => {
           const response = await document("/dash/broken")
           const html = await response.text()
@@ -1397,7 +1402,7 @@ function pages(library: string) {
       )
 
       kTest(
-        "K61 · /shop/7, whose load calls notFound(), answers 404 with the shop page and shop/_not-found in the page's place",
+        "K61 · /shop/7, whose read calls notFound(), answers 404 with the shop page and shop/_not-found in the page's place",
         async () => {
           const response = await document("/shop/7")
           const html = await response.text()
@@ -1412,7 +1417,7 @@ function pages(library: string) {
       )
 
       kTest(
-        "K61 · a redirect() thrown by the load of /dash/redirects is answered as a 302 to /about, not caught by dash.error",
+        "K61 · a redirect() thrown by the read of /dash/redirects is answered as a 302 to /about, not caught by dash.error",
         async () => {
           const response = await document("/dash/redirects")
           expect(response.status).toBe(302)
@@ -1422,7 +1427,7 @@ function pages(library: string) {
       )
 
       kTest(
-        "K61 · a fatal error thrown by the load of /dash/fatal shows the app error page, not dash.error",
+        "K61 · a fatal error thrown by the read of /dash/fatal shows the app error page, not dash.error",
         async () => {
           const response = await document("/dash/fatal")
           const html = await response.text()
@@ -1454,7 +1459,7 @@ function pages(library: string) {
       )
 
       kTest(
-        "K62 · /settings/print (meta.parents: false) renders without the group layout, and the group's middleware and load do not run",
+        "K62 · /settings/print (meta.parents: false) renders without the group layout, and the group's middleware and read do not run",
         async () => {
           for (const headers of [HTML, SIGNED_IN]) {
             const before = (await gate()).k62Loads
@@ -1470,7 +1475,7 @@ function pages(library: string) {
       )
 
       kTest(
-        "K62 · /settings and /profile redirect an anonymous user to /login through the group's middleware and run no load",
+        "K62 · /settings and /profile redirect an anonymous user to /login through the group's middleware and run no read",
         async () => {
           const before = (await gate()).k62Loads
           for (const path of ["/settings", "/profile"]) {
@@ -1484,7 +1489,7 @@ function pages(library: string) {
       )
 
       kTest(
-        'K62 · /settings renders the group layout around the page, its load runs once per document, and useRoute().groups is ["app"]',
+        'K62 · /settings renders the group layout around the page, its read runs once per document, and useRoute().groups is ["app"]',
         async () => {
           const before = (await gate()).k62Loads
           const response = await document("/settings", SIGNED_IN)
@@ -1577,11 +1582,11 @@ function pages(library: string) {
       )
 
       kTest(
-        "K80 · /k80 renders what its load read from the route context its middleware set; the value itself never reaches the payload",
+        "K80 · /k80 renders what its handler took from the context its middleware set; the value itself never reaches the payload",
         async () => {
           const html = await app.html("/k80")
           expect(decodeText(visible(html))).toContain("K80 user: ada · hi ada · set on server")
-          expect(payload(html).data.k80).toEqual({ user: "ada", greeting: "hi ada", side: "server" })
+          expect(payload(html).reads.k80).toEqual({ k80: { user: "ada", greeting: "hi ada", side: "server" } })
           expect(html).not.toContain("k80-secret-token")
         },
       )
@@ -1677,19 +1682,21 @@ function pages(library: string) {
       )
 
       kTest(
-        "K59 · /k59/child shows the layout loader's useData().user, and the layout's data sits under layout:k59 in the payload, not in a page's entry",
+        "K59 · /k59/child shows the user of the layout's read, and its value sits under layout:k59 in the payload, not in a page's entry",
         async () => {
           const html = await app.html("/k59/child")
           expect(visible(html)).toContain("K59 user: ada")
           expect(visible(html)).toMatch(/K59 layout runs: \d+/)
-          expect(payload(html).data["layout:k59"]).toMatchObject({ user: "ada" })
-          expect(payload(html).data["k59"]).not.toHaveProperty("user")
-          expect(payload(html).data["k59-child"]).not.toHaveProperty("user")
+          const { reads } = payload(html)
+          expect(Object.keys(reads["layout:k59"])).toEqual(["k59Layout"])
+          expect(reads["layout:k59"].k59Layout).toMatchObject({ user: "ada" })
+          expect(reads["k59"]).toEqual({ k59: { runs: expect.any(Number) } })
+          expect(reads["k59-child"]).toEqual({ k59Child: { runs: expect.any(Number) } })
         },
       )
 
       kTest(
-        "K59 · /k59 and /k59/child show the loaders that declared k59:a and k59:b, the child's only on /k59/child",
+        "K59 · the layout of /k59 and /k59/child shows the reads of both pages, the child's only on /k59/child",
         async () => {
           const parent = visible(await app.html("/k59"))
           expect(parent).toMatch(/K59 a runs: \d+/)
@@ -1782,13 +1789,12 @@ function pages(library: string) {
       )
 
       kTest.skipIf(!hasPage(library, "matches"))(
-        "K97 · a layout shows useMatches() with the data and params of the whole chain, useRouteData() of a route in the chain, and null for a child that is not matched",
+        "K97 · a layout shows the data of the whole chain with useMatches(), and null for a child that is not matched",
         async () => {
           const child = decodeText(visible(await app.html("/matches/child")))
           expect(child).toContain("Titles: Parent title|Child title")
           expect(child).toMatch(/Parent loads: \d+/)
           expect(child).toContain('Child data: {"title":"Child title"}')
-          expect(child).toContain("Layout data: null")
           const parent = decodeText(visible(await app.html("/matches")))
           expect(parent).toContain("Titles: Parent title")
           expect(parent).not.toContain("Child title")
@@ -1819,7 +1825,7 @@ function pages(library: string) {
       )
 
       kTest.skipIf(!hasPage(library, "route-status"))(
-        "K98 · /boom shows the 418 of its loader as useRoute().status",
+        "K98 · /boom shows the 418 of its read as useRoute().status",
         async () => {
           const response = await app.fetch("/boom", { headers: { accept: "text/html" } })
           expect(response.status).toBe(418)
@@ -1828,7 +1834,7 @@ function pages(library: string) {
       )
 
       kTest.skipIf(!hasPage(library, "route-status-loader"))(
-        "K98 · /route-status-loader answers the status its loader's handler set, in the document and the payload",
+        "K98 · /route-status-loader answers the status the handler of its read set, in the document and the payload",
         async () => {
           const response = await app.fetch("/route-status-loader", { headers: { accept: "text/html" } })
           expect(response.status).toBe(203)
@@ -2207,14 +2213,11 @@ function pages(library: string) {
       }
       const chunksInTime = library !== "svelte" && library !== "html"
       const nonceOf = (html: string) => html.match(/<meta property="csp-nonce" nonce="([^"]+)">/)?.[1]
-      const deferredEntry = (html: string) =>
-        Object.values(
-          JSON.parse(/<script[^>]*id="__hamur_payload"[^>]*>([\s\S]*?)<\/script>/.exec(html)![1]!).data as Record<
-            string,
-            unknown
-          >,
-        ).find((entry) => typeof entry === "object" && entry !== null && "slow" in entry) as
-          { fast: number; slow: unknown } | undefined
+      const deferredReads = (html: string) =>
+        JSON.parse(/<script[^>]*id="__hamur_payload"[^>]*>([\s\S]*?)<\/script>/.exec(html)![1]!).reads.deferred as {
+          deferred: { fast: number }
+          slow: unknown
+        }
       const headMeta = (html: string, name: string, content: string) => {
         const head = html.slice(0, html.indexOf("</head>"))
         return new RegExp(
@@ -2426,8 +2429,8 @@ function pages(library: string) {
         "K68 · (2) /deferred's payload holds [\"$Q\", 0] and one __hamur_resolve script with the request's nonce follows",
         async () => {
           const html = await app.html("/deferred")
-          expect(deferredEntry(html)?.slow, `${library} /deferred: payload data slow`).toEqual(["$Q", 0])
-          expect(deferredEntry(html)?.fast, `${library} /deferred: payload data fast`).toBe(1)
+          expect(deferredReads(html).slow, `${library} /deferred: payload reads slow`).toEqual(["$Q", 0])
+          expect(deferredReads(html).deferred.fast, `${library} /deferred: payload reads fast`).toBe(1)
           const nonce = nonceOf(html)
           expect(nonce, `${library} /deferred: the nonce of <meta property="csp-nonce">`).toBeDefined()
           const scripts = [
@@ -2448,8 +2451,8 @@ function pages(library: string) {
         'K68 · (2) angular: /deferred\'s payload holds the settled ["$Q", 0, 0, 2] and no __hamur_resolve script, as the render awaits the value',
         async () => {
           const html = await app.html("/deferred")
-          expect(deferredEntry(html)?.slow, `${library} /deferred: payload data slow`).toEqual(["$Q", 0, 0, 2])
-          expect(deferredEntry(html)?.fast, `${library} /deferred: payload data fast`).toBe(1)
+          expect(deferredReads(html).slow, `${library} /deferred: payload reads slow`).toEqual(["$Q", 0, 0, 2])
+          expect(deferredReads(html).deferred.fast, `${library} /deferred: payload reads fast`).toBe(1)
           expect(html.includes("__hamur_resolve"), `${library} /deferred: the body holds a resolve script`).toBe(false)
         },
       )
@@ -2466,7 +2469,7 @@ function pages(library: string) {
             text.includes("K68 waiting"),
             `${library} /deferred as a bot: the body holds the fallback "K68 waiting"`,
           ).toBe(false)
-          expect(deferredEntry(html)?.slow, `${library} /deferred as a bot: payload data slow`).toEqual(["$Q", 0, 0, 2])
+          expect(deferredReads(html).slow, `${library} /deferred as a bot: payload reads slow`).toEqual(["$Q", 0, 0, 2])
           expect(
             html.includes("__hamur_resolve"),
             `${library} /deferred as a bot: the body holds a resolve script`,
@@ -2953,7 +2956,7 @@ async function waitFor<T>(
   return value
 }
 
-const REQUIRED_SPANS = ["GET", "GET /api/k52", "GET /k52", "loader k52", "render k52"]
+const REQUIRED_SPANS = ["GET", "GET /api/k52", "GET /k52", "read k52", "render k52"]
 const hasRequired = (trace: RecordedSpan[]) => REQUIRED_SPANS.every((name) => trace.some((span) => span.name === name))
 
 const spanNames = (spans: RecordedSpan[]) =>
@@ -2974,7 +2977,7 @@ function requestLog(library: string) {
 
       afterAll(() => app.close())
 
-      test(`K52 · /k52 answers x-request-id; the loader, route and request log records carry it${trustProxy ? "" : "; an incoming one is replaced"}`, async () => {
+      test(`K52 · /k52 answers x-request-id; the read, route and request log records carry it${trustProxy ? "" : "; an incoming one is replaced"}`, async () => {
         const response = await app.fetch("/k52", {
           headers: { accept: "text/html", ...(trustProxy ? {} : { "x-request-id": "abc" }) },
         })
@@ -2985,7 +2988,7 @@ function requestLog(library: string) {
         if (!trustProxy) expect(id).not.toBe("abc")
         const records = (await logs()).filter((record) => record.bindings.reqId === id)
         const find = (prefix: string) => records.find((record) => record.msg.startsWith(prefix))
-        for (const message of ["k52 loader", "k52 route", "GET /k52 "]) {
+        for (const message of ["k52 read", "k52 route", "GET /k52 "]) {
           if (!find(message))
             throw new Error(
               `conformance-${library}: missing record "${message}" with reqId ${id}; found ${messages(records)}`,
@@ -3073,7 +3076,7 @@ function requestLog(library: string) {
     afterAll(() => app.close())
 
     test(
-      "K53 · /k52 is one trace: request, loader, render, a local $fetch client span and the route's server span",
+      "K53 · /k52 is one trace: request, the span of the page's read, render, a local $fetch client span and the route's server span",
       async () => {
         traced(visited)
         const { traceId, spanId: requestSpanId } = visited
@@ -3095,7 +3098,7 @@ function requestLog(library: string) {
         }
         const request = find("GET /k52", (span) => span.kind === "server" && span.spanId === requestSpanId)
         expect(request.parentSpanId).toBeUndefined()
-        expect(find("loader k52").parentSpanId).toBe(request.spanId)
+        expect(find("read k52").parentSpanId).toBe(request.spanId)
         const render = find("render k52")
         expect(render.parentSpanId).toBe(request.spanId)
         expect(render.attributes["hamur.adapter"]).toBe(library)

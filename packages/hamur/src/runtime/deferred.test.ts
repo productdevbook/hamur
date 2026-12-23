@@ -17,14 +17,14 @@ const options = (signal = new AbortController().signal) => ({
   signal,
 })
 
-test("data without a top-level promise has no deferred values; a nested one is left to the serializer", () => {
-  expect(deferValues({ page: { a: 1, b: { c: never() } }, list: [never()] }, options())).toBeUndefined()
+test("reads without a promise as a value have no deferred values; a nested one is left to the serializer", () => {
+  expect(deferValues({}, options(), { page: { a: 1, b: { c: never() } }, list: [never()] })).toBeUndefined()
 })
 
-test("each top-level promise is replaced in a copy of its route's data, in order, and marked when it settles", async () => {
+test("each top-level promise is replaced in a copy of its route's reads, in order, and marked when it settles", async () => {
   const own = { fast: 1, slow: Promise.resolve(2) }
   const data: Record<string, unknown> = { layout: { a: Promise.resolve("a") }, page: own }
-  const deferred = deferValues(data, options())!
+  const deferred = deferValues({}, options(), data)!
   expect(own.slow).toBeInstanceOf(Promise)
   expect(data.page).not.toBe(own)
   const page = data.page as { fast: number; slow: Promise<number> }
@@ -32,7 +32,7 @@ test("each top-level promise is replaced in a copy of its route's data, in order
   expect(page.slow).not.toBe(own.slow)
   expect([...deferred.ids.values()]).toEqual([0, 1])
   expect(deferred.ids.get(page.slow)).toBe(1)
-  expect(deferred.roots).toEqual(["payload.data.layout.a", "payload.data.page.slow"])
+  expect(deferred.roots).toEqual(["payload.reads.layout.a", "payload.reads.page.slow"])
   await deferred.all()
   expect(settledOf(page.slow)).toEqual({ status: "fulfilled", value: 2 })
   expect(await page.slow).toBe(2)
@@ -54,7 +54,7 @@ test("the promises of the reads follow those of the data, each replaced in its o
 
 test("a rejection becomes the masked error", async () => {
   const data = { page: { bad: Promise.reject(new Error("secret")) } }
-  const deferred = deferValues(data, options())!
+  const deferred = deferValues({}, options(), data)!
   await deferred.all()
   expect(settledOf(data.page.bad)).toEqual({ status: "rejected", reason: { masked: "secret" } })
 })
@@ -62,7 +62,7 @@ test("a rejection becomes the masked error", async () => {
 test("a value still pending after the timeout is rejected with a 504 Deferred value timed out", async () => {
   jest.useFakeTimers()
   const data = { page: { slow: never() as Promise<unknown> } }
-  const deferred = deferValues(data, options())!
+  const deferred = deferValues({}, options(), data)!
   await advance(999)
   expect(settledOf(data.page.slow)).toBeUndefined()
   await advance(1)
@@ -83,7 +83,7 @@ test("settling gives the pending ids in the order their values settle, then unde
       c: Promise.resolve("c"),
     },
   }
-  const deferred = deferValues(data, options())!
+  const deferred = deferValues({}, options(), data)!
   const next = deferred.settling([0, 1])
   const order: Array<number | undefined> = []
   const reading = (async () => {
@@ -100,7 +100,7 @@ test("settling gives the pending ids in the order their values settle, then unde
 test("an aborted request stops every wait and clears the timers; stop does the same", async () => {
   const controller = new AbortController()
   const data = { page: { slow: never() as Promise<unknown> } }
-  const deferred = deferValues(data, options(controller.signal))!
+  const deferred = deferValues({}, options(controller.signal), data)!
   const next = deferred.settling([0])
   const waiting = Promise.all([deferred.all(), next()])
   controller.abort()
@@ -109,7 +109,7 @@ test("an aborted request stops every wait and clears the timers; stop does the s
 
   jest.useFakeTimers()
   const other = { page: { slow: never() as Promise<unknown> } }
-  const stopped = deferValues(other, options())!
+  const stopped = deferValues({}, options(), other)!
   stopped.stop()
   await stopped.all()
   await advance(5000)
@@ -119,7 +119,7 @@ test("an aborted request stops every wait and clears the timers; stop does the s
 test("a request aborted before the values are collected never waits", async () => {
   const controller = new AbortController()
   controller.abort()
-  const deferred = deferValues({ page: { slow: never() } }, options(controller.signal))!
+  const deferred = deferValues({}, options(controller.signal), { page: { slow: never() } })!
   await deferred.all()
   expect(await deferred.settling([0])()).toBeUndefined()
 })
@@ -128,11 +128,15 @@ test("unsettled lists the ids still pending; after stop a late rejection is neit
   let fail!: (error: Error) => void
   const masked: unknown[] = []
   const data = { page: { done: Promise.resolve(1), later: new Promise<never>((_, reject) => (fail = reject)) } }
-  const deferred = deferValues(data, {
-    timeout: 1000,
-    mask: (raw) => (masked.push(raw), raw),
-    signal: new AbortController().signal,
-  })!
+  const deferred = deferValues(
+    {},
+    {
+      timeout: 1000,
+      mask: (raw) => (masked.push(raw), raw),
+      signal: new AbortController().signal,
+    },
+    data,
+  )!
   await new Promise((resolve) => setTimeout(resolve, 0))
   expect([...deferred.unsettled()]).toEqual([1])
   deferred.stop()

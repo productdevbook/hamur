@@ -1,7 +1,10 @@
-import { useData } from "@hamur/adapter-preact"
+import { useData, read } from "@hamur/adapter-preact"
+import { k77Away } from "#server"
+
+export const reads = { value: read(k77Away) }
 
 export default function K77Away() {
-  const data = useData()
+  const data = useData(reads)
   return (
     <main>
       <h1>K77 away</h1>

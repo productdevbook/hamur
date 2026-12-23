@@ -1,6 +1,8 @@
 import { Component, computed } from "@angular/core"
-import { Form, injectData, injectForm } from "@hamur/adapter-angular"
-import { likeFetcher } from "#server"
+import { Form, injectData, injectForm, read } from "@hamur/adapter-angular"
+import { likeFetcher, loadFetcher } from "#server"
+
+export const reads = { fetcher: read(loadFetcher) }
 
 @Component({
   imports: [Form],
@@ -24,7 +26,8 @@ import { likeFetcher } from "#server"
 })
 export default class Fetcher {
   readonly likeFetcher = likeFetcher
-  readonly data = injectData<{ likes: number }>()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().fetcher)
   readonly runs = injectForm(likeFetcher)
   readonly running = computed(
     () => ["like", "first", "second"].filter((instance) => this.runs.for(instance).pending()).length,

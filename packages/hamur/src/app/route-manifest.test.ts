@@ -53,6 +53,7 @@ test("a manifest record becomes a LazyRoute whose components load their chunk sp
     ...record("dash", "/dash", [record("dash-index", "/dash")]),
     hasLoader: true,
     sharedLoader: "#hamur-chunk/loader",
+    reads: { dash: { h: "dash" } },
     error: "#hamur-chunk/error",
     folderConfig: ["#hamur-chunk/meta-a", "#hamur-chunk/meta-b"],
     matchers: { id: "integer" },
@@ -64,6 +65,7 @@ test("a manifest record becomes a LazyRoute whose components load their chunk sp
     path: "/dash",
     file: "app/pages/dash.ts",
     hasLoader: true,
+    reads: { dash: { h: "dash" } },
     matchers: { id: "integer" },
     files: { meta: [{ property: "og:image", content: "/og.png" }] },
   })

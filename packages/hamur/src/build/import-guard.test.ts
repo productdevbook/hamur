@@ -721,3 +721,79 @@ test.each([
   },
   LOAD_TIMEOUT,
 )
+
+test(
+  "a shared dev scan still checks the client and sees a same-length edit to the final code",
+  async () => {
+    const safe = 'import "./shared.ts";'
+    const denied = 'import "node:crypto";'
+    expect(safe.length).toBe(denied.length)
+    const app = await createApp({ [PAGE]: safe, "app/pages/shared.ts": "export {};" })
+    apps.push(app)
+    const hamur = await createContext({ rootDir: app.root, dev: true })
+    const file = join(app.root, PAGE)
+    const client = serverOnlyGuard(hamur, "client")
+    const load = (target: "client" | "server", code: string, loader: Bun.Loader = "ts") => {
+      const guard = target === "client" ? client : serverOnlyGuard(hamur, target)
+      return runChain([guard.importScan], code, {
+        id: file,
+        path: file,
+        namespace: "file",
+        loader,
+        target,
+        dev: true,
+        rootDir: app.root,
+        source: safe,
+      })
+    }
+    await load("server", safe)
+    await load("client", safe)
+    await expect(load("client", denied)).rejects.toThrow("node:crypto")
+    await load("server", denied)
+    await expect(load("client", denied)).rejects.toThrow("node:crypto")
+    await load("client", denied, "text")
+    await load("client", safe)
+    await load("server", safe)
+    await load("client", safe)
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a dev reload drops every spelling of its settled imports and keeps the other importers in order",
+  async () => {
+    const app = await createApp({ "app/secret.server.ts": "export {};" })
+    apps.push(app)
+    const context = await createContext({ rootDir: app.root, dev: true })
+    const scan = serverOnlyGuard(context, "client").importScan!
+    const load = (path: string, source: string) =>
+      runChain([scan], source, {
+        id: path,
+        path,
+        namespace: "file",
+        loader: "ts",
+        target: "client",
+        dev: true,
+        rootDir: app.root,
+        source,
+      })
+    // Generated modules queue imports for the guard to check when their target loads.
+    const first = join(context.options.buildDir, "first.ts")
+    const second = join(context.options.buildDir, "second.ts")
+    const target = join(app.root, "app/secret.server.ts")
+    const check = () => load(target, "export {};")
+    const source = 'import "../app/secret.server.ts";\nimport "../app/secret.server";'
+    await Bun.write(first, source)
+    await Bun.write(second, source)
+    await load(first, source)
+    await load(second, source)
+    await expect(check()).rejects.toThrow("first.ts:1:")
+    await load(first, "export {};")
+    await expect(check()).rejects.toThrow("second.ts:1:")
+    await load(second, "export {};")
+    expect(await check()).toBeUndefined()
+    await load(first, source)
+    await expect(check()).rejects.toThrow("first.ts:1:")
+  },
+  LOAD_TIMEOUT,
+)

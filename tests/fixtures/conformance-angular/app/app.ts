@@ -1,13 +1,5 @@
 import { Component, ViewEncapsulation, signal } from "@angular/core"
-import {
-  Link,
-  LoadingIndicator,
-  Outlet,
-  injectData,
-  injectHead,
-  injectNavigation,
-  injectRoute,
-} from "@hamur/adapter-angular"
+import { Link, LoadingIndicator, Outlet, injectHead, injectNavigation, injectRoute } from "@hamur/adapter-angular"
 
 @Component({
   imports: [Link, LoadingIndicator, Outlet],
@@ -26,7 +18,6 @@ import {
   ],
   template: `<div class="root">
     <p>App root</p>
-    <p>Root data: {{ json(data()) }}</p>
     <p>Root route: {{ route().name }}</p>
     <button type="button" (click)="count.set(count() + 1)">Root count: {{ count() }}</button>
     <nav>
@@ -41,14 +32,9 @@ import {
 export default class AppRoot {
   readonly count = signal(0)
   readonly navigation = injectNavigation()
-  readonly data = injectData()
   readonly route = injectRoute()
 
   constructor() {
     injectHead({ title: "Root", meta: [{ name: "x", content: "root" }] })
-  }
-
-  json(value: unknown): string {
-    return JSON.stringify(value)
   }
 }

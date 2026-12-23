@@ -15,6 +15,7 @@ describe('focusTrapPrimitive in the DOM', () => {
     for (const unmount of unmounts.splice(0)) unmount()
     document.body.innerHTML = ''
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   const create = (options: Record<string, unknown> = {}) =>
@@ -48,6 +49,7 @@ describe('focusTrapPrimitive in the DOM', () => {
   })
 
   it('asks to deactivate on Escape with reason escape-key, and an uncontrolled trap does', () => {
+    vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
     const onActiveChange = vi.fn()
     const instance = create({ onActiveChange })
     const region = render(instance, 'root')

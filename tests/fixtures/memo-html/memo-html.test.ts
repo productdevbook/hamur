@@ -8,9 +8,12 @@ beforeAll(async () => {
 }, 120_000)
 afterAll(() => fixture?.close())
 
-const line = async () => /<p id="line">([^<]*)<\/p>/.exec(await fixture.html("/"))?.[1]
+const lines = async () => {
+  const html = await fixture.html("/")
+  return ["layout", "line"].map((id) => new RegExp(`<p id="${id}">([^<]*)</p>`).exec(html)?.[1])
+}
 
-test('a parent and a child load calling getUser() and ctx.fetch("/api/me") run each once per page request, and memo(findUser)(1) twice runs once', async () => {
-  expect(await line()).toBe("1 1 1 1 1 1")
-  expect(await line()).toBe("2 2 2 2 2 2")
+test("a layout and a page that read getMe, and getUser itself or through a handler, run each once per page request, and memo(findUser)(1) twice runs once", async () => {
+  expect(await lines()).toEqual(["1 1", "1 1 1 1"])
+  expect(await lines()).toEqual(["2 2", "2 2 2 2"])
 })

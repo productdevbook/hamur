@@ -1,8 +1,12 @@
-import { component$ } from "@qwik.dev/core"
-import { Link, useData, useFetch } from "@hamur/adapter-qwik"
+import { component$, useComputed$ } from "@qwik.dev/core"
+import { Link, param, read, useData, useFetch } from "@hamur/adapter-qwik"
+import { loadBlogSlug } from "#server"
+
+export const reads = { blogSlug: read(loadBlogSlug, { slug: param("slug") }) }
 
 export default component$(() => {
-  const data = useData<{ post: string }>()
+  const loaded = useData(reads)
+  const data = useComputed$(() => loaded.value.blogSlug)
   const echo = useFetch<{ echo: string }>(`/api/echo/${data.value.post}`)
   return (
     <main>
