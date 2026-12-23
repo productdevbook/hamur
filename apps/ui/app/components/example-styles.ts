@@ -1,27 +1,36 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { exampleStyles } from '../lib/examples'
 
-/** Puts the stylesheet of docs page `page`'s examples on the page; its id once the sheet has loaded. */
+/** Puts the stylesheet of docs page `page`'s examples on the page: whether it is there, or did not come. */
 export function useExampleStyles(page: string | null) {
-  const [ready, setReady] = useState<string | null>(null)
+  const [came, setCame] = useState<{ page: string; failed: boolean } | null>(null)
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     if (!page) return
     let live = true
     const sheet = document.createElement('link')
     sheet.rel = 'stylesheet'
-    const show = () => live && setReady(page)
-    sheet.onload = show
-    sheet.onerror = show
-    void exampleStyles(page).then((url) => {
-      if (!live) return
-      if (!url) return show()
-      sheet.href = url
-      document.head.append(sheet)
-    })
+    const settle = (failed: boolean) => live && setCame({ page, failed })
+    sheet.onload = () => settle(false)
+    sheet.onerror = () => settle(true)
+    exampleStyles(page).then(
+      (url) => {
+        if (!live) return
+        if (!url) return settle(false)
+        sheet.href = url
+        document.head.append(sheet)
+      },
+      () => settle(true),
+    )
     return () => {
       live = false
       sheet.remove()
     }
-  }, [page])
-  return ready
+  }, [page, tries])
+  const retry = useCallback(() => {
+    setCame(null)
+    setTries((n) => n + 1)
+  }, [])
+  const here = came?.page === page ? came : null
+  return { ready: !!here && !here.failed, failed: !!here?.failed, retry }
 }

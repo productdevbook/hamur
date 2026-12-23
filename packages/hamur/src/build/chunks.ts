@@ -63,7 +63,8 @@ export const WORKER_PLACEHOLDER = /(["'`])__HAMUR_WORKER_([0-9a-f]{8})__\1/g
 // With 8 digits, two chunks of an app with some thousand chunks shared a key.
 const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12)
 
-const IMPORT_LITERAL = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(["'`])([^"'`\\\n]*)\2(\s*\))?/g
+// The literal is only looked at: taken, the end of a string such as "An import" would hide the import after it.
+const IMPORT_LITERAL = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(?=(["'`])([^"'`\\\n]*)\2(\s*\))?)/g
 
 const SPACE = /\s/
 
@@ -88,27 +89,6 @@ function keywordBefore(code: string, quote: number): { start: number; dynamic: b
   if (!word) return undefined
   const start = end - word.length
   return start === 0 || !isWord(code.charCodeAt(start - 1)) ? { start, dynamic } : undefined
-}
-
-/** Whether a literal opens at the quote `quote`: a keyword before it, and the quote is not the closing quote of an earlier literal. */
-function opensLiteral(code: string, quote: number): boolean {
-  let taken = 0
-  let opens: boolean
-  for (let at = quote; ;) {
-    if (!keywordBefore(code, at)) {
-      opens = false
-      break
-    }
-    let before = at - 1
-    while (before >= 0 && !isBreak(code.charCodeAt(before))) before--
-    if (before < 0 || code.charCodeAt(before) !== code.charCodeAt(at)) {
-      opens = true
-      break
-    }
-    taken++
-    at = before
-  }
-  return taken % 2 === 0 ? opens : !opens
 }
 
 interface ImportLiteral {
@@ -146,12 +126,13 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
     const found: ImportLiteral[] = []
     if (prefix === "" || targets.size === 0 || /["'`\\\n]/.test(prefix)) {
       for (const match of code.matchAll(IMPORT_LITERAL)) {
-        const [whole, keyword, , url, close] = match as unknown as [string, string, string, string, string | undefined]
+        const [keyword, , , url, close] = match as unknown as [string, string, string, string, string | undefined]
+        const quote = match.index + keyword.length
         if (targets.has(url))
           found.push({
             start: match.index,
-            end: match.index + whole.length,
-            quote: match.index + keyword.length,
+            end: quote + url.length + 2 + (close?.length ?? 0),
+            quote,
             url,
             dynamic: keyword.includes("("),
             closed: close !== undefined,
@@ -169,7 +150,7 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
       const url = code.slice(at, close)
       if (!targets.has(url)) continue
       const keyword = keywordBefore(code, quote)
-      if (!keyword || !opensLiteral(code, quote)) continue
+      if (!keyword) continue
       let end = close + 1
       let after = end
       while (after < code.length && SPACE.test(code[after]!)) after++

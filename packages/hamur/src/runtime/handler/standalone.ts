@@ -44,12 +44,15 @@ import {
   modulePreloads,
   envScript,
   importMapTag,
+  startTriggerScript,
   stylePreloads,
   withImportMap,
+  type HeldTapsTexts,
   type RenderHtmlParts,
   type Subresources,
 } from "../document.ts"
 import { placePrehydrate } from "../prehydrate.ts"
+import { scrollRestoreHash } from "../scroll-restore.ts"
 import { recordingHead, type ServerComponentModule } from "../server-components.ts"
 
 export type DocumentPolicy = { header?: [string, string]; meta?: string; recorded?: ReadonlySet<string>; path: string }
@@ -60,6 +63,7 @@ export type DocumentPolicy = { header?: [string, string]; meta?: string; recorde
  */
 export interface StandaloneContext {
   scripts: boolean
+  heldTaps: HeldTapsTexts | undefined
   /** `Adapter.resumes` of a `hamur build`: the document's page scripts start by themselves, as nothing hydrates. */
   resumes: boolean
   dev: boolean
@@ -107,7 +111,13 @@ export interface StandaloneContext {
     assets: { entry: string; js: string[] },
     registered?: boolean,
   ) => Promise<DocumentPolicy>
-  documentTags: (event: HamurEvent, head: string[], nonce: string | undefined, bare?: boolean) => string[]
+  documentTags: (
+    event: HamurEvent,
+    head: string[],
+    nonce: string | undefined,
+    bare?: boolean,
+    ...more: string[]
+  ) => string[]
   minifyBody: (html: string) => string
   payloadTag: (event: HamurEvent, url: URL, payload: unknown, nonce: string | undefined, app?: AppContext) => string
   lateSignedCookie: (url: URL) => (name: string) => void
@@ -333,6 +343,8 @@ export async function standaloneResponse(
   const unscripted = !scripted && !shipped
   const styles = { ...assets, islandCss: shipped?.css, held: manifest.islands?.held }
   const pageChunks = scripted ? chunkTable(manifest, roots, [], appId) : undefined
+  const tapsText = unscripted ? undefined : context.heldTaps?.[island ? "islands" : "page"]
+  if (tapsText && scriptHashes) scriptHashes.push(await scrollRestoreHash(tapsText))
   const policy =
     mode &&
     (await documentPolicy(
@@ -349,7 +361,7 @@ export async function standaloneResponse(
   const registration = bare ? undefined : registrationOf(manifest)
   const head = [
     ...withImportMap(
-      documentTags(event, documentHead.head, nonce, unscripted),
+      documentTags(event, documentHead.head, nonce, unscripted, tapsText ? startTriggerScript(tapsText, nonce) : ""),
       ...(!unscripted && importMap ? stylePreloads(styles, nonce, subresources) : []),
       ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
     ),

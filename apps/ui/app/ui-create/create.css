@@ -61,10 +61,8 @@
   background: var(--bg);
   color: var(--fg);
 }
-.uc-loading {
-  grid-column: 1 / -1;
-  place-self: center;
-  color: var(--muted);
+.uc-frame.uc-late {
+  display: block;
 }
 
 /* Buttons, fields and segments. */

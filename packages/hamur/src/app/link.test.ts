@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RouteMatch } from "../adapter/types.ts"
 import type { AppContext } from "./app.ts"
+import { setSearchCodec } from "./search-codec.ts"
 import { createHref } from "./location.ts"
 import {
   LINK_DEFAULTS,
@@ -28,6 +29,36 @@ const route = (
   params: Record<string, string | string[]> = {},
   query: Record<string, string | string[]> = {},
 ) => ({ path, params, matched, query })
+
+test("active links follow the canonical pattern, params and codec on a reused match", () => {
+  const match = record("page", "/canonical")
+  const current = route("/alias", [match])
+  expect(linkState("/canonical", current).exact).toBe(true)
+  match.path = "/next"
+  expect(linkState("/canonical", current).active).toBe(false)
+  expect(linkState("/next", current).exact).toBe(true)
+  try {
+    let calls = 0
+    setSearchCodec({
+      parse: () => ({}),
+      stringify: () => {
+        calls++
+        return ""
+      },
+    })
+    expect(linkState("/next", current).exact).toBe(true)
+    expect(linkState("/next", current).exact).toBe(true)
+    expect(calls).toBe(2)
+  } finally {
+    setSearchCodec(undefined)
+  }
+  match.path = "/:id"
+  current.params.id = "one"
+  expect(linkState("/one", current).exact).toBe(true)
+  current.params.id = "two"
+  expect(linkState("/one", current).active).toBe(false)
+  expect(linkState("/two", current).exact).toBe(true)
+})
 
 test("a link to the current path is active and exact", () => {
   expect(linkState("/about", route("/about"))).toEqual({ active: true, exact: true })

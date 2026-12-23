@@ -6,14 +6,7 @@
  */
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { Tabs } from '@hamur/ui-react/tabs'
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/shared'
 import type { KeyRow } from '../lib/keys'
 import { byBoardOrder } from '../lib/live'
@@ -47,11 +40,13 @@ function Stage({
   fw,
   id,
   label,
+  shape,
   className,
   ref,
 }: {
   fw: FrameworkInfo
   id: string
+  shape?: readonly string[]
   label: string
   className: string
   ref?: RefObject<HTMLDivElement | null>
@@ -80,7 +75,7 @@ function Stage({
     >
       {hasUiExample(fw.id, id) ? (
         <>
-          <UiMount fw={fw} id={id} onMounted={mounted} />
+          <UiMount fw={fw} id={id} shape={shape} onMounted={mounted} />
           <div className="cp-status">
             <p role="status" className="u-rendered">
               Rendered by{' '}
@@ -105,11 +100,13 @@ export function UiPreview({
   fw,
   id,
   label,
+  shape,
   keys,
   ids,
 }: {
   fw: FrameworkInfo
   id: string
+  shape?: readonly string[]
   label: string
   keys: KeyRow[]
   /** The headless components on the stage, by their docs id. */
@@ -124,7 +121,7 @@ export function UiPreview({
       data-ui-main=""
       data-ui-example={id}
     >
-      <Stage ref={stage} fw={fw} id={id} label={label} className="cp-stage-main" />
+      <Stage ref={stage} fw={fw} id={id} shape={shape} label={label} className="cp-stage-main" />
       {hasUiExample(fw.id, id) && <Keyboard stage={stage} rows={keys} ids={ids} label={label} />}
     </section>
   )
@@ -164,14 +161,24 @@ export function UiPreviewCode({
 }
 
 /** An example of a page, with its code clamped to Show code. */
-export function UiExample({ fw, id, label }: { fw: FrameworkInfo; id: string; label: string }) {
+export function UiExample({
+  fw,
+  id,
+  label,
+  shape,
+}: {
+  fw: FrameworkInfo
+  id: string
+  label: string
+  shape?: readonly string[]
+}) {
   const code = useUiSource(fw, id)
   const codeId = useId()
   const [expanded, setExpanded] = useState(false)
   const fileName = `${id}.${fw.ext}`
   return (
     <section className="cp-example" aria-label={`${label} preview`} data-ui-example={id}>
-      <Stage fw={fw} id={id} label={label} className="cp-stage-example" />
+      <Stage fw={fw} id={id} label={label} shape={shape} className="cp-stage-example" />
       {hasUiExample(fw.id, id) && (
         <div className="cp-example-code">
           <div className="u-codebar">

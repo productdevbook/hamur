@@ -215,6 +215,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "document",
       "dynamic",
       "early-import",
+      "early-taps",
       "env",
       "error-page",
       "form-restore",

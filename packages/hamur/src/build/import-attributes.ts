@@ -1,7 +1,8 @@
 import { jsxOf, mask, scriptBlocks } from "./source-scan.ts"
 
+// The specifier is only looked at: taken, the end of a string such as "An import" would hide the import after it.
 const IMPORT_SPECIFIER =
-  /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1(?:\s*,\s*\{\s*with\s*:\s*\{\s*type\s*:\s*(["'])([\w-]+)\3|\s*(?:with|assert)\s*\{\s*type\s*:\s*(["'])([\w-]+)\5)?/g
+  /(?:\bfrom\s*|\bimport\s*\(?\s*)(?=(["'])([^"'\n]+)\1(?:\s*,\s*\{\s*with\s*:\s*\{\s*type\s*:\s*(["'])([\w-]+)\3|\s*(?:with|assert)\s*\{\s*type\s*:\s*(["'])([\w-]+)\5)?)/g
 
 /** One import of a specifier: its attribute `type` (`"file"` without one) and where the statement starts, 1-based. */
 export interface ImportUse {

@@ -1,10 +1,10 @@
 /** The header's search: its button, and the sheet of the components and the site's pages. */
-import { lazy } from 'react'
+import { later } from '../lib/later'
 import type { DocPage } from '../lib/pages'
 import { SearchButton } from './SearchButton'
 
 const load = () => import('./SearchSheet')
-const SearchSheet = lazy(load)
+const SearchSheet = later(load)
 
 export function Search({
   current,

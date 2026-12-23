@@ -7,19 +7,23 @@
 import { read, useData, useHead, useHydrated, useRoute } from '@hamur/adapter-react'
 import { Input } from '@hamur/ui-react/input'
 import { getUiHome } from '#server'
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { frameworks, type FrameworkInfo } from '../../../../../ui-showcase/src/shared'
 import { Icon } from '../../../components/icons'
 import { Case, CopyButton, Wall } from '../../../components/parts'
 import { usePeek } from '../../../components/Peek'
 import { UiLayout, addCommand, registryDir } from '../../../components/UiLayout'
+import { UiLook } from '../../../components/UiLook'
+import { Wait } from '../../../components/Wait'
+import { later } from '../../../lib/later'
+import { useLookShape } from '../../../lib/look-shapes'
 import { pageOf } from '../../../lib/pages'
 import type { UiItem } from '../../../lib/ui-code'
 import { DOCS_ONLY, POINTERS, UI_GROUPS, headlessOf, soonOf, titleOf } from '../../../lib/ui-plan'
 import '../../../lib/components-page.css'
 import '../../../lib/component-page.css'
 
-const UiPeek = lazy(() =>
+const UiPeek = later(() =>
   import('../../../components/UiPeek').then((mod) => ({ default: mod.UiPeek })),
 )
 
@@ -45,6 +49,7 @@ function List({ items, fw }: { items: UiItem[]; fw: FrameworkInfo }) {
   }, [initial])
   const hydrated = useHydrated()
   const peek = usePeek(items[0].name)
+  const shape = useLookShape('styled', peek.id)
 
   const byName = new Map(items.map((item) => [item.name, item]))
   const planned = new Set(UI_GROUPS.flatMap((g) => g.items))
@@ -64,12 +69,14 @@ function List({ items, fw }: { items: UiItem[]; fw: FrameworkInfo }) {
   const soon = soonOf(new Set(byName.keys()))
   const commandOf = (name: string) =>
     addCommand(fw.id, `${origin}/r/${registryDir(fw.id)}/${name}.json`, tools)
-  const look = (item: UiItem) =>
-    hydrated && (
-      <Suspense fallback={null}>
-        <UiPeek item={item} about={aboutOf(item)} fw={fw} command={commandOf(item.name)} />
-      </Suspense>
+  const look = (item: UiItem) => {
+    const about = { item, about: aboutOf(item), command: commandOf(item.name) }
+    return (
+      <Wait shape={shape} pending={!hydrated} around={(late) => <UiLook {...about}>{late}</UiLook>}>
+        <UiPeek {...about} fw={fw} />
+      </Wait>
     )
+  }
   return (
     <>
       <Wall

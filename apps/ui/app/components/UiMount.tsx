@@ -3,9 +3,11 @@
  * page, and the home page asks for it when it shows an example (`home/kit.ts`).
  */
 import { useHydrated } from '@hamur/adapter-react'
-import { Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
+import { useLookShape } from '../lib/look-shapes'
 import { uiExampleOf } from '../lib/ui-examples'
+import { Wait } from './Wait'
 import '../lib/component-page.css'
 
 /** Tells the stage when React has committed the example. */
@@ -22,13 +24,17 @@ function Committed({ onCommit, children }: { onCommit: () => void; children: Rea
 export function UiMount({
   fw,
   id,
+  shape,
   onMounted,
 }: {
   fw: FrameworkInfo
   id: string
+  /** What stands there meanwhile, from the page's data; the look's of the list without it. */
+  shape?: readonly string[]
   onMounted?: () => void
 }) {
   const hydrated = useHydrated()
+  const look = useLookShape('styled', id)
   const Example = uiExampleOf(fw.id, id)
   const host = useRef<HTMLDivElement>(null)
   const done = useRef(onMounted)
@@ -50,8 +56,8 @@ export function UiMount({
   }, [Example, fw.id, hydrated, mounted])
   return (
     <div ref={host} className="cp-mount">
-      {hydrated && Example && (
-        <Suspense fallback={null}>
+      {Example && (
+        <Wait shape={shape ?? look} pending={!hydrated}>
           {fw.id === 'react' ? (
             <Committed onCommit={mounted}>
               <Example />
@@ -59,7 +65,7 @@ export function UiMount({
           ) : (
             <Example />
           )}
-        </Suspense>
+        </Wait>
       )}
     </div>
   )

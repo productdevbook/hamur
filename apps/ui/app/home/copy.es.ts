@@ -44,6 +44,12 @@ export const es: Copy = {
     fonts: 'Tipografías',
     snow: 'Que nieve',
   },
+  wait: {
+    slow: 'Todavía cargando',
+    gone: 'Esta parte no se ha cargado.',
+    offline: 'No tienes conexión.',
+    again: 'Reintentar',
+  },
   ci: {
     label: 'La ejecución de CI de este sitio',
     run: 'Repetir la CI',
