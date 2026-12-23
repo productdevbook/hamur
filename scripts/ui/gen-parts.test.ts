@@ -186,3 +186,36 @@ test('angular: the generated files are current, and a changed one is reported', 
     writeFileSync(file, original)
   }
 })
+
+test(
+  'a scoped Web check checks its own files and the complete package manifest',
+  { timeout: 60_000 },
+  () => {
+    const part = 'packages/ui-web/src/switch/generated/custom-elements.json'
+    const manifest = 'packages/ui-web/custom-elements.json'
+    const original = readFileSync(resolve(ROOT, part), 'utf8')
+    const combined = readFileSync(resolve(ROOT, manifest), 'utf8')
+    const run = () =>
+      spawnSync('bun', ['scripts/ui/gen-parts.ts', 'switch', '--framework', 'web', '--check'], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      })
+    try {
+      writeFileSync(resolve(ROOT, part), '{}\n')
+      const edited = run()
+      assert.equal(edited.status, 1)
+      assert.ok(edited.stderr.includes(part))
+      assert.ok(!edited.stderr.includes(manifest))
+
+      writeFileSync(resolve(ROOT, part), original)
+      writeFileSync(resolve(ROOT, manifest), original)
+      const partial = run()
+      assert.equal(partial.status, 1)
+      assert.ok(partial.stderr.includes(manifest))
+      assert.ok(!partial.stderr.includes(part))
+    } finally {
+      writeFileSync(resolve(ROOT, part), original)
+      writeFileSync(resolve(ROOT, manifest), combined)
+    }
+  },
+)
