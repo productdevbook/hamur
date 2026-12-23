@@ -31,17 +31,67 @@ declare module "@hamur/polar" {
 
 // @hamur/polar/server
 declare module "@hamur/polar/server" {
+  type BenefitName = NameOf<"benefit">
+  export interface Billing {
+    access: BenefitName[]
+    subscriptions: Array<{
+      id: string
+      product: ProductName | null
+      status: "active" | "trialing"
+      amount: number
+      currency: string
+      interval: PolarInterval
+      renewsAt: string | null
+      endsAt: string | null
+      trialEndsAt: string | null
+    }>
+    meters: Partial<
+      Record<
+        MeterName,
+        {
+          used: number
+          included: number
+          balance: number
+        }
+      >
+    >
+    activating: ProductName[]
+  }
+  interface HamurPolar {}
+  type MeterName = NameOf<"meter">
+  type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  type PolarInterval = "day" | "week" | "month" | "year"
   type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+  export class PolarRefusedError extends Error {
+    readonly status: number
+    readonly type: string | undefined
+    readonly detail: unknown
+    constructor(request: string, status: number, type: string | undefined, detail: unknown)
+  }
   interface PolarRequestOptions {
     body?: unknown
     query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
   }
+  type ProductName = NameOf<"product">
   type QueryValue = string | number | boolean
+  export type Who =
+    | HamurEvent
+    | {
+        customer: string
+      }
+  export function getBilling(who: Who): Promise<Billing>
+  export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
+  export function refreshBilling(who: Who): Promise<Billing>
 }
 
 // @hamur/polar/middleware
-declare module "@hamur/polar/middleware" {}
+declare module "@hamur/polar/middleware" {
+  type BenefitName = NameOf<"benefit">
+  interface HamurPolar {}
+  type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  export function requireAccess(benefit: BenefitName): FunctionMiddleware
+}
 
 // @hamur/polar/test
 declare module "@hamur/polar/test" {}

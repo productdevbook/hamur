@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables and a client of Polar's API, and sells nothing. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, and the functions that ask that copy what a customer may open. It starts no checkout. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -59,7 +59,96 @@ The names of the app's products, of their benefits and of its meters, as unions 
 
 The interface behind the three names. Typegen fills it in from the options, in `.hamur/types/polar.d.ts`; an app never writes to it.
 
+### The webhook
+
+The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed` and `customer.deleted`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
+
+A webhook is Polar's when one of the secrets signed its ID, its time and its bytes ([Standard Webhooks](https://www.standardwebhooks.com)), and its time is at most 5 minutes from the server's.
+
+| Answer | When                                                                                                                                                                               |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 202    | what it says is stored, or there was nothing to store: an older state than the copy, a guest or a deleted customer the copy does not have, an event the module does not use        |
+| 403    | no secret signed it, or it is too old. The log says `refused a webhook: it is 412 s old` or `refused a webhook: no secret of polar.webhookSecret signed it`, at most once a minute |
+| 413    | the body is over 1 MB                                                                                                                                                              |
+| 500    | the database failed or the payload could not be read; Polar sends it again                                                                                                         |
+| 503    | the variable of `polar.webhookSecret` is not set                                                                                                                                   |
+
+The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them and Polar's own ID of the customer, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row. A customer deleted in Polar is found by that ID, since Polar takes the external one away, and has nothing from then on.
+
+An endpoint with another API version sends other fields. The module then reads the customer from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
+
+The log names a webhook's type, its ID and what was done, and never its body.
+
 ## `@hamur/polar/server`
+
+### `hasAccess`
+
+```ts
+function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
+```
+
+Whether the customer may use `benefit`, out of the copy in the app's database and never by a call to Polar. The copy is read once for an event, however often `hasAccess` and `getBilling` ask; on an open WebSocket each question reads it, and in a GraphQL subscription each event does, so what a customer gains or loses counts at once. It is `false` without a customer, and for one whose row came from another server than `polar.server` names.
+
+```ts
+import { hasAccess } from "@hamur/polar/server"
+import { defineHandler } from "hamur/server"
+
+export const exportReport = defineHandler({
+  method: "GET",
+  handler: async (_, { event }) => ({ watermark: !(await hasAccess(event, "pro")) }),
+})
+```
+
+A name that no product lists is an error, not a `false`: `hasAccess: "por" is not in the benefits of polar.products (pro, handbook)`.
+
+An answer that asked for an event is `private, no-store`, and a cached handler or page that asks stores nothing. A prerendered page cannot ask: its file is for everyone.
+
+### `Who`
+
+```ts
+type Who = HamurEvent | { customer: string }
+```
+
+For an event, the customer is what the file of `polar.customer` returns, and without one the user of the `@hamur/auth` session or of the access token. The user's `id` is the customer's external ID in Polar; a number is made a string, and a user without an `id` is an error. `{ customer }` names one where no request asks, such as in a task. An ID alone is a type error, so one out of a request body is not passed by accident.
+
+### `getBilling`
+
+```ts
+function getBilling(who: Who): Promise<Billing>
+```
+
+What the customer has, out of the same copy; empty without a customer.
+
+### `Billing`
+
+```ts
+interface Billing {
+  access: BenefitName[]
+  subscriptions: Array<{
+    id: string
+    product: ProductName | null // null: a product the config does not list
+    status: "active" | "trialing"
+    amount: number // in the smallest unit of the currency
+    currency: string
+    interval: PolarInterval
+    renewsAt: string | null // null once it is cancelled
+    endsAt: string | null
+    trialEndsAt: string | null
+  }>
+  meters: Partial<Record<MeterName, { used: number; included: number; balance: number }>>
+  activating: ProductName[] // paid, and Polar has not granted yet
+}
+```
+
+A Polar organization may serve several apps, so a benefit or a meter that the options do not list is left out. A subscription whose payment failed is not in `subscriptions`; `access` keeps its benefits for as long as Polar does. `activating` is empty in this version, which starts no checkout.
+
+### `refreshBilling`
+
+```ts
+function refreshBilling(who: Who): Promise<Billing>
+```
+
+Reads the customer from Polar, stores that and answers it, for a page that cannot wait for the webhook. Polar is asked at most once in 5 seconds for one customer; a call between answers from the copy, and so does one within 5 seconds of a stored state. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does, and the copy stays.
 
 ### `polarRequest`
 
@@ -89,13 +178,65 @@ Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5x
 | 403 for a scope                                                 | `Polar refused POST /v1/checkouts/ (403): the access token has no scope checkouts:write`                                                                                             |
 | 404 that is not Polar's `ResourceNotFound` in the version asked | `Polar no longer answers API version 2027-01; update @hamur/polar`                                                                                                                   |
 | 422 for a product of the body                                   | `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`                                 |
-| no answer, or any other status that is not 2xx                  | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
+| no answer, a 3xx, a 429 or a 5xx                                | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
+| any other 4xx                                                   | a [`PolarRefusedError`](#polarrefusederror)                                                                                                                                          |
 
 The log has the status and Polar's error type, and never a body, the token, a query or an ID of the path. With `"fake"` no request is sent yet and the call is a 503.
 
+### `PolarRefusedError`
+
+```ts
+class PolarRefusedError extends Error {
+  readonly status: number // a 4xx, such as 402, 404, 409 or 422
+  readonly type: string | undefined // Polar's name of the error, such as "ResourceNotFound"
+  readonly detail: unknown // Polar's text, or the list of wrong values of a 422
+}
+```
+
+What `polarRequest` throws when Polar understood the call and said no, so an app can tell an order that does not exist from a Polar that is down:
+
+```ts
+import { PolarRefusedError, polarRequest } from "@hamur/polar/server"
+
+async function readOrder(id: string) {
+  try {
+    return await polarRequest("GET", `/v1/orders/${encodeURIComponent(id)}`)
+  } catch (error) {
+    if (error instanceof PolarRefusedError && error.status === 404) return null
+    throw error
+  }
+}
+```
+
+Its message is `Polar refused GET /v1/orders/<id> (404 ResourceNotFound)`. `detail` may repeat what the call sent, so do not log it or show it to a visitor. Uncaught, it is a 500 `Internal Server Error` for the visitor.
+
 ## `@hamur/polar/middleware`
 
-Nothing is exported yet.
+### `requireAccess`
+
+```ts
+function requireAccess(benefit: BenefitName): FunctionMiddleware
+```
+
+A middleware that lets a customer with `benefit` through, for a request list and for a handler:
+
+```ts
+// server/index.ts: pages by path, before any render
+export default defineServer({
+  middleware: [{ route: "/reports/**", handler: requireAccess("pro") }],
+})
+
+// server/reports.ts: the data, on every call
+export const listReports = defineHandler({
+  method: "GET",
+  middleware: [requireAccess("pro")],
+  handler: () => readReports(),
+})
+```
+
+- In a request list, a `GET` or `HEAD` that prefers HTML answers 302 to `polar.redirect.pricing`, under `app.baseURL`, with or without a customer.
+- Any other request, and every call of a handler, answers 401 `Unauthorized` without a customer, and 403 `This needs "pro"` with `data: { benefit: "pro" }` with one.
+- A name that no product lists is a type error; one that gets past the types is a 500 at the first request, and the log has `requireAccess: "por" is not in the benefits of polar.products (pro, handbook)`.
 
 ## `@hamur/polar/test`
 

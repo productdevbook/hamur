@@ -1,0 +1,65 @@
+import type { BenefitName, MeterName, ProductName } from "../index.ts"
+import type { PolarInterval, PolarProduct } from "../types.ts"
+import { emptyState, type CustomerState, type StateSubscription } from "./state.ts"
+
+/** What a customer has, of what the config lists. Times are ISO 8601. */
+export interface Billing {
+  /** The benefits that are open, by external ID. */
+  access: BenefitName[]
+  subscriptions: Array<{
+    id: string
+    /** `null` for a product the config does not list. */
+    product: ProductName | null
+    status: "active" | "trialing"
+    /** In the smallest unit of the currency. */
+    amount: number
+    currency: string
+    interval: PolarInterval
+    /** `null` once it is cancelled. */
+    renewsAt: string | null
+    endsAt: string | null
+    trialEndsAt: string | null
+  }>
+  meters: Partial<Record<MeterName, { used: number; included: number; balance: number }>>
+  /** Paid, and Polar has not granted the benefits yet. */
+  activating: ProductName[]
+}
+
+/** The names of the config, which are all an answer holds: a copy has those of every app of the organization. */
+export interface Names {
+  products: Readonly<Record<string, PolarProduct>>
+  meters: readonly string[]
+}
+
+export const benefitsOf = ({ products }: Names): string[] => [
+  ...new Set(Object.values(products).flatMap(({ benefits }) => benefits)),
+]
+
+const subscriptionOf = (
+  { id, product, status, amount, currency, interval, periodEnd, cancelled, endsAt, trialEnd }: StateSubscription,
+  names: Names,
+): Billing["subscriptions"][number] => ({
+  id,
+  product: product !== null && Object.hasOwn(names.products, product) ? (product as ProductName) : null,
+  status,
+  amount,
+  currency,
+  interval,
+  renewsAt: cancelled ? null : periodEnd,
+  endsAt,
+  trialEndsAt: status === "trialing" ? trialEnd : null,
+})
+
+export function billingOf(state: CustomerState | undefined, names: Names): Billing {
+  const { benefits, subscriptions, meters: counted } = state ?? emptyState()
+  const granted = new Set(benefits.map(({ benefit }) => benefit))
+  const meters = counted
+    .filter(({ meter }) => names.meters.includes(meter))
+    .map(({ meter, used, included, balance }) => [meter, { used, included, balance }] as const)
+  return {
+    access: benefitsOf(names).filter((benefit) => granted.has(benefit)) as BenefitName[],
+    subscriptions: subscriptions.map((subscription) => subscriptionOf(subscription, names)),
+    meters: Object.fromEntries(meters) as Billing["meters"],
+    activating: [],
+  }
+}

@@ -2249,15 +2249,15 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7209](/errors/HAMUR_E7209) | hamur dev uses the real Polar |  |
 | [HAMUR_W7210](/errors/HAMUR_W7210) | A build uses Polar's sandbox |  |
 | [HAMUR_E7211](/errors/HAMUR_E7211) | A Polar variable is not set |  |
-| [HAMUR_E7212](/errors/HAMUR_E7212) | A name that is not in the polar options | retired |
+| [HAMUR_E7212](/errors/HAMUR_E7212) | A name that is not in the polar options |  |
 | [HAMUR_E7213](/errors/HAMUR_E7213) | A Polar address is not a path of the app |  |
 | [HAMUR_E7214](/errors/HAMUR_E7214) | Polar refuses the access token |  |
 | [HAMUR_E7215](/errors/HAMUR_E7215) | The Polar access token lacks a scope |  |
 | [HAMUR_E7216](/errors/HAMUR_E7216) | Polar has removed the API version |  |
 | [HAMUR_E7217](/errors/HAMUR_E7217) | Polar does not have a product on sale |  |
 | [HAMUR_E7218](/errors/HAMUR_E7218) | Polar did not answer |  |
-| [HAMUR_W7219](/errors/HAMUR_W7219) | A Polar webhook is refused | retired |
-| [HAMUR_W7220](/errors/HAMUR_W7220) | The Polar webhook endpoint has another API version | retired |
+| [HAMUR_W7219](/errors/HAMUR_W7219) | A Polar webhook is refused |  |
+| [HAMUR_W7220](/errors/HAMUR_W7220) | The Polar webhook endpoint has another API version |  |
 | [HAMUR_W7221](/errors/HAMUR_W7221) | A paid Polar order opened nothing | retired |
 | [HAMUR_W7222](/errors/HAMUR_W7222) | A deleted account has paid | retired |
 | [HAMUR_W7223](/errors/HAMUR_W7223) | Polar refuses a usage row | retired |

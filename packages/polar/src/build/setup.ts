@@ -9,7 +9,7 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { ResolvedPolarOptions } from "../options.ts"
-import { checkCustomer } from "./customer.ts"
+import { setupCustomer } from "./customer.ts"
 import { setupMigrations } from "./migrations.ts"
 import { nameTypes } from "./names.ts"
 import { redirectWarnings } from "./pages.ts"
@@ -18,14 +18,14 @@ import { HAMUR_E7203 } from "../diagnostics/HAMUR_E7203.ts"
 
 const SERVER = "@hamur/polar/server"
 
-/** The module checks, the import guard, the tables, the server door, `#hamur/polar/config`, the types and the build checks. */
+/** The module checks, the import guard, the tables, the server door, `#hamur/polar/config` and `#hamur/polar/customer`, the types and the build checks. */
 export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): void {
-  const { dev, preset, rootDir, app } = hamur.options
+  const { dev, preset, app } = hamur.options
   const testBuild = process.env.HAMUR_TEST_BUILD === "1"
   const server = chooseServer(options.server, { dev, testBuild })
   if (dev && server === "sandbox") requireSecrets(options, ["accessToken"])
   if (!hasModule("@hamur/db")) throw new DiagnosticError(HAMUR_E7203, {})
-  checkCustomer(options.customer, rootDir)
+  setupCustomer(options.customer, hamur)
 
   const protection = hamur.options.build.importProtection
   const client = (protection.client ??= {})
@@ -36,7 +36,14 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
   addTemplate({
     filename: "polar/config",
     getContents: () =>
-      Object.entries({ server, accessToken: options.accessToken, webhookSecret: options.webhookSecret })
+      Object.entries({
+        server,
+        accessToken: options.accessToken,
+        webhookSecret: options.webhookSecret,
+        products: options.products,
+        meters: options.meters,
+        redirect: options.redirect,
+      })
         .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
         .join(""),
   })

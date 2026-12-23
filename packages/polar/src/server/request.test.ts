@@ -4,6 +4,7 @@ import { diagnostic } from "hamur/server/internal"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
 import {
   callPolar,
+  PolarRefusedError,
   requestPolar,
   shownPath,
   type PolarAccess,
@@ -25,7 +26,9 @@ function polar(...steps: Step[]) {
   const waits: number[] = []
   const limits: number[] = []
   let current = new AbortController()
+  let clock = 0
   const deps: PolarDeps = {
+    now: () => clock,
     timeout(ms) {
       limits.push(ms)
       current = new AbortController()
@@ -33,9 +36,11 @@ function polar(...steps: Step[]) {
     },
     async sleep(ms) {
       waits.push(ms)
+      clock += ms
     },
     async fetch(url, init) {
       sent.push({ url, init })
+      clock += 600
       const step = steps.shift()
       if (step === undefined) throw new Error("no answer is left for this request")
       if (step === "silence") {
@@ -95,7 +100,7 @@ afterEach(() => {
 describe("a request", () => {
   test("goes to the host of polar.server with the token and the version, follows no redirect and has 10 seconds", async () => {
     const { call, sent, limits } = polar(answer(200, { items: [] }), answer(200, { items: [] }))
-    expect(await call("GET", "/v1/orders/")).toEqual({ ok: true, data: { items: [] } })
+    expect(await call("GET", "/v1/orders/")).toEqual({ ok: true, data: { items: [] }, at: undefined })
     await call("GET", "/v1/orders/", {}, { ...SANDBOX, server: "production" })
     expect(sent.map(({ url }) => url)).toEqual([
       "https://sandbox-api.polar.sh/v1/orders/",
@@ -174,6 +179,12 @@ describe("repeats", () => {
     expect([down.sent.length, cut.sent.length]).toEqual([1, 1])
   })
 
+  test("an answer is dated before Polar began it, by the duration of the request that was answered alone", async () => {
+    const { call } = polar(failed(503), answer(200, {}, { date: "Wed, 23 Dec 2026 10:00:05 GMT" }))
+    expect((await call("GET", "/v1/orders/")).at).toEqual(new Date("2026-12-23T10:00:04.400Z"))
+    expect((await polar(answer(200, {})).call("GET", "/v1/orders/")).at).toBeUndefined()
+  })
+
   test("Retry-After is waited for up to 5 seconds, as seconds or a date, and a longer one fails at once", async () => {
     setSystemTime(new Date("2026-12-23T10:00:00Z"))
     const date = polar(failed(429, { "retry-after": "Wed, 23 Dec 2026 10:00:05 GMT" }), answer(200, {}))
@@ -246,6 +257,7 @@ describe("a refusal", () => {
       status: 403,
       type: "HostedPortalUnavailable",
       detail: "off",
+      at: undefined,
     })
   })
 
@@ -258,6 +270,7 @@ describe("a refusal", () => {
       status: 404,
       type: "ResourceNotFound",
       detail: "Not found",
+      at: undefined,
     })
     const removed = [
       answer(404, missing, { "polar-version": "2027-04" }),
@@ -285,13 +298,31 @@ describe("a refusal", () => {
     expect(await call("POST", "/v1/checkouts/", { body })).toMatchObject({ ok: false, status: 422 })
   })
 
-  test("polarRequest makes a refusal without a message of its own a 503", async () => {
-    const { request } = polar(answer(409, { error: "SubscriptionLocked" }), answer(307, undefined, { location: "/" }))
+  test("polarRequest throws a refusal as an error with its status, type and detail, and an outage as a 503", async () => {
+    const refusals = [
+      [402, "PaymentFailed"],
+      [403, "HostedPortalUnavailable"],
+      [404, "ResourceNotFound"],
+      [409, "SubscriptionLocked"],
+      [422, undefined],
+    ] as const
+    for (const [status, type] of refusals) {
+      const detail = type ? `${EMAIL} ${CHECKOUT_URL}` : [{ loc: ["body", "amount"], msg: "Invalid", input: EMAIL }]
+      const { request, sent } = polar(answer(status, { ...(type ? { error: type } : {}), detail }))
+      const error = await caught(request("PATCH", "/v1/subscriptions/s1", { body: {} }))
+      expect(error).toBeInstanceOf(PolarRefusedError)
+      expect(isHamurError(error)).toBe(false)
+      expect(error).toMatchObject({ name: "PolarRefusedError", status, type, detail })
+      expect(error.message).toBe(
+        `Polar refused PATCH /v1/subscriptions/<id> (${type ? `${status} ${type}` : String(status)})`,
+      )
+      expect(sent).toHaveLength(1)
+    }
+    expect(logged).toEqual([])
     await unavailable(
-      request("PATCH", "/v1/subscriptions/s1", { body: {} }),
-      "answered 409 to PATCH /v1/subscriptions/<id>",
+      polar(answer(307, undefined, { location: "/" })).request("GET", "/v1/orders"),
+      "answered 307 to GET /v1/orders",
     )
-    await unavailable(request("GET", "/v1/orders"), "answered 307 to GET /v1/orders")
   })
 })
 
@@ -309,7 +340,10 @@ test("the log of a failed call holds the status and the type, and no token, body
   const path = `/v1/customers/external/${EMAIL}/state`
   await caught(polar(failed(500)).request("POST", "/v1/checkouts/", { body: { customer_email: EMAIL } }))
   await caught(polar(lost(), lost(), lost()).request("GET", path, { query: { email: EMAIL } }))
-  await caught(polar(answer(409, { error: `${EMAIL} is taken` })).request("PATCH", path, { body: { email: EMAIL } }))
+  const refused = await caught(
+    polar(answer(409, { error: `${EMAIL} is taken` })).request("PATCH", path, { body: { email: EMAIL } }),
+  )
+  expect(refused.message).toBe("Polar refused PATCH /v1/customers/external/<id>/state (409)")
   const records = logged.map((line) => JSON.parse(line) as Record<string, unknown>)
   expect(records.map(({ msg, status, error }) => ({ msg, status, error }))).toEqual([
     {
@@ -321,11 +355,6 @@ test("the log of a failed call holds the status and the type, and no token, body
       msg: text("HAMUR_E7218", "Polar did not answer GET /v1/customers/external/<id>/state"),
       status: undefined,
       error: "ECONNRESET",
-    },
-    {
-      msg: text("HAMUR_E7218", "Polar answered 409 to PATCH /v1/customers/external/<id>/state"),
-      status: 409,
-      error: undefined,
     },
   ])
   const all = logged.join("\n")

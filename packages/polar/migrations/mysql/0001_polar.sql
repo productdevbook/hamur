@@ -1,6 +1,7 @@
 create table polar_customers (
   server varchar(16) not null check (server in ('production', 'sandbox', 'fake')),
   id varchar(191) not null,
+  polar_id varchar(191),
   state json,
   as_of datetime(3),
   check_at datetime(3),
@@ -8,6 +9,8 @@ create table polar_customers (
   deleted_at datetime(3),
   primary key (server, id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
+
+create index polar_customers_polar on polar_customers (server, polar_id);
 
 create index polar_customers_check on polar_customers (server, check_at);
 
