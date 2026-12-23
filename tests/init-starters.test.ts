@@ -6,6 +6,8 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
 import { linkPackages, serveOutput } from "./utils/app.ts"
+import { linkTooling } from "./utils/starter.ts"
+import { run } from "./init-types.ts"
 import { adminBuilt } from "./utils/cms-admin.ts"
 import { posix } from "./utils/paths.ts"
 
@@ -157,6 +159,11 @@ describe("each (starter, library) pair: init from the packed tarball, build, and
           }
 
           await linkPackages(dir)
+          if (starter.name === "blog") {
+            await linkTooling(dir, library)
+            const checked = await run(dir, [process.execPath, bin, "typecheck"])
+            expect(checked.code, checked.output).toBe(0)
+          }
           if (starter.name === "cms") await adminBuilt()
           await build(await createContext({ rootDir: dir }))
           const { dependencies } = (await Bun.file(join(dir, "package.json")).json()) as {
