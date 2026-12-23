@@ -2058,3 +2058,78 @@ describe("an answer under an access rule is kept by the app's own cache or by no
     expect(headers.has("x-tags")).toBe(true)
   })
 })
+
+test.each([false, true])(
+  "page hits keep visitors apart and fills see only keyed inputs (filtered: %s)",
+  async (filtered) => {
+    mountStorage("cache", memoryDriver())
+    let renders = 0
+    const page: LazyRoute = {
+      name: "offers",
+      path: "/offers",
+      children: [],
+      component: async () => ({ default: "offers" }),
+      ...readsOf({
+        value: (_input, { event }) =>
+          [
+            event.url.host,
+            event.url.searchParams.getAll("q").join(","),
+            event.request.headers.get("x-lang"),
+            event.request.headers.get("x-mode"),
+            getCookie(event, "theme"),
+            getCookie(event, "private"),
+            event.request.headers.get("x-private"),
+          ].join("|"),
+      }),
+    }
+    const handler = createAppHandler({
+      routes: [page],
+      adapter: {
+        render: async ({ payload }) => {
+          renders++
+          return { body: `<p>${String(valueOf(payload))}</p>` }
+        },
+      },
+      rootId: "r",
+      routeRules: {
+        "/offers": {
+          cache: {
+            maxAge: 60,
+            ...(filtered ? { varies: ["X-Lang", "x-mode"], allowCookies: ["theme"], allowQuery: ["q"] } : {}),
+          },
+        },
+      },
+    })
+    const defaults = { host: "a.test", lang: "en", mode: "wide", theme: "red", q: "1&q=2" }
+    const variants = [
+      {},
+      { host: "b.test" },
+      { q: "2&q=1" },
+      ...(filtered ? [{ lang: "fr" }, { mode: "compact" }, { theme: "blue" }] : []),
+    ]
+    for (const visitor of ["alice", "bob"]) {
+      await Promise.all(
+        variants.map(async (change) => {
+          const { host, lang, mode, theme, q } = { ...defaults, ...change }
+          const url = `http://${host}/offers?q=${q}${filtered ? "&ignored=" + visitor : ""}`
+          const response = await handler.fetch(
+            new Request(url, {
+              headers: {
+                accept: "text/html",
+                "x-lang": filtered ? lang : visitor,
+                "x-mode": mode,
+                "x-private": visitor,
+                cookie: `theme=${theme}; private=${visitor}`,
+              },
+            }),
+          )
+          const visible = filtered ? [lang, mode, theme] : ["", "", ""]
+          expect(await response.text()).toContain(
+            `<p>${[host, q.replace("&q=", ","), ...visible, "", ""].join("|")}</p>`,
+          )
+        }),
+      )
+      expect(renders).toBe(variants.length)
+    }
+  },
+)

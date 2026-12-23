@@ -2441,6 +2441,7 @@ export function cachedHandler<T>(
   implicit: (fork: HamurEvent) => string[] = (fork) => implicitTags(appPath(fork)),
   seed?: (fork: HamurEvent) => Promise<CacheSeed | undefined>,
   provider: CacheProvider = "cache:handlers",
+  pageKey?: (event: HamurEvent) => Promise<string>,
 ): EventHandler<T> & CachedHandlerMethods {
   const inner = toEventHandler(typeof input === "function" ? input : eventHandler(input), "defineCachedHandler")
   const send = options.sendCacheControl
@@ -2539,7 +2540,15 @@ export function cachedHandler<T>(
     }
   }
 
+  // A page key only reads the site, URL and rewrite. Always isolate application callbacks and filtered inputs.
+  const plainPage = pageKey && !allow && !storable.length && !seed && typeof options.tags !== "function"
+  const keyEvent = (event: HamurEvent) =>
+    plainPage && !eventInternals(event).settings.trustProxy && !isCacheFork(event) && !isPrerender(inputOf(event))
+      ? event
+      : cacheFork(event, varies, undefined, undefined, undefined, allow)
+
   async function keyOf(fork: HamurEvent): Promise<string> {
+    if (pageKey) return pageKey(fork)
     return options.getKey ? options.getKey(fork) : `${cacheSite(fork)}${fork.url.pathname}${fork.url.search}`
   }
 
@@ -2578,7 +2587,7 @@ export function cachedHandler<T>(
 
   /** `undefined` when `bypassCache` took the request out of the cache before its answer was found or its fill began, or `leaveCache` out of its fill. */
   async function cached(event: HamurEvent, invalidated: boolean): Promise<Response | undefined> {
-    const fork = cacheFork(event, varies, undefined, undefined, undefined, allow)
+    const fork = keyEvent(event)
     const variant =
       storable.map((name) => `\n${name}: ${fork.request.headers.get(name) ?? ""}`).join("") + variantKey(fork.context)
     let entryTags: string[] = []
@@ -2685,7 +2694,7 @@ export function cachedHandler<T>(
     const request = typeof input === "string" ? new Request(input) : input
     const event = createEvent(request)
     await resolveKeyTenant(app ?? (servedTenants === undefined ? runningAppTenants() : servedTenants), event)
-    const key = await keyOf(cacheFork(event, varies, undefined, undefined, undefined, allow))
+    const key = await keyOf(keyEvent(event))
     return [key, methodKey(key, "HEAD")]
   }
 

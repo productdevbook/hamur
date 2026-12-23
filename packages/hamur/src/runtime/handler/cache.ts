@@ -170,14 +170,15 @@ export function pageCache(
       (cached = cachedHandler(
         // rules with equal cache settings share this handler, so the rest of a rule comes from the request
         (event) => render(event, eventInternals(event).routeRule!, true),
-        {
-          ...options,
-          getKey: async (event) =>
-            `page:${await buildId}:${siteKey(event)}${mode}${rewriteOf(event) ? ` ${rewriteOf(event)!.from}` : ""}`,
-        },
+        options,
         (fork) => implicitTags(askedPath(context, fork), { route: routeName(context, fork), layouts: true }),
         seed,
         "cache:pages",
+        async (event) => {
+          const id = await buildId
+          const rewrite = rewriteOf(event)
+          return `page:${id}:${siteKey(event)}${mode}${rewrite ? ` ${rewrite.from}` : ""}`
+        },
       )),
     )
   return cached
