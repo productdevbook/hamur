@@ -43,6 +43,8 @@ export interface SwitchDrawingProps {
   look?: string
   work?: string
   workLine?: string
+  /** The words where the cap would be. */
+  bare?: string
   className?: string
 }
 
@@ -55,6 +57,7 @@ export function SwitchDrawing({
   look = 'Your look',
   work = 'Our work',
   workLine = 'keys, focus, ARIA, state',
+  bare = 'No cap yet',
   className,
 }: SwitchDrawingProps) {
   const drag = useRef<{ y: number; lift: number; scale: number } | null>(null)
@@ -142,7 +145,7 @@ export function SwitchDrawing({
               opacity="0.6"
             />
             <text x="132" y="84" fontSize="34" fontWeight="700" fill="currentColor">
-              No cap yet
+              {bare}
             </text>
           </>
         ) : (

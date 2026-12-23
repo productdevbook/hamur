@@ -1,10 +1,10 @@
 import type { Metric } from './metrics'
 import type { ReceiptGroup } from './receipts'
 import type { Chrome } from './chrome'
+import type { CapId } from '../components/SwitchDrawing'
+import type { Demo } from './demos'
 
-export type Station = [title: string, text: string]
-
-/** What the bakery's pages say in one language. `\n` breaks a title's line, `**` makes text strong. */
+/** What the translated pages say in one language. `\n` breaks a title's line, `**` makes text strong. */
 export interface Copy extends Chrome {
   title: string
   description: string
@@ -12,73 +12,96 @@ export interface Copy extends Chrome {
   hero: {
     title: string
     lead: string
-    shift: string
-    move: string
-    sack: string
-    packages: string
-    dependencies: string
-    paid: string
+    start: string
+    /** Holds `{n}`. */
+    all: string
+    component: string
+    /** What to press, over the keys of each live part. */
+    notes: Record<Demo, string>
+    /** How many keys answer now; both hold `{n}`. */
+    one: string
+    many: string
+    legend: string
   }
-  stations: Station[]
-  scenes: {
-    dependencies: string
-    saved: string
-    steps: string[]
-    cached: string
-    orders: [what: string, when: string][]
-    letter: string
-    chore: [string, string]
-    news: [string, string]
-    slices: string
-    buy: string
-  }
-  cut: { title: string; text: string; crust: string; crustText: string; crumb: string }
-  label: {
+  lanes: {
     title: string
-    text: string
-    more: string
-    bag: string
-    package: string
-    dependencies: string
-    adapters: string
-    modules: string
-    total: string
-    serve: string
+    lead: string
+    keys: string
+    hint: string
+    /** Holds `{framework}`. */
+    code: string
   }
-  two: {
+  proof: {
+    /** Holds `{passed}` and `{failed}`. */
     title: string
-    ui: string
-    uiDocs: string
-    server: string
-    serverDocs: string
-    command: string
+    /** Holds `{date}` and `{browser}`. */
+    run: string
+    core: string
   }
-  shelf: { title: string; text: string; baked: string; all: string }
+  caps: {
+    title: string
+    lead: string
+    group: string
+    names: Record<CapId, string>
+    drawing: string
+    look: string
+    work: string
+    line: string
+    bare: string
+    email: string
+    size: string
+    options: string
+    items: [string, string]
+  }
+  find: {
+    title: string
+    label: string
+    /** Holds `{n}`. */
+    filter: string
+    group: string
+    /** The groups of lib/pages.ts by their English name. */
+    groups: Record<string, string>
+    none: string
+    /** Holds `{name}`. */
+    open: string
+    nokeys: string
+  }
+  dressed: {
+    title: string
+    /** Holds `{n}`. */
+    lead: string
+    run: string
+    ask: string
+    /** Holds `{file}`. */
+    done: string
+    empty: string
+    web: string
+    layer: string
+    theme: string
+  }
   fresh: {
     title: string
-    text: string
-    ui: string
-    server: string
+    release: string
+    /** Holds `{version}`. */
+    read: string
     latest: string
     /** A release's lines by its id; one without lines shows the changelog's English summary. */
     notes: Record<string, string[]>
   }
+  server: { lead: string; need: string; go: string; both: string }
   move: {
-    title: string
-    text: string
     from: string
     other: string
     goal: string
     check: string
     move: string
     prompt: string
-    copyPrompt: string
   }
   copy: string
   copied: string
-  failed: string
-  sponsors: { title: string; text: string; join: string; you: string; ci: string }
   ask: { title: string; list: [question: string, answer: string][] }
+  sponsors: { title: string; text: string; you: string }
+  closing: { title: string; all: string }
   changelog: {
     title: string
     text: string
@@ -139,6 +162,4 @@ export interface Copy extends Chrome {
     /** A post's title and description by its slug; one that is not here shows the English ones. */
     posts: Record<string, [title: string, description: string]>
   }
-  /** The labels of links.ts by their English text; one that is not here stays as it is. */
-  links: Record<string, string>
 }
