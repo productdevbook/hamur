@@ -49,7 +49,7 @@
  * a match for `/docs/dialgo` (when the host answers 404); the showcase's old address forms.
  *
  * Brand, once per run (`brandProblems`): `/brand` at 1440, 1024 and 390 in both themes (the shell,
- * its six sections in order, every image loaded, axe); the kit's files and images answer; the
+ * its seven sections in order, every image loaded, axe); the kit's files and images answer; the
  * logo's context menu copies the logo in the theme's colors and its last item opens `/brand`.
  * `--only brand` runs the site-wide checks and this, and no component page.
  *
@@ -324,7 +324,7 @@ export async function runDocs(o: {
       ? 'the logo menu copies the logo in the theme colors and opens /brand'
       : what === 'files'
         ? 'the kit SVG and PNG files and the images answer'
-        : 'the shell, six sections in order, every image loaded, axe',
+        : 'the shell, seven sections in order, every image loaded, axe',
   )
   if (brandOnly && !ids.length) return failed
 
@@ -633,10 +633,10 @@ async function shellProblems(
   return notes
 }
 
-/** The rail's "On this page": exactly `ids`, in order, each with its target. */
-async function tocProblems(page: Page, ids: string[]) {
+/** The rail's "On this page", or the keys on the wall: exactly `ids`, in order, each with its target. */
+async function tocProblems(page: Page, ids: string[], links = '.ds-rail .ds-toc a') {
   const listed = await page
-    .locator('.ds-rail .ds-toc a')
+    .locator(links)
     .evaluateAll((els) => els.map((e) => (e.getAttribute('href') ?? '').replace(/^#/, '')))
   const notes: string[] = []
   if (listed.join() !== ids.join())
@@ -693,11 +693,11 @@ const HOME_OK: Record<string, string> = {
   shift: `the scroll brings each of the ${STATIONS} stations into view, in order, and bakes the loaf; a focused link brings its station; reduced motion stacks them`,
   languages:
     'every language links the others, as hreflang too; the menu changes the page and its lang',
-  blog: 'the list and the post open in a language, with the English post as the canonical one; the slices follow the scroll',
+  blog: 'the newest note and its post open in a language, with the English post as the canonical one; a number key goes to its section',
   changelog:
-    'every release of both products is on the roll; the filter and its hash keep one product',
+    'every release of both products is there; the filter and its hash keep one product, or the releases with breaking changes',
   benchmarks:
-    'each app and each measurement has its chart, with the page changes and the p99 beside the rates, in a language too; the menu of a narrow header leads to the page',
+    'each app and each measurement has its bars and its chart, with the p99 beside the rates, in a language too; the menu of a narrow header leads to the page',
   snow: 'it snows once the footer switch is on, on the next page too, until it is off',
   prompt: 'the prompt follows the framework and the goal, and the copy button copies it',
 }
@@ -890,22 +890,23 @@ async function homeProblems(browser: Browser, base: string, axePath: string, sho
   await check('blog', async (notes) => {
     await page.goto(`${base}/de/blog`)
     await page.waitForLoadState('networkidle')
-    await page.locator('main ol a').first().click()
+    await page.locator('.bl-newest').click()
     await page.waitForURL((u) => u.pathname.startsWith('/de/blog/'), { timeout: 10000 })
     await page.locator('.bl-prose').waitFor()
     const canonical = await page.locator('link[rel="canonical"]').getAttribute('href')
     const slug = new URL(page.url()).pathname.replace('/de', '').replace(/\/$/, '')
     if (canonical !== `https://hamur.dev${slug}`)
       notes.push(`the canonical address is ${canonical}`)
-    if (await page.locator('[data-slice="eaten"]').count())
-      notes.push('a slice is eaten at the top')
-    await page.locator('[data-k="end"]').scrollIntoViewIfNeeded()
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    await page.waitForTimeout(400)
-    const slices = await page.locator('[aria-labelledby="slices-left"] li').count()
-    const eaten = await page.locator('[data-slice="eaten"]').count()
-    if (!slices || eaten < slices - 1)
-      notes.push(`${eaten} of ${slices} slices are eaten at the end`)
+    const keys = page.locator('.u-toc-case a')
+    const want = await keys.nth(1).getAttribute('href')
+    await page.keyboard.press('2')
+    await page.waitForURL((u) => u.hash === want, { timeout: 5000 }).catch(() => {})
+    if (new URL(page.url()).hash !== want)
+      notes.push(`the key 2 goes to ${new URL(page.url()).hash}, not ${want}`)
+    if ((await keys.count()) !== (await page.locator('.bl-prose h2[id]').count()))
+      notes.push('a section has no key')
+    if ((await page.locator('[data-k="end"] > *').count()) !== 2)
+      notes.push('the end does not name an older and a newer post')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
   })
@@ -917,9 +918,18 @@ async function homeProblems(browser: Browser, base: string, axePath: string, sho
       page.locator('[data-release]:visible').evaluateAll((els) => els.map((el) => el.id))
     const all = await shown()
     const ui = all.filter((id) => id.startsWith('ui-'))
-    if (!ui.length || ui.length === all.length) notes.push(`the roll holds ${all.join()}`)
-    await page.locator('[data-k="pick"]').getByRole('button', { name: 'UI', exact: true }).click()
+    if (!ui.length || ui.length === all.length) notes.push(`the page holds ${all.join()}`)
+    const pick = (name: RegExp) =>
+      page.locator('[data-k="pick"]').getByRole('button', { name }).click()
+    await pick(/^UI \d+$/)
     if ((await shown()).join() !== ui.join()) notes.push('the UI filter keeps other releases')
+    await pick(/^Breaking \d+$/)
+    const breaking = await shown()
+    const marked = await page
+      .locator('[data-release]:visible:has(.cl-badge, .cl-breaking)')
+      .evaluateAll((els) => els.map((el) => el.id))
+    if (!breaking.length || breaking.join() !== marked.join())
+      notes.push(`the breaking filter shows ${breaking.join()}, marked are ${marked.join()}`)
     await page.goto(`${base}/tr/changelog#server`)
     await page
       .locator('[data-k="pick"] [aria-pressed="true"]', { hasText: 'Server' })
@@ -938,27 +948,24 @@ async function homeProblems(browser: Browser, base: string, axePath: string, sho
       ['Vue', 'Nuxt', 'Next.js'],
     ]) {
       await page.locator('[data-k="app"]').getByRole('button', { name: app, exact: true }).click()
-      const names = (await main.locator('ol').allInnerTexts()).join()
+      const names = (await main.locator('.bm-bars').allInnerTexts()).join()
       if (!names.includes(framework) || names.includes(other))
         notes.push(`the ${app} bars are ${names}`)
     }
     const charts = new Set<string>()
-    const picks = page.locator('[data-k="trend"] button')
+    const bars = new Set<string>()
+    const picks = page.locator('[data-k="metric"] button')
+    let p99 = 0
     for (const pick of await picks.all()) {
       await pick.click()
       charts.add(await main.locator('svg[role="img"]').innerHTML())
+      bars.add(await main.locator('.bm-bars').innerText())
+      p99 += await main.locator('.bm-bars small', { hasText: /^p99 / }).count()
     }
-    if (charts.size !== (await picks.count())) notes.push(`${charts.size} different charts`)
-    const phone = page.locator('[data-k="nav"] button')
-    const phoneBars = new Set<string>()
-    for (const pick of await phone.all()) {
-      await pick.click()
-      phoneBars.add(await page.locator('section:has([data-k="nav"]) ol').innerText())
-    }
-    if ((await phone.count()) !== 0 && phoneBars.size !== (await phone.count()))
-      notes.push(`${phoneBars.size} different page change charts`)
-    if (!(await main.locator('small', { hasText: /^p99 / }).count()))
-      notes.push('no p99 beside the rates')
+    const measured = await picks.count()
+    if (!measured || charts.size !== measured || bars.size !== measured)
+      notes.push(`${measured} measurements, ${charts.size} charts and ${bars.size} sets of bars`)
+    if (!p99) notes.push('no p99 beside the rates')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
     await page.setViewportSize({ width: 340, height: 800 })
@@ -1322,8 +1329,8 @@ async function runAxe(
 
 const EMAIL_RULE = 'Enter an email address like name@example.com.'
 const GITHUB_RULE = 'Use a GitHub username: letters, numbers and single dashes, up to 39.'
-const APPLY = 'Apply for early access'
-const APPLY_TITLE = `${APPLY} · hamur`
+const APPLY = 'Apply'
+const APPLY_TITLE = 'Apply for early access · hamur'
 
 const alerts = (page: Page) =>
   page
@@ -1503,7 +1510,7 @@ async function infoProblems(
         .locator('#main h1, [data-section-id] h2')
         .evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()))
       const want = [
-        'What we keep.',
+        'What we keep',
         'What we store',
         'How we use it',
         'Changing or deleting it',
@@ -1537,7 +1544,7 @@ async function infoProblems(
         await page.goto(`${base}${missing}`)
         await page.waitForLoadState('networkidle')
         const h1 = (await page.locator('#main h1').first().textContent())?.trim()
-        if (h1 !== 'This page isn’t here.') notes.push(`${missing} shows ${JSON.stringify(h1)}`)
+        if (h1 !== 'No key here') notes.push(`${missing} shows ${JSON.stringify(h1)}`)
         const path = await page.locator('[data-ip-path]').getAttribute('data-ip-path')
         if (path !== missing) notes.push(`You asked for says ${JSON.stringify(path)}`)
         if (!(await page.locator('[data-ip-matches] a[data-component="dialog"]').count()))
@@ -1581,7 +1588,7 @@ async function infoProblems(
 
 /* Brand (routes/brand.tsx, lib/brand.ts, scripts/ui/og/brand.ts). */
 
-const BRAND_SECTIONS = ['logo', 'space', 'colors', 'type', 'images', 'usage']
+const BRAND_SECTIONS = ['logo', 'space', 'downloads', 'images', 'colors', 'type', 'usage']
 
 async function brandProblems(browser: Browser, base: string, axePath: string, pageCount: number) {
   const results: [string, string[]][] = []
@@ -1600,8 +1607,9 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
           ),
         )
         if (sections.join() !== BRAND_SECTIONS.join()) notes.push(`sections ${sections.join(', ')}`)
-        if (width >= SIDE_FROM) notes.push(...(await tocProblems(page, BRAND_SECTIONS)))
-        if ((await page.locator('.ip-tile').count()) !== 4) notes.push('not four logo tiles')
+        notes.push(...(await tocProblems(page, BRAND_SECTIONS, '.u-toc-case a')))
+        if ((await page.locator('[data-brand-tile]').count()) !== 4)
+          notes.push('not four logo tiles')
         const broken: string[] = await page.evaluate(`(async () => {
           const images = [...document.querySelectorAll('#main img')]
           for (const img of images) img.loading = 'eager'
@@ -1693,7 +1701,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
       await page.getByRole('menuitem', { name: 'Brand assets' }).click()
       await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/brand', { timeout: 5000 })
       await page
-        .locator('#main h1', { hasText: 'The hamur kit.' })
+        .locator('#main h1', { hasText: 'Take the logo' })
         .waitFor({ timeout: 5000 })
         .catch(() => notes.push('Brand assets does not open the brand page'))
       await page.goto(`${base}/docs/dialog/`)
