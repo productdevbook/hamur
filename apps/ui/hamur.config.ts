@@ -25,6 +25,8 @@ export default defineConfig(() => ({
     fonts({
       // A phone with Android has no Arial: without a face for Roboto the page moves when Onest arrives.
       fallbacks: { 'sans-serif': ['Arial', 'Roboto'] },
+      // On a slow line the stylesheets of the first paint wait for a preloaded font.
+      defaults: { preload: false },
       families: [
         {
           name: 'Onest',
