@@ -2281,6 +2281,7 @@
 /og-image
 /pagination
 /plugins-and-hooks
+/polar
 /production-checklist
 /pwa
 /realtime
