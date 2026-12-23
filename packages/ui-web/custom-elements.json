@@ -64437,6 +64437,156 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/table-of-contents/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-table-of-contents",
+          "attributes": [
+            {
+              "name": "focus-target",
+              "fieldName": "focusTarget",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a section that cannot take focus gets `tabindex=\"-1\"` when its Link is pressed, until it\nloses focus, so the browser moves focus to it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The `id` of the current section, or `null` while no Link has a section in the page. The\nserver marks the default one."
+            },
+            {
+              "kind": "field",
+              "name": "focusTarget",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a section that cannot take focus gets `tabindex=\"-1\"` when its Link is pressed, until it\nloses focus, so the browser moves focus to it.",
+              "attribute": "focus-target",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the table of contents: `root`, the landmark's name when it has no `aria-label` or\n`aria-labelledby` (\"On this page\")."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-table-of-contents-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-table-of-contents",
+          "declaration": {
+            "name": "Root",
+            "module": "src/table-of-contents/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-table-of-contents-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/table-of-contents/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/table-of-contents/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-table-of-contents-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-table-of-contents-link",
+          "attributes": [
+            {
+              "name": "href",
+              "fieldName": "href",
+              "type": {
+                "text": "string"
+              },
+              "description": "The section the link goes to: `#` and its `id`, or a URL with that fragment, which is followed\nwhile it is the current page."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "href",
+              "type": {
+                "text": "string"
+              },
+              "description": "The section the link goes to: `#` and its `id`, or a URL with that fragment, which is followed\nwhile it is the current page.",
+              "attribute": "href",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-table-of-contents-item",
+          "declaration": {
+            "name": "Root",
+            "module": "src/table-of-contents/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-table-of-contents-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/table-of-contents/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/sticky/index.ts",
       "declarations": [
         {
