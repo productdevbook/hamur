@@ -10,7 +10,7 @@ This is someone's real project. At every moment the old app must be one `git swi
 - Work on a new branch. Commit the files you changed by name, after each step.
 - Never run `git stash`, `git reset`, `git clean` or a forced checkout, and never push, deploy, or run migrations or seeds against a database that holds the user's data. A URL that needs tables and a user cannot be compared without them: start a throwaway database for it (a local container is enough), point the app at it, and remove it after.
 - Never delete or overwrite a file that git does not track, such as `.env` or a local database.
-- Delete nothing of the old app before step 6. Code that is not moved yet waits in `old/`.
+- Delete nothing of the old app before step 6, but the packages that cannot be installed beside Hamur (step 3). Code that is not moved yet waits in `old/`.
 - Never swap a package for a first-party module in passing: the old app must stay one `git switch` away, and a swap changes code that works. A package the report lists with "it runs without" stays installed until step 6.
 
 ## 1. Look
@@ -25,37 +25,47 @@ Read from the code:
 - where people edit its content: a CMS service, an admin of its own, or Markdown in git
 - the checks it has: typecheck, tests, lint
 
-If the old app starts here, start it and save the status, the redirect target and the `<title>` of its URLs in a file outside the repository. You compare with it later. Hamur needs Bun 1.5.0 or newer (`bun --version`).
+If the old app starts here, start it and save the status, the redirect target and the `<title>` of its URLs in a file outside the repository. You compare with it later. A server that only serves the build may not run the redirects of the old app, as `gatsby serve` does not: take those from the code and the host's config. Hamur needs Bun 1.5.0 or newer (`bun --version`). A built server runs on Bun, or on Node 26 or newer: look which Node the `Dockerfile`, the host and CI use.
 
 ## 2. Ask once
 
 Ask only what the code did not tell you, in one message, each question with the answer you would assume:
 
 - What to move first, if the app is too large for one go. Parts can go live one by one: a `proxy` route rule sends the other URLs to the old deployment (`docs/route-rules.md`).
-- Where it will deploy, if nothing in the repository says so.
+- Where it will deploy, if nothing in the repository says so. If it deploys on a Node older than 26: whether to raise Node or to run the server on Bun.
 - What must stay as it is: endpoints that a mobile app, a webhook or another service calls, a login that must survive, a service that cannot change.
 
-If nothing is open, say the plan in a few lines and start. Hamur runs React, Vue, Preact, Svelte, Solid, Angular and plain HTML; with another UI library, stop and ask.
+If nothing is open, say the plan in a few lines and start. Hamur runs React, Vue, Preact, Svelte, Solid, Qwik, Angular and plain HTML; with another UI library, stop and ask. An app whose pages are templates of the server (EJS, Pug, Handlebars) has no UI library: it moves to plain HTML, and its pages must escape each value they print.
 
 ## 3. Set up
 
-Create the branch, then install `hamur` and `@hamur/adapter-<library>` with the app's package manager. An older version of the UI library has to move up first (`docs/adapters.md`). Commit.
+Create the branch, then install `hamur`, `@hamur/adapter-<library>` and the versions of the UI library it needs in one command, with the app's package manager. `npm view @hamur/adapter-<library> peerDependencies` prints those versions.
 
-The docs of this version are now in `node_modules/hamur/docs/`; every `docs/…` path here is in that folder. Read `docs/agents/hamur.md`, then `docs/migration.md`: its table names the guide of each framework, and the codemod if there is one. Read the guide. Where a guide starts with `bun remove`, leave that for step 6.
+An old framework that needs an older version of the library cannot stay installed beside them, and npm stops with `ERESOLVE`. Then remove it and its plugins first, and tell the user that the old app runs only on its own branch from here on. Do not install with `--force` or `--legacy-peer-deps`. This is so for:
+
+- Gatsby 5: it needs React 18, and Hamur React 19.3.1 or newer. Remove `gatsby` and each `gatsby-*` package.
+- SolidStart: it needs Solid 1, and Hamur Solid 2. The guide of SolidStart has the commands.
+- Fresh: move the `node_modules` that Deno made out of the project before the install. With it in place two copies of Preact are loaded and every page is empty.
+
+Commit.
+
+The docs of this version are now in `node_modules/hamur/docs/`; every `docs/…` path here is in that folder. Read `docs/agents/hamur.md`, then `docs/migration.md`: its table names the guide of each framework, and the codemod if there is one. Read the guide. Where a guide starts with `bun remove`, leave that for step 6, unless the packages cannot stay.
 
 **With a codemod**, run it before you write any file of the new app:
 
 1. `bunx hamur migrate <from>` writes only `hamur-migration.md`, the list of what the app uses and what replaces it. Read it and commit it; the next command refuses uncommitted changes. A `manual` row that names a module and says "it runs without" stays as it is. One that says "it needs" cannot run on Hamur: replace it in the part that moves its feature, after you read the page of the module.
 2. `bunx hamur migrate <from> --write --dry-run` shows the rewrite: each file it rewrites, each file it **moves** (images and fonts too, copied byte for byte) and each file it **deletes**, such as the old framework's entry files. Read the deletes before the next step; nothing is deleted without `--write`.
-3. `bunx hamur migrate <from> --write` does it. Commit this alone, so `git` can bring back a deleted file. The new `hamur-migration.md` lists what is left, and a move it refused because the target exists. Commit this alone. The new `hamur-migration.md` lists what is left.
+3. `bunx hamur migrate <from> --write` does it. Commit this alone, so `git` can bring back a deleted file. The new `hamur-migration.md` lists what is left, and a move it refused because the target exists. If the new `hamur.config.ts` imports a module, install it now: no `hamur` command runs with a config that does not load.
 
 **Without a guide** (a Vite single-page app, Express, Gatsby, …), make the list yourself from `docs/directory-structure.md`, `docs/routing.md`, `docs/data.md`, `docs/handlers.md` and `docs/server.md`: each route becomes a page, each endpoint a handler with a `route`, each thing the server puts into a page a handler that the page calls. A single-page app can start with `ssr: false` (`docs/rendering-modes.md`). A backend in another language keeps running; handlers call it. Once `hamur` is installed, run `bunx hamur module replaces --format json` and read each row's `note` and the page of its module before you replace the package.
 
 **Then, for every app:**
 
-1. `git mv` what is left of the old framework's code and config to the same path below `old/`: routes, `src/`, its config file, its `tsconfig.json`. What the codemod wrote or moved stays, with the files it imports, and so do `public/` (`git mv static public`), the database files and their migrations, scripts and CI. The code that opens the database moves into `server/` (step 5). From now on `old/` is the list of what is left to move. If the codemod left more pages broken than you can fix in one part, put those into `old/` too.
+1. `git mv` what is left of the old framework's code and config to the same path below `old/`: routes, `src/`, its config file, its `tsconfig.json`, and of a Vite app also `index.html`, `tsconfig.app.json` and `tsconfig.node.json`. A `server/` of the old app goes there too, since Hamur reads that folder. What the codemod wrote or moved stays, with the files it imports, and so do `public/`, the database files and their migrations, scripts and CI. Source files in `static/` move to `public/` with `git mv static public`. In a Gatsby app `public/` is the build output: move that one out of the repository first, or an old `public/index.html` answers instead of the page, and remove `public` from `.gitignore`. The code that opens the database moves into `server/` (step 5). From now on `old/` is the list of what is left to move. If the codemod left more pages broken than you can fix in one part, put those into `old/` too.
 2. `bunx hamur init <a new folder outside the repository> --framework <library>` writes a fresh app. Take over what yours lacks: the `scripts` (not `test` when the app has no tests), `imports` and `devDependencies` of `package.json`, `tsconfig.json`, `hamur.config.ts`, the lines of `.gitignore`. Never run `init` in the app itself.
-3. `bunx hamur agents` writes the Hamur rules into `AGENTS.md`.
+3. Run the install again, so that everything `package.json` and `hamur.config.ts` name is there.
+4. `bunx hamur agents` writes the Hamur rules into `AGENTS.md`.
+5. Add `.hamur`, `.output` and `old` to what the app's linter and formatter ignore.
 
 ## 4. Move it part by part
 
@@ -69,7 +79,7 @@ bunx hamur build
 bunx hamur preview --check
 ```
 
-Link types know only the pages that exist: a link to a page that has not moved yet fails `typecheck`. So move all the pages in one part. Run the app's tests too. Then start `bunx hamur preview` in the background, request the URLs of the part, and stop it: status, redirect and title are those you saved. Commit. Do not start the next part on a red check, and do not make one green with `any`, `@ts-ignore` or a deleted test.
+Link types know only the pages that exist: a link to a page that has not moved yet fails `typecheck`. So the page of the third part and the other pages are one part when they link to each other. `preview --check` requests only `/` and the prerendered pages, so a green check says nothing about the others. Run the app's tests and its linter too. Then start `bunx hamur preview` in the background, request the URLs of the part, and stop it: status, redirect and title are those you saved. Commit. Do not start the next part on a red check, and do not make one green with `any`, `@ts-ignore` or a deleted test.
 
 When you do not know a name, search `node_modules/hamur/docs/`. Never carry a name over from the old framework because it looks right. When Hamur does not do what its docs say, the skill `report` of this plugin reports it; then go on with a workaround.
 
@@ -80,6 +90,7 @@ When you do not know a name, search `node_modules/hamur/docs/`. Never carry a na
 - **A package that picks its web build under Bun.** A call can fail that worked on Node, as Stripe's `webhooks.constructEvent` does; use the async variant (`constructEventAsync`) and test a real webhook.
 - **Too much data.** Whatever a handler returns is sent to the browser. A Server Component could read a whole row and show one field; a handler must return only that field.
 - **Open handlers.** Anyone can call a handler that a page uses. The old middleware or layout that guarded the page does not guard it: check the user in the handler (`docs/sessions-and-security.md`).
+- **Posts from outside.** A form post from another site gets a 403 `Cross-origin request blocked`. Look at each endpoint that another site or service posts a form to, and list its origin in `server.originCheck.allow` (`docs/sessions-and-security.md`).
 - **Copied types.** Do not write types for what a handler returns, and do not make a `shared/types.ts`. They are inferred (`docs/typescript.md`).
 - **Environment variables** keep their value but may change their name (`docs/environment.md`). Write down each new name: the host needs it before the first deploy.
 
