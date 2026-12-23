@@ -18,7 +18,6 @@ const FILES = {
   "app/pages/blog.ts": `export default () => "blog";`,
   "app/pages/blog/index.ts": `export default () => "blog index";`,
   "app/pages/blog/[slug].ts": `export default ({ slug }) => "post " + slug;`,
-  "app/pages/blog/[slug].load.ts": `export const load = () => ({});`,
   "app/pages/docs/[...path].ts": `export default () => "docs";`,
   "app/pages/users/[[id]].ts": `export default () => "user";`,
   "GET /links": `import { resolveRoute, matchRoute } from "hamur/app";

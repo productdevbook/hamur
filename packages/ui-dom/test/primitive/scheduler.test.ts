@@ -21,6 +21,7 @@ describe('schedulerPrimitive in the DOM', () => {
     for (const unmount of unmounts.splice(0).toReversed()) unmount()
     document.body.innerHTML = ''
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   const render = (
@@ -134,6 +135,7 @@ describe('schedulerPrimitive in the DOM', () => {
   })
 
   it('renders Empty only while the agenda has no events', async () => {
+    vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
     const { instance, all } = week({ view: 'agenda', events: [] })
     const empty = render(instance, 'empty', 'div').element
     await flush()

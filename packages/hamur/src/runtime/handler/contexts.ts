@@ -1,9 +1,9 @@
+import { requestOf } from "../../shared/request-input.ts"
 import type { RouteRule } from "../../config/types.ts"
 import { createAppContext, runtimeConfigOf, type AppContext } from "../../app/app.ts"
 import { createServerCookieJar } from "../cookie.ts"
 import { createError, type HamurError } from "../../app/error.ts"
 import { createHead, fixedHead, type Head, type HeadInput } from "../../app/head.ts"
-import type { BaseLoaderContext, LoaderContext } from "../../app/loader.ts"
 import {
   assertNotSelf,
   assertSameOrigin,
@@ -12,7 +12,6 @@ import {
   resolveRedirect,
   type HamurRedirect,
 } from "../../app/redirect.ts"
-import type { RouteContext } from "../../app/route-context.ts"
 import type { LazyRoute } from "../../app/routes.ts"
 import { runAppPlugins } from "../../app/plugin.ts"
 import { createAsyncData } from "../../app/async-data.ts"
@@ -21,7 +20,7 @@ import { startPreviewMode } from "../../app/preview.ts"
 import { once } from "../../server/in-flight.ts"
 import { taintCheck } from "../../server/taint.ts"
 import {
-  eventInternals,
+  inputOf,
   eventSettings,
   eventStage,
   requestEvent,
@@ -71,8 +70,7 @@ import { renderIsolated, standaloneResponse, type StandaloneContext } from "./st
 import { createFinder } from "./find.ts"
 import { pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./render.ts"
 import { documentMode, documentPolicy, documentTags, respond, type DocumentContext } from "./document.ts"
-import { loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./loaders.ts"
-import { readsOf } from "./reads.ts"
+import { readsOf, type ReadsContext } from "./reads.ts"
 import type { ServerFunctionContext } from "./server-function.ts"
 import type { CacheContext, InvalidateContext } from "./cache.ts"
 import type { FormContext } from "./form.ts"
@@ -90,7 +88,6 @@ import {
   notFailedByRedirect,
   sampledTrace,
   timed,
-  tracedLoaders,
   tracedMiddleware,
   tracedRead,
   type TracingContext,
@@ -114,7 +111,6 @@ import type { StageName } from "../../pipeline/stages.ts"
 import { payloadDecisions } from "../../server/authz/expose.ts"
 import type { AuthzDecisions } from "../../shared/authz.ts"
 import { withOrigin } from "../../shared/public-url.ts"
-import { documentHeaders } from "../../shared/document-headers.ts"
 import { locationHeaders } from "../../shared/url.ts"
 import { memoryStorage, syncedSocket, syncedStore, type SyncedStore } from "../../server/synced-state.ts"
 import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts"
@@ -232,7 +228,6 @@ export function buildContexts(values: HandlerValues) {
     baseField,
     builtAssets,
     fixedSource,
-    layoutRoutes,
     minifyBody,
     documentTemplates,
     devTasks,
@@ -471,7 +466,7 @@ export function buildContexts(values: HandlerValues) {
     return manager
   }
 
-  /** One per request, shared by `AppContext.fetch` and the loader's `ctx.fetch`. */
+  /** One per request, shared by every `$fetch` of it. */
   function cookiesOf(event: HamurEvent): ForwardedCookies {
     const notes = notesOf(event)
     return (notes.cookies ??= createForwardedCookies(event, (url, method) => {
@@ -486,7 +481,8 @@ export function buildContexts(values: HandlerValues) {
   /** The errors a handler call was shown as: reported once, so a rethrow is not reported again. */
   const shownErrors = new WeakSet<object>()
   const notedSignals = new WeakSet<AbortSignal>()
-  function noteAbort({ request: { signal } }: HamurEvent): void {
+  function noteAbort(event: HamurEvent): void {
+    const { signal } = inputOf(event)
     if (notedSignals.has(signal)) return
     notedSignals.add(signal)
     const note = () => typeof signal.reason === "object" && signal.reason !== null && abortReasons.add(signal.reason)
@@ -522,7 +518,7 @@ export function buildContexts(values: HandlerValues) {
     if (isDraftRequest(event)) startPreviewMode(app, true)
     notesOf(event).app = app
     if (serverIslands.size) {
-      const prerendered = isPrerender(event.request)
+      const prerendered = isPrerender(inputOf(event))
       beginServerIslands(app, {
         names: serverIslandNames,
         seal: async (name, text) => sealServerIslandProps(name, await buildId, text),
@@ -536,11 +532,6 @@ export function buildContexts(values: HandlerValues) {
     return app
   }
   const serverIslandNames: ReadonlySet<string> = new Set(serverIslands.keys())
-
-  /** Two loaders that primed one key, logged in dev. */
-  const reportPrime = (message: string) => {
-    if (dev) log.hamur.warn(diagnostic("HAMUR_W2010", message))
-  }
 
   /** `payloadScript`, and in dev a warning for each private runtime config value its text holds. */
   const checkPayloadSecrets = dev ? createPayloadSecretCheck((message) => log.hamur.warn(message)) : undefined
@@ -573,38 +564,16 @@ export function buildContexts(values: HandlerValues) {
     if (dev) log.hamur.warn(diagnostic(HAMUR_W2013, { message, path: url.pathname }))
   }
 
-  function loaderContext(
-    event: HamurEvent,
-    url: URL,
-    route: LoaderContext["route"],
-    context: RouteContext,
-  ): BaseLoaderContext {
-    event.params = route.params
-    const { headers } = event.response
+  /** A read of a function of `app/` sees the client runtime config on both sides, and the request's signal. */
+  const withSignal = <T>(event: HamurEvent, runtimeConfig: T) => {
+    const input = inputOf(event)
     return {
-      params: route.params,
-      query: route.query,
-      search: route.search,
-      url,
-      route,
-      event,
-      fetch: requestFetch(event),
-      setHeaders(values) {
-        for (const [name, value] of Object.entries(values)) documentHeaders(headers).set(name, value)
+      runtimeConfig,
+      get signal() {
+        return requestOf(input).signal
       },
-      runtimeConfig: (eventInternals(event).settings.runtimeConfig ??
-        setupContext.resolvedConfig ??
-        setupContext.runtimeConfig) as unknown as BaseLoaderContext["runtimeConfig"],
-      context,
-      draft: isDraftRequest(event),
     }
   }
-
-  /** A shared `load` sees the client runtime config on both sides, and the request's signal. */
-  const sharedContext = (app: AppContext, event: HamurEvent) => ({
-    runtimeConfig: runtimeConfigOf(app) as unknown as BaseLoaderContext["runtimeConfig"],
-    signal: event.request.signal,
-  })
 
   /** `url`, or the one the request asked for when a rewrite answers it with the page of `url`. */
   const shownURL = (event: HamurEvent, url: URL): URL => {
@@ -767,7 +736,7 @@ export function buildContexts(values: HandlerValues) {
    * several queries (`stored`), and none for a fallback's HTML, which answers any URL.
    */
   const pathField = (event: HamurEvent, stored = isCacheFork(event)): { path?: string } => {
-    const { request } = event
+    const request = inputOf(event)
     if (isMarkedNotFound(request) || markedErrorPage(request) !== undefined) return {}
     const url = new URL(request.url)
     const asked = rewriteOf(event)?.from ?? `${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`
@@ -839,26 +808,16 @@ export function buildContexts(values: HandlerValues) {
     skewOf,
   }
 
-  const loadersContext: LoadersContext = {
+  const readsContext: ReadsContext = {
     dev,
-    routes,
-    layoutRoutes,
     get requestContext() {
       return setupContext.requestContext
     },
-    get serverTiming() {
-      return setupContext.serverTiming
-    },
     log,
-    serverFunctionContext,
-    keptLoaderRoutes: new WeakMap(),
     warnedStatic: new Set(),
-    requestFetch,
     devReads,
-    readContext: (event) => ({
-      signal: event.request.signal,
-      runtimeConfig: runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext)),
-    }),
+    readContext: (event) =>
+      withSignal(event, runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext))),
     tracedRead,
   }
 
@@ -914,11 +873,8 @@ export function buildContexts(values: HandlerValues) {
     maskRendered: (event) => maskRendered(errorsContext, event),
     resolveScripts: (event, app, nonce, deferred, pending) =>
       resolveScripts(pageRenderContext, event, app, nonce, deferred, pending),
-    loaderChain: (chain, layout) => loaderChain(loadersContext, chain, layout),
-    loadersOf: (...args) => loadersOf(loadersContext, ...args),
     layouts,
-    readsOf: (...args) => readsOf(loadersContext, ...args),
-    sharedContext,
+    readsOf: (...args) => readsOf(readsContext, ...args),
     renderIsolated: (event, id, module, props) => renderIsolated(standaloneContext, event, id, module, props),
   }
 
@@ -995,13 +951,7 @@ export function buildContexts(values: HandlerValues) {
     sampledTrace,
     answerable,
     redirectResponse,
-    loaderContext,
-    loaderChain: (chain, layout) => loaderChain(loadersContext, chain, layout),
-    loadersOf: (...args) => loadersOf(loadersContext, ...args),
     readsOf: shellContext.readsOf,
-    sharedContext,
-    loadFileOf,
-    reportPrime,
     maskRendered: (event) => maskRendered(errorsContext, event),
     maskedValue: (raw) => maskedValue(errorsContext, raw),
     normalizeError: (raw) => normalizeError(errorsContext, raw),
@@ -1019,7 +969,6 @@ export function buildContexts(values: HandlerValues) {
     respond: (...args) => respond(documentContext, ...args),
     noPage,
     tracedMiddleware: (trace) => tracedMiddleware(tracingContext, trace),
-    tracedLoaders,
     notFailedByRedirect,
   }
 
@@ -1170,7 +1119,6 @@ export function buildContexts(values: HandlerValues) {
     responseContext,
     tracingContext,
     documentContext,
-    loadersContext,
     errorPageContext,
     standaloneContext,
     serverFunctionContext,

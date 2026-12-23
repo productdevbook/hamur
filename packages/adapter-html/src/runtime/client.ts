@@ -296,7 +296,7 @@ export async function mount(ctx: ClientContext): Promise<void> {
 export function update(ctx: ClientContext): void {
   warnKeepAlive(ctx)
   const isPending = ctx.tree.components.at(-1)?.pending === true
-  // Under draft mode a script may show other `load` data at each keystroke, and what it put into the entries must stay.
+  // Under draft mode a script may show other data at each keystroke, and what it put into the entries must stay.
   if (ctx.route.matched === shownMatch && previewDraft(ctx.app)) keepingEntries(() => paint(ctx, !isPending))
   else paint(ctx, !isPending)
   if (!isPending) shownMatch = ctx.route.matched

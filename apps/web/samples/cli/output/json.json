@@ -11,14 +11,14 @@
   "diagnostics": [
     {
       "severity": "warning",
-      "code": "HAMUR_W1242",
-      "title": "A load file has an export Hamur does not read",
-      "message": "Unknown export \"laod\" in app/pages/x.load.ts (did you mean \"load\"?)",
-      "file": "app/pages/x.load.ts",
+      "code": "HAMUR_W1218",
+      "title": "An import() with a computed specifier is not bundled",
+      "message": "import() with a computed specifier is not bundled; it loads at run time from the page's URL",
+      "file": "app/pages/x.ts",
       "line": 3,
       "column": 14,
-      "fix": "Rename the export to the name the message suggests, or remove it.",
-      "docs": "https://server.hamur.dev/errors/HAMUR_W1242"
+      "fix": "Write the specifier as a string literal if you want it bundled.",
+      "docs": "https://server.hamur.dev/errors/HAMUR_W1218"
     },
     {
       "severity": "warning",

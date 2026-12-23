@@ -62,36 +62,43 @@ test("a page of a root with its own door keeps its route name in the app's progr
       "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/server/index.ts": "",
       "layers/base/app/pages/from-layer.ts": `export default () => "layer";`,
-      "layers/base/app/pages/from-layer.load.ts": `export const load = () => ({ a: 1 });`,
     },
     "use: [base()]",
     BASE,
   )
-  const loaders = await Bun.file(join(app.root, ".hamur/types/loaders.d.ts")).text()
   const search = await Bun.file(join(app.root, ".hamur/types/search.d.ts")).text()
-  expect(loaders).toContain(`"from-layer": unknown;`)
   expect(search).toContain(`"from-layer": Record<string, string | string[]>;`)
-  expect(`${loaders}${search}`).not.toContain("layers/base")
+  expect(search).not.toContain("layers/base")
 })
 
-test("loaders.d.ts types a blocking = false load's data as a promise of its result, a page's and a layout's", async () => {
+test("a page of a root with its own door has unknown data in Matches, which would check its reads under the app's #server", async () => {
+  const handler = `import { defineHandler } from "hamur/server";\nexport const getShop = defineHandler({ method: "GET", handler: () => 1 });\n`
+  const page = (name: string) =>
+    `import { read } from "hamur/app";\nimport { ${name} } from "#server";\nexport const reads = { shop: read(${name}) };\nexport default () => "page";`
   const app = await typegenApp(
     {
-      "app/pages/dash.ts": `export default () => "dash";`,
-      "app/pages/dash.load.ts": `export const blocking = false;\nexport const load = async () => ({ stats: 1 });`,
-      "app/pages/plain.ts": `export default () => "plain";`,
-      "app/pages/plain.load.ts": `export const load = () => ({ a: 1 });`,
-      "app/layouts/side.ts": `export default () => "side";`,
-      "app/layouts/side.load.ts": `export const blocking = false;\nexport const load = () => ({ b: 1 });`,
+      "server/index.ts": `export { getOwn } from "./own.ts";\n`,
+      "server/own.ts": handler.replace("getShop", "getOwn"),
+      "app/pages/own.ts": page("getOwn"),
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
+      "layers/base/server/index.ts": `export { getShop } from "./shop.ts";\n`,
+      "layers/base/server/shop.ts": handler,
+      "layers/base/app/pages/shop.ts": page("getShop"),
+      "layers/base/app/pages/shop/[id].ts": `export default () => "item";`,
     },
-    "",
+    "use: [base()]",
+    BASE,
   )
-  const loaders = await Bun.file(join(app.root, ".hamur/types/loaders.d.ts")).text()
-  expect(loaders).toContain(`"dash": Promise<Awaited<ReturnType<typeof import("../../app/pages/dash.load")["load"]>>>;`)
-  expect(loaders).toContain(`"plain": Awaited<ReturnType<typeof import("../../app/pages/plain.load")["load"]>>;`)
-  expect(loaders).toContain(
-    `"layout:side": Promise<Awaited<ReturnType<typeof import("../../app/layouts/side.load")["load"]>>>;`,
+  const pages = join(app.root, ".hamur/types/pages")
+  const own = await Bun.file(join(pages, "app/pages/+types/own.d.ts")).text()
+  expect(own).toContain(`data: DataOf<typeof import("../own.ts").reads> | undefined }`)
+  const shop = await Bun.file(join(pages, "layers/base/app/pages/+types/shop.d.ts")).text()
+  expect(shop).toContain(`  type Matches = readonly [{ name: "shop"; params: Params; data: unknown }];\n`)
+  const item = await Bun.file(join(pages, "layers/base/app/pages/shop/+types/[id].d.ts")).text()
+  expect(item).toContain(
+    `  type Matches = readonly [{ name: "shop"; params: {}; data: unknown }, { name: "shop-id"; params: Params; data: undefined }];\n`,
   )
+  for (const text of [shop, item]) expect(text).not.toContain("import")
 })
 
 test("routes.d.ts gives each page, GET server route, public file and proxy or redirect rule its path, and none with typescript.typedPaths false", async () => {
@@ -363,7 +370,6 @@ test("typegen writes no imports.d.ts in either context and removes any stray fil
     "functions.d.ts",
     "hamur.d.ts",
     "keep",
-    "loaders.d.ts",
     "markdown.d.ts",
     "pages",
     "plugins.d.ts",
@@ -569,8 +575,7 @@ async function tsc(app: FakeApp, project: string) {
 test("a route types file per page under types/pages; a deleted page's file and the directories it emptied go, nothing else; an unchanged file is not rewritten; a page's edit is read again", async () => {
   const app = await typegenApp(
     {
-      "app/pages/blog.ts": PAGE,
-      "app/pages/blog.load.ts": `export const load = () => ({ a: 1 });`,
+      "app/pages/blog.ts": `import { read } from "hamur/app";\nconst now = () => 1;\nexport const reads = { now: read(now) };\n${PAGE}`,
       "app/pages/blog/[slug].ts": PAGE,
       "app/pages/docs/deep/[[id]].ts": PAGE,
       "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
@@ -583,7 +588,7 @@ test("a route types file per page under types/pages; a deleted page's file and t
   const pages = join(types, "app/pages")
   const slug = join(pages, "blog/+types/[slug].d.ts")
   expect(await Bun.file(slug).text()).toContain(
-    `  type Matches = readonly [{ name: "blog"; params: {}; data: LoaderData<"blog"> | undefined }, { name: "blog-slug"; params: Params; data: LoaderData<"blog-slug"> | undefined }];\n`,
+    `  type Matches = readonly [{ name: "blog"; params: {}; data: DataOf<typeof import("../../blog.ts").reads> | undefined }, { name: "blog-slug"; params: Params; data: undefined }];\n`,
   )
   expect(await Bun.file(join(pages, "docs/deep/+types/[[id]].d.ts")).text()).toContain(
     `  type Params = { id?: string };\n`,
@@ -608,7 +613,7 @@ test("a route types file per page under types/pages; a deleted page's file and t
   expect(await Bun.file(slug).text()).toContain(`  type Errors = import("../[slug].ts").Errors;\n`)
 })
 
-test("ParentData follows the inherited meta.layout, Errors the page's export, rootDirs no layer root: tsc passes the right uses and fails the wrong ones", async () => {
+test("Errors follows the page's export, rootDirs no layer root: tsc passes the right uses and fails the wrong ones", async () => {
   const outer = await realpath(await mkdtemp(join(tmpdir(), "hamur-outer-")))
   try {
     for (const [file, text] of Object.entries({
@@ -620,18 +625,6 @@ test("ParentData follows the inherited meta.layout, Errors the page's export, ro
     const app = await typegenApp(
       {
         "server/index.ts": "",
-        "app/layouts/default.ts": PAGE,
-        "app/layouts/default.load.ts": `export const load = () => ({ theme: 1 });`,
-        "app/layouts/alt.ts": PAGE,
-        "app/layouts/alt.load.ts": `export const load = () => ({ user: "u" });`,
-        "app/pages/shop.ts": `export const meta = { layout: "alt" };\n${PAGE}`,
-        "app/pages/shop/item.ts": PAGE,
-        "app/pages/plain.ts": `const gallery = { layout: "masonry" };\nexport default () => gallery;`,
-        "app/pages/off.ts": `export const meta = { layout: false };\n${PAGE}`,
-        "app/pages/off/child.ts": PAGE,
-        "app/pages/blog.ts": PAGE,
-        "app/pages/blog.load.ts": `export const load = () => ({ posts: 1 });`,
-        "app/pages/blog/[slug].ts": PAGE,
         "app/pages/errors.ts": `export interface Errors { 404: { slug: string } }\n${PAGE}`,
         "app/pages/commented.ts": `// export type Errors = { 404: {} };\n${PAGE}`,
         "app/pages/over.ts": `import { helper } from "../utils/helper";\nexport default () => helper;`,
@@ -647,10 +640,6 @@ test("ParentData follows the inherited meta.layout, Errors the page's export, ro
     await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
     await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
     const header = [
-      `import type { Route as Item } from "../pages/shop/+types/item";`,
-      `import type { Route as Plain } from "../pages/+types/plain";`,
-      `import type { Route as Child } from "../pages/off/+types/child";`,
-      `import type { Route as Slug } from "../pages/blog/+types/[slug]";`,
       `import type { Route as Errs } from "../pages/+types/errors";`,
       `import type { Route as Commented } from "../pages/+types/commented";`,
     ]
@@ -658,10 +647,6 @@ test("ParentData follows the inherited meta.layout, Errors the page's export, ro
       "app/checks/ok.ts",
       [
         ...header,
-        `export const item = (async (ctx) => (await ctx.parent())?.user.toUpperCase()) satisfies Item.Load;`,
-        `export const plain = (async (ctx) => (await ctx.parent())?.theme) satisfies Plain.Load;`,
-        `export const child = (async (ctx) => { const none: undefined = await ctx.parent(); return none; }) satisfies Child.Load;`,
-        `export const slug = (async (ctx) => (await ctx.parent())?.posts) satisfies Slug.Load;`,
         `export const status: Errs.Errors[404]["slug"] = "x";`,
         `export const nothing: Commented.Errors = {};`,
         "",
@@ -671,9 +656,6 @@ test("ParentData follows the inherited meta.layout, Errors the page's export, ro
       "app/checks/wrong.ts",
       [
         ...header,
-        `export const item = (async (ctx) => (await ctx.parent())?.theme) satisfies Item.Load;`,
-        `export const child = (async (ctx) => (await ctx.parent())?.theme) satisfies Child.Load;`,
-        `export const slug = (async (ctx) => (await ctx.parent())?.user) satisfies Slug.Load;`,
         `export const status: Errs.Errors[404]["nope"] = "x";`,
         `export const declared: Commented.Errors[404] = {};`,
         "",
@@ -681,14 +663,7 @@ test("ParentData follows the inherited meta.layout, Errors the page's export, ro
     )
     expect(await tsc(app, "tsconfig.json")).toEqual({
       code: 1,
-      errors: [
-        "app/checks/wrong.ts:7 TS2339",
-        "app/checks/wrong.ts:8 TS2339",
-        "app/checks/wrong.ts:9 TS2339",
-        "app/checks/wrong.ts:10 TS2339",
-        "app/checks/wrong.ts:11 TS2339",
-        "app/pages/over.ts:1 TS2307",
-      ],
+      errors: ["app/checks/wrong.ts:3 TS2339", "app/checks/wrong.ts:4 TS2339", "app/pages/over.ts:1 TS2307"],
     })
     expect(await tsc(app, "tsconfig.layers-base.json")).toEqual({ code: 0, errors: [] })
     expect(await tsc(app, "tsconfig.layers-outer.json")).toEqual({ code: 0, errors: [] })
@@ -709,63 +684,6 @@ test("ParentData follows the inherited meta.layout, Errors the page's export, ro
   } finally {
     await rm(outer, { recursive: true, force: true })
   }
-}, 60_000)
-
-test("ParentData follows the route rules' appLayout when meta.layout sets none, every layout a dynamic page may get", async () => {
-  const app = await typegenApp(
-    {
-      "server/index.ts": "",
-      "app/layouts/default.ts": PAGE,
-      "app/layouts/default.load.ts": `export const load = () => ({ theme: 1 });`,
-      "app/layouts/alt.ts": PAGE,
-      "app/layouts/alt.load.ts": `export const load = () => ({ user: "u" });`,
-      "app/pages/admin/settings.ts": PAGE,
-      "app/pages/admin/own.ts": `export const meta = { layout: "default" };\n${PAGE}`,
-      "app/pages/admin/[id].ts": PAGE,
-      "app/pages/plain.ts": PAGE,
-      "app/pages/[...slug].ts": PAGE,
-    },
-    `routeRules: { "/admin/**": { appLayout: "alt" }, "/docs/**": { appLayout: false } }`,
-  )
-  const pages = join(app.root, ".hamur/types/pages/app/pages")
-  const parentData = async (file: string) =>
-    (await Bun.file(join(pages, file)).text()).match(/ {2}type ParentData = (.*);\n/)?.[1]
-  expect(await parentData("admin/+types/settings.d.ts")).toBe(`LoaderData<"layout:alt"> | undefined`)
-  expect(await parentData("admin/+types/own.d.ts")).toBe(`LoaderData<"layout:default"> | undefined`)
-  expect(await parentData("admin/+types/[id].d.ts")).toBe(
-    `LoaderData<"layout:default"> | LoaderData<"layout:alt"> | undefined`,
-  )
-  expect(await parentData("+types/plain.d.ts")).toBe(`LoaderData<"layout:default"> | undefined`)
-  expect(await parentData("+types/[...slug].d.ts")).toBe(
-    `LoaderData<"layout:default"> | LoaderData<"layout:alt"> | undefined`,
-  )
-})
-
-test("entries.ts types each entries export against its route's params, a nested child against its own params, and a wrong key fails tsc", async () => {
-  const app = await typegenApp(
-    {
-      "app/pages/blog/[slug].ts": PAGE,
-      "app/pages/blog/[slug].load.ts": `export const entries = () => [{ slug: "a" }];\n`,
-      "app/pages/shop/[shop].ts": PAGE,
-      "app/pages/shop/[shop].load.ts": `export const entries = () => [{ shop: "x" }];\n`,
-      "app/pages/shop/[shop]/[item].ts": PAGE,
-      "app/pages/shop/[shop]/[item].load.ts": `export const entries = ({ parent }: { parent?: { shop: string } }) => [{ item: parent!.shop }];\n`,
-    },
-    "",
-  )
-  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
-  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
-  const text = await Bun.file(join(app.root, ".hamur/types/entries.ts")).text()
-  expect(text).toContain(`satisfies Entries<"blog-slug">;`)
-  expect(text).toMatch(/satisfies Entries<"[^"]+", "[^"]+">;/)
-  expect(await Bun.file(join(app.root, ".hamur/types/hamur.d.ts")).text()).not.toContain("entries.ts")
-  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
-  await app.write("app/pages/blog/[slug].load.ts", `export const entries = () => [{ slg: "a" }];\n`)
-  await createContext({ rootDir: app.root })
-  const wrong = await tsc(app, "tsconfig.json")
-  expect(wrong.code).toBeGreaterThan(0)
-  expect(wrong.errors).toHaveLength(1)
-  expect(wrong.errors[0]).toStartWith(".hamur/types/entries.ts:")
 }, 60_000)
 
 test("a location is a page by name, a path the app answers or a query: tsc refuses name with path, an unknown path and rewrite of a query", async () => {
@@ -859,41 +777,6 @@ test("the query of a named location is the input of the search schemas of its pa
   )
 }, 60_000)
 
-test("Entries of a route with searchKeys types those keys beside the params, and a misspelt key fails tsc", async () => {
-  const load = (entry: string) =>
-    [
-      `import type { Entries } from "hamur/app";`,
-      `export const searchKeys = ["framework"];`,
-      `export const load = () => ({});`,
-      `export const entries = (() => [${entry}]) satisfies Entries<"docs-component">;`,
-      "",
-    ].join("\n")
-  const app = await typegenApp(
-    {
-      "app/pages/docs/[component].ts": PAGE,
-      "app/pages/docs/[component].load.ts": load(
-        `{ component: "a", framework: "vue" }, { component: "b", framework: ["vue", "react"] }`,
-      ),
-    },
-    "",
-  )
-  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
-  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
-  expect(await Bun.file(join(app.root, ".hamur/types/search.d.ts")).text()).toContain(
-    `interface HamurSearchKeys {\n    "docs-component": "framework";`,
-  )
-  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
-  await app.write("app/pages/docs/[component].load.ts", load(`{ component: "a", framewrk: "vue" }`))
-  await createContext({ rootDir: app.root })
-  const wrong = await tsc(app, "tsconfig.json")
-  expect(wrong.code).toBeGreaterThan(0)
-  expect(wrong.errors).toHaveLength(1)
-  expect(wrong.errors[0]).toStartWith(".hamur/types/entries.ts:")
-  await app.write("app/pages/docs/[component].load.ts", load(`{ component: "a", framework: 3 }`))
-  await createContext({ rootDir: app.root })
-  expect((await tsc(app, "tsconfig.json")).code).toBeGreaterThan(0)
-}, 60_000)
-
 test("entries.ts types the entries of a page, a list and a handler, against its params and the names its reads take, and a wrong key fails tsc", async () => {
   const listPage = (entry: string) =>
     [
@@ -935,46 +818,42 @@ test("entries.ts types the entries of a page, a list and a handler, against its 
   await wrong()
 }, 90_000)
 
-test("the searchKeys check of entries.ts reads an array of entries, and refuses in a nested child a param its parent's entries give", async () => {
-  const child = (entry: string) =>
+test("entries.ts types the entries of a nested page, a handler's and a list, against its own params, and refuses one its parent's entries give", async () => {
+  const handlers = (row: string) =>
     [
-      `export const searchKeys = ["tab"];`,
-      `export const load = () => ({});`,
-      `export const entries = () => [${entry}];`,
+      `import { defineHandler } from "hamur/server";`,
+      `export const listItems = defineHandler({ method: "GET", handler: ({ parent }: { parent?: { shop: string } }) => [${row}] });`,
       "",
     ].join("\n")
   const app = await typegenApp(
     {
-      "app/pages/shop/[shop].ts": PAGE,
-      "app/pages/shop/[shop].load.ts": `export const entries = () => [{ shop: "x" }];\n`,
-      "app/pages/shop/[shop]/[item].ts": PAGE,
-      "app/pages/shop/[shop]/[item].load.ts": child(`{ item: "a", tab: "info" }`),
+      "app/pages/shop/[shop].ts": `export const entries = [{ shop: "x" }];\n${PAGE}`,
+      "app/pages/shop/[shop]/[item].ts": `import { listItems } from "#server";\nexport const entries = listItems;\n${PAGE}`,
+      "server/items.ts": handlers("{ item: parent!.shop }"),
+      "server/index.ts": `export { listItems } from "./items.ts";\n`,
     },
     "",
   )
   await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
   await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
-  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
-  await app.write("app/pages/shop/[shop]/[item].load.ts", child(`{ item: "a", shop: "x", tab: "info" }`))
-  await createContext({ rootDir: app.root })
-  const repeated = await tsc(app, "tsconfig.json")
-  expect(repeated.errors).toHaveLength(1)
-  expect(repeated.errors[0]).toStartWith(".hamur/types/entries.ts:")
-  await app.write(
-    "app/pages/shop/[shop]/[item].load.ts",
-    [
-      `export const searchKeys = ["tab"];`,
-      `export const load = () => ({});`,
-      `export const entries = [{ item: "a", tabb: "info" }];`,
-      "",
-    ].join("\n"),
+  expect(await Bun.file(join(app.root, ".hamur/types/entries.ts")).text()).toMatch(
+    /satisfies EntryOf<Entries<"[^"]+", "[^"]+">>;/,
   )
-  await createContext({ rootDir: app.root })
-  const listed = await tsc(app, "tsconfig.json")
-  expect(listed.errors.filter((error) => error.startsWith(".hamur/types/entries.ts:"))).toHaveLength(2)
-  const text = await Bun.file(join(app.root, ".hamur/types/entries.ts")).text()
-  expect(text).toMatch(/entryKeys\d+: \[OtherKeys<typeof entries\d+, "item" \| "tab">\]/)
-}, 60_000)
+  expect(await Bun.file(join(app.root, ".hamur/types/hamur.d.ts")).text()).not.toContain("entries.ts")
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+  const wrong = async () => {
+    const { code, errors } = await tsc(app, "tsconfig.json")
+    expect(code).toBeGreaterThan(0)
+    expect(errors.filter((error) => !error.startsWith(".hamur/types/entries.ts:"))).toEqual([])
+  }
+  await app.write("server/items.ts", handlers("{ item: parent!.shop, shop: parent!.shop }"))
+  await wrong()
+  await app.write("server/items.ts", handlers("{ item: parent!.shop }"))
+  await app.write("app/pages/shop/[shop]/[item].ts", `export const entries = [{ item: "a", shop: "x" }];\n${PAGE}`)
+  await wrong()
+  await app.write("app/pages/shop/[shop]/[item].ts", `export const entries = [{ item: "a" }];\n${PAGE}`)
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+}, 90_000)
 
 test("a .wasm file gets types/files/<path>/<name>.d.wasm.ts from its exports, reached through rootDirs; tsc types add as (a: number, b: number) => number and the ?init, ?module and ?url forms", async () => {
   const app = await createApp(
@@ -1118,21 +997,21 @@ test("the solution tsconfig.json gets the sw reference once", async () => {
 
 const manifestOf = async (app: FakeApp) => Bun.file(join(app.root, ".hamur/routes.json")).text()
 
-test("routes.json lists pages with loader and layout and the server routes, sorted by path, and is rewritten only when its bytes change", async () => {
+test("routes.json lists pages with reads and layout and the server routes, sorted by path, and is rewritten only when its bytes change", async () => {
   const page = `export default () => "x";`
   const server = [
     `import { defineHandler } from "hamur/server";`,
     `export const item = defineHandler({ route: "/api/items/:id", method: "GET", handler: () => 1 });`,
     `export const create = defineHandler({ route: "/api/items", method: "POST", handler: () => 1 });`,
+    `export const getPost = defineHandler({ method: "GET", handler: ({ slug }) => slug });`,
     "",
   ].join("\n")
   const app = await typegenApp(
     {
-      "app/pages/blog/[slug].ts": page,
-      "app/pages/blog/[slug].load.ts": `export const load = () => 1;`,
+      "app/pages/blog/[slug].ts": `import { param, read } from "hamur/app";\nimport { getPost } from "#server";\nexport const reads = { post: read(getPost, { slug: param("slug") }) };\n${page}`,
       "app/layouts/default.ts": page,
       "server/items.ts": server,
-      "server/index.ts": `export { create, item } from "./items.ts";\n`,
+      "server/index.ts": `export { create, getPost, item } from "./items.ts";\n`,
     },
     "",
   )
@@ -1148,8 +1027,17 @@ test("routes.json lists pages with loader and layout and the server routes, sort
             name: "blog-slug",
             path: "/blog/:slug",
             file: "app/pages/blog/[slug].ts",
-            loader: "app/pages/blog/[slug].load.ts",
             ...shared,
+            reads: [
+              {
+                level: "blog-slug",
+                name: "post",
+                file: "app/pages/blog/[slug].ts",
+                handler: "items.ts#getPost",
+                input: { slug: { "~p": "slug" } },
+                start: "click",
+              },
+            ],
           },
         ],
         server: [

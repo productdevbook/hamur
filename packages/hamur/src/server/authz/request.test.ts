@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../../tests/utils/server-reads.ts"
 import type { Handler } from "../../app/server-function.ts"
 import { defineHandler, nameServerFunction } from "../../runtime/function.ts"
 import { createAppHandler, type LazyRoute } from "../../runtime/handler.ts"
@@ -125,20 +126,13 @@ test("the page a form post renders sees the principal and the entities after the
   expect(seen).toEqual(["eve"])
 })
 
-test("a blocking = false load shares the request's principal and entities", async () => {
+test("a lazy read shares the request's principal and entities", async () => {
   const seen: string[] = []
-  const mod = {
-    blocking: false as const,
-    load: async ({ event }: { event: HamurEvent }) => {
-      seen.push(await facts(event))
-      return { done: true }
-    },
-  }
-  const handler = app({}, async () => seen.push(await facts(useEvent())), {
-    loader: async () => mod,
-    sharedLoader: async () => mod,
-    loaderFile: "/srv/app/pages/home.load.ts",
-  } as unknown as Partial<LazyRoute>)
+  const handler = app(
+    {},
+    async () => seen.push(await facts(useEvent())),
+    readsOf({ me: { fn: async (_input, { event }) => void seen.push(await facts(event)), lazy: true } }),
+  )
   const response = await handler.fetch(
     new Request("http://localhost/home", { headers: { accept: "text/html", "user-agent": "facebookexternalhit/1.1" } }),
   )

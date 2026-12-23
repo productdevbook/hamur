@@ -19,6 +19,7 @@ type Props = Record<string, any>
 type Ref = (element: Element | null) => void
 
 const ROOT = `${ELEMENT_PREFIX}-virtualizer`
+const TREE = `${ELEMENT_PREFIX}-json-tree-view`
 const TABLE_BODY = 'tbody[data-slot="virtualizer"]'
 const PADDING = '[data-slot="virtualizer-padding"]'
 
@@ -51,10 +52,10 @@ interface Copy {
   filled: unknown[]
 }
 
-function copyOf(template: HTMLTemplateElement | undefined): Copy | undefined {
+function copyOf(template: HTMLTemplateElement | null, served?: HTMLElement): Copy | undefined {
   const first = template?.content.firstElementChild
   if (!template || !first) return undefined
-  const element = template.ownerDocument.importNode(first, true) as HTMLElement
+  const element = served ?? (template.ownerDocument.importNode(first, true) as HTMLElement)
   return { element, styles: new Set(), attributes: new Set(), ref: undefined, filled: [] }
 }
 
@@ -110,11 +111,11 @@ function prune<T>(map: Map<string, T>, used: Set<string>, drop: (value: T) => vo
 }
 
 /** Puts `nodes` in `parent` in order after `after`, moving only the ones out of place. */
-function order(parent: Element, nodes: readonly Element[], after: Node | null) {
-  let at: Node | null = after ? after.nextSibling : parent.firstChild
+function order(parent: Element, nodes: readonly Element[], after: Element | null) {
+  let at = after ? after.nextElementSibling : parent.firstElementChild
   for (const node of nodes) {
     if (node !== at) parent.insertBefore(node, at)
-    at = node.nextSibling
+    at = node.nextElementSibling
   }
 }
 
@@ -132,25 +133,20 @@ function drawRows(
 ) {
   const doc = host.ownerDocument
   const table = root !== host
-  const templates = () =>
-    [...host.children].filter(
-      (child): child is HTMLTemplateElement => child.localName === 'template',
-    )
-  const templateOf = (kind: 'item' | 'header' | 'trailing') =>
-    templates().find((template) =>
-      kind === 'header'
-        ? template.hasAttribute('data-group-header')
-        : kind === 'trailing'
-          ? template.hasAttribute('data-trailing')
-          : !template.hasAttribute('data-group-header') && !template.hasAttribute('data-trailing'),
-    )
+  const template = (selector: string) =>
+    host.querySelector<HTMLTemplateElement>(`:scope > template${selector}`)
   // A reflected option is set only when it changes, so its attribute is not written again.
   const set = (element: Props, name: string, value: unknown) => {
     if (element[name] !== value) element[name] = value
   }
   const make = (part: string) => doc.createElement(`${ROOT}-${part}`) as HTMLElement & Props
-  const spacer = make('spacer')
-  const window = make('window')
+  const tree = (host as Props).host?.componentName === 'JsonTreeView'
+  const part = (name: string) =>
+    (tree && host.querySelector<HTMLElement>(`:scope > ${ROOT}-${name}`)) || make(name)
+  const spacer = part('spacer')
+  const window = part('window')
+  // The tree serves a flat window, one Item per row in collection order.
+  const served = [...window.querySelectorAll<HTMLElement & Props>(`:scope > ${ROOT}-row`)]
   const rows = new Map<string, HTMLElement & Props>()
   const items = new Map<string, Copy>()
   const groups = new Map<string, HTMLElement & Props>()
@@ -183,26 +179,22 @@ function drawRows(
     const api = instance.api as unknown as VirtualizerApi
     const state = instance.state as VirtualizerView
     const options = instance.options as VirtualizerOptions
-    const {
-      controller,
-      snapshot,
-      collection,
-      groups: source,
-    } = getVirtualizerPartView(state, options)
+    const view = getVirtualizerPartView(state, options)
+    const { controller, snapshot, collection, groups: source } = view
     const styles = getVirtualizerPartLayoutStyles(state, options)
     const count = collection.length
     const usedRows = new Set<string>()
     const usedItems = new Set<string>()
     const usedGroups = new Set<string>()
     const usedHeaders = new Set<string>()
-    const itemTemplate = templateOf('item')
+    const itemTemplate = template(':not([data-group-header],[data-trailing])')
 
     const drawItem = (index: number, row: VirtualizerRow) => {
       const key = `${row.key}\u0000${index}`
       usedItems.add(key)
       let copy = items.get(key)
       if (!copy) {
-        copy = copyOf(itemTemplate)
+        copy = copyOf(itemTemplate, served[row.index]?.firstElementChild as HTMLElement | undefined)
         if (!copy) return undefined
         items.set(key, copy)
       }
@@ -221,11 +213,8 @@ function drawRows(
       if (row.items.some((index) => index >= count)) return undefined
       if (table) return drawItem(row.items[0], row) as (HTMLElement & Props) | undefined
       usedRows.add(row.key)
-      let wrapper = rows.get(row.key)
-      if (!wrapper) {
-        wrapper = make('row')
-        rows.set(row.key, wrapper)
-      }
+      const wrapper = rows.get(row.key) ?? served[row.index] ?? make('row')
+      rows.set(row.key, wrapper)
       wrapper.key = row.key
       wrapper.row = row
       set(wrapper, 'measured', snapshot.enabled)
@@ -252,7 +241,7 @@ function drawRows(
         groups.set(section.key, group)
       }
       const headerId = `${id}-group-${section.group}`
-      const headerTemplate = templateOf('header')
+      const headerTemplate = template('[data-group-header]')
       let header: HTMLElement | undefined
       if (headerTemplate) {
         usedHeaders.add(section.key)
@@ -285,7 +274,7 @@ function drawRows(
       content.push(group)
     }
 
-    const trailingTemplate = templateOf('trailing')
+    const trailingTemplate = template('[data-trailing]')
     if (trailingTemplate && snapshot.showTrailing) {
       if (!trailing) trailing = { wrapper: make('trailing'), copy: copyOf(trailingTemplate) }
       if (table) {
@@ -317,7 +306,7 @@ function drawRows(
       api.afterRender()
       return
     }
-    const last = templates().at(-1) ?? null
+    const last = [...host.querySelectorAll(':scope > template')].at(-1) ?? null
     const top: Element[] = []
     if (styles.spacer) top.push(spacer)
     else spacer.remove()
@@ -332,14 +321,16 @@ function drawRows(
     api.afterRender()
   }
 
-  // The rows a server template drew are drawn again from the controller, not adopted.
   const drawn = ['spacer', 'window', 'row', 'group', 'trailing']
-    .map((part) => `:scope > ${ROOT}-${part}`)
+    .map((name) => `:scope > ${ROOT}-${name}`)
     .join(',')
-  for (const child of host.querySelectorAll(drawn)) child.remove()
+  for (const child of host.querySelectorAll(drawn))
+    if (child !== spacer && child !== window) child.remove()
   if (table) root.replaceChildren()
   const stop = afterCommit(host, instance, draw)
   draw()
+  for (const row of served) if (rows.get(row.key) !== row) row.remove()
+  served.length = 0
   return () => {
     stop()
     for (const copy of items.values()) release(copy)
@@ -359,6 +350,12 @@ const parts: Elements<typeof virtualizerPrimitive, typeof virtualizerTags> = def
       // The direction of the page around it, for a window scroller.
       root: {
         options: (host) => ({ direction: isRtl(host) ? 'rtl' : 'ltr' }),
+        defer(host) {
+          const parent = host.parentElement
+          if (parent?.localName !== TREE || (host as Props).hostState) return false
+          const flag = parent.getAttribute('virtualized')
+          return (parent as Props).virtualized ?? (flag !== null && flag !== 'false')
+        },
         target: (host) => ((host as Props).layout === 'table' ? tableBodyOf(host) : undefined),
         bind: (element, instance, { host, bindPart }) =>
           drawRows(host, element, instance, bindPart),

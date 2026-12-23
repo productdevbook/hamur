@@ -2,6 +2,7 @@ import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFormDataSpy, createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils'
 import { act, screen } from '@mui/internal-test-utils'
+import { runScripts } from '../overflow-list/fixtures'
 import {
   Basic,
   Controlled,
@@ -933,6 +934,66 @@ describe.skipIf(!ported)('<SegmentGroup />', () => {
       await user.click(month())
 
       await untilOver(month)
+    })
+  })
+
+  describe.skipIf(isJSDOM)('indicator geometry in a Root that overflows', () => {
+    const OVERFLOWING = [
+      { side: 'left', direction: 'ltr' },
+      { side: 'left', direction: 'rtl' },
+      { side: 'right', direction: 'ltr' },
+      { side: 'right', direction: 'rtl' },
+    ] as const
+
+    const propsOf = (row: (typeof OVERFLOWING)[number]) => ({
+      label: false,
+      defaultValue: 'month',
+      rootProps: {
+        'aria-label': 'View',
+        style: { width: '100px', overflowX: 'auto', direction: row.direction },
+      },
+      indicatorProps: {
+        style: {
+          left: 'auto',
+          [row.side]: `var(--active-segment-${row.side})`,
+          top: 'auto',
+          bottom: 'var(--active-segment-bottom)',
+          translate: 'none',
+        },
+      },
+    })
+
+    it.each(OVERFLOWING)('overlays Month placed by its $side side, $direction', async (row) => {
+      await render(<Basic {...propsOf(row)} />)
+      await untilMeasured()
+
+      expect(root().scrollWidth).toBeGreaterThan(root().clientWidth)
+      expect(boxDelta(indicator(), month())).toBeLessThanOrEqual(1)
+    })
+
+    describe('before hydration', () => {
+      it.each(OVERFLOWING)('overlays Month placed by its $side side, $direction', async (row) => {
+        const props = propsOf(row)
+        const { container, hydrate } = await renderToString(
+          <Basic
+            {...props}
+            indicatorProps={{ ...props.indicatorProps, renderBeforeHydration: true }}
+          />,
+        )
+        const find = (id: string) => container.querySelector(`[data-testid="${id}"]`) as HTMLElement
+
+        runScripts(container)
+
+        expect(find('root').scrollWidth).toBeGreaterThan(find('root').clientWidth)
+        expect(find('indicator')).not.toHaveAttribute('hidden')
+        expect(boxDelta(find('indicator'), find('item-month'))).toBeLessThanOrEqual(1)
+
+        await hydrate()
+        await settle()
+        await frames(2)
+
+        expect(boxDelta(indicator(), month())).toBeLessThanOrEqual(1)
+      })
     })
   })
 

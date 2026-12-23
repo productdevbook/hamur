@@ -28,7 +28,7 @@ interface KnownPageMeta {
   layout?: LayoutName | false | { name: LayoutName | false; props?: Record<string, unknown> }
   /** The middleware this page runs, imported functions; a folder config's run first. */
   middleware?: Middleware | Middleware[]
-  /** `false` answers the shell, `"data-only"` runs the loads on the server and renders the page in the browser; a function decides per request on the server. A child less restrictive than a parent is raised to the parent's value. */
+  /** `false` answers the shell, `"data-only"` runs the reads on the server and renders the page in the browser; a function decides per request on the server. A child less restrictive than a parent is raised to the parent's value. */
   ssr?:
     | boolean
     | "data-only"
@@ -46,7 +46,7 @@ interface KnownPageMeta {
   searchError?: "error" | "strip"
   /** `false`: only the paths the page's `entries` list exist, any other answers 404; a literal the build reads. */
   dynamicParams?: boolean
-  /** Overrides `app.data.staleTime` for this page's client loader-data cache entries; the innermost page wins. */
+  /** Overrides `app.data.staleTime` for the kept read values of this page; the innermost page wins. */
   staleTime?: number
   /** Overrides `app.data.gcTime`. */
   gcTime?: number
@@ -364,7 +364,7 @@ export interface KeptUnit {
   key: string
   /** The subtree from the kept page entry down, as last shown. */
   tree: RenderTree
-  /** The payload it was last shown with; `useData()` inside reads it. */
+  /** The payload it was last shown with; `useData(reads)` inside reads it. */
   payload: Payload
   /** The route it was last shown with; `useRoute()` inside reads it. */
   route: ResolvedRoute

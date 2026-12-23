@@ -1,9 +1,9 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
-import type { HeadInput, Head } from "../head.ts"
+import type { Head } from "../head.ts"
 import type { Covering, LoadedSlot, PageModule, ResolvedLayout, TableMatch } from "../routes.ts"
 import type { Attempt, NavigatorHost } from "./host.ts"
 
-/** New query and hash for the page on screen, through the adapter's `update`, without middleware, loaders, hooks, requests or scroll. */
+/** New query and hash for the page on screen, through the adapter's `update`, without middleware, reads, hooks, requests or scroll. */
 export type Shallow = (
   id: number,
   url: URL,
@@ -40,7 +40,6 @@ export function createShallow(host: NavigatorHost): Shallow {
     loadTemplates,
     loadSlots,
     featuresFor,
-    screenHeads,
     withEntry,
     sameState,
     pageOf,
@@ -69,7 +68,6 @@ export function createShallow(host: NavigatorHost): Shallow {
     let modules: PageModule[]
     let route: ResolvedRoute
     let extras: [ResolvedLayout | undefined, unknown, (Covering | undefined)[], unknown[], LoadedSlot[]]
-    let loadHeads: HeadInput[] = []
     try {
       await resumeShown(record)
       modules = await loadModules(match.chain)
@@ -83,7 +81,6 @@ export function createShallow(host: NavigatorHost): Shallow {
         direction ? featuresFor(route, undefined) : undefined,
       ])
       extras = [layout, rootComponent, boundaries, templates, slots]
-      loadHeads = await screenHeads(match, route, url, (state.shownPayload.data ?? {}) as Record<string, unknown>)
     } catch (error) {
       return reload(error)
     }
@@ -104,7 +101,7 @@ export function createShallow(host: NavigatorHost): Shallow {
     if (pageOf(url.href) !== state.rendered) state.shownPayload = withoutFormState(state.shownPayload)
     state.rendered = pageOf(url.href)
     state.shownDuringUpdate = undefined
-    const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], false, match.chain.at(-1)?.files)
+    const headChanged = syncHead(url, metaHeads(route), false, match.chain.at(-1)?.files)
     if (state.interception) pageReads()?.uncovered()
     state.interception = undefined
     try {

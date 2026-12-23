@@ -1,8 +1,8 @@
-import { useData } from "@hamur/adapter-html"
+import { useFetch } from "@hamur/adapter-html"
 
 export default function Forecast(): string {
-  const { forecast } = useData<{ forecast: { summary: string } }>()
+  const { data } = useFetch<{ summary: string }>("/api/forecast")
   return `<main>
-  <p id="summary">${forecast.summary}</p>
+  <p id="summary">${data?.summary ?? ""}</p>
 </main>`
 }

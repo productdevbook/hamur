@@ -81,7 +81,7 @@ export function rebaseImports(code: string, from: string, to: string): string {
   })
 }
 
-/** App files under each `srcDir`, `<buildDir>/markdown/` and `<buildDir>/svg/`, the adapter's own components in the workspace, every `.qwik.mjs` under `node_modules`, and Qwik's own `dist/*.mjs`; never a loader, a declaration or a segment module. */
+/** App files under each `srcDir`, `<buildDir>/markdown/` and `<buildDir>/svg/`, the adapter's own components in the workspace, every `.qwik.mjs` under `node_modules`, and Qwik's own `dist/*.mjs`; never a declaration or a segment module. */
 export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "buildDir">): RegExp {
   const dirs = withReal([...sourceDirsOf(ctx), join(ctx.buildDir, "markdown"), join(ctx.buildDir, "svg")])
     .map(dirPattern)
@@ -91,7 +91,7 @@ export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "build
     : dirPattern(import.meta.dir)
   const generated = `(?!(?:${withReal([ctx.buildDir]).map(dirPattern).join("|")})[\\\\/](?!(?:markdown|svg)[\\\\/]))`
   const inApp = "(?!(?:.*[\\\\/])?node_modules[\\\\/])"
-  const skipped = `(?!.*(?:\\.load\\.[cm]?ts|\\.d\\.[cm]?ts|${SEGMENT.source.slice(0, -1)})$)`
+  const skipped = `(?!.*(?:\\.d\\.[cm]?ts|${SEGMENT.source.slice(0, -1)})$)`
   return new RegExp(
     `^${generated}${skipped}(?:(?:${dirs})[\\\\/]${inApp}.+\\.(?:tsx|jsx|ts|mts|js|mjs|mdx)|${own}[\\\\/].+\\.[jt]sx|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
   )

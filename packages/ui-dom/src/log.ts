@@ -28,6 +28,7 @@ import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { FollowController, scrollToInstantly } from './follow'
 import { Timeout } from './popups/timeout'
+import { readText } from './read-text'
 import { getOrCreate } from './root-input'
 import { keepScrollAnchor, recordScrollAnchors } from './scroll-anchor'
 import type { ScrollAnchorRecord } from './scroll-anchor'
@@ -107,44 +108,13 @@ const setRef = (ref: ActionsRef, value: LogActions | null) => {
 const follows = (a: Element, b: Element) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 
-const UNREAD_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT'])
-
-/**
- * The text of an Item as it is announced: what is rendered, with the `alt` of its images, a space
- * between blocks, and without what assistive technology does not get or `data-log-ignore` marks.
- */
-export function getLogItemText(root: Element) {
-  const win = ownerWindow(root)
-  let text = ''
-  const walk = (node: Node) => {
-    if (node.nodeType === 3) {
-      text += (node as Text).data
-      return
-    }
-    if (node.nodeType !== 1) return
-    const element = node as HTMLElement
-    if (
-      UNREAD_TAGS.has(element.tagName) ||
-      element.hidden ||
-      element.getAttribute('aria-hidden') === 'true' ||
-      element.hasAttribute(LOG_IGNORE_ATTRIBUTE)
-    ) {
-      return
-    }
-    const { display, visibility } = win.getComputedStyle(element)
-    if (display === 'none' || visibility === 'hidden') return
-    if (element.tagName === 'IMG' || element.tagName === 'BR') {
-      text += ` ${element.getAttribute('alt') ?? ''} `
-      return
-    }
-    const inline = display === 'inline' || display === 'contents' || display === ''
-    if (!inline) text += ' '
-    element.childNodes.forEach(walk)
-    if (!inline) text += ' '
-  }
-  walk(root)
-  return text.replace(/\s+/g, ' ').trim()
-}
+/** The text of an Item as it is announced (`readText`), without what `data-log-ignore` marks. */
+export const getLogItemText = (root: Element) =>
+  readText(
+    [root],
+    (element, { visibility }) =>
+      visibility === 'hidden' || element.hasAttribute(LOG_IGNORE_ATTRIBUTE),
+  )
 
 /** JumpToEnd's text when the app gives it none. */
 export const logJumpLabel = (state: unknown, options: unknown) =>
@@ -391,7 +361,8 @@ function createApi(context: Context<any, any>): LogApi {
   const schedule = () => {
     if (scheduled) return
     scheduled = true
-    if (!state.following && !virtual()) follow.suspendScrollAnchoring(true)
+    // The first Items have no place to keep yet.
+    if (known && !state.following && !virtual()) follow.suspendScrollAnchoring(true)
     queueMicrotask(flush)
   }
 

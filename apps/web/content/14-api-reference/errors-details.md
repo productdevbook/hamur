@@ -22,7 +22,7 @@ The rules, limits and messages behind the [Errors](/errors) guide. The signature
 
 ## Errors that skip a boundary
 
-A route boundary catches what the route's `load`, middleware, `meta.params`, `meta.validate`, `search` schema and render throw. The error page answers for these instead:
+A route boundary catches what the route's reads, middleware, `meta.params`, `meta.validate`, `search` schema and render throw. The error page answers for these instead:
 
 - a `createError({ fatal: true })`
 - an error of a layout or of the app root
@@ -45,15 +45,15 @@ The prerendered `404.html` is the root not-found component when the app has one.
 
 ## Errors in the browser
 
-| Case                                                              | What happens                                                                                                        |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| middleware throws, a `load` answers an error, a layout is unknown | the error page at the new URL; a full page load when the error page is an island page or says `meta.scripts: false` |
-| the code of a page cannot be loaded, as after a deploy            | a full page load                                                                                                    |
-| an error while rendering that no `ErrorBoundary` catches          | the error page at the URL being rendered                                                                            |
-| an error outside a render, such as in Vue's event handlers        | the page stays, except for a `createError({ fatal: true })`                                                         |
-| `showError(error)`                                                | the error page at the current URL; the history does not change                                                      |
-| `showError(error)` on the server, or while a navigation renders   | throws the error, so the error page answers for that URL                                                            |
-| any successful navigation                                         | clears the error                                                                                                    |
+| Case                                                            | What happens                                                                                                        |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| middleware throws, a read answers an error, a layout is unknown | the error page at the new URL; a full page load when the error page is an island page or says `meta.scripts: false` |
+| the code of a page cannot be loaded, as after a deploy          | a full page load                                                                                                    |
+| an error while rendering that no `ErrorBoundary` catches        | the error page at the URL being rendered                                                                            |
+| an error outside a render, such as in Vue's event handlers      | the page stays, except for a `createError({ fatal: true })`                                                         |
+| `showError(error)`                                              | the error page at the current URL; the history does not change                                                      |
+| `showError(error)` on the server, or while a navigation renders | throws the error, so the error page answers for that URL                                                            |
+| any successful navigation                                       | clears the error                                                                                                    |
 
 The hooks `page:error`, `app:error` and `app:error:cleared` are in the [list of app hooks](/api-reference/app#apphooks-hooks-pagehookinfo-beforenavigateinfo). An `app:error` hook cannot change what the page shows. A hook that throws is logged, and the others still run.
 

@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import type { RouteRule } from "../../config/types.ts"
 import type { Logger } from "../../log/logger.ts"
 import { createError, isHamurError, type HamurError } from "../../app/error.ts"
@@ -89,7 +90,7 @@ export function withETag(
   context: ResponseContext,
   response: Response,
   event: HamurEvent,
-  request: Request,
+  request: RequestInput,
 ): Response | Promise<Response> {
   const { server } = context
   if (
@@ -119,8 +120,8 @@ async function hashed(response: Response, strong: boolean): Promise<Response> {
   return markBufferedBody(new Response(bytes, { status: response.status, statusText: response.statusText, headers }))
 }
 
-function revalidated(answer: Response, event: HamurEvent, request: Request): Response {
-  if (!validatorsMatch(request.headers, answer.headers)) return answer
+function revalidated(answer: Response, event: HamurEvent, request: RequestInput): Response {
+  if (!validatorsMatch(requestOf(request).headers, answer.headers)) return answer
   void answer.body?.cancel().catch(() => {})
   const notModified = notModifiedResponse(answer.headers, event)
   for (const [name, value] of answer.headers)
@@ -284,7 +285,7 @@ export type Platform = Pick<CreateEventOptions, "upgrade" | "waitUntil" | "addre
 }
 
 /** A `HEAD` answer has `GET`'s status and headers and no body; a streamed body is cancelled, not read. */
-export function withoutBodyForHead(request: Request, response: Response): Response {
+export function withoutBodyForHead(request: RequestInput, response: Response): Response {
   if (request.method !== "HEAD" || response.body === null) return response
   void response.body.cancel().catch(() => {})
   return rebodied(response, null)
@@ -313,7 +314,7 @@ export async function prettyJson(response: Response, request: Request): Promise<
  * Reports the end of the request to its after tasks and disposers: the client leaving (`signal`), node's `afterSend`,
  * the last chunk of a stream body, else a macrotask after the answer, whose body is sent as it is.
  */
-export function afterSent(event: HamurEvent, request: Request, response: Response, platform: Platform): Response {
+export function afterSent(event: HamurEvent, request: RequestInput, response: Response, platform: Platform): Response {
   const { signal } = request
   const abort = () => left()
   const finish = (reason?: unknown) => {

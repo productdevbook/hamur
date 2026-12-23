@@ -327,7 +327,14 @@ function applyKnown(own: string, reference: string, attribute: string): string {
       }),
     )
     const rest = source.filter((_, index) => !missing.has(index)).join('\n')
-    if (pool.length > 0) return own
+    // A renderer that drops a declaration leaves out a style that has no other: it takes the
+    // reference when the rest of the markup is the same.
+    if (pool.length > 0)
+      return attribute === 'style' &&
+        lines.filter((_, index) => !mine.includes(index)).join('\n') ===
+          source.filter((_, index) => !theirs.includes(index)).join('\n')
+        ? reference
+        : own
     if (rest === own) return reference
     // It also leaves out another attribute that entry covers: only this attribute's lines are added.
     return diffLines(own, reference)

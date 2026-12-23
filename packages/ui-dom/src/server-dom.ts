@@ -456,18 +456,22 @@ const style = () =>
 const cssName = (key: string) =>
   key.startsWith('--') ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 
+const DECLARATION = /(?:"[^"]*"|'[^']*'|\((?:"[^"]*"|'[^']*'|[^)"'])*\)|[^;])+/g
+
+/** A style text's properties; a `;` inside a string or parentheses (a data URL's) ends none. */
+const declarationsOf = (text: string) =>
+  new Map(
+    (text.match(DECLARATION) ?? [])
+      .filter((entry) => entry.includes(':'))
+      .map((entry) => [
+        entry.slice(0, entry.indexOf(':')).trim(),
+        entry.slice(entry.indexOf(':') + 1).trim(),
+      ]),
+  )
+
 /** An element's inline style, kept in its `style` attribute as the browser serializes it. */
 function inlineStyle(element: ServerElement) {
-  const read = () =>
-    new Map(
-      (element.getAttribute('style') ?? '')
-        .split(';')
-        .filter((entry) => entry.includes(':'))
-        .map((entry) => [
-          entry.slice(0, entry.indexOf(':')).trim(),
-          entry.slice(entry.indexOf(':') + 1).trim(),
-        ]),
-    )
+  const read = () => declarationsOf(element.getAttribute('style') ?? '')
   const write = (entries: Map<string, string>) => {
     if (entries.size)
       element.setAttribute(
@@ -501,16 +505,7 @@ function inlineStyle(element: ServerElement) {
     set: (_, key, value) => {
       if (key === 'cssText') {
         element.removeAttribute('style')
-        for (const [name, text] of new Map(
-          String(value)
-            .split(';')
-            .filter((entry) => entry.includes(':'))
-            .map((entry) => [
-              entry.slice(0, entry.indexOf(':')).trim(),
-              entry.slice(entry.indexOf(':') + 1).trim(),
-            ]),
-        ))
-          setProperty(name, text)
+        for (const [name, text] of declarationsOf(String(value))) setProperty(name, text)
       } else setProperty(cssName(String(key)), value as string)
       return true
     },
@@ -988,8 +983,8 @@ class ServerDocument {
  * as the parser reaches it; `opened` runs for it once its subtree is parsed.
  */
 function parseFragment(html: string, document: ServerDocument) {
-  const stack: (ServerElement | ServerFragment)[] = [document.fragment]
-  const top = () => stack[stack.length - 1]!
+  const stack: [name: string, node: ServerElement | ServerFragment][] = [['', document.fragment]]
+  const top = () => stack[stack.length - 1]![1]
   const tag =
     /<(\/?)([a-zA-Z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>/y
   const attribute = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
@@ -1029,7 +1024,7 @@ function parseFragment(html: string, document: ServerDocument) {
     const localName = name!.toLowerCase()
     if (closing) {
       let index = stack.length - 1
-      while (index > 0 && (stack[index] as ServerElement).localName !== localName) index -= 1
+      while (index > 0 && stack[index]![0] !== localName) index -= 1
       if (index > 0) stack.length = index
       continue
     }
@@ -1051,11 +1046,12 @@ function parseFragment(html: string, document: ServerDocument) {
       at = stop
       continue
     }
-    stack.push(
+    stack.push([
+      localName,
       localName === 'template'
         ? (element as unknown as { content: ServerFragment }).content
         : element,
-    )
+    ])
   }
   flush()
   remember(document.fragment)
@@ -1248,3 +1244,4 @@ export function renderFragment(html: string): string {
  */
 export { getSidebarPrehydrationScript } from './sidebar-prehydration'
 export { getColorModePrehydrationScript } from './color-mode-prehydration'
+export { getAnnouncementBannerPrehydrationScript } from './announcement-banner-prehydration'

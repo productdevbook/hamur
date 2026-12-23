@@ -24,7 +24,7 @@ export interface BoundaryContext extends Pick<
   readonly state: NavigatorState
 
   appPathname(url: URL): string
-  syncHead(url: URL, loadHeads: HeadInput[], error?: boolean, files?: HeadInput): boolean
+  syncHead(url: URL, heads: HeadInput[], error?: boolean, files?: HeadInput): boolean
   dropErrorTitle(): void
   setError(next: ErrorPageProps | undefined): void
   withoutFormState(payload: Payload): Payload
@@ -79,8 +79,6 @@ export function createBoundary(context: BoundaryContext) {
     [layout, rootComponent, boundaries]: [ResolvedLayout | undefined, unknown, (Covering | undefined)[]],
     failing: number,
     raw: unknown,
-    data: Record<string, unknown>,
-    loadHeads: HeadInput[],
     css: string[],
     id: number,
     reads?: Record<string, unknown>,
@@ -92,7 +90,7 @@ export function createBoundary(context: BoundaryContext) {
     state.shownPayload = withoutFormState({
       ...payload,
       route: route.name,
-      data,
+      data: {},
       reads,
       serverRendered: false,
       status: error.status,
@@ -100,7 +98,7 @@ export function createBoundary(context: BoundaryContext) {
       boundary,
       slotErrors: undefined,
     })
-    const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], true, match.chain.at(-1)?.files)
+    const headChanged = syncHead(url, metaHeads(route), true, match.chain.at(-1)?.files)
     state.shownDuringUpdate = undefined
     state.rendered = `${url.pathname}${url.search}`
     state.errorPageRendered = true

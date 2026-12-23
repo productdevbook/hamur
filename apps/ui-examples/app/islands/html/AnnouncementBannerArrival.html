@@ -1,0 +1,64 @@
+<div class="announcement-banner-page">
+  <hamur-announcement-banner class="announcement-banner" id="announcement-banner-arrival" storage-key="">
+    <hamur-announcement-banner-status></hamur-announcement-banner-status>
+    <hamur-announcement-banner-region class="announcement-banner-region">
+      <hamur-announcement-banner-item class="announcement-banner-item" value="welcome">
+        <p class="announcement-banner-text">We now deliver on Saturdays.</p>
+        <hamur-announcement-banner-close>
+          <button type="button" class="announcement-banner-close">
+            <svg class="announcement-banner-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
+        </hamur-announcement-banner-close>
+      </hamur-announcement-banner-item>
+    </hamur-announcement-banner-region>
+  </hamur-announcement-banner>
+  <div class="announcement-banner-body">
+    <button type="button" class="announcement-banner-button" id="announcement-banner-publish">
+      Publish a delay
+    </button>
+    <button type="button" class="announcement-banner-button" id="announcement-banner-restart">
+      Start over
+    </button>
+    <p class="announcement-banner-note">Dismissed: <span id="announcement-banner-list">none</span></p>
+  </div>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/announcement-banner'
+
+  const banner = document.querySelector('#announcement-banner-arrival')
+  const region = banner.querySelector('hamur-announcement-banner-region')
+  const publish = document.querySelector('#announcement-banner-publish')
+  const list = document.querySelector('#announcement-banner-list')
+  const WELCOME = { value: 'welcome' }
+  const DELAY = { value: 'delay', priority: 1, announcement: 'Deliveries are running late today.' }
+  const ITEM = `
+    <hamur-announcement-banner-item class="announcement-banner-item" value="delay">
+      <p class="announcement-banner-text">Deliveries are running late today.</p>
+      <hamur-announcement-banner-close>
+        <button type="button" class="announcement-banner-close">
+          <svg class="announcement-banner-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </hamur-announcement-banner-close>
+    </hamur-announcement-banner-item>
+  `
+  // `dismissed` held here: nothing is read or written.
+  const hold = (dismissed) => {
+    banner.dismissed = dismissed
+    list.textContent = dismissed.length ? dismissed.join(', ') : 'none'
+  }
+  hold([])
+  banner.finalFocus = publish
+  banner.items = [WELCOME]
+  banner.addEventListener('dismissedchange', (event) => hold(event.detail.value))
+  publish.addEventListener('click', () => {
+    if (region.querySelector('[value="delay"]')) return
+    region.insertAdjacentHTML('beforeend', ITEM)
+    banner.items = [WELCOME, DELAY]
+  })
+  document.querySelector('#announcement-banner-restart').addEventListener('click', () => {
+    region.querySelector('[value="delay"]')?.remove()
+    banner.items = [WELCOME]
+    hold([])
+  })
+</script>

@@ -21,10 +21,6 @@ export interface ClientFeatures {
   slots?: typeof slots
   intercepts?: typeof import("./navigator/intercept.ts")
   pendingComponents?: typeof import("./navigator/pending.ts")
-  /** Holds the data of the routes' `load`s and fetches what runs them; installed when the route table has one, so an app without one has neither. */
-  loaders?: typeof import("./navigator/loaders.ts")
-  /** Runs the `load`s and `head`s of the routes; the entry leaves it to the first navigation when no load file exports `head`. */
-  loads?: typeof import("./navigator/loads.ts")
   /** Fetches what runs the `reads` of the pages and layouts, and gives a component the value one of them has; installed when one of them has some the browser runs. */
   readsChunk?: typeof import("./navigator/reads-chunk.ts")
   /** Runs the `reads` and holds their values; the entry leaves it to the first navigation, or to the start of a page the server does not render. */
@@ -107,14 +103,6 @@ export function keepAliveOf(
   if (feature instanceof Promise || outlet instanceof Promise)
     return Promise.all([feature, outlet]).then(([loaded, module]) => install(loaded, module))
   return install(feature, outlet)
-}
-
-/** What runs the routes' `load`s, loaded first when the entry did not install it; `undefined` in an app without a `load`. */
-export function loadsOf(
-  features: ClientFeatures,
-): ClientFeatures["loads"] | Promise<NonNullable<ClientFeatures["loads"]>> {
-  if (features.loads || !features.loaders) return features.loads
-  return featureOf(features, "loads", features.loaders.importLoads)
 }
 
 /** What runs the pages' `reads`, loaded first when the entry did not install it; `undefined` in an app without any. */

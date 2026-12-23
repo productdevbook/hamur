@@ -43,14 +43,13 @@ function routeValue(
   const id = bundles?.branchOf.get(route)
   const branch = id === undefined ? undefined : bundles!.branches.get(id)
   const load = (file: string) =>
-    new Load(file, branch && { entry: branch.entry, name: branch.exports.get(file)!, lazy: branch.lazy.has(file) })
+    new Load(file, branch && { entry: branch.entry, name: branch.exports.get(file)!, lazy: branch.lazy })
   const fileOnly = target === "server" && isFileOnly(hamur, route)
-  const own = (file: string) => (fileOnly ? new Load(FILE_ONLY_MODULE) : load(file))
   const value: Record<string, unknown> = {
     name: route.name,
     path: route.path,
     file: target === "server" && hamur.options.dev ? route.file : shownFile(rootDir, route.file),
-    component: own(pageComponentFile(hamur, route, target)),
+    component: fileOnly ? new Load(FILE_ONLY_MODULE) : load(pageComponentFile(hamur, route, target)),
   }
   const shellMeta = target === "server" ? shellMetaOf(hamur, route) : undefined
   if (shellMeta) value.shellMeta = shellMeta
@@ -58,19 +57,8 @@ function routeValue(
   const serverPage = wrapsServerPage(hamur, route)
   if (serverPage) value.serverOnly = true
   if (route.islands) value.islands = true
-  const browserLoads = !(target === "client" && (serverPage || leavesClient(hamur, route)))
-  if (target === "server" && route.loader)
-    Object.assign(value, {
-      loaderFile: hamur.options.dev ? route.loader : shownFile(rootDir, route.loader),
-      loader: own(route.loader),
-    })
   const listing = target === "server" && !trimsServer(hamur) ? entriesOf(route)?.handler : undefined
   if (listing) value.entriesHandler = new Load(listing.file, undefined, listing.exported)
-  if (route.sharedLoader && route.loader && browserLoads) value.sharedLoader = own(route.loader)
-  if (target === "client" && route.hasLoader && browserLoads) value.hasLoader = true
-  if (hamur.options.dev && target === "client" && route.hasLoader && browserLoads)
-    value.loadFile = shownFile(rootDir, route.loader ?? route.file)
-  if (route.searchKeys) value.searchKeys = route.searchKeys
   if (target === "client" && route.fixedParams) value.fixedParams = opensByDocument(hamur, route) ? "document" : true
   if (route.error) value.error = load(route.error)
   if (route.template)
@@ -114,7 +102,7 @@ function routeValue(
   }
   if (route.waits) value.waits = route.waits
   if (route.known) value.known = route.known
-  if (route.reads && browserLoads && !fileOnly) {
+  if (route.reads && !fileOnly && !(target === "client" && (serverPage || leavesClient(hamur, route)))) {
     value.reads = route.reads
     const handlers = target === "server" ? readHandlersOf(route) : []
     if (handlers.length) value.readHandlers = handlerLoads(handlers)

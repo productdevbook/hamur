@@ -2,7 +2,6 @@
 /// <reference path="./server.d.ts" />
 /// <reference path="./fetch-routes.d.ts" />
 /// <reference path="./config.d.ts" />
-/// <reference path="./loaders.d.ts" />
 /// <reference path="./plugins.d.ts" />
 /// <reference path="./env.d.ts" />
 /// <reference path="./assets.d.ts" />

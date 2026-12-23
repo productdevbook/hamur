@@ -335,8 +335,7 @@ test("--check-links on cloudflare checks the pages as the first server build ren
     {
       "app/pages/index.ts": `export default () => '<a href="/about">about</a> <a href="/post/a">a</a>';`,
       "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
-      "app/pages/post/[slug].ts": `export default () => "<h1>post</h1>";`,
-      "app/pages/post/[slug].load.ts": `export const entries = () => [{ slug: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
+      "app/pages/post/[slug].ts": `export const entries = [{ slug: "a" }];\nexport const meta = { dynamicParams: false };\nexport default () => "<h1>post</h1>";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", routeRules: { "/about": { prerender: true } } }));`,
   )

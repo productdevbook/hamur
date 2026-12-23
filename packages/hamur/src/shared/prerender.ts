@@ -1,3 +1,4 @@
+import { currentOf, type RequestInput } from "./request-input.ts"
 import { parse, stringify } from "./serialize.ts"
 import type { Shell } from "./shells.ts"
 
@@ -11,8 +12,11 @@ export function markNotFound(request: Request): Request {
   return request
 }
 
-export function isMarkedNotFound(request: Request): boolean {
-  return (globalThis as Registry)[KEY]?.has(request) ?? false
+export function isMarkedNotFound(request: RequestInput): boolean {
+  const marks = (globalThis as Registry)[KEY]
+  if (!marks) return false
+  const current = currentOf(request)
+  return current !== undefined && marks.has(current)
 }
 
 const ERROR_PAGE_KEY = Symbol.for("hamur.prerender.error-page")
@@ -25,8 +29,11 @@ export function markErrorPage(request: Request, status: number): Request {
   return request
 }
 
-export function markedErrorPage(request: Request): number | undefined {
-  return (globalThis as ErrorPageRegistry)[ERROR_PAGE_KEY]?.get(request)
+export function markedErrorPage(request: RequestInput): number | undefined {
+  const marks = (globalThis as ErrorPageRegistry)[ERROR_PAGE_KEY]
+  if (!marks) return undefined
+  const current = currentOf(request)
+  return current && marks.get(current)
 }
 
 const REDIRECT_PAGE_KEY = Symbol.for("hamur.prerender.redirect-page")
@@ -87,22 +94,28 @@ export function markPrerender(request: Request): Request {
   return request
 }
 
-export function isPrerender(request: Request): boolean {
-  return (globalThis as PrerenderRegistry)[PRERENDER_KEY]?.has(request) ?? false
+export function isPrerender(request: RequestInput): boolean {
+  const marks = (globalThis as PrerenderRegistry)[PRERENDER_KEY]
+  if (!marks) return false
+  const current = currentOf(request)
+  return current !== undefined && marks.has(current)
 }
 
 const FULL_PAYLOAD_KEY = Symbol.for("hamur.prerender.full-payload")
 
 type FullPayloadRegistry = { [FULL_PAYLOAD_KEY]?: WeakSet<Request> }
 
-/** The page's payload holds every route's `load` data, of a shell and of a `serialization: "never"` route too; the crawl writes it into `_payload.json`. */
+/** The page's payload holds the values of its reads, of a page the browser renders too; the crawl writes them into `_payload.json`. */
 export function markFullPayload(request: Request): Request {
   ;((globalThis as FullPayloadRegistry)[FULL_PAYLOAD_KEY] ??= new WeakSet()).add(request)
   return request
 }
 
-export function isFullPayload(request: Request): boolean {
-  return (globalThis as FullPayloadRegistry)[FULL_PAYLOAD_KEY]?.has(request) ?? false
+export function isFullPayload(request: RequestInput): boolean {
+  const marks = (globalThis as FullPayloadRegistry)[FULL_PAYLOAD_KEY]
+  if (!marks) return false
+  const current = currentOf(request)
+  return current !== undefined && marks.has(current)
 }
 
 const FULL_RENDER_KEY = Symbol.for("hamur.prerender.full-render")
@@ -115,8 +128,11 @@ export function markFullRender(request: Request): Request {
   return request
 }
 
-export function isFullRender(request: Request): boolean {
-  return (globalThis as FullRenderRegistry)[FULL_RENDER_KEY]?.has(request) ?? false
+export function isFullRender(request: RequestInput): boolean {
+  const marks = (globalThis as FullRenderRegistry)[FULL_RENDER_KEY]
+  if (!marks) return false
+  const current = currentOf(request)
+  return current !== undefined && marks.has(current)
 }
 
 /** Set to `inputs` on a prerender request to a `prerender` function's endpoint, which then answers the list `prerender.inputs()` returns instead of calling the function. */
@@ -280,15 +296,18 @@ export function collectShell(request: Request, settlesReads = false): ShellBuild
   return build
 }
 
-export function shellBuildOf(request: Request): ShellBuild | undefined {
-  return (globalThis as ShellRegistry)[SHELL_KEY]?.get(request)
+export function shellBuildOf(request: RequestInput): ShellBuild | undefined {
+  const marks = (globalThis as ShellRegistry)[SHELL_KEY]
+  if (!marks) return undefined
+  const current = currentOf(request)
+  return current && marks.get(current)
 }
 
 const STATIC_KEY = Symbol.for("hamur.prerender.static-reads")
 
 type StaticRegistry = { [STATIC_KEY]?: WeakMap<Request, string[]> }
 
-/** Marks a prerender request of an `ensureStatic` page; the handler lists each read of the request its loads made. */
+/** Marks a prerender request of an `ensureStatic` page; the handler lists each part of the request its reads read. */
 export function collectStaticReads(request: Request): string[] {
   const reads: string[] = []
   ;((globalThis as StaticRegistry)[STATIC_KEY] ??= new WeakMap()).set(request, reads)
@@ -307,8 +326,11 @@ export function collectCacheTags(request: Request): string[] {
 }
 
 /** The list `collectCacheTags` made for `request`, `undefined` when it is not one that collects. */
-export function cacheTagsOf(request: Request): string[] | undefined {
-  return (globalThis as CacheTagRegistry)[CACHE_TAGS_KEY]?.get(request)
+export function cacheTagsOf(request: RequestInput): string[] | undefined {
+  const marks = (globalThis as CacheTagRegistry)[CACHE_TAGS_KEY]
+  if (!marks) return undefined
+  const current = currentOf(request)
+  return current && marks.get(current)
 }
 
 /** Adds `message` to the list `collectStaticReads` made for `request`; false when the request is not one that collects. */
