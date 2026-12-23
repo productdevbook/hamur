@@ -305,9 +305,12 @@ onEachDatabase("hamur_polar_sync", (db) => {
   })
 
   test("paid checkouts of which many buyers cannot be read keep no other buyer waiting", async () => {
-    for (let index = 0; index < 100; index++)
+    for (let index = 0; index < 100; index++) {
+      await db()
+        .run`insert into polar_customers (server, id, waiting, check_at) values ('fake', ${`x${index}`}, 1, ${new Date(app.state.now - 1_000_000 + index * 1_000)})`
       await db()
         .run`insert into polar_checkouts (server, customer_id, product, checkout_id, url, to_path, back_path, expires_at, paid_at, order_id, check_at) values ('fake', ${`x${index}`}, 'handbook', ${`checkout ${index}`}, 'http://a.test/', '/', '/', ${new Date(app.state.now)}, ${new Date(app.state.now)}, ${`order ${index}`}, ${new Date(app.state.now - 60_000)})`
+    }
     app.state.answerState = (id) =>
       id.startsWith("x") && Number(id.slice(1)) % 4 === 0
         ? Promise.reject(createError({ status: 503 }))
