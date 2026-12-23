@@ -2058,6 +2058,35 @@ describe.skipIf(!ported)('<Scheduler />', () => {
     })
   })
 
+  describe('a grabbed event the app removes', () => {
+    it('ends the grab, says so and changes nothing on a click on a Slot', async () => {
+      const onEventChange = vi.fn()
+      const { setProps } = await render(<Week rootProps={{ onEventChange }} />)
+      await pickUp(moveHandle('standup'))
+      expect(moveHandle('standup')).toHaveAttribute('aria-pressed', 'true')
+
+      await setProps({ events: WEEK_EVENTS.filter((each) => each.id !== 'standup') })
+      await settle()
+      expect(placeholder()).toBe(null)
+      expect(status()).toBe('Move canceled')
+
+      await fireEvent.click(slot('2026-11-12T11:00'))
+      expect(onEventChange).not.toHaveBeenCalled()
+      expect(screen.queryByText('Standup')).toBe(null)
+    })
+
+    it('goes on with the grab when another event is removed', async () => {
+      const onEventChange = vi.fn()
+      const { setProps } = await render(<Week rootProps={{ onEventChange }} />)
+      await pickUp(moveHandle('standup'))
+
+      await setProps({ events: WEEK_EVENTS.filter((each) => each.id !== 'lunch') })
+      expect(moveHandle('standup')).toHaveAttribute('aria-pressed', 'true')
+      await fireEvent.click(slot('2026-11-12T11:00'))
+      expect(values(onEventChange).map((change) => change.id)).toEqual(['standup'])
+    })
+  })
+
   describe('pointer', () => {
     let capture: ReturnType<typeof stubPointerCapture>
 

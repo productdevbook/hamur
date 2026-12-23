@@ -1231,6 +1231,25 @@ describe.skipIf(!ported)('<CurrencyInput />', () => {
       expect(onValueChange).toHaveBeenCalledTimes(201)
     })
 
+    it('undoes and redoes the same edit again after the app ignored it', async () => {
+      const { setProps } = await render(<Controlled />)
+      await enter(input(), '123')
+
+      await setProps({ frozen: true })
+      await keyDown(input(), undoKeys(false))
+      expect(input().value).toBe(money(A, '123', 0))
+      await setProps({ frozen: false })
+      await keyDown(input(), undoKeys(false))
+      expect(input().value).toBe(money(A, '12', 0))
+
+      await setProps({ frozen: true })
+      await keyDown(input(), redoKeys(false))
+      expect(input().value).toBe(money(A, '12', 0))
+      await setProps({ frozen: false })
+      await keyDown(input(), redoKeys(false))
+      expect(input().value).toBe(money(A, '123', 0))
+    })
+
     it('reports undo with reason input-change; a cancel keeps the value and the history position', async () => {
       let refuse = false
       const onValueChange = vi.fn((_value: string | null, eventDetails: any) => {

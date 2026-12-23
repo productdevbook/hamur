@@ -147,7 +147,8 @@ export class SuggestionController<Params extends SuggestionParams = SuggestionPa
   readonly liveStatus = new LiveStatus()
 
   protected query: MentionInputQuery | null = null
-  protected composing = false
+  /** The input a composition runs in: a removed one ends without `compositionend` in Chromium. */
+  protected composingInput: Element | null = null
   protected inserting: SuggestionEdit | null = null
   private dismissedStart: number | null = null
   private endedStart: number | null = null
@@ -163,6 +164,10 @@ export class SuggestionController<Params extends SuggestionParams = SuggestionPa
     protected getParams: () => Params,
     protected readonly source: SuggestionTextSource,
   ) {}
+
+  private get composing() {
+    return this.composingInput !== null && this.composingInput === this.source.element()
+  }
 
   dispose() {
     this.statusTimeout.clear()
@@ -279,12 +284,12 @@ export class SuggestionController<Params extends SuggestionParams = SuggestionPa
 
   handleCompositionStart() {
     if (!platform.os.android) {
-      this.composing = true
+      this.composingInput = this.source.element()
     }
   }
 
   handleCompositionEnd(event?: Event) {
-    this.composing = false
+    this.composingInput = null
     if (this.source.element()) {
       this.syncQuery(REASONS.inputChange, event)
     }
@@ -318,7 +323,7 @@ export class SuggestionController<Params extends SuggestionParams = SuggestionPa
 
   /** An item is about to replace the query, which is over. */
   endQuery(query: MentionInputQuery) {
-    this.composing = false
+    this.composingInput = null
     this.endedStart = query.trigger === '' ? null : query.start
   }
 

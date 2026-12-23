@@ -176,11 +176,20 @@ export interface ComboboxInputParams {
  * list keeps across a blur.
  */
 export class ComboboxInputController {
-  private composing = false
+  /** The input a composition runs in: a removed one ends without `compositionend` in Chromium. */
+  private composingInput: Element | null = null
 
   private lastActiveIndex: number | null = null
 
   constructor(private getParams: () => ComboboxInputParams) {}
+
+  /** Another input took the place of the one a composition ran in. */
+  attach(input: Element) {
+    if (this.composingInput && this.composingInput !== input) {
+      this.composingInput = null
+      this.getParams().setComposingValue(null)
+    }
+  }
 
   /** Restores the saved highlight on refocus only within the same open cycle. */
   syncOpen(open: boolean) {
@@ -241,13 +250,13 @@ export class ComboboxInputController {
     if (platform.os.android) {
       return
     }
-    this.composing = true
+    this.composingInput = input
     this.getParams().setComposingValue(input.value)
   }
 
   handleCompositionEnd(event: ComboboxChangeEvent) {
     const params = this.getParams()
-    this.composing = false
+    this.composingInput = null
     const next = event.currentTarget.value
     params.setComposingValue(null)
     params.setInputValue(next, createChangeEventDetails(REASONS.inputChange, event.nativeEvent))
@@ -262,7 +271,7 @@ export class ComboboxInputController {
     const inputType = (nativeEvent as InputEvent).inputType
     const autofillLikeInput = !inputType || inputType === 'insertReplacementText'
     // During composition the input is always considered typed into.
-    const shouldOpenOnInput = this.composing || !autofillLikeInput
+    const shouldOpenOnInput = this.composingInput !== null || !autofillLikeInput
 
     const maybeOpenOnInput = (trimmed: string) => {
       if (params.readOnly || params.disabled || !trimmed || !shouldOpenOnInput) {
@@ -281,7 +290,7 @@ export class ComboboxInputController {
     // because of how it handles composition events with some keyboards (e.g. Samsung keyboard
     // with predictive text on treats all text as always-composing).
     // https://github.com/mui/base-ui/issues/2942
-    if (this.composing) {
+    if (this.composingInput) {
       const nextVal = event.currentTarget.value
       params.setComposingValue(nextVal)
 

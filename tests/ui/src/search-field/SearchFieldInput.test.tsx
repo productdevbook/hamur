@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
+import { SearchField } from '@base-ui/react/search-field'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils'
 import {
@@ -485,6 +486,31 @@ describe('<SearchField.Input />', () => {
       expect(await keyDown(key)).toBe(false)
       expect(reasons(onValueChange)).toEqual(changes)
       expect(onSearch).toHaveBeenCalledTimes(searches)
+    })
+  })
+
+  describe('an Input replaced during a composition', () => {
+    function Replaced(props: { field: string; onValueChange: (value: string) => void }) {
+      return (
+        <SearchField.Root data-testid="root" onValueChange={props.onValueChange}>
+          <SearchField.Input key={props.field} data-testid="input" aria-label="Search" />
+        </SearchField.Root>
+      )
+    }
+
+    it('shows the value, not the composed text, and reports what is typed', async () => {
+      const onValueChange = vi.fn()
+      const { setProps } = await render(<Replaced field="one" onValueChange={onValueChange} />)
+      const replaced = input()
+      await focus(replaced)
+      await compose('にほん')
+      await setProps({ field: 'two' })
+      expect(input()).not.toBe(replaced)
+      expect(input().value).toBe('')
+
+      await fireEvent.input(input(), { target: { value: 'cats' } })
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual(['cats'])
+      expect(root()).toHaveAttribute('data-filled')
     })
   })
 

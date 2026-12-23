@@ -154,8 +154,14 @@ export class SplitterController {
   /**
    * The value the adapter held when the controller reported another one, until it renders that
    * one: a sync in between (a layout effect, a `ResizeObserver` callback) would read it as stale.
+   * At another container size the value still held is the app's answer, with the layout before it.
    */
-  private stale: { value: SplitterValue; keys: string[] } | null = null
+  private stale: {
+    value: SplitterValue
+    keys: string[]
+    size: number | null
+    requested: SplitterController['requested']
+  } | null = null
   private pendingKeys: string[] = []
   /** Sizes of panels that unmounted, by key. */
   private remembered: SplitterValue = {}
@@ -355,12 +361,16 @@ export class SplitterController {
     const params = this.getParams()
     const { panels, value } = params
     const keys = panels.map((panel) => panel.key)
+    const size = this.metrics?.size ?? null
     if (this.stale && value === this.stale.value && sameKeys(keys, this.stale.keys)) {
-      return
+      if (size === this.stale.size || !this.stale.requested) {
+        return
+      }
+      this.known = value
+      this.requested = this.stale.requested
     }
     this.stale = null
     const constraints = this.getConstraints()
-    const size = this.metrics?.size ?? null
 
     if (this.keys.length === 0 && keys.length > 0) {
       this.syncFirst(keys)
@@ -488,7 +498,7 @@ export class SplitterController {
     const known = this.known
     this.known = value
     const details = this.details(value, reason)
-    this.report(() => this.getParams().change(value, details), details)
+    this.report(() => this.getParams().change(value, details), details, this.requested)
     if (details.isCanceled) {
       this.known = known
     }
@@ -509,13 +519,17 @@ export class SplitterController {
   }
 
   /** Runs a report to the adapter and marks its value stale until it renders the new one. */
-  private report(run: () => void, details?: SplitterChangeEventDetails) {
+  private report(
+    run: () => void,
+    details?: SplitterChangeEventDetails,
+    requested: SplitterController['requested'] = null,
+  ) {
     const params = this.getParams()
     const before = params.value
     const keys = params.panels.map((panel) => panel.key)
     run()
     if (!details?.isCanceled && this.getParams().value === before) {
-      this.stale = { value: before, keys }
+      this.stale = { value: before, keys, size: this.metrics?.size ?? null, requested }
     }
   }
 
@@ -544,7 +558,7 @@ export class SplitterController {
     this.known = value
     this.requested = { value, size: this.metrics?.size ?? null }
     const details = this.details(value, reason, options.event, options.trigger)
-    this.report(() => params.change(value, details), details)
+    this.report(() => params.change(value, details), details, requested)
     if (details.isCanceled) {
       this.known = known
       this.requested = requested

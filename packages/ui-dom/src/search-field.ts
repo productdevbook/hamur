@@ -84,7 +84,8 @@ export class SearchFieldController {
   private clear: HTMLElement | null = null
   private listeners: AbortController | null = null
   private connected = false
-  private composing = false
+  /** The input a composition runs in: a removed one ends without `compositionend` in Chromium. */
+  private composingInput: HTMLInputElement | null = null
   private compositionEndPending = false
   private compositionTimeout = new Timeout()
   private readonly formReset = new FormReset((event) => this.handleReset(event))
@@ -102,11 +103,19 @@ export class SearchFieldController {
     this.checkClearInLabel()
   }
 
+  private get composing() {
+    return this.composingInput !== null && this.composingInput === this.input
+  }
+
   setInputElement(element: HTMLInputElement | null) {
     if (element === this.input) {
       return
     }
     this.input = element
+    if (this.composingInput && element && element !== this.composingInput) {
+      this.composingInput = null
+      this.getParams().setComposingValue(null)
+    }
     if (this.connected) {
       this.bind()
     }
@@ -248,7 +257,7 @@ export class SearchFieldController {
     if (platform.os.android || !input) {
       return
     }
-    this.composing = true
+    this.composingInput = input
     this.compositionTimeout.clear()
     this.compositionEndPending = false
     this.getParams().setComposingValue(input.value)
@@ -259,7 +268,7 @@ export class SearchFieldController {
     if (!this.composing || !input) {
       return
     }
-    this.composing = false
+    this.composingInput = null
     // WebKit fires `compositionend` before the `keydown` that ended it.
     // https://bugs.webkit.org/show_bug.cgi?id=165004
     this.compositionEndPending = true
@@ -324,7 +333,7 @@ export class SearchFieldController {
     this.listeners?.abort()
     this.listeners = null
     this.formReset.dispose()
-    this.composing = false
+    this.composingInput = null
     this.compositionEndPending = false
     this.compositionTimeout.clear()
     this.writeBackTimeout.clear()

@@ -151,7 +151,8 @@ export class TagsInputController {
   private readonly formReset = new FormReset(() => this.handleReset())
   private editing: EditSession | null = null
   private rejected: TagsInputError | null = null
-  private composing = false
+  /** The input a composition runs in: a removed one ends without `compositionend` in Chromium. */
+  private composingInput: HTMLInputElement | null = null
   private pasting = false
   private focused = false
   private stateRevision = 0
@@ -237,6 +238,10 @@ export class TagsInputController {
 
   setListElement(element: HTMLElement | null) {
     this.list.setRootElement(element)
+  }
+
+  private get composing() {
+    return this.composingInput !== null && this.composingInput === this.input
   }
 
   setInputElement(element: HTMLInputElement | null) {
@@ -563,11 +568,11 @@ export class TagsInputController {
   }
 
   onCompositionStart = () => {
-    this.composing = true
+    this.composingInput = this.input
   }
 
   onCompositionEnd = (rawEvent: any) => {
-    this.composing = false
+    this.composingInput = null
     const event = toNativeEvent(rawEvent)
     const target = (rawEvent.currentTarget ?? rawEvent.target) as HTMLInputElement | null
     if (!target || !this.canAdd()) {

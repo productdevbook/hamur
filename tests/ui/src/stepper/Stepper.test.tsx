@@ -1604,6 +1604,59 @@ describe('<Stepper />', () => {
     })
   })
 
+  describe('a value the app sets late or not at all', () => {
+    function heardStatus() {
+      const heard: string[] = []
+      const observer = new MutationObserver(() => {
+        if (announced() !== '') {
+          heard.push(announced())
+        }
+      })
+      observer.observe(status(), { subtree: true, childList: true, characterData: true })
+      onTestFinished(() => observer.disconnect())
+      return heard
+    }
+
+    it('leaves focus and the status region alone while the step has not changed', async () => {
+      const { user } = await render(<Checkout rootProps={{ value: 'address' }} />)
+      const heard = heardStatus()
+
+      await user.click(next())
+      await settle()
+      expect(current()).toEqual(['address'])
+      expect(heard).toEqual([])
+      expect(next()).toHaveFocus()
+    })
+
+    it('moves focus and announces once when the value arrives', async () => {
+      const { user, setProps } = await render(<Checkout rootProps={{ value: 'address' }} />)
+      const heard = heardStatus()
+
+      await user.click(next())
+      await settle()
+      expect(heard).toEqual([])
+      expect(next()).toHaveFocus()
+
+      await setProps({ rootProps: { value: 'shipping' } })
+      await waitFor(() => {
+        expect(panel('shipping')).toHaveFocus()
+      })
+      await settle()
+      expect(heard).toEqual(['Step 2 of 4: Shipping'])
+    })
+
+    it('leaves focus where the user moved it before the value arrives', async () => {
+      const { user, setProps } = await render(<Checkout rootProps={{ value: 'address' }} before />)
+
+      await user.click(next())
+      await focus(button('Before'))
+      await setProps({ rootProps: { value: 'shipping' } })
+      await settle()
+      expect(current()).toEqual(['shipping'])
+      expect(button('Before')).toHaveFocus()
+    })
+  })
+
   describe('announcements', () => {
     it('announces the status after Next', async () => {
       const { user } = await render(<Checkout />)

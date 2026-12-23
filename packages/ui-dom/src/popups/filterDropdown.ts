@@ -391,12 +391,21 @@ export interface FilterDropdownInputContext {
  * for it; `setComposingValue` shows the uncommitted text meanwhile.
  */
 export class FilterDropdownInputController {
-  private composing = false
+  /** The input a composition runs in: a removed one ends without `compositionend` in Chromium. */
+  private composingInput: Element | null = null
 
   constructor(
     private readonly getContext: () => FilterDropdownInputContext,
     private readonly setComposingValue: (value: string | null) => void,
   ) {}
+
+  /** Another input took the place of the one a composition ran in. */
+  attach(input: Element) {
+    if (this.composingInput && this.composingInput !== input) {
+      this.composingInput = null
+      this.setComposingValue(null)
+    }
+  }
 
   private commitValue(nextValue: string, nativeEvent: Event) {
     const context = this.getContext()
@@ -419,22 +428,22 @@ export class FilterDropdownInputController {
       if (platform.os.android) {
         return
       }
-      this.composing = true
+      this.composingInput = event.currentTarget as Element
       this.setComposingValue((event.currentTarget as HTMLInputElement).value)
     },
     onCompositionEnd: (event: any) => {
-      if (!this.composing) {
+      if (!this.composingInput) {
         return
       }
       // Read first: clearing the composition renders the input's value again.
       const value = (event.currentTarget as HTMLInputElement).value
-      this.composing = false
+      this.composingInput = null
       this.setComposingValue(null)
       this.commitValue(value, event.nativeEvent ?? event)
     },
     onChange: (event: any) => {
       const target = (event.currentTarget ?? event.target) as HTMLInputElement
-      if (this.composing) {
+      if (this.composingInput) {
         this.setComposingValue(target.value)
         return
       }
