@@ -1,0 +1,146 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/rolling-number/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-rolling-number",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number to show."
+            },
+            {
+              "name": "trend",
+              "fieldName": "trend",
+              "type": {
+                "text": "\"auto\" | \"up\" | \"down\""
+              },
+              "default": "\"auto\"",
+              "description": "The direction the digits move in. `auto` is up when the value grows and down when it shrinks."
+            },
+            {
+              "name": "animated",
+              "fieldName": "animated",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the digits that change move. Set it to `false` while the value follows a drag or typing."
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether screen readers announce a new value."
+            },
+            {
+              "name": "announce-delay",
+              "fieldName": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "The milliseconds without another change before a new value is announced, so only the last of\nseveral is."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number to show.",
+              "attribute": "value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale used by `Intl.NumberFormat` when formatting the value.\nDefaults to the user's runtime locale, and to `en-US` until the page has hydrated."
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Options to format the value: a currency, a unit, a percentage or the compact form."
+            },
+            {
+              "kind": "field",
+              "name": "trend",
+              "type": {
+                "text": "\"auto\" | \"up\" | \"down\""
+              },
+              "default": "\"auto\"",
+              "description": "The direction the digits move in. `auto` is up when the value grows and down when it shrinks.",
+              "attribute": "trend",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "animated",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the digits that change move. Set it to `false` while the value follows a drag or typing.",
+              "attribute": "animated",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether screen readers announce a new value.",
+              "attribute": "announce",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "The milliseconds without another change before a new value is announced, so only the last of\nseveral is.",
+              "attribute": "announce-delay",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-rolling-number",
+          "declaration": {
+            "name": "Root",
+            "module": "src/rolling-number/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

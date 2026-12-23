@@ -8,9 +8,6 @@ export const SOCIAL = {
 export const SPONSOR = {
   url: "https://github.com/sponsors/productdevbook",
   thanks: "They fund the work on GitHub. Thank you.",
-  lead: "Support the journey.",
-  text: " Sponsoring keeps it built in the open, and sponsors are listed here.",
-  button: "Sponsor on GitHub",
 }
 
 export const ROADMAP_INTRO =

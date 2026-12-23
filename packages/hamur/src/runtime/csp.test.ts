@@ -8,6 +8,7 @@ import type { HamurServer } from "../server/plugin.ts"
 import { setHeader } from "../server/utils.ts"
 import { cspHash } from "../shared/csp.ts"
 import { rootPlugins } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 import { cspPolicy, headerOnlyPolicy, inlineScripts, reportingEndpoints, withCspMeta, withTrustedTypes } from "./csp.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import { scrollRestoreText } from "./scroll-restore.ts"
@@ -404,11 +405,10 @@ test("an answer that already has a content-security-policy keeps it; an error pa
     routes: [
       {
         ...page("own", "/own"),
-        loader: async () => ({
-          load: ({ event }: { event: Parameters<typeof setHeader>[0] }) =>
-            void setHeader(event, "content-security-policy", "default-src 'none'"),
+        ...readsOf({
+          policy: (_input, { event }) => void setHeader(event, "content-security-policy", "default-src 'none'"),
         }),
-      } as never,
+      },
     ],
     adapter,
     rootId: "r",
@@ -462,11 +462,10 @@ test("with report on, a page, an error page and a served file send Reporting-End
       page("index", "/"),
       {
         ...page("own", "/own"),
-        loader: async () => ({
-          load: ({ event }: { event: Parameters<typeof setHeader>[0] }) =>
-            void setHeader(event, "content-security-policy", "default-src 'none'"),
+        ...readsOf({
+          policy: (_input, { event }) => void setHeader(event, "content-security-policy", "default-src 'none'"),
         }),
-      } as never,
+      },
     ],
     adapter,
     rootId: "r",

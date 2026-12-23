@@ -10,10 +10,14 @@ const FIXTURES = join(import.meta.dir, "fixtures")
 const TIMEOUT = 300_000
 
 const STUB_FILES: Record<string, string> = {
+  "bunfig.toml": '[test]\npreload = ["hamur/test/preload"]\n',
   "app/components/StubHome.tsx": `import { Link, useData } from "@hamur/adapter-react";
+import { read } from "hamur/app";
+
+export const reads = { n: read(() => 0) };
 
 export default function StubHome() {
-  const data = useData<{ n: number }>();
+  const data = useData(reads);
   return (
     <main>
       <p>{\`n:\${data.n}\`}</p>
@@ -22,10 +26,34 @@ export default function StubHome() {
   );
 }
 `,
+  "app/components/StubPost.tsx": `import { useData } from "@hamur/adapter-react";
+import { param, read } from "hamur/app";
+
+export const reads = { n: read((_: { id: string }) => 0, { id: param("id") }) };
+
+export default function StubPost() {
+  const { n } = useData(reads);
+  return <p>{\`post:\${n}\`}</p>;
+}
+`,
+  "app/components/StubGreet.tsx": `import { useData } from "@hamur/adapter-react";
+import { param, read } from "hamur/app";
+import { k74Greet } from "#server";
+
+export const reads = { hello: read(k74Greet, { name: param("name") }) };
+
+export default function StubGreet() {
+  const { hello } = useData(reads);
+  return <p>{hello.greeting}</p>;
+}
+`,
   "app/components/StubSecond.tsx": `import { useData } from "@hamur/adapter-react";
+import { read } from "hamur/app";
+
+export const reads = { m: read(() => 0) };
 
 export default function StubSecond() {
-  const data = useData<{ m: number }>();
+  const data = useData(reads);
   return <p>{\`second:\${data.m}\`}</p>;
 }
 `,
@@ -43,44 +71,56 @@ export default function StubParent() {
 }
 
 const CHILD_TEST = `import { expect, test } from "bun:test";
+import { param, read } from "hamur/app";
 import { createRouteStub, renderComponent } from "hamur/test";
+import { reads as greetReads } from "./app/components/StubGreet.tsx";
 
 const home = "app/components/StubHome.tsx";
-const shows = (value: string) => new RegExp(value.replace(":", ":(?:<!--[^>]*-->)*"));
+const n = (value: number) => ({ n: read(() => value) });
 
-test("a route stub renders its first route with the loader's data", async () => {
-  const stub = createRouteStub([{ path: "/", component: home, load: () => ({ n: 1 }) }]);
-  expect((await renderComponent(stub)).html).toMatch(shows("n:1"));
+test("a route stub renders its first route with the value of its read", async () => {
+  const stub = createRouteStub([{ path: "/", component: home, reads: n(1) }]);
+  expect((await renderComponent(stub)).html).toContain("n:1");
 });
 
-test("the loader runs with the request's params and route at the initialURL", async () => {
+test("a function runs in the test process with the input of the URL at the initialURL", async () => {
   let seen: unknown;
   const stub = createRouteStub(
     [
-      { path: "/", component: home, load: () => ({ n: 0 }) },
+      { path: "/", component: home, reads: n(0) },
       {
         path: "/posts/:id",
-        component: home,
-        load: (ctx) => {
-          seen = ctx.params;
-          return { n: 7 };
+        component: "app/components/StubPost.tsx",
+        reads: {
+          n: read(
+            (input: { id: string }) => {
+              seen = input;
+              return 7;
+            },
+            { id: param("id") },
+          ),
         },
       },
     ],
     { initialURL: "/posts/42" },
   );
-  expect((await renderComponent(stub)).html).toMatch(shows("n:7"));
+  expect((await renderComponent(stub)).html).toContain("post:7");
   expect(seen).toEqual({ id: "42" });
+});
+
+test("a handler of the app gives its value, with the reads the page exports", async () => {
+  const stub = createRouteStub([{ path: "/greet/:name", component: "app/components/StubGreet.tsx", reads: greetReads }], { initialURL: "/greet/ada" });
+  expect((await renderComponent(stub)).html).toContain("hello ada");
 });
 
 test("children render in the parent's Outlet", async () => {
   const stub = createRouteStub([
-    { path: "/", component: home, load: () => ({ n: 1 }) },
-    { path: "/parent", component: "app/components/StubParent.tsx", children: [{ path: "/parent/child", component: "app/components/StubSecond.tsx", load: () => ({ m: 2 }) }] },
+    { path: "/", component: home, reads: n(1) },
+    { path: "/parent", component: "app/components/StubParent.tsx", reads: { m: read(() => 1) }, children: [{ path: "/parent/child", component: "app/components/StubSecond.tsx", reads: { m: read(() => 2) } }] },
   ]);
   const rendered = await renderComponent(stub, { route: "/parent/child" });
   expect(rendered.html).toContain("parent");
-  expect(rendered.html).toMatch(shows("second:2"));
+  expect(rendered.html).toContain("second:2");
 });
 
 test("a component value works as in renderComponent", async () => {
@@ -93,6 +133,7 @@ test("a bad stub throws with the path named", () => {
   expect(() => createRouteStub([{ path: "/a", component: home }, { path: "/a", component: home }])).toThrow('hamur/test: createRouteStub has the path "/a" twice');
   expect(() => createRouteStub([{ path: "/a", component: undefined }])).toThrow('hamur/test: createRouteStub route "/a" needs a component');
   expect(() => createRouteStub([{ path: "/a", component: home }], { initialURL: "/c" })).toThrow('hamur/test: createRouteStub initialURL "/c" matches no route');
+  expect(() => createRouteStub([{ path: "/a", component: home, reads: { post: { title: "x" } as never } }])).toThrow('hamur/test: createRouteStub route "/a" has reads.post, which read() did not make');
 });
 `
 
@@ -100,7 +141,7 @@ const roots: string[] = []
 afterAll(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
 
 test(
-  "renderComponent renders a route stub of the react fixture with its loaders",
+  "renderComponent renders a route stub of the react fixture with its reads",
   async () => {
     const root = realpathSync(await mkdtemp(join(tmpdir(), "hamur-stub-")))
     roots.push(root)

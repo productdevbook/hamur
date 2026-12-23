@@ -132,7 +132,7 @@ export interface DateFieldRootBaseProps extends Omit<
 
 /** The props of the three fields' impl: the kind and the value in the kind's string form. */
 export interface DateFieldRootImplProps extends DateFieldRootBaseProps {
-  kind: DateFieldKind
+  kind: Exclude<DateFieldKind, 'duration'>
   value?: string | null | undefined
   defaultValue?: string | null | undefined
   onValueChange?: ((value: any, eventDetails: DateFieldRootChangeEventDetails) => void) | undefined
@@ -160,7 +160,7 @@ const PRIMITIVES = {
 }
 
 /** The predicate prop of a kind's Root, which `isDateUnavailable` stands for (none for a time). */
-const PREDICATES: Record<DateFieldKind, string | undefined> = {
+const PREDICATES: Record<Exclude<DateFieldKind, 'duration'>, string | undefined> = {
   date: 'isDateUnavailable',
   time: undefined,
   datetime: 'isDateUnavailable',

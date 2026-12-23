@@ -10,6 +10,7 @@ import { FileUpload } from '@base-ui/react/file-upload'
 import { ImageCropper } from '@base-ui/react/image-cropper'
 import { Lightbox } from '@base-ui/react/lightbox'
 import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
+import { AvailabilityGrid } from '@base-ui/react/availability-grid'
 import { MediaPlayer } from '@base-ui/react/media-player'
 import { ScrollArea } from '@base-ui/react/scroll-area'
 import { Treegrid } from '@base-ui/react/treegrid'
@@ -25,11 +26,25 @@ import { TreeSelect } from '@base-ui/react/tree-select'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { metadata as phoneMetadata } from '../phone-input/fixtures'
 import { focus as focusMention, type as typeMention } from '../mention-input/fixtures'
+import {
+  TokenField,
+  focus as focusTokenField,
+  type as typeTokenField,
+} from '../token-field/fixtures'
 import { OTPField } from '@base-ui/react/otp-field'
 import { Popover } from '@base-ui/react/popover'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Tooltip } from '@base-ui/react/tooltip'
+import { TruncatedText } from '@base-ui/react/truncated-text'
 import * as React from 'react'
+import {
+  Camera,
+  firstFrame as cameraFrame,
+  installCamera,
+  press as pressCamera,
+  restoreCameras,
+  takePhoto,
+} from '../camera-capture/fixtures'
 import { builders } from '../ssr-html/builders'
 
 type UserEvent = {
@@ -88,6 +103,15 @@ export interface Scene {
   tree?: () => React.ReactElement
   setup?: () => () => void
   act?: (context: { user: UserEvent }) => Promise<void>
+}
+
+/** A browser that cannot record, as jsdom is one. */
+function noMediaRecorder() {
+  const original = window.MediaRecorder
+  Object.assign(window, { MediaRecorder: undefined })
+  return () => {
+    Object.assign(window, { MediaRecorder: original })
+  }
 }
 
 /** `window.Image` as a test double that loads every source (the Avatar and ImageCropper use it). */
@@ -163,8 +187,132 @@ const ariaGroups = [{ value: 'People', items: ['alice', 'bob'] }]
 
 const viewTrigger = (id: string) => `${id}-view-trigger`
 
+/** The scenes of a field that suggests items: Mention Input and Token Field have the same parts. */
+const suggestionScenes = (Field: any, write: (text: string) => Promise<void>): Scene[] => [
+  {
+    parts: ['Arrow', 'Empty', 'List', 'Popup', 'Portal', 'Positioner'],
+    tree: () => (
+      <Field.Root items={[{ id: 'alice', label: 'Alice' }]}>
+        <Field.Input data-testid="input" aria-label="Comment" />
+        <Field.Portal>
+          <Field.Positioner>
+            <Field.Popup>
+              <Field.Arrow />
+              <Field.Empty>None</Field.Empty>
+              <Field.List aria-label="People">
+                {(item: { id: string; label: string }) => (
+                  <Field.Item key={item.id} value={item}>
+                    {item.label}
+                  </Field.Item>
+                )}
+              </Field.List>
+            </Field.Popup>
+          </Field.Positioner>
+        </Field.Portal>
+      </Field.Root>
+    ),
+    act: async () => {
+      await write('@zz')
+    },
+  },
+  {
+    parts: ['Item'],
+    tree: () => (
+      <Field.Root items={[{ id: 'alice', label: 'Alice' }]}>
+        <Field.Input data-testid="input" aria-label="Comment" />
+        <Field.Portal>
+          <Field.Positioner>
+            <Field.Popup>
+              <Field.List aria-label="People">
+                {(item: { id: string; label: string }) => (
+                  <Field.Item key={item.id} value={item}>
+                    {item.label}
+                  </Field.Item>
+                )}
+              </Field.List>
+            </Field.Popup>
+          </Field.Positioner>
+        </Field.Portal>
+      </Field.Root>
+    ),
+    act: async () => {
+      await write('@')
+    },
+  },
+  {
+    parts: ['Group', 'GroupLabel', 'Row', 'Separator'],
+    tree: () => (
+      <Field.Root items={ariaGroups}>
+        <Field.Input data-testid="input" aria-label="Comment" />
+        <Field.Portal>
+          <Field.Positioner>
+            <Field.Popup>
+              <Field.List aria-label="People">
+                {(group: { value: string; items: string[] }) => (
+                  <Field.Group key={group.value} items={group.items}>
+                    <Field.GroupLabel>{group.value}</Field.GroupLabel>
+                    <Field.Collection>
+                      {(person: string) => (
+                        <Field.Row key={person}>
+                          <Field.Item value={person}>{person}</Field.Item>
+                        </Field.Row>
+                      )}
+                    </Field.Collection>
+                    <Field.Separator />
+                  </Field.Group>
+                )}
+              </Field.List>
+            </Field.Popup>
+          </Field.Positioner>
+        </Field.Portal>
+      </Field.Root>
+    ),
+    act: async () => {
+      await write('@')
+    },
+  },
+]
+
 export const scenes: Record<string, Scene[]> = {
+  'camera-capture': [
+    {
+      parts: ['ErrorMessage'],
+      setup: () => {
+        installCamera({ auto: 'refuse' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+      },
+    },
+    {
+      parts: ['Video', 'CaptureTrigger', 'StopTrigger', 'DeviceSelect'],
+      setup: () => {
+        installCamera({ auto: 'grant' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+      },
+    },
+    {
+      parts: ['Preview', 'RetakeTrigger', 'ConfirmTrigger'],
+      setup: () => {
+        installCamera({ auto: 'grant' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+        await cameraFrame()
+        await takePhoto()
+      },
+    },
+  ],
   'loading-overlay': [{ parts: ['Overlay'], props: { keepMounted: true } }],
+  'reasoning-disclosure': [{ parts: ['Panel', 'Viewport'], props: { defaultOpen: true } }],
   spotlight: [
     {
       parts: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
@@ -219,93 +367,14 @@ export const scenes: Record<string, Scene[]> = {
       },
     },
   ],
-  'mention-input': [
-    {
-      parts: ['Arrow', 'Empty', 'List', 'Popup', 'Portal', 'Positioner'],
-      tree: () => (
-        <MentionInput.Root items={[{ id: 'alice', label: 'Alice' }]}>
-          <MentionInput.Input data-testid="input" aria-label="Comment" />
-          <MentionInput.Portal>
-            <MentionInput.Positioner>
-              <MentionInput.Popup>
-                <MentionInput.Arrow />
-                <MentionInput.Empty>None</MentionInput.Empty>
-                <MentionInput.List aria-label="People">
-                  {(item: { id: string; label: string }) => (
-                    <MentionInput.Item key={item.id} value={item}>
-                      {item.label}
-                    </MentionInput.Item>
-                  )}
-                </MentionInput.List>
-              </MentionInput.Popup>
-            </MentionInput.Positioner>
-          </MentionInput.Portal>
-        </MentionInput.Root>
-      ),
-      act: async () => {
-        await focusMention(slot('mention-input-input'))
-        await typeMention('@zz', slot('mention-input-input') as HTMLTextAreaElement)
-      },
-    },
-    {
-      parts: ['Item'],
-      tree: () => (
-        <MentionInput.Root items={[{ id: 'alice', label: 'Alice' }]}>
-          <MentionInput.Input data-testid="input" aria-label="Comment" />
-          <MentionInput.Portal>
-            <MentionInput.Positioner>
-              <MentionInput.Popup>
-                <MentionInput.List aria-label="People">
-                  {(item: { id: string; label: string }) => (
-                    <MentionInput.Item key={item.id} value={item}>
-                      {item.label}
-                    </MentionInput.Item>
-                  )}
-                </MentionInput.List>
-              </MentionInput.Popup>
-            </MentionInput.Positioner>
-          </MentionInput.Portal>
-        </MentionInput.Root>
-      ),
-      act: async () => {
-        await focusMention(slot('mention-input-input'))
-        await typeMention('@', slot('mention-input-input') as HTMLTextAreaElement)
-      },
-    },
-    {
-      parts: ['Group', 'GroupLabel', 'Row', 'Separator'],
-      tree: () => (
-        <MentionInput.Root items={ariaGroups}>
-          <MentionInput.Input data-testid="input" aria-label="Comment" />
-          <MentionInput.Portal>
-            <MentionInput.Positioner>
-              <MentionInput.Popup>
-                <MentionInput.List aria-label="People">
-                  {(group: { value: string; items: string[] }) => (
-                    <MentionInput.Group key={group.value} items={group.items}>
-                      <MentionInput.GroupLabel>{group.value}</MentionInput.GroupLabel>
-                      <MentionInput.Collection>
-                        {(person: string) => (
-                          <MentionInput.Row key={person}>
-                            <MentionInput.Item value={person}>{person}</MentionInput.Item>
-                          </MentionInput.Row>
-                        )}
-                      </MentionInput.Collection>
-                      <MentionInput.Separator />
-                    </MentionInput.Group>
-                  )}
-                </MentionInput.List>
-              </MentionInput.Popup>
-            </MentionInput.Positioner>
-          </MentionInput.Portal>
-        </MentionInput.Root>
-      ),
-      act: async () => {
-        await focusMention(slot('mention-input-input'))
-        await typeMention('@', slot('mention-input-input') as HTMLTextAreaElement)
-      },
-    },
-  ],
+  'mention-input': suggestionScenes(MentionInput, async (text) => {
+    await focusMention(slot('mention-input-input'))
+    await typeMention(text, slot('mention-input-input') as HTMLTextAreaElement)
+  }),
+  'token-field': suggestionScenes(TokenField, async (text) => {
+    await focusTokenField()
+    await typeTokenField(text)
+  }),
   'tree-select': [
     {
       parts: ['Group', 'ItemIndicator'],
@@ -420,6 +489,26 @@ export const scenes: Record<string, Scene[]> = {
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
+      ),
+    },
+  ],
+  'truncated-text': [
+    {
+      parts: ['Portal', 'Positioner', 'Popup', 'Arrow'],
+      browser: true,
+      tree: () => (
+        <div style={{ width: 60 }}>
+          <TruncatedText.Root open>
+            <TruncatedText.Text>A text far too long for its box</TruncatedText.Text>
+            <TruncatedText.Portal>
+              <TruncatedText.Positioner>
+                <TruncatedText.Popup>
+                  <TruncatedText.Arrow />
+                </TruncatedText.Popup>
+              </TruncatedText.Positioner>
+            </TruncatedText.Portal>
+          </TruncatedText.Root>
+        </div>
       ),
     },
   ],
@@ -755,6 +844,19 @@ export const scenes: Record<string, Scene[]> = {
     },
   ],
   clipboard: [{ parts: ['Label'], props: { label: true } }],
+  'voice-recorder': [
+    {
+      parts: ['Audio'],
+      props: {
+        defaultValue: {
+          file: new File(['voice'], 'voice.webm', { type: 'audio/webm' }),
+          duration: 1,
+          peaks: [0.5],
+        },
+      },
+    },
+    { parts: ['Error'], setup: noMediaRecorder },
+  ],
   'qr-code': [{ parts: ['DownloadTrigger', 'Overlay'], props: { overlay: true, download: true } }],
   'meter-group': [{ parts: ['Label'], props: { label: true } }],
   'progress-group': [{ parts: ['Label'], props: { label: true } }],
@@ -786,6 +888,18 @@ export const scenes: Record<string, Scene[]> = {
             </Lightbox.Popup>
           </Lightbox.Portal>
         </Lightbox.Root>
+      ),
+    },
+  ],
+  'availability-grid': [
+    {
+      parts: ['Caption'],
+      tree: () => (
+        <AvailabilityGrid.Root>
+          <AvailabilityGrid.Grid>
+            <AvailabilityGrid.Caption>Office hours</AvailabilityGrid.Caption>
+          </AvailabilityGrid.Grid>
+        </AvailabilityGrid.Root>
       ),
     },
   ],
@@ -873,6 +987,7 @@ export const scenes: Record<string, Scene[]> = {
   'date-field': [{ parts: ['Clear'], props: { clear: true } }],
   'date-time-field': [{ parts: ['Clear'], props: { clear: true } }],
   'time-field': [{ parts: ['Clear'], props: { clear: true } }],
+  'duration-field': [{ parts: ['Clear'], props: { clear: true } }],
   'month-field': [{ parts: ['Clear'], props: { clear: true } }],
   'year-field': [{ parts: ['Clear'], props: { clear: true } }],
   'infinite-scroll': [

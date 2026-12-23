@@ -538,6 +538,25 @@ describe.skipIf(isJSDOM)('Log layout', () => {
     expect(viewport.style.getPropertyValue('overflow-anchor')).toBe('auto')
   })
 
+  it.each([
+    { name: 'released', defaultFollowing: false, value: 'auto', writes: 0 },
+    { name: 'following', defaultFollowing: true, value: 'none', writes: 1 },
+  ])(
+    'writes the style of a $name Viewport $writes times as it mounts',
+    async ({ defaultFollowing, value, writes }) => {
+      const records: MutationRecord[] = []
+      const observer = new MutationObserver((added) => records.push(...added))
+      const { viewport } = await render({
+        options: { defaultFollowing },
+        style: 'overflow-anchor:auto',
+        before: (element) => observer.observe(element, { attributeFilter: ['style'] }),
+      })
+      observer.disconnect()
+      expect(viewport.style.getPropertyValue('overflow-anchor')).toBe(value)
+      expect(records).toHaveLength(writes)
+    },
+  )
+
   it('opens at a given element, released', async () => {
     let target: Element | undefined
     const rendered = await render({

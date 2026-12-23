@@ -1,0 +1,65 @@
+<div class="rolling-number-demo">
+  <dl class="rolling-number-list">
+    <div class="rolling-number-row">
+      <dt>Followers</dt>
+      <dd>
+        <hamur-rolling-number class="rolling-number" id="rolling-number-followers" value="12800" locale="en-US"></hamur-rolling-number>
+      </dd>
+    </div>
+    <div class="rolling-number-row">
+      <dt>Sales in Germany</dt>
+      <dd>
+        <hamur-rolling-number class="rolling-number" id="rolling-number-sales" value="1299.5" locale="de-DE"></hamur-rolling-number>
+      </dd>
+    </div>
+    <div class="rolling-number-row">
+      <dt>Returning readers</dt>
+      <dd>
+        <hamur-rolling-number class="rolling-number" id="rolling-number-returning" value="0.42" locale="en-US"></hamur-rolling-number>
+      </dd>
+    </div>
+    <div class="rolling-number-row">
+      <dt>Visits in India</dt>
+      <dd>
+        <hamur-rolling-number class="rolling-number" id="rolling-number-visits" value="1234567" locale="en-IN"></hamur-rolling-number>
+      </dd>
+    </div>
+  </dl>
+  <button type="button" class="button" id="rolling-number-next">Next week</button>
+</div>
+
+<style>
+  hamur-rolling-number {
+    display: inline-block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/rolling-number'
+
+  const compact = { notation: 'compact', maximumFractionDigits: 1 }
+  const euros = { style: 'currency', currency: 'EUR' }
+  const percent = { style: 'percent' }
+
+  const weeks = [
+    { followers: 12800, sales: 1299.5, returning: 0.42, visits: 1234567 },
+    { followers: 13200, sales: 999, returning: 0.57, visits: 1300002 },
+    { followers: 1200000, sales: 10450.9, returning: 0.39, visits: 999999 },
+  ]
+
+  const followers = document.querySelector('#rolling-number-followers')
+  const sales = document.querySelector('#rolling-number-sales')
+  const returning = document.querySelector('#rolling-number-returning')
+  const visits = document.querySelector('#rolling-number-visits')
+  followers.format = compact
+  sales.format = euros
+  returning.format = percent
+  let index = 0
+  document.querySelector('#rolling-number-next').addEventListener('click', () => {
+    index = (index + 1) % weeks.length
+    followers.value = weeks[index].followers
+    sales.value = weeks[index].sales
+    returning.value = weeks[index].returning
+    visits.value = weeks[index].visits
+  })
+</script>

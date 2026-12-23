@@ -1,0 +1,193 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/animated-image/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-animated-image",
+          "attributes": [
+            {
+              "name": "playing",
+              "fieldName": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `playing`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `playingchange` event. Whether the image is animated. To render an uncontrolled animated image, use\n`defaultPlaying` instead."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The PlayControl's names, in English by default."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `play()` and `pause()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "playingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `playing` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PlayControl",
+          "tagName": "hamur-animated-image-play-control",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Image",
+          "tagName": "hamur-animated-image-image",
+          "attributes": [
+            {
+              "name": "still-src",
+              "fieldName": "stillSrc",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL of a still image, shown while stopped. The animation is then not downloaded until it\nplays, and nothing moves under reduced motion before the page has hydrated. Without it, the\nfirst frame is drawn on the Still."
+            },
+            {
+              "name": "src",
+              "fieldName": "src",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL of the animated image."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "stillSrc",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL of a still image, shown while stopped. The animation is then not downloaded until it\nplays, and nothing moves under reduced motion before the page has hydrated. Without it, the\nfirst frame is drawn on the Still.",
+              "attribute": "still-src",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "src",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL of the animated image.",
+              "attribute": "src",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onLoadingStatusChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the loading status of the shown image changes."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Still",
+          "tagName": "hamur-animated-image-still",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-animated-image",
+          "declaration": {
+            "name": "Root",
+            "module": "src/animated-image/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-animated-image-play-control",
+          "declaration": {
+            "name": "PlayControl",
+            "module": "src/animated-image/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-animated-image-image",
+          "declaration": {
+            "name": "Image",
+            "module": "src/animated-image/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-animated-image-still",
+          "declaration": {
+            "name": "Still",
+            "module": "src/animated-image/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

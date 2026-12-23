@@ -2,7 +2,7 @@
 import { YearRangePicker } from '@hamur/ui-vue/year-range-picker'
 
 export { YearRangePickerRoot } from '@hamur/ui-vue/year-range-picker'
-
+export { DateFieldSegment as YearRangePickerSegment } from '@hamur/ui-vue/date-field'
 export const YearRangePickerCalendar: typeof YearRangePicker.Calendar = YearRangePicker.Calendar
 export const YearRangePickerClear: typeof YearRangePicker.Clear = YearRangePicker.Clear
 export const YearRangePickerClose: typeof YearRangePicker.Close = YearRangePicker.Close
@@ -13,6 +13,5 @@ export const YearRangePickerPortal: typeof YearRangePicker.Portal = YearRangePic
 export const YearRangePickerPositioner: typeof YearRangePicker.Positioner =
   YearRangePicker.Positioner
 export const YearRangePickerPreset: typeof YearRangePicker.Preset = YearRangePicker.Preset
-export const YearRangePickerSegment: typeof YearRangePicker.Segment = YearRangePicker.Segment
 export const YearRangePickerSeparator: typeof YearRangePicker.Separator = YearRangePicker.Separator
 export const YearRangePickerTrigger: typeof YearRangePicker.Trigger = YearRangePicker.Trigger

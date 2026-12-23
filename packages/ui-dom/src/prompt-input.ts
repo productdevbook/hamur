@@ -1,6 +1,5 @@
 import {
   PROMPT_INPUT_HISTORY_START,
-  PROMPT_INPUT_SECOND_FILE_UPLOAD_WARNING,
   REASONS,
   canPromptInputSend,
   canPromptInputStop,
@@ -49,13 +48,15 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { platform } from '@hamur/ui-utils/platform'
 import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
-import { warn } from '@hamur/ui-utils/warn'
 import { fileUploadLinks, onFileUploadLinks } from './file-upload-link'
 import type { FileUploadLink } from './file-upload-link'
+import { insertText } from './insert-text'
 import { LiveStatus } from './live-status'
 import { createMediaQuerySource } from './media-query'
 import { getOrCreate } from './root-input'
+import type { InlineCompletionApi, inlineCompletionPrimitive } from './inline-completion'
 import { textareaAutosizePrimitive } from './textarea-autosize'
+import type { TextareaAutosizeController } from './textarea-autosize'
 
 /** A touch device with no fine pointer: Enter breaks the line there and Submit sends. */
 export const PROMPT_INPUT_COARSE_QUERY = '(pointer: coarse) and (not (any-pointer: fine))'
@@ -122,7 +123,7 @@ type RootOptions = ResolvedOptions<typeof promptInputOptions>
 export interface PromptInputRootView {
   /** The Input's text. */
   readonly text: string
-  /** The count of files of the File Upload inside the Root. */
+  /** The count of files of the components inside the Root that have some. */
   readonly files: number
   readonly filesPending: boolean
   /** Whether the Submit has text of its own, which names it. */
@@ -214,19 +215,24 @@ function writeText(element: HTMLTextAreaElement, text: string, caret: 'start' | 
 /**
  * The runtime of one Prompt Input: the send (the message, the clear at send, the action and the
  * restore after its failure), the stop, the keys of the Input, the recall of earlier messages, the
- * File Upload inside the form and the status region.
+ * sources of files inside the form and the status region.
  */
 export class PromptInputController {
   private form: HTMLFormElement | null = null
   private input: HTMLTextAreaElement | null = null
   private submitElement: HTMLButtonElement | null = null
   private submitProps: SubmitProps = {}
-  private fileUpload: FileUploadLink | null = null
-  private stopWatchingFiles: (() => void) | null = null
+  /** The sources of files inside the form, with what stops watching each. */
+  private readonly fileSources = new Map<FileUploadLink, () => void>()
   private readonly liveStatus = new LiveStatus()
   private cursor: PromptInputHistoryCursor = PROMPT_INPUT_HISTORY_START
   /** The message of the last send while its action may still fail, and whether it was replaced since. */
-  private sent: { message: PromptInputMessage; edited: boolean } | null = null
+  private sent: {
+    message: PromptInputMessage
+    /** The files each source gave. */
+    sources: readonly (readonly [FileUploadLink, readonly File[]])[]
+    edited: boolean
+  } | null = null
   /** A failed message the field could not take back: the newest entry to recall. */
   private kept: string | null = null
   private stopController: AbortController | null = null
@@ -258,43 +264,55 @@ export class PromptInputController {
     })
     const read = () => this.context.set('coarse', source.getSnapshot())
     read()
-    const stops = [source.subscribe(read), onFileUploadLinks(() => this.findFileUpload())]
-    this.findFileUpload()
+    const stops = [source.subscribe(read), onFileUploadLinks(() => this.findFileSources())]
+    this.findFileSources()
     const { actionsRef } = this.options
     if (actionsRef) actionsRef.current = this.actions
     return () => {
       for (const stop of stops) stop()
       if (actionsRef?.current === this.actions) actionsRef.current = null
-      this.setFileUpload(null)
+      this.setFileSources([])
       if (this.form === form) this.form = null
     }
   }
 
-  private findFileUpload() {
+  private findFileSources() {
     const form = this.form
-    const inside = form ? fileUploadLinks().filter((link) => contains(form, link.element)) : []
-    if (process.env.NODE_ENV !== 'production' && inside.length > 1) {
-      warn(PROMPT_INPUT_SECOND_FILE_UPLOAD_WARNING)
-    }
-    this.setFileUpload(inside[0] ?? null)
+    this.setFileSources(
+      form ? fileUploadLinks().filter((link) => contains(form, link.element)) : [],
+    )
   }
 
-  private setFileUpload(link: FileUploadLink | null) {
-    if (link === this.fileUpload) return
-    this.stopWatchingFiles?.()
-    this.stopWatchingFiles = null
-    this.fileUpload = link
-    if (!link) {
-      this.context.set('files', 0)
-      this.context.set('filesPending', false)
-      return
+  private setFileSources(links: readonly FileUploadLink[]) {
+    const known = [...this.fileSources.keys()]
+    if (known.length === links.length && links.every((link) => this.fileSources.has(link))) return
+    for (const [link, stop] of this.fileSources) {
+      if (links.includes(link)) continue
+      stop()
+      this.fileSources.delete(link)
     }
-    this.stopWatchingFiles = link.watch(() => {
-      const count = link.files().length
-      if (this.sent && count > 0) this.sent.edited = true
-      this.context.set('files', count)
-      this.context.set('filesPending', link.pending())
-    })
+    for (const link of links) {
+      if (this.fileSources.has(link)) continue
+      this.fileSources.set(link, () => {})
+      const stop = link.watch(() => {
+        if (this.sent && (link.files().length > 0 || link.isTaken?.())) this.sent.edited = true
+        this.readFiles()
+      })
+      this.fileSources.set(link, stop)
+    }
+    this.readFiles()
+  }
+
+  private readFiles() {
+    const links = [...this.fileSources.keys()]
+    this.context.set(
+      'files',
+      links.reduce((count, link) => count + link.files().length, 0),
+    )
+    this.context.set(
+      'filesPending',
+      links.some((link) => link.pending()),
+    )
   }
 
   attachInput(element: HTMLTextAreaElement) {
@@ -456,14 +474,15 @@ export class PromptInputController {
   private send(reason: PromptInputSubmitReason, event: Event) {
     const input = this.input
     const text = input?.value ?? this.state.text
-    const files = this.fileUpload ? [...this.fileUpload.files()] : []
+    const sources = [...this.fileSources.keys()].map((link) => [link, [...link.files()]] as const)
+    const files = sources.flatMap(([, own]) => own)
     const message: PromptInputMessage = { text, files }
     const details = createPromptInputSubmitDetails(reason, event, this.submitElement ?? undefined)
     this.options.onSubmit?.(message, details)
     if (details.isCanceled) return
     this.cursor = PROMPT_INPUT_HISTORY_START
     this.kept = null
-    this.sent = { message, edited: false }
+    this.sent = { message, sources, edited: false }
     this.writing = true
     try {
       if (input) writeText(input, '', 'end')
@@ -471,7 +490,7 @@ export class PromptInputController {
     } finally {
       this.writing = false
     }
-    if (files.length > 0) this.fileUpload?.write([], event)
+    for (const [link, own] of sources) if (own.length > 0) link.write([], event)
     this.announce(this.labels.sent)
     if (this.options.submitAction) {
       this.runner ??= stateActionRunner<PromptInputMessage>(
@@ -534,7 +553,7 @@ export class PromptInputController {
       sent?.message === message &&
       !sent.edited &&
       (input?.value ?? '') === '' &&
-      (this.fileUpload?.files().length ?? 0) === 0
+      ![...this.fileSources.keys()].some((link) => link.files().length > 0 || link.isTaken?.())
     if (!untouched) {
       if (message.text !== '') this.kept = message.text
       return
@@ -547,7 +566,17 @@ export class PromptInputController {
         this.writing = false
       }
     }
-    if (message.files.length > 0) this.fileUpload?.write(message.files)
+    const mounted = new Set(this.fileSources.keys())
+    for (const [link] of sent.sources) mounted.delete(link)
+    for (const [link, own] of sent.sources) {
+      // A source that was mounted again since is a new one of its kind.
+      const target = this.fileSources.has(link)
+        ? link
+        : [...mounted].find((next) => next.kind === link.kind)
+      if (!target) continue
+      mounted.delete(target)
+      if (own.length > 0) target.write(own)
+    }
   }
 
   /** A press of the Submit: a stop while busy; a send is the form's own submission. */
@@ -587,33 +616,13 @@ export class PromptInputController {
       if (!before.endsWith(replace)) return
       start -= replace.length
     }
-    if (activeElement(ownerDocument(element)) !== element) element.focus()
-    element.setSelectionRange(start, replace ? start + replace.length : end)
-    const doc = ownerDocument(element) as Document & { execCommand?: Document['execCommand'] }
-    let inserted = false
-    if (typeof doc.execCommand === 'function') {
-      try {
-        inserted =
-          text === ''
-            ? doc.execCommand('delete', false)
-            : doc.execCommand('insertText', false, text)
-      } catch {
-        inserted = false
-      }
-    }
-    if (!inserted) {
-      element.setRangeText(text, start, element.selectionEnd ?? start, 'end')
-      const EventConstructor = ownerWindow(element).InputEvent ?? InputEvent
-      element.dispatchEvent(
-        new EventConstructor('input', { bubbles: true, inputType: 'insertText', data: text }),
-      )
-    }
+    insertText(element, text, start, replace ? start + replace.length : end)
   }
 
   dispose() {
     this.stopController?.abort()
     this.stopController = null
-    this.setFileUpload(null)
+    this.setFileSources([])
   }
 }
 
@@ -754,11 +763,13 @@ const promptInputInputOptions = /* @__PURE__ */ defineOptions({
   ...base.options,
   /** The enclosing PromptInput.Root's instance. */
   root: /* @__PURE__ */ opt.value<AnyInstance | undefined>({ internal: true }),
+  completion: /* @__PURE__ */ opt.value<AnyInstance | undefined>({ internal: true }),
 })
 
 type RootLink = Linked<typeof promptInputPrimitive>
 interface InputView {
   readonly root: RootLink | undefined
+  readonly completion: Linked<typeof inlineCompletionPrimitive> | undefined
   readonly field: { readonly disabled: boolean; readonly name?: string | undefined }
   readonly value?: unknown
 }
@@ -775,6 +786,8 @@ const inputBusy = (state: InputView) => {
   const flags = rootOptions(state)
   return flags ? busyOf(rootState(state), flags) : false
 }
+const completionOf = (state: InputView) =>
+  (state.completion?.instance.api as InlineCompletionApi | undefined)?.controller
 const inputEmpty = (state: InputView) => (state.root ? emptyOf(rootState(state)) : true)
 
 type BaseSlot = {
@@ -799,6 +812,10 @@ const promptInputInputDefinition = /* @__PURE__ */ definePrimitive({
       ...linked<typeof promptInputPrimitive>(),
       initial: (options as { root?: AnyInstance }).root,
     } as unknown as ReturnType<typeof linked<typeof promptInputPrimitive>>,
+    completion: {
+      ...linked<typeof inlineCompletionPrimitive>(),
+      initial: (options as { completion?: AnyInstance }).completion,
+    } as unknown as ReturnType<typeof linked<typeof inlineCompletionPrimitive>>,
   }),
   api: base.api as never,
   slots: (slot) => {
@@ -820,9 +837,12 @@ const promptInputInputDefinition = /* @__PURE__ */ definePrimitive({
           },
           'data-busy': (state: InputView) => on(inputBusy(state)),
           'data-empty': (state: InputView) => on(inputEmpty(state)),
+          writingsuggestions: (state: InputView) => (state.completion ? 'false' : undefined),
+          'data-suggestion': (state: InputView) => on(state.completion?.state.shown),
         },
         on: {
           keydown: (event, part) => {
+            completionOf(part.state as InputView)?.keydown(event, part.el)
             const api = (part.state as InputView).root?.instance.api as PromptInputApi | undefined
             api?.controller.keydown(event, part.el as HTMLTextAreaElement)
           },
@@ -832,13 +852,20 @@ const promptInputInputDefinition = /* @__PURE__ */ definePrimitive({
           const state = () => part.state as InputView
           const api = state().root?.instance.api as PromptInputApi | undefined
           const detach = api?.controller.attachInput(el as HTMLTextAreaElement)
-          const instance = (part.api as { instance: AnyInstance }).instance
+          const { controller: sizing, instance } = part.api as {
+            controller: TextareaAutosizeController
+            instance: AnyInstance
+          }
+          const completion = completionOf(state())
+          const detachCompletion = completion?.attachInput(el as HTMLTextAreaElement, sizing)
           const stop = instance.watch((tracker) => {
             const value = (instance.view(tracker).state as InputView).value
             if (value != null) api?.controller.setText(String(value))
+            completion?.valueChanged()
           })
           return () => {
             stop()
+            detachCompletion?.()
             detach?.()
             release?.()
           }

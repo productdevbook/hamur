@@ -425,6 +425,7 @@ class PartElement extends Base {
 
   #connectRoot() {
     const config = this.#config
+    if (config.hooks?.defer?.(this)) return
     if (!this.#instance) {
       this.#ids = this.id || `base-ui-w${(sequence += 1)}`
       this.#instance = createInstance(config.primitive, {
@@ -711,9 +712,8 @@ class PartElement extends Base {
       return
     }
     const serverHidden = !binding.adopted && target === this && target.hasAttribute('hidden')
-    if (binding.hidden || hiddenByPart.has(target) || serverHidden) {
-      target.removeAttribute('hidden')
-      hiddenByPart.delete(target)
+    if (hiddenByPart.delete(target) || binding.hidden || serverHidden) {
+      if (attrs.hidden === undefined) target.removeAttribute('hidden')
       restore(target)
     }
     binding.hidden = false
@@ -842,8 +842,8 @@ class PartElement extends Base {
     if (this.#pending) this.#settle()
     if (!this.#instance) return
     const { form, primitive, hooks } = this.#config
-    const own = this.#form?.reset() || form?.ownReset
-    const keys = own ? (form?.resetKeys ?? []) : controlledKeys(primitive.options)
+    const handled = this.#form?.reset() || form?.ownReset
+    const keys = handled ? (form?.resetKeys ?? []) : controlledKeys(primitive.options)
     for (const key of keys) {
       const descriptor = primitive.options[key]
       const value = isAttribute(descriptor)
@@ -965,16 +965,12 @@ class PartElement extends Base {
     })
   }
 
-  /** Binds a part again, to the root it finds now. */
-  static reattach(element: Element) {
-    if (!(element instanceof PartElement) || element.#config.root) return
-    element.#detach()
-    element.#attach()
-  }
-
-  /** Binds a part not bound yet, to the root it finds now. */
-  static attach(element: Element) {
-    if (element instanceof PartElement && !element.#config.root) element.#attach()
+  static attach(element: Element, rebind = false) {
+    if (!(element instanceof PartElement)) return
+    if (!element.#config.root) {
+      if (rebind) element.#detach()
+      element.#attach()
+    } else if (!element.#instance && element.isConnected) element.#connectRoot()
   }
 
   /** The instance of a root element, once it connected. */
@@ -1028,7 +1024,7 @@ class PartElement extends Base {
 /** The instance of a root element (`undefined` before it connects): a provider's, for its parts. */
 export const instanceOf = (element: Element) => PartElement.instanceOf(element)
 /** Binds a part again, to the root it finds now (a trigger whose handle a root attached). */
-export const reattach = (element: Element) => PartElement.reattach(element)
+export const reattach = (element: Element) => PartElement.attach(element, true)
 /** Binds a part that is not bound yet (a cell before its row, which checks it). */
 export const attach = (element: Element) => PartElement.attach(element)
 /** Whether a property set the option `key` of an element (a value no attribute holds). */
@@ -1092,6 +1088,8 @@ export interface PartHooks {
     /** The element the attributes are written to. */
     target: HTMLElement,
   ): Record<string, string | undefined>
+  /** Wait for the owner to supply the initial options and call attach. */
+  defer?(host: HTMLElement): boolean
   /** The root a part outside one binds to (a trigger's, through its handle). */
   rootOf?(host: HTMLElement): Element | null | undefined
   /** The part binds again on new slot props (its `bind` runs work for the props it binds with). */

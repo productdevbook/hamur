@@ -133,7 +133,7 @@ async function readOf(
   }
   if (found.problem) throw refuse(`it ${found.problem}`)
   if (isPageName(handler)) throw refuse("the page needs the name for itself; rename the handler")
-  const params = spelled(buildPage(file, file.slice(file.lastIndexOf(".")), pagesDir, undefined).path)
+  const params = spelled(buildPage(file, file.slice(file.lastIndexOf(".")), pagesDir).path)
   const page = posix(relative(root, join(pagesDir, file)))
   const key = readKey(handler)
   const fields = inputFields(await Bun.file(join(root, found.file)).text(), found.exported)

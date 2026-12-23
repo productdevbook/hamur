@@ -1,0 +1,75 @@
+/*
+ * InlineCompletion: a textarea with the suggestion drawn after its caret in the muted color. The
+ * Accept is for touch screens, so a fine pointer does not see it.
+ */
+.inline-completion-box {
+  width: min(440px, 100vw - 48px);
+}
+.inline-completion {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.inline-completion-field {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  outline: 0;
+  resize: none;
+}
+.inline-completion-field::placeholder {
+  color: var(--demo-muted);
+}
+.inline-completion-field:focus-visible {
+  border-color: var(--demo-accent);
+}
+.inline-completion-ghost {
+  color: var(--demo-muted);
+}
+.inline-completion-accept {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 13px;
+}
+.inline-completion-accept[hidden] {
+  display: none;
+}
+@media (pointer: fine) {
+  .inline-completion-accept {
+    display: none;
+  }
+}
+.inline-completion-prompt {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0;
+}
+.inline-completion-prompt .inline-completion-field {
+  flex: 1;
+  min-width: 0;
+}
+.inline-completion-sent {
+  overflow-wrap: anywhere;
+}
+@media (forced-colors: active) {
+  .inline-completion-ghost {
+    color: GrayText;
+  }
+}

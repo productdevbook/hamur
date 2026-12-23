@@ -20,13 +20,12 @@ export interface SlotsContext {
 
 interface ShownSlot {
   tree: RenderTree
-  data: Record<string, unknown>
   reads: Record<string, unknown>
 }
 
 export function createSlots(parent: SlotsContext) {
   const { clearError, state } = parent
-  /** The tree each slot on screen shows, by `<owner>@<slot>`, with its routes' data and reads; a slot with no page for the next URL keeps it. */
+  /** The tree each slot on screen shows, by `<owner>@<slot>`, with its routes' reads; a slot with no page for the next URL keeps it. */
   let shownSlots = new Map<string, ShownSlot>()
   /** What the slots of `match` render, for their CSS, a slot without a page keeping the one on screen. */
   function slotNames(match: TableMatch): string[] {
@@ -37,7 +36,7 @@ export function createSlots(parent: SlotsContext) {
       ),
     ]
   }
-  /** Puts the slots of `match` in `tree`, the data of a kept or repainted slot and the reads of a kept one in `payload`, then records them as on screen. */
+  /** Puts the slots of `match` in `tree` and the reads of a kept one in `payload`, then records them as on screen. */
   function outlets(
     tree: RenderTree,
     match: TableMatch,
@@ -46,7 +45,6 @@ export function createSlots(parent: SlotsContext) {
     payload: Payload,
   ): RenderTree {
     if (!slots.length && !shownSlots.size) return tree
-    const data = (payload.data ??= {}) as Record<string, unknown>
     const reads = { ...(payload.reads as Record<string, unknown> | undefined) }
     const kept = (owner: string, name: string) => {
       const shown = shownSlots.get(`${owner}@${name}`)?.tree
@@ -64,24 +62,19 @@ export function createSlots(parent: SlotsContext) {
       const outlet = tree.components.find((entry) => entry.id === owner)?.outlets?.[slot.name]
       if (!outlet) continue
       const key = slotKey(match, slot)
-      const before = shownSlots.get(key)?.data ?? {}
+      const before = slot.match ? {} : (shownSlots.get(key)?.reads ?? {})
       const own: Record<string, unknown> = {}
-      const readBefore = slot.match ? {} : (shownSlots.get(key)?.reads ?? {})
-      const ownReads: Record<string, unknown> = {}
       for (const { id } of outlet.components) {
-        if (!Object.hasOwn(data, id) && Object.hasOwn(before, id)) data[id] = before[id]
-        if (Object.hasOwn(data, id)) own[id] = data[id]
-        if (!Object.hasOwn(reads, id) && Object.hasOwn(readBefore, id)) reads[id] = readBefore[id]
-        if (Object.hasOwn(reads, id)) ownReads[id] = reads[id]
+        if (!Object.hasOwn(reads, id) && Object.hasOwn(before, id)) reads[id] = before[id]
+        if (Object.hasOwn(reads, id)) own[id] = reads[id]
       }
-      next.set(key, { tree: outlet, data: own, reads: ownReads })
+      next.set(key, { tree: outlet, reads: own })
     }
     shownSlots = next
     const over = state.interception
     const owner = over && tree.components.find((entry) => entry.id === over.owner)
     if (owner) {
       owner.outlets = { ...owner.outlets, [over.slot]: over.tree }
-      Object.assign(data, over.data)
       Object.assign(reads, over.reads)
     }
     if (Object.keys(reads).length) payload.reads = reads

@@ -26,6 +26,7 @@ import {
   install,
   makeNavigator,
   page,
+  readPage,
   root,
   routesAnswer,
   settle,
@@ -472,28 +473,24 @@ describe("the redirect of a server function", () => {
       ...(batch ? { batch } : {}),
     })
 
-  /** `/shop` is a kept layout with a load around `/shop/new` and `/shop/posts`; `/c` has its own. */
-  async function shopSetup(load: Record<string, () => unknown> = {}) {
+  /** `/shop` is a kept parent page with a read around `/shop/new` and `/shop/posts`; `/c` has its own. */
+  async function shopSetup(answers: Record<string, () => unknown> = {}) {
     const runs: Record<string, number> = {}
     const updates: string[] = []
-    const loaded = (name: string, path: string) => ({
-      ...page(name, path, true),
-      sharedLoader: async () => ({
-        load: () => {
-          runs[name] = (runs[name] ?? 0) + 1
-          return load[name]?.() ?? { n: runs[name] }
-        },
-      }),
-    })
+    const reading = (name: string, path: string) =>
+      readPage(name, path, () => {
+        runs[name] = (runs[name] ?? 0) + 1
+        return answers[name]?.() ?? { n: runs[name] }
+      })
     const made = (navigator = makeNavigator({
       root,
       routes: [
         page("index", "/"),
         {
-          ...loaded("shop", "/shop"),
-          children: [page("shop-new", "/shop/new"), loaded("shop-posts", "/shop/posts")],
+          ...reading("shop", "/shop"),
+          children: [page("shop-new", "/shop/new"), reading("shop-posts", "/shop/posts")],
         },
-        loaded("c", "/c"),
+        reading("c", "/c"),
       ],
       baseURL: "/",
       payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
@@ -515,7 +512,7 @@ describe("the redirect of a server function", () => {
     return () => release()
   }
 
-  test("opens its target with a fresh load of every route, the kept layout and a prefetched page included, and asks no blocker", async () => {
+  test("opens its target with a fresh read of every route, the kept parent and a prefetched page included, and asks no blocker", async () => {
     stubFetch(() => fnRedirect("/shop/posts"))
     const { navigator, runs, types } = await shopSetup()
     await navigator.prefetch("/shop/posts")
@@ -570,7 +567,7 @@ describe("the redirect of a server function", () => {
     expect(updates.at(-1)).toBe("/c")
   })
 
-  test("that came while the other navigation still loads waits for it, then refreshes the page it opened", async () => {
+  test("that came while the other navigation still reads makes it read again, as the call may have changed that, then refreshes the page it opened", async () => {
     const release = heldAnswer(() => fnRedirect("/shop/posts"))
     const loads: Array<() => void> = []
     const { navigator, runs } = await shopSetup({
@@ -584,12 +581,14 @@ describe("the redirect of a server function", () => {
     await settle()
     expect(runs.c).toBe(1)
     loads[0]!()
-    await going
     await until(() => loads.length === 2)
     loads[1]!()
+    await going
+    await until(() => loads.length === 3)
+    loads[2]!()
     await settle()
     expect(location.href).toBe("http://localhost/c")
-    expect(runs).toEqual({ shop: 1, c: 2 })
+    expect(runs).toEqual({ shop: 1, c: 3 })
   })
 
   test("leaves a navigation that waits for a blocker's answer alone", async () => {

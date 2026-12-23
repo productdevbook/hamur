@@ -2,20 +2,11 @@
 import { ContextMenu } from '@hamur/ui-vue/context-menu'
 import { play } from './_play'
 
-const areaStyle = {
-  padding: '32px 48px',
-  border: '1px dashed var(--demo-border)',
-  borderRadius: '12px',
-  color: 'var(--demo-muted)',
-  fontSize: '14px',
-  userSelect: 'none',
-  WebkitUserSelect: 'none',
-} as const
 </script>
 
 <template>
   <ContextMenu.Root v-bind="play('Root')">
-    <ContextMenu.Trigger :style="areaStyle" v-bind="play('Trigger')"
+    <ContextMenu.Trigger class="context-area" v-bind="play('Trigger')"
       >Right click here</ContextMenu.Trigger
     >
     <ContextMenu.Portal v-bind="play('Portal')">

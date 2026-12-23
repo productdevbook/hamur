@@ -33,7 +33,7 @@ export const ROADMAP: { generatedAt: string; milestones: Milestone[] } = {
     {
       id: "M3",
       name: "Data and pages",
-      goal: "Layouts, nested routes, page meta, middleware, loaders, state, head and errors work the same in every library.",
+      goal: "Layouts, nested routes, page meta, middleware, page data, state, head and errors work the same in every library.",
       closed: 22,
       total: 22,
     },
@@ -89,21 +89,21 @@ export const ROADMAP: { generatedAt: string; milestones: Milestone[] } = {
     {
       id: "M10",
       name: "Forms and mutations",
-      goal: "A page posts a form to its own server file and gets typed results, pending state and fresh loader data in every adapter with and without JavaScript, and components call typed server functions.",
+      goal: "A page posts a form to its own server file and gets typed results, pending state and fresh page data in every adapter with and without JavaScript, and components call typed server functions.",
       closed: 33,
       total: 34,
     },
     {
       id: "M11",
       name: "Request context and data flow",
-      goal: "Any server code reaches the request without passing it, components read and shape the request, and loaders re-run exactly when their inputs change.",
+      goal: "Any server code reaches the request without passing it, components read and shape the request, and reads run again exactly when their inputs change.",
       closed: 41,
       total: 41,
     },
     {
       id: "M12",
       name: "Typed end to end and environments",
-      goal: "Routes, links, loaders, fetches, env and modes are typed from the files, and every build mode reads its own env.",
+      goal: "Routes, links, page data, fetches, env and modes are typed from the files, and every build mode reads its own env.",
       closed: 24,
       total: 24,
     },
@@ -159,7 +159,7 @@ export const ROADMAP: { generatedAt: string; milestones: Milestone[] } = {
     {
       id: "M20",
       name: "Streaming, islands and partial hydration",
-      goal: "Every adapter streams, loaders stream deferred values, and a page can ship only the components that need JavaScript.",
+      goal: "Every adapter streams, lazy reads arrive in the same answer, and a page can ship only the components that need JavaScript.",
       closed: 41,
       total: 41,
     },

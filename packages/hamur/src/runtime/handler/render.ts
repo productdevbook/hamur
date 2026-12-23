@@ -7,7 +7,6 @@ import type {
   ResolvedRoute,
 } from "../../adapter/types.ts"
 import type { RouteRule } from "../../config/types.ts"
-import type { UrlReads } from "../../app/url-reads.ts"
 import type { AppConfigs, AppContext } from "../../app/app.ts"
 import type { DocumentTemplate } from "../../shared/document-template.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
@@ -26,7 +25,6 @@ import { HAMUR_E2106 } from "../../shared/diagnostics/server/HAMUR_E2106.ts"
 import { HAMUR_E2122 } from "../../shared/diagnostics/server/HAMUR_E2122.ts"
 import { HAMUR_W2016 } from "../../shared/diagnostics/server/HAMUR_W2016.ts"
 import { HAMUR_W2018 } from "../../shared/diagnostics/server/HAMUR_W2018.ts"
-import { HAMUR_E2107 } from "../../shared/diagnostics/server/HAMUR_E2107.ts"
 import {
   type AppRootLoader,
   appRootOf,
@@ -64,8 +62,8 @@ import {
   type SlotErrors,
   slotInput,
   slotKey,
-  type SlotLoad,
-  slotLoads,
+  type SlotPage,
+  slotsWithReads,
   type TableMatch,
   toResolvedRoute,
   withOutlets,
@@ -76,7 +74,6 @@ import {
   documentClose,
   documentEnd,
   documentStart,
-  embeddedPayload,
   entryScript,
   envScript,
   importMapTag,
@@ -97,9 +94,9 @@ import {
   type TeleportElement,
   withImportMap,
 } from "../document.ts"
-import { createError, type ErrorPageProps, type HamurError } from "../../app/error.ts"
+import { createError, type HamurError } from "../../app/error.ts"
 import { stripBase } from "../../shared/url.ts"
-import { eventStage, type HamurEvent, runtimeInfo, type RuntimeInfo } from "../../server/event.ts"
+import { inputOf, eventStage, type HamurEvent, runtimeInfo, type RuntimeInfo } from "../../server/event.ts"
 import { servePublic, type StaticOptions } from "../../shared/static.ts"
 import { useRuntimeEnv } from "../../server/runtime-env.ts"
 import { withoutFormKey } from "../../app/form.ts"
@@ -116,24 +113,17 @@ import { scopedApp } from "../../shared/app-id.ts"
 import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
 import { notesOf } from "./notes.ts"
-import { byLevel, pickReads, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
+import { createReadClock, pickReads, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
-import { createRouteContextValues, type RouteContext } from "../../app/route-context.ts"
+import { createRouteContextValues } from "../../app/route-context.ts"
 import { abortedError, type MiddlewareRecord, runMiddleware } from "../../app/middleware.ts"
 import { type HamurRedirect, isRedirect, isRewrite } from "../../app/redirect.ts"
-import { holdDeferred, limitSettled } from "../shells.ts"
+import { limitSettled } from "../shells.ts"
 import { appendLinks, preloadLinks, sendEarlyHints } from "../../server/early-hints.ts"
 import { deferredEntries, heldPromise, settledOf } from "../../shared/deferred.ts"
 import { type DeferredValues, deferValues, settleWithin, type SettlingValues } from "../deferred.ts"
 import { wireStatusText } from "../../server/handler.ts"
-import {
-  type BaseLoaderContext,
-  type LoaderContext,
-  type LoaderOutcome,
-  type LoaderRoute,
-  primedEntries,
-} from "../../app/loader.ts"
 import { payloadTypesOf } from "../../app/payload.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { type KeepAliveOption, markKeepAlive } from "../../app/keepalive-key.ts"
@@ -156,7 +146,6 @@ import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
 import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
 import { calledNoStore, markNoStore, refuseReadPage } from "../../server/cache.ts"
-import { documentHeaders } from "../../shared/document-headers.ts"
 import { requireFileAccess } from "../../server/file-access.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
@@ -312,18 +301,7 @@ export interface PageRenderContext {
   sampledTrace: (event: HamurEvent) => TraceState | undefined
   answerable: (redirect: HamurRedirect, event: HamurEvent, url: URL) => HamurRedirect
   redirectResponse: (redirect: { to: string; status: number }, headers: Headers) => Response
-  loaderContext: (
-    event: HamurEvent,
-    url: URL,
-    route: LoaderContext["route"],
-    context: RouteContext,
-  ) => BaseLoaderContext
-  loaderChain: ShellContext["loaderChain"]
-  loadersOf: ShellContext["loadersOf"]
   readsOf: ShellContext["readsOf"]
-  sharedContext: ShellContext["sharedContext"]
-  loadFileOf: (route: LoaderRoute) => string
-  reportPrime: (message: string) => void
   maskRendered: ShellContext["maskRendered"]
   maskedValue: (raw: unknown) => HamurError
   normalizeError: (raw: unknown) => HamurError
@@ -367,7 +345,6 @@ export interface PageRenderContext {
   ) => Promise<Response>
   noPage: () => HamurError
   tracedMiddleware: (trace: TraceState | undefined) => MiddlewareRecord[]
-  tracedLoaders: (trace: TraceState | undefined, chain: LoaderRoute[]) => LoaderRoute[]
   notFailedByRedirect: <T>(span: RecordingSpan, work: () => T | Promise<T>) => Promise<T>
 }
 
@@ -499,22 +476,16 @@ export async function pageResponse(
     answerable,
     layouts,
     streamTimeout,
-    loaderContext,
     server,
     manifest,
     notFoundHydrate,
     crossOrigin,
-    loadersOf,
     readsOf,
-    tracedLoaders,
-    loaderChain,
-    sharedContext,
     maskRendered,
     callErrorHook,
     hooks,
     report,
     baseURL,
-    reportPrime,
     resumes,
     configsOf,
     buildIdField,
@@ -558,7 +529,7 @@ export async function pageResponse(
     respond,
     noPage,
   } = pageContext
-  const url = withoutFormKey(new URL(event.request.url))
+  const url = withoutFormKey(new URL(inputOf(event).url))
   const href = hrefOf(event)
   const page = marked || lostOnly ? undefined : formPost ? matchRoute(url) : findRoute(url)
   const lost = page ? undefined : notFoundMatch(pageContext, url, marked)
@@ -567,8 +538,8 @@ export async function pageResponse(
   const { chain } = match
   const leaf = chain.at(-1)
   const island = leaf ? leaf.islands === true : notFoundHydrate === "islands"
-  const full = isFullPayload(event.request)
-  const base = rule.ssr ?? (ssr || isFullRender(event.request))
+  const full = isFullPayload(inputOf(event))
+  const base = rule.ssr ?? (ssr || isFullRender(inputOf(event)))
   const shell = island || full ? undefined : knownShell(base, chain)
   const modules = shell ?? (await loadModules(chain))
   if (metrics && leaf) eventStage(event).route = leaf.path
@@ -604,7 +575,7 @@ export async function pageResponse(
   if (rewritten) route.mask = rewritten.from
   const meta = route.meta
   const islandPage = island ? { file: typeof leaf?.file === "string" ? leaf.file : (leaf?.name ?? "") } : undefined
-  const building = shellBuildOf(event.request)
+  const building = shellBuildOf(inputOf(event))
   if (building && (!scripts || meta.scripts === false)) {
     building.refused = `${url.pathname} is script-free, and the holes of a shell are filled by scripts`
     return new Response(null, { status: 500 })
@@ -614,7 +585,7 @@ export async function pageResponse(
     cached ||
     formPost ||
     notesOf(event).pageAsk ||
-    isPrerender(event.request) ||
+    isPrerender(inputOf(event)) ||
     rule.prerender !== "shell" ||
     cachesAnswers(rule) ||
     event.context.htmlLimitedBot === true ||
@@ -665,8 +636,8 @@ export async function pageResponse(
     return new Response(null, { status: 500 })
   }
   if (building && app) limitSettled(app.asyncData, building, streamTimeout)
-  const ctx = loaderContext(event, url, route, context)
-  if (stored && app) return shellStep(shellContext, event, url, stored, match, chain, layout, ctx, app)
+  event.params = route.params
+  if (stored && app) return shellStep(shellContext, event, url, stored, match, chain, route, app)
   const hints =
     server.earlyHints &&
     page &&
@@ -675,7 +646,7 @@ export async function pageResponse(
     !building &&
     !formPost &&
     !islandPage &&
-    !isPrerender(event.request) &&
+    !isPrerender(inputOf(event)) &&
     event.method === "GET"
       ? preloadLinks(
           routeAssets(manifest, chain, layout, false, slotEntryNames(match)),
@@ -687,10 +658,7 @@ export async function pageResponse(
   if (hints.length) sendEarlyHints(event, hints)
   const data: Record<string, unknown> = {}
   const readData: Record<string, Record<string, unknown>> = {}
-  const deps: Record<string, string[]> = {}
-  const urlReads: Record<string, UrlReads> = {}
-  const modes = new Map<string, "never" | "auto">()
-  at(event, "loader")
+  at(event, "read")
   const loadedAt = Date.now()
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
@@ -706,65 +674,43 @@ export async function pageResponse(
     })
     return holding
   }
+  const readClock = serverTiming ? createReadClock() : undefined
+  const waitFor: typeof readsOf = readClock
+    ? (event, owners, ...rest) => readClock.wait(owners, () => readsOf(event, owners, ...rest))
+    : readsOf
   const owners = loading ? readsNow(readOwners(loaded, layout, layouts)) : []
   const reading = owners.length
-    ? readsOf(event, owners, { ...readPlace(match, route), path: route.path, lost: lost !== undefined }, runs)
+    ? waitFor(event, owners, { ...readPlace(match, route), path: route.path, lost: lost !== undefined }, runs)
     : undefined
-  const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, loading).map((slot) => ({
+  const slotPages = slotsWithReads(match, loading ? caught?.failure?.index : -1).map((slot) => ({
     slot,
     slotOwners: readsNow(readOwners(slot.match.chain, undefined, layouts)),
   }))
   const eachSlot = slotPages.map(async ({ slot, slotOwners }) => {
     const input = await slotInput(url, slot.match)
-    const { chain: slotChain } = slot.match
-    const [loads, reads] = await Promise.all([
-      loadersOf(
-        event,
-        tracedLoaders(trace, loaderChain(slotChain, undefined)),
-        { ...ctx, ...input },
-        app ? { shared: sharedContext(app, event) } : {},
-      ),
-      slotOwners.length ? readsOf(event, slotOwners, { ...readPlace(slot.match, input), path: route.path }, runs) : [],
-    ])
-    return {
-      slot,
-      outcomes: byLevel(
-        slotChain.map(({ name }) => name),
-        loads,
-        reads,
-      ),
-    }
+    const outcomes = slotOwners.length
+      ? await waitFor(event, slotOwners, { ...readPlace(slot.match, input), path: route.path }, runs)
+      : []
+    return { slot, outcomes }
   })
   const slotRuns = Promise.all(eachSlot)
   slotRuns.catch(() => {})
-  const loads = loading
-    ? await loadersOf(
-        event,
-        tracedLoaders(trace, loaderChain(loaded, layout)),
-        ctx,
-        app ? { shared: sharedContext(app, event) } : {},
-      )
-    : []
-  const reads = reading ? await reading : []
+  const ran = reading ? await reading : []
   // The answer of a redirect or an error carries the headers every read set.
-  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) await Promise.allSettled(eachSlot)
-  const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
-  const outcomes: LoaderOutcome[] = []
-  const keep = (outcome: LoaderOutcome | ReadOutcome) => {
-    if (outcome.type === "reads") {
-      readData[outcome.name] = { ...outcome.data, ...heldReads.get(outcome.name) }
-      return
-    }
-    outcomes.push(outcome)
-    if (outcome.type !== "data") return
-    data[outcome.name] = outcome.data
-    if (outcome.serialization === "never" || outcome.serialization === "auto")
-      modes.set(outcome.name, outcome.serialization)
-    if (outcome.deps) deps[outcome.name] = outcome.deps
+  const slotsEnded =
+    reading || slotPages.some(({ slotOwners }) => slotOwners.length) ? await Promise.allSettled(eachSlot) : []
+  if (readClock) {
+    const ended = slotsEnded.flatMap((slot) => (slot.status === "fulfilled" ? slot.value.outcomes : []))
+    // The page a rewrite leads to is rendered on the same event, and its reads are those of the document.
+    if (![...ran, ...ended].some(({ type }) => type === "rewrite"))
+      readClock.add(event, [...owners, ...slotPages.flatMap((page) => page.slotOwners)])
+  }
+  const keep = ({ name, data: values }: Extract<ReadOutcome, { type: "reads" }>) => {
+    readData[name] = { ...values, ...heldReads.get(name) }
   }
   for (const outcome of ran) {
     if (outcome.type === "redirect")
-      return redirectResponse(answerable(outcome.redirect, event, url), ctx.event.response.headers)
+      return redirectResponse(answerable(outcome.redirect, event, url), event.response.headers)
     if (outcome.type === "rewrite") throw outcome.rewrite
     if (outcome.type === "error") {
       if (
@@ -777,20 +723,20 @@ export async function pageResponse(
       throw outcome.error
     }
     keep(outcome)
-    if (outcome.type === "data" && outcome.urlReads) urlReads[outcome.name] = outcome.urlReads
   }
-  const failedSlots: Array<{ slot: SlotLoad; failure: RouteFailure }> = []
+  const failedSlots: Array<{ slot: SlotPage; failure: RouteFailure }> = []
   for (const { slot, outcomes: slotOutcomes } of await slotRuns) {
     if (caught?.failure && slot.owner >= caught.failure.index) continue
     const slotCaught = boundaryCatch(slot.match.chain, normalizeError)
     for (const outcome of slotOutcomes) {
       if (outcome.type === "redirect")
-        return redirectResponse(answerable(outcome.redirect, event, url), ctx.event.response.headers)
+        return redirectResponse(answerable(outcome.redirect, event, url), event.response.headers)
       if (outcome.type === "rewrite") throw outcome.rewrite
       if (outcome.type === "error") {
         const index = slot.match.chain.findIndex((entry) => entry.name === outcome.name)
         // A file or a cached answer would keep the failure until the next build or fill.
-        if (!serverRendered || isPrerender(event.request) || !slotCaught.take(index, outcome.error)) throw outcome.error
+        if (!serverRendered || isPrerender(inputOf(event)) || !slotCaught.take(index, outcome.error))
+          throw outcome.error
         markNoStore(event)
         failedSlots.push({ slot, failure: { index, error: outcome.error } })
         break
@@ -798,27 +744,18 @@ export async function pageResponse(
       keep(outcome)
     }
   }
-  if (building && loading) holdDeferred(data)
   const readEntries = deferredEntries(readData)
-  const holeKeys = building
-    ? [
-        ...deferredEntries(data).map(({ route, key }) => ({ route, ...(key === undefined ? {} : { key }) })),
-        ...readEntries.map(({ route, key }) => ({ route, key: key!, read: true as const })),
-      ]
-    : []
   const runningReads = new Set(readEntries.map(({ promise }) => promise))
   for (const promise of runningReads) {
     const done = () => void runningReads.delete(promise)
     promise.then(done, done)
   }
   const deferred = loading
-    ? deferValues(data, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal }, readData)
+    ? deferValues(readData, { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal })
     : undefined
   let owned = false
   let unsettled: Set<number> | undefined
   try {
-    for (const outcome of outcomes)
-      if (outcome.type === "data" && outcome.head) requestHead.push(outcome.head, { layer: "route" })
     const nothingThrown = lost && caught && !caught.failure
     if (lost && caught && !caught.failure) caught.failure = { index: chain.length, error: createError({ status: 404 }) }
     if (lost && !caught) {
@@ -873,23 +810,7 @@ export async function pageResponse(
       slotErrors[slotKey(match, slot)] = await caughtBy(routes, failed, routes.at(-1)!.name, false)
     }
     if (formPost && !failure) event.response.status = formPost.status
-    await applyRouteHeaders(
-      pageContext,
-      loaderChain(failure && !lost ? chain.slice(0, failure.index + 1) : chain, layout),
-      outcomes,
-      route.params,
-      failure && !lost ? boundary!.error : undefined,
-      ctx.event.response.headers,
-    )
     at(event, "render")
-    if (app) {
-      const serialized = outcomes.filter((outcome) => outcome.type !== "data" || outcome.serialization !== "never")
-      for (const [key, { data: value }] of Object.entries(primedEntries(serialized, reportPrime))) {
-        if (value === undefined) app.asyncData.fetch(key, () => value)
-        else app.asyncData.fetch(key, () => value, { cached: value })
-      }
-    }
-
     const path = pathField(event, cached || cachesAnswers(rule) || undefined)
     const payload: Payload = {
       route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
@@ -898,10 +819,8 @@ export async function pageResponse(
       state: {},
       config: configsOf(event).config,
       serverRendered,
-      ...(Object.keys(data).length || Object.keys(readData).length ? { loadedAt } : {}),
-      ...(Object.keys(deps).length ? { deps } : {}),
-      ...(Object.keys(urlReads).length ? { urlReads } : {}),
-      ...(isPrerender(event.request) ? { prerendered: true } : {}),
+      ...(Object.keys(readData).length ? { loadedAt } : {}),
+      ...(isPrerender(inputOf(event)) ? { prerendered: true } : {}),
       ...(isDraftRequest(event) ? { draft: true } : {}),
       ...(await buildIdField()),
       ...deploymentField,
@@ -945,12 +864,11 @@ export async function pageResponse(
       (restorable === undefined && !scriptHashes && !bare && !islandPage && !foreign && (rule.stream ?? stream))
     if (deferred && !building && !(app && serverRendered && streaming && !sentWhole(event, rule, cached))) {
       await deferred.all()
-      event.request.signal.throwIfAborted()
+      inputOf(event).signal.throwIfAborted()
       // A read cut off at `app.streamTimeout` never said whether its answer may be kept, so no cache keeps it.
-      if (runningReads.size && !isPrerender(event.request)) refuseReadPage(event)
+      if (runningReads.size && !isPrerender(inputOf(event))) refuseReadPage(event)
     }
-    if (deferred && building?.settlesReads)
-      await Promise.allSettled(deferred.promises.filter((_, id) => "read" in holeKeys[id]!))
+    if (deferred && building?.settlesReads) await Promise.allSettled(deferred.promises)
     if (app && serverRendered) {
       const cut = chosen.at !== undefined && (!failure || chosen.at < failure.index) ? chosen.at : undefined
       const dataOnlyAt = bare ? undefined : cut
@@ -1001,7 +919,7 @@ export async function pageResponse(
         { errors: slotErrors },
       )
       if (dev) renderedTree = tree
-      await app.hooks.callHook("page:data", { route, data })
+      await app.hooks.callHook("page:data", { route, data: readData })
       await app.hooks.callHook("page:start", route)
       const renderContext = {
         url,
@@ -1075,7 +993,7 @@ export async function pageResponse(
       } catch (error) {
         if (!isRedirect(error)) throw error
         await app.cookies?.flush?.()
-        return redirectResponse(answerable(error, event, url), ctx.event.response.headers)
+        return redirectResponse(answerable(error, event, url), event.response.headers)
       }
       unsettled = deferred?.unsettled()
       const caughtInRender = takeCaughtRenderError(app)
@@ -1128,9 +1046,9 @@ export async function pageResponse(
         await app.asyncData.settled()
         const redirected = app.asyncData.redirected()
         if (redirected) {
-          if (typeof result.body === "string" || shellRedirect || isPrerender(event.request)) {
+          if (typeof result.body === "string" || shellRedirect || isPrerender(inputOf(event))) {
             if (typeof result.body !== "string") void result.body.cancel().catch(() => {})
-            return redirectResponse(redirected, ctx.event.response.headers)
+            return redirectResponse(redirected, event.response.headers)
           }
           if (dev) log.hamur.warn(diagnostic(HAMUR_W2018, { to: JSON.stringify(redirected.to), path: url.pathname }))
         }
@@ -1343,12 +1261,7 @@ export async function pageResponse(
               payloadTag(
                 event,
                 url,
-                embeddedPayload(
-                  pageChunks ? { ...payload, chunks: pageChunks } : payload,
-                  full ? new Map() : modes,
-                  app,
-                  written,
-                ),
+                pageChunks ? { ...payload, chunks: pageChunks } : payload,
                 nonce,
                 app,
                 payloadScript,
@@ -1391,7 +1304,7 @@ export async function pageResponse(
         : ""
     }
     await hooks.callHook("render:html", parts)
-    const { status, statusText, headers } = ctx.event.response
+    const { status, statusText, headers } = event.response
     if (
       hints.length &&
       !calledNoStore(event) &&
@@ -1406,11 +1319,9 @@ export async function pageResponse(
         : undefined
     const held = result.deferred ?? []
     if (building) {
-      const unfilled = holeKeys.find(
-        (hole, id) => "read" in hole && deferred?.unsettled().has(id) && !pending.includes(id),
-      )
+      const unfilled = readEntries.find((_, id) => deferred?.unsettled().has(id) && !pending.includes(id))
       if (unfilled) {
-        building.refused = `${url.pathname} has the lazy read "${unfilled.key}" and no page payload, as an island page has none, so nothing fills its hole in the shell; remove lazy from the read`
+        building.refused = `${url.pathname} has the lazy read "${unfilled.read}" and no page payload, as an island page has none, so nothing fills its hole in the shell; remove lazy from the read`
         return new Response(null, { status: 500 })
       }
       const late = tail()
@@ -1420,7 +1331,10 @@ export async function pageResponse(
         html,
         end,
         holes: [
-          ...pending.map((id): ShellHole => ({ kind: "deferred", id, ...holeKeys[id]! })),
+          ...pending.map((id): ShellHole => {
+            const { level, read } = readEntries[id]!
+            return { kind: "deferred", id, level, read }
+          }),
           ...(app ? await serverIslandHoles(app) : []),
         ],
       }
@@ -1446,7 +1360,7 @@ export async function pageResponse(
     const swaps = held.length
       ? settleWithin(
           held.map((part) => part.value),
-          { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal },
+          { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal },
         )
       : undefined
     const halted = new AbortController()
@@ -1467,7 +1381,7 @@ export async function pageResponse(
                 held,
                 swaps,
                 nonce,
-                AbortSignal.any([event.request.signal, halted.signal]),
+                AbortSignal.any([inputOf(event).signal, halted.signal]),
               ),
             ]
           : []),
@@ -1601,14 +1515,14 @@ async function inPlace(
   const { streamTimeout, maskRendered, appId } = context
   const waits = settleWithin(
     held.map((part) => part.value),
-    { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal },
+    { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal },
   )
   try {
     await waits.all()
   } finally {
     waits.stop()
   }
-  const { signal } = event.request
+  const { signal } = inputOf(event)
   signal.throwIfAborted()
   let html = body
   for (const [index, part] of held.entries()) {
@@ -1637,10 +1551,10 @@ function sentWhole(event: HamurEvent, rule: RouteRule, cached: boolean): boolean
   return (
     cached ||
     notesOf(event).pageAsk !== undefined ||
-    event.request.method === "HEAD" ||
+    inputOf(event).method === "HEAD" ||
     event.context.htmlLimitedBot === true ||
     rule.prerender === true ||
-    isPrerender(event.request) ||
+    isPrerender(inputOf(event)) ||
     cachesAnswers(rule)
   )
 }
@@ -1652,37 +1566,6 @@ function documentTemplateOf(context: PageRenderContext, name: unknown): Document
   const template = typeof name === "string" ? documentTemplates.get(name) : undefined
   if (!template) throw createError({ status: 500, message: `Unknown document "${String(name)}"` })
   return template
-}
-
-/** The `headers` exports of the chain's load files, outermost first; the last result sets the answer's names. */
-async function applyRouteHeaders(
-  context: PageRenderContext,
-  routes: LoaderRoute[],
-  outcomes: Array<{ name: string; type: string; data?: unknown }>,
-  params: Record<string, string | string[]>,
-  error: ErrorPageProps | undefined,
-  target: Headers,
-): Promise<void> {
-  const { loadFileOf } = context
-  let parentHeaders = new Headers()
-  for (const [index, route] of routes.entries()) {
-    if (!route.sharedLoader || !route.loader) continue
-    const mod = await route.loader()
-    if (typeof mod.headers !== "function") continue
-    const outcome = outcomes.find((entry) => entry.name === route.name && entry.type === "data")
-    const last = error !== undefined && index === routes.length - 1
-    const result = new Headers(
-      await mod.headers({
-        data: last ? undefined : outcome?.data,
-        parentHeaders,
-        ...(last ? { error } : {}),
-        params,
-      }),
-    )
-    if (result.has("set-cookie")) throw new DiagnosticError(HAMUR_E2107, { file: loadFileOf(route) })
-    for (const [name, value] of result) documentHeaders(target).set(name, value)
-    parentHeaders = result
-  }
 }
 
 /** The document through each `render:stream` hook in order; a stream a hook left unread is cancelled. */

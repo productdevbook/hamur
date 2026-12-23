@@ -17,8 +17,6 @@ export interface GivenReads {
 
 /** What one `renderPage` or `renderComponent` call gives the app it renders. */
 export interface RenderOverrides {
-  /** The matched page whose `load` answers `value` instead of running. */
-  data?: { route: string; value: unknown }
   /** The reads of the matched page, its layout and its slots that give a value instead of running. */
   reads?: GivenReads
   state?: Record<string, unknown>

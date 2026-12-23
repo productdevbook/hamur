@@ -1,0 +1,37 @@
+<div class="stack">
+  <hamur-zoomable-view id="zoomable-view-held" class="zoomable-view">
+    <hamur-zoomable-view-viewport class="zoomable-view-viewport">
+      <hamur-zoomable-view-content>
+        <img
+          class="zoomable-view-content zoomable-view-image"
+          alt="A town map: two roads cross north of a river, with a red mark at the crossing"
+          src="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%271200%27%20height%3D%27800%27%20viewBox%3D%270%200%20120%2080%27%3E%3Crect%20width%3D%27120%27%20height%3D%2780%27%20fill%3D%27%23f4efe4%27%2F%3E%3Cpath%20d%3D%27M0%2058%2030%2050%2062%2062%2092%2046%20120%2052V66L92%2060%2062%2074%2030%2062%200%2070Z%27%20fill%3D%27%239cc6e8%27%2F%3E%3Cpath%20d%3D%27M0%2030H120M44%200V80M86%200V50%27%20stroke%3D%27%23c9bfa8%27%20stroke-width%3D%273%27%20fill%3D%27none%27%2F%3E%3Cg%20fill%3D%27%23d9a066%27%3E%3Crect%20x%3D%276%27%20y%3D%276%27%20width%3D%2714%27%20height%3D%2710%27%2F%3E%3Crect%20x%3D%2724%27%20y%3D%2710%27%20width%3D%2712%27%20height%3D%2714%27%2F%3E%3Crect%20x%3D%2752%27%20y%3D%278%27%20width%3D%2722%27%20height%3D%2712%27%2F%3E%3Crect%20x%3D%2794%27%20y%3D%278%27%20width%3D%2718%27%20height%3D%2716%27%2F%3E%3Crect%20x%3D%2710%27%20y%3D%2736%27%20width%3D%2722%27%20height%3D%279%27%2F%3E%3Crect%20x%3D%2756%27%20y%3D%2738%27%20width%3D%2718%27%20height%3D%2712%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%237ba36f%27%3E%3Ccircle%20cx%3D%2738%27%20cy%3D%2740%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2714%27%20r%3D%273%27%2F%3E%3Ccircle%20cx%3D%27102%27%20cy%3D%2738%27%20r%3D%275%27%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2765%27%20cy%3D%2730%27%20r%3D%272%27%20fill%3D%27%23c2453b%27%2F%3E%3C%2Fsvg%3E"
+        />
+      </hamur-zoomable-view-content>
+    </hamur-zoomable-view-viewport>
+  </hamur-zoomable-view>
+  <div class="zoomable-view-controls">
+    <button class="button" type="button" data-zoom="1">Fit</button>
+    <button class="button" type="button" data-zoom="2">Double</button>
+    <button class="button" type="button" data-zoom="4">Closest</button>
+  </div>
+  <p class="muted" id="zoomable-view-readout">Zoom held by the page: 100%</p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/zoomable-view'
+
+  const view = document.querySelector('#zoomable-view-held')
+  const readout = document.querySelector('#zoomable-view-readout')
+  const show = (zoom) => {
+    readout.textContent = `Zoom held by the page: ${Math.round(zoom * 100)}%`
+  }
+  view.addEventListener('zoomchange', (event) => show(event.detail.value))
+  for (const button of document.querySelectorAll('[data-zoom]')) {
+    button.addEventListener('click', () => {
+      const zoom = Number(button.dataset.zoom)
+      view.zoom = zoom
+      show(zoom)
+    })
+  }
+</script>

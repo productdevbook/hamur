@@ -260,3 +260,23 @@ describe('Slider: the idioms of the Slider before the primitive', () => {
     expect(served).toEqual([byId(container, 'label').id, byId(container, 'label').id])
   })
 })
+
+describe('Slider.Root CSS variables', () => {
+  const range = (element: HTMLElement) => [
+    element.style.getPropertyValue('--slider-range-start'),
+    element.style.getPropertyValue('--slider-range-end'),
+    element.style.color,
+  ]
+
+  it('carries the range beside an author style, in the server markup and on a controlled value', async () => {
+    const style = { color: 'red' }
+    const served = document.createElement('div')
+    served.innerHTML = renderToString(<Range value={[20, 60]} style={style} />)
+    expect(range(served.firstElementChild as HTMLElement)).toEqual(['20%', '60%', 'red'])
+
+    const { container, rerender } = await render(<Range value={[20, 60]} style={style} />)
+    expect(range(byId(container, 'root'))).toEqual(['20%', '60%', 'red'])
+    await rerender(<Range value={[30, 90]} style={style} />)
+    expect(range(byId(container, 'root'))).toEqual(['30%', '90%', 'red'])
+  })
+})

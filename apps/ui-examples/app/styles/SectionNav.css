@@ -1,0 +1,179 @@
+/*
+ * Section Nav: the Indicator is the app's bar. It is placed by left and width in the List, which is
+ * positioned; without it (no script, not measured yet) the current link keeps a static underline.
+ */
+.section-nav-frame {
+  box-sizing: border-box;
+  width: 460px;
+  max-width: 100%;
+  font-size: 14px;
+}
+.section-nav-frame-resize {
+  overflow: hidden;
+  resize: horizontal;
+}
+.section-nav-frame-narrow {
+  width: 300px;
+}
+.section-nav {
+  display: block;
+}
+.section-nav-list {
+  display: flex;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-end: 1px solid var(--demo-border);
+}
+.section-nav-item {
+  display: block;
+  flex: none;
+}
+.section-nav-link {
+  display: block;
+  padding: 10px 12px;
+  color: var(--demo-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.section-nav-link:hover,
+.section-nav-link[data-active] {
+  color: var(--demo-text);
+}
+.section-nav-link:focus-visible,
+.section-nav-more-button:focus-visible,
+.section-nav-more-link:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.section-nav-list:has(.section-nav-indicator[hidden]) .section-nav-link[aria-current] {
+  box-shadow: inset 0 -2px var(--demo-accent);
+}
+.section-nav-indicator {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  left: var(--active-link-left);
+  width: var(--active-link-width);
+  height: 2px;
+  background: var(--demo-accent);
+}
+.section-nav-indicator[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .section-nav-indicator {
+    transition:
+      left 0.2s,
+      width 0.2s;
+  }
+  .section-nav-indicator[data-resizing] {
+    transition: none;
+  }
+}
+.section-nav-count {
+  margin-inline-start: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--demo-hover);
+  color: var(--demo-text);
+  font-size: 12px;
+}
+.section-nav-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* More: the Overflow List clips the row, and its Indicator holds the trigger. */
+.section-nav-row {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: clip;
+}
+.section-nav-list-more {
+  overflow: clip;
+}
+.section-nav-more {
+  display: block;
+  flex: none;
+}
+.section-nav-more[hidden],
+.section-nav-row > [hidden],
+.section-nav-list-more > [hidden] {
+  display: none;
+}
+.section-nav-more-button {
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--demo-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.section-nav-popover {
+  box-sizing: border-box;
+  z-index: 50;
+  width: 200px;
+  padding: 5px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  outline: 0;
+}
+.section-nav-more-list {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.section-nav-more-link {
+  display: block;
+  padding: 7px 10px;
+  color: var(--demo-text);
+  text-decoration: none;
+}
+.section-nav-more-link:hover {
+  background: var(--demo-hover);
+}
+
+/* Strip: the List scrolls, and fades the sides that have links out of view. */
+.section-nav-strip {
+  --section-nav-fade-left: 0px;
+  --section-nav-fade-right: 0px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scroll-padding-inline: 32px;
+}
+.section-nav-strip[data-overflow-x-start] {
+  --section-nav-fade-left: 32px;
+}
+.section-nav-strip[data-overflow-x-end] {
+  --section-nav-fade-right: 32px;
+}
+.section-nav-strip:dir(rtl)[data-overflow-x-start] {
+  --section-nav-fade-left: 0px;
+  --section-nav-fade-right: 32px;
+}
+.section-nav-strip:dir(rtl)[data-overflow-x-end] {
+  --section-nav-fade-left: 32px;
+}
+.section-nav-strip:dir(rtl)[data-overflow-x-start][data-overflow-x-end] {
+  --section-nav-fade-right: 32px;
+}
+.section-nav-strip {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--section-nav-fade-left),
+    black calc(100% - var(--section-nav-fade-right)),
+    transparent
+  );
+}

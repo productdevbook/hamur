@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/message-thread/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-message-thread-branches",
+          "attributes": [
+            {
+              "name": "branch",
+              "fieldName": "branch",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The default of `branch`."
+            },
+            {
+              "name": "branch-count",
+              "fieldName": "branchCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "How many branches the message has. Nothing is rendered for one."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "branch",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The current value; a write changes it with no `branchchange` event. The branch of the message that is shown, from 0."
+            },
+            {
+              "kind": "field",
+              "name": "branchCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "How many branches the message has. Nothing is rendered for one.",
+              "attribute": "branch-count",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "branchchange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `branch` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-message-thread-branch-previous",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-message-thread-branch-next",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Count",
+          "tagName": "hamur-message-thread-branch-count",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-branches",
+          "declaration": {
+            "name": "Root",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-branch-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-branch-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-branch-count",
+          "declaration": {
+            "name": "Count",
+            "module": "src/message-thread/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -20,7 +20,6 @@ import { isRedirect } from "./redirect.ts"
 import { toRecord } from "../shared/entries.ts"
 import { customSearchCodec, defaultSearchCodec, searchOf } from "./search-codec.ts"
 import { stripBase } from "../shared/url.ts"
-import type { LoaderModule } from "./loader.ts"
 import { loadChunk, peekChunk } from "./chunk.ts"
 import { logClient } from "./client-log.ts"
 import { locationHref, type RouteLocation } from "./location.ts"
@@ -43,26 +42,15 @@ export interface LazyRoute {
   path: string
   /** The page file, absolute on the server target and relative to `rootDir` on the client; names the page in errors. */
   file?: string
-  /** Absolute `x.load.ts`; server target only. */
-  loaderFile?: string
   component: () => Promise<PageModule>
   /** The Open Graph and Twitter image tags the build found for this page, pushed in the `"files"` layer. */
   files?: HeadInput
-  loader?: () => Promise<LoaderModule>
-  hasLoader?: boolean
   /** Server target only: the handler the page names in `entries`, which the build asks for the page's paths; the deployed bundle may leave it out. */
   entriesHandler?: () => Promise<(input?: { parent: Record<string, unknown> }) => Promise<unknown>>
-  /** `hamur dev` client only: the page's `x.load.ts`, else the page file, relative to `rootDir`; the `meta.instant` warning names it. */
-  loadFile?: string
   /** Server target only: what a document the server does not render (`ssr: false`) reads of the route's `meta`, its folder configs' included, without loading their modules. */
   shellMeta?: ResolvedRoute["meta"]
   /** The deployed server bundle holds no code of this page, only its prerendered file answers. */
   fileOnly?: true
-  /** Set only by a record built by hand. */
-  /** The query keys the route's loader reads; its `ctx.query`, `ctx.url.search` and `ctx.search` hold only these. */
-  searchKeys?: readonly string[]
-  /** The page's `x.load.ts`; such a route also has `hasLoader` (client) or `loader` (server). */
-  sharedLoader?: () => Promise<LoaderModule>
   /** The nearest route boundary covering this route. */
   error?: () => Promise<LayoutModule>
   /** The `_template` of the folder holding the page file, and that folder (`/t`, `/` for the root). */
@@ -396,11 +384,6 @@ export function folderMetasOf(module: PageModule): ResolvedRoute["meta"][] {
   return folderConfigsOf(module).map((config) => config.meta)
 }
 
-/** The routes of `chain` that run in the browser, unless kept. */
-export function localRoutes(chain: LazyRoute[], kept: ReadonlySet<string>): Set<string> {
-  return new Set(chain.filter((record) => !kept.has(record.name) && record.sharedLoader).map((record) => record.name))
-}
-
 /** The folder configs' `meta` then the page's own, the page's key winning. */
 export function metaOf(module: PageModule): ResolvedRoute["meta"] {
   return Object.assign({}, ...folderMetasOf(module), module.meta)
@@ -572,7 +555,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const own = (target: object, key: string, value: unknown) =>
   Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true })
 
-/** The error of one route of the chain (its load, middleware or search schema), `index` its place in the chain. */
+/** The error of one route of the chain (its reads, middleware or search schema), `index` its place in the chain. */
 export interface RouteFailure {
   index: number
   error: unknown
@@ -915,7 +898,7 @@ export interface ShownFailure {
   error: ErrorPageProps
 }
 
-/** `payload.slotErrors`: what the outlet of each slot whose `load` failed shows, by `<owner>@<slot>`. */
+/** `payload.slotErrors`: what the outlet of each slot whose reads failed shows, by `<owner>@<slot>`. */
 export type SlotErrors = Record<string, ShownFailure>
 
 /** The key of a slot of `match` in `payload.slotErrors`. */
@@ -1076,19 +1059,17 @@ export function slotEntryNames(match: TableMatch): string[] {
 }
 
 /** A slot of a chain that has a page for the URL. */
-export type SlotLoad = SlotMatch & { match: TableMatch }
+export type SlotPage = SlotMatch & { match: TableMatch }
 
-/** The slots of `match` with a page for the URL and a `load`, or `reads` where the caller runs them, of owners before index `below` (a caught failure: the owners from there on do not render). */
-export function slotLoads(match: TableMatch, below = Infinity, reads = false): SlotLoad[] {
+/** The slots of `match` with a page for the URL that has `reads`, of owners before index `below` (a caught failure: the owners from there on do not render). */
+export function slotsWithReads(match: TableMatch, below = Infinity): SlotPage[] {
   return (match.slots ?? []).filter(
-    (slot): slot is SlotLoad =>
-      slot.match !== undefined &&
-      slot.owner < below &&
-      slot.match.chain.some((route) => route.hasLoader || route.loader || (reads && route.reads)),
+    (slot): slot is SlotPage =>
+      slot.match !== undefined && slot.owner < below && slot.match.chain.some((route) => route.reads),
   )
 }
 
-/** The params and search a slot's `load`s get: its own pattern's params and its own pages' params and search schemas. */
+/** The params and search a slot's reads get: its own pattern's params and its own pages' params and search schemas. */
 export async function slotInput(
   url: URL,
   match: TableMatch,

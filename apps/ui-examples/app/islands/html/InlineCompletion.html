@@ -1,0 +1,41 @@
+<hamur-field name="reply" class="field inline-completion-box">
+  <hamur-field-label><label for="inline-completion-reply">Reply</label></hamur-field-label>
+  <hamur-inline-completion id="inline-completion-reply-root">
+    <div class="inline-completion">
+      <hamur-inline-completion-input min-rows="3" max-rows="8">
+        <textarea id="inline-completion-reply" class="inline-completion-field"></textarea>
+      </hamur-inline-completion-input>
+      <hamur-inline-completion-ghost class="inline-completion-ghost"></hamur-inline-completion-ghost>
+      <hamur-inline-completion-accept>
+        <button class="inline-completion-accept">Accept</button>
+      </hamur-inline-completion-accept>
+    </div>
+  </hamur-inline-completion>
+  <hamur-field-description class="muted"
+    >Start with “Thanks” or “Could”. Tab takes the suggestion, Ctrl or Cmd with → one word, Escape hides it.</hamur-field-description
+  >
+</hamur-field>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/inline-completion'
+
+  const PHRASES = [
+    'Thanks for the update, I will take a look today.',
+    'Thanks for your patience while we look into it.',
+    'Could you send me the steps to reproduce it?',
+    'Could we move the call to Thursday afternoon?',
+    'I have attached the notes from our meeting.',
+  ]
+
+  function complete(value) {
+    const start = value.split(/(?<=[.?!\n])\s*/).at(-1) ?? ''
+    if (!start) return ''
+    const match = PHRASES.find((phrase) => phrase.toLowerCase().startsWith(start.toLowerCase()))
+    return match ? match.slice(start.length) : ''
+  }
+
+  // A function is not an attribute, so it is a property.
+  document.querySelector('#inline-completion-reply-root').suggestionAction = ({ value }) =>
+    complete(value)
+</script>

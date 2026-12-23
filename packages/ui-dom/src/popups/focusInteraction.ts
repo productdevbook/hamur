@@ -17,6 +17,8 @@ const native = (event: any) => (isReactEvent(event) ? event.nativeEvent : event)
 export interface FocusInteractionParams {
   store: any
   delay: number | undefined
+  /** The element that takes focus for the reference, when it is not the reference itself. */
+  focusElement?: (() => Element | null) | undefined
 }
 
 /** Opens the floating element while the reference element has focus, like CSS `:focus`. */
@@ -33,6 +35,12 @@ export class FocusInteraction {
     this.timeout.clear()
   }
 
+  private focusedReference() {
+    const { store, focusElement } = this.getParams()
+    const reference = store.select('anchorElement') as Element | null
+    return reference && (focusElement?.() ?? reference)
+  }
+
   connectWindow() {
     const { store } = this.getParams()
     const win = getWindow(store.select('anchorElement'))
@@ -41,14 +49,14 @@ export class FocusInteraction {
     // floating element was not open, the focus should be blocked when they
     // return to the tab/window.
     const onBlur = () => {
-      const currentDomReference = store.select('anchorElement')
+      const focused = this.focusedReference()
       if (
         !store.select('open') &&
-        isHTMLElement(currentDomReference) &&
-        currentDomReference === activeElement(ownerDocument(currentDomReference))
+        isHTMLElement(focused) &&
+        focused === activeElement(ownerDocument(focused))
       ) {
         this.blockFocus = true
-        this.blockedReference = currentDomReference
+        this.blockedReference = store.select('anchorElement')
       }
     }
 
@@ -169,7 +177,7 @@ export class FocusInteraction {
         const activeEl = activeElement(ownerDocument(domReference))
 
         // Focus left the page, keep it open.
-        if (!relatedTarget && activeEl === domReference) {
+        if (!relatedTarget && activeEl === this.focusedReference()) {
           return
         }
 

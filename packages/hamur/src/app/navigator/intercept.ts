@@ -1,6 +1,8 @@
 import type { RenderTree } from "../../adapter/types.ts"
+import type { DataResult } from "../data.ts"
 import type { PageReads } from "../reads.ts"
 import type { EarlyReads, NavigatorReads } from "./reads.ts"
+import { pagePayload } from "./state.ts"
 import { slotTree, type ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
 
@@ -8,7 +10,7 @@ export * as slots from "./slots.ts"
 
 /**
  * A navigation to `url` that keeps the page on screen and puts the intercepting chain in its owner's slot, with
- * `route` the intercepted route; its `load`s run here. A pop (`pop`) writes no entry; a failure loads `url` as a document.
+ * `route` the intercepted route; its reads run here. A pop (`pop`) writes no entry; a failure loads `url` as a document.
  */
 export type ShowIntercept = (
   id: number,
@@ -24,7 +26,6 @@ export type ShowIntercept = (
 /** What an intercepted navigation puts in the slot. */
 interface Taken {
   tree: RenderTree
-  data: Record<string, unknown>
   reads?: Record<string, Record<string, unknown>>
   failure?: { error: unknown }
 }
@@ -60,7 +61,6 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     resolveRedirect,
     startBoundaries,
     loadTemplates,
-    localData,
     pageReads,
     cacheTimes,
     appTarget,
@@ -111,7 +111,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     let reads: PageReads | undefined
     let rounds: ReturnType<NavigatorReads["readRounds"]> | undefined
     let taken: Taken | undefined
-    /** What the slot shows of the load files and the reads as they are now; `undefined` when the navigation went elsewhere. */
+    /** What the slot shows of the reads as they are now; `undefined` when the navigation went elsewhere. */
     let take: () => Promise<Taken | undefined>
     try {
       const modules = await loadModules(match.chain)
@@ -141,7 +141,6 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       const [boundaries, templates] = await Promise.all([startBoundaries(match.chain), loadTemplates(match.chain)])
       const reading = pageReads()
       rounds = reading?.readRounds(() => reads?.outdated())
-      const loading = localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
       reads = reading?.open({
         chain: match.chain,
         modules,
@@ -158,7 +157,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       })
       const page = { slot: { owner: 0, name: target.slot, match }, modules, boundaries, templates }
       take = async () => {
-        const data = reads ? await reads.join(await loading) : await loading
+        const data: DataResult = (await reads?.join()) ?? { type: "data" }
         if (data.type === "redirect") return void (stale() || follow(appTarget(data.to, true)))
         if (data.type !== "data" && data.type !== "error") return void leave()
         let shown: ShownFailure | undefined
@@ -169,7 +168,6 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         }
         return {
           tree: { ...slotTree(match, page, route, shown, errorStore.clear), route },
-          data: data.data ?? {},
           ...(data.reads ? { reads: data.reads } : {}),
           ...(data.type === "error" ? { failure: { error: data.error } } : {}),
         }
@@ -208,11 +206,11 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     }
     for (;;) {
       const next = taken
+      state.shownPayload = pagePayload(state)
       state.interception = {
         owner: target.owner,
         slot: target.slot,
         tree: next.tree,
-        data: next.data,
         ...(next.reads ? { reads: next.reads } : {}),
       }
       const painted = await repaint(

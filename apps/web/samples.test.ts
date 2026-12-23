@@ -42,7 +42,7 @@ test.each(cases)("the %s sample %s compiles", async (library, file) => {
   const result = await Bun.build({
     entrypoints: [join(samples, file)],
     target: "bun",
-    external: ["@hamur/*", "vue", "vue/*", "svelte", "svelte/*"],
+    external: ["@hamur/*", "#server", "vue", "vue/*", "svelte", "svelte/*"],
     plugins: adapter.plugins({
       target: "server",
       dev: false,

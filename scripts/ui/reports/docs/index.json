@@ -87,6 +87,24 @@
       "issues": []
     },
     {
+      "id": "availability-grid",
+      "component": "AvailabilityGrid",
+      "parts": 12,
+      "props": 63,
+      "ported": [
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [
+        "vue"
+      ],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "avatar",
       "component": "Avatar",
       "parts": 3,
@@ -991,7 +1009,7 @@
       "id": "media-player",
       "component": "MediaPlayer",
       "parts": 22,
-      "props": 149,
+      "props": 150,
       "ported": [
         "vue",
         "svelte",
@@ -1583,6 +1601,23 @@
       "issues": []
     },
     {
+      "id": "search-highlight",
+      "component": "SearchHighlight",
+      "parts": 6,
+      "props": 44,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "segment-group",
       "component": "SegmentGroup",
       "parts": 3,
@@ -2131,6 +2166,23 @@
       "component": "VisuallyHidden",
       "parts": 1,
       "props": 3,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "voice-recorder",
+      "component": "VoiceRecorder",
+      "parts": 9,
+      "props": 56,
       "ported": [
         "vue",
         "svelte",

@@ -137,6 +137,8 @@ export function injectKindRoot(
   given: () => unknown = () => owner.inputRef() as unknown,
   settleAfterRead = false,
   inside = false,
+  /** `false` for a kind that renders the form's control itself. */
+  renderHidden = true,
 ): PartHooks {
   const root = injectRoot(comboboxPrimitive)
   const host = inject<ElementRef<Node>>(ElementRef).nativeElement
@@ -198,45 +200,46 @@ export function injectKindRoot(
     else if (ref && typeof ref === 'object') ref.current = element
   }
   inject(DestroyRef).onDestroy(() => unbind?.())
-  injectHiddenInputs({
-    host,
-    inside,
-    form: () => options().form,
-    disabled,
-    inputRef: () => bindHidden,
-    entries: () => {
-      const selected = current().selected
-      if (!current().multiple || !name() || !Array.isArray(selected)) return []
-      return selected.map((entry) => {
-        const text = stringifyAsValue(entry, options().itemToStringValue)
-        return { key: text, name: name()!, value: text }
-      })
-    },
-    props: () => {
-      const attrs = hidden.attrs() as Record<string, string | undefined>
-      const props: Props = {}
-      for (const [key, value] of Object.entries(attrs)) {
-        props[key] = value === '' && key !== 'value' ? true : value
-      }
-      return {
-        ...fieldContext.validation.getValidationProps(disabled(), {
-          onFocus: () => api().focusControl(),
-        }),
-        ...props,
-        type: hiddenInputType(
-          fieldContext.provided,
-          name(),
-          options().autoComplete,
-          Boolean(options().required),
-          given(),
-        ),
-        style: getHiddenInputStyle(name()),
-        onInput: autofill,
-        onChange: autofill,
-        onInvalid: handleHiddenInputInvalid,
-      }
-    },
-  })
+  if (renderHidden)
+    injectHiddenInputs({
+      host,
+      inside,
+      form: () => options().form,
+      disabled,
+      inputRef: () => bindHidden,
+      entries: () => {
+        const selected = current().selected
+        if (!current().multiple || !name() || !Array.isArray(selected)) return []
+        return selected.map((entry) => {
+          const text = stringifyAsValue(entry, options().itemToStringValue)
+          return { key: text, name: name()!, value: text }
+        })
+      },
+      props: () => {
+        const attrs = hidden.attrs() as Record<string, string | undefined>
+        const props: Props = {}
+        for (const [key, value] of Object.entries(attrs)) {
+          props[key] = value === '' && key !== 'value' ? true : value
+        }
+        return {
+          ...fieldContext.validation.getValidationProps(disabled(), {
+            onFocus: () => api().focusControl(),
+          }),
+          ...props,
+          type: hiddenInputType(
+            fieldContext.provided,
+            name(),
+            options().autoComplete,
+            Boolean(options().required),
+            given(),
+          ),
+          style: getHiddenInputStyle(name()),
+          onInput: autofill,
+          onChange: autofill,
+          onInvalid: handleHiddenInputInvalid,
+        }
+      },
+    })
 
   const optimistic =
     kind.selectionMode(NONE) === 'none'
