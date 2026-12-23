@@ -2472,6 +2472,45 @@ const unsorted: ComponentInfo[] = [
     keys: [['Ctrl+B ⌘B', 'Collapses or expands the sidebar']],
   },
   {
+    id: 'stories',
+    label: 'Stories',
+    group: 'Display',
+    blurb: 'Timed items with a progress bar, tap zones and hold to pause.',
+    more: 'Each item lasts as long as its video or its own duration, and a button stops the playback.',
+    parts: ['Root', 'Progress', 'ProgressSegment', 'AutoplayControl', 'Viewport', 'Item', 'Previous', 'Next'],
+    keys: [
+      ['← →', 'Goes back and on, mirrored right to left'],
+      ['Enter Space', 'Presses the focused zone, or stops and starts on the control'],
+    ],
+  },
+  {
+    id: 'stories-video',
+    label: 'Stories Video',
+    group: 'Display',
+    blurb: 'A story whose time is its video’s.',
+    more: 'The bar follows the clip, buffering freezes it, and the MuteButton turns the sound on.',
+    parts: ['Root', 'Progress', 'ProgressSegment', 'AutoplayControl', 'MuteButton', 'Viewport', 'Item', 'Previous', 'Next'],
+    keys: [['Enter Space', 'Turns the sound on or off on the MuteButton']],
+  },
+  {
+    id: 'stories-dialog',
+    label: 'Stories Dialog',
+    group: 'Display',
+    blurb: 'A tray of people that opens their stories in a Dialog.',
+    more: 'The app keeps what was seen, goes to the next person at the end and closes after the last.',
+    parts: ['Root', 'Progress', 'ProgressSegment', 'AutoplayControl', 'Viewport', 'Item', 'Previous', 'Next'],
+    keys: [['Escape', 'Closes the Dialog']],
+  },
+  {
+    id: 'stories-controlled',
+    label: 'Stories Controlled',
+    group: 'Display',
+    blurb: 'The current story and the playback held by the app.',
+    more: 'value and playing are controlled, and buttons outside the Root change them.',
+    parts: ['Root', 'Progress', 'ProgressSegment', 'AutoplayControl', 'Viewport', 'Item', 'Previous', 'Next'],
+    keys: [['← →', 'Goes back and on']],
+  },
+  {
     id: 'bottom-navigation',
     label: 'Bottom Navigation',
     group: 'Layout',
@@ -6697,6 +6736,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'stories',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6746,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

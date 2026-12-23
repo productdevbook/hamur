@@ -90,6 +90,7 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
@@ -2376,6 +2377,25 @@ export const compositions: Record<string, Type<unknown>> = {
         <button type="button">Save</button>
       </li>
     </ul>
+    <p>after</p>`,
+  ),
+  stories: root(
+    [Stories],
+    `
+    <div hamurStoriesRoot count="2" [defaultPlaying]="false" aria-label="Lisbon">
+      <div hamurStoriesProgress>
+        <div hamurStoriesProgressSegment index="0"></div>
+        <div hamurStoriesProgressSegment index="1"></div>
+      </div>
+      <button hamurStoriesAutoplayControl></button>
+      <button hamurStoriesMuteButton></button>
+      <div hamurStoriesViewport>
+        <div hamurStoriesItem index="0">Harbour</div>
+        <div hamurStoriesItem index="1">Tram</div>
+      </div>
+      <button hamurStoriesPrevious></button>
+      <button hamurStoriesNext></button>
+    </div>
     <p>after</p>`,
   ),
   'loading-overlay': root(

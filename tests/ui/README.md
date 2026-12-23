@@ -83,6 +83,9 @@ that calls its `useColorMode`.
 with a jump link and a search, one to three Rows of any policy, the fixtures' own CSS that pins and moves
 them, and a page or a scroller under it) and its cases in `src/header/Header.test.tsx`; what a scroll
 decides runs in the browsers only.
+`stories` has its fixture in `src/stories/fixtures.tsx` (a Root named Lisbon with every part and three Items,
+each optionally holding a `video`, a fake clock and a stand-in for `IntersectionObserver`) and its cases in
+`src/stories/Stories.test.tsx`; media elements are faked as in Media Player.
 `log` has its fixtures in `src/log/fixtures.tsx` (a named Log of fixed-height lines with its JumpToEnd
 and Status, one with a Collapsible near the end, and one windowed by a Virtualizer) and its cases in
 `src/log/Log.test.tsx`; jsdom releases it through `following`, and everything that reads a scroll

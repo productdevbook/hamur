@@ -1770,6 +1770,23 @@
       "issues": []
     },
     {
+      "id": "stories",
+      "component": "Stories",
+      "parts": 9,
+      "props": 50,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "switch",
       "component": "Switch",
       "parts": 2,

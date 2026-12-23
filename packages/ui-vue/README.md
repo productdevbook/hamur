@@ -6,7 +6,7 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
-Ported (129): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream).
+Ported (130): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream).
 
 ## Install
 
@@ -130,6 +130,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Sticky } from '@hamur/ui-vue/sticky'`                                      | not upstream: `Sticky`                                                                                                                                                                                                                                                                                                                                             |
 | `import { Header } from '@hamur/ui-vue/header'`                                      | not upstream: Root and Row                                                                                                                                                                                                                                                                                                                                         |
 | `import { LoadingOverlay } from '@hamur/ui-vue/loading-overlay'`                     | not upstream: Root, Content and Overlay                                                                                                                                                                                                                                                                                                                            |
+| `import { Stories } from '@hamur/ui-vue/stories'`                                    | not upstream: Root, Progress, ProgressSegment, AutoplayControl, MuteButton, Viewport, Item, Previous and Next                                                                                                                                                                                                                                                      |
 | `import { Presence } from '@hamur/ui-vue/presence'`                                  | not upstream: `Presence`                                                                                                                                                                                                                                                                                                                                           |
 | `import { LiveAnnouncer } from '@hamur/ui-vue/live-announcer'`                       | not upstream: `LiveAnnouncer`; also `announce`                                                                                                                                                                                                                                                                                                                     |
 | `import { registerHotkey } from '@hamur/ui-vue/hotkeys'`                             | not upstream: no part; `registerHotkey`, `matchesHotkey`, `isValidHotkey`, `getHotkeyKeys`                                                                                                                                                                                                                                                                         |
@@ -705,5 +706,31 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Stories
+
+`import { Stories } from '@hamur/ui-vue/stories'`: `Stories.Root`, `.Progress`,
+`.ProgressSegment`, `.AutoplayControl`, `.MuteButton`, `.Viewport`, `.Item`, `.Previous` and `.Next`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
 }
 ```

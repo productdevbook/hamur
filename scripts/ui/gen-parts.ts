@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'stories',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'stories',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -1989,6 +1991,12 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { AngleSliderRootProps, AngleSliderRootState, AngleSliderRootChangeEventDetails, AngleSliderRootChangeEventReason, AngleSliderRootCommitEventDetails, AngleSliderRootCommitEventReason } from '../types'",
       "export type { AngleSliderLabelProps, AngleSliderLabelState, AngleSliderControlProps, AngleSliderControlState, AngleSliderIndicatorProps, AngleSliderIndicatorState } from '../types'",
       "export type { AngleSliderMarkerProps, AngleSliderMarkerState, AngleSliderThumbProps, AngleSliderThumbState, AngleSliderValueProps, AngleSliderValueState } from '../types'",
+    ],
+  },
+  stories: {
+    exports: [
+      "export type { StoriesRootProps, StoriesRootState, StoriesRootChangeEventReason, StoriesRootChangeEventDetails, StoriesRootPlayingChangeEventReason, StoriesRootPlayingChangeEventDetails, StoriesRootMutedChangeEventReason, StoriesRootMutedChangeEventDetails, StoriesRootItemSeenEventDetails, StoriesRootCompleteEventReason, StoriesRootCompleteEventDetails, StoriesRootStartReachedEventReason, StoriesRootStartReachedEventDetails, StoriesRootActions, StoriesRootLabels } from '../types'",
+      "export type { StoriesProgressProps, StoriesProgressState, StoriesProgressSegmentProps, StoriesProgressSegmentState, StoriesAutoplayControlProps, StoriesAutoplayControlState, StoriesMuteButtonProps, StoriesMuteButtonState, StoriesViewportProps, StoriesViewportState, StoriesItemProps, StoriesItemState, StoriesPreviousProps, StoriesPreviousState, StoriesNextProps, StoriesNextState } from '../types'",
     ],
   },
   'image-compare': {
@@ -7372,6 +7380,82 @@ const ANGULAR_NAMES: Record<
       },
     },
     input: { skip: true },
+  },
+  stories: {
+    root: {
+      hooks: { from: '../storiesParts', name: 'injectStoriesRoot' },
+      transforms: {
+        count: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+        value: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        defaultValue: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        playing: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultPlaying: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        muted: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultMuted: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+      payloads: { onComplete: 'details' },
+      types: {
+        onComplete: "import('@hamur/ui-core').StoriesCompleteEventDetails",
+        onStartReached: "import('@hamur/ui-core').StoriesStartReachedEventDetails",
+      },
+    },
+    progressSegment: {
+      transforms: {
+        index: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+      },
+    },
+    item: {
+      transforms: {
+        index: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+        duration: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    autoplayControl: { transforms: { nativeButton: defaultTrueBoolean } },
+    muteButton: { transforms: { nativeButton: defaultTrueBoolean } },
+    previous: { transforms: { nativeButton: defaultTrueBoolean } },
+    next: { transforms: { nativeButton: defaultTrueBoolean } },
   },
   'image-compare': {
     root: {

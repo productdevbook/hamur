@@ -1,0 +1,243 @@
+/*
+ * Stories: a 9:16 box with the parts laid over it. The fill of the current segment follows
+ * --stories-progress, which the server does not write, so it has a fallback. The zones are
+ * invisible buttons over the Viewport, inset from the top and the bottom so that the controls
+ * and a link in an item stay reachable; a link sits above them. `data-held` hides the chrome.
+ */
+.stories {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 48px));
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #17171a;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stories-chrome {
+  position: absolute;
+  z-index: 3;
+  inset: 8px 8px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: opacity 0.2s;
+}
+.stories[data-held] .stories-chrome {
+  opacity: 0;
+}
+.stories-progress {
+  display: flex;
+  gap: 4px;
+}
+.stories-segment {
+  display: block;
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.35);
+}
+.stories-segment::after {
+  display: block;
+  height: 100%;
+  background: #fff;
+  content: '';
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+.stories-segment:dir(rtl)::after {
+  transform-origin: right;
+}
+.stories-segment[data-complete]::after {
+  transform: scaleX(1);
+}
+.stories-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.stories-control {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: inherit;
+  cursor: pointer;
+}
+.stories-control svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+.stories-control[data-playing] .stories-icon-play,
+.stories-control:not([data-playing]) .stories-icon-pause,
+.stories-control[data-muted] .stories-icon-volume,
+.stories-control:not([data-muted]) .stories-icon-muted {
+  display: none;
+}
+.stories-view {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.stories-slide {
+  display: flex;
+  box-sizing: border-box;
+  height: 100%;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 20px 16px;
+}
+.stories-slide[hidden] {
+  display: none;
+}
+.stories-slide-dusk {
+  background: linear-gradient(#f0a46c, #7a3b5d 55%, #1d1b33);
+}
+.stories-slide-tram {
+  background: linear-gradient(#f2c14e, #a8582f 55%, #2b1a14);
+}
+.stories-slide-market {
+  background: linear-gradient(#7fb9a4, #2f6b62 55%, #10231f);
+}
+.stories-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+}
+.stories-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+}
+.stories-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stories-link {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.stories-zone {
+  position: absolute;
+  z-index: 1;
+  top: 64px;
+  bottom: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.stories-zone-back {
+  inset-inline-start: 0;
+  width: 30%;
+}
+.stories-zone-forward {
+  inset-inline: 30% 0;
+}
+.stories-zone:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+.stories-control:focus-visible,
+.stories-link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stories-chrome {
+    transition: none;
+  }
+}
+
+.stories-state {
+  margin: 0;
+  color: var(--demo-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.stories-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.stories-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.stories-tray {
+  display: flex;
+  gap: 16px;
+}
+.stories-avatar {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border: 3px solid #f0a46c;
+  border-radius: 50%;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.stories-avatar[data-seen] {
+  border-color: var(--demo-border-strong);
+}
+.stories-avatar:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.stories-title {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.stories-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.75);
+}
+.stories-popup {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  transform: translate(-50%, -50%);
+}

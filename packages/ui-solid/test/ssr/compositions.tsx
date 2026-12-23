@@ -91,6 +91,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -1944,6 +1945,25 @@ export const compositions: Record<string, Composition> = {
         </Header.Row>
         <Header.Row scrollPolicy="hide">Departments</Header.Row>
       </Header.Root>
+    ),
+  },
+  Stories: {
+    covers: ['stories'],
+    render: () => (
+      <Stories.Root count={2} defaultPlaying={false} aria-label="Lisbon">
+        <Stories.Progress>
+          <Stories.ProgressSegment index={0} />
+          <Stories.ProgressSegment index={1} />
+        </Stories.Progress>
+        <Stories.AutoplayControl />
+        <Stories.MuteButton />
+        <Stories.Viewport>
+          <Stories.Item index={0}>Harbour</Stories.Item>
+          <Stories.Item index={1}>Tram</Stories.Item>
+        </Stories.Viewport>
+        <Stories.Previous />
+        <Stories.Next />
+      </Stories.Root>
     ),
   },
   LoadingOverlay: {

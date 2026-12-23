@@ -9361,6 +9361,66 @@ export function bottomNavigationCover() {
   ])
 }
 
+// ════ Stories ════════════════════════════════════════════════════════════════════════════════
+// A 9:16 Root with the segments of Progress at its top, the AutoplayControl under them, the
+// current Item filling the Viewport and the two zones over it
+export function storiesDrawing() {
+  const x0 = 170,
+    w = 140,
+    top = 22,
+    h = 248,
+    seg = (w - 16 - 8) / 3
+  return frame({
+    name: 'Stories',
+    total: 8,
+    scale: 1,
+    parts: [
+      ['Root', 'div · group'],
+      ['Progress', 'aria-hidden'],
+      ['ProgressSegment', '--stories-progress'],
+      ['AutoplayControl', 'button'],
+      ['Viewport', 'aria-live'],
+      ['Item', 'group · 2 of 3'],
+      ['Previous', 'button · zone'],
+      ['Next', 'button · zone'],
+    ],
+    body: [
+      rect(x0, top, w, h, 12, 'part'),
+      ...[0, 1, 2].map((k) => bar(x0 + 8 + k * (seg + 4), top + 12, seg, 4, k ? 'bar' : 'bar fwb')),
+      circle(x0 + w - 18, top + 32, 9, 'part fw'),
+      rect(x0 + 6, top + 50, w - 12, h - 56, 6, 'thin dashed'),
+      rect(x0 + 8, top + 52, (w - 16) * 0.3, h - 92, 4, 'thin'),
+      rect(x0 + 8 + (w - 16) * 0.3, top + 52, (w - 16) * 0.7, h - 92, 4, 'thin'),
+      bar(x0 + 16, top + h - 26, 84, 5),
+      bar(x0 + 16, top + h - 14, 60, 4),
+      dimH(x0, x0 + w, 296, top + h + 4, '9 : 16'),
+    ],
+    bals: [
+      [1, x0 + w, top + 4],
+      [2, x0 + w - 8, top + 12],
+      [3, x0 + 8 + seg, top + 12],
+      [4, x0 + w - 9, top + 32],
+      [5, x0 + w - 6, top + 80],
+      [6, x0 + 100, top + h - 26],
+      [7, x0 + 30, top + 130],
+      [8, x0 + 110, top + 160],
+    ],
+  })
+}
+export function storiesCover() {
+  const x0 = 112,
+    w = 56
+  return cover('Stories', [
+    rect(x0, 2, w, 96, 8, 'part'),
+    bar(x0 + 5, 9, 14, 3, 'bar fwb'),
+    bar(x0 + 21, 9, 14, 3),
+    bar(x0 + 37, 9, 14, 3),
+    circle(x0 + w - 10, 20, 5, 'part fw'),
+    bar(x0 + 8, 78, 36, 4),
+    bar(x0 + 8, 88, 24, 3),
+  ])
+}
+
 // ════ Sticky ═════════════════════════════════════════════════════════════════════════════════
 // A scroll frame with two layers of one part stacked at its top edge, the second set off by
 // --sticky-offset, and the content that scrolls under them

@@ -855,13 +855,30 @@ position, else a page's first slide at the offset, else the nearest snap target)
 `getCarouselScrollPosition`, `measureCarouselSlide`), `getCarouselModel` with
 `getCarouselControlState` and `getCarouselPageTarget` (Previous, Next, `loop` as a rewind),
 `getCarouselAutoplayStep`, the rotation reducer (`reduceCarouselRotation`,
-`getCarouselRotationStatus`: hover, a hidden page and a drag hold it; keyboard focus, navigation,
+`getCarouselRotationStatus`, on the rules of `rotation.ts`: hover, a hidden page and a drag hold it; keyboard focus, navigation,
 reduced motion and the end stop it; AutoplayControl toggles it), `getCarouselTabKeyDownIndex`, the
 labels (`DEFAULT_CAROUSEL_LABELS`, `getCarouselLabels`, the "N of M" slide name, tab names, the
 autoplay control's name) and `createCarouselChangeDetails` (`page`, `pageCount`). The reasons
 `scroll`, `autoplay`, `autoplay-press` and `focus-in` are new in `REASONS`; `CAROUSEL_DEFAULTS` is
 in `spec/carousel.ts`. `test/carousel.test.ts` checks the pages of equal, variable, gapped,
 peeking and oversized slides for each `align`, with 0, 1 and N slides per move.
+
+## Rotation
+
+`rotation.ts` holds the rules of content that moves on by itself, shared by Carousel and Stories:
+`reduceRotation` (a hold, named by the component, never changes `playing`; keyboard focus stops it
+unless its control started it; the control, reduced motion, its own end, navigation and the imperative
+actions change it, each with its reason) and `getRotationStatus`. `test/rotation.test.ts` covers them.
+
+## Stories
+
+`stories.ts` holds the decisions of Stories, a component upstream does not have: `STORIES_DEFAULTS`,
+the labels (`getStoriesLabels`, `getStoriesItemName`), the current item clamped to `count`
+(`getStoriesIndex`), where a step goes (`getStoriesStep`: another item, `complete` past the last one,
+`restart` before the first), the arrow keys mirrored right to left (`getStoriesKeyDirection`), how long
+an item lasts (`getStoriesDuration`; `getStoriesMediaDuration`, which only cuts its media), the
+progress and `getStoriesStatus` (which holds freeze the item; loading alone still asks its media to
+play; the live region stays silent from one item to the next). `test/stories.test.ts` covers them.
 
 ## Splitter
 

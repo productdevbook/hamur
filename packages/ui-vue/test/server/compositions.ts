@@ -99,6 +99,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -1565,6 +1566,25 @@ export const compositions: Composition[] = [
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
       ]),
+  },
+  {
+    name: 'Stories',
+    render: () => [
+      h(Stories.Root, { count: 2, defaultPlaying: false, 'aria-label': 'Lisbon' }, () => [
+        h(Stories.Progress, null, () => [
+          h(Stories.ProgressSegment, { index: 0 }),
+          h(Stories.ProgressSegment, { index: 1 }),
+        ]),
+        h(Stories.AutoplayControl),
+        h(Stories.MuteButton),
+        h(Stories.Viewport, null, () => [
+          h(Stories.Item, { index: 0 }, () => 'Harbour'),
+          h(Stories.Item, { index: 1 }, () => 'Tram'),
+        ]),
+        h(Stories.Previous),
+        h(Stories.Next),
+      ]),
+    ],
   },
   {
     name: 'LoadingOverlay',

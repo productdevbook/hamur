@@ -895,6 +895,17 @@ export const components: Record<string, string[]> = {
     'StepperValue',
   ],
   sticky: ['Sticky'],
+  stories: [
+    'StoriesAutoplayControl',
+    'StoriesItem',
+    'StoriesMuteButton',
+    'StoriesNext',
+    'StoriesPrevious',
+    'StoriesProgress',
+    'StoriesProgressSegment',
+    'StoriesRoot',
+    'StoriesViewport',
+  ],
   switch: ['SwitchRoot', 'SwitchThumb'],
   tabs: ['TabsIndicator', 'TabsList', 'TabsPanel', 'TabsRoot', 'TabsTab'],
   'tag-group': [

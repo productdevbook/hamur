@@ -98,6 +98,7 @@ import { OverflowList } from '@base-ui/react/overflow-list'
 import { Splitter } from '@base-ui/react/splitter'
 import { Stepper } from '@base-ui/react/stepper'
 import { Carousel } from '@base-ui/react/carousel'
+import { Stories } from '@base-ui/react/stories'
 import { Marquee } from '@base-ui/react/marquee'
 import { AngleSlider } from '@base-ui/react/angle-slider'
 import { ColorPicker } from '@base-ui/react/color-picker'
@@ -419,6 +420,7 @@ const components: Record<string, unknown> = {
   Splitter,
   Stepper,
   Carousel,
+  Stories,
   Marquee,
   AngleSlider,
   ColorPicker,

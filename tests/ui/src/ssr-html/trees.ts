@@ -124,11 +124,13 @@ import { yearRangePickerTree } from '../../../../packages/ui-dom/src/year-range-
 import { weekCalendarTree } from '../../../../packages/ui-dom/src/week-calendar'
 import { weekPickerTree } from '../../../../packages/ui-dom/src/week-picker'
 import { cascaderTree } from '../../../../packages/ui-dom/src/cascader'
+import { storiesTree } from '../../../../packages/ui-dom/src/stories'
 import { directionProviderTree } from '../../../../packages/ui-core/src/direction'
 
 /** The ids whose server HTML tree is their primitive's `<camel id>Tree` (BN-626). */
 export const trees: Record<string, PartTree> = {
   'loading-overlay': loadingOverlayTree,
+  stories: storiesTree,
   accordion: accordionTree,
   'alert-dialog': alertDialogTree,
   'angle-slider': angleSliderTree,
