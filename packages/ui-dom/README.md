@@ -575,8 +575,11 @@ touched state through `api.fieldScope()`. Parts read the clamped, sorted values 
 `getSliderViewValues(state, options)`; `getSliderThumbIndex` and `getSliderValueText` serve a
 renderer's Thumb and Value. The Label's `id` and the input's `aria-labelledby` come from
 `src/own-label.ts`: an input rendered after its Label is named by it in the server HTML, while the
-root, which renders first, is named once the Label has mounted. Tests:
-`test/primitive/slider.test.ts`.
+root, which renders first, is named once the Label has mounted. The root's style is
+`--slider-range-start` and `--slider-range-end` (`getSliderRootStyle`): the first and the last value
+as percentages of `min` to `max`, both measured from `min`, so what is drawn over the same scale
+can show the range from CSS. They are places on the value scale, not of the thumbs, so they need no
+measurement with any `thumbAlignment`. Tests: `test/primitive/slider.test.ts`.
 
 ## Field primitive
 
