@@ -365,7 +365,10 @@ DownloadTrigger on `useButton`; the index re-exports `encodeQrCode`, `qrCodeToSV
 (BN-531), never modal and never dismissed by a press outside; the toggles pass the text of their
 children for the first render. Its tests are the neutral suite in
 `tests/ui/src/floating-panel/`.
-Nothing else here differs from upstream's exports.
+`inline-completion` (not upstream; spec: the suites of `packages/ui-dom/test`) is `createParts` over
+dom's `inlineCompletionPrimitive` and `inlineCompletionInputPrimitive` with `formControl`
+(`src/inline-completion/`); the Root renders the status region last and gives its instance to a
+`PromptInput.Input` inside it (`src/internals/completion-root.tsx`). Nothing else here differs from upstream's exports.
 `src/color-swatch-picker/`. `carousel` is not upstream either (`docs/design/log/carousel.md`):
 `Carousel` (`Root`, `Viewport`, `Slide`, `Previous`, `Next`, `AutoplayControl`, `TabList`, `Tab`,
 `Value`) is the generic renderer's parts of dom's `carouselPrimitive` (BN-534); its tests are the neutral
@@ -915,6 +918,18 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Reasoning Disclosure
+
+`import { ReasoningDisclosure } from '@hamur/ui-react/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's
+`reasoningDisclosurePrimitive`. A block for the output of a run, such as the reasoning of an assistant
+or a tool call.
+
+The app gives `status` (`running`, `done` or `error`). The block opens while the run goes on and closes
+`closeDelay` after it is done, unless the reader has opened, closed or used it. Time says how long the
+run has taken (`duration` for a stored message), the Viewport stays at its end while running, and the
+Status says once that the run ended; place it outside the Trigger and the Panel, and leave it out
+inside a Log.
 
 ## Rolling Number
 

@@ -1067,6 +1067,22 @@ availability, the history step (`stepPromptInputHistory`, ArrowUp only at the st
 at the end, the draft kept) and its announcements, and the warning for a second File Upload.
 `test/prompt-input.test.ts` covers them.
 
+## Inline Completion
+
+`inline-completion.ts` holds the decisions of Inline Completion, a component upstream does not have:
+`INLINE_COMPLETION_DEFAULTS`, when a suggestion can be shown (`canShowInlineCompletion`: a caret at the
+end of a focused, editable field with room under `maxlength`, no password, no composition and no open
+popup) and asked for (`canRequestInlineCompletion`, the minimum length too), which edits are typing
+(`isInlineCompletionTyping`: not a deletion, an undo or a value written from script), what an edit
+leaves of a suggestion (`getInlineCompletionRest`: the rest while its next characters are typed, a
+letter kept with its marks, or `null`), the text that fits (`fitInlineCompletion`: the first line in a
+single-line field, cut at `maxlength` between characters, and nothing for spaces alone), the next word
+(`getInlineCompletionWord`, by `Intl.Segmenter` where there is one), the keys
+(`getInlineCompletionKeyAction`: Tab and the arrow toward the end of the line accept, with Ctrl, Cmd on
+Apple systems, one word; Escape dismisses; nothing while an input method composes) and the texts
+(`getInlineCompletionLabels`, `getInlineCompletionAnnouncement`, which names the keys once).
+`test/inline-completion.test.ts` covers them.
+
 ## Image Compare
 
 `image-compare.ts` holds the decisions of Image Compare, a component upstream does not have: the
@@ -1235,6 +1251,20 @@ target, however slowly and less what they scrolled back toward it, and a size ch
 content shrinks. With `reattach` an arrival at the target follows again; a target the app released
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.
+
+## Reasoning Disclosure
+
+`reasoning-disclosure.ts` holds the decisions of Reasoning Disclosure, a block that opens while output
+streams in: `REASONING_DISCLOSURE_DEFAULTS`; the policy (`reduceReasoningDisclosure`: a run opens the
+block, and once it is done asks to close it after the delay, only if a run opened it, it is still open
+and the reader has not chosen; `error` leaves it open; a `choice` stays for good; an opening the app
+canceled or did not follow is not undone); the delay (`getReasoningDisclosureCloseDelay`, `null` past
+`TIMER_MAX_DELAY`); the clock (`startReasoningDisclosureClock` on the monotonic time, moved back by
+`startedAt`, `getReasoningDisclosureElapsed`, `getReasoningDisclosureTickDelay`); the time to show
+(`getReasoningDisclosureTime`: `duration`, else the measured one) and its text in whole seconds rounded
+up, with Timer's formatter; the message at the end of a run (`getReasoningDisclosureMessage`), the labels
+and the development warnings. `REASONS.runStart` and `REASONS.runEnd` are its own.
+`test/reasoning-disclosure.test.ts` covers them.
 
 ## Message Thread
 

@@ -526,6 +526,8 @@ const components = [
   'LogChat',
   'LogSearch',
   'LogGroups',
+  'ReasoningDisclosure',
+  'ReasoningDisclosureChat',
   'MessageThread',
   'MessageThreadBranches',
   'MessageThreadHistory',
@@ -581,6 +583,9 @@ const components = [
   'CalendarHeatmapControlled',
   'PromptInput',
   'PromptInputAttachments',
+  'InlineCompletion',
+  'InlineCompletionStreaming',
+  'InlineCompletionPromptInput',
   'Splitter',
   'Sidebar',
   'SidebarRight',
@@ -14039,6 +14044,59 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(summary, 'No days selected', 'Clear')
     return 'the page holds the range: two clicks choose Feb 2 to Feb 6 and the sum follows, Enter then Escape cancels with a status, Clear empties it'
   },
+  async InlineCompletion(page) {
+    const host = page.locator('.host')
+    const field = host.getByRole('textbox', { name: 'Reply' })
+    const ghost = host.locator('.inline-completion-ghost')
+    await field.click()
+    await page.keyboard.type('Thanks')
+    await textIs(ghost, 'for the update, I will take a look today.', 'typing Thanks')
+    await inputValueIs(field, 'Thanks', 'the suggestion')
+    await page.keyboard.press('Control+ArrowRight')
+    await inputValueIs(field, 'Thanks for', 'Ctrl+Right')
+    await textIs(ghost, 'the update, I will take a look today.', 'Ctrl+Right')
+    await page.keyboard.press('Escape')
+    await textIs(ghost, '', 'Escape')
+    await inputValueIs(field, 'Thanks for', 'Escape')
+    await page.keyboard.type(' your')
+    await textIs(ghost, 'patience while we look into it.', 'typing your')
+    await page.keyboard.press('Tab')
+    await inputValueIs(field, 'Thanks for your patience while we look into it.', 'Tab')
+    if (!(await isFocused(field))) throw new Error('the field lost focus on Tab')
+    await page.keyboard.press('Tab')
+    if (await isFocused(field)) throw new Error('Tab without a suggestion stayed in the field')
+    return '"Thanks" shows the rest of the phrase after the caret; Ctrl+Right takes one word, Escape hides it, typing brings the next, Tab takes it all and keeps focus, and the next Tab leaves the field'
+  },
+  async InlineCompletionStreaming(page) {
+    const host = page.locator('.host')
+    const field = host.getByRole('textbox', { name: 'Note' })
+    const ghost = host.locator('.inline-completion-ghost')
+    await field.click()
+    await page.keyboard.type('Could')
+    await textIs(ghost, 'you send me the steps to reproduce it?', 'the stream')
+    await page.keyboard.press('Tab')
+    await inputValueIs(field, 'Could you send me the steps to reproduce it?', 'Tab')
+    await textIs(ghost, '', 'Tab')
+    return 'the suggestion the page holds grows word by word to the end of the phrase, and Tab takes it'
+  },
+  async InlineCompletionPromptInput(page) {
+    const host = page.locator('.host')
+    const field = host.getByRole('textbox', { name: 'Message' })
+    const ghost = host.locator('.inline-completion-ghost')
+    const sent = host.locator('p.muted').last()
+    await field.click()
+    await page.keyboard.type('Could')
+    await textIs(ghost, 'you send me the steps to reproduce it?', 'typing Could')
+    await page.keyboard.press('Enter')
+    await textIs(sent, 'Sent: Could', 'Enter')
+    await textIs(ghost, '', 'Enter')
+    await page.keyboard.type('Could')
+    await textIs(ghost, 'you send me the steps to reproduce it?', 'typing Could again')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await textIs(sent, 'Sent: Could you send me the steps to reproduce it?', 'Tab, then Enter')
+    return 'Enter sends what is typed without the suggestion and hides it; Tab takes the suggestion and Enter then sends the whole phrase'
+  },
   async PromptInput(page) {
     const host = page.locator('.host')
     const field = host.getByRole('textbox', { name: 'Message' })
@@ -17795,6 +17853,51 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       () => 'the last card is under the bar at the end of the page',
     )
     return 'a rounded bar 12px from both sides and the bottom; a scroll down fades the labels to icons and keeps the gap, the four Links and the end of the page clears the bar by the height plus the gap'
+  },
+  async ReasoningDisclosure(page) {
+    const host = page.locator('.host')
+    const trigger = host.locator('.reasoning-trigger')
+    const viewport = host.locator('.reasoning-viewport')
+    const said = async () => (await host.locator('[role=status]').textContent())!.trim()
+    await attributeIs(trigger, 'aria-expanded', 'false', 'on mount')
+    if (!(await trigger.textContent())!.includes('12 seconds'))
+      throw new Error(`the stored time reads "${await trigger.textContent()}"`)
+    await host.getByRole('button', { name: 'Run', exact: true }).click()
+    await attributeIs(trigger, 'data-status', 'running', 'a click on Run')
+    await attributeIs(trigger, 'aria-expanded', 'true', 'a run')
+    await viewport.locator('.reasoning-step').nth(5).waitFor({ timeout: 8000 })
+    await attributeIs(viewport, 'data-following', '', 'a run with six steps')
+    await host.locator('.reasoning-trigger[data-status=done]').waitFor({ timeout: 8000 })
+    await until(
+      page,
+      async () => (await said()).startsWith('Finished after'),
+      true,
+      () => 'the end of the run is not announced',
+    )
+    await attributeIs(trigger, 'aria-expanded', 'false', 'the delay after the run')
+    await host.getByRole('button', { name: 'Run and fail' }).click()
+    await host.locator('.reasoning-trigger[data-status=error]').waitFor({ timeout: 8000 })
+    await page.waitForTimeout(1500)
+    await attributeIs(trigger, 'aria-expanded', 'true', 'after a run that failed')
+    return 'a run opens the block, follows its steps, is announced and closes; a failed one stays open'
+  },
+  async ReasoningDisclosureChat(page) {
+    const host = page.locator('.host')
+    const triggers = host.locator('.reasoning-trigger')
+    const panels = host.locator('.reasoning-panel')
+    await countIs(triggers, 1, 'the blocks on mount')
+    await attributeIs(triggers.nth(0), 'aria-expanded', 'false', 'on mount')
+    await attributeIs(panels.nth(0), 'hidden', 'until-found', 'on mount')
+    await triggers.nth(0).click()
+    await attributeIs(triggers.nth(0), 'aria-expanded', 'true', 'a click on the Trigger')
+    await host.locator('.reasoning-input').fill('Is it fixed?')
+    await host.locator('.reasoning-input').press('Enter')
+    await countIs(triggers, 2, 'the blocks after a message')
+    await attributeIs(triggers.nth(1), 'aria-expanded', 'true', 'while the search runs')
+    await host.locator('.reasoning-trigger[data-status=done]').nth(1).waitFor({ timeout: 8000 })
+    await attributeIs(triggers.nth(1), 'aria-expanded', 'false', 'the delay after the search')
+    await attributeIs(triggers.nth(0), 'aria-expanded', 'true', 'the block the reader opened')
+    return 'a message runs a search in its own block, which closes, and the block the reader opened stays open'
   },
   async AnimatedImage(page) {
     const host = page.locator('.host')

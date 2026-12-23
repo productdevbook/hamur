@@ -116,6 +116,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
 import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
@@ -125,6 +126,7 @@ import { AnnouncementBanner } from '../../src/announcement-banner'
 import { SwipeActions } from '../../src/swipe-actions'
 import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
+import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { LinkCard } from '../../src/link-card'
 import { AnimatedImage } from '../../src/animated-image'
 import { ListDetail } from '../../src/list-detail'
@@ -1041,6 +1043,20 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'InlineCompletion',
+    render: () => [
+      h(InlineCompletion.Root, null, () => [
+        h(InlineCompletion.Input, { 'aria-label': 'Reply', defaultValue: 'Hello' }),
+        h(InlineCompletion.Ghost),
+        h(InlineCompletion.Accept, null, () => 'Accept'),
+      ]),
+      h(InlineCompletion.Root, { defaultSuggestion: ' world' }, () => [
+        h(PromptInput.Root, null, () => h(PromptInput.Input, { 'aria-label': 'Message' })),
+        h(InlineCompletion.Ghost),
+      ]),
+    ],
+  },
+  {
     name: 'ImageCompare',
     render: () => [
       h(ImageCompare.Root, null, () => [
@@ -1191,6 +1207,17 @@ export const compositions: Composition[] = [
         ),
         h(Log.JumpToEnd),
         h(Log.Status),
+      ]),
+  },
+  {
+    name: 'ReasoningDisclosure',
+    render: () =>
+      h(ReasoningDisclosure.Root, { defaultOpen: true, duration: 65000 }, () => [
+        h(ReasoningDisclosure.Trigger, null, () => ['Thinking ', h(ReasoningDisclosure.Time)]),
+        h(ReasoningDisclosure.Panel, null, () =>
+          h(ReasoningDisclosure.Viewport, null, () => 'The question asks for a list.'),
+        ),
+        h(ReasoningDisclosure.Status),
       ]),
   },
   {

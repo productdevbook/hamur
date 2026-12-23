@@ -113,6 +113,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
 import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
@@ -122,6 +123,7 @@ import { AnnouncementBanner } from '../../src/announcement-banner'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
+import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { LinkCard } from '../../src/link-card'
 import { SwipeActions } from '../../src/swipe-actions'
 import { ListDetail } from '../../src/list-detail'
@@ -1537,6 +1539,24 @@ export const compositions: Record<string, Composition> = {
       </>
     ),
   },
+  InlineCompletion: {
+    covers: ['inline-completion'],
+    render: () => (
+      <>
+        <InlineCompletion.Root>
+          <InlineCompletion.Input aria-label="Reply" defaultValue="Hello" />
+          <InlineCompletion.Ghost />
+          <InlineCompletion.Accept>Accept</InlineCompletion.Accept>
+        </InlineCompletion.Root>
+        <InlineCompletion.Root defaultSuggestion=" world">
+          <PromptInput.Root>
+            <PromptInput.Input aria-label="Message" />
+          </PromptInput.Root>
+          <InlineCompletion.Ghost />
+        </InlineCompletion.Root>
+      </>
+    ),
+  },
   PhoneInput: {
     covers: ['phone-input'],
     render: () => (
@@ -1737,6 +1757,20 @@ export const compositions: Record<string, Composition> = {
         <Log.JumpToEnd />
         <Log.Status />
       </Log.Root>
+    ),
+  },
+  ReasoningDisclosure: {
+    covers: ['reasoning-disclosure'],
+    render: () => (
+      <ReasoningDisclosure.Root defaultOpen duration={65000}>
+        <ReasoningDisclosure.Trigger>
+          Thinking <ReasoningDisclosure.Time />
+        </ReasoningDisclosure.Trigger>
+        <ReasoningDisclosure.Panel>
+          <ReasoningDisclosure.Viewport>The question asks for a list.</ReasoningDisclosure.Viewport>
+        </ReasoningDisclosure.Panel>
+        <ReasoningDisclosure.Status />
+      </ReasoningDisclosure.Root>
     ),
   },
   MessageThread: {

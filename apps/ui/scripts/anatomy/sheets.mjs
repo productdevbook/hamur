@@ -9942,6 +9942,111 @@ export function loadingOverlayCover() {
   ])
 }
 
+// ════ Inline Completion ══════════════════════════════════════════════════════════════════════
+// Root around the Input, whose typed line ends at the caret; the Ghost continues it in the muted
+// color and the Accept sits under the field
+export function inlineCompletionDrawing() {
+  const x0 = 90,
+    w = 320,
+    x1 = x0 + w,
+    top = 90,
+    y = top + 30,
+    cx = x0 + 150
+  return frame({
+    name: 'Inline Completion',
+    total: 4,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-suggestion'],
+      ['Input', 'textarea'],
+      ['Ghost', 'div · aria-hidden'],
+      ['Accept', 'button · touch'],
+    ],
+    body: [
+      rect(x0 - 12, top - 12, w + 24, 148, 8, 'thin dashed'),
+      rect(x0, top, w, 84, 6, 'part'),
+      bar(x0 + 14, y, 130, 6, 'bar dk'),
+      path(`M${f(cx)} ${f(y - 10)}V${f(y + 10)}`, 'caret'),
+      rect(cx + 4, y - 11, 148, 22, 3, 'thin dashed'),
+      bar(cx + 8, y, 136, 5),
+      bar(x0 + 14, y + 24, 90, 5),
+      rect(x1 - 74, top + 96, 74, 26, 6, 'part tintp'),
+      bar(x1 - 57, top + 109, 40, 4),
+      text(x0 - 12, top - 40, '--inline-completion-caret-x', 'dim start'),
+      text(x0 - 12, top - 26, '[data-suggestion] · [data-pending]', 'dim start'),
+      dimH(x0, x1, 268, top + 140, '320'),
+    ],
+    bals: [
+      [1, x1 + 12, top - 6, 56],
+      [2, x1, top + 66, 110],
+      [3, cx + 152, y, 140],
+      [4, x1, top + 109, 190],
+    ],
+  })
+}
+export function inlineCompletionCover() {
+  return cover('Inline Completion', [
+    rect(50, 24, 180, 52, 6, 'part'),
+    bar(62, 42, 66, 5, 'bar dk'),
+    path('M133 34V50', 'caret'),
+    bar(138, 42, 76, 4),
+    bar(62, 60, 52, 4),
+  ])
+}
+
+// ════ Reasoning Disclosure ═══════════════════════════════════════════════════════════════════
+// Root around the Trigger, which holds the Time, and the Panel with its scrolling Viewport; the
+// Status follows, out of sight
+export function reasoningDisclosureDrawing() {
+  const x0 = 70,
+    w = 270,
+    x1 = x0 + w
+  return frame({
+    name: 'Reasoning Disclosure',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-status'],
+      ['Trigger', 'button · aria-expanded'],
+      ['Time', 'span · elapsed'],
+      ['Panel', 'div · data-open'],
+      ['Viewport', 'follows the end'],
+      ['Status', 'polite, hidden'],
+    ],
+    body: [
+      rect(x0 - 10, 34, w + 20, 258, 8, 'thin dashed'),
+      rect(x0, 48, w, 36, 6, 'part'),
+      bar(x0 + 14, 66, 70, 6, 'bar dk'),
+      rect(x0 + 96, 58, 62, 16, 3, 'part tintp'),
+      rect(x0, 92, w, 158, 6, 'part'),
+      rect(x0 + 6, 98, w - 12, 146, 4, 'thin dashed'),
+      rect(x1 - 16, 170, 5, 68, 2.5, 'thin'),
+      ...[190, 140, 214, 168].map((length, k) => bar(x0 + 18, 124 + 32 * k, length, 5)),
+      rect(x0, 260, w, 22, 4, 'thin dashed'),
+      text(x0 - 10, 24, 'data-status="running"', 'dim start', 6.5),
+    ],
+    bals: [
+      [1, x1 + 10, 38, 44],
+      [2, x1, 56, 76],
+      [3, x0 + 158, 66, 108],
+      [4, x1, 100, 140],
+      [5, x1 - 6, 190, 172],
+      [6, x1, 271, 204],
+    ],
+  })
+}
+export function reasoningDisclosureCover() {
+  const x0 = 70,
+    w = 140
+  return cover('Reasoning Disclosure', [
+    rect(x0, 8, w, 22, 5, 'part'),
+    bar(x0 + 10, 19, 46, 4, 'bar dk'),
+    bar(x0 + 62, 19, 24, 4),
+    rect(x0, 36, w, 56, 5, 'part'),
+    ...[110, 80, 120].flatMap((length, k) => [bar(x0 + 10, 50 + 14 * k, length, 4)]),
+  ])
+}
+
 // ── Token Field: one box of text with two tokens inside it, the caret after the second one and the
 // list that opens at it ────────────────────────────────────────────────────────────────────────
 export function tokenFieldDrawing() {

@@ -903,6 +903,23 @@
       "issues": []
     },
     {
+      "id": "inline-completion",
+      "component": "InlineCompletion",
+      "parts": 4,
+      "props": 34,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "input",
       "component": "Input",
       "parts": 1,
@@ -1638,6 +1655,23 @@
       "component": "RatingDisplay",
       "parts": 2,
       "props": 11,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "reasoning-disclosure",
+      "component": "ReasoningDisclosure",
+      "parts": 6,
+      "props": 35,
       "ported": [
         "vue",
         "svelte",

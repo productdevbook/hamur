@@ -379,6 +379,7 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - Lightbox (new, not in upstream; spec: the decision of the lightbox research note): `popupParts` over dom's `lightboxPrimitive` (`src/lightbox/index.parts.tsx`). The Viewport renders its function child `(item, index)` once per index the primitive keeps rendered; the Value renders "2 of 5" when it has no children.
 - Calendar Heatmap (new, not in upstream; spec: the decision of the calendar heatmap research note): `createParts` over dom's `calendarHeatmapPrimitive` (`src/calendar-heatmap/index.parts.tsx`). The Grid calls its function child with the layout and ActiveDay with the day it shows; a MonthHeader, WeekdayHeader and LegendItem without children render their default text.
 - Prompt Input (new, not in upstream; spec: the decision of the prompt input research note): `createParts` over dom's `promptInputPrimitive` and `promptInputInputPrimitive` (`src/prompt-input/`). The Root renders the status region after its children, the Input the key description after the textarea, and the Submit drops an authored `type`.
+- Inline Completion (new, not in upstream): `createParts` over dom's `inlineCompletionPrimitive` and `inlineCompletionInputPrimitive` (`src/inline-completion/`). The Root renders the status region after its children, the Input the key description after the field, and a `PromptInput.Input` inside the Root takes its suggestions.
 - Image Compare (new, not in upstream; spec: the decision of the image compare research note): `createParts` over dom's `imageComparePrimitive` with the text direction as an extra option (`src/image-compare/`). The Handle renders its `<input type="range">` after its children and moves its `aria-*` names, `getAriaValueText`, `inputRef` and `tabIndex` onto it.
 - Payment Card (new, not in upstream; spec: the neutral suite `tests/ui/src/payment-card/`): `createParts` over dom's `paymentCardPrimitive` (Root, Brand) and one primitive for each of Number, Expiry and Cvc, each its Field's control (`src/payment-card/`).
 - Bottom Navigation (new, not in upstream; spec: the neutral suite `tests/ui/src/bottom-navigation/`): `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance) (`src/bottom-navigation/`). Nothing is added in the adapter: the Item finds its Root through the DOM, and the arrow keys read the computed direction.
@@ -601,6 +602,18 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Reasoning Disclosure
+
+`import { ReasoningDisclosure } from '@hamur/ui-solid/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's
+`reasoningDisclosurePrimitive`. A block for the output of a run, such as the reasoning of an assistant
+or a tool call.
+
+The app gives `status` (`running`, `done` or `error`). The block opens while the run goes on and closes
+`closeDelay` after it is done, unless the reader has opened, closed or used it. Time says how long the
+run has taken (`duration` for a stored message), the Viewport stays at its end while running, and the
+Status says once that the run ended; place it outside the Trigger and the Panel, and leave it out
+inside a Log.
 
 ## Rolling Number
 

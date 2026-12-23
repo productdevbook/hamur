@@ -945,6 +945,34 @@ in the status region. A File Upload inside the Root is found through `file-uploa
 `file-upload` registers its roots in, so its files are sent and cleared with the text.
 `test/primitive/prompt-input.test.ts` covers it.
 
+## Inline Completion
+
+`inline-completion` exports `inlineCompletionPrimitive` (Root, Ghost, Accept, and the key description
+and status slots), `inlineCompletionInputPrimitive` (Textarea Autosize's definition with a `root`
+option), their tags, `inlineCompletionKeyHint`, `isInlineCompletionShown`, `inlineCompletionDocs` and
+`inlineCompletionTree`. `InlineCompletionController` asks for a suggestion after a pause in typing,
+aborts on an edit, a caret move, a blur or a composition, keeps the rest while the suggestion itself
+is typed, and announces one that stands for `announceDelay`. One that was not shown yet waits for the
+caret to come to the end, and one given for a field goes when another field takes its place. A Tab
+whose `onAccept` is canceled is left to the browser. The field's value changes only on an
+accept, through `insertText`, so undo takes it back. The Ghost is an overlay on the field's content
+box: `text-indent` starts its first line at the caret that `measureTextControlRange` finds, an empty box
+and a `<wbr>` let a word that does not fit there wrap whole, and it is clipped at the field. The controller writes
+its text, its text style and its place, and `--inline-completion-caret-x`, `-y` and `-height` on the
+Root while a suggestion is shown. The field makes room for the suggestion through the
+`TextareaAutosizeController`'s `setSuffix(text)`. A `promptInputInputPrimitive` with the Root's instance
+as its `completion` is the field too, and hands it each key before its own. A renderer puts
+`keyHint` after the field, with its id in the field's `aria-describedby`, and `status` last in the Root.
+`test/primitive/inline-completion.test.ts` covers it, and `test/inline-completion-layout.test.ts` the
+Ghost's place in a browser.
+
+## Insert text
+
+`insertText(element, text, start, end, inputType)` (`insert-text`) replaces a range of a text field as
+typing does: it focuses the field and goes through `execCommand`, so the browser's undo takes it back,
+or through `setRangeText` and an `input` event of `inputType` where that does nothing. Prompt Input,
+Mention Input and Inline Completion insert with it. `test/insert-text.test.ts` covers it.
+
 ## Image Compare
 
 `image-compare` exports `imageComparePrimitive` (Root, Before, After, Divider, Handle and the
@@ -1218,6 +1246,29 @@ end is caught up with after that only if what was pressed stays in view (the con
 `scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
 moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
 event yet stays.
+
+## Reasoning Disclosure
+
+`reasoning-disclosure` exports `reasoningDisclosurePrimitive` (Root, Trigger, Time, Panel, Viewport,
+Status), its tags, `reasoningDisclosureDocs`, `reasoningDisclosureTree`, `reasoningDisclosureTimeText`
+(the Time's text, which a renderer writes) and `getReasoningDisclosurePanelAnimationOverride`. The panel
+is Collapsible's runtime (`collapsibleApi`) with core's policy over it. A block that is first rendered
+`running` is open in that render, on the server too, without `onOpenChange`; while `open` is controlled
+the app is asked once the Root is bound. The status is read from the Root's commits (`watchProps`), so
+the app is never called while a renderer renders. A press and a page search are choices, and so are focus
+or a text selection in the Panel while it is open for a run, and a scroll of the Viewport away from its
+end. The Time ticks only while a run goes on and a Time is mounted. A run that ends while the parts are
+unbound has no time, and `onDurationChange` is not called for it. The Status is a `LiveStatus`, written
+once when a run ends and emptied after `LIVE_ANNOUNCER_CLEAR_DELAY` or when another run starts.
+
+The Viewport is a `FollowController` with no Content part: its children are observed for their size, and
+its whole subtree for changes, since text in an inline child resizes no box. It follows until the frame
+that shows the end of the run, so the last output is seen, and writes nothing after it. Opening the block
+during a run starts at the end, opening a finished one at its start, and a page search wherever the
+browser scrolls. `role="group"`, the name and the tab stop are there only while it overflows, and while
+it has focus. The Panel has `data-log-ignore`, so a Log around the block does not announce the trace.
+`test/primitive/reasoning-disclosure.test.ts` and, in a browser,
+`test/reasoning-disclosure-layout.test.ts` (`VITEST_ENV=all-browsers`) cover it.
 
 ## Message Thread
 
@@ -1836,7 +1887,7 @@ on one `AbortController`, a `FormReset` and a `ResizeObserver`, and returns thei
 `handleInput`, `handleSelectionChange`, `handleCompositionStart`, `handleCompositionEnd`,
 `handleBlur` and `handleOpenChange` serve the field and the Combobox; `getKeyAction(event)` tells
 the field's `keydown` whether the list navigation runs; `insertItem` and `insertTrigger` write the
-text through `execCommand('insertText')` or `setRangeText`; `syncList(open, values)` ends a spaced
+text through `insertText`; `syncList(open, values)` ends a spaced
 query, highlights the first enabled item and schedules the status message; `isItemDisabled`,
 `updateAnchor`, `sync`, `check` (the dev checks, once) and `dispose()`. `setStatusElement` and
 `getStatusProps` are the `LiveStatus` region. Beside it: `measureTextControlRange` (a mirror `div`
@@ -2182,7 +2233,8 @@ width probe) and writes the native bounds (`field-sizing: content`, `lh` bounds)
 hidden `textarea` copy, one per document or shadow root, appended only while measuring. The
 observer reports each non-zero border-box height to `onHeightChange` and asks for a measurement in
 the next frame when the inline size changed (and for the native bounds on any resize).
-`actions.updateHeight()` measures now in the measured path. `dispose()` unbinds everything; a later
+`actions.updateHeight()` measures now in the measured path. `setSuffix(text)` sizes the field for
+text drawn after its value, by measuring while there is one. `dispose()` unbinds everything; a later
 `setElement` binds again.
 
 `textareaAutosizePrimitive` and `textareaAutosizeTags` (BN-507) are TextareaAutosize as Input's

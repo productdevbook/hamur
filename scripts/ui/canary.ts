@@ -313,6 +313,8 @@ const TEST_FILES: Record<string, RegExp> = {
   log: /^(Log|log\.)/,
   'message-thread': /^(MessageThread|message-thread\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
+  'inline-completion': /^(InlineCompletion|inline-completion\.)/,
+  'reasoning-disclosure': /^(ReasoningDisclosure|reasoning-disclosure\.)/,
   'list-detail': /^(ListDetail|list-detail\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
@@ -574,6 +576,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'link-card': ANGULAR_PRIMITIVE_ROOT,
+    'inline-completion': ANGULAR_PRIMITIVE_ROOT,
+    'reasoning-disclosure': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'swipe-actions': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1227,6 +1234,14 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'inline-completion': react(
+      'packages/ui-react/src/inline-completion/input/InlineCompletionInput.tsx',
+      'InlineCompletionInput',
+    ),
+    'reasoning-disclosure': react(
+      'packages/ui-react/src/reasoning-disclosure/root/ReasoningDisclosureRoot.tsx',
+      'ReasoningDisclosureRoot',
+    ),
     'rolling-number': react('packages/ui-react/src/rolling-number/RollingNumber.tsx', 'Places'),
     'camera-capture': react(
       'packages/ui-react/src/camera-capture/root/CameraCaptureRoot.tsx',
@@ -1358,9 +1373,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     log: VUE_PRIMITIVE_ROOT,
     'message-thread': VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
+    'reasoning-disclosure': VUE_PRIMITIVE_ROOT,
     'swipe-actions': VUE_PRIMITIVE_ROOT,
     'list-detail': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    'inline-completion': VUE_PRIMITIVE_ROOT,
     'rolling-number': VUE_PRIMITIVE_ROOT,
     'camera-capture': VUE_PRIMITIVE_ROOT,
     stories: VUE_PRIMITIVE_ROOT,
@@ -1783,6 +1800,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'inline-completion': {
+      file: 'packages/ui-svelte/src/inline-completion/parts/InlineCompletionRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'rolling-number': {
       file: 'packages/ui-svelte/src/rolling-number/parts/RollingNumberRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1821,6 +1842,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'bottom-navigation': {
       file: 'packages/ui-svelte/src/bottom-navigation/parts/BottomNavigationRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'reasoning-disclosure': {
+      file: 'packages/ui-svelte/src/reasoning-disclosure/parts/ReasoningDisclosureRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'section-nav': {

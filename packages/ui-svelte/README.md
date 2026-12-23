@@ -944,6 +944,11 @@ same on the server and on the client.
 (`PromptInputRootContent.svelte`) and the Input the key description after the textarea
 (`PromptInputKeyHint.svelte`).
 
+`inline-completion` is not in upstream. Root and Accept are generated over dom's
+`inlineCompletionPrimitive` and the Input over `inlineCompletionInputPrimitive`, with the hooks in
+`src/inline-completion/inlineCompletionParts.svelte.ts`. The Ghost is written by hand, as the
+component writes its content. A `PromptInput.Input` inside the Root takes its suggestions.
+
 `image-compare` is not in upstream. Its parts are generated over dom's `imageComparePrimitive`
 (`bun scripts/ui/gen-parts.ts image-compare --framework svelte`), with the hooks in
 `src/image-compare/imageCompareParts.svelte.ts`: the Root passes the text direction, and the Handle
@@ -1448,6 +1453,18 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Reasoning Disclosure
+
+`import { ReasoningDisclosure } from '@hamur/ui-svelte/reasoning-disclosure'`: `ReasoningDisclosure.Root`, `.Trigger`, `.Time`, `.Panel`, `.Viewport` and `.Status`, over dom's
+`reasoningDisclosurePrimitive`. A block for the output of a run, such as the reasoning of an assistant
+or a tool call.
+
+The app gives `status` (`running`, `done` or `error`). The block opens while the run goes on and closes
+`closeDelay` after it is done, unless the reader has opened, closed or used it. Time says how long the
+run has taken (`duration` for a stored message), the Viewport stays at its end while running, and the
+Status says once that the run ended; place it outside the Trigger and the Panel, and leave it out
+inside a Log.
 
 ## Rolling Number
 

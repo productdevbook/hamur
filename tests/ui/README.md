@@ -60,6 +60,10 @@ two shared groups through `src/neutral/calendarUnitSuite.tsx`. `time-picker` and
 `src/lightbox/Lightbox.test.tsx`. `calendar-heatmap` has its fixture in
 `src/calendar-heatmap/fixtures.tsx` (March 2026 from the Grid's layout, a Legend of five levels and
 the ActiveDay) and its cases in `src/calendar-heatmap/CalendarHeatmap.test.tsx`.
+`inline-completion` has its fixture in `src/inline-completion/fixtures.tsx` (a Root with an Input, a Ghost and an
+Accept, a `suggestionAction` the test settles, and helpers that edit the value, press a key, move the caret and
+compose) and its cases in `src/inline-completion/InlineCompletion.test.tsx`; the undo and layout cases run in the
+browsers only.
 `prompt-input` has its fixture in `src/prompt-input/fixtures.tsx` (a Root with an Input and a Submit,
 and helpers to type, press a key and place the caret) and its cases in
 `src/prompt-input/PromptInput.test.tsx`.
@@ -138,6 +142,12 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`reasoning-disclosure` has its fixtures in `src/reasoning-disclosure/fixtures.tsx` (a block of a Trigger
+with a Time, a Panel with a Viewport of fixed-height lines and a Status, one inside a Log, a fake
+clock of the timers, the frames, `Date` and `performance.now`, and helpers that press, focus, select
+and reveal) and its cases in `src/reasoning-disclosure/ReasoningDisclosure.test.tsx`; what reads a
+scroll position runs in the browsers only.
+
 `payment-card` has its fixture in `src/payment-card/fixtures.tsx` (a Form holding the Root with the
 Number, Expiry and Cvc, each in a Field of its own with its errors, the Brand in the Number's
 description, and a controlled variant) and its cases in `src/payment-card/PaymentCard.test.tsx`; the

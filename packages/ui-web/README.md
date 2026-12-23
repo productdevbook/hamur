@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; `rolling-number`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; `rolling-number`; `reasoning-disclosure`; `inline-completion`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -768,6 +768,11 @@ what the input would.
   `getLevel`, `getAriaValueText` and `labels` are properties; `valuechange` and `highlightchange`
   report the changes. A LegendItem's `level` is its key. A Caption cannot be written inside the
   `<table>` in HTML (the parser moves it out), so `labels.grid` names the grid.
+- **Inline Completion.** `<hamur-inline-completion>` wraps `<hamur-inline-completion-input>` (a
+  `<textarea>` or `<input>`), or a `<hamur-prompt-input-input>`, then
+  `<hamur-inline-completion-ghost>` and `<hamur-inline-completion-accept>` (a `<button>`). The Input
+  renders the key description after the field and the Root the status region last. Give the root
+  `display: block`.
 - **Prompt Input.** `<hamur-prompt-input>` wraps a `<form>`, `<hamur-prompt-input-input>` a
   `<textarea>` and `<hamur-prompt-input-submit>` a `<button>`. `onSubmit`, `submitAction`,
   `onActionError`, `onStop`, `history` and `labels` are properties of the Root. The Input adds the
@@ -781,6 +786,10 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
+- **Reasoning Disclosure.** `<hamur-reasoning-disclosure status="running">` with
+  `<hamur-reasoning-disclosure-trigger>`, `-time` (without content it says how long the run has taken),
+  `-panel`, `-viewport` and an empty `-status`, outside the trigger and the panel.
+
 - **Message Thread.** `<hamur-message-thread>` with `-viewport`, `-content`, `-date-separator`,
   `-unread-marker`, `-jump-to-end` and `-status`; one `<hamur-message-thread-message>` per message
   with `<hamur-message-thread-author>`, `-time` and `-body`; and

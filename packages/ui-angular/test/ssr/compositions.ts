@@ -89,6 +89,7 @@ import { JsonTreeView } from '../../src/json-tree-view'
 import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { InlineCompletion } from '../../src/inline-completion'
 import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
@@ -104,6 +105,7 @@ import { ZoomableView } from '../../src/zoomable-view'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
+import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
 import { ListDetail } from '../../src/list-detail'
@@ -2341,6 +2343,22 @@ export const compositions: Record<string, Type<unknown>> = {
     </form>
     <p>after</p>`,
   ),
+  'inline-completion': root(
+    [InlineCompletion, PromptInput],
+    `
+    <div hamurInlineCompletionRoot>
+      <textarea hamurInlineCompletionInput aria-label="Reply" defaultValue="Hello"></textarea>
+      <div hamurInlineCompletionGhost></div>
+      <button hamurInlineCompletionAccept>Accept</button>
+    </div>
+    <div hamurInlineCompletionRoot defaultSuggestion=" world">
+      <form hamurPromptInputRoot>
+        <textarea hamurPromptInputInput aria-label="Message"></textarea>
+      </form>
+      <div hamurInlineCompletionGhost></div>
+    </div>
+    <p>after</p>`,
+  ),
   'phone-input': root(
     [Field, PhoneInput],
     `
@@ -2593,6 +2611,18 @@ export const compositions: Record<string, Type<unknown>> = {
         <button type="button">Save</button>
       </li>
     </ul>
+    <p>after</p>`,
+  ),
+  'reasoning-disclosure': root(
+    [ReasoningDisclosure],
+    `
+    <div hamurReasoningDisclosureRoot [defaultOpen]="true" [duration]="65000">
+      <button hamurReasoningDisclosureTrigger>Thinking <span hamurReasoningDisclosureTime></span></button>
+      <div hamurReasoningDisclosurePanel>
+        <div hamurReasoningDisclosureViewport>The question asks for a list.</div>
+      </div>
+      <div hamurReasoningDisclosureStatus></div>
+    </div>
     <p>after</p>`,
   ),
   stories: root(

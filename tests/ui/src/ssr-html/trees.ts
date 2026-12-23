@@ -115,6 +115,7 @@ import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
 import { swipeActionsTree } from '../../../../packages/ui-dom/src/swipe-actions'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
+import { inlineCompletionTree } from '../../../../packages/ui-dom/src/inline-completion'
 import { sectionNavTree } from '../../../../packages/ui-dom/src/section-nav'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
 import { rollingNumberTree } from '../../../../packages/ui-dom/src/rolling-number'
@@ -132,6 +133,7 @@ import { logTree } from '../../../../packages/ui-dom/src/log'
 import { messageThreadTree } from '../../../../packages/ui-dom/src/message-thread'
 import { animatedImageTree } from '../../../../packages/ui-dom/src/animated-image'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
+import { reasoningDisclosureTree } from '../../../../packages/ui-dom/src/reasoning-disclosure'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
 import { yearPickerTree } from '../../../../packages/ui-dom/src/year-picker'
@@ -252,6 +254,7 @@ export const trees: Record<string, PartTree> = {
   'prompt-input': promptInputTree,
   'image-compare': imageCompareTree,
   'bottom-navigation': bottomNavigationTree,
+  'inline-completion': inlineCompletionTree,
   'swipe-actions': swipeActionsTree,
   'section-nav': sectionNavTree,
   sticky: stickyTree,
@@ -260,6 +263,7 @@ export const trees: Record<string, PartTree> = {
   'announcement-banner': announcementBannerTree,
   'drill-down-menu': drillDownMenuTree,
   'link-card': linkCardTree,
+  'reasoning-disclosure': reasoningDisclosureTree,
   'animated-image': animatedImageTree,
   'phone-input': phoneInputTree,
   'camera-capture': cameraCaptureTree,

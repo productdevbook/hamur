@@ -1678,6 +1678,43 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'inline-completion',
+    label: 'Inline Completion',
+    group: 'Inputs',
+    blurb: 'A suggestion shown as ghost text after the caret, taken whole or word by word.',
+    more: 'The value stays as typed until Tab, an arrow or the Accept takes the suggestion; undo takes it back.',
+    parts: ['Root', 'Input', 'Ghost', 'Accept'],
+    keys: [
+      ['Tab →', 'Accepts the suggestion'],
+      ['Ctrl+→ ⌘→', 'Accepts the next word'],
+      ['Esc', 'Dismisses the suggestion'],
+    ],
+  },
+  {
+    id: 'inline-completion-streaming',
+    label: 'Inline Completion Streaming',
+    group: 'Inputs',
+    blurb: 'A suggestion the app streams in word by word.',
+    more: 'suggestion and onSuggestionChange hand the text to the app, which streams it on its own schedule.',
+    parts: ['Root', 'Input', 'Ghost', 'Accept'],
+    keys: [
+      ['Tab →', 'Accepts what has arrived'],
+      ['Esc', 'Dismisses the suggestion and stops the stream'],
+    ],
+  },
+  {
+    id: 'inline-completion-prompt-input',
+    label: 'Inline Completion Prompt Input',
+    group: 'Inputs',
+    blurb: 'Suggestions in the composer of a chat.',
+    more: 'A PromptInput.Input inside the Root: Tab takes the suggestion, Enter sends the typed text only.',
+    parts: ['Root', 'Ghost', 'Accept', 'PromptInput.Root', 'PromptInput.Input', 'PromptInput.Submit'],
+    keys: [
+      ['Tab', 'Accepts the suggestion'],
+      ['Enter', 'Sends the typed text'],
+    ],
+  },
+  {
     id: 'password-input',
     label: 'Password Input',
     group: 'Inputs',
@@ -6392,6 +6429,24 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'reasoning-disclosure',
+    label: 'Reasoning Disclosure',
+    group: 'Feedback',
+    blurb: 'The thinking or tool-call block of a reply: open while the output streams, closed when done.',
+    more: 'It times the work, announces the end once and never overrides the reader.',
+    parts: ['Root', 'Trigger', 'Time', 'Panel', 'Viewport', 'Status'],
+    keys: [['Enter Space', 'Opens or closes the block, and keeps it so']],
+  },
+  {
+    id: 'reasoning-disclosure-chat',
+    label: 'Reasoning Disclosure Chat',
+    group: 'Feedback',
+    blurb: 'A tool call inside a conversation.',
+    more: 'Its steps stay findable while closed, and the Log around it does not read them.',
+    parts: ['Root', 'Trigger', 'Time', 'Panel', 'Viewport'],
+    keys: [['Enter', 'Sends a message, which runs the search']],
+  },
+  {
     id: 'log-chat',
     label: 'Log Chat',
     group: 'Layout',
@@ -7320,6 +7375,8 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'inline-completion',
+  'reasoning-disclosure',
   'token-field',
   'rolling-number',
   'message-thread',
@@ -7328,8 +7385,6 @@ export const newComponents = new Set([
   'stories',
   'announcement-banner',
   'swipe-actions',
-  'animated-image',
-  'list-detail',
 ])
 
 /** `0` -> `01` */

@@ -71,6 +71,7 @@ import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
+import { InlineCompletion } from '@base-ui/react/inline-completion'
 import { SwipeActions } from '@base-ui/react/swipe-actions'
 import { SectionNav } from '@base-ui/react/section-nav'
 import { LoadingOverlay } from '@base-ui/react/loading-overlay'
@@ -87,6 +88,7 @@ import { ListDetail } from '@base-ui/react/list-detail'
 import { Log } from '@base-ui/react/log'
 import { MessageThread } from '@base-ui/react/message-thread'
 import { LinkCard } from '@base-ui/react/link-card'
+import { ReasoningDisclosure } from '@base-ui/react/reasoning-disclosure'
 import { AnimatedImage } from '@base-ui/react/animated-image'
 import { TruncatedText } from '@base-ui/react/truncated-text'
 import { Tabs } from '@base-ui/react/tabs'
@@ -491,6 +493,8 @@ const components: Record<string, unknown> = {
   LinkCard,
   AnimatedImage,
   LoadingOverlay,
+  InlineCompletion,
+  ReasoningDisclosure,
   RollingNumber,
   CameraCapture,
   SwipeActions,

@@ -358,6 +358,7 @@ export const hydrationKeepsNodes = [
   '<SkipNavLink /> > hydration > is revealed at mount when it is already focused at hydration',
   '<DataTable /> > server rendering > keeps the server’s cells when it hydrates',
   '<Splitter.Root /> > server rendering > keeps the server’s Separators when it hydrates',
+  'is at its end: false, for a reader who scrolled before hydration',
 ]
 
 /**

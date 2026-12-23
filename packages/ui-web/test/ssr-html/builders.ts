@@ -79,11 +79,13 @@ import { headerBuilders } from './header'
 import { drillDownMenuBuilders } from './drill-down-menu'
 import { sectionNavBuilders } from './section-nav'
 import { logBuilders } from './log'
+import { reasoningDisclosureBuilders } from './reasoning-disclosure'
 import { messageThreadBuilders } from './message-thread'
 import { linkCardBuilders } from './link-card'
 import { swipeActionsBuilders } from './swipe-actions'
 import { listDetailBuilders } from './list-detail'
 import { loadingOverlayBuilders } from './loading-overlay'
+import { inlineCompletionBuilders } from './inline-completion'
 import { rollingNumberBuilders } from './rolling-number'
 import { storiesBuilders } from './stories'
 import { animatedImageBuilders } from './animated-image'
@@ -787,11 +789,13 @@ export const builders: Record<string, WebBuilder> = {
   ...headerBuilders(),
   ...drillDownMenuBuilders(),
   ...logBuilders(),
+  ...reasoningDisclosureBuilders(),
   ...messageThreadBuilders(),
   ...linkCardBuilders(),
   ...swipeActionsBuilders(),
   ...listDetailBuilders(),
   ...loadingOverlayBuilders(),
+  ...inlineCompletionBuilders(),
   ...rollingNumberBuilders(),
   ...storiesBuilders(),
   ...animatedImageBuilders(),

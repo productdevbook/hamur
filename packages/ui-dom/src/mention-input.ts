@@ -26,11 +26,11 @@ import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { styleToString } from '@hamur/ui-core/props'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
-import { activeElement } from '@hamur/ui-utils/shadowDom'
 import { autocompleteKind, autocompleteTags } from './autocomplete'
 import { comboboxApi, comboboxSlots, comboboxState, comboboxUses } from './combobox-primitive'
 import type { ComboboxKind, ComboboxView } from './combobox-primitive'
 import { FormReset } from './form-reset'
+import { insertText } from './insert-text'
 import type { ComboboxRuntime } from './popups/comboboxRuntime'
 import { createTextControlAnchor } from './popups/textControlAnchor'
 import type { TextControlAnchor, TextControlElement } from './popups/textControlAnchor'
@@ -279,30 +279,7 @@ export class MentionInputController extends SuggestionController<MentionInputCon
   ) {
     this.inserting = inserting
     try {
-      if (activeElement(ownerDocument(element)) !== element) {
-        element.focus()
-      }
-      element.setSelectionRange(start, end)
-      const doc = ownerDocument(element) as Document & { execCommand?: Document['execCommand'] }
-      let inserted = false
-      if (typeof doc.execCommand === 'function') {
-        try {
-          inserted = doc.execCommand('insertText', false, text)
-        } catch {
-          inserted = false
-        }
-      }
-      if (!inserted) {
-        element.setRangeText(text, start, end, 'end')
-        const EventConstructor = ownerWindow(element).InputEvent ?? InputEvent
-        element.dispatchEvent(
-          new EventConstructor('input', {
-            bubbles: true,
-            inputType: 'insertReplacementText',
-            data: text,
-          }),
-        )
-      }
+      insertText(element, text, start, end, 'insertReplacementText')
     } finally {
       this.inserting = null
     }

@@ -52,6 +52,7 @@
 @import './styles/ImageCompare.css';
 @import './styles/ImageCropper.css';
 @import './styles/InfiniteScroll.css';
+@import './styles/InlineCompletion.css';
 @import './styles/Input.css';
 @import './styles/JsonTreeView.css';
 @import './styles/Lightbox.css';
@@ -96,6 +97,7 @@
 @import './styles/RangeCalendar.css';
 @import './styles/Rating.css';
 @import './styles/RatingDisplay.css';
+@import './styles/ReasoningDisclosure.css';
 @import './styles/RollingNumber.css';
 @import './styles/Scheduler.css';
 @import './styles/ScrollArea.css';

@@ -454,6 +454,12 @@ export const components: Record<string, string[]> = {
     'InfiniteScrollSentinel',
     'InfiniteScrollTrigger',
   ],
+  'inline-completion': [
+    'InlineCompletionAccept',
+    'InlineCompletionGhost',
+    'InlineCompletionInput',
+    'InlineCompletionRoot',
+  ],
   input: ['Input'],
   'json-tree-view': [
     'JsonTreeViewCount',
@@ -827,6 +833,14 @@ export const components: Record<string, string[]> = {
   ],
   rating: ['RatingClear', 'RatingItem', 'RatingRoot', 'RatingValue'],
   'rating-display': ['RatingDisplayItem', 'RatingDisplayRoot'],
+  'reasoning-disclosure': [
+    'ReasoningDisclosurePanel',
+    'ReasoningDisclosureRoot',
+    'ReasoningDisclosureStatus',
+    'ReasoningDisclosureTime',
+    'ReasoningDisclosureTrigger',
+    'ReasoningDisclosureViewport',
+  ],
   'rolling-number': ['RollingNumber'],
   scheduler: [
     'SchedulerAgenda',

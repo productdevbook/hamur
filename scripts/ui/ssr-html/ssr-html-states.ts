@@ -1619,6 +1619,40 @@ expectedLogs['prompt-input'] = [
       'the key description starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
+knownDivergences['inline-completion'] = [
+  {
+    framework: 'web',
+    attribute: 'id',
+    reason:
+      "the textarea's and the key description's ids are generated: the Input writes them when it upgrades; the server template has none",
+  },
+  {
+    framework: 'web',
+    attribute: 'aria-describedby',
+    reason:
+      'the Input points the textarea at its key description by that generated id when it upgrades',
+  },
+  {
+    framework: 'angular',
+    attribute: 'style',
+    reason:
+      "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom drops the vendor `-webkit-user-select` there; Angular's platform-server keeps it on the Ghost",
+  },
+]
+expectedLogs['inline-completion'] = [
+  {
+    match: /^textarea: the upgrade wrote (style|disabled|aria-describedby) again$/,
+    states: () => true,
+    reason:
+      "the Input binds the textarea as a form control: it is sized to its rows, takes its disabled state, and is pointed at the key description's generated id, which the five do in their effects after hydrating",
+  },
+  {
+    match: /^hamur-inline-completion-key-hint: the upgrade wrote data-starting-style again$/,
+    states: () => true,
+    reason:
+      'the key description starts its enter transition when it binds, as the five do in their effects after hydrating',
+  },
+]
 expectedLogs['textarea-autosize'] = [
   {
     match: /^textarea: the upgrade wrote style again$/,
@@ -2949,6 +2983,8 @@ export const residues: Record<string, Residue> = {
   'calendar-heatmap': {},
   // An Input with its key description and a Submit with its text (`promptInputTree`).
   'prompt-input': {},
+  // An Input with its key description, the Ghost, the Accept with its text and the status region (`inlineCompletionTree`).
+  'inline-completion': {},
   // Before and After with text, the Divider and a named Handle (`imageCompareTree`).
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
@@ -2993,6 +3029,10 @@ export const residues: Record<string, Residue> = {
         reason: 'the web elements have no prehydration script: they scroll once they upgrade',
       },
     ],
+  },
+  // A Trigger with its Time, the Panel with a Viewport and the Status (`reasoningDisclosureTree`).
+  'reasoning-disclosure': {
+    single: ['openWhileRunning', 'closeWhenDone', 'disabled'],
   },
   // A start Actions with one Action, the Content with its Trigger and an end Actions with two, the
   // second a full swipe (`swipeActionsTree`).
