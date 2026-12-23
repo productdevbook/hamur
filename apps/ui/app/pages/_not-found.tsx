@@ -91,6 +91,7 @@ export default function NotFound() {
     [`/?framework=${fw.id}`, 'Home', 'What this is and how it works.'],
     [`/components?framework=${fw.id}`, 'Components', `All ${pages.length}, with a filter.`],
     ['/compare', 'Compare', 'One component, side by side.'],
+    ['/integrations', 'Integrations', 'Hamur Server, Nuxt and other apps.'],
     [
       `${GITHUB_URL}/issues/new?title=${encodeURIComponent(`Broken link: ${path}`)}`,
       'Report a broken link',
