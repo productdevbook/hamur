@@ -2249,7 +2249,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7209](/errors/HAMUR_E7209) | hamur dev uses the real Polar |  |
 | [HAMUR_W7210](/errors/HAMUR_W7210) | A build uses Polar's sandbox |  |
 | [HAMUR_E7211](/errors/HAMUR_E7211) | A Polar variable is not set |  |
-| [HAMUR_E7212](/errors/HAMUR_E7212) | A name that is not in the polar options | retired |
+| [HAMUR_E7212](/errors/HAMUR_E7212) | A name that is not in the polar options |  |
 | [HAMUR_E7213](/errors/HAMUR_E7213) | A Polar address is not a path of the app |  |
 | [HAMUR_E7214](/errors/HAMUR_E7214) | Polar refuses the access token |  |
 | [HAMUR_E7215](/errors/HAMUR_E7215) | The Polar access token lacks a scope |  |

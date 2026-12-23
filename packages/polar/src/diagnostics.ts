@@ -78,7 +78,6 @@ export const DIAGNOSTICS = {
     message: "{call}: {name} is not in {list} ({known})",
     cause: "A function got a product, a benefit or a meter that the options of `polar()` do not list.",
     fix: "Use a listed name, or add this one to `polar.products` or `polar.meters`.",
-    retired: true,
   },
   HAMUR_E7213: {
     title: "A Polar address is not a path of the app",
