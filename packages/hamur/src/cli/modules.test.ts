@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
+import { FIRST_PARTY_ADAPTERS } from "../adapter/load.ts"
 import { FIRST_PARTY_MODULES, moduleRange } from "./modules.ts"
 
 const packages = join(import.meta.dir, "../../..")
@@ -64,8 +65,7 @@ describe("first-party module list", () => {
         .text()
         .catch(() => "")
       const declared = /compatibility:\s*\{\s*frameworks:\s*\[([^\]]*)\]/.exec(source)?.[1]
-      if (declared === undefined) expect(item.libraries).toEqual(["html", "preact", "react", "solid", "svelte", "vue"])
-      else
+      if (declared !== undefined)
         expect(item.libraries).toEqual(
           declared
             .split(",")
@@ -75,4 +75,23 @@ describe("first-party module list", () => {
         )
     })
   }
+
+  for (const item of FIRST_PARTY_MODULES) {
+    test(item.package + " is added in every library its package has an entry for", async () => {
+      const { exports } = (await Bun.file(join(packages, item.name, "package.json")).json()) as {
+        exports: Record<string, string>
+      }
+      const entries = FIRST_PARTY_ADAPTERS.filter((library) => `./${library}` in exports)
+      expect(item.libraries).toEqual(expect.arrayContaining(entries))
+    })
+  }
+
+  test("a module of every library names every first-party adapter", () => {
+    expect(FIRST_PARTY_MODULES.find(({ name }) => name === "seo")!.libraries).toEqual([...FIRST_PARTY_ADAPTERS].sort())
+  })
+
+  test.each(["angular", "qwik"])("%s is refused only by a module that has nothing for it", (library) => {
+    const refused = FIRST_PARTY_MODULES.filter((item) => !item.libraries.includes(library)).map((item) => item.name)
+    expect(refused).toEqual(["alpine", "og-image", "test-utils"])
+  })
 })

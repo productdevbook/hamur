@@ -208,7 +208,7 @@ Angular's `@boundary` and `@error` blocks are `ErrorBoundary`. The `@error` bloc
 - **Teleports on the server.** Angular core has no portal.
 - **A hash `Content-Security-Policy` for styles.** Angular writes its component styles inline; a nonce covers them, a hash does not.
 - **`defineLink` and the `Head*` components.** Set the defaults with `app.link`, and use `injectHead()`.
-- **Modules without an Angular entry.** `@hamur/image`, `@hamur/icon`, `@hamur/i18n` and `@hamur/auth` have an `./angular` entry. `@hamur/content`, `@hamur/seo`, `@hamur/scripts`, `@hamur/og-image`, `@hamur/pwa` and `@hamur/test-utils` have none.
+- **Modules without an Angular entry.** `@hamur/auth`, `@hamur/cms`, `@hamur/content`, `@hamur/i18n`, `@hamur/icon` and `@hamur/image` have an `./angular` entry. `@hamur/seo`, `@hamur/scripts` and `@hamur/pwa` have none: what their options in `hamur.config.ts` ask for works, and their component calls (`useSchemaOrg()`, `useScript()`, `usePwa()`) do not exist. `@hamur/og-image` and `@hamur/test-utils` have nothing without an entry, so `hamur module add` refuses them.
 
 ## A third-party adapter
 

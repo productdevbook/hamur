@@ -1,6 +1,6 @@
 export const SOCIAL = {
   github: { url: "https://github.com/productdevbook", label: "github.com/productdevbook" },
-  x: { url: "https://x.com/productdevbook", label: "@productdevbook" },
+  x: { url: "https://x.com/hamurdev", label: "@hamurdev" },
   discord: { url: "https://discord.hamur.dev", label: "discord.hamur.dev" },
   bluesky: { url: "https://bsky.app/profile/productdevbook.bsky.social", label: "@productdevbook" },
 }
