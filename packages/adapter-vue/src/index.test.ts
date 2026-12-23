@@ -2324,6 +2324,12 @@ const objectCookies = () => {
 
 type CookieEqual<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
+test("useCookie outside a component on the server names what a route middleware uses", () => {
+  expect(() => useCookie("session")).toThrow(
+    'HAMUR_E4106 useCookie("session") of @hamur/adapter-vue needs a component on the server; in a route middleware use useCookie("session", { app: ctx.app }).get() of hamur/app',
+  )
+})
+
 describe("useCookie with objects", () => {
   test("an object cookie and a default render on the server", async () => {
     const { app } = objectCookies()

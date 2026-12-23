@@ -6,6 +6,7 @@ import {
   getCurrentInstance,
   getCurrentScope,
   h,
+  hasInjectionContext,
   inject,
   isRef,
   onActivated,
@@ -50,6 +51,7 @@ import {
   isPending,
   resolveCallOptions,
   requireApp,
+  DiagnosticError,
 } from "hamur/adapter"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
 import { whenAppReady } from "hamur/adapter"
@@ -202,6 +204,7 @@ import type { FetchOptions } from "hamur/app"
 import { deepToValue, hasReactive } from "./async-data.ts"
 import { defaultGetCachedData, keepCached, refreshCached, signalOf } from "hamur/adapter"
 import { HAMUR_E4104 } from "./diagnostics/HAMUR_E4104.ts"
+import { HAMUR_E4106 } from "./diagnostics/HAMUR_E4106.ts"
 
 export {
   addRouteMiddleware,
@@ -1129,7 +1132,8 @@ export function useCookie<T = string>(
   name: string,
   options: Omit<UseCookieOptions<T>, "app"> & UseCookieWatchOptions = {},
 ): Ref<T | undefined> {
-  const app = inject(AppKey, null)
+  const app = hasInjectionContext() ? inject(AppKey, null) : null
+  if (!app && typeof document === "undefined") throw new DiagnosticError(HAMUR_E4106, { name })
   const { watch: mode = true, ...rest } = options
   const cookie = cookieOf<T>(name, { ...rest, ...(app ? { app } : {}) })
   const encode = (value: T | undefined): string | undefined => {
