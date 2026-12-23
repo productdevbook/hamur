@@ -20,7 +20,7 @@ const QUESTIONS = [
   ],
   [
     "What is not moved?",
-    "What the guides mark “none”: Hamur has no equivalent for it today. In Next.js that is, for example, `revalidateTag` and `after()`. Your packages stay the ones you have, your data stays where it is, and a backend in another language keeps running.",
+    "What the guides mark “none”: Hamur has no equivalent for it today. In SvelteKit that is, for example, `applyAction`: `useAction(fn)` holds the result. Your packages stay the ones you have, your data stays where it is, and a backend in another language keeps running.",
   ],
   [
     "Can it go live in parts?",

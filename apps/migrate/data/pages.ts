@@ -301,7 +301,8 @@ export const FRAMEWORK_PAGES: Record<Exclude<FrameworkId, "other">, FrameworkPag
       row("redirects() in next.config", "routeRules", "In hamur.config.ts."),
       row("<Link href>", "<Link to>", "The codemod does it in every file."),
       row('"use client"', undefined, "Every component renders on the server and hydrates."),
-      row("revalidateTag, after()", undefined, "Hamur has no equivalent today."),
+      row("revalidateTag", "revalidateTag", "The next read waits for a new value. `revalidatePath` is there too."),
+      row("after()", "after(event, fn)", "It runs once the answer is sent."),
     ],
     codemod: {
       does: [
@@ -422,7 +423,11 @@ export const FRAMEWORK_PAGES: Record<Exclude<FrameworkId, "other">, FrameworkPag
       row("src/routes/layout.tsx", "app/layouts/default.tsx", "The layout of a folder becomes its parent page."),
       row("src/routes/404.tsx", "app/pages/_not-found.tsx"),
       row("routeLoader$", "reads + a GET handler", "The codemod writes both, for a loader it can rewrite."),
-      row("routeAction$, server$", "defineHandler", "A form posts to it with `<Form action={fn}>`."),
+      row(
+        "routeAction$, server$",
+        "defineHandler",
+        "A form posts to it with `<Form action={fn}>`, or `useAction($(fn))` calls it.",
+      ),
       row("export const head", "meta.head", "A function becomes `useHead` in the page."),
       row("src/root.tsx", "app/app.tsx", "Only what sat inside the body, around `<Outlet />`."),
       row("useLocation()", "useRoute()", "`url.pathname` is `path`."),
@@ -476,7 +481,12 @@ export const FRAMEWORK_PAGES: Record<Exclude<FrameworkId, "other">, FrameworkPag
       row("routes/files.$.tsx", "files/[...path].tsx", "The splat gets a name."),
       row("a resource route", "a handler with route, raw: true", "It returns a Response."),
       row("root.tsx", "app/app.tsx + a layout", "Hamur writes the document."),
-      row("clientLoader, HydrateFallback", undefined, "Hamur has no equivalent today."),
+      row(
+        "clientLoader, clientAction",
+        "useAsyncData(key, fn, { server: false })",
+        "Handlers run on the server. A component calls what runs only in the browser.",
+      ),
+      row("<NavLink>", "<Link>", "An active link has the class `router-link-active`. `app.link` can rename it."),
     ],
     order: [
       "The config and the environment variables",
@@ -516,8 +526,21 @@ export const FRAMEWORK_PAGES: Record<Exclude<FrameworkId, "other">, FrameworkPag
         "What follows `await next()` is `onBeforeResponse`.",
       ),
       row("app.config.ts", "hamur.config.ts"),
-      row("entry-server.tsx", undefined, "Hamur writes the document."),
-      row("export const ALL", undefined, "Write a handler for each method."),
+      row(
+        "useSession",
+        "useSession(event, options)",
+        "From `hamur/server`. The old cookie cannot be opened, so visitors sign in once more.",
+      ),
+      row(
+        "entry-server.tsx",
+        "app/documents/",
+        "Hamur writes the document. `meta.document` picks a template for a page.",
+      ),
+      row(
+        "export const ALL",
+        'defineHandler({ method: "*" })',
+        "With a `route` and `raw: true`. It answers every method.",
+      ),
     ],
     order: [
       "The config, from app.config.ts, and the environment variables",
@@ -599,6 +622,7 @@ export const FRAMEWORK_PAGES: Record<Exclude<FrameworkId, "other">, FrameworkPag
       row("createServerFn()", "defineHandler()", "`POST` is the default."),
       row("server: { handlers }", "a handler with route, raw: true", "One for each method."),
       row("createMiddleware()", "defineMiddleware()", "From `hamur/app`."),
+      row("redirect({ to })", "redirect(to)", "302 where TanStack answers 307. `redirect(to, 307)` keeps it."),
     ],
     order: [
       "The config and the environment variables",

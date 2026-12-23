@@ -92,6 +92,27 @@ describe("the repository", () => {
     expect(guides.filter((slug) => !NOT_A_MOVE.includes(slug)).sort()).toEqual(listed.sort())
   })
 
+  test("a page says that Hamur has no equivalent exactly where the guide says none", () => {
+    const nameOf = (code: string) =>
+      /^(?:export (?:const|function) )?(.+?)(?:[(=].*|(?<=\w)<.*)?$/s.exec(code)![1]!.trim()
+    for (const { id, guide } of FRAMEWORKS) {
+      if (!guide) continue
+      const none = new Map<string, boolean[]>()
+      for (const line of read(`${CONTENT}/${pageFile(guide)}`).split("\n")) {
+        if (!line.startsWith("|")) continue
+        const [, old = "", now = "", status = ""] = line.split(/(?<!\\)\|/).map((cell) => cell.trim())
+        for (const [, code] of old.matchAll(/`([^`]+)`/g))
+          none.set(nameOf(code!), [...(none.get(nameOf(code!)) ?? []), now.startsWith("none") || status === "none"])
+      }
+      for (const { from, to } of FRAMEWORK_PAGES[id as keyof typeof FRAMEWORK_PAGES].becomes)
+        for (const name of from.split(", ").map(nameOf)) {
+          const rows = none.get(name)
+          if (to === undefined) expect(rows, `${id}: ${name}`).toContain(true)
+          else if (rows) expect(rows, `${id}: ${name}`).toContain(false)
+        }
+    }
+  })
+
   test("a version in the table is one its guide names", () => {
     for (const { name, about, guide } of FRAMEWORKS)
       for (const [, product, version] of about.matchAll(/\b(Nuxt|Fresh|Qwik) (\d+)/g))
