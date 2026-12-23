@@ -9,9 +9,9 @@ import {
   useStore,
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
-import { _getDomContainer, _waitUntilRendered } from "@qwik.dev/core/internal"
 import type { ClientContext, RenderContext } from "hamur/adapter"
 import { rootCatch } from "./boundary.tsx"
+import { rendered } from "./client-context.ts"
 import { HAMUR_QWIK, HAMUR_ROUTER, HAMUR_STATE } from "./context.ts"
 import { Level } from "./outlet.tsx"
 import { isScriptFree } from "./script-free.ts"
@@ -54,7 +54,7 @@ export const HamurQwikApp = component$(() => {
         writeInto(store.route, route)
         writeInto(store.link, link)
         refreshLinks(store)
-        await _waitUntilRendered(_getDomContainer(ctx.root.querySelector("hamur-app") ?? ctx.root))
+        await rendered(ctx.root)
         done()
       } catch (error) {
         done(error)
