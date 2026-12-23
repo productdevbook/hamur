@@ -5,6 +5,8 @@ import { isTouchLikePointerType } from './press-and-hold'
 
 export const LONG_PRESS_DELAY = 500
 export const LONG_PRESS_MOVE_TOLERANCE = 10
+/** How long after its pointer went up a press still answers for a `click` and a `contextmenu`. */
+const AFTERMATH_DURATION = 500
 
 const DEFAULT_POINTER_TYPES: readonly string[] = ['touch', 'pen']
 
@@ -50,7 +52,7 @@ export interface LongPressParams {
 export type LongPressEventLike = PointerEvent | { readonly nativeEvent: PointerEvent }
 
 interface Press {
-  readonly pointerId: number
+  readonly down: PointerEvent
   readonly details: LongPressDetails
   readonly document: Document
   readonly element: Element
@@ -61,14 +63,23 @@ interface Press {
 const claimedPresses = new WeakSet<Event>()
 const pressContextMenus = new WeakSet<Event>()
 
-/** Whether a `contextmenu` belongs to a press a controller handles: it asks for no menu of its own. */
-export function isLongPressContextMenu(event: Event) {
-  return pressContextMenus.has(event)
-}
-
 function takeContextMenu(event: Event) {
   event.preventDefault()
   pressContextMenus.add(event)
+}
+
+/** Whether a `click` or `contextmenu` comes from the pointer that `down` pressed. */
+function isSamePointer(down: PointerEvent, event: MouseEvent) {
+  const { pointerType } = event as Partial<PointerEvent>
+  if (pointerType !== undefined) {
+    return pointerType === down.pointerType
+  }
+  // Older browsers send a `MouseEvent`, which does not name its pointer.
+  return (
+    event.type === 'click' ||
+    Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) <=
+      LONG_PRESS_MOVE_TOLERANCE
+  )
 }
 
 function isPointInside(element: Element, event: PointerEvent) {
@@ -83,13 +94,15 @@ function isPointInside(element: Element, event: PointerEvent) {
 
 /**
  * One action after a pointer stays down for `delay`. The innermost controller takes the press. It
- * listens on the document only from `pointerdown`, and after a hold until the next press or key, for
- * the `click` and the `contextmenu` that belong to it.
+ * listens on the document only from `pointerdown` until shortly after the pointer went up, for the
+ * `click` and the `contextmenu` that belong to the press.
  */
 export class LongPressController {
   private readonly timeout = new Timeout()
   private press: Press | null = null
   private aftermath: AbortController | null = null
+  private readonly aftermathTimeout = new Timeout()
+  private lastDown: PointerEvent | null = null
 
   constructor(private readonly getParams: () => LongPressParams) {}
 
@@ -98,6 +111,23 @@ export class LongPressController {
       return 'idle'
     }
     return this.press.held ? 'held' : 'pressing'
+  }
+
+  /**
+   * For a listener on the window, which the event reaches after every handler of the element: sees the
+   * presses its content keeps for itself too.
+   */
+  trackPointerDown(event: PointerEvent) {
+    this.lastDown = event.button === 0 && isTouchLikePointerType(event.pointerType) ? event : null
+  }
+
+  /** Whether a `contextmenu` belongs to a press a controller handled or the content kept. */
+  ignoresContextMenu(event: MouseEvent) {
+    const down = this.lastDown
+    return (
+      pressContextMenus.has(event) ||
+      (down !== null && !claimedPresses.has(down) && isSamePointer(down, event))
+    )
   }
 
   onPointerDown = (eventLike: LongPressEventLike) => {
@@ -120,7 +150,7 @@ export class LongPressController {
 
     const doc = ownerDocument(params.element)
     const press: Press = {
-      pointerId: event.pointerId,
+      down: event,
       details: {
         x: event.clientX,
         y: event.clientY,
@@ -149,15 +179,15 @@ export class LongPressController {
   }
 
   private listen(press: Press) {
-    const { document: doc, element } = press
+    const { document: doc, element, down } = press
     const { signal } = press.listeners
-    const touchLike = isTouchLikePointerType(press.details.pointerType)
+    const touchLike = isTouchLikePointerType(down.pointerType)
     const capture = { capture: true, signal }
 
     doc.addEventListener(
       'pointermove',
       (event) => {
-        if (press.held || event.pointerId !== press.pointerId) {
+        if (press.held || event.pointerId !== down.pointerId) {
           return
         }
         const distance = Math.hypot(
@@ -173,7 +203,7 @@ export class LongPressController {
     doc.addEventListener(
       'pointerup',
       (event) => {
-        if (event.pointerId === press.pointerId) {
+        if (event.pointerId === down.pointerId) {
           this.end('release', event)
         }
       },
@@ -182,13 +212,24 @@ export class LongPressController {
     doc.addEventListener(
       'pointercancel',
       (event) => {
-        if (event.pointerId === press.pointerId) {
+        if (event.pointerId === down.pointerId) {
           this.end('cancel', event)
         }
       },
       capture,
     )
-    doc.addEventListener('pointerdown', (event) => this.abandon('multi-touch', event), capture)
+    doc.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.isPrimary && event.pointerType === down.pointerType) {
+          // A new first pointer of the same type: the release of this one got lost.
+          this.end('cancel', event)
+        } else if (!press.held) {
+          this.abandon('multi-touch', event)
+        }
+      },
+      capture,
+    )
     doc.addEventListener(
       'scroll',
       (event) => {
@@ -204,11 +245,11 @@ export class LongPressController {
       (event) => {
         if (!touchLike) {
           this.end('cancel', event)
-          return
-        }
-        if (!press.held) {
+        } else if (!press.held && isSamePointer(down, event)) {
           takeContextMenu(event)
           this.hold(event)
+        } else if (!press.held) {
+          this.abandon('cancel', event)
         }
       },
       capture,
@@ -216,7 +257,7 @@ export class LongPressController {
     doc.addEventListener(
       'selectstart',
       (event) => {
-        if (touchLike || press.held) {
+        if ((touchLike || press.held) && contains(element, getTarget(event) as Element | null)) {
           event.preventDefault()
         }
       },
@@ -254,7 +295,7 @@ export class LongPressController {
       { signal },
     )
     ownerWindow(element).addEventListener('blur', (event) => this.end('cancel', event), { signal })
-    if (press.details.pointerType === 'touch') {
+    if (down.pointerType === 'touch') {
       // Only a listener that was there when the touch began can stop the scroll after the hold.
       doc.addEventListener(
         'touchmove',
@@ -280,15 +321,15 @@ export class LongPressController {
     }
     this.timeout.clear()
     press.held = true
-    this.watchAftermath(press.document, true)
+    this.watchAftermath(press, true)
     params.onLongPress({ ...press.details, event })
   }
 
   /** Ends a press while its pointer may still be down: the platform's long press must not follow. */
   private abandon(reason: LongPressEndReason, event: Event) {
     const press = this.press
-    if (press && !press.held && isTouchLikePointerType(press.details.pointerType)) {
-      this.watchAftermath(press.document, false)
+    if (press && !press.held && isTouchLikePointerType(press.down.pointerType)) {
+      this.watchAftermath(press, false)
     }
     this.end(reason, event)
   }
@@ -309,18 +350,35 @@ export class LongPressController {
     })
   }
 
-  private watchAftermath(doc: Document, swallowClick: boolean) {
+  private watchAftermath({ document: doc, down }: Press, swallowClick: boolean) {
     this.clearAftermath()
     const aftermath = new AbortController()
     this.aftermath = aftermath
     const options = { capture: true, signal: aftermath.signal }
-    doc.addEventListener('contextmenu', takeContextMenu, options)
+    let isDown = true
+    const handleRelease = (event: PointerEvent) => {
+      if (event.pointerId === down.pointerId) {
+        isDown = false
+        this.aftermathTimeout.start(AFTERMATH_DURATION, this.clearAftermath)
+      }
+    }
+    doc.addEventListener('pointerup', handleRelease, options)
+    doc.addEventListener('pointercancel', handleRelease, options)
+    doc.addEventListener(
+      'contextmenu',
+      (event) => {
+        if (isSamePointer(down, event)) {
+          takeContextMenu(event)
+        }
+      },
+      options,
+    )
     if (swallowClick) {
       doc.addEventListener(
         'click',
         (event) => {
           // A keyboard, a screen reader or a script clicks without a press.
-          if (event.detail === 0) {
+          if (event.detail === 0 || !isSamePointer(down, event)) {
             return
           }
           event.preventDefault()
@@ -333,16 +391,16 @@ export class LongPressController {
     doc.addEventListener(
       'pointerdown',
       (event) => {
-        if (event.isPrimary) {
+        if (event.isPrimary && (!isDown || event.pointerType === down.pointerType)) {
           this.clearAftermath()
         }
       },
       options,
     )
-    doc.addEventListener('keydown', this.clearAftermath, options)
   }
 
   private clearAftermath = () => {
+    this.aftermathTimeout.clear()
     this.aftermath?.abort()
     this.aftermath = null
   }

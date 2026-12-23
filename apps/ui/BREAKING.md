@@ -13,8 +13,9 @@ Each entry is a dated decision of `docs/design/README.md` (Decisions) that break
   `touchstart`. A pen long presses too. A press is dropped on a move of more than 10 px (before:
   10 px on either axis), a scroll, a second pointer, Escape, `pointercancel`, a lost window focus
   and a hidden page. The click that follows a hold is swallowed, and outside presses are ignored
-  until 500 ms after the finger lifts (before: after the menu opened). The Trigger has
-  `data-pressing` while a press is pending.
+  until 500 ms after the finger lifts (before: after the menu opened). While a finger or a pen is
+  down on the Trigger, no text selection starts inside it. The Trigger has `data-pressing` while a
+  press is pending.
   Migration: see [Context Menu, Coming from @base-ui/react](apps/ui-showcase/src/content/context-menu.md).
   Tests fire `PointerEvent`s (`pointerType: 'touch'`, `isPrimary: true`, `button: 0`) instead of
   touch events; an opt-out in `onTouchStart` moves to `onPointerDown`; code that reads

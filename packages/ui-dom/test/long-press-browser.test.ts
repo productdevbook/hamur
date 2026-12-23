@@ -63,6 +63,24 @@ describe.skipIf(!canTouch)('LongPressController with a real touch', () => {
     expect(onClick).toHaveBeenCalledTimes(0)
   })
 
+  it('swallows the click of a press that Escape ended while it was held', async () => {
+    const { onLongPress, onPressEnd, onClick, at } = setup()
+    await touch('touchStart', at())
+    await wait(1200)
+    expect(onLongPress).toHaveBeenCalledTimes(1)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }))
+    expect(onPressEnd.mock.calls[0][0]).toMatchObject({ reason: 'cancel', held: true })
+    await wait(700)
+    await touch('touchEnd')
+    await wait(400)
+    expect(onClick).toHaveBeenCalledTimes(0)
+
+    await touch('touchStart', at())
+    await touch('touchEnd')
+    await vi.waitFor(() => expect(onClick).toHaveBeenCalledTimes(1))
+  })
+
   it('leaves a scroll and a tap to the browser', async () => {
     const { scroller, onLongPress, onPressEnd, onClick, at } = setup()
     await touch('touchStart', at())

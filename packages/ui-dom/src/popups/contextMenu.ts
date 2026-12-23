@@ -1,8 +1,8 @@
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
-import { ownerDocument } from '@hamur/ui-utils/owner'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { createChangeEventDetails, REASONS } from '@hamur/ui-core'
-import { isLongPressContextMenu, LONG_PRESS_DELAY, LongPressController } from '../long-press'
+import { LONG_PRESS_DELAY, LongPressController } from '../long-press'
 import type { LongPressDetails, LongPressEventLike, LongPressState } from '../long-press'
 import { stopEvent } from './event'
 import { findRootOwnerId } from './menuTrigger'
@@ -120,7 +120,7 @@ export class ContextMenuTriggerController {
     }
     stopEvent(event)
     const nativeEvent: MouseEvent = event.nativeEvent ?? event
-    if (isLongPressContextMenu(nativeEvent)) {
+    if (this.longPress.ignoresContextMenu(nativeEvent)) {
       return
     }
     if ((nativeEvent as PointerEvent).pointerType === 'touch') {
@@ -191,11 +191,13 @@ export class ContextMenuTriggerController {
   }
 
   /**
-   * Suppresses the browser's own menu over the trigger and the backdrops while enabled.
-   * @returns A function that removes the listener.
+   * Suppresses the browser's own menu over the trigger and the backdrops while enabled, and watches
+   * for presses on the trigger that its content keeps.
+   * @returns A function that removes the listeners.
    */
-  connectDocumentContextMenu() {
+  connect() {
     const { getTriggerElement } = this.getParams()
+    const element = getTriggerElement()
     const handleDocumentContextMenu = (event: MouseEvent) => {
       const { context, disabled } = this.getParams()
       if (disabled) {
@@ -210,11 +212,21 @@ export class ContextMenuTriggerController {
         event.preventDefault()
       }
     }
-    return addEventListener(
-      ownerDocument(getTriggerElement()),
+    const stopContextMenu = addEventListener(
+      ownerDocument(element),
       'contextmenu',
       handleDocumentContextMenu,
     )
+    // The press that wakes a sleeping root binds this trigger midway, at the latest on the document.
+    const stopPointerDown = addEventListener(ownerWindow(element), 'pointerdown', (event) => {
+      if (contains(element, getTarget(event) as Element | null)) {
+        this.longPress.trackPointerDown(event)
+      }
+    })
+    return () => {
+      stopContextMenu()
+      stopPointerDown()
+    }
   }
 
   /** Aborts a pending press and mouseup listener when the trigger goes away before it fires. */
@@ -258,7 +270,7 @@ export function createContextMenuRuntime(
         onPressStateChange,
       }))
       triggers.set(element, trigger)
-      const stop = trigger.connectDocumentContextMenu()
+      const stop = trigger.connect()
       return () => {
         stop()
         trigger.dispose()

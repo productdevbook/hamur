@@ -25,13 +25,21 @@ const fire = (target: EventTarget, type: string, init: EventInit = {}) => {
   target.dispatchEvent(event)
   return event
 }
-const contextMenu = (target: EventTarget) => {
-  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+const contextMenu = (target: EventTarget, init: PointerInit = {}) => {
+  const Constructor = init.pointerType === undefined ? MouseEvent : PointerEvent
+  const event = new Constructor('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 100,
+    clientY: 100,
+    ...init,
+  })
   target.dispatchEvent(event)
   return event
 }
-const click = (target: EventTarget, detail: number) => {
-  const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail })
+const click = (target: EventTarget, detail: number, pointerType?: string) => {
+  const Constructor = pointerType === undefined ? MouseEvent : PointerEvent
+  const event = new Constructor('click', { bubbles: true, cancelable: true, detail, pointerType })
   target.dispatchEvent(event)
   return event
 }
@@ -117,6 +125,29 @@ describe('LongPressController', () => {
     expect(controller.state).toBe('idle')
     pointer('pointerdown', element)
     expect(controller.state).toBe('pressing')
+  })
+
+  it('keeps the platform menu of a press the content kept, not of the next one', () => {
+    const { element, controller } = setup()
+    const track = (event: PointerEvent) => controller.trackPointerDown(event)
+    window.addEventListener('pointerdown', track)
+    cleanups.push(() => window.removeEventListener('pointerdown', track))
+    const ignored = (init: PointerInit) => {
+      const event = new PointerEvent('contextmenu', { clientX: 100, clientY: 100, ...init })
+      return controller.ignoresContextMenu(event)
+    }
+    const child = document.createElement('span')
+    child.addEventListener('pointerdown', (event) => event.preventDefault())
+    element.append(child)
+
+    pointer('pointerdown', child)
+    expect(ignored({ pointerType: 'touch' })).toBe(true)
+    expect(ignored({ pointerType: 'mouse' })).toBe(false)
+    pointer('pointerdown', element)
+    pointer('pointercancel', element)
+    expect(ignored({ pointerType: 'touch' })).toBe(false)
+    pointer('pointerdown', child, { pointerType: 'pen', button: 2 })
+    expect(ignored({ pointerType: 'pen' })).toBe(false)
   })
 
   it('does not start on a press a child prevented, or while disabled', () => {
@@ -246,6 +277,20 @@ describe('LongPressController', () => {
     expect(onKeyDown).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a held press through a second pointer, and ends it when its release got lost', () => {
+    const { element, controller, onPressEnd } = setup()
+    pointer('pointerdown', element)
+    vi.advanceTimersByTime(500)
+    pointer('pointerdown', document.body, { pointerId: 2, isPrimary: false })
+    pointer('pointerup', document.body, { pointerId: 2, isPrimary: false })
+    expect(controller.state).toBe('held')
+    expect(onPressEnd).toHaveBeenCalledTimes(0)
+
+    pointer('pointerdown', document.body, { pointerId: 3 })
+    expect(controller.state).toBe('idle')
+    expect(onPressEnd).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps a held press through a move and a scroll', () => {
     const { element, controller } = setup()
     pointer('pointerdown', element)
@@ -301,7 +346,34 @@ describe('LongPressController', () => {
       expect(onLongPress).toHaveBeenCalledTimes(0)
 
       keydown('ContextMenu')
-      expect(contextMenu(element).defaultPrevented).toBe(false)
+      expect(contextMenu(element, { pointerType: '' }).defaultPrevented).toBe(false)
+    })
+
+    it('is let through a while after the pointer of a canceled press went up', () => {
+      const { element } = setup()
+      pointer('pointerdown', element)
+      pointer('pointermove', element, { clientX: 112 })
+      vi.advanceTimersByTime(5000)
+      expect(contextMenu(element, { pointerType: 'touch' }).defaultPrevented).toBe(true)
+      pointer('pointerup', element)
+      vi.advanceTimersByTime(499)
+      expect(contextMenu(element, { pointerType: 'touch' }).defaultPrevented).toBe(true)
+      vi.advanceTimersByTime(1)
+      expect(contextMenu(element, { pointerType: 'touch' }).defaultPrevented).toBe(false)
+    })
+
+    it.each([
+      { name: 'a keyboard', init: { pointerType: '' } },
+      { name: 'a mouse', init: { pointerType: 'mouse' } },
+      { name: 'a plain MouseEvent somewhere else', init: { clientX: 300 } },
+    ])('of $name ends a pending press and stays', ({ init }) => {
+      const { element, controller, onLongPress } = setup()
+      pointer('pointerdown', element)
+      expect(controller.state).toBe('pressing')
+      expect(contextMenu(document.body, init).defaultPrevented).toBe(false)
+      expect(controller.state).toBe('idle')
+      vi.advanceTimersByTime(1000)
+      expect(onLongPress).toHaveBeenCalledTimes(0)
     })
 
     it('ends a mouse press and stays', () => {
@@ -330,6 +402,20 @@ describe('LongPressController', () => {
       expect(click(child, 1).defaultPrevented).toBe(true)
       expect(onClick).toHaveBeenCalledTimes(0)
       click(child, 1)
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('is swallowed after a mouse went down while the pointer was held', () => {
+      const { element } = setup()
+      const onClick = vi.fn()
+      element.addEventListener('click', onClick)
+      pointer('pointerdown', element, { pointerType: 'pen' })
+      vi.advanceTimersByTime(500)
+      pointer('pointerdown', document.body, { pointerType: 'mouse', pointerId: 5 })
+      click(element, 1, 'mouse')
+      expect(onClick).toHaveBeenCalledTimes(1)
+      pointer('pointerup', element, { pointerType: 'pen' })
+      click(element, 1, 'pen')
       expect(onClick).toHaveBeenCalledTimes(1)
     })
 
@@ -363,6 +449,7 @@ describe('LongPressController', () => {
     const { element } = setup()
     pointer('pointerdown', element)
     expect(fire(element, 'selectstart').defaultPrevented).toBe(true)
+    expect(fire(document.body, 'selectstart').defaultPrevented).toBe(false)
     expect(fire(element, 'touchmove').defaultPrevented).toBe(false)
     vi.advanceTimersByTime(500)
     expect(fire(element, 'touchmove').defaultPrevented).toBe(true)

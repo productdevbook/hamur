@@ -2321,8 +2321,11 @@ Before that a move past `moveTolerance` (10 px), a scroll of an ancestor, a seco
 `pointercancel`, a window that loses focus and a hidden page end the press, and `onPressEnd` gets the
 `reason`, whether it was `held` and whether the pointer was released `inside` the element. The innermost
 controller takes the press. The platform's own `contextmenu` is the long press when it comes first and
-does nothing when it comes after; the `click` that follows a hold is swallowed, one without a press
-(`detail` 0) is not. The document has its listeners from the `pointerdown` on, a non-passive `touchmove`
+does nothing when it comes after, or after a move, a scroll, a second pointer or Escape ended the press;
+after a `pointercancel` alone it is a new request. The `click` that follows a hold is swallowed, one
+without a press (`detail` 0) is not. Both are matched by `pointerType`, up to 500 ms after the pointer
+went up, so a keyboard or a mouse keeps its own. `trackPointerDown` with `ignoresContextMenu` tells
+a press its content kept. The document has its listeners from the `pointerdown` on, a non-passive `touchmove`
 among them that stops the scroll after a hold. `test/long-press.test.ts` and, with real touches in
 Chromium, `test/long-press-browser.test.ts` cover it.
 

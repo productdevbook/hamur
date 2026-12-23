@@ -29,8 +29,9 @@ async function pointer(type: string, target: EventTarget, init: PointerEventInit
   return event
 }
 
-async function contextMenu(target: Element, init: MouseEventInit = {}) {
-  const event = new MouseEvent('contextmenu', {
+async function contextMenu(target: Element, init: PointerEventInit = {}) {
+  const Constructor = init.pointerType === undefined ? MouseEvent : PointerEvent
+  const event = new Constructor('contextmenu', {
     bubbles: true,
     cancelable: true,
     clientX: 100,
@@ -224,6 +225,103 @@ describe('<ContextMenu.Trigger /> long press', () => {
     expect(menu()).toBe(null)
   })
 
+  it('cancels a press that becomes multi-touch, and does not resume it', async () => {
+    const onOpenChange = vi.fn()
+    await render(<Area rootProps={{ onOpenChange }} />)
+    const second = { pointerId: 2, isPrimary: false, clientX: 120 }
+
+    for (let round = 0; round < 2; round += 1) {
+      await pointer('pointerdown', trigger())
+      expect(pressing()).toBe('')
+      await pointer('pointerdown', trigger(), second)
+      expect(pressing()).toBe(null)
+      await pointer('pointerup', trigger(), second)
+      await tick(500)
+      await pointer('pointerup', trigger())
+    }
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(menu()).toBe(null)
+  })
+
+  it.each([
+    { name: 'a move', cancel: () => pointer('pointermove', trigger(), { clientX: 112 }) },
+    {
+      name: 'a second pointer',
+      cancel: () => pointer('pointerdown', document.body, { pointerId: 2, isPrimary: false }),
+    },
+    { name: 'a scroll', cancel: () => fireEvent(document as any, new Event('scroll')) },
+    { name: 'Escape', cancel: () => fireEvent.keyDown(document.body, { key: 'Escape' }) },
+  ])('ignores the platform menu of a press that $name canceled', async ({ cancel }) => {
+    const onOpenChange = vi.fn()
+    await render(<Area rootProps={{ onOpenChange }} />)
+
+    await pointer('pointerdown', trigger())
+    await cancel()
+    await fireEvent.keyDown(document.body, { key: 'Shift' })
+    await tick(400)
+    await pointer('pointercancel', trigger())
+    const event = await contextMenu(trigger(), { pointerType: 'touch' })
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it.each(TOUCH_LIKE)(
+    'opens once when the platform takes the $pointerType pointer for its menu',
+    async ({ pointerType }) => {
+      const onOpenChange = vi.fn()
+      await render(<Area rootProps={{ onOpenChange }} />)
+
+      await pointer('pointerdown', trigger(), { pointerType })
+      await tick(400)
+      await pointer('pointercancel', trigger(), { pointerType })
+      expect(menu()).toBe(null)
+      const event = await contextMenu(trigger(), { pointerType })
+      await tick(1000)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(menu()).not.toBe(null)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it.each([
+    { name: 'keyboard', init: { pointerType: '', pointerId: -1 } },
+    { name: 'mouse', init: { pointerType: 'mouse', pointerId: 5, button: 2 } },
+  ])('leaves the $name context menu of another element alone', async ({ name, init }) => {
+    const onOpenChange = vi.fn()
+    await render(<Area rootProps={{ onOpenChange }} />)
+    const sibling = screen.getByTestId('sibling')
+
+    await pointer('pointerdown', trigger())
+    await tick(200)
+    expect(pressing()).toBe('')
+    if (name === 'mouse') {
+      await pointer('pointerdown', sibling, init)
+    }
+    const event = await contextMenu(sibling, init)
+    await tick(1000)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('starts no text selection in the pressed area, and leaves the rest of the page alone', async () => {
+    await render(<Area />)
+    const select = async (target: Element) => {
+      const event = new Event('selectstart', { bubbles: true, cancelable: true })
+      await fireEvent(target, event)
+      return event.defaultPrevented
+    }
+    expect(await select(screen.getByTestId('child'))).toBe(false)
+
+    await pointer('pointerdown', trigger())
+    expect(await select(screen.getByTestId('child'))).toBe(true)
+    expect(await select(screen.getByTestId('sibling'))).toBe(false)
+    await pointer('pointerup', trigger())
+  })
+
   it('keeps a pending press through a scroll that does not move the area', async () => {
     await render(<Area />)
 
@@ -309,6 +407,46 @@ describe('<ContextMenu.Trigger /> long press', () => {
     expect(menu()).toBe(null)
   })
 
+  it('stays open when a second pointer goes down outside before the opening one lifts', async () => {
+    await render(<Area />)
+    const second = { pointerId: 2, isPrimary: false }
+
+    await hold(trigger())
+    await pointer('pointerdown', document.body, second)
+    await pointer('pointerup', document.body, second)
+    await tick(1000)
+    await pointer('pointerdown', document.body, second)
+    await pressOutside()
+    await pointer('pointerup', document.body, second)
+    expect(menu()).not.toBe(null)
+
+    await pointer('pointerup', trigger())
+    await tick(500)
+    await pressOutside()
+    expect(menu()).toBe(null)
+  })
+
+  it('keeps the release click from the content after Escape closed the menu', async () => {
+    const onClick = vi.fn()
+    await render(<Area childProps={{ onClick }} />)
+    const child = () => screen.getByTestId('child')
+
+    await hold(child(), { pointerType: 'pen' })
+    expect(menu()).not.toBe(null)
+    await fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await fireEvent.keyDown(document.activeElement!, { key: 'Shift' })
+    await tick(1000)
+    expect(menu()).toBe(null)
+    await pointer('pointerup', child(), { pointerType: 'pen' })
+    await click(child(), 1)
+    expect(onClick).toHaveBeenCalledTimes(0)
+
+    await pointer('pointerdown', child(), { pointerType: 'pen' })
+    await pointer('pointerup', child(), { pointerType: 'pen' })
+    await click(child(), 1)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
   it('has data-pressing only while the press is pending', async () => {
     await render(<Area />)
     expect(pressing()).toBe(null)
@@ -326,12 +464,14 @@ describe('<ContextMenu.Trigger /> long press', () => {
     expect(pressing()).toBe(null)
   })
 
-  it('has no data-pressing in the server HTML', async () => {
-    const { container } = await renderToString(<Area />)
+  describe('server-side rendering', () => {
+    it('has no data-pressing in the server HTML', async () => {
+      const { container } = await renderToString(<Area />)
 
-    const element = container.querySelector('[data-testid="trigger"]') as HTMLElement
-    expect(element).not.toBe(null)
-    expect(element).not.toHaveAttribute('data-pressing')
+      const element = container.querySelector('[data-testid="trigger"]') as HTMLElement
+      expect(element).not.toBe(null)
+      expect(element).not.toHaveAttribute('data-pressing')
+    })
   })
 
   it('does not long press while disabled', async () => {
@@ -378,6 +518,7 @@ describe('<ContextMenu.Trigger /> long press', () => {
     screen.getByTestId('child').addEventListener('pointerdown', (event) => event.preventDefault())
 
     await hold(screen.getByTestId('child'))
+    await contextMenu(screen.getByTestId('child'), { pointerType: 'touch' })
     expect(menu()).toBe(null)
 
     await pointer('pointerup', trigger())
@@ -390,9 +531,13 @@ describe('<ContextMenu.Trigger /> long press', () => {
     await render(<Area triggerProps={{ onPointerDown }} />)
 
     await hold(trigger())
+    await contextMenu(trigger(), { pointerType: 'touch' })
 
     expect(onPointerDown).toHaveBeenCalledTimes(1)
     expect(menu()).toBe(null)
+
+    await contextMenu(trigger(), { pointerType: 'mouse', button: 2 })
+    expect(menu()).not.toBe(null)
   })
 
   it('opens only the inner menu of nested areas', async () => {
