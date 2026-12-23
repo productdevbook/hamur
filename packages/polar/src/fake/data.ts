@@ -86,6 +86,18 @@ export interface FakeOrder {
   metadata: Record<string, unknown>
 }
 
+/** Money that was given back of an order. */
+export interface FakeRefund {
+  id: string
+  createdAt: string
+  /** The fake gives back at once, so only a test writes one that is not done. */
+  status: "pending" | "succeeded"
+  order: string
+  amount: number
+  tax: number
+  revoke: boolean
+}
+
 /** A benefit that a subscription or an order opened. */
 export interface FakeGrant {
   id: string
@@ -127,6 +139,7 @@ export interface FakeData {
   sessions: FakeSession[]
   subscriptions: FakeSubscription[]
   orders: FakeOrder[]
+  refunds: FakeRefund[]
   grants: FakeGrant[]
   usage: FakeUsage[]
   webhooks: FakeWebhook[]
@@ -158,6 +171,7 @@ export const emptyData = (now: number): FakeData => ({
   sessions: [],
   subscriptions: [],
   orders: [],
+  refunds: [],
   grants: [],
   usage: [],
   webhooks: [],

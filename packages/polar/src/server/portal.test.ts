@@ -166,8 +166,13 @@ describe("changePlan", () => {
   test("is cancelled for a plan that ends with its period, until the portal resumes it", async () => {
     await app.act("pay", "u1", "pro-monthly")
     await app.act("cancel", "u1")
-    expect(await change("pro-yearly")).toEqual({ status: 409, reason: "cancelled" })
+    for (const product of ["pro-yearly", "pro-monthly"])
+      expect(await change(product)).toEqual({ status: 409, reason: "cancelled" })
+    expect(app.calls).toEqual([SUBSCRIPTIONS, SUBSCRIPTIONS])
     expect(await plans()).toEqual(["pro-monthly"])
+    const [{ id }] = await sold()
+    await app.answer("PATCH", `/v1/subscriptions/${id}`, { cancel_at_period_end: false })
+    expect(await change("pro-monthly")).toEqual(ACCOUNT)
   })
 
   test("is none without a subscription, unpaid after a failed payment and several with more than one", async () => {

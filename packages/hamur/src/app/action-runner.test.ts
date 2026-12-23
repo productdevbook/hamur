@@ -126,13 +126,40 @@ test("runFunctionForm calls the function with the input, refreshes, and lands th
   await tick()
   calls[2]!.reject(redirect("/next"))
   expect(await moved).toBe(false)
-  expect(mine.get().error?.status).toBe(409)
+  expect(mine.get().error).toBeUndefined()
   stops[0]!()
   const again = runFunctionForm(app, fn, { title: "w" }, new FormData(), async () => {})
   await tick()
   calls[3]!.resolve("later")
   await again
   expect([mine.get().state, twin.get().state]).toEqual(["saved", "later"])
+})
+
+test("a form post clears the last failure and error of its runners when its turn comes, so a redirect leaves neither", async () => {
+  const app = {}
+  const { fn, calls } = identified("cleared")
+  const runner = createActionRunner(fn, { options: () => ({}), refresh: async () => {} })
+  linkActionRunner(app, "cleared", runner)
+  const post = () => runFunctionForm(app, fn, {}, new FormData(), async () => {})
+  const saved = post()
+  await tick()
+  calls[0]!.resolve("saved")
+  await saved
+  const refused = post()
+  const moved = post()
+  await tick()
+  calls[1]!.resolve(fail(400, { message: "empty" }) as never)
+  await refused
+  await tick()
+  expect(runner.get()).toEqual({ state: "saved", pending: true, error: undefined, failure: undefined })
+  calls[2]!.reject(redirect("/next"))
+  expect(await moved).toBe(false)
+  expect(runner.get()).toEqual({ state: "saved", pending: false, error: undefined, failure: undefined })
+  const last = post()
+  await tick()
+  calls[3]!.resolve(fail(400, { message: "again" }) as never)
+  await last
+  expect(runner.get().failure?.data).toEqual({ message: "again" })
 })
 
 const identified = (id: string) => {

@@ -1,4 +1,3 @@
-import type { JSX } from "preact"
 import { Form, useForm } from "@hamur/adapter-preact"
 import { actionSignup } from "#server"
 
@@ -9,7 +8,7 @@ export default function SignupPage() {
     <main>
       <h1>Signup</h1>
       <Form action={actionSignup}>
-        <input {...(fields.email.as("email") as JSX.IntrinsicElements["input"])} />
+        <input {...fields.email.as("email")} />
         <input name="note" />
         {fields.email.issues().map((issue, at) => (
           <p key={at}>{`Email: ${issue.message}`}</p>

@@ -3,7 +3,8 @@ import { logClient } from "./client-log.ts"
 import { toHamurError, type HamurError } from "./error.ts"
 import { getFunctionPage } from "./function-page.ts"
 import { reportRun, startRun, storeKey, type PendingRun } from "./optimistic.ts"
-import { isRedirect } from "./redirect.ts"
+import { isRedirect, type HamurRedirect } from "./redirect.ts"
+import type { Serialized } from "./serialized.ts"
 import { formNavigation } from "./forms.ts"
 import type { FollowInit } from "./server-function-call.ts"
 import type { Handler } from "./server-function.ts"
@@ -23,8 +24,15 @@ export type FailureOf<O> = [Extract<O, ActionFailure<any>>] extends [never]
   ? ActionFailure
   : Extract<O, ActionFailure<any>>
 
-/** What `state` holds for a handler's value `O`: the value of a call that succeeded, never a `fail()`. */
-export type ActionValue<O> = Exclude<O, ActionFailure<any>>
+/** The serializer's type of a redirect has no brand, so it is told by its shape both ways: a value with more fields is the handler's own. */
+type RedirectValue = Serialized<HamurRedirect>
+type Unredirected<V> = V extends RedirectValue ? (RedirectValue extends V ? never : V) : V
+
+/** `O` without the `redirect()` a handler returns: the call that gets one rejects. */
+export type WithoutRedirect<O> = Unredirected<Exclude<O, HamurRedirect>>
+
+/** What `state` holds for a handler's value `O`: the value of a call that succeeded, never a `fail()` or a `redirect()`. */
+export type ActionValue<O> = WithoutRedirect<Exclude<O, ActionFailure<any>>>
 
 const valueOf = <O>(value: unknown): ActionValue<O> => value as never
 
@@ -41,8 +49,8 @@ export interface ActionSnapshot<O> {
 
 export interface ActionRunner<I, O> {
   run(...args: undefined extends I ? [input?: I] : [input: I]): Promise<O>
-  /** `run` with `input`, listed in `pendingRuns` as `run` (`Form action={fn}`: the form's `FormData`, the handler the input is for). */
-  post(input: I, run: PendingRun): Promise<O>
+  /** `run` with `input`, listed in `pendingRuns` as `run` (`Form action={fn}`: the form's `FormData`, the handler the input is for); `started` hears that its turn came. */
+  post(input: I, run: PendingRun, started?: () => void): Promise<O>
   /** The same object until something changed, so it can be a store snapshot. */
   get(): ActionSnapshot<O>
   subscribe(listener: () => void): () => void
@@ -50,7 +58,7 @@ export interface ActionRunner<I, O> {
   reset(): void
   /** Counts the `reset()`s; `adopt` takes the value it had when the call made elsewhere started. */
   epoch(): number
-  /** Shows the result of a call made elsewhere (`runFunctionForm`) as `state`, `failure` or `error`, unless `reset()` ran since `epoch`; `pending` and the queue are untouched. */
+  /** Shows the result of a call made elsewhere (`runFunctionForm`) as `state`, `failure` or `error`, or with `{}` that one started, which clears the last two, unless `reset()` ran since `epoch`; `pending` and the queue are untouched. */
   adopt(result: RestoredResult<O>, epoch?: number): void
   /** `pending` is true while a call made elsewhere runs (`runFunctionForm`); the returned function ends the hold. Nothing is held when `reset()` ran since `epoch`, and a `reset()` ends every hold. */
   hold(epoch?: number): () => void
@@ -132,9 +140,16 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
     }
   }
 
-  async function execute(mine: number, signal: AbortSignal, input: I, formData: FormData | undefined): Promise<O> {
+  async function execute(
+    mine: number,
+    signal: AbortSignal,
+    input: I,
+    formData: FormData | undefined,
+    started: (() => void) | undefined,
+  ): Promise<O> {
     try {
       signal.throwIfAborted()
+      started?.()
       if (snapshot.error || snapshot.failure) set({ error: undefined, failure: undefined })
       report()
       if (config.options().refresh ?? fn.method !== "GET") getFunctionPage()?.loadRefresh?.()
@@ -170,14 +185,14 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
     }
   }
 
-  function start(input: I, run: PendingRun): Promise<O> {
+  function start(input: I, run: PendingRun, started?: () => void): Promise<O> {
     const mine = epoch
     const { signal } = controller
     waiting++
     if (!snapshot.pending) set({ pending: true })
     const end = app ? startRun(app, run) : undefined
     if (end) running.add(end)
-    const task = chain.then(() => execute(mine, signal, input, run.formData))
+    const task = chain.then(() => execute(mine, signal, input, run.formData, started))
     chain = task.then(undefined, () => {})
     if (end)
       void chain.then(() => {
@@ -221,7 +236,8 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
       if (since !== undefined && since !== epoch) return
       if (result.error) set({ error: result.error, failure: undefined })
       else if (result.failure) set({ failure: failureOf<O>(result.failure), error: undefined })
-      else set({ state: valueOf<O>(result.state), error: undefined, failure: undefined })
+      else if ("state" in result) set({ state: valueOf<O>(result.state), error: undefined, failure: undefined })
+      else if (snapshot.error || snapshot.failure) set({ error: undefined, failure: undefined })
     },
   }
 }
@@ -292,7 +308,7 @@ const hasIssues = (data: unknown): boolean =>
 /**
  * `Form action={fn}` with JavaScript. The form's fields go through the function stub, one post after another per
  * function and app, with the refresh of any call; `input` is `formToObject` of the fields. The value or the error lands in the runners of the `useAction(fn)` of `options.instance` called
- * below that form, else in the ones outside any form of this app; the runners are taken when the post starts, and a runner
+ * below that form, else in the ones outside any form of this app, whose last error and failure the post clears as it starts; the runners are taken when the post starts, and a runner
  * that was reset or unlinked since does not get it. `options.refresh` is the form's `refresh`, read as `useAction` reads its own. `form.track` hears the post for `useFormStatus`. Resolves `true`
  * after a success, `"invalid"` after a failure or an error with issues, `false` otherwise (a redirect included).
  */
@@ -333,12 +349,11 @@ export function runFunctionForm<I, O>(
   const runner = entry.runner
   const done = (async () => {
     try {
-      const value = await runner.post(input as never, {
-        fn,
-        ...(instance === undefined ? {} : { instance }),
-        input,
-        formData,
-      })
+      const value = await runner.post(
+        input as never,
+        { fn, ...(instance === undefined ? {} : { instance }), input, formData },
+        () => publish({}),
+      )
       if (isActionFailure(value)) {
         publish({ failure: value })
         return hasIssues(value.data) ? "invalid" : false

@@ -3,15 +3,18 @@ import { polar } from "#hamur/polar/access"
 import { baseURL, meters, products as listed, redirect, siteUrl } from "#hamur/polar/config"
 import { customerFile, sessionUser } from "#hamur/polar/customer"
 import { useDatabase } from "@hamur/db/server"
-import { useSiteConfig, type HamurEvent } from "hamur/server"
+import { after, emitAppEvent, useLogger, useSiteConfig, type HamurEvent } from "hamur/server"
 import { DiagnosticError, ownRequestURL } from "hamur/server/internal"
-import { createAccess } from "./access.ts"
+import { createAccess, runningEvent } from "./access.ts"
 import { createCheckout } from "./checkout.ts"
+import { createEvents } from "./events.ts"
+import { createOrders } from "./orders.ts"
 import { createPortal } from "./portal.ts"
 import { createProducts } from "./products.ts"
 import { readState } from "./read-state.ts"
 import { callPolar, type PolarCall } from "./request.ts"
 import { createShop } from "./shop.ts"
+import { createSync } from "./sync.ts"
 import { HAMUR_E7207 } from "../diagnostics/HAMUR_E7207.ts"
 
 /** Never the `Host` of a request to a built server, which whoever sends it chooses; `hamur dev` has no other address. */
@@ -24,7 +27,10 @@ function origin(event: HamurEvent): string {
 
 const call: PolarCall = (method, path, options) => callPolar(polar, method, path, options)
 
-const shared = {
+/** Polar has a benefit back within seconds of a state without it; the fake never says that one is gone when it is not. */
+const SETTLE = polar.server === "fake" ? 0 : 120_000
+
+const base = {
   server: polar.server,
   names: { products: listed, meters },
   database: () => useDatabase(),
@@ -32,9 +38,41 @@ const shared = {
   now: () => Date.now(),
 }
 
+const telling = {
+  ...base,
+  settle: SETTLE,
+  emit: emitAppEvent,
+  log: () => useLogger(runningEvent()).child({ name: "polar" }),
+}
+
+export const events = createEvents({
+  ...telling,
+  later(work) {
+    const event = runningEvent()
+    return event ? after(event, work) : work()
+  },
+})
+
+const shared = { ...base, store: events.store }
+
 export const access = createAccess({ ...shared, customerFile, sessionUser })
 
 export const products = createProducts({ ...shared, call })
+
+const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle: SETTLE }
+
+export const orders = createOrders({ ...ordering, events })
+
+/** A run of `polar:sync` tells at its end, where no listener keeps it from the next customer. */
+const untold = createEvents({ ...telling, later: () => {} })
+
+export const sync = createSync({
+  ...shared,
+  call,
+  events: untold,
+  orders: createOrders({ ...ordering, events: untold }),
+  products,
+})
 
 const shop = createShop({
   ...shared,

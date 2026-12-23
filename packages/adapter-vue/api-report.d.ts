@@ -11,6 +11,7 @@ declare module "@hamur/adapter-vue" {
     import("vue").PublicProps
   >
   type AnyFetchOptions = UseFetchOptions<any, any, any, any>
+  interface AsyncDataCall<T, D = undefined> extends UseAsyncDataResult<T, D>, PromiseLike<UseAsyncDataResult<T, D>> {}
   export { AsyncDataHandler } from "hamur/adapter"
   export { default as Await } from "./src/components/Await.vue"
   export { BeforeNavigateHook } from "hamur/adapter"
@@ -367,17 +368,17 @@ declare module "@hamur/adapter-vue" {
       options?: UseFetchOptions<FetchData<U, M>, FetchData<U, M>, K, D> & {
         method?: M
       },
-    ): UseAsyncDataResult<PickFrom<FetchData<U, M>, K>, D>
+    ): AsyncDataCall<PickFrom<FetchData<U, M>, K>, D>
     <T = unknown, R = T, K extends keyof T & string = never, D = T>(
       url: MaybeRefOrGetter<string>,
       options: UseFetchOptions<T, R, K, D> & {
         default: () => D
       },
-    ): UseAsyncDataResult<PickFrom<T, K>, D>
+    ): AsyncDataCall<PickFrom<T, K>, D>
     <T = unknown, R = T, K extends keyof T & string = never>(
       url: MaybeRefOrGetter<string>,
       options?: UseFetchOptions<T, R, K, undefined>,
-    ): UseAsyncDataResult<PickFrom<T, K>>
+    ): AsyncDataCall<PickFrom<T, K>>
   }
   export interface UseFetchOptions<T = unknown, R = T, K extends keyof T & string = never, D = T>
     extends Omit<FetchOptions, "query" | "body">, UseAsyncDataOptions<T, R, K, D> {
@@ -469,24 +470,24 @@ declare module "@hamur/adapter-vue" {
     options: UseAsyncDataOptions<T, R, K, D> & {
       default: () => D
     },
-  ): UseAsyncDataResult<PickFrom<T, K>, D>
+  ): AsyncDataCall<PickFrom<T, K>, D>
   export function useAsyncData<I, R, T = R, K extends keyof T & string = never>(
     fn: Handler<I, R>,
     input?: MaybeRefOrGetter<NoInfer<I>>,
     options?: UseAsyncDataOptions<T, R, K, undefined>,
-  ): UseAsyncDataResult<PickFrom<T, K>>
+  ): AsyncDataCall<PickFrom<T, K>>
   export function useAsyncData<R, T = R, K extends keyof T & string = never, D = T>(
     key: MaybeRefOrGetter<string>,
     handler: AsyncDataHandler<R>,
     options: UseAsyncDataOptions<T, R, K, D> & {
       default: () => D
     },
-  ): UseAsyncDataResult<PickFrom<T, K>, D>
+  ): AsyncDataCall<PickFrom<T, K>, D>
   export function useAsyncData<R, T = R, K extends keyof T & string = never>(
     key: MaybeRefOrGetter<string>,
     handler: AsyncDataHandler<R>,
     options?: UseAsyncDataOptions<T, R, K, undefined>,
-  ): UseAsyncDataResult<PickFrom<T, K>>
+  ): AsyncDataCall<PickFrom<T, K>>
   export function useAsyncDataEntry<T = unknown>(
     key: string,
   ): {
@@ -523,7 +524,7 @@ declare module "@hamur/adapter-vue" {
     url: MaybeRefOrGetter<U>,
     options?: Unkeyed<UseFetchOptions<FetchData<U, M>, FetchData<U, M>, K, D>, FetchCheckedInput<U, M, B>> &
       FetchCall<U, M, B>,
-  ): UseAsyncDataResult<PickFrom<FetchData<U, M>, K>, D>
+  ): AsyncDataCall<PickFrom<FetchData<U, M>, K>, D>
   export function useFetch<
     T = unknown,
     R = T,
@@ -537,7 +538,7 @@ declare module "@hamur/adapter-vue" {
     options: Unkeyed<UseFetchOptions<T, R, K, D>, FetchCheckedInput<U, M, B>> & {
       default: () => D
     } & FetchCall<U, M, B>,
-  ): UseAsyncDataResult<PickFrom<T, K>, D>
+  ): AsyncDataCall<PickFrom<T, K>, D>
   export function useFetch<
     T = unknown,
     R = T,
@@ -548,7 +549,7 @@ declare module "@hamur/adapter-vue" {
   >(
     url: MaybeRefOrGetter<U>,
     options?: Unkeyed<UseFetchOptions<T, R, K, undefined>, FetchCheckedInput<U, M, B>> & FetchCall<U, M, B>,
-  ): UseAsyncDataResult<PickFrom<T, K>>
+  ): AsyncDataCall<PickFrom<T, K>>
   export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O>
   export function useFormStatus(): Readonly<FormStatus>
   export function useHead(input: MaybeRefOrGetterDeep<HeadInput>): void

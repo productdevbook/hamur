@@ -5,8 +5,9 @@ import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import { benefitsOf, billingOf, type Billing, type Names } from "./billing.ts"
 import { paidSince } from "./checkouts.ts"
-import { readCopy, storeState, type CustomerCopy } from "./copy.ts"
+import { readCopy, type CustomerCopy } from "./copy.ts"
 import { customerId, requestCustomer, type Customer, type CustomerSources } from "./customer.ts"
+import type { Events } from "./events.ts"
 import type { DatedState } from "./state.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
@@ -20,6 +21,7 @@ export interface AccessOptions extends CustomerSources {
   database(): Database
   /** The state of a customer, asked of Polar. */
   read(id: string): Promise<DatedState>
+  store: Events["store"]
   now(): number
 }
 
@@ -49,7 +51,7 @@ const LOGGED_MAX = 1_000
 
 const ASKED = "asked what a customer has"
 
-function runningEvent(): HamurEvent | undefined {
+export function runningEvent(): HamurEvent | undefined {
   try {
     return useEvent()
   } catch {
@@ -63,7 +65,7 @@ function isForEveryone(event: HamurEvent): boolean {
   return false
 }
 
-export function createAccess({ server, names, database, read, now, ...sources }: AccessOptions): Access {
+export function createAccess({ server, names, database, read, store, now, ...sources }: AccessOptions): Access {
   const benefits = benefitsOf(names)
   /** Owns the copies in the memo of an event. */
   const copies = {}
@@ -173,8 +175,7 @@ export function createAccess({ server, names, database, read, now, ...sources }:
       const copy = await freshCopyOf(asked)
       // Another instance may have asked: the row says when Polar last did.
       if (copy.asOf && Math.abs(now() - copy.asOf.getTime()) < REFRESH_EVERY) return billing(asked.id, copy)
-      const answer = await read(asked.id)
-      await storeState(database(), server, asked.id, answer)
+      await store(asked.id, await read(asked.id))
       return billing(asked.id, await freshCopyOf(asked))
     },
   }

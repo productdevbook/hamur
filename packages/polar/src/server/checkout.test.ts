@@ -419,6 +419,7 @@ describe("the way back", () => {
 
   test("goes back to the prices for a checkout that is not paid, and changes nothing", async () => {
     const url = await start("handbook")
+    await app.settle()
     const before = await app.copy()
     expect(await statesIn(async () => expect(await back(returnTo(keyOf(url)))).toBe("/pricing"))).toBe(0)
     expect(await app.copy()).toEqual(before)

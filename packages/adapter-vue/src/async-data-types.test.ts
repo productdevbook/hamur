@@ -44,6 +44,10 @@ test("the data of a keyed useAsyncData has the type of its function with every o
     is<Sale[] | undefined>()(api.useAsyncData<Sale[]>("argument", list).data.value)
     is<Sale[]>()(api.useAsyncData<Sale[]>("argument", list, { default: () => [] }).data.value)
     is<Sale[] | never[]>()(api.useLazyAsyncData("lazy", list, { default: () => [] }).data.value)
+    void (async () => {
+      is<Sale | undefined>()((await api.useAsyncData("awaited", one)).data.value)
+      is<Sale[]>()((await api.useFetch<Sale[]>("/api/sales", { default: () => [] })).data.value)
+    })
     // @ts-expect-error the cached value is not what the function returns
     api.useAsyncData("cached", one, { getCachedData: () => "text" })
   }

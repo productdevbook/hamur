@@ -511,6 +511,29 @@ export function Bare(props: { source: Source; rootProps?: Record<string, any> })
   )
 }
 
+/** A Feed that loads nothing: no side has more and it has no Sentinel. */
+export function Static(props: { source: Source }) {
+  return (
+    <div>
+      <button type="button" data-testid="before">
+        Before
+      </button>
+      <InfiniteScroll.Root data-testid="root" onLoadMore={props.source.load} hasMore={false}>
+        <InfiniteScroll.Feed aria-label="Posts" data-testid="feed">
+          {[1, 2, 3].map((id) => (
+            <InfiniteScroll.Article key={id} data-testid={`post-${id}`} aria-label={`Post ${id}`}>
+              {`Post ${id}`}
+            </InfiniteScroll.Article>
+          ))}
+        </InfiniteScroll.Feed>
+      </InfiniteScroll.Root>
+      <button type="button" data-testid="after">
+        After
+      </button>
+    </div>
+  )
+}
+
 /**
  * `Loose`: Loading, Error, End and a Trigger for each side outside any Sentinel, named by their own
  * `side` prop.

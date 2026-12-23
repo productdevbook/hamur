@@ -3,19 +3,31 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../db/src/runtime/database.ts"
-import { createLogger } from "../../hamur/src/log/logger.ts"
+import type { Database } from "../../db/src/types.ts"
+import { createLogger, type LogRecord } from "../../hamur/src/log/logger.ts"
 import { createEvent, type HamurEvent } from "../../hamur/src/server/event.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createFake } from "../src/fake/fake.ts"
 import { createAccess } from "../src/server/access.ts"
 import { createCheckout } from "../src/server/checkout.ts"
 import { readCopy } from "../src/server/copy.ts"
+import { createEvents } from "../src/server/events.ts"
+import { createOrders } from "../src/server/orders.ts"
 import { createPortal } from "../src/server/portal.ts"
 import { createProducts } from "../src/server/products.ts"
 import { readState } from "../src/server/read-state.ts"
-import { callPolar, type PolarAccess, type PolarMethod, type PolarRequestOptions } from "../src/server/request.ts"
+import {
+  callPolar,
+  unavailable,
+  type PolarAccess,
+  type PolarMethod,
+  type PolarRequestOptions,
+} from "../src/server/request.ts"
 import { createShop } from "../src/server/shop.ts"
+import { createSync } from "../src/server/sync.ts"
 import { createWebhook } from "../src/server/webhook.ts"
+import type { PolarEvents } from "../src/events.ts"
+import type { DatedState } from "../src/server/state.ts"
 import type { PolarProduct } from "../src/types.ts"
 
 export const ORIGIN = "http://a.test"
@@ -50,6 +62,12 @@ interface FakeAppState {
   failRead: boolean
   /** The status that a `PATCH` fails with. */
   failPatch: number | undefined
+  /** The app's listener of every event, beside the list of what was told. */
+  listener: ((name: keyof PolarEvents, payload: unknown) => Promise<unknown>) | undefined
+  /** What `polar:sync` reads of a customer, in the place of the fake's answer. */
+  answerState: ((id: string) => Promise<DatedState>) | undefined
+  /** Whether `polar:sync` gets no answer to a call of this path. */
+  silent: ((path: string) => boolean) | undefined
   /** What waiting is, in the place of moving the clock. */
   sleep: ((ms: number) => Promise<unknown>) | undefined
   /** The milliseconds the app waited. */
@@ -59,16 +77,25 @@ interface FakeAppState {
 export interface FakeAppOptions {
   baseURL?: string
   products?: Record<string, PolarProduct>
+  /** For how many milliseconds a benefit has to be gone before it is told. */
+  settle?: number
+  /** A database with the tables of the module, in the place of one in memory. */
+  db?: Database
 }
 
 /** The fake with what the module runs on a server, over a database in memory: an app without a build. */
-export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: FakeAppOptions = {}) {
+export async function fakeApp({
+  baseURL = "/",
+  products: listed = PRODUCTS,
+  settle: gone = 0,
+  db: given,
+}: FakeAppOptions = {}) {
   const dir = await mkdtemp(join(tmpdir(), "hamur-polar-fake-"))
   const file = join(dir, "polar/fake.json")
-  const db = createDatabase("default", "sqlite", () =>
-    openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
-  )
-  await db.exec(await readFile(join(MIGRATIONS_DIR, "sqlite/0001_polar.sql"), "utf8"))
+  const db =
+    given ??
+    createDatabase("default", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
+  if (!given) await db.exec(await readFile(join(MIGRATIONS_DIR, "sqlite/0001_polar.sql"), "utf8"))
   const webhooks: SentWebhook[] = []
   const state: FakeAppState = {
     now: Date.parse("2027-01-10T10:00:00Z"),
@@ -80,10 +107,17 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     afterCheckout: undefined,
     failRead: false,
     failPatch: undefined,
+    listener: undefined,
+    answerState: undefined,
+    silent: undefined,
     sleep: undefined,
     slept: [],
   }
   const pending: Array<Promise<void>> = []
+  /** What the app does once its answers are sent. */
+  const afterwards: Array<() => Promise<void>> = []
+  const told: Array<{ name: keyof PolarEvents; payload: unknown }> = []
+  const logs: LogRecord[] = []
 
   const fake = createFake({
     file,
@@ -128,7 +162,7 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     const answer = await readState(polar, id)
     return state.ungranted-- > 0 ? { ...answer, state: { ...answer.state, benefits: [] } } : answer
   }
-  const shared = {
+  const base = {
     server: "fake",
     names: { products: listed, meters: ["api-calls"] },
     database: () => db,
@@ -136,7 +170,48 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     read,
     now: () => state.now,
   } as const
+  const log = createLogger({ sink: { write: (record) => void logs.push(record) } })
+  const telling = {
+    ...base,
+    settle: gone,
+    async emit(name: keyof PolarEvents, payload: unknown) {
+      await state.listener?.(name, payload)
+      told.push({ name, payload })
+    },
+    log: () => log,
+  }
+  const events = createEvents({ ...telling, later: (work) => void afterwards.push(work) })
+  const shared = { ...base, store: events.store }
   const products = createProducts(shared)
+  /** What a webhook asks Polar is not among the calls. */
+  const quiet = { ...shared, call: (...args: Parameters<typeof call>) => callPolar(polar, ...args) }
+  const orders = createOrders({ ...quiet, externalIdOf: createProducts(quiet).externalIdOf, events, settle: gone })
+  /** The calls of `polar:sync`. */
+  const synced: string[] = []
+  const syncing = {
+    ...quiet,
+    async call(...[method, path, options]: Parameters<typeof call>) {
+      synced.push(`${method} ${path}`)
+      if (state.silent?.(path)) throw unavailable("did not answer", {})
+      return callPolar(polar, method, path, options)
+    },
+  }
+  const untold = createEvents({ ...telling, later: () => {} })
+  const sync = createSync({
+    ...syncing,
+    async read(id) {
+      synced.push(`GET state ${id}`)
+      return state.answerState ? state.answerState(id) : readState(polar, id)
+    },
+    events: untold,
+    orders: createOrders({
+      ...syncing,
+      externalIdOf: createProducts(syncing).externalIdOf,
+      events: untold,
+      settle: gone,
+    }),
+    products: createProducts(syncing),
+  })
   /** A visitor is who the header `x-user` names. */
   const access = createAccess({
     ...shared,
@@ -165,13 +240,16 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     secret: fake.secret,
     database: () => db,
     read: (id) => readState(polar, id),
+    store: events.store,
     products,
+    orders,
     now: () => state.now,
   })
 
-  /** Waits for the webhooks that follow a call of the API. */
+  /** Waits for the webhooks that follow a call of the API, and for what the app does after its answers. */
   const settle = async () => {
     for (const work of pending.splice(0)) await work
+    for (const work of afterwards.splice(0)) await work()
   }
 
   return {
@@ -180,6 +258,20 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     state,
     webhooks,
     settle,
+    events,
+    orders,
+    synced,
+    readAt: (id: string) => readState(polar, id),
+    /** One run of `polar:sync`, `minutes` later. */
+    async sync(minutes = 5, signal = new AbortController().signal) {
+      state.now += minutes * 60_000
+      await sync.run({ signal, log })
+    },
+    /** The events whose listeners are done. */
+    told,
+    logs,
+    /** The process ends before it does what was left for after its answers. */
+    stop: () => void afterwards.splice(0),
     db,
     products,
     access,
@@ -216,7 +308,7 @@ export async function fakeApp({ baseURL = "/", products: listed = PRODUCTS }: Fa
     copy: async (id = "u1") => (await readCopy(db, "fake", id)).state,
     async close() {
       await settle()
-      await db.close()
+      if (!given) await db.close()
       await rm(dir, { recursive: true, force: true })
     },
   }
