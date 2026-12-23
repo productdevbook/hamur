@@ -2,7 +2,7 @@
 import { Button } from '@hamur/ui-react/button'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { useState } from 'react'
-import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
+import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/shared'
 import { CodeBlock } from '../components/parts'
 import { useCopyText } from '../components/Toasts'
 import { byBoardOrder } from '../lib/live'

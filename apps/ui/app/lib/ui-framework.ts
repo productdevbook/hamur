@@ -10,7 +10,7 @@
 import { useRoute, useRouter } from '@hamur/adapter-react'
 import { useCallback, useEffect, useState } from 'react'
 import { track } from '../../../ui-showcase/src/api'
-import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
+import { frameworkById, frameworks } from '../../../ui-showcase/src/shared'
 
 const KEY = 'ui-framework'
 

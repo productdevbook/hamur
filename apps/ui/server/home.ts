@@ -2,7 +2,7 @@
 import { notFound } from 'hamur/app'
 import { defineHandler, std } from 'hamur/server'
 import { GITHUB_URL } from '../../ui-showcase/src/layout'
-import { frameworks } from '../../ui-showcase/src/site'
+import { frameworks } from '../../ui-showcase/src/shared'
 import { COPY, homeImage } from '../app/home/copies'
 import type { Chrome } from '../app/home/chrome'
 import type { Copy } from '../app/home/copy'

@@ -7,7 +7,7 @@
 import { Island } from '@hamur/adapter-react'
 import type { IslandComponent } from 'hamur/adapter'
 import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import type { FrameworkInfo } from '../../../ui-showcase/src/site'
+import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
 
 export type UiLibrary = FrameworkInfo['id']
 

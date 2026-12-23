@@ -6,7 +6,7 @@
  * measures. Compared with our own frameworks only.
  */
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { frameworks } from '../../../ui-showcase/src/site'
+import { frameworks } from '../../../ui-showcase/src/shared'
 import { METRIC_FWS, kib, nf, type Fw } from '../lib/data'
 import { byBoardOrder } from '../lib/live'
 import {

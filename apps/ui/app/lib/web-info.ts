@@ -1,4 +1,4 @@
-import type { FrameworkInfo } from '../../../ui-showcase/src/site'
+import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
 
 export interface WebInfo extends Omit<FrameworkInfo, 'id'> {
   id: 'web'

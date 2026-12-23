@@ -1,6 +1,6 @@
 /** `Peek` for the styled layer's list: the item's preview, live in the page's framework, and its command. */
 import { useEffect, useRef, useState } from 'react'
-import type { FrameworkInfo } from '../../../ui-showcase/src/site'
+import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
 import type { UiItem } from '../lib/ui-code'
 import { hasUiExample } from '../lib/ui-examples'
 import { Command } from './parts'

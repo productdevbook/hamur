@@ -3,7 +3,7 @@
  * an AI assistant needs to write the parts the way this library does. Generated from the same data
  * and content as the page; no numbers, no dates.
  */
-import { COPY_SCOPE, forCopy } from '../../../ui-showcase/src/site'
+import { COPY_SCOPE, forCopy } from '../../../ui-showcase/src/shared'
 import {
   SHARED_PROPS,
   describe,

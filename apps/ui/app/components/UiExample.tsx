@@ -17,7 +17,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
+import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/shared'
 import type { KeyRow } from '../lib/keys'
 import { byBoardOrder } from '../lib/live'
 import { runtimeVersion } from '../lib/runtimes'

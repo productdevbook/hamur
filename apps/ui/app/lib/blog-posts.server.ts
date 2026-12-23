@@ -24,7 +24,7 @@
  * Anything else stays a paragraph, and a mistake that would lose text (no frontmatter, an unknown
  * key, an open fence, a `#` or `####` heading) is an error naming the file.
  */
-import { esc } from '../../../ui-showcase/src/site'
+import { esc } from '../../../ui-showcase/src/shared'
 import type { Post, PostHeading, PostLink, PostMeta } from './blog'
 import { byDate, readPost, type Source } from './blog-source'
 import { highlightOnServer } from './highlight.server'

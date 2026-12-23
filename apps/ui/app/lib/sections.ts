@@ -3,7 +3,7 @@
  * accessibility), as data the route renders. Page code names no part and no prop: everything comes
  * from the data, the content files and the reports.
  */
-import { esc, type FrameworkInfo } from '../../../ui-showcase/src/site'
+import { esc, type FrameworkInfo } from '../../../ui-showcase/src/shared'
 import { pages as components, type DocPage } from './pages'
 import {
   SHARED_PROPS,
@@ -17,6 +17,7 @@ import {
 } from './data'
 import { inline, keysOf, plain, proseOf, tableOf, type MdFile } from './md'
 import type { MetricsInput } from './metrics'
+import type { PageData } from './model'
 
 export interface Ctx {
   comp: DocPage
@@ -161,5 +162,30 @@ export function neighbours(ctx: Ctx) {
   return {
     prev: components[(index - 1 + components.length) % components.length],
     next: components[(index + 1) % components.length],
+  }
+}
+
+/** The sections' context for one framework. */
+export function ctxOf(page: PageData, comp: DocPage, fw: FrameworkInfo): Ctx {
+  return {
+    comp,
+    fw,
+    fwId: fw.id as Fw,
+    data: page.data,
+    row: page.row,
+    content: page.content,
+    hist: page.hist,
+    metrics: {
+      id: page.id,
+      label: comp.label,
+      fw: fw.id as Fw,
+      history: page.history,
+      perf: page.perf,
+      perfMachine: page.perfMachine,
+      sizes: page.sizes,
+      testsByComponent: page.tests,
+    },
+    order: page.order,
+    tree: page.tree,
   }
 }

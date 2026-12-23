@@ -1,4 +1,4 @@
-import { frameworks } from '../../../ui-showcase/src/site'
+import { frameworks } from '../../../ui-showcase/src/shared'
 import { UiMount } from '../components/UiExample'
 
 /** The same parts from the styled layer. */

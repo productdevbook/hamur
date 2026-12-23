@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import type { FrameworkInfo } from '../../../ui-showcase/src/site'
+import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
 import { runtimeVersion } from '../lib/runtimes'
 import { UiMount } from './UiExample'
 

@@ -3,11 +3,11 @@
  * the one the reader rests on. `?component=<id>` (the showcase's form of the link) goes to that
  * component's Compare page, or to its docs page when it has none.
  */
+/// <reference path="../../lib/ui-virtual.d.ts" />
 import { read, useData, useHead, useRouter } from '@hamur/adapter-react'
 import { getCompareIndex } from '#server'
 import { Input } from '@hamur/ui-react/input'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { components } from '../../../../ui-showcase/src/site'
 import { Cap } from '../../components/Cap'
 import { Icon } from '../../components/icons'
 import { useFrameworkParam } from '../../components/links'
@@ -17,6 +17,7 @@ import { Shell } from '../../components/Shell'
 import { ORDER, compareHref, type CompareRow } from '../../lib/compare'
 import { fwLabel, kib, type Fw } from '../../lib/data'
 import { NOT_MEASURED } from '../../lib/metrics'
+import { pageOf } from '../../lib/pages'
 import '../../lib/compare-page.css'
 
 const DESCRIPTION =
@@ -171,7 +172,10 @@ function useOldLinks(rows: CompareRow[]) {
     const search = params.size ? `?${params}` : ''
     if (rows.some((row) => row.id === id))
       void navigate(`/compare/${id}${search}`, { replace: true })
-    else if (components.some((c) => c.id === id))
-      void navigate(`/docs/${id}${search}`, { replace: true })
+    else
+      void import('virtual:docs/hosts').then(({ hosts }) => {
+        if (pageOf(id) || id in hosts)
+          void navigate(`/docs/${id}${search}`, { replace: true })
+      })
   }, [navigate, rows])
 }

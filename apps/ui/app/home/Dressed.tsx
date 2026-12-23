@@ -1,7 +1,7 @@
 /** The styled layer: one press of Enter runs its command, and the file it writes is on the page. */
 import { lazy, Suspense, useRef, useState } from 'react'
 import type { HomeData } from '../../server/home'
-import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
+import { frameworkById, frameworks } from '../../../ui-showcase/src/shared'
 import { Cap } from '../components/Cap'
 import { useShortcuts } from '../lib/shortcuts'
 import type { Copy } from './copy'

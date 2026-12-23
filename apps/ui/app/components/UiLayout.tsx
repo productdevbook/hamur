@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import type { FrameworkInfo } from '../../../ui-showcase/src/site'
+import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
 import { named } from '../lib/live'
 import { landsAt, langOf, type ProofTools } from '../lib/ui-code'
 import { useUiFramework } from '../lib/ui-framework'

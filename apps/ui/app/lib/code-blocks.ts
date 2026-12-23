@@ -3,11 +3,11 @@
  * block is stored under. The server highlights `docsCode(...)`; `Code` reads its HTML by `codeKey`.
  */
 import { withoutPlay } from '../../../ui-examples/app/play-marks'
-import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
+import { frameworkById, frameworks } from '../../../ui-showcase/src/shared'
 import { anatomyCode, markupLang, named } from './live'
 import { blocksOf } from './md'
-import { ctxOf, type PageData } from './model'
-import { exampleTabs, animationCss, type Ctx } from './sections'
+import type { PageData } from './model'
+import { animationCss, ctxOf, exampleTabs, type Ctx } from './sections'
 import { shownSource } from './source'
 import { hasWebExample, isWeb, webFramework, type DocsFramework } from './web'
 import type { DocPage } from './pages'

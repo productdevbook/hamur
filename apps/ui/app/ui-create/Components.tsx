@@ -1,7 +1,7 @@
 /** The cards of the previews, and every styled component in the theme, found by name. */
 import { useMemo, useState, type RefObject } from 'react'
 import { Button } from '@hamur/ui/react/button'
-import { frameworks } from '../../../ui-showcase/src/site'
+import { frameworks } from '../../../ui-showcase/src/shared'
 import { UiMount } from '../components/UiExample'
 import { hasUiExample } from '../lib/ui-examples'
 import { CARDS } from './cards'
