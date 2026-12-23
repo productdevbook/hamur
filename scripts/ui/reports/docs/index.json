@@ -991,7 +991,7 @@
       "id": "media-player",
       "component": "MediaPlayer",
       "parts": 22,
-      "props": 149,
+      "props": 150,
       "ported": [
         "vue",
         "svelte",
@@ -2114,6 +2114,23 @@
       "component": "VisuallyHidden",
       "parts": 1,
       "props": 3,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "voice-recorder",
+      "component": "VoiceRecorder",
+      "parts": 9,
+      "props": 56,
       "ported": [
         "vue",
         "svelte",

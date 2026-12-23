@@ -2472,6 +2472,54 @@ const unsorted: ComponentInfo[] = [
     keys: [['Ctrl+B ⌘B', 'Collapses or expands the sidebar']],
   },
   {
+    id: 'voice-recorder',
+    label: 'Voice Recorder',
+    group: 'Inputs',
+    blurb: 'Records one voice message with a live waveform, then plays it back before it is sent.',
+    more: 'Press to record; pause, discard, and seek the recording in a Media Player.',
+    parts: ['Root', 'Trigger', 'Pause', 'Cancel', 'Time', 'Waveform', 'Audio', 'Error', 'Status'],
+    keys: [
+      ['Enter Space', 'Starts and stops recording'],
+      ['Escape', 'Stops and keeps the recording'],
+    ],
+  },
+  {
+    id: 'voice-recorder-hold',
+    label: 'Voice Recorder Hold',
+    group: 'Inputs',
+    blurb: 'Records while the button is held, with slides to discard or to lock.',
+    more: 'A release stops, a short press stays on, and a two-minute limit counts down.',
+    parts: ['Root', 'Trigger', 'Pause', 'Cancel', 'Time', 'Waveform', 'Audio', 'Error', 'Status'],
+    keys: [
+      ['Enter Space', 'Starts and stops recording'],
+      ['Escape', 'Stops and keeps the recording'],
+    ],
+  },
+  {
+    id: 'voice-recorder-form',
+    label: 'Voice Recorder Form',
+    group: 'Inputs',
+    blurb: 'A required voice message in a form, posted as a file.',
+    more: 'Send shows the name, size and type of the file; Reset discards it.',
+    parts: ['Root', 'Trigger', 'Pause', 'Cancel', 'Time', 'Waveform', 'Error', 'Status'],
+    keys: [
+      ['Enter Space', 'Starts and stops recording'],
+      ['Escape', 'Stops and keeps the recording'],
+    ],
+  },
+  {
+    id: 'voice-recorder-prompt-input',
+    label: 'Voice Recorder Prompt Input',
+    group: 'Inputs',
+    blurb: 'A recorder in a composer, sent as one of the message files.',
+    more: 'Record, type if you like, and send both together.',
+    parts: ['Root', 'Trigger', 'Pause', 'Cancel', 'Time', 'Waveform', 'Error', 'Status'],
+    keys: [
+      ['Enter Space', 'Starts and stops recording'],
+      ['Escape', 'Stops and keeps the recording'],
+    ],
+  },
+  {
     id: 'bottom-navigation',
     label: 'Bottom Navigation',
     group: 'Layout',
@@ -6697,6 +6745,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'voice-recorder',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6755,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

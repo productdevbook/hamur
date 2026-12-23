@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `voice-recorder`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -774,6 +774,10 @@ what the input would.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.
+- **Voice Recorder.** `<hamur-voice-recorder>` around its `-trigger`, `-pause`, `-cancel` (each
+  wraps your `<button>`), `-time`, `-waveform` (wraps your `<svg>`), `-audio` (wraps your
+  `<audio>`), `-error` and `-status`. It adds its file input itself. To play a take in a Media
+  Player, put `<hamur-media-player-media>` with your `<audio>` inside `-audio`.
 - **Bottom Navigation.** `<hamur-bottom-navigation>` (`role="navigation"`) with
   `<hamur-bottom-navigation-list>` and one `<hamur-bottom-navigation-item>` per destination, holding
   `<hamur-bottom-navigation-link>`, which wraps your `<a>`, and its `-icon`, `-label` and `-badge`.

@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { VoiceRecorder } from '../../src/voice-recorder'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
@@ -2309,6 +2310,20 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurImageCompareHandle aria-label="Comparison"></div>
     </div>
     <p>after</p>`,
+  ),
+  'voice-recorder': root(
+    [VoiceRecorder],
+    `
+    <div hamurVoiceRecorderRoot name="message">
+      <button hamurVoiceRecorderTrigger>Record</button>
+      <button hamurVoiceRecorderPause></button>
+      <button hamurVoiceRecorderCancel></button>
+      <span hamurVoiceRecorderTime></span>
+      <svg hamurVoiceRecorderWaveform></svg>
+      <audio hamurVoiceRecorderAudio></audio>
+      <div hamurVoiceRecorderError></div>
+      <div hamurVoiceRecorderStatus></div>
+    </div>`,
   ),
   'bottom-navigation': root(
     [BottomNavigation],

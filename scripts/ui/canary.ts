@@ -256,6 +256,7 @@ const TEST_FILES: Record<string, RegExp> = {
   cascader: /^(Cascader|cascader\.)/,
   'image-cropper': /^(ImageCropper|image-cropper\.)/,
   'signature-pad': /^(SignaturePad|signaturePad\.)/,
+  'voice-recorder': /^(VoiceRecorder|voice-recorder\.)/,
   composite: /^(Composite|composite\.)/,
   'focus-trap': /^(FocusTrap|focusTrap\.)/,
   'meter-group': /^(MeterGroup|meter-group\.)/,
@@ -545,6 +546,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/cascader-idioms.test.ts'],
     },
     'image-cropper': ANGULAR_PRIMITIVE_ROOT,
+    'voice-recorder': ANGULAR_PRIMITIVE_ROOT,
     'signature-pad': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1261,6 +1263,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'image-cropper': VUE_PRIMITIVE_ROOT,
     'signature-pad': VUE_PRIMITIVE_ROOT,
+    'voice-recorder': VUE_PRIMITIVE_ROOT,
     composite: VUE_PRIMITIVE_ROOT,
     'focus-trap': VUE_PRIMITIVE_ROOT,
     'angle-slider': VUE_PRIMITIVE_ROOT,
@@ -1705,6 +1708,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'focus-trap': {
       file: 'packages/ui-svelte/src/focus-trap/parts/FocusTrapRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'voice-recorder': {
+      file: 'packages/ui-svelte/src/voice-recorder/parts/VoiceRecorderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'signature-pad': {

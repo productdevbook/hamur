@@ -1025,6 +1025,14 @@ angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root pass
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
 
+### Voice Recorder
+
+Not in upstream. `VoiceRecorder` is the array of Root, Trigger, Pause, Cancel, Time, Waveform,
+Audio, Error and Status, generated over dom's `voiceRecorderPrimitive` (`bun scripts/ui/gen-parts.ts
+voice-recorder --framework angular`), with the hooks in `src/voice-recorder/voiceRecorderParts.ts`.
+The Root has `valueChange`, `statusChange` and `error` outputs. Play a take with `<audio
+hamurVoiceRecorderAudio hamurMediaPlayerMedia>` and the Media Player's `duration` input.
+
 ### Bottom Navigation
 
 Not in upstream. `BottomNavigation` is the array of Root, List, Item, Link, Icon, Label and Badge,

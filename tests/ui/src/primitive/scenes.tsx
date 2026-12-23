@@ -755,6 +755,18 @@ export const scenes: Record<string, Scene[]> = {
     },
   ],
   clipboard: [{ parts: ['Label'], props: { label: true } }],
+  'voice-recorder': [
+    {
+      parts: ['Audio'],
+      props: {
+        defaultValue: {
+          file: new File(['voice'], 'voice.webm', { type: 'audio/webm' }),
+          duration: 1,
+          peaks: [0.5],
+        },
+      },
+    },
+  ],
   'qr-code': [{ parts: ['DownloadTrigger', 'Overlay'], props: { overlay: true, download: true } }],
   'meter-group': [{ parts: ['Label'], props: { label: true } }],
   'progress-group': [{ parts: ['Label'], props: { label: true } }],

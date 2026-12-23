@@ -108,6 +108,7 @@ import { Switch } from '../../src/switch'
 import { Tabs } from '../../src/tabs'
 import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
+import { VoiceRecorder } from '../../src/voice-recorder'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
@@ -1056,6 +1057,21 @@ export const compositions: Composition[] = [
           h(PhoneInput.Input, { 'aria-label': 'Phone' }),
         ],
       ),
+    ],
+  },
+  {
+    name: 'VoiceRecorder',
+    render: () => [
+      h(VoiceRecorder.Root, { name: 'message' }, () => [
+        h(VoiceRecorder.Trigger, null, () => 'Record'),
+        h(VoiceRecorder.Pause),
+        h(VoiceRecorder.Cancel),
+        h(VoiceRecorder.Time),
+        h(VoiceRecorder.Waveform),
+        h(VoiceRecorder.Audio),
+        h(VoiceRecorder.Error),
+        h(VoiceRecorder.Status),
+      ]),
     ],
   },
   {

@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'voice-recorder',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'voice-recorder',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -2227,6 +2229,32 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       root: { from: '../SignaturePadRootContent.svelte', name: 'SignaturePadRootContent' },
       control: { from: '../SignaturePadControlContent.svelte', name: 'SignaturePadControlContent' },
       strokes: { from: '../SignaturePadStrokesContent.svelte', name: 'SignaturePadStrokesContent' },
+    },
+  },
+  'voice-recorder': {
+    typedRef: true,
+    typedRoot: true,
+    refTypes: { waveform: 'SVGElement' },
+    hidden: ['timeSpoken', 'timeDrawn'],
+    skip: ['input'],
+    hooks: {
+      root: { from: '../voiceRecorderParts.svelte', name: 'useVoiceRecorderRoot' },
+      trigger: { from: '../voiceRecorderParts.svelte', name: 'useVoiceRecorderButton' },
+      pause: { from: '../voiceRecorderParts.svelte', name: 'useVoiceRecorderButton' },
+      cancel: { from: '../voiceRecorderParts.svelte', name: 'useVoiceRecorderButton' },
+    },
+    content: {
+      root: { from: '../VoiceRecorderRootContent.svelte', name: 'VoiceRecorderRootContent' },
+      time: {
+        from: '../VoiceRecorderTimeContent.svelte',
+        name: 'VoiceRecorderTimeContent',
+        props: ['type'],
+      },
+      waveform: {
+        from: '../VoiceRecorderWaveformContent.svelte',
+        name: 'VoiceRecorderWaveformContent',
+      },
+      error: { from: '../VoiceRecorderErrorContent.svelte', name: 'VoiceRecorderErrorContent' },
     },
   },
   'color-picker': {
@@ -3989,6 +4017,12 @@ const WEEK_PREDICATES = {
 const ngHeatmapHook = (name: string) => ({ from: '../calendarHeatmapParts', name })
 const TOUR_PARTS = '../tourParts'
 const MEDIA_PLAYER_PARTS = '../mediaPlayerParts'
+const VOICE_RECORDER_PARTS = '../voiceRecorderParts'
+const voiceRecorderButton = (name: string) => ({
+  hooks: { from: VOICE_RECORDER_PARTS, name },
+  inputs: ARIA_NAME_INPUTS,
+  transforms: { nativeButton: defaultTrueBoolean, focusableWhenDisabled: defaultTrueBoolean },
+})
 const SPOTLIGHT_PARTS = '../spotlightParts'
 const SPOTLIGHT_COMBOBOX = '../../combobox/comboboxParts'
 const mediaPlayerNumber = (name: string) => ({
@@ -9054,6 +9088,7 @@ const ANGULAR_NAMES: Record<
         seekStep: mediaPlayerNumber('toSeekStep'),
         volumeStep: mediaPlayerNumber('toVolumeStep'),
         idleTimeout: mediaPlayerNumber('toIdleTimeout'),
+        duration: optionalNumberTransform,
         keyboardShortcuts: defaultTrueBoolean,
       },
       injected: { snapshot: { from: MEDIA_PLAYER_PARTS, name: 'injectMediaPlayerSnapshot' } },
@@ -9100,6 +9135,45 @@ const ANGULAR_NAMES: Record<
     timeDrawn: { skip: true },
     error: { hooks: { from: MEDIA_PLAYER_PARTS, name: 'injectMediaPlayerError' } },
     status: { skip: true },
+  },
+  'voice-recorder': {
+    root: {
+      hooks: { from: VOICE_RECORDER_PARTS, name: 'injectVoiceRecorderRoot' },
+      afterContent: { from: VOICE_RECORDER_PARTS, name: 'appendVoiceRecorderInput' },
+      types: {
+        value: "import('@hamur/ui-core').VoiceRecording | null",
+        defaultValue: "import('@hamur/ui-core').VoiceRecording | null",
+      },
+      transforms: {
+        cancelDistance: optionalNumberTransform,
+        lockDistance: optionalNumberTransform,
+        minDuration: optionalNumberTransform,
+        maxDuration: optionalNumberTransform,
+        warningTime: optionalNumberTransform,
+        bitsPerSecond: optionalNumberTransform,
+        bars: optionalNumberTransform,
+      },
+    },
+    trigger: voiceRecorderButton('injectVoiceRecorderButton'),
+    pause: voiceRecorderButton('injectVoiceRecorderButton'),
+    cancel: voiceRecorderButton('injectVoiceRecorderButton'),
+    time: {
+      hooks: { from: VOICE_RECORDER_PARTS, name: 'injectVoiceRecorderTime' },
+      afterContent: { from: VOICE_RECORDER_PARTS, name: 'appendVoiceRecorderTime' },
+      transforms: {
+        type: {
+          from: VOICE_RECORDER_PARTS,
+          name: 'toTimeType',
+          input: 'unknown',
+          type: "import('@hamur/ui-core').VoiceRecorderTimeType",
+        },
+      },
+    },
+    timeSpoken: { skip: true },
+    timeDrawn: { skip: true },
+    waveform: { hooks: { from: VOICE_RECORDER_PARTS, name: 'injectVoiceRecorderWaveform' } },
+    error: { hooks: { from: VOICE_RECORDER_PARTS, name: 'injectVoiceRecorderError' } },
+    input: { skip: true },
   },
   spotlight: {
     root: {

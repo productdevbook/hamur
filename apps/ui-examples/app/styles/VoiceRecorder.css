@@ -1,0 +1,185 @@
+/*
+ * VoiceRecorder: a row of the Trigger, Pause, Cancel, the waveform and the clock. The waveform's
+ * bars take the text colour, the Trigger shows a dot to record and a square to stop, and the slide
+ * of a held press is drawn from the CSS variables the Root sets.
+ */
+.voice-recorder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(400px, 100vw - 48px);
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.voice-recorder-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.voice-recorder-button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--demo-border-strong);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.voice-recorder-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.voice-recorder-button:hover {
+  background: var(--demo-hover);
+}
+.voice-recorder-button:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.voice-recorder-button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.voice-recorder-button[aria-pressed='true'] {
+  border-color: var(--demo-danger);
+  background: var(--demo-danger);
+  color: var(--demo-on-danger);
+}
+.voice-recorder-icon-stop,
+.voice-recorder-icon-resume,
+.voice-recorder-button:not([data-playing]) .voice-recorder-icon-halt,
+.voice-recorder-button[data-playing] .voice-recorder-icon-play,
+.voice-recorder-button[aria-pressed='true'] .voice-recorder-icon-record,
+.voice-recorder-button[data-status='paused'] .voice-recorder-icon-pause {
+  display: none;
+}
+.voice-recorder-button[aria-pressed='true'] .voice-recorder-icon-stop,
+.voice-recorder-button[data-status='paused'] .voice-recorder-icon-resume {
+  display: block;
+}
+.voice-recorder-waveform {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  color: var(--demo-muted);
+}
+.voice-recorder-waveform[data-status='recording'] {
+  color: var(--demo-text);
+}
+.voice-recorder-time {
+  flex-shrink: 0;
+  min-width: 36px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.voice-recorder-error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.voice-recorder-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  color: var(--demo-muted);
+  font-size: 13px;
+  visibility: hidden;
+}
+.voice-recorder[data-holding] .voice-recorder-hint {
+  visibility: visible;
+}
+.voice-recorder-slide-cancel {
+  transform: translateX(calc(var(--voice-recorder-cancel-progress, 0) * -16px));
+}
+.voice-recorder-slide-lock {
+  transform: translateY(calc(var(--voice-recorder-lock-progress, 0) * -8px));
+}
+.voice-recorder[data-cancel-armed] .voice-recorder-slide-cancel {
+  color: var(--demo-error);
+}
+.voice-recorder-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.voice-recorder-player[hidden] {
+  display: none;
+}
+.voice-recorder-seek {
+  flex: 1;
+  min-width: 0;
+}
+.voice-recorder-control {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.voice-recorder-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  background: var(--demo-track);
+}
+.voice-recorder-indicator {
+  background: var(--demo-accent);
+}
+.voice-recorder-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--demo-accent);
+}
+.voice-recorder-thumb:focus-within {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.voice-recorder-output {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.voice-recorder-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.voice-recorder-entry {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.voice-recorder-textarea {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: inherit;
+  font: inherit;
+  resize: none;
+}
+.voice-recorder-textarea:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}

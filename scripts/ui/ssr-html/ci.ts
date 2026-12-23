@@ -57,6 +57,7 @@ export const components = [
   'tabs',
   'textarea-autosize',
   'timer',
+  'voice-recorder',
   'toast',
   'toggle',
   'toggle-group',

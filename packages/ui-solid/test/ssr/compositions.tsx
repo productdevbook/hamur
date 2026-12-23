@@ -104,6 +104,7 @@ import { Stepper } from '../../src/stepper'
 import { Switch } from '../../src/switch'
 import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
+import { VoiceRecorder } from '../../src/voice-recorder'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
@@ -1558,6 +1559,21 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  VoiceRecorder: {
+    covers: ['voice-recorder'],
+    render: () => (
+      <VoiceRecorder.Root name="message">
+        <VoiceRecorder.Trigger>Record</VoiceRecorder.Trigger>
+        <VoiceRecorder.Pause />
+        <VoiceRecorder.Cancel />
+        <VoiceRecorder.Time />
+        <VoiceRecorder.Waveform />
+        <VoiceRecorder.Audio />
+        <VoiceRecorder.Error />
+        <VoiceRecorder.Status />
+      </VoiceRecorder.Root>
     ),
   },
   BottomNavigation: {

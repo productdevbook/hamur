@@ -9361,6 +9361,67 @@ export function bottomNavigationCover() {
   ])
 }
 
+export function voiceRecorderDrawing() {
+  const x0 = 60,
+    x1 = 420,
+    top = 110,
+    h = 64,
+    cy = top + h / 2,
+    bars = [8, 14, 26, 34, 20, 30, 40, 24, 16, 28, 36, 18, 10, 22],
+    wx = 192
+  return frame({
+    name: 'Voice Recorder',
+    total: 7,
+    scale: 1.5,
+    rowH: 20,
+    parts: [
+      ['Root', 'div · group'],
+      ['Trigger', 'button · aria-pressed'],
+      ['Pause', 'button'],
+      ['Cancel', 'button'],
+      ['Waveform', 'svg · aria-hidden'],
+      ['Time', 'span · role timer'],
+      ['Status', 'live region'],
+    ],
+    body: [
+      rect(x0, top, x1 - x0, h, 8, 'part'),
+      rect(x0 + 12, top + 8, 40, 48, 6, 'part tintp'),
+      circle(x0 + 32, cy, 9, 'part fw'),
+      rect(x0 + 60, top + 8, 32, 48, 6, 'part'),
+      bar(x0 + 70, cy, 4, 18),
+      bar(x0 + 78, cy, 4, 18),
+      rect(x0 + 98, top + 8, 28, 48, 6, 'part'),
+      icon(XMARK, x0 + 112, cy, 18, 'tick ink'),
+      rect(wx - 2, top + 8, 164, 48, 3, 'thin dashed'),
+      ...bars.map((size, index) => bar(wx + 4 + index * 11.5, cy, 5, size)),
+      text(x1 - 30, cy + 4, '0:07', 'dim'),
+      rect(x0 + 60, top + h + 18, 130, 24, 4, 'thin dashed'),
+      text(x0 + 68, top + h + 34, 'Recording stopped', 'dim start'),
+      text(x0, top - 24, '--voice-recorder-level', 'dim start'),
+      text(x0, top - 10, '[data-status] · [data-holding]', 'dim start'),
+    ],
+    bals: [
+      [1, x1, top + 4, 70],
+      [2, x0 + 32, top + 8, 92],
+      [3, x0 + 76, top + h - 8, 198],
+      [4, x0 + 112, top + h - 8, 220],
+      [5, wx + 150, top + h - 10, 176],
+      [6, x1 - 16, cy, 140],
+      [7, x0 + 190, top + h + 30, 252],
+    ],
+  })
+}
+export function voiceRecorderCover() {
+  const bars = [6, 12, 22, 30, 18, 26, 34, 20, 14, 24, 10]
+  return cover('Voice Recorder', [
+    rect(40, 30, 200, 40, 8, 'part'),
+    rect(46, 36, 28, 28, 6, 'part tintp'),
+    circle(60, 50, 6, 'part fw'),
+    ...bars.map((size, index) => bar(86 + index * 10, 50, 4, size)),
+    text(218, 54, '0:07', 'dim'),
+  ])
+}
+
 // ════ Sticky ═════════════════════════════════════════════════════════════════════════════════
 // A scroll frame with two layers of one part stacked at its top edge, the second set off by
 // --sticky-offset, and the content that scrolls under them

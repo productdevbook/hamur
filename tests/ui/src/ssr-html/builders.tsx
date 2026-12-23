@@ -68,6 +68,7 @@ import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
+import { VoiceRecorder } from '@base-ui/react/voice-recorder'
 import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { Sticky } from '@base-ui/react/sticky'
 import { Header } from '@base-ui/react/header'
@@ -458,6 +459,7 @@ const components: Record<string, unknown> = {
   ImageCompare,
   PhoneInput,
   BottomNavigation,
+  VoiceRecorder,
   Sticky,
   Header,
   Log,

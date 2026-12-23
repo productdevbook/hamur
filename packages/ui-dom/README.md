@@ -885,8 +885,9 @@ status slots), `promptInputInputPrimitive` (Textarea Autosize's definition with 
 their tags, `promptInputKeyHint` and `promptInputTree`. The controller sends on the form's submit,
 clears the field, runs `submitAction` through decision 210's runner with a signal a stop aborts,
 puts the text and files back when it fails into an untouched field, walks the history and announces
-in the status region. A File Upload inside the Root is found through `file-upload-link`, which
-`file-upload` registers its roots in, so its files are sent and cleared with the text.
+in the status region. The File Uploads and Voice Recorders inside the Root are found through
+`file-upload-link`, which they register their roots in, so the files of all of them are sent and
+cleared with the text, wait for one that is not ready, and go back to the component they came from.
 `test/primitive/prompt-input.test.ts` covers it.
 
 ## Image Compare
@@ -1051,6 +1052,29 @@ end is caught up with after that only if what was pressed stays in view (the con
 `scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
 moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
 event yet stays.
+
+## Voice Recorder
+
+`voice-recorder` exports `voiceRecorderPrimitive` (Root, Trigger, Pause, Cancel, Time with its spoken
+and drawn texts, Waveform, Audio, Error, Status and the hidden file `input`), `voiceRecorderTags`,
+`voiceRecorderDocs`, `voiceRecorderTree`, `VoiceRecorderFieldLink` (the Root's Field side) and what a
+renderer renders: `getVoiceRecorderPartTime` (`spoken` and `drawn`), `getVoiceRecorderWaveform` (one
+`rect` per bar) and `getVoiceRecorderErrorText`. `VoiceRecorderController` runs a take: the
+microphone is asked for on a press only, and every way out (a stop, a discard, an error, a form
+reset, `pagehide`, the Root's unbind) stops its tracks, those of a permission that comes late
+included. The recorder runs without a time slice, so a browser that can writes the duration into the
+file. The level is read ten times a second; a browser without an `AudioContext` records with a flat
+waveform. The file is in the input, and the form valid, before `onValueChange` runs, so the callback
+can submit the form; a take in progress makes the input invalid. A controlled value has 100 ms to
+arrive. Inside a Prompt Input the recording is one of its files, by `file-upload-link`, and a failed
+send puts it back with its duration and peaks. The Status is the app's to place: without it nothing is
+announced, which a development warning says. `test/primitive/voice-recorder.test.ts` drives it with a
+fake recorder and `test/voice-recorder-browser.test.ts` with the browser's own.
+
+`hold-or-latch` is `HoldOrLatchController`, the hold of a button that captures sound: a pointer or
+Enter and Space held down, followed on the document, with the click that ends a press swallowed and a
+click with no press behind it left to toggle. `input-files` is `writeInputFiles`, which File Upload and
+Voice Recorder put their files into the form with.
 
 ## Link Card
 
@@ -1422,7 +1446,8 @@ Indicator renders; an Item's `bind` registers it with its linked group's control
 `media-player` exports `MediaPlayerController` (constructed with `getParams()`: the settings
 `volume`, `muted`, `playbackRate`, `textTrack` with their `default…` forms and callbacks, the
 transport callbacks, `defaultCurrentTime`, `seekStep`, `volumeStep`, `keyboardShortcuts`,
-`idleTimeout`, `disabled`, `locale` and the merged `labels`). `registerMedia(element)` and
+`idleTimeout`, `disabled`, `locale` and the merged `labels`, and `duration`, which stands in while the
+element reports none, as a recorded file may). `registerMedia(element)` and
 `registerControls(element)` take the parts and return their cleanup; `setStatusElement` gives the
 `LiveStatus` region its element and `handleKeyDown` runs the shortcuts. `mount(root)` adds the `fullscreenchange`,
 `fullscreenerror`, `pointermove` and `pointerdown` listeners and attaches the media listeners on one

@@ -57385,6 +57385,14 @@
               "description": "The playback rate written on mount."
             },
             {
+              "name": "duration",
+              "fieldName": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it."
+            },
+            {
               "name": "default-current-time",
               "fieldName": "defaultCurrentTime",
               "type": {
@@ -57607,6 +57615,16 @@
                 "text": "Function"
               },
               "description": "Event handler called when the media fails to load or play."
+            },
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it.",
+              "attribute": "duration",
+              "reflects": true
             },
             {
               "kind": "field",
@@ -64128,6 +64146,673 @@
           "declaration": {
             "name": "Status",
             "module": "src/loading-overlay/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/voice-recorder/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-voice-recorder",
+          "attributes": [
+            {
+              "name": "mode",
+              "fieldName": "mode",
+              "type": {
+                "text": "\"toggle\" | \"hold\""
+              },
+              "default": "\"toggle\"",
+              "description": "What a press of the Trigger does. With `hold`, recording lasts while it is held, and a short\npress leaves it on, as in `toggle`."
+            },
+            {
+              "name": "cancel-distance",
+              "fieldName": "cancelDistance",
+              "type": {
+                "text": "number"
+              },
+              "default": "75",
+              "description": "The pixels to slide a held press toward the inline start to discard on release."
+            },
+            {
+              "name": "lock-distance",
+              "fieldName": "lockDistance",
+              "type": {
+                "text": "number"
+              },
+              "default": "50",
+              "description": "The pixels to slide a held press up to go on recording without holding."
+            },
+            {
+              "name": "min-duration",
+              "fieldName": "minDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.5",
+              "description": "The seconds under which a recording is dropped as a slip."
+            },
+            {
+              "name": "max-duration",
+              "fieldName": "maxDuration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The seconds after which recording stops and is kept. No limit by default."
+            },
+            {
+              "name": "warning-time",
+              "fieldName": "warningTime",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The seconds before `maxDuration` at which the time left is announced."
+            },
+            {
+              "name": "bits-per-second",
+              "fieldName": "bitsPerSecond",
+              "type": {
+                "text": "number"
+              },
+              "description": "The audio bit rate. Defaults to the browser's own."
+            },
+            {
+              "name": "bars",
+              "fieldName": "bars",
+              "type": {
+                "text": "number"
+              },
+              "default": "48",
+              "description": "The count of bars the Waveform draws and of `peaks` a recording has."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction. A recording in progress stops and is kept."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a recording is required before submitting a form."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event."
+            },
+            {
+              "kind": "field",
+              "name": "onStatusChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when recording starts, pauses, goes on, stops or is discarded."
+            },
+            {
+              "kind": "field",
+              "name": "onError",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the microphone or the recording fails."
+            },
+            {
+              "kind": "field",
+              "name": "mode",
+              "type": {
+                "text": "\"toggle\" | \"hold\""
+              },
+              "default": "\"toggle\"",
+              "description": "What a press of the Trigger does. With `hold`, recording lasts while it is held, and a short\npress leaves it on, as in `toggle`.",
+              "attribute": "mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "cancelDistance",
+              "type": {
+                "text": "number"
+              },
+              "default": "75",
+              "description": "The pixels to slide a held press toward the inline start to discard on release.",
+              "attribute": "cancel-distance",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "lockDistance",
+              "type": {
+                "text": "number"
+              },
+              "default": "50",
+              "description": "The pixels to slide a held press up to go on recording without holding.",
+              "attribute": "lock-distance",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.5",
+              "description": "The seconds under which a recording is dropped as a slip.",
+              "attribute": "min-duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxDuration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The seconds after which recording stops and is kept. No limit by default.",
+              "attribute": "max-duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "warningTime",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The seconds before `maxDuration` at which the time left is announced.",
+              "attribute": "warning-time",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "mimeType",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The format, or formats in order of preference: the first one the browser records is used.\nDefaults to the browser's own."
+            },
+            {
+              "kind": "field",
+              "name": "constraints",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "true",
+              "description": "The audio constraints of the microphone request: the device, noise suppression and so on."
+            },
+            {
+              "kind": "field",
+              "name": "bitsPerSecond",
+              "type": {
+                "text": "number"
+              },
+              "description": "The audio bit rate. Defaults to the browser's own.",
+              "attribute": "bits-per-second",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "bars",
+              "type": {
+                "text": "number"
+              },
+              "default": "48",
+              "description": "The count of bars the Waveform draws and of `peaks` a recording has.",
+              "attribute": "bars",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction. A recording in progress stops and is kept.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a recording is required before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale of the times. Defaults to the user's runtime locale."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The buttons' names, the spoken times, the announcements and the error texts, in English by\ndefault. An empty announcement is not made."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `start()`, `pause()`, `resume()`, `stop()` and `cancel()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-voice-recorder-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while a press of it does nothing."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while a press of it does nothing.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Pause",
+          "tagName": "hamur-voice-recorder-pause",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while a press of it does nothing."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while a press of it does nothing.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Cancel",
+          "tagName": "hamur-voice-recorder-cancel",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while a press of it does nothing."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while a press of it does nothing.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Time",
+          "tagName": "hamur-voice-recorder-time",
+          "attributes": [
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "\"elapsed\" | \"remaining\""
+              },
+              "default": "\"elapsed\"",
+              "description": "Which time to show: the time recorded, or the time left of `maxDuration`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "\"elapsed\" | \"remaining\""
+              },
+              "default": "\"elapsed\"",
+              "description": "Which time to show: the time recorded, or the time left of `maxDuration`.",
+              "attribute": "type",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TimeSpoken",
+          "tagName": "hamur-voice-recorder-time-spoken",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TimeDrawn",
+          "tagName": "hamur-voice-recorder-time-drawn",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Waveform",
+          "tagName": "hamur-voice-recorder-waveform",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Audio",
+          "tagName": "hamur-voice-recorder-audio",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Error",
+          "tagName": "hamur-voice-recorder-error",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-voice-recorder-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-voice-recorder-input",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder",
+          "declaration": {
+            "name": "Root",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-pause",
+          "declaration": {
+            "name": "Pause",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-cancel",
+          "declaration": {
+            "name": "Cancel",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-time",
+          "declaration": {
+            "name": "Time",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-time-spoken",
+          "declaration": {
+            "name": "TimeSpoken",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-time-drawn",
+          "declaration": {
+            "name": "TimeDrawn",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-waveform",
+          "declaration": {
+            "name": "Waveform",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-audio",
+          "declaration": {
+            "name": "Audio",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-error",
+          "declaration": {
+            "name": "Error",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/voice-recorder/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-voice-recorder-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/voice-recorder/index.ts"
           }
         }
       ]

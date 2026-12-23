@@ -69,3 +69,6 @@ export const reducedMotion = 'reduced-motion' as const
 export const media = 'media' as const
 export const todayPress = 'today-press' as const
 export const storage = 'storage' as const
+export const release = 'release' as const
+export const limit = 'limit' as const
+export const deviceEnded = 'device-ended' as const

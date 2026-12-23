@@ -943,6 +943,10 @@ with the hooks in `src/phone-input/phoneInputParts.svelte.ts`: the Root is a pop
 group element (`rootRest`) and renders the hidden inputs after its children
 (`PhoneInputRootContent.svelte`); the picker's parts are the Combobox's.
 
+`voice-recorder` is not in upstream; the neutral suite `tests/ui/src/voice-recorder/` is its spec. Its
+parts are generated over dom's `voiceRecorderPrimitive` (`bun scripts/ui/gen-parts.ts voice-recorder
+--framework svelte`), with the hooks in `src/voice-recorder/voiceRecorderParts.svelte.ts`.
+
 `bottom-navigation` is not in upstream; the neutral suite `tests/ui/src/bottom-navigation/` is its spec. Its parts are
 generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item, the nested
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge): `bun scripts/ui/gen-parts.ts

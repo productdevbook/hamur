@@ -1080,6 +1080,17 @@ export const components: Record<string, string[]> = {
   ],
   virtualizer: ['Virtualizer'],
   'visually-hidden': ['VisuallyHidden'],
+  'voice-recorder': [
+    'VoiceRecorderAudio',
+    'VoiceRecorderCancel',
+    'VoiceRecorderError',
+    'VoiceRecorderPause',
+    'VoiceRecorderRoot',
+    'VoiceRecorderStatus',
+    'VoiceRecorderTime',
+    'VoiceRecorderTrigger',
+    'VoiceRecorderWaveform',
+  ],
   'week-calendar': [
     'WeekCalendarCell',
     'WeekCalendarDay',

@@ -154,6 +154,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'tag-group',
   'tags-input',
   'signature-pad',
+  'voice-recorder',
   'color-picker',
   'file-upload',
   'mention-input',

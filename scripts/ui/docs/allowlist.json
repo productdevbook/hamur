@@ -1453,5 +1453,16 @@
     "svelte:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` names `disabled` and takes any other attribute through its index signature, so `nativeButton` is accepted but not declared.",
     "solid:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` declares the part props only and hands every prop to the Combobox Trigger, which takes `nativeButton`.",
     "angular:Collection:extra": "Angular templates cannot take a function child, so the filtered regions come from `<ng-template hamurPhoneInputCollection let-region>`, as in the Combobox."
+  },
+  "voice-recorder": {
+    "angular:Trigger:aria-label:extra": "The Angular Trigger takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Trigger:aria-labelledby:extra": "The Angular Trigger takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Pause:aria-label:extra": "The Angular Pause takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Pause:aria-labelledby:extra": "The Angular Pause takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Cancel:aria-label:extra": "The Angular Cancel takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Cancel:aria-labelledby:extra": "The Angular Cancel takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "web:TimeSpoken:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:TimeDrawn:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:Input:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   }
 }

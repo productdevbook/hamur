@@ -84,6 +84,11 @@ export interface MediaPlayerRootProps extends PartProps<MediaPlayerRootState> {
   /** Event handler called when the element reports a media error. */
   onError?: ChangeHandler<MediaPlayerErrorCode>
   /**
+   * The duration in seconds of a media that does not report one, such as a recorded file, which
+   * cannot be sought without it.
+   */
+  duration?: number | undefined
+  /**
    * The start position in seconds, applied once at the first `loadedmetadata`.
    * @default 0
    */

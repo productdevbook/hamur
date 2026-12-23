@@ -981,7 +981,7 @@ message, status, submit-mode and detail types, the texts (`DEFAULT_PROMPT_INPUT_
 `mod-enter` on a coarse pointer), `getPromptInputKeyAction` (send, stop, line break or nothing, and
 never while an input method composes), the status from `submitAction`, the Submit's action and
 availability, the history step (`stepPromptInputHistory`, ArrowUp only at the start, ArrowDown only
-at the end, the draft kept) and its announcements, and the warning for a second File Upload.
+at the end, the draft kept) and its announcements.
 `test/prompt-input.test.ts` covers them.
 
 ## Image Compare
@@ -1088,6 +1088,25 @@ target, however slowly and less what they scrolled back toward it, and a size ch
 content shrinks. With `reattach` an arrival at the target follows again; a target the app released
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.
+
+## Voice Recorder
+
+`voice-recorder.ts` holds the decisions of Voice Recorder, a component upstream does not have: the
+types, `VOICE_RECORDER_DEFAULTS`, the state machine of one take (`reduceVoiceRecorder`, from the
+request to the delivered take; `recorded` is `idle` with a value, `getVoiceRecorderStatus`), its
+error (`getVoiceRecorderError`, `getVoiceRecorderRequestError` for what the microphone request
+rejects with, `getVoiceRecorderSupport` for a browser that cannot record), which buttons do nothing
+(`isVoiceRecorderButtonUnavailable`), the clock that leaves out the pauses and what is left of the
+limit and to its warning (`getVoiceRecorderLimit`), the level of a block of samples, the bounded
+peaks of a take of any length (`VoiceRecorderPeaks`), the bars, the slide of a held press
+(`getVoiceRecorderSlide`, mirrored right to left), the first format of a list the browser records,
+the file name by type, and the texts: the labels, names, announcements, errors and times. It never
+reads the DOM or the clock. `test/voice-recorder.test.ts` covers them.
+
+`device-errors.ts` is `DeviceErrorCode`, the errors every component that uses a device shares.
+`hold-or-latch.ts` is what the end of a held press means (`getHoldEndAction`): a release after
+`HOLD_OR_LATCH_DELAY` stops, a sooner one, or one before the capture runs, leaves it on, and each
+component says what an interruption does. `test/hold-or-latch.test.ts` covers it.
 
 ## Link Card
 

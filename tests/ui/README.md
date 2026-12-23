@@ -118,6 +118,11 @@ A test that lists an element's attributes exactly reads them through `renderedAt
 (`src/neutral/hydration.ts`), which leaves out the hydration keys a server renderer adds (Solid's
 `_hk`, `data-hk`).
 
+`voice-recorder` has its fixture in `src/voice-recorder/fixtures.tsx`: a fake microphone, `MediaRecorder` and
+`AudioContext` installed by `installMedia()`, the clock the recorder reads moved by `advance()`, and the recorder
+alone, in a Field and Form, a Dialog, a Media Player and a Prompt Input. Its tests are in
+`src/voice-recorder/VoiceRecorder.test.tsx`.
+
 `src/primitive/DataSlot.test.tsx` checks the `data-slot` of each part (decision 90) in the five
 frameworks. A part the default tree of `src/ssr-html/builders.tsx` renders is read there (`UNSHOWN`
 lists the ones it leaves out); each of the others is shown by a scene in `src/primitive/scenes.tsx`

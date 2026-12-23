@@ -1,13 +1,15 @@
 /**
- * A bound File Upload's files, for a component that holds one (Prompt Input reads the files into
- * its message and clears them), without importing File Upload's runtime.
+ * The files of a bound component that has some (a File Upload, a Voice Recorder), for one that holds
+ * it (Prompt Input reads the files into its message and clears them), without importing its runtime.
  */
 export interface FileUploadLink {
-  /** The File Upload's root element. */
+  /** The component's root element. */
   readonly element: Element
   files(): readonly File[]
-  /** Whether files are still being checked. */
+  /** Whether files are still being checked, or recorded. */
   pending(): boolean
+  /** Whether new files are being made, so earlier ones cannot be put back. */
+  isTaken?(): boolean
   /** Writes the files, reason `none`. */
   write(files: readonly File[], event?: Event): void
   /** Calls `fn` when the files or the pending state change; returns the stop. */
@@ -21,7 +23,7 @@ const notify = () => {
   for (const listener of listeners) listener()
 }
 
-/** Called by a File Upload's root when it binds; returns the unlink. */
+/** Called by the component's root when it binds; returns the unlink. */
 export function linkFileUpload(link: FileUploadLink): () => void {
   links.add(link)
   notify()
@@ -30,10 +32,10 @@ export function linkFileUpload(link: FileUploadLink): () => void {
   }
 }
 
-/** The bound File Uploads, in the order they bound. */
+/** The bound sources of files, in the order they bound. */
 export const fileUploadLinks = (): readonly FileUploadLink[] => [...links]
 
-/** Calls `fn` when a File Upload binds or unbinds; returns the stop. */
+/** Calls `fn` when a source of files binds or unbinds; returns the stop. */
 export function onFileUploadLinks(fn: () => void): () => void {
   listeners.add(fn)
   return () => {

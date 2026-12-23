@@ -2500,6 +2500,40 @@
           }
         },
         {
+          "name": "duration",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "duration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "duration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "duration",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "duration",
+              "via": "input"
+            },
+            "solid": {
+              "name": "duration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "duration",
+              "via": "attribute"
+            }
+          }
+        },
+        {
           "name": "defaultCurrentTime",
           "type": "number",
           "default": "0",

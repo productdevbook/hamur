@@ -121,6 +121,7 @@ const ROUTED_WHEN_PORTED = [
   'cascader',
   'image-cropper',
   'signature-pad',
+  'voice-recorder',
   'composite',
   'focus-trap',
   'meter-group',
