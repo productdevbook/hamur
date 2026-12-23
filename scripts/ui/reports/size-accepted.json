@@ -2185,9 +2185,9 @@
     "to": 120085
   },
   "angular/virtualizer": {
-    "decision": "257",
-    "from": 31216,
-    "to": 32412
+    "decision": "784",
+    "from": 32412,
+    "to": 32743
   },
   "angular/visually-hidden": {
     "decision": "257",
@@ -3193,5 +3193,35 @@
     "decision": "817",
     "from": 115301,
     "to": 116701
+  },
+  "next-react/log": {
+    "decision": "784",
+    "from": 20956,
+    "to": 21447
+  },
+  "vue/log": {
+    "decision": "784",
+    "from": 46907,
+    "to": 47408
+  },
+  "svelte/log": {
+    "decision": "784",
+    "from": 21693,
+    "to": 22157
+  },
+  "angular/log": {
+    "decision": "784",
+    "from": 24152,
+    "to": 24622
+  },
+  "solid/log": {
+    "decision": "784",
+    "from": 21300,
+    "to": 21809
+  },
+  "web/log": {
+    "decision": "784",
+    "from": 22056,
+    "to": 22455
   }
 }
