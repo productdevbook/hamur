@@ -159,10 +159,15 @@ export function listTasks(): TaskEntry[] {
   return [...table.tasks.values()]
 }
 
-/** At drain every task's `signal` aborts and the work handed to the process's `waitUntil` is awaited (the drain bounds it to 10 s). */
-export async function closeTasks(): Promise<void> {
+/** Signal before waiting for connections: a request may itself be waiting for its task to abort. */
+export function drainTasks(): void {
   drain.abort()
   dropDelayed()
+}
+
+/** Also covers a programmatic close without a shutdown signal. */
+export async function closeTasks(): Promise<void> {
+  drainTasks()
   await Promise.allSettled([...background])
 }
 

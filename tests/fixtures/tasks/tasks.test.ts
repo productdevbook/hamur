@@ -30,6 +30,30 @@ for (const runtime of ["bun", "node"] as const) {
   })
 
   test.skipIf(process.platform === "win32")(
+    `the built ${runtime} server signals a task before waiting for its HTTP request to finish (skipped on Windows: no SIGTERM to drain on)`,
+    async () => {
+      const token = "t".repeat(40)
+      const served = await serveOutput(fixtures[runtime]!.root, runtime, { TASKS_TOKEN: token })
+      try {
+        const answer = fetch(new URL("/_hamur/tasks/wait", served.origin), {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          body: "{}",
+        })
+        const deadline = performance.now() + 5000
+        while (!served.output().includes("waiting for drain") && performance.now() < deadline) await Bun.sleep(20)
+        expect(served.output()).toContain("waiting for drain")
+        served.kill("SIGTERM")
+        expect(await (await answer).json()).toEqual({ result: "draining" })
+        expect(await served.exited).toBe(0)
+      } finally {
+        await served.stop()
+      }
+    },
+    20000,
+  )
+
+  test.skipIf(process.platform === "win32")(
     `the built ${runtime} server starts its schedules after it listens and still drains on SIGTERM with exit 0 (skipped on Windows: no SIGTERM to drain on)`,
     async () => {
       const served = await serveOutput(fixtures[runtime]!.root, runtime)

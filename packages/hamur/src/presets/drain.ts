@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { useLogger } from "../server/event.ts"
 import { startDraining } from "../server/health.ts"
+import { drainTasks } from "../server/task.ts"
 import type { AppHandler } from "./bun.ts"
 
 /** How long in-flight requests may run after a shutdown signal before their connections are closed. */
@@ -34,6 +35,7 @@ export function drainOnSignal(server: DrainableServer, handler: AppHandler): () 
   const drain = async () => {
     draining = true
     startDraining()
+    drainTasks()
     await bounded(server.stop())
     await bounded(Promise.resolve(server.closeAll()))
     await closeHandler(handler)
