@@ -1,6 +1,6 @@
 import { redirect } from "hamur/app"
 import { createError, defineHandler } from "hamur/server"
-import { schema } from "../../migrate-next/server/schema.ts"
+import { schema } from "./schema.ts"
 
 const posts = new Map([["hello", { id: "hello", title: "Hello" }]])
 
