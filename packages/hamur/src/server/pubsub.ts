@@ -55,8 +55,9 @@ const MAX_RETRY = 5000
 /** A publish the driver has not taken by then resolves anyway, so a stalled connection never holds a request. */
 const SEND_TIMEOUT = 1000
 const HEARTBEAT = 15_000
-const MAX_PENDING = 1024
-const MAX_PENDING_BYTES = 32 * 1024 * 1024
+/** Charge the promise, timer and client bookkeeping even for an empty message. */
+const PUBLISH_OVERHEAD = 4096
+const MAX_PENDING_BYTES = 128 * 1024 * 1024
 /** The largest topic payload carried between instances, in bytes (text as UTF-8): Bun's own largest WebSocket message, 16 MiB. */
 export const MAX_PAYLOAD = 16 * 1024 * 1024
 /** The longest message read or sent, in characters: a payload at `MAX_PAYLOAD` as base64, plus room for the envelope, so parsing stays bounded. */
@@ -299,8 +300,8 @@ export function startPubsub(options: PubsubOptions): Pubsub {
   async function send(channel: string, body: string): Promise<number | undefined> {
     const client = publisher
     if (!client?.connected) return undefined
-    const bytes = Buffer.byteLength(channel) + Buffer.byteLength(body)
-    if (pending.size >= MAX_PENDING || pendingBytes + bytes > MAX_PENDING_BYTES) {
+    const bytes = PUBLISH_OVERHEAD + Buffer.byteLength(channel) + Buffer.byteLength(body)
+    if (pendingBytes + bytes > MAX_PENDING_BYTES) {
       if (!saturated) log.warn("server.pubsub publish limit reached; delivering locally only")
       saturated = true
       return undefined

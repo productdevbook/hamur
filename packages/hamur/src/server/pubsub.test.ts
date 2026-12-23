@@ -551,19 +551,19 @@ test("a silent publisher releases the whole batch and reconnects once without re
     await pubsub.ready()
     hub.publishGate = late.promise
     const local = localPeers()
-    await Promise.all(Array.from({ length: 1030 }, (_, i) => publish("room", String(i))))
-    expect(hub.published).toHaveLength(1024)
-    for (let i = 0; i < 1030; i++) expect(await local.next()).toEqual(["room", String(i)])
+    await Promise.all(Array.from({ length: 3 }, (_, i) => publish("room", String(i))))
+    expect(hub.published).toHaveLength(3)
+    for (let i = 0; i < 3; i++) expect(await local.next()).toEqual(["room", String(i)])
     expect(retries).toHaveLength(1)
     expect(hub.clients.size).toBe(0)
     retries.shift()!()
     await pubsub.ready()
     late.resolve()
     await publish("room", "after")
-    expect(hub.published).toHaveLength(1025)
+    expect(hub.published).toHaveLength(4)
     expect(JSON.parse(hub.published.at(-1)![1]).t).toBe("after")
     expect(warn.mock.calls.filter((call) => String(call[0]).includes("server.pubsub lost"))).toHaveLength(1)
-    expect(warn.mock.calls.filter((call) => String(call[0]).includes("publish limit"))).toHaveLength(1)
+    expect(warn.mock.calls).toHaveLength(1)
   } finally {
     warn.mockRestore()
   }
@@ -607,6 +607,18 @@ test("a silent subscriber is replaced and resumes its topics, even when nothing 
   }
 })
 
+test("a healthy Redis receives 10,000 topics in one turn and four largest binary frames in another", async () => {
+  const hub = new Hub()
+  await start(hub).ready()
+  await Promise.all(Array.from({ length: 10_000 }, (_, i) => publish("room:" + i, "hello")))
+  expect(new Set(hub.published.map(([channel]) => channel)).size).toBe(10_000)
+  hub.published.length = 0
+  const frame = new Uint8Array(MAX_PAYLOAD)
+  await Promise.all(Array.from({ length: 4 }, (_, i) => publish("room:" + i, frame)))
+  expect(hub.published).toHaveLength(4)
+  for (const [, body] of hub.published) expect(body.length).toBeGreaterThan(MAX_PAYLOAD)
+})
+
 test("the pending byte limit counts UTF-8 and releases capacity when a publish finishes", async () => {
   const hub = new Hub()
   const gate = Promise.withResolvers<void>()
@@ -615,13 +627,12 @@ test("the pending byte limit counts UTF-8 and releases capacity when a publish f
   try {
     await start(hub).ready()
     const frame = "é".repeat(MAX_PAYLOAD / 2)
-    const first = publish("room", frame)
-    const second = publish("room", frame)
-    expect(hub.published).toHaveLength(1)
+    const batch = Array.from({ length: 9 }, () => publish("room", frame))
+    expect(hub.published).toHaveLength(7)
     gate.resolve()
-    await Promise.all([first, second])
+    await Promise.all(batch)
     await publish("room", "after")
-    expect(hub.published).toHaveLength(2)
+    expect(hub.published).toHaveLength(8)
     expect(warn.mock.calls).toHaveLength(1)
   } finally {
     warn.mockRestore()
