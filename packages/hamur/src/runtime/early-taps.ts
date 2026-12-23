@@ -1,8 +1,8 @@
-import type { EarlyTaps, HeldTap } from "../app/early-taps.ts"
+import type { EarlyTaps, HeldTap, TappedElement } from "../app/early-taps.ts"
 
 /**
- * The inline script of a page that hydrates, before its styles: until `releaseTaps` releases the nearest element of `scope` around the target,
- * it stops, in the window's capture phase, each event only the app can answer, and lists it in `globalThis[name]`.
+ * The inline script of a page that hydrates, before its styles: until a call of `globalThis[name]` names the nearest element of `scope` around the target,
+ * it stops, in the window's capture phase, each event only the app can answer, and lists it.
  *
  * - A click on a link, a label, a `summary`, a text field, a `popovertarget` or `commandfor` button, or a submit button whose
  *   form has an `action`, is the browser's: it passes.
@@ -10,9 +10,10 @@ import type { EarlyTaps, HeldTap } from "../app/early-taps.ts"
  * - `input` and `change` are listed with the field's value, which hydration may reset.
  *
  * A click or a submission still listed after 10 s is let go: the page's own scripts and the browser get it.
+ * `replay` is the URL of `replay-taps.ts` on an island page; the client entry of another page sets `load` itself.
  * The build writes this function's text, minified, into the document; it reads nothing outside itself.
  */
-export function earlyTaps(name: string, scope: string): void {
+export function holdTaps(name: string, scope: string, replay?: string): void {
   const held: HeldTap[] = []
   const done = new WeakSet<Element>()
   const lazy = new WeakSet<Element>()
@@ -61,8 +62,24 @@ export function earlyTaps(name: string, scope: string): void {
       }, 1e4)
     }
     event.stopPropagation()
+    ;(root as TappedElement).hamurTapped = true
     held.push(entry)
   }
   for (const type of ["click", "submit", "input", "change"]) addEventListener(type, listen, true)
-  ;(globalThis as unknown as Record<string, EarlyTaps>)[name] = { held, done, lazy, rootOf }
+  const taps = ((el) => {
+    const pass = () => el && done.add(el)
+    if (held.some(([target]) => rootOf(target) === el))
+      taps
+        .load()
+        .then((module) => module.replayTaps(taps, el!))
+        .catch(pass)
+    else pass()
+  }) as EarlyTaps
+  ;(globalThis as unknown as Record<string, EarlyTaps>)[name] = Object.assign(taps, {
+    held,
+    done,
+    lazy,
+    rootOf,
+    load: () => import(replay!),
+  })
 }

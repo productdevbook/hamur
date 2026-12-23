@@ -428,16 +428,17 @@ export function earlyImportText(
   return `(${source})(${jsonForScript(appGlobal("_import", appId))},${jsonForScript(graph)},${jsonForScript(chunkPrefix(appId))},${jsonForScript(payloadId(appId))}${cross})`
 }
 
-/** The holder's call: `source` is the minified `earlyTaps` the build wrote, given its global and the elements it holds taps for: the server's islands and, with `rootId`, the app root. */
-export function earlyTapsText(source: string, appId = DEFAULT_APP_ID, rootId?: string): string {
-  const root = rootId === undefined ? "" : `[id=${JSON.stringify(rootId)}],`
-  return `(${source})(${jsonForScript(appGlobal("_taps", appId))},${jsonForScript(`${root}${islandElement(appId)}[ssr]`)})`
+/** The holder's call: `source` is the minified `earlyTaps` the build wrote, given its global and the elements it holds taps for: the server's islands and the app root `rootId`, or on an island page the islands alone and the URL of the code that gives them back. */
+export function earlyTapsText(source: string, appId: string, on: { rootId: string } | { replay: string }): string {
+  const root = "rootId" in on ? `[id=${JSON.stringify(on.rootId)}],` : ""
+  const replay = "replay" in on ? `,${jsonForScript(on.replay)}` : ""
+  return `(${source})(${jsonForScript(appGlobal("_taps", appId))},${jsonForScript(`${root}${islandElement(appId)}[ssr]`)}${replay})`
 }
 
 /** The scripts that hold the visitor's taps until hydration (`earlyTapsText`), of a page and of an island page. */
 export interface HeldTapsTexts {
   page: string
-  islands: string
+  islands: string | undefined
 }
 
 /** An inline classic script of `text`: the start trigger's, with the render keys of the page on screen as `data-hamur-render`, or the early importer's. */

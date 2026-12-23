@@ -4,7 +4,7 @@ import type { ErrorPageProps } from "../app/error.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import type { HeadDocument } from "../app/head.ts"
 import { logClient } from "../app/client-log.ts"
-import { releaseTaps } from "../app/early-taps.ts"
+import type { EarlyTaps } from "../app/early-taps.ts"
 import { islandFailed, noteIslandCall, noteIslandFailing } from "../app/island-run.ts"
 import {
   BUILT_IN_DIRECTIVES,
@@ -316,7 +316,9 @@ export async function hydrateElement(
     noteIslandCall(el, "update")
     await entry.updateIsland(el, parse(current ?? "{}") as Record<string, unknown>)
   }
-  const start = () => hydrate().finally(() => void releaseTaps(el))
+  // Read here: every island page loads this file, and importing the reader costs it more bytes than the call.
+  const start = () =>
+    hydrate().finally(() => (globalThis as unknown as Record<string, EarlyTaps | undefined>)[appGlobal("_taps")]?.(el))
   if (on === "load" || on === "only") return start()
   const colon = on.indexOf(":")
   const name = colon < 0 ? on : on.slice(0, colon)

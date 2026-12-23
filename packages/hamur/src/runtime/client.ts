@@ -22,7 +22,7 @@ import {
 } from "../app/features.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { setClientApp } from "../app/client-app.ts"
-import { releaseTaps } from "../app/early-taps.ts"
+import { earlyTaps } from "../app/early-taps.ts"
 import { setLazyChunkReport } from "../app/lazy-chunk.ts"
 import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
@@ -481,12 +481,14 @@ export async function loadAppModules<T>(load: () => Promise<T>, clicks?: HeldCli
 export async function start(options: ClientOptions): Promise<void> {
   const painted = Promise.withResolvers<void>()
   const earlyReads = new AbortController()
+  const taps = earlyTaps()
+  if (taps) taps.load = () => import("../app/replay-taps.ts")
   try {
     await startApp(options, painted.promise, earlyReads)
   } finally {
     earlyReads.abort()
     releaseClicks(options.clicks)
-    void releaseTaps(document.getElementById(options.rootId))
+    earlyTaps()?.(document.getElementById(options.rootId))
     painted.resolve()
   }
 }
@@ -923,7 +925,7 @@ async function startApp(
     app.asyncData.endHydration()
     removeSpaLoader()
     takeClicks(navigator)
-    void releaseTaps(root)
+    earlyTaps()?.(root)
     if (document.querySelector(ISLAND_ELEMENT)) connectIslands(app)
     await app.hooks.callHook("app:mounted", app).catch(logError)
     restoreReloadState(app)

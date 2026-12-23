@@ -4,11 +4,9 @@ import { whenInteraction } from "./triggers/interaction.ts"
 import { whenMedia } from "./triggers/media.ts"
 import { whenTime } from "./triggers/time.ts"
 import { whenVisible } from "./triggers/visible.ts"
-import { earlyTapsOf } from "./early-taps.ts"
+import { earlyTaps } from "./early-taps.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3028 } from "../shared/diagnostics/client/HAMUR_E3028.ts"
-
-export { replayInteraction } from "./triggers/interaction.ts"
 
 export type HydrateOn = "load" | "idle" | "visible" | "interaction" | { media: string } | { time: number } | "never"
 
@@ -75,6 +73,11 @@ export function hydrateWrapper(on: HydrateOn, html: string): string {
   return `<${HYDRATE_ELEMENT} on="${escapeHtml(hydrateOnAttribute(on))}">${html}</${HYDRATE_ELEMENT}>`
 }
 
+/** Gives `el` once, in order, the taps the page held for it, and holds nothing more for it; call it after the subtree hydrated. */
+export function replayInteraction(el: Element): void {
+  earlyTaps()?.(el)
+}
+
 /**
  * Resolves once when `on` fires for `el`, never rejects, and releases what it watched on firing or on `signal`'s abort;
  * `"interaction"` fires at once when the page already holds a tap for `el`, which `replayInteraction` gives back.
@@ -82,11 +85,13 @@ export function hydrateWrapper(on: HydrateOn, html: string): string {
 export function whenTriggered(el: Element, on: HydrateOn, options: HydrateOnOptions = {}): Promise<void> {
   hydrateOnAttribute(on)
   if (on === "never" || options.signal?.aborted) return new Promise<void>(() => {})
-  earlyTapsOf()?.lazy.add(el)
+  const taps = earlyTaps()
+  taps?.lazy.add(el)
   if (on === "load") return Promise.resolve()
   if (on === "idle") return whenIdle(options)
   if (on === "visible") return whenVisible(el, options)
-  if (on === "interaction") return whenInteraction(el, options)
+  if (on === "interaction")
+    return taps?.held.some(([target]) => taps.rootOf(target) === el) ? Promise.resolve() : whenInteraction(el, options)
   if ("media" in on) return whenMedia(on.media, options)
   return whenTime(on.time, options)
 }

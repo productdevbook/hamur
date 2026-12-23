@@ -1,4 +1,5 @@
 import type { AdapterServerEntry, RenderContext } from "../../adapter/types.ts"
+import { REPLAY_TAPS_CHUNK } from "../../app/island-keys.ts"
 import type { KeepAliveOption } from "../../app/keepalive-key.ts"
 import type { Manifest } from "../../build/context.ts"
 import type { HeadInput, SpeculationRules, PubsubConfig, ResolvedCsp } from "../../config/types.ts"
@@ -688,8 +689,12 @@ export function derivedOptions(options: HandlerOptions) {
   const graphURL = manifest.importMap?.[graphSpecifier(appId)]
   const earlyText = earlyImport && graphURL ? earlyImportText(earlyImport, graphURL, appId, crossOrigin) : ""
   const earlyTag = earlyText ? startTriggerScript(earlyText) : ""
+  const replay = manifest.islands?.chunks[REPLAY_TAPS_CHUNK]?.js[0]
   const heldTaps = earlyTaps
-    ? { page: earlyTapsText(earlyTaps, appId, rootId), islands: earlyTapsText(earlyTaps, appId) }
+    ? {
+        page: earlyTapsText(earlyTaps, appId, { rootId }),
+        islands: replay && earlyTapsText(earlyTaps, appId, { replay }),
+      }
     : undefined
   const buildIntegrity = manifest.integrity
   const headSubresource =

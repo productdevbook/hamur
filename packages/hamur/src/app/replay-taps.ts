@@ -1,4 +1,4 @@
-import type { HeldTap } from "./early-taps.ts"
+import type { EarlyTaps, HeldTap } from "./early-taps.ts"
 
 const TOGGLE = /^(checkbox|radio)$/
 // Menus of several libraries open on the press, not on the click.
@@ -34,9 +34,12 @@ function fill(field: HTMLInputElement, value: string, checked: boolean | undefin
   for (const type of ["input", "change"]) field.dispatchEvent(new Event(type, { bubbles: true }))
 }
 
-/** Dispatches `taps` in order; an element that hydration replaced gets nothing. */
-export async function replayTaps(taps: HeldTap[]): Promise<void> {
-  for (const [target, event, value, checked] of meant(taps)) {
+/** Gives `el` what `taps` holds for it, in order; an element that hydration replaced gets nothing. */
+export async function replayTaps(taps: EarlyTaps, el: Element): Promise<void> {
+  const mine = taps.held.filter(([target]) => taps.rootOf(target) === el)
+  for (const tap of mine) taps.held.splice(taps.held.indexOf(tap), 1)
+  taps.done.add(el)
+  for (const [target, event, value, checked] of meant(mine)) {
     if (!target.isConnected) continue
     if (value !== undefined) fill(target as HTMLInputElement, value, checked)
     else if (event.type === "submit") (target as unknown as HTMLFormElement).requestSubmit()
