@@ -353,6 +353,9 @@ export async function runDev(
     (message) => printHydration(message),
     expectLoads,
     async (script) => {
+      // A connecting page can ask while the client entry still imports a deleted route.
+      // Fetching the shell then makes Bun rebuild and hot-send the entire broken graph.
+      await settled()
       const answer = shellUrl && (await fetch(shellUrl, own))
       const current = answer?.ok ? CLIENT_SCRIPT.exec(await answer.text())?.[0] : undefined
       return current === undefined || current === script
