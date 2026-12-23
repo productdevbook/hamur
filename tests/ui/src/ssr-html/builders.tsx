@@ -39,6 +39,7 @@ import { Meter } from '@base-ui/react/meter'
 import { MeterGroup } from '@base-ui/react/meter-group'
 import { OTPField } from '@base-ui/react/otp-field'
 import { MaskedInput } from '@base-ui/react/masked-input'
+import { PaymentCard } from '@base-ui/react/payment-card'
 import { Pagination } from '@base-ui/react/pagination'
 import { PasswordInput } from '@base-ui/react/password-input'
 import { Popconfirm } from '@base-ui/react/popconfirm'
@@ -79,6 +80,7 @@ import { Header } from '@base-ui/react/header'
 import { AnnouncementBanner } from '@base-ui/react/announcement-banner'
 import { DrillDownMenu } from '@base-ui/react/drill-down-menu'
 import { PhoneInput } from '@base-ui/react/phone-input'
+import { CameraCapture } from '@base-ui/react/camera-capture'
 import { ListDetail } from '@base-ui/react/list-detail'
 import { Log } from '@base-ui/react/log'
 import { LinkCard } from '@base-ui/react/link-card'
@@ -108,6 +110,7 @@ import { OverflowList } from '@base-ui/react/overflow-list'
 import { Splitter } from '@base-ui/react/splitter'
 import { Stepper } from '@base-ui/react/stepper'
 import { Carousel } from '@base-ui/react/carousel'
+import { Stories } from '@base-ui/react/stories'
 import { Marquee } from '@base-ui/react/marquee'
 import { AngleSlider } from '@base-ui/react/angle-slider'
 import { ColorPicker } from '@base-ui/react/color-picker'
@@ -383,6 +386,7 @@ const components: Record<string, unknown> = {
   MeterGroup,
   OTPField,
   MaskedInput,
+  PaymentCard,
   Pagination,
   PasswordInput,
   Popconfirm,
@@ -430,6 +434,7 @@ const components: Record<string, unknown> = {
   Splitter,
   Stepper,
   Carousel,
+  Stories,
   Marquee,
   AngleSlider,
   ColorPicker,
@@ -481,6 +486,7 @@ const components: Record<string, unknown> = {
   LinkCard,
   AnimatedImage,
   LoadingOverlay,
+  CameraCapture,
   SwipeActions,
   ZoomableView,
 }

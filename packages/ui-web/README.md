@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -786,6 +786,10 @@ what the input would.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.
+- **Payment Card.** `<hamur-payment-card>` around `<hamur-payment-card-number>`, `-expiry` and
+  `-cvc`, each wrapping your `<input>` and submitting its digits under its `name`, and
+  `<hamur-payment-card-brand>`. `brandchange` reports the brand (`detail: { value, details }`), as does
+  the `onBrandChange` property.
 
 - **Truncated Text.** `<hamur-truncated-text>` around `<hamur-truncated-text-text>`, whose string is
   its content or its `text` attribute, and the portal, positioner, popup and arrow of a Tooltip. An
@@ -1190,6 +1194,75 @@ The component writes no layout style, so the app positions the two:
 }
 [data-slot='loading-overlay-overlay'][hidden] {
   display: none;
+}
+```
+
+## Camera Capture
+
+`import '@hamur/ui-web/camera-capture'` defines `<hamur-camera-capture>` and its parts. `constraints`,
+`detector`, `labels`, `actionsRef` and the callbacks are properties; `statuschange` and `capture` are also
+events.
+
+```html
+<hamur-camera-capture>
+  <hamur-camera-capture-video><video></video></hamur-camera-capture-video>
+  <hamur-camera-capture-preview><img /></hamur-camera-capture-preview>
+  <hamur-camera-capture-error-message></hamur-camera-capture-error-message>
+  <hamur-camera-capture-start-trigger
+    ><button>Start camera</button></hamur-camera-capture-start-trigger
+  >
+  <hamur-camera-capture-capture-trigger
+    ><button>Take photo</button></hamur-camera-capture-capture-trigger
+  >
+  <hamur-camera-capture-retake-trigger><button>Retake</button></hamur-camera-capture-retake-trigger>
+  <hamur-camera-capture-confirm-trigger
+    ><button>Use photo</button></hamur-camera-capture-confirm-trigger
+  >
+  <hamur-camera-capture-stop-trigger><button>Stop</button></hamur-camera-capture-stop-trigger>
+  <hamur-camera-capture-device-select><select></select></hamur-camera-capture-device-select>
+</hamur-camera-capture>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`import '@hamur/ui-web/stories'` defines `<hamur-stories>` and its parts:
+`-progress`, `-progress-segment`, `-autoplay-control`, `-mute-button`, `-viewport`, `-item`,
+`-previous` and `-next`. The four controls wrap your `<button>`. `labels` and `actionsRef` are
+properties; `count`, `duration`, `index` and the `default-*` values are attributes.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
 }
 ```
 

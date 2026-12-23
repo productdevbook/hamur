@@ -48,6 +48,10 @@ export interface FormattedInputFallbackOptions<Value> {
   previousSelectionStart: number
   previousSelectionEnd: number
   text: string
+  /** The caret the browser left in `text`. */
+  caret: number
+  /** The type of the `input` event, `''` for one without (autofill). */
+  inputType: string
   typed: boolean
   registration: boolean
 }
@@ -108,6 +112,14 @@ export interface FormattedInputModel<Value, Context, ChangeDetails, InvalidDetai
 type ApplyKind = 'edit' | 'history'
 type ApplyResult = 'kept' | 'canceled' | 'unchanged'
 
+/** An edit whose `beforeinput` could not be cancelled: made at the `input`, from where it started. */
+interface Uncanceled<Value> {
+  base: FormattedInputSnapshot<Value>
+  inputType: string
+  data: string | null
+  reason: FormattedInputChangeReason
+}
+
 interface Expected<Value> {
   value: Value
   kind: ApplyKind
@@ -129,6 +141,7 @@ export class FormattedInputController<
   private composing = false
   private compositionBase: FormattedInputSnapshot<Value> | null = null
   private pending: { inputType: string; selectionStart: number; selectionEnd: number } | null = null
+  private uncanceled: Uncanceled<Value> | null = null
   private written: { text: string; selectionStart: number; selectionEnd: number } | null = null
   private current: { value: Value } | null = null
   private expected: Expected<Value> | null = null
@@ -218,6 +231,7 @@ export class FormattedInputController<
     this.composing = false
     this.compositionBase = null
     this.pending = null
+    this.uncanceled = null
     this.expected = null
     this.current = null
     this.history.clear()
@@ -371,6 +385,7 @@ export class FormattedInputController<
     if (!input || !this.connected) {
       return
     }
+    this.uncanceled = null
     const type = event.inputType
     if (type === 'historyUndo' || type === 'historyRedo') {
       event.preventDefault()
@@ -388,7 +403,6 @@ export class FormattedInputController<
     if (!this.canEdit()) {
       return
     }
-    event.preventDefault()
     this.pending = null
     const data = event.data ?? event.dataTransfer?.getData('text/plain') ?? null
     const reason: FormattedInputChangeReason = MASKED_INPUT_INSERT_TYPES.has(type)
@@ -396,6 +410,14 @@ export class FormattedInputController<
         ? REASONS.inputPaste
         : REASONS.inputChange
       : REASONS.inputClear
+    if (!event.cancelable) {
+      // A replacement's range is not the selection: the `input` is read for it.
+      if (reason === REASONS.inputClear || (data !== null && type !== 'insertReplacementText')) {
+        this.uncanceled = { base: this.snapshot(), inputType: type, data, reason }
+      }
+      return
+    }
+    event.preventDefault()
     this.runEdit(this.snapshot(), type, data, reason, event)
     if (this.written) {
       this.pending = {
@@ -411,8 +433,9 @@ export class FormattedInputController<
     if (!input || !this.connected || this.composing) {
       return
     }
-    const pending = this.pending
+    const { pending, uncanceled } = this
     this.pending = null
+    this.uncanceled = null
     const written = this.written
     if (written && input.value === written.text) {
       return
@@ -427,12 +450,18 @@ export class FormattedInputController<
       this.write(written.text, pending.selectionStart, pending.selectionEnd)
       return
     }
-    const inputType = (event as InputEvent).inputType
+    if (uncanceled) {
+      const { base, inputType, data, reason } = uncanceled
+      this.runEdit(base, inputType, data, reason, event)
+      return
+    }
+    const { inputType } = event as InputEvent
     this.runFallback(event, pending !== null || isTypedInput(event.type, inputType), false)
   }
 
   private handleKeyDown = (event: KeyboardEvent) => {
     this.pending = null
+    this.uncanceled = null
     const action = getMaskedInputHistoryAction({
       code: event.code,
       ctrlKey: event.ctrlKey,
@@ -559,6 +588,8 @@ export class FormattedInputController<
       previousSelectionStart: base.selectionStart,
       previousSelectionEnd: base.selectionEnd,
       text: input.value,
+      caret: input.selectionStart ?? input.value.length,
+      inputType: (event as InputEvent | undefined)?.inputType ?? '',
       typed,
       registration,
     })

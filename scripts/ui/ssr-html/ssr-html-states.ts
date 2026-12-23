@@ -227,6 +227,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
     },
   ],
+  stories: [
+    {
+      match: /^hamur-stories-item: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason:
+        'an Item that is not the current one writes the `hidden` the server wrote again when it binds',
+    },
+  ],
   'zoomable-view': [
     {
       match: /^hamur-zoomable-view-instructions: the upgrade wrote hidden again$/,
@@ -692,6 +700,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and the jsdom stand-in leaves `proximity` out of `scroll-snap-type: x proximity`, where the other frameworks keep the string the primitive gives",
     },
   ],
+  stories: [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM leaves out `-webkit-touch-callout`, where the other frameworks keep the string the primitive gives",
+    },
+  ],
   marquee: [
     {
       framework: 'angular',
@@ -721,6 +737,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       attribute: 'aria-label',
       reason:
         'A button is named by its text: where the server cannot read the children it renders, the SeekButton with text writes the default name (`labels.seekForward` with the amount), which the primitive drops once the element is bound and its text is read',
+    },
+  ],
+  'camera-capture': [
+    {
+      framework: 'svelte',
+      attribute: 'aria-label',
+      reason:
+        "As Clipboard's Trigger: a Trigger's children are a snippet the server cannot read, so it writes its default name (`labels.start`) and the primitive drops it once the element is bound and reads its text",
     },
   ],
   timer: [
@@ -928,6 +952,14 @@ knownDivergences['angle-slider'] = [
     reason:
       "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's, the Label's and the input's ids from, nor the Value's `for` that names the input and the input's `aria-labelledby` that names the Label: each part writes them when it upgrades",
   })),
+]
+expectedLogs['camera-capture'] = [
+  {
+    match: /^(?:hamur-camera-capture|button): the upgrade wrote (?:data-status|hidden) again$/,
+    states: (state) => state.props.autoStart === true && state.props.disabled !== true,
+    reason:
+      '`autoStart` asks for the camera when the Root binds, so the status leaves `idle` and the triggers follow, as in the five in their effects after hydrating',
+  },
 ]
 expectedLogs['angle-slider'] = [
   {
@@ -1342,6 +1374,15 @@ knownDivergences.carousel = [
       "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no AutoplayControl without autoplay",
   },
 ]
+knownDivergences.stories = [
+  ...(knownDivergences.stories ?? []),
+  ...(['id', 'aria-controls'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the Viewport's id is generated, and the AutoplayControl, Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
+  })),
+]
 expectedLogs.carousel = [
   {
     match:
@@ -1490,7 +1531,13 @@ expectedLogs['search-field'] = [
       'the Clear of a filled field starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
-for (const id of ['masked-input', 'currency-input', 'textarea-autosize', 'editable'])
+for (const id of [
+  'masked-input',
+  'currency-input',
+  'payment-card',
+  'textarea-autosize',
+  'editable',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -2857,6 +2904,16 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Number with its Brand, Expiry and Cvc; `field` renders each in a Field with a label and a
+  // description, else they take `aria-label`.
+  'payment-card': {
+    options: [
+      { prop: 'number', values: [undefined, '4111111111111111'] },
+      { prop: 'expiry', values: [undefined, '1229'] },
+      { prop: 'cvc', values: [undefined, '123'] },
+    ],
+    unrendered: [WEB_NO_FIELD],
+  },
   // The Status and the Region with an outage and a release, each with its Close (`announcementBannerTree`).
   'announcement-banner': {},
   // A PlayControl, an Image with an `alt`, and the Still, which the server never renders (`animatedImageTree`).
@@ -2887,6 +2944,10 @@ export const residues: Record<string, Residue> = {
   'list-detail': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
+  // Idle, as the server renders it: the StartTrigger and the empty status (`cameraCaptureTree`).
+  'camera-capture': {},
+  // A named Root of three items with its bar, controls, Viewport and zones (`storiesTree`).
+  stories: {},
   // The Viewport with its Content, the six buttons, Value, the instructions and the status region (`zoomableViewTree`).
   'zoomable-view': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.

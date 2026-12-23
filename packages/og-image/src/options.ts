@@ -7,6 +7,7 @@ import { HAMUR_W6110 } from "./diagnostics/HAMUR_W6110.ts"
 import { HAMUR_W6126 } from "./diagnostics/HAMUR_W6126.ts"
 import { HAMUR_W6127 } from "./diagnostics/HAMUR_W6127.ts"
 import { HAMUR_W6128 } from "./diagnostics/HAMUR_W6128.ts"
+import { isSide, MAX_SIDE } from "./side.ts"
 
 export interface ResolvedOgImageOptions {
   template: string
@@ -20,15 +21,11 @@ export interface ResolvedOgImageOptions {
 
 const KEYS = ["template", "width", "height", "prerender", "runtime", "fonts", "emoji"]
 const RUNTIME_KEYS = ["cloudflare", "bun"]
-export const MAX_SIDE = 16384
 export const TEMPLATE_NAME = /^[A-Z][A-Za-z0-9]*$/
 
 const show = (value: unknown): string => JSON.stringify(value) ?? String(value)
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
-
-export const isSide = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_SIDE
 
 /** `ogImage` with its defaults; the first wrong value throws. */
 export function resolveOptions(input: unknown): ResolvedOgImageOptions {

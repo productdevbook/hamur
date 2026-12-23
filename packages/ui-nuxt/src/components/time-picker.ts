@@ -9,14 +9,15 @@ export {
   TimePickerOption,
   TimePickerRoot,
 } from '@hamur/ui-vue/time-picker'
-
-export const TimePickerClear: typeof TimePicker.Clear = TimePicker.Clear
+export {
+  DateFieldClear as TimePickerClear,
+  DateFieldInput as TimePickerInput,
+  DateFieldSegment as TimePickerSegment,
+} from '@hamur/ui-vue/date-field'
 export const TimePickerClose: typeof TimePicker.Close = TimePicker.Close
 export const TimePickerControl: typeof TimePicker.Control = TimePicker.Control
-export const TimePickerInput: typeof TimePicker.Input = TimePicker.Input
 export const TimePickerPopup: typeof TimePicker.Popup = TimePicker.Popup
 export const TimePickerPortal: typeof TimePicker.Portal = TimePicker.Portal
 export const TimePickerPositioner: typeof TimePicker.Positioner = TimePicker.Positioner
 export const TimePickerPreset: typeof TimePicker.Preset = TimePicker.Preset
-export const TimePickerSegment: typeof TimePicker.Segment = TimePicker.Segment
 export const TimePickerTrigger: typeof TimePicker.Trigger = TimePicker.Trigger

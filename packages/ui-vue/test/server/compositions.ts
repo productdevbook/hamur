@@ -101,6 +101,7 @@ import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
 import { ZoomableView } from '../../src/zoomable-view'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
@@ -115,6 +116,8 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
 import { AnnouncementBanner } from '../../src/announcement-banner'
 import { SwipeActions } from '../../src/swipe-actions'
 import { SectionNav } from '../../src/section-nav'
@@ -1099,6 +1102,36 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'PaymentCard',
+    render: () => [
+      h(PaymentCard.Root, null, () => [
+        h(Field.Root, { name: 'number' }, () => [
+          h(Field.Label, null, () => 'Card number'),
+          h(PaymentCard.Number, { defaultValue: '4111111111111111' }),
+          h(Field.Description, null, () => [h(PaymentCard.Brand)]),
+        ]),
+        h(PaymentCard.Expiry, { 'aria-label': 'Expiry date (MM/YY)', defaultValue: '1229' }),
+        h(PaymentCard.Cvc, { 'aria-label': 'Security code' }),
+      ]),
+    ],
+  },
+  {
+    name: 'CameraCapture',
+    render: () => [
+      h(CameraCapture.Root, null, () => [
+        h(CameraCapture.Video),
+        h(CameraCapture.Preview),
+        h(CameraCapture.ErrorMessage),
+        h(CameraCapture.StartTrigger, null, () => 'Start camera'),
+        h(CameraCapture.CaptureTrigger, null, () => 'Take photo'),
+        h(CameraCapture.RetakeTrigger, null, () => 'Retake'),
+        h(CameraCapture.ConfirmTrigger, null, () => 'Use photo'),
+        h(CameraCapture.StopTrigger, null, () => 'Stop'),
+        h(CameraCapture.DeviceSelect),
+      ]),
+    ],
+  },
+  {
     name: 'BottomNavigation',
     render: () => [
       h(BottomNavigation.Root, { 'aria-label': 'Main' }, () => [
@@ -1692,6 +1725,25 @@ export const compositions: Composition[] = [
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
       ]),
+  },
+  {
+    name: 'Stories',
+    render: () => [
+      h(Stories.Root, { count: 2, defaultPlaying: false, 'aria-label': 'Lisbon' }, () => [
+        h(Stories.Progress, null, () => [
+          h(Stories.ProgressSegment, { index: 0 }),
+          h(Stories.ProgressSegment, { index: 1 }),
+        ]),
+        h(Stories.AutoplayControl),
+        h(Stories.MuteButton),
+        h(Stories.Viewport, null, () => [
+          h(Stories.Item, { index: 0 }, () => 'Harbour'),
+          h(Stories.Item, { index: 1 }, () => 'Tram'),
+        ]),
+        h(Stories.Previous),
+        h(Stories.Next),
+      ]),
+    ],
   },
   {
     name: 'DrillDownMenu',

@@ -1033,6 +1033,15 @@ angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root pass
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
 
+### Payment Card
+
+Not in upstream. `PaymentCard` is the array of Root, Number, Expiry, Cvc and Brand, generated over
+dom's `paymentCardPrimitive` and one primitive for each input (`bun scripts/ui/gen-parts.ts
+payment-card --framework angular`, and `payment-card-number`, `payment-card-expiry`,
+`payment-card-cvc`). The anatomy: `<div hamurPaymentCardRoot>`, `<input hamurPaymentCardNumber>`,
+`<input hamurPaymentCardExpiry>`, `<input hamurPaymentCardCvc>` and `<span hamurPaymentCardBrand>`.
+Outputs: `brandChange`, and `valueChange`, `valueComplete` and `valueInvalid` on each input.
+
 ### Bottom Navigation
 
 Not in upstream. `BottomNavigation` is the array of Root, List, Item, Link, Icon, Label and Badge,
@@ -3375,6 +3384,68 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Camera Capture
+
+`CameraCapture` from `@hamur/ui-angular/camera-capture` is the array of the ten directives.
+
+```html
+<div hamurCameraCaptureRoot (capture)="upload($event.value)">
+  <video hamurCameraCaptureVideo></video>
+  <img hamurCameraCapturePreview />
+  <div hamurCameraCaptureErrorMessage></div>
+  <button hamurCameraCaptureStartTrigger>Start camera</button>
+  <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+  <button hamurCameraCaptureRetakeTrigger>Retake</button>
+  <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+  <button hamurCameraCaptureStopTrigger>Stop</button>
+  <select hamurCameraCaptureDeviceSelect></select>
+</div>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`Stories` from `@hamur/ui-angular/stories` is the array of `StoriesRoot`, `StoriesProgress`,
+`StoriesProgressSegment`, `StoriesAutoplayControl`, `StoriesMuteButton`, `StoriesViewport`,
+`StoriesItem`, `StoriesPrevious` and `StoriesNext`, attributes such as `<div hamurStoriesRoot>`. The
+Root has the outputs `valueChange`, `playingChange`, `mutedChange`, `itemSeen` (`{ value, details }`,
+where `value` is the index), `complete` and `startReached`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
 }
 ```
 

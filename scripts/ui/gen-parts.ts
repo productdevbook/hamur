@@ -496,6 +496,12 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'payment-card',
+  'payment-card-number',
+  'payment-card-expiry',
+  'payment-card-cvc',
+  'camera-capture',
+  'stories',
   'swipe-actions',
   'animated-image',
   'list-detail',
@@ -685,6 +691,12 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'payment-card',
+  'payment-card-number',
+  'payment-card-expiry',
+  'payment-card-cvc',
+  'camera-capture',
+  'stories',
   'swipe-actions',
   'animated-image',
   'list-detail',
@@ -994,6 +1006,44 @@ const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
 const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', name })
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
+  'payment-card': {
+    content: {
+      brand: { from: '../PaymentCardBrandContent.svelte', name: 'PaymentCardBrandContent' },
+    },
+  },
+  'payment-card-number': {
+    component: 'PaymentCard',
+    root: 'Number',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'payment-card-expiry': {
+    component: 'PaymentCard',
+    root: 'Expiry',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'payment-card-cvc': {
+    component: 'PaymentCard',
+    root: 'Cvc',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
   'animated-image': {
     typedRef: true,
     hidden: ['picture', 'source', 'image'],
@@ -1054,6 +1104,37 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
+  },
+  'camera-capture': {
+    typedRef: [
+      'video',
+      'preview',
+      'startTrigger',
+      'captureTrigger',
+      'retakeTrigger',
+      'confirmTrigger',
+      'stopTrigger',
+      'deviceSelect',
+    ],
+    hidden: ['status'],
+    slotFromRest: ['aria-label', 'aria-labelledby'],
+    hooks: {
+      video: { from: '../../clipboard/labelled', name: 'useLabelled' },
+      startTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      captureTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      retakeTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      confirmTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      stopTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      deviceSelect: { from: '../../clipboard/labelled', name: 'useLabelled' },
+    },
+    content: {
+      root: { from: '../CameraCaptureRootContent.svelte', name: 'CameraCaptureRootContent' },
+      deviceSelect: {
+        from: '../CameraCaptureDeviceOptions.svelte',
+        name: 'CameraCaptureDeviceOptions',
+      },
+      errorMessage: { from: '../CameraCaptureErrorText.svelte', name: 'CameraCaptureErrorText' },
+    },
   },
   clipboard: {
     typedRef: ['trigger', 'input', 'label'],
@@ -2101,6 +2182,12 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { AngleSliderRootProps, AngleSliderRootState, AngleSliderRootChangeEventDetails, AngleSliderRootChangeEventReason, AngleSliderRootCommitEventDetails, AngleSliderRootCommitEventReason } from '../types'",
       "export type { AngleSliderLabelProps, AngleSliderLabelState, AngleSliderControlProps, AngleSliderControlState, AngleSliderIndicatorProps, AngleSliderIndicatorState } from '../types'",
       "export type { AngleSliderMarkerProps, AngleSliderMarkerState, AngleSliderThumbProps, AngleSliderThumbState, AngleSliderValueProps, AngleSliderValueState } from '../types'",
+    ],
+  },
+  stories: {
+    exports: [
+      "export type { StoriesRootProps, StoriesRootState, StoriesRootChangeEventReason, StoriesRootChangeEventDetails, StoriesRootPlayingChangeEventReason, StoriesRootPlayingChangeEventDetails, StoriesRootMutedChangeEventReason, StoriesRootMutedChangeEventDetails, StoriesRootItemSeenEventDetails, StoriesRootCompleteEventReason, StoriesRootCompleteEventDetails, StoriesRootStartReachedEventReason, StoriesRootStartReachedEventDetails, StoriesRootActions, StoriesRootLabels } from '../types'",
+      "export type { StoriesProgressProps, StoriesProgressState, StoriesProgressSegmentProps, StoriesProgressSegmentState, StoriesAutoplayControlProps, StoriesAutoplayControlState, StoriesMuteButtonProps, StoriesMuteButtonState, StoriesViewportProps, StoriesViewportState, StoriesItemProps, StoriesItemState, StoriesPreviousProps, StoriesPreviousState, StoriesNextProps, StoriesNextState } from '../types'",
     ],
   },
   'image-compare': {
@@ -4202,6 +4289,39 @@ const ANGULAR_NAMES: Record<
     }
   >
 > = {
+  'payment-card': {
+    brand: { hooks: { from: '../paymentCardParts', name: 'injectPaymentCardBrand' } },
+  },
+  'payment-card-number': {
+    root: {
+      class: 'PaymentCardNumber',
+      selector: 'input[hamurPaymentCardNumber]',
+      exportAs: 'hamurPaymentCardNumber',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardNumber' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
+  'payment-card-expiry': {
+    root: {
+      class: 'PaymentCardExpiry',
+      selector: 'input[hamurPaymentCardExpiry]',
+      exportAs: 'hamurPaymentCardExpiry',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardExpiry' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
+  'payment-card-cvc': {
+    root: {
+      class: 'PaymentCardCvc',
+      selector: 'input[hamurPaymentCardCvc]',
+      exportAs: 'hamurPaymentCardCvc',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardCvc' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
   tooltip: {
     trigger: {
       hooks: { from: '../tooltipParts', name: 'injectTooltipTrigger' },
@@ -4698,6 +4818,38 @@ const ANGULAR_NAMES: Record<
     },
     polite: { skip: true },
     assertive: { skip: true },
+  },
+  'camera-capture': {
+    root: {
+      types: { onDetect: "{ value: Parameters<NonNullable<Options['onDetect']>>[0] }" },
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureRoot' },
+      afterContent: { from: '../cameraCaptureParts', name: 'appendCameraCaptureStatus' },
+      transforms: {
+        mirror: {
+          from: '../cameraCaptureParts',
+          name: 'toMirror',
+          input: 'unknown',
+          type: "import('@hamur/ui-core').CameraCaptureMirror",
+        },
+      },
+    },
+    video: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureVideo' } },
+    startTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    captureTrigger: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' },
+    },
+    retakeTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    confirmTrigger: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' },
+    },
+    stopTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    deviceSelect: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureDeviceSelect' },
+    },
+    errorMessage: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureErrorMessage' },
+    },
+    status: { skip: true },
   },
   clipboard: {
     root: {
@@ -7667,6 +7819,82 @@ const ANGULAR_NAMES: Record<
     },
     input: { skip: true },
   },
+  stories: {
+    root: {
+      hooks: { from: '../storiesParts', name: 'injectStoriesRoot' },
+      transforms: {
+        count: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+        value: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        defaultValue: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        playing: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultPlaying: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        muted: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultMuted: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+      payloads: { onComplete: 'details' },
+      types: {
+        onComplete: "import('@hamur/ui-core').StoriesCompleteEventDetails",
+        onStartReached: "import('@hamur/ui-core').StoriesStartReachedEventDetails",
+      },
+    },
+    progressSegment: {
+      transforms: {
+        index: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+      },
+    },
+    item: {
+      transforms: {
+        index: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+        duration: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    autoplayControl: { transforms: { nativeButton: defaultTrueBoolean } },
+    muteButton: { transforms: { nativeButton: defaultTrueBoolean } },
+    previous: { transforms: { nativeButton: defaultTrueBoolean } },
+    next: { transforms: { nativeButton: defaultTrueBoolean } },
+  },
   'image-compare': {
     root: {
       hooks: { from: '../imageCompareParts', name: 'injectImageCompareRoot' },
@@ -10422,6 +10650,24 @@ const SHARED_MODULES: Record<
     webDir?: string
   }
 > = {
+  'payment-card-number': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/number',
+    webModule: 'src/payment-card/index.ts',
+  },
+  'payment-card-expiry': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/expiry',
+    webModule: 'src/payment-card/index.ts',
+  },
+  'payment-card-cvc': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/cvc',
+    webModule: 'src/payment-card/index.ts',
+  },
   'tooltip-provider': { module: 'tooltip', types: 'tooltip', dir: 'tooltip/provider' },
   'alert-dialog': { module: 'dialog', tags: 'dialogTags' },
   'drawer-provider': { module: 'drawer', types: 'drawer', dir: 'drawer/provider' },

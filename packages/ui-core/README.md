@@ -887,13 +887,30 @@ position, else a page's first slide at the offset, else the nearest snap target)
 `getCarouselScrollPosition`, `measureCarouselSlide`), `getCarouselModel` with
 `getCarouselControlState` and `getCarouselPageTarget` (Previous, Next, `loop` as a rewind),
 `getCarouselAutoplayStep`, the rotation reducer (`reduceCarouselRotation`,
-`getCarouselRotationStatus`: hover, a hidden page and a drag hold it; keyboard focus, navigation,
+`getCarouselRotationStatus`, on the rules of `rotation.ts`: hover, a hidden page and a drag hold it; keyboard focus, navigation,
 reduced motion and the end stop it; AutoplayControl toggles it), `getCarouselTabKeyDownIndex`, the
 labels (`DEFAULT_CAROUSEL_LABELS`, `getCarouselLabels`, the "N of M" slide name, tab names, the
 autoplay control's name) and `createCarouselChangeDetails` (`page`, `pageCount`). The reasons
 `scroll`, `autoplay`, `autoplay-press` and `focus-in` are new in `REASONS`; `CAROUSEL_DEFAULTS` is
 in `spec/carousel.ts`. `test/carousel.test.ts` checks the pages of equal, variable, gapped,
 peeking and oversized slides for each `align`, with 0, 1 and N slides per move.
+
+## Rotation
+
+`rotation.ts` holds the rules of content that moves on by itself, shared by Carousel and Stories:
+`reduceRotation` (a hold, named by the component, never changes `playing`; keyboard focus stops it
+unless its control started it; the control, reduced motion, its own end, navigation and the imperative
+actions change it, each with its reason) and `getRotationStatus`. `test/rotation.test.ts` covers them.
+
+## Stories
+
+`stories.ts` holds the decisions of Stories, a component upstream does not have: `STORIES_DEFAULTS`,
+the labels (`getStoriesLabels`, `getStoriesItemName`), the current item clamped to `count`
+(`getStoriesIndex`), where a step goes (`getStoriesStep`: another item, `complete` past the last one,
+`restart` before the first), the arrow keys mirrored right to left (`getStoriesKeyDirection`), how long
+an item lasts (`getStoriesDuration`; `getStoriesMediaDuration`, which only cuts its media), the
+progress and `getStoriesStatus` (which holds freeze the item; loading alone still asks its media to
+play; the live region stays silent from one item to the next). `test/stories.test.ts` covers them.
 
 ## Splitter
 
@@ -1072,6 +1089,23 @@ pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`, which is `getLink
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
+## Payment Card
+
+`payment-card.ts` holds the decisions of Payment Card, a component upstream does not have:
+`PAYMENT_CARD_BRANDS` (prefixes, lengths, gaps, code length and whether there is a check digit) and
+`detectPaymentCardBrand`, which is certain once one brand is left or the digits hold the whole prefix
+of every candidate, the longest winning; `isLuhnValid`; `getPaymentCardNumberModel`,
+`getPaymentCardCodeModel` and `getPaymentCardExpiryModel` (the text, completeness, pattern and
+whether a digit can follow); `parsePaymentCardExpiry` (`MM/YY`, `MM/YYYY`, `YYYY-MM`, `MMYY`,
+`MMYYYY`, `YYYYMM`) and `getPaymentCardExpiryError`, which is given the current month; the edits
+`editPaymentCardNumber`, `editPaymentCardCode` and `editPaymentCardExpiry`, on Masked Input's
+`getMaskedInputEdit`, which keep the caret by its digit when the brand regroups the number, refuse a
+text past the limit whole and drop no digit for a shorter limit; `fitPaymentCardDigits` and
+`fitPaymentCardExpiry`, which keep every digit of a value from outside, so one that is too long is
+invalid; `getPaymentCardInputEdit` (the edit behind an `input` without a cancelled `beforeinput`, read
+from the caret the browser left); and the labels, `getPaymentCardBrandLabel` and
+`getPaymentCardErrorMessage`. `test/payment-card.test.ts` covers them.
+
 ## List keys
 
 `list-keys.ts` holds the arrow keys of a list whose items are all tab stops, one function for Sidebar's
@@ -1194,6 +1228,18 @@ text selected, or no `href`), `getLinkCardOpenFeatures(rel)` the features of the
 (`noopener`, and `noreferrer` when the link asks for it), and the warning about a second Link.
 `isModifiedClick(event)` (`events.ts`), a modifier key or a button other than the primary one, is
 shared with Pagination and Skip Nav Link. `test/link-card.test.ts` covers them.
+
+## Camera Capture
+
+`camera-capture.ts` holds the decisions of Camera Capture, a component upstream does not have: the
+status (`reduceCameraCapture`: `idle`, `starting`, `live`, `captured`, `error`, the same object for an
+event that does not apply), which parts each status shows (`isCameraCapturePartShown`) and where focus
+goes (`getCameraCaptureFocusTarget`), the error codes (`getCameraCaptureError`: `DeviceErrorCode` of
+`device-errors.ts`, `interrupted` and `failed`), what the camera is asked for
+(`getCameraCaptureConstraints`), the mirroring (`isCameraCaptureMirrored`), the photo's file name
+(`getCameraCaptureFileName`), the codes that are new in the frame (`trackCameraCaptureCodes`: a value
+is forgotten after two results in a row without it) and the texts (`getCameraCaptureLabels`).
+`test/camera-capture.test.ts` covers them.
 
 ## Loading Overlay
 

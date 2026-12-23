@@ -1,0 +1,35 @@
+.code {
+  font-family: var(--demo-mono);
+  color: var(--demo-text);
+}
+.payment-card-group {
+  box-sizing: border-box;
+  width: min(360px, 100vw - 48px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.payment-card-group legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.payment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.payment-card input {
+  font-variant-numeric: tabular-nums;
+}
+.payment-card-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.payment-card-brand-line {
+  min-height: 1.5em;
+}
