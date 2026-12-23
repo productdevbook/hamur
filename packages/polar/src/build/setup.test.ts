@@ -134,8 +134,7 @@ describe("what the module needs", () => {
     "a default connection of db() for its tables",
     async () => {
       const use = `auth(), db({ connections: { app: { connector: "bun-sqlite", path: ":memory:" } } })`
-      const { error } = await buildChecks({ use }).catch((thrown: Error) => ({ error: thrown.message }))
-      expect(error).toContain(
+      expect(await contextError({ use })).toContain(
         message(
           "HAMUR_E7201",
           'db.connections must be an object with "default", which holds the tables of @hamur/polar (got app)',
