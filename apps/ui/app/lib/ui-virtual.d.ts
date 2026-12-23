@@ -27,6 +27,12 @@ declare module 'virtual:ui/index' {
   }
 }
 
+/** The URL of the previews' stylesheet, for a page that links it when it shows one. */
+declare module 'virtual:ui/stylesheet' {
+  const href: string
+  export default href
+}
+
 declare module 'virtual:ui/search' {
   export const entries: import('./ui-code').UiSearchEntry[]
 }

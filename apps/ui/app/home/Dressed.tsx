@@ -1,15 +1,12 @@
 /** The styled layer: one press of Enter runs its command, and the file it writes is on the page. */
-import { lazy, Suspense, useRef, useState } from 'react'
+import { Suspense, useRef, useState } from 'react'
 import type { HomeData } from '../../server/home'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/shared'
 import { Cap } from '../components/Cap'
 import { useShortcuts } from '../lib/shortcuts'
 import type { Copy } from './copy'
+import { KitMount } from './kit'
 import { Shown } from './Shown'
-
-const UiMount = lazy(() =>
-  import('../components/UiExample').then((module) => ({ default: module.UiMount })),
-)
 
 export function Dressed({
   t,
@@ -58,7 +55,7 @@ export function Dressed({
           <div className="hm-stage ui-surface">
             {ran > 0 && (
               <Suspense>
-                <UiMount key={ran} fw={shown} id="switch" />
+                <KitMount key={ran} fw={shown} id="switch" />
               </Suspense>
             )}
           </div>
