@@ -11,6 +11,7 @@ interface AfterState {
   chain: Promise<void>
   store: RequestStore
   ended: boolean
+  sent?: PromiseWithResolvers<void>
   /** The handler watches the end; `done` joins the drain only once the request has work. */
   held: boolean
   kept: boolean
@@ -96,6 +97,14 @@ async function drained(state: AfterState): Promise<void> {
   } while (chain !== state.chain)
 }
 
+/** A background refresh already held by waitUntil needs only the signal, not another task on the after queue. */
+export function answerSent(event: HamurEvent): Promise<void> | undefined {
+  // A standalone handler has no app finish step to signal the end of the response.
+  if (!eventInternals(event).masks) return
+  const state = stateOf(event)
+  if (!state.ended) return (state.sent ??= Promise.withResolvers<void>()).promise
+}
+
 /** Runs `fn` once the answer's body is fully sent, after the request's earlier after tasks; at once when it already was. */
 export function after(event: HamurEvent, fn: () => unknown): void {
   if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "after", verb: "takes" })
@@ -139,6 +148,7 @@ export function endRequest(event: HamurEvent, reason?: unknown): void {
   const state = states.get(event)
   if (!state || state.ended) return
   state.ended = true
+  state.sent?.resolve()
   state.reason = reason
   for (const fn of state.disposers.splice(0)) dispose(state, event, fn)
   for (const fn of state.queue.splice(0)) void run(state, event, fn)

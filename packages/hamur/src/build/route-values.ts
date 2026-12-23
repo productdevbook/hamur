@@ -128,22 +128,36 @@ export function routeValues(
 const loads = (value: unknown): boolean =>
   value instanceof Load || (typeof value === "object" && value !== null && Object.values(value).some(loads))
 
+/** Keep the namespace of a successful server import, never its selected export or a rejected promise. */
+export function tableSource(hamur: HamurContext, declaration: string, value: unknown): string {
+  const modules = hamur.options.dev ? undefined : new Map<string, string>()
+  const table = source(value, "", modules)
+  const bindings = modules?.size ? `let ${[...modules.values()].join(", ")};\n` : ""
+  return `${bindings}export ${declaration} ${table};\n`
+}
+
 /** JS source of `routeValues`: each `Load` as `() => import(<file>)`, the rest as JSON. */
-export function source(value: unknown, indent = ""): string {
+export function source(value: unknown, indent = "", modules?: Map<string, string>): string {
   if (value instanceof Load) {
     if (value.via)
       return `() => import(${q(value.via.entry)}).then((module) => module.${value.via.name}${value.via.lazy ? "()" : ""})`
+    if (modules && value.exported !== undefined) {
+      const binding = modules.get(value.file) ?? `readModule${modules.size}`
+      modules.set(value.file, binding)
+      return `async () => (${binding} ??= await import(${q(value.file)}))[${q(value.exported)}]`
+    }
     const load = `() => import(${q(value.file)})`
     return value.exported === undefined ? load : `${load}.then((module) => module[${q(value.exported)}])`
   }
   if (!loads(value)) return q(value)
   const inner = `${indent}  `
   if (Array.isArray(value)) {
-    if (value.every((item) => item instanceof Load)) return `[${value.map((item) => source(item)).join(", ")}]`
-    return `[\n${value.map((item) => `${inner}${source(item, inner)}`).join(",\n")},\n${indent}]`
+    if (value.every((item) => item instanceof Load))
+      return `[${value.map((item) => source(item, "", modules)).join(", ")}]`
+    return `[\n${value.map((item) => `${inner}${source(item, inner, modules)}`).join(",\n")},\n${indent}]`
   }
   const entries = Object.entries(value as Record<string, unknown>).map(
-    ([key, item]) => `${inner}${/^[A-Za-z_$][\w$]*$/.test(key) ? key : q(key)}: ${source(item, inner)}`,
+    ([key, item]) => `${inner}${/^[A-Za-z_$][\w$]*$/.test(key) ? key : q(key)}: ${source(item, inner, modules)}`,
   )
   return `{\n${entries.join(",\n")},\n${indent}}`
 }
