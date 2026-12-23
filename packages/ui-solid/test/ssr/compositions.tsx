@@ -91,6 +91,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { ZoomableView } from '../../src/zoomable-view'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -1953,6 +1954,21 @@ export const compositions: Record<string, Composition> = {
         <LoadingOverlay.Content>Saved addresses</LoadingOverlay.Content>
         <LoadingOverlay.Overlay>Saving</LoadingOverlay.Overlay>
       </LoadingOverlay.Root>
+    ),
+  },
+  ZoomableView: {
+    covers: ['zoomable-view'],
+    render: () => (
+      <ZoomableView.Root defaultZoom={2}>
+        <ZoomableView.Viewport>
+          <ZoomableView.Content>Map of the valley</ZoomableView.Content>
+        </ZoomableView.Viewport>
+        <ZoomableView.ZoomIn>+</ZoomableView.ZoomIn>
+        <ZoomableView.ZoomOut>-</ZoomableView.ZoomOut>
+        <ZoomableView.Reset>Fit</ZoomableView.Reset>
+        <ZoomableView.Pan direction="up">Up</ZoomableView.Pan>
+        <ZoomableView.Value />
+      </ZoomableView.Root>
     ),
   },
   LiveAnnouncer: {

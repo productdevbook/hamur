@@ -99,6 +99,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { ZoomableView } from '../../src/zoomable-view'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -1572,6 +1573,20 @@ export const compositions: Composition[] = [
       h(LoadingOverlay.Root, { loading: true }, () => [
         h(LoadingOverlay.Content, null, () => 'Saved addresses'),
         h(LoadingOverlay.Overlay, null, () => 'Saving'),
+      ]),
+  },
+  {
+    name: 'ZoomableView',
+    render: () =>
+      h(ZoomableView.Root, { defaultZoom: 2 }, () => [
+        h(ZoomableView.Viewport, null, () => [
+          h(ZoomableView.Content, null, () => 'Map of the valley'),
+        ]),
+        h(ZoomableView.ZoomIn, null, () => '+'),
+        h(ZoomableView.ZoomOut, null, () => '-'),
+        h(ZoomableView.Reset, null, () => 'Fit'),
+        h(ZoomableView.Pan, { direction: 'up' }, () => 'Up'),
+        h(ZoomableView.Value),
       ]),
   },
   {

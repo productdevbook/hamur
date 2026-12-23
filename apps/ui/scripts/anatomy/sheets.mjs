@@ -9599,3 +9599,74 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Zoomable View ══════════════════════════════════════════════════════════════════════════
+// the Viewport clipping a zoomed Content, with the buttons and the Value in a row under it
+export function zoomableViewDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 120 * S,
+    x0 = 70,
+    x1 = x0 + w,
+    top = 40,
+    row = top + h + 30,
+    b = 30,
+    at = (i) => x0 + i * (b + 8)
+  return frame({
+    name: 'Zoomable View',
+    total: 8,
+    scale: S,
+    parts: [
+      ['Root', 'status · instructions'],
+      ['Viewport', 'role group · clips'],
+      ['Content', 'transform from vars'],
+      ['ZoomIn', 'button'],
+      ['ZoomOut', 'button'],
+      ['Reset', 'button'],
+      ['Pan', 'button · direction'],
+      ['Value', 'span · 200%'],
+    ],
+    body: [
+      rect(x0 - 8, top - 8, w + 16, h + 66, 6, 'thin dashed'),
+      rect(x0 - 2, top + 8, w + 30, h + 2, 4, 'thin dashed'),
+      rect(x0, top, w, h, 6, 'part'),
+      rect(x0 + 40, top + 24, 110, 66, 4, 'part tintp'),
+      circle(x0 + 196, top + 78, 26, 'part muted'),
+      rect(at(0), row - b / 2, b, b, 6, 'part'),
+      minus(at(0) + b / 2, row, 6, 'ink'),
+      text(at(1) + b / 2, row + 4, '200%', 'val', 12),
+      rect(at(2), row - b / 2, b, b, 6, 'part'),
+      plus(at(2) + b / 2, row, 6, 'ink'),
+      rect(at(3), row - b / 2, b, b, 6, 'part'),
+      text(at(3) + b / 2, row + 4, 'Fit', 'val', 11),
+      rect(at(4), row - b / 2, b, b, 6, 'part'),
+      text(at(4) + b / 2, row + 5, '→', 'val', 14),
+      text(x0, top - 14, '--zoomable-view-zoom · pan-x · pan-y', 'dim start'),
+    ],
+    bals: [
+      [1, x1 + 8, top - 8],
+      [2, x1, top + 40],
+      [3, x0 + 196, top + 78],
+      [4, at(2) + b - 4, row - b / 2 + 4, row - 64],
+      [5, at(0) + 4, row + b / 2 - 4, row + 44],
+      [6, at(3) + b - 4, row + b / 2 - 4, row + 22],
+      [7, at(4) + b, row],
+      [8, at(1) + b / 2, row - 10, row - 36],
+    ],
+  })
+}
+export function zoomableViewCover() {
+  const x0 = 70,
+    top = 12,
+    w = 140,
+    h = 76
+  return cover('Zoomable View', [
+    rect(x0, top, w, h, 6, 'part'),
+    rect(x0 + 24, top + 16, 56, 34, 4, 'part tintp'),
+    circle(x0 + 106, top + 50, 14, 'part muted'),
+    rect(x0 + w - 22, top + h - 40, 16, 16, 4, 'part'),
+    plus(x0 + w - 14, top + h - 32, 4, 'ink'),
+    rect(x0 + w - 22, top + h - 22, 16, 16, 4, 'part'),
+    minus(x0 + w - 14, top + h - 14, 4, 'ink'),
+  ])
+}

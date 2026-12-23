@@ -2244,6 +2244,23 @@
       "openParity": 0,
       "openUpstream": 0,
       "issues": []
+    },
+    {
+      "id": "zoomable-view",
+      "component": "ZoomableView",
+      "parts": 8,
+      "props": 46,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
     }
   ]
 }

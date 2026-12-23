@@ -90,6 +90,7 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { ZoomableView } from '../../src/zoomable-view'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
@@ -2384,6 +2385,19 @@ export const compositions: Record<string, Type<unknown>> = {
     <div hamurLoadingOverlayRoot [loading]="true" [delay]="0">
       <div hamurLoadingOverlayContent>Saved addresses</div>
       <div hamurLoadingOverlayOverlay>Saving</div>
+    </div>
+    <p>after</p>`,
+  ),
+  'zoomable-view': root(
+    [ZoomableView],
+    `
+    <div hamurZoomableViewRoot [defaultZoom]="2">
+      <div hamurZoomableViewViewport><div hamurZoomableViewContent>Map of the valley</div></div>
+      <button hamurZoomableViewZoomIn>+</button>
+      <button hamurZoomableViewZoomOut>-</button>
+      <button hamurZoomableViewReset>Fit</button>
+      <button hamurZoomableViewPan direction="up">Up</button>
+      <span hamurZoomableViewValue></span>
     </div>
     <p>after</p>`,
   ),

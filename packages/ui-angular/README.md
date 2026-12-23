@@ -3260,3 +3260,34 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Zoomable View
+
+`ZoomableView` from `@hamur/ui-angular/zoomable-view` is the array of `ZoomableViewRoot`
+(`hamurZoomableViewRoot`), `ZoomableViewViewport`, `ZoomableViewContent`, `ZoomableViewZoomIn`,
+`ZoomableViewZoomOut`, `ZoomableViewReset`, `ZoomableViewPan` (with a `direction`) and
+`ZoomableViewValue`, with the outputs `zoomChange` and `panChange`. For a picture, write
+`<img hamurZoomableViewContent />`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
+}
+```

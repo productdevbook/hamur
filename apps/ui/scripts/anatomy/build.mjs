@@ -143,6 +143,7 @@ const anatomy = {
   'year-range-picker': [K.yearRangePickerCover, K.yearRangePickerDrawing],
   'week-calendar': [K.weekCalendarCover, K.weekCalendarDrawing],
   'week-picker': [K.weekPickerCover, K.weekPickerDrawing],
+  'zoomable-view': [K.zoomableViewCover, K.zoomableViewDrawing],
 }
 
 const entries = Object.entries(anatomy).map(

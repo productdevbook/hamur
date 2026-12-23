@@ -63,6 +63,7 @@ export const components = [
   'toolbar',
   'treegrid',
   'visually-hidden',
+  'zoomable-view',
 ]
 
 export const ungated = {
@@ -156,7 +157,9 @@ export function shard(ids: string[], index: number, count: number, sizeOf = stat
     index < 0 ||
     index >= count
   ) {
-    throw new Error(`Invalid SSR shard index ${index} for ${count} shards and ${ids.length} components`)
+    throw new Error(
+      `Invalid SSR shard index ${index} for ${count} shards and ${ids.length} components`,
+    )
   }
   const jobs = ids.map((id) => ({ id, size: sizeOf(id) }))
   const groups = Array.from({ length: count }, () => ({ ids: [] as string[], size: 0 }))
@@ -183,7 +186,8 @@ if (import.meta.main) {
       throw new Error(`${result.id}: incomplete SSR coverage, expected ${expected.join(', ')}`)
     }
     if (failed(result)) console.error(result.lines.join('\n'))
-    else console.log(`${result.id}: ${result.total} states passed (${result.frameworks.join(', ')})`)
+    else
+      console.log(`${result.id}: ${result.total} states passed (${result.frameworks.join(', ')})`)
   }
   process.exitCode = results.some(failed) ? 1 : 0
 }
