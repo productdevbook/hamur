@@ -1,0 +1,6 @@
+export { TruncatedTextRoot as Root } from './TruncatedTextRoot'
+export { TruncatedTextText as Text } from './TruncatedTextText'
+export { TruncatedTextPortal as Portal } from './TruncatedTextPortal'
+export { TruncatedTextPositioner as Positioner } from './TruncatedTextPositioner'
+export { TruncatedTextPopup as Popup } from './TruncatedTextPopup'
+export { TruncatedTextArrow as Arrow } from './TruncatedTextArrow'

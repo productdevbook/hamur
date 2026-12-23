@@ -24,8 +24,10 @@ export const components = [
   'dialog',
   'direction-provider',
   'drawer',
+  'drill-down-menu',
   'editable',
   'emoji-picker',
+  'duration-field',
   'field',
   'fieldset',
   'floating-panel',
@@ -77,6 +79,7 @@ export const components = [
   'spotlight',
   'sticky',
   'switch',
+  'table-of-contents',
   'tabs',
   'textarea-autosize',
   'timer',
@@ -87,6 +90,7 @@ export const components = [
   'tooltip',
   'tour',
   'treegrid',
+  'truncated-text',
   'visually-hidden',
 ]
 

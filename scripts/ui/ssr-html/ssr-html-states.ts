@@ -831,13 +831,16 @@ const WEB_POPUP_REFS =
 const WEB_PORTAL =
   "the five render a Portal's subtree on the client only; the web template is the author's portal element with its parts, which moves to its container when it upgrades (`hidden` while the popup is closed)"
 const LABELLED = ['popover', 'popconfirm']
-for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
+for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card', 'truncated-text']) {
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
-    ...['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])].map(
+    ...(id === 'truncated-text'
+      ? []
+      : ['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])]
+    ).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(['data-base-ui-portal', 'hidden'] as const).map((attribute) => ({
+    ...['data-base-ui-portal', 'hidden'].map((attribute) => ({
       framework: 'web' as const,
       extra: 'div',
       attribute,
@@ -861,6 +864,13 @@ for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
     },
   ]
 }
+
+expectedLogs['truncated-text'].push({
+  match: /-(?:portal|positioner): the upgrade wrote hidden again$/,
+  states: () => true,
+  reason:
+    'a server cannot tell whether the text is cut, so the tooltip is closed there and its Portal and Positioner are written `hidden` again when they upgrade',
+})
 
 const announced = (state: State) => state.props.announce === true
 expectedLogs.popover.push(
@@ -1657,7 +1667,14 @@ expectedLogs['mention-input'] = [
 
 // The date fields of BN-706: the Root's id, which its segments' and value text's ids and the
 // group's name derive from, is generated when it binds, and there is no hidden input.
-for (const id of ['date-field', 'time-field', 'date-time-field', 'month-field', 'year-field'])
+for (const id of [
+  'date-field',
+  'time-field',
+  'duration-field',
+  'date-time-field',
+  'month-field',
+  'year-field',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -2148,6 +2165,17 @@ export const residues: Record<string, Residue> = {
     single: ['disableHoverablePopup'],
   },
   popconfirm: {},
+  'truncated-text': {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'truncate',
+        value: 'middle',
+        reason:
+          "the web server markup is the author's string; the element splits it into the two runs of `truncate=\"middle\"` when it upgrades",
+      },
+    ],
+  },
   // The web server template has no presence builder yet (BN-554), so the web column does not render it.
   presence: { frameworks: FIVE },
   'preview-card': {},
@@ -2490,6 +2518,8 @@ export const residues: Record<string, Residue> = {
   sticky: {},
   // The three Rows of `headerTree`.
   header: {},
+  // Install with Options below it, and Usage (`tableOfContentsTree`).
+  'table-of-contents': {},
   // The hidden root and its two empty regions.
   'live-announcer': {
     modes: [{ prop: 'style', values: [undefined, { color: 'red' }] }],
@@ -2777,6 +2807,8 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // The root Level and the Levels Men and Shoes, each with its Back and Title (`drillDownMenuTree`).
+  'drill-down-menu': {},
   // Code active, Issues with its count, Settings and the Indicator; `prehydrate` adds its script (`sectionNavTree`).
   'section-nav': {},
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
@@ -2905,6 +2937,11 @@ export const residues: Record<string, Residue> = {
   // As DateField; `hourCycle` 24 drops the day period, `granularity` adds the seconds.
   'time-field': {
     single: ['forceLeadingZeros', 'autoAdvance', 'segmentRole'],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // As TimeField with a duration's segments; `max` bounds the first.
+  'duration-field': {
+    single: ['largestUnit', 'granularity', 'unitDisplay', 'autoAdvance', 'segmentRole'],
     unrendered: [WEB_NO_FIELD],
   },
   // As TimeField, with the date's segments first.

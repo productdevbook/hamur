@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/table-of-contents/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-table-of-contents-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-table-of-contents-link",
+          "attributes": [
+            {
+              "name": "href",
+              "fieldName": "href",
+              "type": {
+                "text": "string"
+              },
+              "description": "The section the link goes to: `#` and its `id`, or a URL with that fragment, which is followed\nwhile it is the current page."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "href",
+              "type": {
+                "text": "string"
+              },
+              "description": "The section the link goes to: `#` and its `id`, or a URL with that fragment, which is followed\nwhile it is the current page.",
+              "attribute": "href",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-table-of-contents-item",
+          "declaration": {
+            "name": "Root",
+            "module": "src/table-of-contents/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-table-of-contents-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/table-of-contents/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

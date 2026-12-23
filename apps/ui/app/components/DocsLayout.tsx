@@ -16,6 +16,7 @@
 import { ContextMenu } from '@hamur/ui-react/context-menu'
 import { Dialog } from '@hamur/ui-react/dialog'
 import { Menu } from '@hamur/ui-react/menu'
+import { TableOfContents } from '@hamur/ui-react/table-of-contents'
 import { Toggle } from '@hamur/ui-react/toggle'
 import {
   useEffect,
@@ -537,59 +538,26 @@ function ThemeToggle({ dark, onToggle }: { dark: boolean; onToggle: () => void }
   )
 }
 
-/** The id of the section at the top of the window: the last one whose heading has passed 120px. */
-function useActiveSection(ids: string[]) {
-  const key = ids.join(' ')
-  const [active, setActive] = useState<string | null>(ids[0] ?? null)
-  useEffect(() => {
-    const list = key.split(' ').filter(Boolean)
-    if (!list.length) return
-    let frame = 0
-    const update = () => {
-      frame = 0
-      let current = list[0]
-      for (const id of list) {
-        const el = document.getElementById(id)
-        if (el && el.getBoundingClientRect().top <= 120) current = id
-      }
-      setActive(current)
-    }
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-      cancelAnimationFrame(frame)
-    }
-  }, [key])
-  return active
-}
-
 function Toc({ items }: { items: TocItem[] }) {
-  const active = useActiveSection(items.map((i) => i.id))
   return (
-    <nav className="ds-toc" aria-labelledby="ds-toc-title">
+    <TableOfContents.Root
+      className="ds-toc"
+      aria-labelledby="ds-toc-title"
+      defaultValue={items[0]?.id ?? null}
+    >
       <h2 id="ds-toc-title" className="ds-group-title">
         On this page
       </h2>
-      <ul>
+      <TableOfContents.List>
         {items.map((i) => (
-          <li key={i.id}>
-            <a
-              href={`#${i.id}`}
-              data-depth={i.depth || undefined}
-              aria-current={i.id === active ? 'location' : undefined}
-            >
+          <TableOfContents.Item key={i.id}>
+            <TableOfContents.Link href={`#${i.id}`} data-depth={i.depth || undefined}>
               {i.label}
-            </a>
-          </li>
+            </TableOfContents.Link>
+          </TableOfContents.Item>
         ))}
-      </ul>
-    </nav>
+      </TableOfContents.List>
+    </TableOfContents.Root>
   )
 }
 

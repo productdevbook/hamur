@@ -3987,6 +3987,29 @@ const DATE_FIELDS = {
     title: 'Time rules',
     strip: true,
   },
+  duration: {
+    name: 'DurationField',
+    segs: [
+      ['seg', '1', 40, 26],
+      ['lit', 'hr', 26, 20],
+      ['seg', '30', 50, 34],
+      ['lit', 'min', 32, 26],
+    ],
+    focus: 2,
+    size: [14, 17],
+    aria: ['minute', 'aria-valuemin 0 · max 59 · now 30'],
+    hidden: ['text', 'PT1H30M'],
+    valueText: '"1 hour, 30 minutes"',
+    pgs: 'day 7 · hour 6 · minute and second 15',
+    letters: 'not used',
+    rules: [
+      'value is an ISO 8601 duration',
+      'an empty segment counts as 0',
+      'the top segment ends at max or 999',
+      'the top stops, the others wrap',
+    ],
+    title: 'Duration rules',
+  },
   dateTime: {
     name: 'DateTimeField',
     segs: [
@@ -4200,6 +4223,8 @@ export const yearFieldDrawing = () => dateFieldSheetOf('year')
 export const yearFieldCover = () => dateFieldCoverOf('year')
 export const timeFieldDrawing = () => dateFieldSheetOf('time')
 export const timeFieldCover = () => dateFieldCoverOf('time')
+export const durationFieldDrawing = () => dateFieldSheetOf('duration')
+export const durationFieldCover = () => dateFieldCoverOf('duration')
 export const dateTimeFieldDrawing = () => dateFieldSheetOf('dateTime')
 export const dateTimeFieldCover = () => dateFieldCoverOf('dateTime')
 
@@ -9509,6 +9534,84 @@ export function headerCover() {
   ])
 }
 
+// ════ Drill-down Menu ════════════════════════════════════════════════════════════════════════
+// Root around the Viewport, which clips the Levels side by side: the one behind to the left, the
+// active one in the frame with its Back, Title and List of Items, each a Link or a Trigger
+export function drillDownMenuDrawing() {
+  const x0 = 170,
+    w = 190,
+    top = 66,
+    h = 196,
+    row = (k) => top + 76 + k * 28
+  return frame({
+    name: 'Drill Down Menu',
+    total: 9,
+    scale: 1,
+    parts: [
+      ['Root', 'nav · data-depth'],
+      ['Viewport', 'clips · height'],
+      ['Level', 'div · inert'],
+      ['Back', 'button'],
+      ['Title', 'h2 · focused'],
+      ['List', 'ul · named by Title'],
+      ['Item', 'li'],
+      ['Link', 'a · aria-current'],
+      ['Trigger', 'button · expanded'],
+    ],
+    rowH: 20,
+    body: [
+      rect(x0 - 8, top - 8, w + 16, h + 16, 6, 'thin'),
+      rect(x0, top, w, h, 4, 'part'),
+      rect(x0 - 96, top, 88, h, 4, 'thin dashed'),
+      bar(x0 - 84, row(0), 56, 4),
+      bar(x0 - 84, row(1), 44, 4),
+      path(`M${x0 + 18} ${top + 13}L${x0 + 13} ${top + 18}L${x0 + 18} ${top + 23}`, 'ink'),
+      bar(x0 + 28, top + 18, 60, 4),
+      bar(x0 + 14, top + 46, 70, 7),
+      rect(x0 + 6, top + 62, w - 12, 112, 2, 'thin dashed'),
+      rect(x0 + 10, row(0) - 11, w - 20, 22, 2, 'thin dashed'),
+      bar(x0 + 14, row(0), 92, 4),
+      rect(x0 + 10, row(1) - 11, w - 20, 22, 2, 'part tintp'),
+      bar(x0 + 14, row(1), 68, 4),
+      bar(x0 + 14, row(2), 82, 4),
+      path(
+        `M${x0 + w - 22} ${row(2) - 5}L${x0 + w - 17} ${row(2)}L${x0 + w - 22} ${row(2) + 5}`,
+        'ink',
+      ),
+      bar(x0 + 14, row(3), 56, 4),
+      text(x0 - 96, top - 26, '--drill-down-menu-height', 'dim start'),
+      text(x0 - 96, top - 12, '[data-active] · [data-behind]', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w + 8, top - 4, 40],
+      [2, x0 + w, top + 4, 62],
+      [3, x0 + w - 4, top + 34, 84],
+      [4, x0 + 90, top + 18, 106],
+      [5, x0 + 86, top + 46, 128],
+      [6, x0 + w - 6, top + 66, 150],
+      [7, x0 + w - 10, row(0), 172],
+      [8, x0 + 84, row(1), 196],
+      [9, x0 + w - 17, row(2), 224],
+    ],
+  })
+}
+export function drillDownMenuCover() {
+  const x0 = 95,
+    w = 100,
+    top = 10
+  return cover('Drill Down Menu', [
+    rect(x0 - 50, top, 44, 80, 4, 'thin dashed'),
+    bar(x0 - 42, 34, 26, 3),
+    bar(x0 - 42, 48, 20, 3),
+    rect(x0, top, w, 80, 4, 'part'),
+    path(`M${x0 + 12} 18L${x0 + 8} 22L${x0 + 12} 26`, 'ink'),
+    bar(x0 + 8, 38, 40, 6),
+    bar(x0 + 8, 54, 56, 3),
+    bar(x0 + 8, 68, 44, 3),
+    path(`M${x0 + w - 14} 64L${x0 + w - 10} 68L${x0 + w - 14} 72`, 'ink'),
+  ])
+}
+
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
@@ -9660,5 +9763,115 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+// ════ Table of Contents ══════════════════════════════════════════════════════════════════════
+// The Root beside the page it follows: a List of four Items, the second holding a nested List, each
+// with a Link; the second is current, its bar in the accent
+export function tableOfContentsDrawing() {
+  const x0 = 100,
+    w = 150,
+    top = 76,
+    rows = [0, 0, 1, 1, 0]
+  const y = (k) => top + 22 + k * 34
+  return frame({
+    name: 'Table of Contents',
+    total: 4,
+    scale: 1,
+    parts: [
+      ['Root', 'nav · named'],
+      ['List', 'ul · nests'],
+      ['Item', 'li · data-active'],
+      ['Link', 'a · aria-current'],
+    ],
+    body: [
+      rect(x0, top, w, 180, 6, 'part'),
+      rect(x0 + 8, top + 8, w - 16, 164, 4, 'thin dashed'),
+      ...rows.flatMap((depth, k) => [
+        rect(x0 + 16 + depth * 16, y(k) - 11, w - 32 - depth * 16, 22, 3, 'thin dashed'),
+        rect(x0 + 16 + depth * 16, y(k) - 11, 2.5, 22, 1, k === 1 ? 'part fw' : 'bar'),
+        bar(x0 + 26 + depth * 16, y(k), 72 - depth * 14, k === 1 ? 5 : 4, k === 1 ? 'bar dk' : 'bar'),
+      ]),
+      rect(x0 + w + 30, top, 120, 180, 4, 'thin'),
+      ...[0, 1, 2, 3, 4, 5, 6].map((k) => bar(x0 + w + 44, top + 24 + k * 22, k % 3 ? 92 : 56, 4)),
+      text(x0, top - 14, '[data-active] · aria-current="location"', 'dim start'),
+      dimH(x0, x0 + w, top + 204, top + 184, '150'),
+    ],
+    bals: [
+      [1, x0 + w, top + 10],
+      [2, x0 + w - 8, y(0) + 17],
+      [3, x0 + w - 16, y(1)],
+      [4, x0 + 98, y(2)],
+    ],
+  })
+}
+export function tableOfContentsCover() {
+  const rows = [0, 0, 1, 0]
+  return cover('Table of Contents', [
+    rect(52, 14, 80, 72, 4, 'part'),
+    ...rows.flatMap((depth, k) => [
+      rect(60 + depth * 10, 22 + k * 15, 2, 11, 1, k === 1 ? 'part fw' : 'bar'),
+      bar(68 + depth * 10, 27.5 + k * 15, 46 - depth * 10, k === 1 ? 4 : 3, k === 1 ? 'bar dk' : 'bar'),
+    ]),
+    rect(146, 14, 82, 72, 4, 'thin'),
+    ...[0, 1, 2, 3].map((k) => bar(156, 27 + k * 16, k % 2 ? 62 : 44, 3)),
+  ])
+}
+
+// ════ Truncated Text ═════════════════════════════════════════════════════════════════════════
+// Text a single line cut at the end in its box, the Popup above it with the whole string
+export function truncatedTextDrawing() {
+  const x0 = 120,
+    x1 = 310,
+    ty = 214,
+    h = 34,
+    pt = 92,
+    pb = 140,
+    cx = (x0 + x1) / 2
+  return frame({
+    name: 'Truncated Text',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Arrow', 'points at the text'],
+      ['Popup', 'aria-hidden'],
+      ['Positioner', 'sideOffset 8'],
+      ['Portal', 'document.body'],
+      ['Text', 'span · data-truncated'],
+      ['Root', 'no element'],
+    ],
+    body: [
+      vline(cx, 56, 272, 'axis'),
+      rect(x0 - 34, pt - 30, x1 - x0 + 68, pb - pt + 40, 3, 'thin dashed'),
+      rect(x0 - 24, pt - 8, x1 - x0 + 48, pb - pt + 16, 3, 'thin dashed'),
+      rect(x0 - 16, pt, x1 - x0 + 32, pb - pt, 8, 'part fw'),
+      bar(x0 - 2, pt + 17, x1 - x0 + 4, 6, 'bar w'),
+      bar(x0 + 30, pt + 32, x1 - x0 - 60, 6, 'bar w'),
+      arrow(cx, pb, 'down', 7, true),
+      rect(x0, ty, x1 - x0, h, 3, 'part'),
+      bar(x0 + 10, ty + h / 2, x1 - x0 - 48, 6, 'bar dk'),
+      text(x1 - 20, ty + h / 2 + 4, '…', 'glyph', 16),
+      dimH(x0, x1, ty + h + 30, ty + h + 4, '190'),
+    ],
+    bals: [
+      [1, cx + 4, pb + 4, pb + 18],
+      [2, x1 + 16, pt + 24],
+      [3, x1 + 24, pt - 6, pt - 4],
+      [4, x1 + 34, pt - 28, pt - 36],
+      [5, x1, ty + h / 2],
+      [6, x1 + 2, ty + h + 30, 270],
+    ],
+  })
+}
+export function truncatedTextCover() {
+  return cover('Truncated Text', [
+    rect(62, 10, 156, 34, 6, 'part fw'),
+    bar(74, 22, 132, 4.5, 'bar w'),
+    bar(96, 33, 88, 4.5, 'bar w'),
+    arrow(140, 44, 'down', 6, true),
+    rect(80, 62, 120, 24, 3, 'part'),
+    bar(88, 74, 86, 5, 'bar dk'),
+    text(188, 78, '…', 'glyph', 14),
   ])
 }

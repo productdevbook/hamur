@@ -580,6 +580,40 @@
       "issues": []
     },
     {
+      "id": "drill-down-menu",
+      "component": "DrillDownMenu",
+      "parts": 9,
+      "props": 38,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "duration-field",
+      "component": "DurationField",
+      "parts": 4,
+      "props": 34,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "editable",
       "component": "Editable",
       "parts": 6,
@@ -1804,6 +1838,23 @@
       "issues": []
     },
     {
+      "id": "table-of-contents",
+      "component": "TableOfContents",
+      "parts": 4,
+      "props": 18,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "tabs",
       "component": "Tabs",
       "parts": 5,
@@ -2097,6 +2148,23 @@
       "component": "Treegrid",
       "parts": 16,
       "props": 98,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "truncated-text",
+      "component": "TruncatedText",
+      "parts": 6,
+      "props": 47,
       "ported": [
         "vue",
         "svelte",

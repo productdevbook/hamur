@@ -1,10 +1,11 @@
 /**
- * The popups' divergences (BN-555: Popover, Popconfirm, Tooltip, PreviewCard), by the reasons of
+ * The popups' divergences (BN-555: Popover, Popconfirm, Tooltip, PreviewCard, TruncatedText), by the reasons of
  * `divergences.ts`. A name is a fragment of the full test name.
  */
 
 /** A part has no `render` prop (`noRender` in `divergences.ts`): the Positioner conformance cases, the triggers rendered as another element and the render-count probes render through it. */
 const noRender = [
+  '<TruncatedText /> > keyboard > adds no tab stop to a Text rendered as a link, and opens from its focus',
   '<Popconfirm /> > Popover conformance > Positioner conformance > passes the same state object while nothing it holds changes',
   '<Popconfirm /> > Popover conformance > Positioner conformance > places the popup on the default side when it fits',
   '<Popconfirm /> > Popover conformance > Positioner conformance > prop: alignOffset > offsets the positioner when a function is specified',
@@ -170,6 +171,8 @@ const noRender = [
 
 /** The ref is the part's custom element, not an element of the slot's tag (`customElementRef`). */
 const customElementRef = [
+  '<TruncatedText /> > Popup > Base UI component API > ref > attaches the ref',
+  '<TruncatedText /> > Text > Base UI component API > ref > attaches the ref',
   '<Popconfirm /> > markup > renders the Popup as an alertdialog named by the Title and described by the Description',
   '<Popover.Arrow /> > Base UI component API > ref > attaches the ref',
   '<Popover.Backdrop /> > Base UI component API > ref > attaches the ref',
@@ -216,6 +219,7 @@ const serverRendering = [
   '<Popconfirm /> > server > renders only the closed Trigger on the server',
   '<Tooltip.Root /> > keeps a default-open root open until its detached trigger hydrates',
   '<Tooltip.Root /> > keeps an open root open when ownership moves to a trigger that has not hydrated',
+  '<TruncatedText /> > server rendering > ',
 ]
 
 /** A root has no children function (`noChildrenFunction`): the Viewport and detached-trigger conformance fixtures, the payload cases and Popconfirm's `Rows` read `({ payload }) =>`. */

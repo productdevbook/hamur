@@ -92,6 +92,7 @@ import { treeTree } from '../../../../packages/ui-dom/src/tree'
 import { treeSelectTree } from '../../../../packages/ui-dom/src/tree-select'
 import { dateFieldTree } from '../../../../packages/ui-dom/src/date-field'
 import { timeFieldTree } from '../../../../packages/ui-dom/src/time-field'
+import { durationFieldTree } from '../../../../packages/ui-dom/src/duration-field'
 import { dateTimeFieldTree } from '../../../../packages/ui-dom/src/date-time-field'
 import { monthFieldTree } from '../../../../packages/ui-dom/src/month-field'
 import { yearFieldTree } from '../../../../packages/ui-dom/src/year-field'
@@ -114,7 +115,10 @@ import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-nav
 import { sectionNavTree } from '../../../../packages/ui-dom/src/section-nav'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
+import { tableOfContentsTree } from '../../../../packages/ui-dom/src/table-of-contents'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
+import { truncatedTextTree } from '../../../../packages/ui-dom/src/truncated-text'
+import { drillDownMenuTree } from '../../../../packages/ui-dom/src/drill-down-menu'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { logTree } from '../../../../packages/ui-dom/src/log'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
@@ -225,6 +229,7 @@ export const trees: Record<string, PartTree> = {
   'visually-hidden': visuallyHiddenTree,
   'date-field': dateFieldTree,
   'time-field': timeFieldTree,
+  'duration-field': durationFieldTree,
   sidebar: sidebarTree,
   lightbox: lightboxTree,
   'calendar-heatmap': calendarHeatmapTree,
@@ -233,10 +238,13 @@ export const trees: Record<string, PartTree> = {
   'bottom-navigation': bottomNavigationTree,
   'section-nav': sectionNavTree,
   sticky: stickyTree,
+  'table-of-contents': tableOfContentsTree,
   header: headerTree,
+  'drill-down-menu': drillDownMenuTree,
   'link-card': linkCardTree,
   'phone-input': phoneInputTree,
   log: logTree,
+  'truncated-text': truncatedTextTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,
