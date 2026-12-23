@@ -10,6 +10,7 @@ import { checkTopic, deliverLocal, setTopicRelay, type WebSocketData } from "./w
 export interface PubsubClient {
   readonly connected: boolean
   connect(): Promise<void>
+  ping(): Promise<unknown>
   publish(channel: string, message: string): Promise<unknown>
   subscribe(channel: string, listener: (message: string, channel: string) => void): Promise<unknown>
   unsubscribe(channel: string): Promise<unknown>
@@ -23,6 +24,8 @@ export interface PubsubOptions {
   url: string
   channelPrefix: string
   connect: PubsubConnect
+  /** Subscriber probe interval in milliseconds. Tests use a shorter interval. */
+  heartbeat?: number
   /** Runs `retry` after `ms`; returns the canceller. Tests pass their own. */
   delay?: (ms: number, retry: () => void) => () => void
 }
@@ -51,6 +54,9 @@ const FIRST_RETRY = 100
 const MAX_RETRY = 5000
 /** A publish the driver has not taken by then resolves anyway, so a stalled connection never holds a request. */
 const SEND_TIMEOUT = 1000
+const HEARTBEAT = 15_000
+const MAX_PENDING = 1024
+const MAX_PENDING_BYTES = 32 * 1024 * 1024
 /** The largest topic payload carried between instances, in bytes (text as UTF-8): Bun's own largest WebSocket message, 16 MiB. */
 export const MAX_PAYLOAD = 16 * 1024 * 1024
 /** The longest message read or sent, in characters: a payload at `MAX_PAYLOAD` as base64, plus room for the envelope, so parsing stays bounded. */
@@ -116,7 +122,7 @@ const timeoutDelay = (ms: number, retry: () => void) => {
 }
 
 /**
- * One client publishes and one subscribes (a subscribed connection takes no other command). Topic messages go on
+ * One client publishes and one subscribes and answers PING. Topic messages go on
  * `<prefix>ws:<topic>` as `{ i, t }`, `{ i, t, j: true }` (the JSON text of a value) or `{ i, b }` (base64), invalidations on `<prefix>cache:invalidate` as `{ i, call, args }`
  * and an instance's members of a presence topic on `<prefix>presence:<topic>` as `{ i, m }`, or `{ i, m, s: true }` to have the others answer at once;
  * a message with this instance's `i` is skipped, and a remote invalidation runs here without being sent again. Messages are
@@ -137,6 +143,10 @@ export function startPubsub(options: PubsubOptions): Pubsub {
   let clients: PubsubClient[] = []
   let publisher: PubsubClient | undefined
   let subscriber: PubsubClient | undefined
+  let heartbeat: ReturnType<typeof setTimeout> | undefined
+  const pending = new Set<(count?: number) => void>()
+  let pendingBytes = 0
+  let saturated = false
   let generation = 0
   let retries = 0
   let outage = false
@@ -203,6 +213,8 @@ export function startPubsub(options: PubsubOptions): Pubsub {
 
   function closeClients(): void {
     publisher = subscriber = undefined
+    clearTimeout(heartbeat)
+    for (const finish of pending) finish()
     for (const client of clients.splice(0)) {
       try {
         client.close()
@@ -228,6 +240,24 @@ export function startPubsub(options: PubsubOptions): Pubsub {
     })
   }
 
+  // A quiet topic is healthy. Only a missing reply on the subscribed socket signals silence.
+  function watch(client: PubsubClient): void {
+    heartbeat = setTimeout(async () => {
+      if (client !== subscriber) return
+      heartbeat = setTimeout(lost, SEND_TIMEOUT)
+      try {
+        await client.ping()
+      } catch (error) {
+        if (client !== subscriber) return
+        // A Redis error (for example an ACL denying PING) is also a reply.
+        if ((error as { code?: string })?.code !== "ERR_REDIS_SERVER_ERROR") return lost()
+      }
+      if (client !== subscriber) return
+      clearTimeout(heartbeat)
+      watch(client)
+    }, options.heartbeat ?? HEARTBEAT)
+  }
+
   async function link(): Promise<void> {
     if (closed) return
     const own = ++generation
@@ -242,6 +272,8 @@ export function startPubsub(options: PubsubOptions): Pubsub {
       await Promise.all([sending.connect(), listening.connect()])
       if (own !== generation) return
       subscriber = listening
+      // Do not wait forever for the initial subscription acknowledgements either.
+      heartbeat = setTimeout(ended, HEARTBEAT)
       await Promise.all(
         [
           cacheChannel,
@@ -250,6 +282,8 @@ export function startPubsub(options: PubsubOptions): Pubsub {
         ].map((channel) => listening.subscribe(channel, receive)),
       )
       if (own !== generation) return
+      clearTimeout(heartbeat)
+      watch(listening)
       publisher = sending
     } catch {
       if (own === generation) lost()
@@ -265,19 +299,32 @@ export function startPubsub(options: PubsubOptions): Pubsub {
   async function send(channel: string, body: string): Promise<number | undefined> {
     const client = publisher
     if (!client?.connected) return undefined
-    let timer: ReturnType<typeof setTimeout> | undefined
-    try {
-      const reached = await Promise.race([
-        client.publish(channel, body),
-        new Promise<void>((resolve) => (timer = setTimeout(resolve, SEND_TIMEOUT))),
-      ])
-      return typeof reached === "number" ? reached : undefined
-    } catch {
-      // the connection is going; `closed` of the client starts the retry, and this message reaches the local peers only
+    const bytes = Buffer.byteLength(channel) + Buffer.byteLength(body)
+    if (pending.size >= MAX_PENDING || pendingBytes + bytes > MAX_PENDING_BYTES) {
+      if (!saturated) log.warn("server.pubsub publish limit reached; delivering locally only")
+      saturated = true
       return undefined
-    } finally {
-      clearTimeout(timer)
     }
+    return new Promise<number | undefined>((resolve) => {
+      const finish = (count?: number) => {
+        if (!pending.delete(finish)) return
+        clearTimeout(timer)
+        pendingBytes -= bytes
+        if (!pending.size) saturated = false
+        resolve(count)
+      }
+      const timer = setTimeout(lost, SEND_TIMEOUT)
+      pending.add(finish)
+      pendingBytes += bytes
+      try {
+        client.publish(channel, body).then(
+          (count) => finish(typeof count === "number" ? count : undefined),
+          () => finish(),
+        )
+      } catch {
+        finish()
+      }
+    })
   }
 
   const relay = {

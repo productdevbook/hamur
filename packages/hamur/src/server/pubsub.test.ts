@@ -19,6 +19,8 @@ import {
 /** A Redis server in memory: a message published by one client reaches every client that listens on the channel. */
 class Hub {
   down = false
+  publishGate: Promise<void> | undefined
+  pingGate: Promise<void> | undefined
   /** While set, a SUBSCRIBE is acknowledged only once it resolves. */
   gate: Promise<void> | undefined
   readonly clients = new Set<FakeRedis>()
@@ -53,9 +55,16 @@ class FakeRedis implements PubsubClient {
     this.hub.clients.add(this)
   }
 
+  async ping(): Promise<void> {
+    this.commands.push("ping")
+    await this.hub.pingGate
+  }
+
   async publish(channel: string, message: string): Promise<number> {
     this.hub.published.push([channel, message])
-    return this.hub.send(channel, message)
+    const reached = this.hub.send(channel, message)
+    if (this.hub.publishGate) await this.hub.publishGate
+    return reached
   }
 
   async subscribe(channel: string, listener: (message: string, channel: string) => void): Promise<number> {
@@ -528,6 +537,93 @@ test("a coded failure of the storage driver while applying another instance's ca
   } finally {
     log.mockRestore()
     write.mockRestore()
+    warn.mockRestore()
+  }
+})
+
+test("a silent publisher releases the whole batch and reconnects once without replaying it", async () => {
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  const late = Promise.withResolvers<void>()
+  try {
+    const pubsub = start(hub, retries)
+    await pubsub.ready()
+    hub.publishGate = late.promise
+    const local = localPeers()
+    await Promise.all(Array.from({ length: 1030 }, (_, i) => publish("room", String(i))))
+    expect(hub.published).toHaveLength(1024)
+    for (let i = 0; i < 1030; i++) expect(await local.next()).toEqual(["room", String(i)])
+    expect(retries).toHaveLength(1)
+    expect(hub.clients.size).toBe(0)
+    retries.shift()!()
+    await pubsub.ready()
+    late.resolve()
+    await publish("room", "after")
+    expect(hub.published).toHaveLength(1025)
+    expect(JSON.parse(hub.published.at(-1)![1]).t).toBe("after")
+    expect(warn.mock.calls.filter((call) => String(call[0]).includes("server.pubsub lost"))).toHaveLength(1)
+    expect(warn.mock.calls.filter((call) => String(call[0]).includes("publish limit"))).toHaveLength(1)
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test("a silent subscriber is replaced and resumes its topics, even when nothing is published locally", async () => {
+  const hub = new Hub()
+  const late = Promise.withResolvers<void>()
+  hub.pingGate = late.promise
+  const lost = Promise.withResolvers<() => void>()
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const pubsub = startPubsub({
+      url: "redis://cache:6379",
+      channelPrefix: "hamur:",
+      heartbeat: 10,
+      connect: (_url, closed) => new FakeRedis(hub, closed),
+      delay: (_, retry) => {
+        lost.resolve(retry)
+        return () => {}
+      },
+    })
+    started.push(pubsub)
+    await pubsub.ready()
+    const old = [...hub.clients].find((c) => c.listeners.size)!
+    await hold("room")
+    const retry = await lost.promise
+    expect(old.commands).toContain("ping")
+    expect(hub.clients.size).toBe(0)
+    hub.pingGate = undefined
+    retry()
+    await pubsub.ready()
+    late.resolve()
+    const local = localPeers()
+    expect(hub.send("hamur:ws:room", other({ t: "back" }))).toBe(1)
+    expect(await local.next()).toEqual(["room", "back"])
+    expect(hub.published).toHaveLength(0)
+    expect(warn.mock.calls.filter((call) => String(call[0]).includes("server.pubsub lost"))).toHaveLength(1)
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test("the pending byte limit counts UTF-8 and releases capacity when a publish finishes", async () => {
+  const hub = new Hub()
+  const gate = Promise.withResolvers<void>()
+  hub.publishGate = gate.promise
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    await start(hub).ready()
+    const frame = "é".repeat(MAX_PAYLOAD / 2)
+    const first = publish("room", frame)
+    const second = publish("room", frame)
+    expect(hub.published).toHaveLength(1)
+    gate.resolve()
+    await Promise.all([first, second])
+    await publish("room", "after")
+    expect(hub.published).toHaveLength(2)
+    expect(warn.mock.calls).toHaveLength(1)
+  } finally {
     warn.mockRestore()
   }
 })

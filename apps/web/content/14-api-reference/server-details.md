@@ -241,6 +241,8 @@ The server logs a warning for each configured feature whose stage is missing; th
 - `publish` and `peer.publish` also go on the channel `hamur:ws:<topic>` (the prefix is `channelPrefix`), and every other instance delivers the message to its own subscribers of the topic; an instance skips its own messages, so nothing arrives twice.
 - `revalidateTag`, `revalidatePath`, `invalidateRouteCache` and a cache's `expire()` go on `hamur:cache:invalidate` when they reached a `memory` mount, and each other instance runs the same call on its own `memory` mounts; a shared driver such as `redis` needs no message.
 - An instance handles these messages in the order they arrived, so a client told through a topic after a `revalidateTag` reads the fresh value on any instance.
+- The publisher waits up to one second for Redis to answer. The subscriber sends `PING` every 15 seconds, even on quiet topics, and waits one second for a reply. The initial subscriptions have 15 seconds to complete. On a timeout the server closes both connections and reconnects with the current subscriptions. It never resends a publish, even if Redis may have received it. Missed messages and cache invalidations are not replayed.
+- At most 1,024 publishes and 32 MiB of channel names and messages can wait for Redis at once per process. A publish that would exceed either limit stays local and the server warns once until the pending publishes drain.
 - When Redis is unreachable, `publish` reaches the local peers only, the server logs `server.pubsub lost redis://cache:6379; retrying` once per outage (without the password) and reconnects after 100 ms, doubling up to 5 s.
 
 ## Synced state messages
