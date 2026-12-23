@@ -7,6 +7,7 @@ import { shownPath } from "../config/errors.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { redirectEntries, redirectsFile } from "../config/redirects.ts"
 import {
+  bareTarget,
   everyRouteRule,
   fillTarget,
   hasConstraint,
@@ -246,9 +247,9 @@ export function ruleFiles(hamur: HamurContext): {
         `Route rule ${redirect.status === 200 ? "rewrite" : "redirect"} ${JSON.stringify(redirect.to)}`,
         "_redirects",
       )
-    for (const { path, rest, params } of platformPaths(pattern, baseURL, ":p").toReversed()) {
+    for (const { path, rest, params } of platformPaths(pattern, baseURL, ":p")) {
       if (redirects.has(path) || listedPaths.has(path)) continue
-      const target = fillTarget(redirect.to, rest, params, "file")
+      const target = fillTarget(bareTarget(redirect.to, rest), rest, params, "file")
       redirects.set(path, `${path} ${redirect.status === 200 ? target : locationValue(target)} ${redirect.status}`)
     }
   }
@@ -266,9 +267,9 @@ export function ruleFiles(hamur: HamurContext): {
       if (kind === "redirect") continue
       const [{ to }] = written as [CdnEntry]
       checkLine(to, kind)
-      const target = kind === "rewrite" ? `${base}${rewriteTarget(to)}` : to
-      for (const { path, rest, params } of platformPaths(key.pattern, baseURL, ":p").toReversed()) {
+      for (const { path, rest, params } of platformPaths(key.pattern, baseURL, ":p")) {
         if (redirects.has(path) || listedPaths.has(path)) continue
+        const target = kind === "rewrite" ? `${base}${bareTarget(rewriteTarget(to), rest)}` : to
         redirects.set(path, `${path} ${fillTarget(target, rest, params, "file")} 200`)
       }
     }

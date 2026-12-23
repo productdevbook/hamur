@@ -10,6 +10,7 @@ import { hasEdgeRule, runtimeName, VERCEL_EDGE, type Preset, type StorageTarget 
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { redirectEntries } from "../config/redirects.ts"
 import {
+  bareTarget,
   fillTarget,
   hasConstraint,
   hasIsrRule,
@@ -123,6 +124,12 @@ export function vercelCapture(
   return { src: `^${base}${source}${open ? "/?" : ""}$`, rest, params }
 }
 
+/** The pattern of the path itself under a pattern that ends in `**`: a route of its own there, since the text a target has around `$n` stays when the group is empty. */
+const barePattern = (pattern: string): string | undefined => {
+  const at = pattern.search(/\/\*\*(?::[^/]+)?$/)
+  return at === -1 ? undefined : pattern.slice(0, at) || "/"
+}
+
 /**
  * The routes after `{ handle: "filesystem" }` that answer a `redirect`, `rewrite` or `proxy` rule at the CDN (`cdnRules`): a redirect is
  * `{ src, status, headers: { location } }`, a rewrite `{ src, dest, check: true }` with `app.baseURL` before the target, so a file
@@ -134,22 +141,21 @@ export function vercelTargetRoutes(hamur: HamurContext, kinds: readonly TargetKi
   return cdnRules(hamur, "vercel", vercelEntries)
     .filter(({ kind }) => kinds.includes(kind))
     .flatMap(({ key, kind, written }) =>
-      written.map(({ to, status, has, missing }) => {
+      written.flatMap(({ to, status, has, missing }) => {
         const fills = to.includes("**") || targetParams(to).length > 0
-        const { src, rest, params } = fills
-          ? vercelCapture(key.pattern, baseURL)
-          : { src: vercelSource(key.pattern, baseURL), rest: "", params: {} }
+        const bare = fills && kind !== "proxy" ? barePattern(key.pattern) : undefined
+        const captures = fills
+          ? [...(bare === undefined ? [] : [bare]), key.pattern].map((pattern) => vercelCapture(pattern, baseURL))
+          : [{ src: vercelSource(key.pattern, baseURL), rest: "", params: {} }]
         const when = { ...(has ? { has } : {}), ...(missing ? { missing } : {}) }
-        if (kind === "redirect")
-          return {
-            src,
-            ...when,
-            status,
-            headers: { location: locationValue(fillTarget(ruleRedirectTarget(to), rest, params, "file")) },
-          }
-        if (kind === "rewrite")
-          return { src, ...when, dest: `${base}${fillTarget(rewriteTarget(to), rest, params, "file")}`, check: true }
-        return { src, ...when, dest: fillTarget(to, rest, params, "file") }
+        return captures.map(({ src, rest, params }) => {
+          if (kind === "proxy") return { src, ...when, dest: fillTarget(to, rest, params, "file") }
+          const written = kind === "redirect" ? ruleRedirectTarget(to) : rewriteTarget(to)
+          const target = fillTarget(bareTarget(written, rest), rest, params, "file")
+          return kind === "redirect"
+            ? { src, ...when, status, headers: { location: locationValue(target) } }
+            : { src, ...when, dest: `${base}${target}`, check: true }
+        })
       }),
     )
 }
@@ -419,12 +425,16 @@ function vercelFileRoutes(hamur: HamurContext): object[] {
       )
       continue
     }
-    if (!redirect.to.includes("**")) literal = true
-    routes.push({
-      src: vercelSource(pattern, baseURL),
+    const fills = redirect.to.includes("**")
+    if (!fills) literal = true
+    const route = (source: string, rest: string) => ({
+      src: vercelSource(source, baseURL),
       status: redirect.status,
-      headers: { location: locationValue(fillTarget(redirect.to, "$1", {}, "file")) },
+      headers: { location: locationValue(fillTarget(bareTarget(redirect.to, rest), rest, {}, "file")) },
     })
+    const bare = fills ? barePattern(pattern) : undefined
+    if (bare !== undefined) routes.push(route(bare, ""))
+    routes.push(route(pattern, "$1"))
   }
   if (redirectEntries(hamur.options).length) log.warn(diagnostic("HAMUR_W2065", diagnostic("HAMUR_W2065", {})))
   if (literal)
