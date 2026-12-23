@@ -13,6 +13,7 @@ import {
 } from "@angular/core"
 import {
   fetchServerComponent,
+  headOf,
   serverComponentAttributes,
   serverComponentProps,
   setServerHTML,
@@ -160,9 +161,9 @@ export function serverComponentOnClient(name: string): Controller {
         .then((view: ServerComponentView) => {
           if (current.signal.aborted) return
           head?.dispose()
-          head = view.head ? app.head.push(view.head) : undefined
+          head = view.head ? headOf(app).push(view.head) : undefined
           setServerHTML(shown, view.html)
-          app.head.apply()
+          headOf(app).apply()
         })
         .catch((error: unknown) => {
           if (current.signal.aborted) return
