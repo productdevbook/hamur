@@ -19,6 +19,5 @@ export default () => {
   })
   return listenToTabs((tab) => {
     if (tab.dataset.framework) say("[data-init] span", `--framework ${tab.dataset.framework}`)
-    else tab.dispatchEvent(new Event("change", { bubbles: true }))
   })
 }
