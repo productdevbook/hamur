@@ -26,6 +26,7 @@ import type {
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
 import { ownerWindow } from '@hamur/ui-utils/owner'
+import { tableRevisions } from './table-revisions'
 import { getRowCells } from './cell-controls'
 import {
   TreegridController,
@@ -423,8 +424,6 @@ type CellProps = {
   label?: string | undefined
 }
 
-const RELEASES_PER_TASK = 20
-
 /** Keeps a part's element by its owner's key and bumps; returns the release. */
 function keep(state: TreegridView, map: Map<string, HTMLElement>, key: string, el: HTMLElement) {
   map.set(key, el)
@@ -455,26 +454,7 @@ function createApi(context: Context<any, any>): TreegridApi {
   const virtualizer = (box.registry ??= createVirtualizerRegistry())
   box.view = () => ({ state: state(), options: options() })
   box.live = true
-  let seen = -1
-  let raised = 0
-  let queued = false
-  const raise = () => {
-    queued = false
-    seen = box.controller?.changes ?? -1
-    context.set('revision', state().revision + 1)
-  }
-  // Past the first bump of a task the rest wait for one raise (Data Table's): a first render binds
-  // a part per cell. A release raises at once up to twenty a task.
-  const flush = () => {
-    if (queued && !context.instance.destroyed) raise()
-  }
-  box.bump = (release) => {
-    if (raised++ === 0) setTimeout(() => (raised = 0))
-    if (raised === 1 || (release && raised <= RELEASES_PER_TASK)) return raise()
-    if (queued) return
-    queued = true
-    queueMicrotask(flush)
-  }
+  const { raise, flush, notify } = tableRevisions(context, box)
   const change = context.change as (key: string, value: unknown, init: object) => boolean
   box.commit = (next, reason, event) => {
     const details = createTreegridChangeDetails(reason, event)
@@ -492,7 +472,7 @@ function createApi(context: Context<any, any>): TreegridApi {
     return !details.isCanceled
   }
   const controller = controllerOf(state(), options())
-  context.own(controller.subscribe(() => controller.changes !== seen && raise()))
+  context.own(controller.subscribe(() => notify(controller.changes)))
   const syncHost = () => {
     context.set('hostActive', virtualizer.isActive())
     raise()
