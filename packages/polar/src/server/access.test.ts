@@ -177,6 +177,7 @@ describe("a connection that stays open", () => {
   test("reads the copy at each event of a GraphQL subscription", async () => {
     const { hasAccess } = access()
     const resolvers = defineResolvers({
+      Query: { ok: () => true },
       Subscription: {
         pro: {
           subscribe: async function* () {

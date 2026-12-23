@@ -245,7 +245,8 @@ export default defineConfig(() => ({
 
     test("a benefit the config does not list opens nothing, and the log says which it does", async () => {
       expect(await said("/typo", "1")).toEqual([500, null])
-      expect(server.output()).toContain('requireAccess: "por" is not in the benefits of polar.products (pro, handbook)')
+      const line = 'requireAccess: "por" is not in the benefits of polar.products (pro, handbook)'
+      expect(server.output()).toContain(JSON.stringify(line).slice(1, -1))
     })
 
     test("the client build keeps no server part of requireAccess", async () => {

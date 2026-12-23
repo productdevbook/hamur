@@ -100,7 +100,7 @@ afterEach(() => {
 describe("a request", () => {
   test("goes to the host of polar.server with the token and the version, follows no redirect and has 10 seconds", async () => {
     const { call, sent, limits } = polar(answer(200, { items: [] }), answer(200, { items: [] }))
-    expect(await call("GET", "/v1/orders/")).toEqual({ ok: true, data: { items: [] } })
+    expect(await call("GET", "/v1/orders/")).toEqual({ ok: true, data: { items: [] }, at: undefined })
     await call("GET", "/v1/orders/", {}, { ...SANDBOX, server: "production" })
     expect(sent.map(({ url }) => url)).toEqual([
       "https://sandbox-api.polar.sh/v1/orders/",
@@ -257,6 +257,7 @@ describe("a refusal", () => {
       status: 403,
       type: "HostedPortalUnavailable",
       detail: "off",
+      at: undefined,
     })
   })
 
@@ -269,6 +270,7 @@ describe("a refusal", () => {
       status: 404,
       type: "ResourceNotFound",
       detail: "Not found",
+      at: undefined,
     })
     const removed = [
       answer(404, missing, { "polar-version": "2027-04" }),
