@@ -108,8 +108,9 @@ export const runSync = defineHandler({
   route: "/sync",
   method: "POST",
   raw: true,
-  handler: async () => {
-    await runTask("polar:sync")
+  handler: async (_, { event }) => {
+    const text = await event.request.text()
+    await runTask("polar:sync", text ? JSON.parse(text) : undefined)
     return { done: true }
   },
 })
@@ -206,6 +207,17 @@ test("polar:sync finds a payment no webhook told of", async () => {
     "polar.order.paid",
     "polar.access.granted",
   ])
+})
+
+test("polar:sync with all finds a customer the app has never heard of, and tells nobody", async () => {
+  await fakePolar.holdWebhooks()
+  await fakePolar.pay("u11", "pro-monthly")
+  await fakePolar.releaseWebhooks({ drop: true })
+  expect((await askAs("u11", "/pro")).status).toBe(403)
+  const sync = (payload: unknown) => ask("/sync", { method: "POST", body: JSON.stringify(payload) })
+  expect((await sync({ all: "yes" })).status).toBe(500)
+  expect((await sync({ all: true })).status).toBe(200)
+  expect((await askAs("u11", "/pro")).status).toBe(200)
 })
 
 test("held, repeated and reversed webhooks end in the same access", async () => {

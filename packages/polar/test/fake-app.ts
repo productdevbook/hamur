@@ -263,10 +263,11 @@ export async function fakeApp({
     synced,
     readAt: (id: string) => readState(polar, id),
     /** One run of `polar:sync`, `minutes` later. */
-    async sync(minutes = 5, signal = new AbortController().signal) {
+    async sync(minutes = 5, signal = new AbortController().signal, all = false) {
       state.now += minutes * 60_000
-      await sync.run({ signal, log })
+      return sync.run({ signal, log, all })
     },
+    isDue: () => sync.isDue(),
     /** The events whose listeners are done. */
     told,
     logs,

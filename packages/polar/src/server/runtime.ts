@@ -13,6 +13,7 @@ import { createPortal } from "./portal.ts"
 import { createProducts } from "./products.ts"
 import { readState } from "./read-state.ts"
 import { callPolar, type PolarCall } from "./request.ts"
+import { SETTLE } from "./settle.ts"
 import { createShop } from "./shop.ts"
 import { createSync } from "./sync.ts"
 import { HAMUR_E7207 } from "../diagnostics/HAMUR_E7207.ts"
@@ -27,8 +28,8 @@ function origin(event: HamurEvent): string {
 
 const call: PolarCall = (method, path, options) => callPolar(polar, method, path, options)
 
-/** Polar has a benefit back within seconds of a state without it; the fake never says that one is gone when it is not. */
-const SETTLE = polar.server === "fake" ? 0 : 120_000
+/** The fake never says that a benefit is gone when it is not. */
+const settle = polar.server === "fake" ? 0 : SETTLE
 
 const base = {
   server: polar.server,
@@ -40,7 +41,7 @@ const base = {
 
 const telling = {
   ...base,
-  settle: SETTLE,
+  settle,
   emit: emitAppEvent,
   log: () => useLogger(runningEvent()).child({ name: "polar" }),
 }
@@ -59,7 +60,7 @@ export const access = createAccess({ ...shared, customerFile, sessionUser })
 
 export const products = createProducts({ ...shared, call })
 
-const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle: SETTLE }
+const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle }
 
 export const orders = createOrders({ ...ordering, events })
 

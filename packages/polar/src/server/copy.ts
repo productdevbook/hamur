@@ -2,7 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
-import { checkAfter, insertEvent, jsonValue, type NewEvent } from "./event-rows.ts"
+import { checkAfter, insertEvent, jsonValue, listedRows, listValues, type NewEvent } from "./event-rows.ts"
 import {
   accessChange,
   checkAt,
@@ -14,6 +14,7 @@ import {
 } from "./state.ts"
 
 interface StateRow {
+  version?: string | null
   polar_id?: string | null
   state: CustomerState | string | null
   as_of: Date | string | null
@@ -27,6 +28,9 @@ export interface CustomerCopy {
 }
 
 const REPEATS = 5
+
+/** The `version` of a row that a list of Polar's customers made. What such a customer had before the app knew them is no news. */
+const LISTED = "listed"
 
 /** SQLite gives the text back, the others the value. */
 const parsed = ({ state }: StateRow): CustomerState | undefined =>
@@ -94,7 +98,7 @@ export async function storeState(
   for (let repeated = 0; repeated <= REPEATS; repeated++) {
     const row = await db.first<
       StateRow & { gone: Date | string | null }
-    >`select polar_id, state, as_of, coalesce(deleted_at, delete_at) as gone from polar_customers where server = ${server} and id = ${id}`
+    >`select polar_id, state, as_of, version, coalesce(deleted_at, delete_at) as gone from polar_customers where server = ${server} and id = ${id}`
     // The last word about a deleted customer does not count for a new one who has the external ID now.
     if (deleted && polarId && row?.polar_id && row.polar_id !== polarId) return dropped
     const read = row?.as_of ?? null
@@ -106,7 +110,8 @@ export async function storeState(
         await db.run`update polar_customers set check_at = ${asOf} where server = ${server} and id = ${id} and as_of = ${read}`
       return dropped
     }
-    const change = tells && !row?.gone ? accessChange(held, state, asOf, tells.benefits, tells.settle) : undefined
+    const isNews = !row?.gone && !(read === null && row?.version === LISTED)
+    const change = tells && isNews ? accessChange(held, state, asOf, tells.benefits, tells.settle) : undefined
     const next = following(held, state, asOf)
     if (change?.leaving.length) next.leaving = change.leaving
     const events = change ? await accessEvents(id, asOf, change) : []
@@ -162,11 +167,43 @@ export async function takeCustomer(
   return changes > 0
 }
 
+/** A customer that a list of Polar names. */
+export interface ListedCustomer {
+  id: string
+  polarId: string
+}
+
+/** The longest ID a key of MySQL holds. */
+const LONGEST_KEY = 191
+/** D1 binds at most 100 values. */
+const LISTED_AT_ONCE = 24
+
+/** Has the `customers` of a list read at `due`, but for those whose state is from after `since`, who are due sooner or who wait for what they paid. */
+export async function listCustomers(
+  db: Database,
+  server: PolarServer,
+  customers: ListedCustomer[],
+  { since, due }: { since: Date; due: Date },
+): Promise<void> {
+  const held = db.dialect === "mysql" ? customers.filter(({ id }) => id.length <= LONGEST_KEY) : customers
+  for (let from = 0; from < held.length; from += LISTED_AT_ONCE) {
+    const some = held.slice(from, from + LISTED_AT_ONCE)
+    const ids = listValues(some.map(({ id }) => id))
+    const rows = listedRows(some.map(({ id, polarId }) => [server, id, polarId, LISTED]))
+    await db.batch([
+      db.dialect === "mysql"
+        ? db.run`insert into polar_customers (server, id, polar_id, version) values ${rows} on duplicate key update id = values(id)`
+        : db.run`insert into polar_customers (server, id, polar_id, version) values ${rows} on conflict do nothing`,
+      db.run`update polar_customers set check_at = ${due} where server = ${server} and id in (${ids}) and waiting = 0 and (as_of is null or as_of < ${since}) and (check_at is null or check_at > ${due})`,
+    ])
+  }
+}
+
 /** Has a customer who may wait for what they paid read from Polar again at `at`, or sooner if that was due. */
 export async function checkBy(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
   await db.batch([
     newRow(db, server, id),
-    db.run`update polar_customers set waiting = 1, check_at = case when check_at < ${at} then check_at else ${at} end where server = ${server} and id = ${id}`,
+    db.run`update polar_customers set waiting = 1, version = case when as_of is null then null else version end, check_at = case when check_at < ${at} then check_at else ${at} end where server = ${server} and id = ${id}`,
   ])
 }
 
@@ -175,7 +212,7 @@ export async function checkFrom(db: Database, server: PolarServer, id: string, a
   await db.batch([
     newRow(db, server, id),
     // MySQL sets them in this order, and the first needs `waiting` as it was.
-    db.run`update polar_customers set check_at = case when waiting = 1 and check_at > ${at} then check_at else ${at} end, waiting = 1 where server = ${server} and id = ${id}`,
+    db.run`update polar_customers set check_at = case when waiting = 1 and check_at > ${at} then check_at else ${at} end, waiting = 1, version = case when as_of is null then null else version end where server = ${server} and id = ${id}`,
   ])
 }
 
