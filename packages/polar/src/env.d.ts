@@ -8,6 +8,9 @@ declare module "#hamur/polar/config" {
   export const products: Record<string, import("./types.ts").PolarProduct>
   export const meters: readonly string[]
   export const redirect: Required<NonNullable<import("./types.ts").PolarConfig["redirect"]>>
+  export const baseURL: string
+  /** `site.url` of the build; `null` without one. */
+  export const siteUrl: string | null
 }
 
 declare module "#hamur/polar/access" {

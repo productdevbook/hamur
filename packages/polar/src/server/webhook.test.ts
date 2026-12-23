@@ -15,6 +15,7 @@ import type { Database } from "../../../db/src/types.ts"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { claimCheckout, readCheckout, recordCheckout } from "./checkouts.ts"
 import { readCopy, storeState } from "./copy.ts"
 import { readState } from "./read-state.ts"
 import { createProducts } from "./products.ts"
@@ -277,6 +278,31 @@ describe("a product", () => {
     await expect(send({ ...changed(1, 1000), data: { id: "p1" } })).rejects.toThrow(
       "Polar sent a product.updated webhook that cannot be read",
     )
+  })
+})
+
+describe("an order", () => {
+  test("marks its checkout as paid, once and at the time it was made", async () => {
+    const key = { server: "sandbox", customer: "u1", product: "handbook" } as const
+    const until = at(0)
+    await claimCheckout(db, key, undefined, { to: "/account", back: "/pricing", until })
+    await recordCheckout(db, key, until, { id: "checkout-1", url: "https://polar.test/c", expiresAt: at(60) })
+    const order = (type: string, second: number, checkout: string | null, version?: string) => ({
+      ...stateChanged(
+        at(second),
+        { id: "order-1", created_at: at(second).toISOString(), checkout_id: checkout },
+        version,
+      ),
+      type,
+    })
+    expect(await send(order("order.paid", 1, null))).toBe(202)
+    expect(await send(order("order.paid", 1, "another"))).toBe(202)
+    expect((await readCheckout(db, key))?.paidAt).toBeUndefined()
+    expect(await send(order("order.paid", 2, "checkout-1", "2026-10"))).toBe(202)
+    expect(await send(order("order.refunded", 3, "checkout-1"))).toBe(202)
+    expect((await readCheckout(db, key))?.paidAt).toEqual(at(2))
+    expect(asked).toEqual([])
+    expect(logged.join("\n")).not.toContain("checkout-1")
   })
 })
 

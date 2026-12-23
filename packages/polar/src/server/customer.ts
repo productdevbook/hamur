@@ -2,6 +2,13 @@ import type { HamurEvent } from "hamur/server"
 import { DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 
+/** Who pays, as the app knows them; `email` and `name` are what the source has there. */
+export interface Customer {
+  id: string
+  email?: unknown
+  name?: unknown
+}
+
 export interface CustomerSources {
   /** The function of the file in `polar.customer`. */
   customerFile: ((event: HamurEvent) => Promise<unknown>) | undefined
@@ -24,13 +31,14 @@ export function customerId(subject: string, value: unknown): string {
 export async function requestCustomer(
   event: HamurEvent,
   { customerFile, sessionUser }: CustomerSources,
-): Promise<string | undefined> {
-  if (customerFile) {
-    const customer = (await customerFile(event)) as { id?: unknown } | null | undefined
-    return customer ? customerId("the id that polar.customer returns", customer.id) : undefined
+): Promise<Customer | undefined> {
+  const customerOf = (subject: string, found: unknown): Customer | undefined => {
+    if (!found) return undefined
+    const { id, email, name } = found as Record<string, unknown>
+    return { id: customerId(subject, id), email, name }
   }
+  if (customerFile) return customerOf("the id that polar.customer returns", await customerFile(event))
   // A request with an access token has no session: its user is on the context.
   const { accessToken, user: tokenUser } = event.context as { accessToken?: unknown; user?: unknown }
-  const user = (accessToken ? tokenUser : await sessionUser?.(event)) as { id?: unknown } | null | undefined
-  return user ? customerId("the id of the signed-in user", user.id) : undefined
+  return customerOf("the id of the signed-in user", accessToken ? tokenUser : await sessionUser?.(event))
 }

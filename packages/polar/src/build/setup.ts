@@ -61,6 +61,8 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
         products: options.products,
         meters: options.meters,
         redirect: options.redirect,
+        baseURL: app.baseURL,
+        siteUrl: hamur.options.site.url ?? (process.env.HAMUR_SITE_URL || null),
       })
         .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
         .join(""),

@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, and a fake Polar for `hamur dev` and tests. It starts no checkout. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -73,7 +73,7 @@ The interface behind the three names. Typegen fills it in from the options, in `
 
 ### The webhook
 
-The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed`, `customer.deleted`, `product.created` and `product.updated`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
+The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed`, `customer.deleted`, `product.created`, `product.updated`, `order.paid` and `order.refunded`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
 
 A webhook is Polar's when one of the secrets signed its ID, its time and its bytes ([Standard Webhooks](https://www.standardwebhooks.com)), and its time is at most 5 minutes from the server's.
 
@@ -87,7 +87,7 @@ A webhook is Polar's when one of the secrets signed its ID, its time and its byt
 
 The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them and Polar's own ID of the customer, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row. A customer deleted in Polar is found by that ID, since Polar takes the external one away, and has nothing from then on.
 
-A product webhook changes the row of `polar_products` that [`getProducts`](#getproducts) reads.
+A product webhook changes the row of `polar_products` that [`getProducts`](#getproducts) reads. An order webhook marks the checkout it came from as paid.
 
 An endpoint with another API version sends other fields. The module then reads the customer or the product from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
 
@@ -154,7 +154,7 @@ interface Billing {
 }
 ```
 
-A Polar organization may serve several apps, so a benefit or a meter that the options do not list is left out. A subscription whose payment failed is not in `subscriptions`; `access` keeps its benefits for as long as Polar does. `activating` is empty in this version, which starts no checkout.
+A Polar organization may serve several apps, so a benefit or a meter that the options do not list is left out. A subscription whose payment failed is not in `subscriptions`; `access` keeps its benefits for as long as Polar does. `activating` names what was paid in the last hour through [`startCheckout`](#startcheckout) and has a benefit that is not granted yet.
 
 ### `refreshBilling`
 
@@ -192,6 +192,75 @@ interface Product {
 ```
 
 `price` is the first fixed price. It is `null` for a free product and for a price the buyer chooses or that goes by seats, units or usage; write that one on the page yourself. A month of trial counts as 30 days and a year as 365.
+
+### `startCheckout`
+
+```ts
+function startCheckout(
+  event: HamurEvent,
+  product: ProductName,
+  options?: CheckoutOptions,
+): Promise<HamurRedirect | ActionFailure<CheckoutFailure>>
+```
+
+Sends the visitor to Polar's checkout for one product. Return its answer from a handler that a form posts to; the form works without JavaScript too.
+
+```ts
+// server/billing.ts
+import { startCheckout } from "@hamur/polar/server"
+import { defineHandler } from "hamur/server"
+
+export const buyPro = defineHandler({
+  method: "POST",
+  handler: (_, { event }) => startCheckout(event, "pro-monthly", { back: "/pricing" }),
+})
+```
+
+The buyer is the customer of the event, as for [`Who`](#who); without one it throws a 401. Polar gets their ID, the email and the name when the user or the file of `polar.customer` has them, and the visitor's address when it is a public one. The access token needs the scopes `checkouts:write`, `checkouts:read`, `subscriptions:read` and `customers:read`.
+
+A customer has one open checkout for a product. A second click, a second tab and another instance get the same address, with the options of the first call, until the checkout is paid, fails or expires after 24 hours. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does.
+
+### `CheckoutOptions`
+
+```ts
+interface CheckoutOptions {
+  to?: string // the page after the payment, default polar.redirect.account
+  back?: string // the page of a buyer who does not pay, default polar.redirect.pricing
+  trial?: false // sells without the product's trial
+  discount?: string // the ID of a discount in Polar
+  metadata?: Record<string, string | number | boolean>
+  additional?: boolean // sells beside what the customer has
+}
+```
+
+`to` and `back` are paths of the app without `app.baseURL`. Another address is an error, so one out of a query leads nowhere else: `startCheckout: to must be a path of the app, such as "/account" (got "https://evil.example/")`.
+
+### `CheckoutFailure`
+
+```ts
+type CheckoutFailure =
+  | { reason: "subscribed" | "unpaid"; product: ProductName | null } // null: a product the config does not list
+  | { reason: "owned" | "busy" }
+```
+
+The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
+
+| `reason`     | When                                                                                                                                                                  |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscribed` | the product is a subscription and the customer has one, of `product`                                                                                                  |
+| `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed or that is paused                                                            |
+| `owned`      | every benefit of the product is open already, or the customer paid for it within the hour and Polar has not granted it yet. A product without benefits is never owned |
+| `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                             |
+
+`additional: true` leaves out the first three. It does not make a second checkout beside an open one.
+
+### The way back
+
+Polar sends the buyer to `GET /_hamur/polar/return` below `app.baseURL`, on the origin of `site.url`, or under `hamur dev` on the one the browser asked. It answers a redirect to `to` when the checkout is paid and to `back` when it is not. After a payment it reads the customer from Polar, up to four times in 4 seconds, so access is there before the webhook is. The ID in the address opens nothing: one that is unknown or another customer's leads to `polar.redirect.account`.
+
+It answers before the steps of the app's own `server/index.ts`, so a file of `polar.customer` must find the customer from the request, not from what such a step put in `event.context`.
+
+When Polar takes longer than that, [`getBilling`](#getbilling) names the product in `activating`, for a page that says the payment has arrived.
 
 ### `polarRequest`
 

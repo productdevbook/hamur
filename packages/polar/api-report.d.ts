@@ -57,6 +57,22 @@ declare module "@hamur/polar/server" {
     >
     activating: ProductName[]
   }
+  export type CheckoutFailure =
+    | {
+        reason: "subscribed" | "unpaid"
+        product: ProductName | null
+      }
+    | {
+        reason: "owned" | "busy"
+      }
+  export interface CheckoutOptions {
+    to?: string
+    back?: string
+    trial?: false
+    discount?: string
+    metadata?: Record<string, string | number | boolean>
+    additional?: boolean
+  }
   interface HamurPolar {}
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
@@ -95,6 +111,11 @@ declare module "@hamur/polar/server" {
   export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
   export function refreshBilling(who: Who): Promise<Billing>
+  export function startCheckout(
+    event: HamurEvent,
+    product: ProductName,
+    options?: CheckoutOptions,
+  ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>>
 }
 
 // @hamur/polar/middleware
