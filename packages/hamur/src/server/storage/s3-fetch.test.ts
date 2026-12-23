@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
+import { createServer } from "node:http"
 import { fetchS3 } from "./s3-fetch.ts"
 
 const silence = 500
@@ -34,6 +35,43 @@ const peer = Bun.serve({
 afterAll(() => peer.stop(true))
 
 const credentials = { endpoint: peer.url.origin, bucket: "test", accessKeyId: "k", secretAccessKey: "s" }
+
+test("Bun can replay a buffered S3 PUT when a pooled socket closes on reuse", async () => {
+  const ports = new Set<number>()
+  const stored: string[] = []
+  let dropped = 0
+  const server = createServer(async (request, response) => {
+    const port = request.socket.remotePort!
+    if (ports.has(port)) {
+      dropped++
+      request.socket.destroy()
+      return
+    }
+    ports.add(port)
+    let body = ""
+    for await (const chunk of request) body += chunk
+    stored.push(body)
+    response.writeHead(200, { "content-length": "0" })
+    response.end()
+  })
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready))
+  try {
+    const address = server.address()
+    if (!address || typeof address === "string") throw new Error("Missing test server address")
+    const endpoint = `http://127.0.0.1:${address.port}`
+    const options = { ...credentials, endpoint }
+    const warm = await fetchS3(options, { method: "GET", key: "warm" })
+    await warm.text()
+    const body = new TextEncoder().encode("value")
+    const response = await fetchS3(options, { method: "PUT", key: "key", body })
+    await response.body?.cancel()
+    expect(dropped).toBe(1)
+    expect(stored).toEqual(["", "value"])
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
 
 test("S3 reports an interrupted write as unconfirmed", async () => {
   const dropped = Bun.serve({

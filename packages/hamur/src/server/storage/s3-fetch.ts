@@ -25,7 +25,7 @@ function upload(request: Request, length: number, sent: () => void): ReadableStr
   return FixedLengthStream ? body.pipeThrough(new FixedLengthStream(length)) : body
 }
 
-/** Both S3 drivers sign the original bytes. Start the response clock when fetch drains the upload.
+/** Use socket progress on Bun for buffered PUTs. Otherwise start the clock when fetch drains the upload.
  * On download, time only reads waiting for data: a slow downstream reader sets its own pace. */
 export async function fetchS3(credentials: S3Credentials, input: S3Request, silence = SILENCE_MS): Promise<Response> {
   const request = await signS3Request(credentials, input)
@@ -37,8 +37,14 @@ export async function fetchS3(credentials: S3Credentials, input: S3Request, sile
         ? " The server did not confirm the deletion. The object may have been deleted."
         : ""
   const abort = new AbortController()
+  // Bun can replay a buffered PUT on a stale pooled connection only if it still has the bytes.
+  // Its socket timer resets on both writes and reads, so no upload wrapper is needed.
+  const bufferedPut = typeof Bun !== "undefined" && method === "PUT" && !(input.body instanceof ReadableStream)
+  const timeout = () =>
+    new DOMException(`S3 ${method} timed out after ${silence / 1000} s of silence.${uncertain}`, "TimeoutError")
   function failure(error: unknown): unknown {
     if (abort.signal.aborted) return abort.signal.reason
+    if (bufferedPut && error instanceof DOMException && error.name === "TimeoutError") return timeout()
     if (!uncertain) return error
     const cause = error as { code?: string; cause?: { code?: string } } | undefined
     const code = cause?.code ?? cause?.cause?.code
@@ -48,13 +54,7 @@ export async function fetchS3(credentials: S3Credentials, input: S3Request, sile
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const wait = () => {
-    timer = setTimeout(
-      () =>
-        abort.abort(
-          new DOMException(`S3 ${method} timed out after ${silence / 1000} s of silence.${uncertain}`, "TimeoutError"),
-        ),
-      silence,
-    )
+    timer = setTimeout(() => abort.abort(timeout()), silence)
   }
   const bytes = input.body
   const length =
@@ -68,8 +68,9 @@ export async function fetchS3(credentials: S3Credentials, input: S3Request, sile
   let answered = false
   let response: Response
   try {
-    const init: RequestInit & { duplex?: "half" } = { signal: abort.signal }
-    if (request.body && length > 0) {
+    const init: RequestInit & { duplex?: "half"; timeout?: number } = { signal: abort.signal }
+    if (bufferedPut) init.timeout = silence
+    else if (request.body && length > 0) {
       request.headers.set("content-length", String(length))
       init.body = upload(request, length, () => {
         if (!answered) wait()
