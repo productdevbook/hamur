@@ -1,0 +1,6 @@
+node_modules
+.hamur
+.output
+.data
+.env
+.env.sandbox

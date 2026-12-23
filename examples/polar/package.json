@@ -1,0 +1,31 @@
+{
+  "name": "polar",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "preview": "hamur preview",
+    "test": "bun test",
+    "typecheck": "hamur typegen && tsc --noEmit",
+    "postinstall": "hamur typegen"
+  },
+  "dependencies": {
+    "@hamur/adapter-react": "0.6.0",
+    "@hamur/auth": "0.6.0",
+    "@hamur/db": "0.6.0",
+    "@hamur/polar": "0.6.0",
+    "hamur": "0.6.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2"
+  }
+}
