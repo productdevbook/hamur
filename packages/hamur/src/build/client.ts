@@ -238,14 +238,14 @@ async function dropScripts(metafile: Bun.BuildMetafile, outdir: string): Promise
 
 /**
  * Deletes the scripts that only the style entries `styles` reach. What an entry of `shipped`, or one a hook added, reaches through
- * static and dynamic imports stays, so a chunk an island shares with a layout does too. Returns what the manifest keeps of the deleted ones.
+ * static and dynamic imports stays, so a chunk an island shares with a layout does too. Returns a hash of the deleted ones and the ids of the handlers they name.
  */
 async function dropUnshipped(
   hamur: HamurContext,
   metafile: Bun.BuildMetafile,
   config: Bun.BuildConfig,
   { styles, shipped }: { styles: string[]; shipped: string[] },
-): Promise<Manifest["unshipped"]> {
+): Promise<{ hash: string; handlers: Set<string> } | undefined> {
   const { outputs } = metafile
   const outdir = config.outdir!
   const nameOf = (path: string) => path.replace(/^\.\//, "")
@@ -294,7 +294,11 @@ async function dropUnshipped(
     await Promise.all([rm(file, { force: true }), rm(`${file}.map`, { force: true })])
   }
   if (!hashes.length) return undefined
-  return { hash: fileHash(hashes.toSorted().join("\n"), salt), handlers: [...handlers].toSorted() }
+  return { hash: fileHash(hashes.toSorted().join("\n"), salt), handlers }
+}
+
+function keepHandlers(manifest: Manifest, ids: string[]): void {
+  if (ids.length) manifest.handlers = [...new Set(ids)].toSorted()
 }
 
 /** Whether a metafile input is an island reference, a file of `.hamur/islands/<library>/`. */
@@ -347,7 +351,7 @@ export async function warnStreamedIslands(hamur: HamurContext, held: ReadonlyMap
 
 export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const { options, adapter } = hamur
-  await preparePageStyles(hamur)
+  const handed = await preparePageStyles(hamur)
   const stylesOnly = !options.app.scripts
   const once = !stylesOnly && bundlesOnce(hamur)
   const noEntry = !stylesOnly && !once && !hydratesDocuments(hamur)
@@ -475,6 +479,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     await cssNames(output.metafile!)
     hamur.precacheExclusion = await exclusion(output.metafile!)
     const manifest = singleManifest(hamur, output.metafile!)
+    keepHandlers(manifest, handed)
     if (Object.keys(options.app.importMap).length) manifest.importMap = { ...options.app.importMap }
     if (options.build.sri) manifest.integrity = await integrity(output.metafile!, options.build.sri)
     const inlined = inline ? Number.MAX_SAFE_INTEGER : options.build.inlineStyles
@@ -530,7 +535,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ? { reference: referenceInput(hamur), onForeign: (key, libraries) => void held.set(key, libraries) }
       : {}),
   })
-  if (unshipped) manifest.unshipped = unshipped
+  if (unshipped) manifest.unshipped = unshipped.hash
+  keepHandlers(manifest, [...handed, ...(unshipped?.handlers ?? [])])
   await unlinkRepeatedStyles(manifest, config.outdir!, publicPath(hamur))
   await dropStyleScripts(
     metafile,

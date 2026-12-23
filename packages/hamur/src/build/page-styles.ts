@@ -4,6 +4,7 @@ import { slashPath } from "../shared/slash-path.ts"
 import { markedStyles } from "../shared/style-mark.ts"
 import { assetPlugin, devAssetUrl } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
+import { doorTable, handedHandlers } from "./functions.ts"
 import { resetIslandOnly } from "./island-only.ts"
 import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import {
@@ -86,7 +87,11 @@ interface PageStyles {
   styles: Map<string, string[]>
   /** The real path of each file the build read. */
   inputs: Set<string>
+  /** The ids of the handlers the files hand on, to a form for one. */
+  handlers: string[]
 }
+
+const NO_STYLES: PageStyles = { styles: new Map(), inputs: new Set(), handlers: [] }
 
 const MARK_RULE = /(?:#hamur-style-[0-9a-f]+\s*,?\s*)+\{[^}]*\}/g
 /** A save of one cannot change a list; a CSS module's `composes … from` can. */
@@ -104,6 +109,29 @@ function unmarkedStyle({ inputs, outputs }: Bun.BuildMetafile, bundle: string, i
   for (const { imports } of Object.values(inputs))
     for (const { path, original } of imports) if (path === found && original !== undefined) return original
   return found
+}
+
+/** What the code from `entries` hands on; a chunk only the definition of a handler reaches is the server's own code. */
+async function handlersOf(
+  hamur: HamurContext,
+  { outputs }: Bun.BuildMetafile,
+  artifacts: ReadonlyMap<string, Bun.BuildArtifact>,
+  entries: ReadonlySet<string>,
+): Promise<string[]> {
+  const chunks = new Map(Object.entries(outputs).map(([path, output]) => [outputKey(path), output]))
+  const definitions = new Set([...doorTable(hamur).files.keys()].map(realPath))
+  const pointOf = (path: string) => {
+    const point = chunks.get(path)?.entryPoint
+    return point === undefined ? undefined : realPath(metafilePath(point))
+  }
+  const reached = new Set([...chunks.keys()].filter((path) => entries.has(pointOf(path) ?? "")))
+  for (const path of reached)
+    for (const { path: target } of chunks.get(path)!.imports) {
+      const key = outputKey(target)
+      if (chunks.has(key) && !definitions.has(pointOf(key) ?? "")) reached.add(key)
+    }
+  const texts = [...reached].flatMap((path) => (path.endsWith(".css") ? [] : (artifacts.get(path)?.text() ?? [])))
+  return [...new Set((await Promise.all(texts)).flatMap(handedHandlers))]
 }
 
 async function readPageStyles(hamur: HamurContext, listed: Listed[], graph: ServerGraph): Promise<PageStyles> {
@@ -157,7 +185,11 @@ async function readPageStyles(hamur: HamurContext, listed: Listed[], graph: Serv
       )
     styles.set(file, ids)
   }
-  return { styles, inputs: new Set(Object.keys(metafile.inputs).map((input) => realPath(metafilePath(input)))) }
+  return {
+    styles,
+    inputs: new Set(Object.keys(metafile.inputs).map((input) => realPath(metafilePath(input)))),
+    handlers: await handlersOf(hamur, metafile, artifacts, new Set(entrypoints.map(realPath))),
+  }
 }
 
 /**
@@ -174,11 +206,14 @@ export async function pageStyles(
 
 /**
  * Lists the stylesheets of each page whose client module stands for the page file, and of each server-only component and server
- * island, so their client modules can import them; no build runs without such a file.
+ * island, so their client modules can import them; no build runs without such a file. Returns the ids of the handlers those files
+ * hand on, which the client build, having no code of them, does not name.
  */
-export async function preparePageStyles(hamur: HamurContext): Promise<void> {
+export async function preparePageStyles(hamur: HamurContext): Promise<string[]> {
   const listed = listedFiles(hamur)
-  setPageStyles(hamur, listed.length ? (await readPageStyles(hamur, listed, productionConfig)).styles : new Map())
+  const { styles, handlers } = listed.length ? await readPageStyles(hamur, listed, productionConfig) : NO_STYLES
+  setPageStyles(hamur, styles)
+  return handlers
 }
 
 export interface DevPageStyles {

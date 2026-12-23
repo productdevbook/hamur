@@ -1744,10 +1744,8 @@ declare module "hamur" {
     inline?: Record<string, string>
     integrity?: Record<string, string>
     routeManifest?: Record<string, ManifestRoute[]>
-    unshipped?: {
-      hash: string
-      handlers: string[]
-    }
+    unshipped?: string
+    handlers?: string[]
     deploymentId?: string
   }
   interface ManifestRoute {
@@ -11735,7 +11733,7 @@ declare module "hamur/kit" {
     readonly HAMUR_W1186: {
       readonly title: "A server function export has no endpoint"
       readonly message: "{file} exports {names}, which no client code reaches and which {verb} no route: {pronoun} {verb} no endpoint"
-      readonly cause: "An export of the server door has no route and no client code calls it, so it has no endpoint."
+      readonly cause: "An export of the server door has no route, no client code calls it, and no island page or server-only component hands it to a form, so it has no endpoint."
       readonly fix: "Call it from client code, or give it a `route`, or remove it."
     }
     readonly HAMUR_W1187: {
@@ -13661,6 +13659,18 @@ declare module "hamur/kit" {
       readonly message: "load files are gone; the {owner} names its data in export const reads. {next}"
       readonly cause: "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file."
       readonly fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand."
+    }
+    readonly HAMUR_W1508: {
+      readonly title: "A stylesheet holds a Tailwind directive nothing compiled"
+      readonly message: '{file} keeps @{directive} in the built CSS{more}, which only Tailwind CSS compiles: add tailwind() of "@hamur/tailwind" to use in hamur.config.ts'
+      readonly cause: "A stylesheet of the client build imports `tailwindcss` or uses `@tailwind`, `@apply` or `@theme`, and no module or plugin compiled it. A browser skips such a rule, so the page has none of its styles."
+      readonly fix: "Install `@hamur/tailwind` with its peers and write `use: [tailwind()]`. The module compiles `.css` files: with it in `use`, move a rule of a style block into one."
+    }
+    readonly HAMUR_W1509: {
+      readonly title: "A file of public/ hides a page"
+      readonly message: "{file} answers {path} before the page {page}: delete the file, or the page"
+      readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
+      readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
     }
   } & {
     readonly HAMUR_W3001: {
@@ -15815,6 +15825,7 @@ declare module "hamur/kit" {
       readonly message: 'Unknown route rule key "{key}" in {rule}{hint}{from}'
       readonly cause: "A key of a route rule in `routeRules`, `addRouteRules` or a page's `meta.rules` is neither one of Hamur's rule keys nor a key an installed module declares in its `routeRuleKeys`. The rule keeps it, and `getRouteRules` returns it, but nothing in Hamur reads it."
       readonly fix: "Fix the spelling, install the module that declares the key, or remove it. The message names the closest known key."
+      readonly retired: true
     }
     readonly HAMUR_E0260: {
       readonly title: "hamur migrate refuses a Qwik 1 app"
@@ -15996,6 +16007,12 @@ declare module "hamur/kit" {
       readonly message: "Insufficient filesystem space ({reason})"
       readonly cause: "The filesystem could not allocate space for a write."
       readonly fix: "Free space on the affected filesystem and check its quota and available inodes before retrying."
+    }
+    readonly HAMUR_E0289: {
+      readonly title: "A redirects JSON entry has an unknown key"
+      readonly message: "Unknown key in the redirects JSON: {problem}"
+      readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
+      readonly fix: "Write the key the message names, or remove it."
     }
   } & {
     readonly HAMUR_E2001: {
@@ -20031,10 +20048,8 @@ declare module "hamur/kit" {
     inline?: Record<string, string>
     integrity?: Record<string, string>
     routeManifest?: Record<string, ManifestRoute[]>
-    unshipped?: {
-      hash: string
-      handlers: string[]
-    }
+    unshipped?: string
+    handlers?: string[]
     deploymentId?: string
   }
   interface ManifestRoute {
@@ -24751,7 +24766,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_W1186: {
       readonly title: "A server function export has no endpoint"
       readonly message: "{file} exports {names}, which no client code reaches and which {verb} no route: {pronoun} {verb} no endpoint"
-      readonly cause: "An export of the server door has no route and no client code calls it, so it has no endpoint."
+      readonly cause: "An export of the server door has no route, no client code calls it, and no island page or server-only component hands it to a form, so it has no endpoint."
       readonly fix: "Call it from client code, or give it a `route`, or remove it."
     }
     readonly HAMUR_W1187: {
@@ -26677,6 +26692,18 @@ declare module "hamur/adapter" {
       readonly message: "load files are gone; the {owner} names its data in export const reads. {next}"
       readonly cause: "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file."
       readonly fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand."
+    }
+    readonly HAMUR_W1508: {
+      readonly title: "A stylesheet holds a Tailwind directive nothing compiled"
+      readonly message: '{file} keeps @{directive} in the built CSS{more}, which only Tailwind CSS compiles: add tailwind() of "@hamur/tailwind" to use in hamur.config.ts'
+      readonly cause: "A stylesheet of the client build imports `tailwindcss` or uses `@tailwind`, `@apply` or `@theme`, and no module or plugin compiled it. A browser skips such a rule, so the page has none of its styles."
+      readonly fix: "Install `@hamur/tailwind` with its peers and write `use: [tailwind()]`. The module compiles `.css` files: with it in `use`, move a rule of a style block into one."
+    }
+    readonly HAMUR_W1509: {
+      readonly title: "A file of public/ hides a page"
+      readonly message: "{file} answers {path} before the page {page}: delete the file, or the page"
+      readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
+      readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
     }
   } & {
     readonly HAMUR_W3001: {
@@ -28831,6 +28858,7 @@ declare module "hamur/adapter" {
       readonly message: 'Unknown route rule key "{key}" in {rule}{hint}{from}'
       readonly cause: "A key of a route rule in `routeRules`, `addRouteRules` or a page's `meta.rules` is neither one of Hamur's rule keys nor a key an installed module declares in its `routeRuleKeys`. The rule keeps it, and `getRouteRules` returns it, but nothing in Hamur reads it."
       readonly fix: "Fix the spelling, install the module that declares the key, or remove it. The message names the closest known key."
+      readonly retired: true
     }
     readonly HAMUR_E0260: {
       readonly title: "hamur migrate refuses a Qwik 1 app"
@@ -29012,6 +29040,12 @@ declare module "hamur/adapter" {
       readonly message: "Insufficient filesystem space ({reason})"
       readonly cause: "The filesystem could not allocate space for a write."
       readonly fix: "Free space on the affected filesystem and check its quota and available inodes before retrying."
+    }
+    readonly HAMUR_E0289: {
+      readonly title: "A redirects JSON entry has an unknown key"
+      readonly message: "Unknown key in the redirects JSON: {problem}"
+      readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
+      readonly fix: "Write the key the message names, or remove it."
     }
   } & {
     readonly HAMUR_E2001: {
@@ -33352,10 +33386,8 @@ declare module "hamur/adapter" {
     inline?: Record<string, string>
     integrity?: Record<string, string>
     routeManifest?: Record<string, ManifestRoute[]>
-    unshipped?: {
-      hash: string
-      handlers: string[]
-    }
+    unshipped?: string
+    handlers?: string[]
     deploymentId?: string
   }
   interface ManifestRoute {
@@ -40523,10 +40555,8 @@ declare module "hamur/test" {
     inline?: Record<string, string>
     integrity?: Record<string, string>
     routeManifest?: Record<string, ManifestRoute[]>
-    unshipped?: {
-      hash: string
-      handlers: string[]
-    }
+    unshipped?: string
+    handlers?: string[]
     deploymentId?: string
   }
   interface ManifestRoute {

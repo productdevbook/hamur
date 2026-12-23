@@ -1180,7 +1180,8 @@ export const DIAGNOSTICS = {
     title: "A server function export has no endpoint",
     message:
       "{file} exports {names}, which no client code reaches and which {verb} no route: {pronoun} {verb} no endpoint",
-    cause: "An export of the server door has no route and no client code calls it, so it has no endpoint.",
+    cause:
+      "An export of the server door has no route, no client code calls it, and no island page or server-only component hands it to a form, so it has no endpoint.",
     fix: "Call it from client code, or give it a `route`, or remove it.",
   },
   HAMUR_W1187: {
@@ -3339,5 +3340,20 @@ export const DIAGNOSTICS = {
     cause:
       "A `.load` file sits beside a page or a layout. A page and a layout name their data in `export const reads`, and the build reads no load file.",
     fix: "Run `hamur upgrade --fix`, which writes the reads, or write them by hand and delete the file. A `.load.tsx` or `.load.jsx` file, which the command does not read, is always written by hand.",
+  },
+  HAMUR_W1508: {
+    title: "A stylesheet holds a Tailwind directive nothing compiled",
+    message:
+      '{file} keeps @{directive} in the built CSS{more}, which only Tailwind CSS compiles: add tailwind() of "@hamur/tailwind" to use in hamur.config.ts',
+    cause:
+      "A stylesheet of the client build imports `tailwindcss` or uses `@tailwind`, `@apply` or `@theme`, and no module or plugin compiled it. A browser skips such a rule, so the page has none of its styles.",
+    fix: "Install `@hamur/tailwind` with its peers and write `use: [tailwind()]`. The module compiles `.css` files: with it in `use`, move a rule of a style block into one.",
+  },
+  HAMUR_W1509: {
+    title: "A file of public/ hides a page",
+    message: "{file} answers {path} before the page {page}: delete the file, or the page",
+    cause:
+      "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page.",
+    fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

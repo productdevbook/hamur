@@ -1,4 +1,5 @@
 import { isEnvRef } from "../shared/env-ref.ts"
+import { suggest } from "../shared/suggest.ts"
 
 export function show(value: unknown): string {
   if (value === undefined) return "undefined"
@@ -32,6 +33,39 @@ export function checkBoolean(path: string, value: unknown, problems: string[]): 
 }
 
 export const quoted = (values: readonly unknown[]): string => values.map((value) => JSON.stringify(value)).join(", ")
+
+/** One problem per key of `value` outside `keys`, naming the key to write. */
+export function unknownKeys(path: string, value: object, keys: readonly string[], problems: string[]): void {
+  for (const [name, given] of Object.entries(value)) {
+    if (given === undefined || keys.includes(name)) continue
+    const near = suggest(name, keys)
+    const written = keys.length > 1 ? `${keys.slice(0, -1).join(", ")} or ${keys.at(-1)}` : keys.join("")
+    problems.push(
+      `${path} has no key ${JSON.stringify(name)}; ${near === undefined ? `use ${written}` : `did you mean ${JSON.stringify(near)}?`}`,
+    )
+  }
+}
+
+/** The keys other tools set a redirect's status with, and what to write for each. */
+const FOREIGN_STATUS: Record<string, (value: unknown) => string> = {
+  permanent: () => "status: 308",
+  statusCode: (value) => `status: ${show(value)}`,
+}
+
+/** `unknownKeys` of a redirect. */
+export function redirectKeyProblems(
+  path: string,
+  { ...redirect }: Record<string, unknown>,
+  keys: readonly string[],
+  problems: string[],
+): void {
+  for (const [name, written] of Object.entries(FOREIGN_STATUS)) {
+    if (!Object.hasOwn(redirect, name)) continue
+    problems.push(`${path} has no key "${name}"; write ${written(redirect[name])}`)
+    delete redirect[name]
+  }
+  unknownKeys(path, redirect, keys, problems)
+}
 
 /** The value at the dotted `path` of `root`; `undefined` where a step is not an object. */
 export const valueAt = (root: unknown, path: string): unknown =>

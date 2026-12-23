@@ -65,39 +65,18 @@ PROPFIND /items/1 {accept: text/html}
     calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 
 GET /things/1
-PUT /things/1
-DELETE /things/1
-PROPFIND /things/1
-    405 Method Not Allowed
-    the default security headers
-    allow: POST
-    content-type: application/json; charset=utf-8
-    vary: accept
-    body: {"status":405,"message":"Method Not Allowed"}
-    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
-
 GET /things/1 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    vary: accept
     body: 1205 bytes, sha256 a9d4c357ebc6c901
     calls: hook request > render thing > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /things/1
-    405 Method Not Allowed
-    the default security headers
-    allow: POST
-    content-type: application/json; charset=utf-8
-    vary: accept
-    body: none
-    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
-
 HEAD /things/1 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    vary: accept
     body: none
     calls: hook request > render thing > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
@@ -105,7 +84,7 @@ OPTIONS /things/1
 OPTIONS /things/1 {accept: text/html}
     204
     the default security headers
-    allow: OPTIONS, POST
+    allow: GET, HEAD, OPTIONS, POST
     body: none
     calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
 
@@ -117,12 +96,23 @@ POST /things/1 {accept: text/html}
     body: {"b":"1"}
     calls: hook request > handler thing > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
+PUT /things/1
+DELETE /things/1
+PROPFIND /things/1
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, POST
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
 PUT /things/1 {accept: text/html}
 DELETE /things/1 {accept: text/html}
 PROPFIND /things/1 {accept: text/html}
     405 Method Not Allowed
     the default security headers
-    allow: POST
+    allow: GET, HEAD, POST
     content-type: text/html; charset=utf-8
     vary: accept
     body: 593 bytes, sha256 f15b9109c1bb1df7

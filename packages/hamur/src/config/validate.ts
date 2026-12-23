@@ -33,7 +33,7 @@ import {
   type RuleEntry,
 } from "../shared/route-rules.ts"
 import { THEME_NAMES } from "../markdown/highlight/themes.ts"
-import { checkBoolean, HEADER_NAME, isInteger, isObject, isRemovedSecret, show } from "./checks.ts"
+import { checkBoolean, HEADER_NAME, isInteger, isObject, isRemovedSecret, show, unknownKeys } from "./checks.ts"
 import {
   APP_CONFIG,
   AUDIT_CONFIG,
@@ -799,6 +799,7 @@ function whenProblems(at: string, when: unknown): string[] {
   if (!isObject(when) || (when.has === undefined && when.missing === undefined))
     return [`${at}.when must set has or missing`]
   const problems: string[] = []
+  unknownKeys(`${at}.when`, when, ["has", "missing"], problems)
   for (const side of ["has", "missing"]) {
     const list = when[side]
     if (list === undefined) continue
@@ -812,6 +813,9 @@ function whenProblems(at: string, when: unknown): string[] {
 function conditionProblems(at: string, condition: unknown): string[] {
   if (!isObject(condition) || !CONDITION_TYPES.includes(condition.type as string))
     return [`${at}.type must be header, cookie, query or host`]
+  const unknown: string[] = []
+  unknownKeys(at, condition, ["type", "key", "value"], unknown)
+  if (unknown.length) return unknown
   const { type, key, value } = condition
   if (type === "host") {
     if (key !== undefined) return [`${at}: a host condition takes value, not key`]
@@ -971,34 +975,17 @@ function listedRules(rules: unknown): ListedRule[] {
   })
 }
 
-/** The problems the module rule keys' rows find in `rules`, each key checked by the row of the module that owns it. */
+/** What only the installed modules' rule keys tell of `rules`: a key that is neither Hamur's nor one of theirs, and what the row of the module that owns a key finds. */
 export function moduleRuleProblems(rules: unknown, rows: ReadonlyMap<string, RouteRuleKey>): string[] {
   const problems: string[] = []
-  for (const { at, rule } of listedRules(rules))
+  const known = [...Object.keys(ROUTE_RULE_KEYS), ...rows.keys()]
+  for (const { at, rule, entry } of listedRules(rules)) {
+    const { appMiddleware: _removed, ...own } = rule
+    unknownKeys(at, own, entry ? [...known, "when"] : known, problems)
     for (const [name, value] of Object.entries(rule))
       if (value !== undefined) rows.get(name)?.check?.(value, `${at}.${name}`, problems)
-  return problems
-}
-
-/** One line per rule key that is neither Hamur's nor a module rule key, for a warning. */
-export function unknownRuleKeyLines(rules: unknown, moduleKeys: Iterable<string>, from = ""): string[] {
-  const known = [...Object.keys(ROUTE_RULE_KEYS), ...moduleKeys]
-  const lines: string[] = []
-  for (const { at, rule, entry } of listedRules(rules)) {
-    for (const name of Object.keys(rule)) {
-      if (known.includes(name) || name === "appMiddleware" || (entry && name === "when")) continue
-      const hint = suggest(name, known)
-      lines.push(
-        diagnostic("HAMUR_W0259", {
-          key: name,
-          rule: at,
-          hint: hint ? ` (did you mean "${hint}"?)` : "",
-          from,
-        }),
-      )
-    }
   }
-  return lines
+  return problems
 }
 
 /**

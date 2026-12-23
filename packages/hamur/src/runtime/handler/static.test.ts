@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import type { LazyRoute } from "../../app/routes.ts"
 import type { RouteRule } from "../../config/types.ts"
-import type { StaticFile } from "../../shared/static.ts"
+import type { StaticFile, StaticOptions } from "../../shared/static.ts"
 import { createAppHandler, type AppHandlerOptions } from "../handler.ts"
 
 const basic = (credentials: string) => `Basic ${Buffer.from(credentials).toString("base64")}`
@@ -16,7 +16,9 @@ const reader = (files: Record<string, string>) => ({
 /** The reader of a build that wrote its table; a name of `gone` is in the table and no longer on the disk. */
 const listing = (files: Record<string, string>, gone: string[] = []) => ({
   ...reader(files),
-  table: Object.fromEntries([...Object.keys(files), ...gone].map((name) => [name, {}])),
+  table: Object.fromEntries([...Object.keys(files), ...gone].map((name) => [name, {}])) as NonNullable<
+    StaticOptions["table"]
+  >,
 })
 
 const RULES = {
@@ -252,4 +254,44 @@ test("on cloudflare a guarded file answers before the ASSETS binding, which answ
   expect(await (await get("/admin/secret.txt", AUTH)).text()).toBe("from guarded files")
   expect(await (await get("/open.txt")).text()).toBe("from the binding")
   expect(asked).toEqual(["/open.txt"])
+})
+
+test("app.trailingSlash gives the address of a prerendered page its form before the file answers; a file of public/ answers both", async () => {
+  const pages = listing({
+    "about/index.html": "about",
+    "team.html": "team",
+    "docs/index.html": "docs",
+    "index.html": "home",
+  })
+  for (const name of ["about/index.html", "team.html", "index.html"]) pages.table[name] = { page: true }
+  const answers = async (get: ReturnType<typeof setup>, paths: string[], method = "GET", headers?: HeadersInit) =>
+    Promise.all(
+      paths.map(async (path) => {
+        const answer = await get(path, headers, method)
+        return answer.headers.get("location") ?? answer.status
+      }),
+    )
+  const open = { files: pages, guardedFiles: undefined }
+  const redirect = setup({}, { ...open, trailingSlash: "redirect" })
+  expect(
+    await answers(redirect, ["/about", "/about/?a=1", "/team/", "/docs", "/docs/", "/", "/about/index.html"]),
+  ).toEqual([200, "/about?a=1", "/team", 200, 200, 200, 200])
+  expect(await answers(redirect, ["/about/"], "HEAD")).toEqual(["/about"])
+  expect((await redirect("/about/")).status).toBe(308)
+  const always = setup({}, { ...open, trailingSlash: "always" })
+  expect(await answers(always, ["/about/", "/about?a=1", "/docs", "/docs/", "/", "/about/index.html"])).toEqual([
+    200,
+    "/about/?a=1",
+    200,
+    200,
+    200,
+    200,
+  ])
+  expect(await answers(setup({}, open), ["/about", "/about/"])).toEqual([200, 200])
+  const guarded = setup(
+    { "/about": { basicAuth: { username: "a", password: "b" } } },
+    { files: undefined, guardedFiles: pages, trailingSlash: "redirect" },
+  )
+  expect(await answers(guarded, ["/about/"])).toEqual([401])
+  expect(await answers(guarded, ["/about/"], "GET", AUTH)).toEqual(["/about"])
 })
