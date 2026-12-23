@@ -16,6 +16,7 @@ import {
   resolveCallOptions,
   callHandler,
   defaultGetCachedData,
+  askCached,
   keepCached,
   refreshCached,
   requestOf,
@@ -168,7 +169,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
   const entry = store.fetch<T, R>(
     key,
     handler,
-    initial ? { ...settings, cached: getCachedData(key, app, { cause: "initial" }) } : settings,
+    initial ? { ...settings, cached: askCached(app, key, getCachedData, "initial") } : settings,
   )
   useEffect(() => {
     mounted.current = key

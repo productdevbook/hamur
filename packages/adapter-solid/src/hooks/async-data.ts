@@ -30,6 +30,7 @@ import {
   defaultGetCachedData,
   fetchSlots,
   handlerSlots,
+  askCached,
   keepCached,
   refreshCached,
   valueOf,
@@ -153,7 +154,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     keepCached(app, name, getCachedData)
     return store.fetch<T, R>(name, handlerFor(name), {
       ...settings,
-      cached: getCachedData(name, app, { cause: "initial" }),
+      cached: askCached(app, name, getCachedData, "initial"),
     })
   }
   let entry = first(untrack(() => valueOf(key)))

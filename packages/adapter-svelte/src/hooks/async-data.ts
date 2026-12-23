@@ -30,6 +30,7 @@ import {
   defaultGetCachedData,
   fetchSlots,
   handlerSlots,
+  askCached,
   keepCached,
   refreshCached,
   valueOf,
@@ -157,7 +158,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     keepCached(app, name, getCachedData)
     return store.fetch<T, R>(name, handlerFor(name), { ...settings, cached })
   }
-  const initial = (name: string) => fetchWith(name, getCachedData(name, app, { cause: "initial" }))
+  const initial = (name: string) => fetchWith(name, askCached(app, name, getCachedData, "initial"))
   const again = (cause: GetCachedDataCause) =>
     refreshCached(app, active, handlerFor(active), settings, getCachedData, cause)
   let active = valueOf(key)

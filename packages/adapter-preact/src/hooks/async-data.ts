@@ -17,6 +17,7 @@ import {
   markWaiting,
   callHandler,
   defaultGetCachedData,
+  askCached,
   keepCached,
   refreshCached,
   requestOf,
@@ -163,7 +164,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
     keepCached(app, key, getCachedData)
     const started = store.fetch<T, R>(key, handler, {
       ...settings,
-      cached: getCachedData(key, app, { cause: "initial" }),
+      cached: askCached(app, key, getCachedData, "initial"),
     })
     if (isServer && started.status === "pending") markWaiting(store)
   }

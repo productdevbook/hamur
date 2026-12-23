@@ -27,7 +27,7 @@ export function partOf<K extends keyof AppParts>(name: K): AppParts[K] {
   const part = parts[name]
   if (!part)
     throw new Error(
-      `The "${name}" part of the app is not on this island page: take the app through wholeApp(app) of hamur/adapter`,
+      `This island page did not load "${name}" of the app, as nothing its islands import reads it. Take the app from useApp() (injectApp() in Angular), which loads all of it.`,
     )
   return part as AppParts[K]
 }

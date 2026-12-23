@@ -1,4 +1,10 @@
 {
+  "packages/hamur/src/adapter/async-data.ts": [
+    {
+      "message": "getCachedData() got an app without head: set the head with useHead() in the component",
+      "reason": "fault"
+    }
+  ],
   "packages/hamur/src/adapter/devtools-hook.ts": [
     {
       "message": "The page hook has no app yet: the page has not started",
@@ -27,7 +33,7 @@
   ],
   "packages/hamur/src/app/parts.ts": [
     {
-      "message": "`The \"${name}\" part of the app is not on this island page: take the app through wholeApp(app) of hamur/adapter`",
+      "message": "`This island page did not load \"${name}\" of the app, as nothing its islands import reads it. Take the app from useApp() (injectApp() in Angular), which loads all of it.`",
       "reason": "fault"
     }
   ],

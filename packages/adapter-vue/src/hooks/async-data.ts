@@ -23,6 +23,7 @@ import {
   resolveCallOptions,
   requireApp,
   defaultGetCachedData,
+  askCached,
   keepCached,
   refreshCached,
   signalOf,
@@ -204,7 +205,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     keepCached(app, name, getCachedData)
     return store.fetch<T, R>(name, handlerFor(name), {
       ...settings,
-      cached: getCachedData(name, app, { cause: "initial" }),
+      cached: askCached(app, name, getCachedData, "initial"),
     })
   }
   const active = shallowRef(toValue(key))

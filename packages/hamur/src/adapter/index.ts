@@ -7,6 +7,7 @@ export type { Activation } from "./activation.ts"
 export { activation, detach, later, setHidden, shown } from "./activation.ts"
 export { clientFallbackIds } from "./client-fallback.ts"
 export {
+  askCached,
   callHandler,
   defaultGetCachedData,
   fetchSlots,

@@ -1220,7 +1220,10 @@ describe("useAsyncData", () => {
     const causes: Record<string, string[]> = { k: [], j: [] }
     const track =
       (name: string) =>
-      (_key: string, _app: AppContext, { cause }: { cause: string }) => (causes[name]!.push(cause), undefined)
+      (_key: string, _app: Omit<AppContext, "head">, { cause }: { cause: string }) => (
+        causes[name]!.push(cause),
+        undefined
+      )
     const tick = ref(0)
     let result: ReturnType<typeof useAsyncData<string>> | undefined
     const Page = {

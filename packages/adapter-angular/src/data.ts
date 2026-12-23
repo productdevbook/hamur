@@ -50,7 +50,15 @@ import {
   onServer,
   required,
 } from "./context.ts"
-import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "hamur/adapter"
+import {
+  askCached,
+  defaultGetCachedData,
+  fetchSlots,
+  handlerSlots,
+  keepCached,
+  refreshCached,
+  valueOf,
+} from "hamur/adapter"
 
 /**
  * Angular's `Resource<T>` over an entry of the core's store, with `refresh()` and `clear()`. The core's `idle`,
@@ -165,7 +173,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     keepCached(app, active, getCachedData)
     const entry = store.fetch<T, R>(active, handlerFor(active), {
       ...settings,
-      cached: getCachedData(active, app, { cause: "initial" }),
+      cached: askCached(app, active, getCachedData, "initial"),
     })
     hold(entry)
     return entry

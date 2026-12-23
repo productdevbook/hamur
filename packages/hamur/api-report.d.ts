@@ -32472,7 +32472,7 @@ declare module "hamur/adapter" {
   }
   export type GetCachedData<T = unknown> = (
     key: string,
-    app: AppContext,
+    app: Omit<AppContext, "head">,
     ctx: {
       cause: GetCachedDataCause
     },
@@ -35870,6 +35870,12 @@ declare module "hamur/adapter" {
   export function announcerActions(store: AnnouncerStore, politeness?: AnnouncerPoliteness): AnnouncerActions
   export function announcerRole(politeness: RouteAnnouncerPoliteness): "status" | "alert" | undefined
   export const appGlobal: (name: string, appId?: string) => string
+  export function askCached<T>(
+    app: AppContext,
+    key: string,
+    getCachedData: GetCachedData<T>,
+    cause: GetCachedDataCause,
+  ): T | undefined
   export function assertFormMethod(action: unknown, method: string | undefined): void
   export function asyncDataArguments(
     name: string,
@@ -35933,7 +35939,7 @@ declare module "hamur/adapter" {
   export function defaultEstimatedProgress(duration: number, elapsed: number): number
   export function defaultGetCachedData<T>(
     key: string,
-    app: AppContext,
+    app: Omit<AppContext, "head">,
     context?: {
       cause: GetCachedDataCause
     },
