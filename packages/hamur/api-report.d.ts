@@ -1739,6 +1739,7 @@ declare module "hamur" {
       urls: string[]
       keys: string[]
       imports: number[][]
+      loads?: number[]
     }
     importMap?: Record<string, string>
     inline?: Record<string, string>
@@ -20053,6 +20054,7 @@ declare module "hamur/kit" {
       urls: string[]
       keys: string[]
       imports: number[][]
+      loads?: number[]
     }
     importMap?: Record<string, string>
     inline?: Record<string, string>
@@ -33391,6 +33393,7 @@ declare module "hamur/adapter" {
       urls: string[]
       keys: string[]
       imports: number[][]
+      loads?: number[]
     }
     importMap?: Record<string, string>
     inline?: Record<string, string>
@@ -40566,6 +40569,7 @@ declare module "hamur/test" {
       urls: string[]
       keys: string[]
       imports: number[][]
+      loads?: number[]
     }
     importMap?: Record<string, string>
     inline?: Record<string, string>

@@ -9,11 +9,13 @@ import {
   ISLAND_PLUGINS_CHUNK,
   ISLANDS_START_CHUNK,
   LIBRARY_CHUNKS,
+  WAITING_CHUNK,
 } from "../../app/island-keys.ts"
 import { renderedIslands } from "../../app/island.ts"
 import { renderedServerIslands } from "../../app/server-island.ts"
 import type { AppContext } from "../../app/app.ts"
-import { importMapText } from "../document.ts"
+import type { WaitingChunks } from "../chunk-table.ts"
+import { importMapText, type Subresources } from "../document.ts"
 import { pluginsRan, type RanPlugin } from "../../app/plugin.ts"
 
 /**
@@ -180,7 +182,7 @@ export const islandPluginJs = (islands: NonNullable<Manifest["islands"]>, plugin
 
 /**
  * The islands runtime, the chunks of the page's island plugins (`plugins`), and the chunks an island page rendered, by chunk
- * key; the JS of a `lazy` key waits for its directive, and the islands' app (`island-app`) is preloaded when the page lists an
+ * key; the JS of a `lazy` key waits for its directive, with what preloads its imports then (`island-waiting`) ahead, and the islands' app (`island-app`) is preloaded when the page lists an
  * island plugin, with what runs them (`island-plugins`), or beside an island that starts at load whose library reads it (`islands.appLibraries`).
  */
 export function islandAssets(
@@ -201,6 +203,7 @@ export function islandAssets(
     ...eagerKeys,
     ...(readsApp ? [ISLAND_APP_CHUNK] : []),
     ...(plugins.length ? [ISLAND_PLUGINS_CHUNK] : []),
+    ...(lazy.length ? [WAITING_CHUNK] : []),
   ].flatMap((key) => islands.chunks[key] ?? [])
   const { runtime = "" } = islands
   return {
@@ -242,6 +245,53 @@ export function chunkTable(
   return Object.keys(table).length ? table : undefined
 }
 
+/**
+ * The `waiting` member of a page's payload: what each of `lazy`, the chunk keys that wait for a directive, imports statically beyond
+ * `loaded`, the files the page's start loads; on an island page also the islands' app, when one of their libraries reads it, and the
+ * module that reads the chunk graph, when one of them has `import()`s. `undefined` when there is nothing to tell.
+ */
+export function waitingOf(
+  manifest: Manifest,
+  lazy: readonly string[],
+  loaded: readonly string[],
+  hydrated: boolean,
+  crossOrigin?: Subresources["crossOrigin"],
+): WaitingChunks | undefined {
+  const { chunks, islands } = manifest
+  if (!lazy.length || !chunks || !islands) return undefined
+  const positions = positionsOf(chunks)
+  const loading = new Set(chunks.loads)
+  const held = new Set(loaded)
+  const at = new Map<string, number>()
+  const of: Record<string, number[]> = {}
+  const loads: Record<string, string[]> = {}
+  const add = (key: string) => {
+    const file = islands.chunks[key]?.js[0]
+    if (file === undefined || held.has(file)) return
+    const own: number[] = []
+    const parts: string[] = []
+    for (const url of chunkClosure(manifest, [file])) {
+      const position = positions.get(url)
+      const name = position === undefined ? "" : chunks.keys[position]!
+      if (!name || held.has(url)) continue
+      if (loading.has(position!)) parts.push(name)
+      if (url === file) continue
+      if (!at.has(name)) at.set(name, at.size)
+      own.push(at.get(name)!)
+    }
+    if (own.length) of[key] = own
+    if (parts.length) loads[key] = parts
+  }
+  for (const key of lazy) add(key)
+  if (!hydrated) {
+    if (islands.appLibraries.some((library) => lazy.includes(`${LIBRARY_CHUNKS}${library}`))) add(ISLAND_APP_CHUNK)
+    if (Object.keys(loads).length) add(CHUNK_GRAPH_CHUNK)
+  }
+  const reads = Object.keys(loads).length > 0
+  if (!at.size && !reads) return undefined
+  return { keys: [...at.keys()], of, ...(reads ? { loads } : {}), ...(crossOrigin ? { crossOrigin } : {}) }
+}
+
 const routeTables = new WeakMap<Manifest, Map<string, Record<string, string> | undefined>>()
 
 /** `chunkTable` of the `routeRoots` of a page, made once per manifest for each route chain, layout, `lost` and slots; the table is shared and never written. */
@@ -262,16 +312,18 @@ export function routeChunkTable(
   return table
 }
 
-/** The island keys of the chunk table of a page that rendered the islands `keys`: those, `islands-runtime` on a fully hydrated page and `chunk-graph` on an island page, `island-app`, `island-plugins` when the page lists `plugins`, and `swap`. */
+/** The island keys of the chunk table of a page that rendered the islands `keys`: those, `islands-runtime` on a fully hydrated page and `chunk-graph` on an island page, `island-app`, `island-plugins` when the page lists `plugins`, `island-waiting` when a key is `lazy`, and `swap`. */
 export const tableIslandKeys = (
   keys: readonly string[],
   hydrated: boolean,
   plugins: readonly string[] = [],
+  lazy: readonly string[] = [],
 ): string[] => [
   ...keys,
   ...(hydrated ? [FOREIGN_RUNTIME] : [CHUNK_GRAPH_CHUNK]),
   ISLAND_APP_CHUNK,
   ...(plugins.length ? [ISLAND_PLUGINS_CHUNK] : []),
+  ...(lazy.length ? [WAITING_CHUNK] : []),
   "swap",
 ]
 

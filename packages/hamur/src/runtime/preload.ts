@@ -1,7 +1,8 @@
 import { observeLazyImport } from "../app/lazy-chunk.ts"
 import { setAssetAttributes, type CrossOrigin } from "../shared/csp.ts"
-import { appGlobal, chunkPrefix, graphPart, scopedApp } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix, graphPart } from "../shared/app-id.ts"
 import { tableURL } from "./chunk-table.ts"
+import { importMap, resetImportMap } from "./import-map.ts"
 import type { StartFunction } from "./start-trigger.ts"
 
 declare global {
@@ -9,30 +10,6 @@ declare global {
   var __hamur_import: ((specifier: string, from?: string) => Promise<unknown>) | undefined
   var __hamur_prefetch: (() => void) | undefined
   var __hamur_render: ((names: string[]) => void) | undefined
-}
-
-interface ImportMap {
-  imports: Record<string, string>
-  integrity: Record<string, string>
-}
-
-let map: ImportMap | undefined
-
-/** The document's import map; apps sharing a page each write one, merged as the browser merges them, the first to name a key winning. */
-function importMap(): ImportMap {
-  if (map) return map
-  const selector = 'script[type="importmap"]'
-  const scripts = scopedApp() ? Array.from(document.querySelectorAll(selector)) : [document.querySelector(selector)]
-  map = { imports: {}, integrity: {} }
-  for (const script of scripts) {
-    try {
-      const parsed = JSON.parse(script?.textContent ?? "{}") as Partial<ImportMap>
-      map = { imports: { ...parsed.imports, ...map.imports }, integrity: { ...parsed.integrity, ...map.integrity } }
-    } catch {
-      continue
-    }
-  }
-  return map
 }
 
 /** Where the chunk graph's files are: `parts` is the folder of its part files, `undefined` when it is one file, `folder` the one every chunk and CSS file is in. */
@@ -179,6 +156,13 @@ const partOf = (key: string | undefined, from: string | undefined): string =>
 const mapped = (specifier: string): boolean =>
   typeof document !== "undefined" && Object.hasOwn(importMap().imports, specifier)
 
+/** Reads the parts of the chunk graph that list what the chunks `keys` import with `import()`. */
+export function readParts(keys: readonly string[]): void {
+  const preload = (globalThis as Record<string, unknown>)[appGlobal("_preload")] as
+    ((specifier: string, withRoot: boolean, from: string) => void) | undefined
+  for (const key of keys) preload?.(`${chunkPrefix()}${key}`, false, key)
+}
+
 /**
  * Imports chunk `specifier`: by the specifier when the document's import map names it, else by the URL the page's chunk table gives,
  * else by the URL the chunk graph gives, its folder, `<file>.js` and its query, preloading the chunk's static imports as it
@@ -281,7 +265,7 @@ export function installPreload(
   const walkedRoots = new Set<string>()
   const rendered = new Set<string>()
   let nonce: string | null | undefined
-  map = undefined
+  resetImportMap()
   source = { specifier: graph, load, credentials: crossOrigin === "use-credentials" ? "include" : "same-origin" }
   place = undefined
   reads = new Map()

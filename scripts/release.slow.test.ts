@@ -223,6 +223,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "function",
       "handler",
       "hot-updates",
+      "import-map",
       "island-app",
       "island-chunk-graph",
       "island-hot",
@@ -253,6 +254,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "swap-host",
       "swap-prefetch",
       "swap",
+      "waiting-chunks",
     ].map((name) => `${name}.js`),
   )
   expect(readdirSync(join(dir, "src/runtime"))).toContain("handler.ts")

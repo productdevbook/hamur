@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises"
 import { isAbsolute, join, relative } from "node:path"
 import type { SriAlgorithm } from "../config/types.ts"
 import type { Layout, RouteRecord } from "../scan/types.ts"
+import type { ChunkLoads } from "./chunks.ts"
 import type { Manifest } from "./context.ts"
 import { metafilePath, realPath } from "./paths.ts"
 import { VIRTUAL_NAMESPACE } from "./vfs.ts"
@@ -51,6 +52,8 @@ export interface ManifestOptions {
   plugins?: string[]
   /** Every chunk specifier and the URL of its file; `chunks` lists files in specifier order, so a renamed file keeps its position. */
   chunkURLs?: Record<string, string>
+  /** What each chunk's `import()`s name, by the part of the chunk graph that lists them. */
+  loads?: ChunkLoads
   /** The library of a metafile input that is an island reference (`.hamur/islands/<library>/…`); `undefined` for any other input. */
   reference?: (input: string) => string | undefined
   /** Called with each key of `foreignIslands` and the libraries of the island references its chunks reach. */
@@ -83,6 +86,7 @@ export function createManifest({
   registration,
   plugins = [],
   chunkURLs = {},
+  loads = {},
   reference,
   onForeign,
 }: ManifestOptions): Manifest {
@@ -294,7 +298,7 @@ export function createManifest({
     for (const [key, libraries] of found) onForeign?.(key, [...libraries].sort())
     if (found.size) manifest.foreignIslands = [...found.keys()]
   }
-  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, chunkURLs)
+  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, chunkURLs, loads)
   return manifest
 }
 
@@ -344,6 +348,7 @@ function chunkTable(
   entry: string,
   url: (path: string) => string,
   chunkURLs: Record<string, string>,
+  loads: ChunkLoads,
 ): NonNullable<Manifest["chunks"]> {
   const reached = new Set<string>()
   const queue = [...named]
@@ -360,12 +365,15 @@ function chunkTable(
     order.get(a)! < order.get(b)! ? -1 : order.get(a)! > order.get(b)! ? 1 : 0,
   )
   const position = new Map(paths.map((path, at) => [path, at]))
+  const keys = paths.map((path) => {
+    const specifier = specifiers.get(url(path))
+    return specifier === undefined ? "" : specifier.slice(specifier.indexOf(CHUNK_MARK) + CHUNK_MARK.length)
+  })
+  const loading = keys.flatMap((key, at) => (key && Object.hasOwn(loads, key) ? [at] : []))
   return {
     urls: paths.map(url),
-    keys: paths.map((path) => {
-      const specifier = specifiers.get(url(path))
-      return specifier === undefined ? "" : specifier.slice(specifier.indexOf(CHUNK_MARK) + CHUNK_MARK.length)
-    }),
+    keys,
+    ...(loading.length ? { loads: loading } : {}),
     imports: paths.map((path) => {
       const edges = new Set<number>()
       for (const dependency of outputs[path]?.imports ?? []) {

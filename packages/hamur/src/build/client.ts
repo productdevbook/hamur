@@ -536,6 +536,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
+    loads,
     ...(foreignIslands(hamur).length && !noEntry
       ? { reference: referenceInput(hamur), onForeign: (key, libraries) => void held.set(key, libraries) }
       : {}),
