@@ -12,6 +12,7 @@ import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./asset-name.ts"
 import { documentChunkKey, islandChunkEntries } from "./islands.ts"
 import { registrationEntries } from "./service-worker.ts"
+import { vercelDeploymentId } from "./skew-protection.ts"
 import { createMinifiers, minifyEntry, type SourceMapFile } from "./minify.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
 import {
@@ -421,6 +422,43 @@ function tableTargets({ inputs, outputs }: Bun.BuildMetafile): (path: string) =>
   }
 }
 
+/** An import map of up to this many entries is small on every page, so the edit of a chunk renames that chunk alone. */
+const MAP_ENTRIES = 256
+
+/** Above it, a chunk leaves the map when its importers, which its edit then renames too, are together up to this many bytes. */
+const RENAMED_BYTES = 262_144
+
+/**
+ * The chunks that leave the import map, so that their importers name their files: every one of `mapped` but `kept` whose static
+ * importers, direct and not, are together at most `limit` bytes. One in an import cycle stays, since its name would depend on itself.
+ */
+export function unmappedChunks(
+  mapped: ReadonlySet<string>,
+  kept: ReadonlySet<string>,
+  imports: ReadonlyMap<string, readonly string[]>,
+  bytes: ReadonlyMap<string, number>,
+  limit = RENAMED_BYTES,
+): Set<string> {
+  const importers = new Map<string, string[]>()
+  for (const [from, targets] of imports)
+    for (const to of targets) {
+      const list = importers.get(to)
+      if (list) list.push(from)
+      else importers.set(to, [from])
+    }
+  const fits = (chunk: string) => {
+    const seen = new Set(importers.get(chunk))
+    let size = 0
+    for (const from of seen) {
+      size += bytes.get(from) ?? 0
+      if (from === chunk || size > limit) return false
+      for (const next of importers.get(from) ?? []) seen.add(next)
+    }
+    return true
+  }
+  return new Set([...mapped].filter((chunk) => !kept.has(chunk) && fits(chunk)))
+}
+
 const TRAILER_LINES = ["//# debugId=", "//# sourceMappingURL="]
 
 /**
@@ -653,7 +691,10 @@ export async function stableChunks(
         path,
         loaded.filter((target) => !handler(target) && !table.has(target)),
       )
-      for (const url of bare) mapped.add(byURL.get(url)!)
+      const stated = new Set(
+        outputs[path]!.imports.flatMap(({ kind, path: to }) => (kind === "import-statement" ? to : [])),
+      )
+      for (const url of bare) if (!stated.has(byURL.get(url)!)) mapped.add(byURL.get(url)!)
       for (const found of code.matchAll(WORKER_PLACEHOLDER)) {
         const url = workers.get(found[2]!)
         if (url === undefined)
@@ -775,14 +816,47 @@ export async function stableChunks(
       args,
     )
   }
-  for (const item of prepared) {
-    if (item.failure) throw item.failure
+  const failed = prepared.find((item) => item.failure)
+  if (failed) throw failed.failure
+  const imports = new Map(
+    js.map((path) => [
+      path,
+      outputs[path]!.imports.filter(({ kind, path: to }) => kind === "import-statement" && specifiers.has(to)).map(
+        ({ path: to }) => to,
+      ),
+    ]),
+  )
+  // An import() with options resolves through the map, and the server looks up there what the entry imports.
+  const kept = new Set(entry ? [entry] : [])
+  for (const path of kept) for (const to of imports.get(path)!) kept.add(to)
+  for (const path of mapped) kept.add(path)
+  for (const targets of imports.values()) for (const to of targets) mapped.add(to)
+  // A relative import drops the `?dpl=` of skew protection, which would load the module a second time.
+  const unmapped =
+    mapped.size > MAP_ENTRIES && !vercelDeploymentId(hamur)
+      ? unmappedChunks(
+          mapped,
+          kept,
+          imports,
+          new Map(prepared.map(({ path, body, minified }) => [path, Buffer.byteLength(minified?.body ?? body)])),
+        )
+      : new Set<string>()
+  const siblings = new Map<string, ImportTarget>(
+    [...unmapped].map((path) => [specifiers.get(path)!, { specifier: "" }]),
+  )
+  const toSiblings = importEditor(siblings, hamur.options.appId)
+  for (const item of unmapped.size ? importedFirst(prepared, unmapped, imports, specifiers) : prepared) {
     const { path } = item
     let { body, map } = item
     if (item.minified) {
       const { mappings, names } = item.minified
       body = item.minified.body
       if (map && mappings !== undefined) map = { ...map, names: names ?? [], mappings }
+    }
+    if (imports.get(path)!.some((to) => unmapped.has(to))) {
+      const { edits } = toSiblings(body)
+      if (map) map = { ...map, mappings: shiftMappings(map.mappings, editShifts(body, edits)) }
+      body = applyEdits(body, edits)
     }
     if (hinted.has(path)) {
       body = `${COMPILE_HINT}\n${body}`
@@ -792,6 +866,8 @@ export async function stableChunks(
     // Two files of one text are two modules, each with its own state; one URL would make them one.
     const renamed = bodies.get(hashed) === body ? `${fileHash(`${body}\0${specifiers.get(path)}`, salt)}.js` : hashed
     bodies.set(hashed, body)
+    const sibling = siblings.get(specifiers.get(path)!)
+    if (sibling) sibling.specifier = `./${renamed}`
     let text = body
     if (map) {
       const debugId = createHash("sha256").update(body).digest("hex").slice(0, 32).toUpperCase()
@@ -835,16 +911,13 @@ export async function stableChunks(
   }
 
   const urlOf = (path: string) => `${base}${name(renames.get(path) ?? path)}`
-  for (const meta of Object.values(outputs))
-    for (const dependency of meta.imports)
-      if (dependency.kind === "import-statement" && specifiers.has(dependency.path)) mapped.add(dependency.path)
   const urls: Record<string, string> = {}
   const importMap: Record<string, string> = {}
   for (const [path, specifier] of [...specifiers].sort(([a, x], [b, y]) =>
     a === entry ? -1 : b === entry ? 1 : x < y ? -1 : 1,
   )) {
     urls[specifier] = urlOf(path)
-    if (mapped.has(path)) importMap[specifier] = urls[specifier]
+    if (mapped.has(path) && !unmapped.has(path)) importMap[specifier] = urls[specifier]
   }
   const bySpecifier = new Map([...specifiers].map(([path, specifier]) => [specifier, path]))
   const prefix = chunkPrefix(hamur.options.appId)
@@ -858,6 +931,25 @@ export async function stableChunks(
     graph: { ...edges, files: fileNames },
     loads,
   }
+}
+
+/** `items` with each of `unmapped` before what imports it, else in specifier order: a name is made from the names it holds. */
+function importedFirst<Item extends { path: string }>(
+  items: readonly Item[],
+  unmapped: ReadonlySet<string>,
+  imports: ReadonlyMap<string, readonly string[]>,
+  specifiers: ReadonlyMap<string, string>,
+): Set<Item> {
+  const byPath = new Map(items.map((item) => [item.path, item]))
+  const ordered = new Set<Item>()
+  const visit = (path: string) => {
+    const item = byPath.get(path)!
+    if (ordered.has(item)) return
+    for (const to of imports.get(path)!) if (unmapped.has(to)) visit(to)
+    ordered.add(item)
+  }
+  for (const path of [...byPath.keys()].sort((a, b) => (specifiers.get(a)! < specifiers.get(b)! ? -1 : 1))) visit(path)
+  return ordered
 }
 
 /** `map` with the chunk graph's specifier, the entry first and the other chunks in specifier order. */

@@ -4,6 +4,7 @@ import type { MdFile } from '../app/lib/md'
 import { loadPage, redirectOf, type PageData } from '../app/lib/model'
 import { pageOf, pages, type DocPage } from '../app/lib/pages'
 import { hasWebExample } from '../app/lib/web'
+import { components, type ComponentInfo } from '../../ui-showcase/src/site'
 import { schema, isIssue, text } from './mcp-schema.ts'
 
 /** The libraries a component has an example and an API in: the five frameworks and the custom elements. */
@@ -19,8 +20,17 @@ export const originOf = (event: HamurEvent): string => useSiteConfig(event).url 
 export const pageUrl = (event: HamurEvent, id: string, library: McpLibrary, hash = ''): string =>
   `${originOf(event)}/docs/${id}?framework=${library}${hash}`
 
+// The browser's page list omits the extended description and fallback part names.
+type SearchPage = DocPage & Pick<ComponentInfo, 'more' | 'parts'>
+const showcase = new Map(components.map((component) => [component.id, component]))
+
+function searchPage(page: DocPage): SearchPage {
+  const info = showcase.get(page.id)
+  return { ...page, more: info?.more ?? '', parts: info?.parts ?? [] }
+}
+
 export interface Entry {
-  page: DocPage
+  page: SearchPage
   row: IndexRow
   data: ComponentData | null
   content: MdFile | null
@@ -33,7 +43,7 @@ export async function entries(): Promise<Entry[]> {
   return Promise.all(
     pages.flatMap((page) => {
       const item = byId.get(page.id)
-      return item ? [loadContent(page.id).then((content) => ({ page, row: item.row, data: item.data, content }))] : []
+      return item ? [loadContent(page.id).then((content) => ({ page: searchPage(page), row: item.row, data: item.data, content }))] : []
     }),
   )
 }
@@ -51,7 +61,7 @@ export const idOf = (given: string): string =>
     .toLowerCase()
 
 /** The page of a component, or of the component an example of another page (`filterable-menu`) is on. */
-export async function findPage(given: string): Promise<{ id: string; page: DocPage; data: PageData; example?: string }> {
+export async function findPage(given: string): Promise<{ id: string; page: SearchPage; data: PageData; example?: string }> {
   const id = idOf(given)
   const host = pageOf(id) ? null : await redirectOf(id)
   const pageId = host ?? id
@@ -59,7 +69,7 @@ export async function findPage(given: string): Promise<{ id: string; page: DocPa
   const data = page ? await loadPage(pageId) : null
   if (!page || !data)
     throw createError({ status: 404, message: `No component "${id}"; call search_components to find its id` })
-  return { id: pageId, page, data, ...(host ? { example: id } : {}) }
+  return { id: pageId, page: searchPage(page), data, ...(host ? { example: id } : {}) }
 }
 
 /** The libraries a page has an example in: React, which the others are ported from, the ported ones and web. */

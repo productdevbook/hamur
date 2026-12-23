@@ -9,7 +9,7 @@ import { inLang, langOf, LANGS } from '../home/lang'
 import type { DocPage } from '../lib/pages'
 import type { Area } from '../lib/nav'
 import { UI_ON } from '../lib/nav'
-import { SERVER_URL } from '../lib/urls'
+import { MIGRATE_URL, SERVER_URL } from '../lib/urls'
 import { webFramework, type DocsFramework } from '../lib/web'
 import { Bar, PhoneSheet } from './Frame'
 import { Icon } from './icons'
@@ -65,6 +65,7 @@ export function Header(props: HeaderProps) {
       products={[
         { href: home.href, label: 'UI', current: true },
         { href: SERVER_URL, label: 'Server' },
+        { href: MIGRATE_URL, label: 'Migrate' },
       ]}
       links={links.map(({ id, href, label, section }) => ({
         href,
@@ -184,6 +185,9 @@ function PhoneMenu({ t, area, path, side, links }: HeaderProps & { links: MainLi
           ))}
           <li>
             <a href={SERVER_URL}>Hamur Server</a>
+          </li>
+          <li>
+            <a href={MIGRATE_URL}>Hamur Migrate</a>
           </li>
           <li>
             <a href={GITHUB_URL}>GitHub</a>

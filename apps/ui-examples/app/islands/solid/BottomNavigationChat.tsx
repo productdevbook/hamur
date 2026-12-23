@@ -52,7 +52,7 @@ export default function BottomNavigationChatExample() {
         class="bottom-navigation-messages"
         role="log"
         aria-label="Messages"
-        tabIndex={0}
+        tabindex={0}
       >
         <div class="bottom-navigation-thread">
           <For each={messages()}>

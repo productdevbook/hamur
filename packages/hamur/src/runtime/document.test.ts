@@ -73,6 +73,28 @@ test("the islands' CSS is linked after the global CSS and before the routes', a 
   ])
 })
 
+test("an island's stylesheet whose rules one of the page's holds is linked no second time, and the page's names it", () => {
+  const css = (url: string, attributes = "") => `<link rel="stylesheet" href="/_hamur/${url}"${attributes}>`
+  const page = {
+    ...assets,
+    islandCss: ["/_hamur/card.css", "/_hamur/tabs.css", "/_hamur/only.css"],
+    routeCss: ["/_hamur/route.css"],
+    held: [
+      { css: "/_hamur/card.css", by: ["/_hamur/other.css", "/_hamur/route.css"] },
+      { css: "/_hamur/tabs.css", by: ["/_hamur/route.css"] },
+      { css: "/_hamur/only.css", by: ["/_hamur/other.css"] },
+    ],
+  }
+  expect(assetTags(page, undefined, true)).toEqual([
+    css("app.css"),
+    css("only.css"),
+    css("route.css", ' data-hamur-css data-hamur-holds="/_hamur/card.css /_hamur/tabs.css"'),
+  ])
+  expect(stylePreloads(page)).toEqual(
+    ["app", "only", "route"].map((name) => `<link rel="preload" as="style" href="/_hamur/${name}.css">`),
+  )
+})
+
 test("the stylesheets of document components stand between the layout's and the page's; one that is also another's keeps its place, and each is marked", () => {
   const css = (name: string, mark = "") => `<link rel="stylesheet" href="/_hamur/${name}"${mark}>`
   expect(

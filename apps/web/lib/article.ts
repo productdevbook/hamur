@@ -3,7 +3,7 @@ import { childrenOf, isTag, readTable, textOf, withChildren } from "./ast.ts"
 import { appFile } from "./app-file.ts"
 import type { CodeFile, LibraryFile } from "./code.ts"
 import { publishedId } from "./heading-id.ts"
-import { menuPages, sideNav } from "./nav.ts"
+import { menu, sideNav } from "./nav.ts"
 import { moduleDrawing, stand } from "./objects.ts"
 import type { ObjectName } from "./objects.ts"
 import { pageFoot, pageHead, requestLine, toc, tocOf } from "./page.ts"
@@ -96,7 +96,7 @@ const OBJECTS: Record<string, ObjectName> = {
   Project: "o-book",
 }
 
-const groupOf = (path: string): string => menuPages().find((entry) => entry.path === path)?.group.title ?? ""
+const groupOf = (path: string): string => menu().byPath.get(path)?.group.title ?? ""
 
 /** The one drawing that stands for a page. */
 export const drawingOf = ({ path, module }: DocPage): ObjectName =>

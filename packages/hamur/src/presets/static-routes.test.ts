@@ -30,8 +30,7 @@ async function publicDir(
     const bytes = new TextEncoder().encode(content)
     files[path] = { size: bytes.length, etag: contentETag(bytes), ...extra[path] }
   }
-  await writeFile(join(root, "public-assets.json"), JSON.stringify({ version: 1, files }))
-  return { dir: pathToFileURL(join(root, "public/")), table: pathToFileURL(join(root, "public-assets.json")) }
+  return { dir: pathToFileURL(join(root, "public/")), table: files }
 }
 
 const option = (
@@ -53,6 +52,7 @@ const option = (
 test("a table of 10,000 hashed files and three shared files registers the three, in their order", async () => {
   const shared = { "_hamur/entry-1.js": "entry", "_hamur/app-2.js": "app", "_hamur/app-3.css": "body{}" }
   const paths = await publicDir(shared, 10_000)
+  expect(staticRoutes(option({ ...paths, table: undefined }, Object.keys(shared)), fallback)).toEqual({})
   const routes = staticRoutes(option(paths, Object.keys(shared)), fallback)
   expect(Object.keys(routes)).toEqual(["/_hamur/entry-1.js", "/_hamur/app-2.js", "/_hamur/app-3.css"])
   const css = routes["/_hamur/app-3.css"]!

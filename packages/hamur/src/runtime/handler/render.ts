@@ -364,14 +364,19 @@ function routeAssetTags(
   slots: string[] = [],
   islandCss: string[] = [],
   components?: DocumentComponentAssets,
+  islandPage = false,
 ): RouteTags {
   const { manifest, importMap, subresources, assetTagCache } = context
   const leaf = chain.at(-1)
   const tagsOf = (): RouteTags => {
-    const assets = routeAssets(manifest, chain, layout, lost, slots, components)
+    const assets = {
+      ...routeAssets(manifest, chain, layout, lost, slots, components),
+      islandCss,
+      ...(islandPage ? { held: manifest.islands?.held } : { keepIslandCss: true }),
+    }
     return {
       styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
-      assets: assetTags({ ...assets, islandCss }, nonce, bare, subresources),
+      assets: assetTags(assets, nonce, bare, subresources),
     }
   }
   if (nonce || !leaf) return tagsOf()
@@ -1192,6 +1197,7 @@ export async function pageResponse(
       slotAssets,
       (shipped ?? foreignAssets)?.css,
       components,
+      islandPage !== undefined,
     )
     const registration = bare ? undefined : registrationOf(manifest)
     let headTags = withImportMap(

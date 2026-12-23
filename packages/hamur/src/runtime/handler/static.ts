@@ -52,7 +52,9 @@ export function fileNames({
 }: Omit<StaticContext, "table" | "baseMoved" | "forTenant" | "trailingSlash">): (path: string) => boolean {
   const readers = [files, guardedFiles].filter((reader) => reader !== undefined)
   if (assetsBinding || readers.some(({ table }) => table === undefined)) return () => true
-  const names = new Set(readers.flatMap(({ table = {} }) => publicNames(table)))
+  const listedNames: string[] = []
+  for (const reader of readers) publicNames(reader.table!, listedNames)
+  const names = new Set(listedNames)
   if (names.size === 0) return () => false
   const listed = (path: string, base: string) => {
     const below = stripBase(path, base)

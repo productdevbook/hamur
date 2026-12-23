@@ -17,6 +17,7 @@ import {
   importEditor,
   minifyFile,
   stableChunks,
+  unmappedChunks,
   withoutPrefetch,
   withoutTrailer,
   type ChunkEdges,
@@ -1025,6 +1026,93 @@ describe("stableChunks", () => {
     },
     120_000,
   )
+
+  const crossed = (pages: number, changed: Record<string, string> = {}) => ({
+    ...PAGES,
+    ...Object.fromEntries(
+      Array.from({ length: pages }, (_, at) => [
+        [
+          `app/pages/p${at}.ts`,
+          `import { all } from "../utils/all.ts"; import { own } from "../utils/u${at}.ts"; import { own as next } from "../utils/u${(at + 1) % pages}.ts";\nexport default () => all() + own() + next() + "${String(at).padStart(5, "0").repeat(240)}";`,
+        ],
+        [`app/utils/u${at}.ts`, `globalThis.used${at} = 1; export const own = () => "util ${at}";`],
+      ]).flat(),
+    ),
+    "app/utils/all.ts": `globalThis.all = 1; export const all = () => "all";`,
+    ...changed,
+  })
+  const UNFOLDED = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { minChunkSize: 0 } }));`
+  const scriptsOf = async (dir: string) =>
+    new Map(
+      await Promise.all(
+        (await readdir(dir))
+          .filter((name) => name.endsWith(".js"))
+          .map(async (name) => [name, await readFile(join(dir, name), "utf8")] as const),
+      ),
+    )
+  const renamed = (before: Map<string, string>, after: Map<string, string>) =>
+    [...after].filter(([name]) => !before.has(name)).map(([, code]) => code)
+
+  test("over 256 entries the import map leaves out a chunk with small importers: they name its file, and its edit renames them too", async () => {
+    const first = await build(crossed(300), UNFOLDED)
+    const scripts = await scriptsOf(first.dir)
+    const map = first.manifest.importMap!
+    expect(Object.keys(map).length).toBeLessThan(20)
+    const files = new Set(Object.values(map).map((url) => basename(url)))
+    let siblings = 0
+    for (const code of scripts.values())
+      for (const [, specifier] of code.matchAll(/(?:from|import)\s*"((?:\.\/|#hamur-chunk\/)[^"]+)"/g)) {
+        if (specifier!.startsWith("./")) siblings++
+        expect(specifier!.startsWith("./") ? scripts.has(specifier!.slice(2)) : Object.hasOwn(map, specifier!)).toBe(
+          true,
+        )
+      }
+    expect(siblings).toBeGreaterThan(500)
+    const shared = [...scripts].find(([, code]) => code.includes("globalThis.all="))![0]
+    expect(files.has(shared)).toBe(true)
+
+    const again = await scriptsOf((await build(crossed(300), UNFOLDED)).dir)
+    expect([...again.keys()].sort()).toEqual([...scripts.keys()].sort())
+
+    const leaf = crossed(300, { "app/utils/u7.ts": `globalThis.used7 = 1; export const own = () => "changed";` })
+    const three = renamed(scripts, await scriptsOf((await build(leaf, UNFOLDED)).dir))
+    expect(three).toHaveLength(3)
+    expect(three.filter((code) => /0000[67]0000[67]/.test(code))).toHaveLength(2)
+
+    const every = crossed(300, { "app/utils/all.ts": `globalThis.all = 1; export const all = () => "changed";` })
+    expect(renamed(scripts, await scriptsOf((await build(every, UNFOLDED)).dir))).toHaveLength(1)
+  }, 240_000)
+
+  test("up to 256 entries, and with a deployment id in the URLs, every chunk another imports is in the import map", async () => {
+    const siblingImports = async (dir: string) =>
+      [...(await scriptsOf(dir)).values()].filter((code) => /(?:from|import)\s*"\.\//.test(code))
+    expect(await siblingImports((await build(crossed(200), UNFOLDED)).dir)).toEqual([])
+    const saved = { ...process.env }
+    Object.assign(process.env, { VERCEL_SKEW_PROTECTION_ENABLED: "1", VERCEL_DEPLOYMENT_ID: "dpl_1" })
+    try {
+      const { dir } = await build(crossed(300), UNFOLDED.replace("build:", 'preset: "vercel", build:'))
+      expect(await siblingImports(dir)).toEqual([])
+    } finally {
+      for (const name of ["VERCEL_SKEW_PROTECTION_ENABLED", "VERCEL_DEPLOYMENT_ID"])
+        if (saved[name] === undefined) delete process.env[name]
+        else process.env[name] = saved[name]
+    }
+  }, 120_000)
+
+  test("unmappedChunks keeps a chunk of an import cycle, one whose importers are over the limit in all, and one that must stay", () => {
+    const imports = new Map([
+      ["page", ["card", "list"]],
+      ["other", ["card"]],
+      ["card", ["text"]],
+      ["list", ["row"]],
+      ["row", ["list"]],
+    ])
+    const bytes = new Map([...imports.keys(), "text"].map((name) => [name, 10]))
+    const mapped = new Set(["card", "text", "list", "row"])
+    expect([...unmappedChunks(mapped, new Set(), imports, bytes, 30)]).toEqual(["card", "text"])
+    expect([...unmappedChunks(mapped, new Set(), imports, bytes, 29)]).toEqual(["card"])
+    expect([...unmappedChunks(mapped, new Set(["card"]), imports, bytes, 30)]).toEqual(["text"])
+  })
 
   test("build.sri lists the chunk graph's file in integrity", async () => {
     const { manifest, read } = await build(

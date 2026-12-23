@@ -121,6 +121,42 @@ test(
       routes: Record<string, { css: string[] }>
     }
     expect(manifest.routes["only"]!.css).toEqual([])
+    const html = await app.html("/only")
+    const [href] = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(([, url]) => url!)
+    const preload = html.indexOf(`<link rel="preload" as="style" href="${href}"`)
+    expect(preload).toBeGreaterThan(-1)
+    expect(preload).toBeLessThan(html.indexOf('<script type="importmap"'))
+  },
+  BUILD,
+)
+
+test(
+  "an island page links the rules of a server-rendered island once, in its own stylesheet, which names the island's",
+  async () => {
+    const app = await fixture("react", {
+      prepare: async (root) => {
+        await Bun.write(join(root, "app/islands/tabs.css"), ".tabs { padding-left: 41px; }\n")
+        await Bun.write(
+          join(root, "app/islands/Tabs.tsx"),
+          `import "./tabs.css"\n\nexport default function Tabs() {\n  return <p className="tabs">Tabs</p>\n}\n`,
+        )
+        await Bun.write(join(root, "app/pages/tabs.css"), ".tabs { padding-left: 43px; }\n")
+        await Bun.write(
+          join(root, "app/pages/tabs.tsx"),
+          `import { Island } from "@hamur/adapter-react"\nimport Tabs from "../islands/Tabs.tsx"\nimport "./tabs.css"\n\nexport const meta = { hydrate: "islands" }\n\nexport default function Page() {\n  return <Island component={Tabs} props={{}} on="load" />\n}\n`,
+        )
+      },
+    })
+    const html = await app.html("/tabs")
+    const css = await linkedCss(app, html)
+    expect(css.split("padding-left:41px")).toHaveLength(2)
+    expect(css.indexOf("padding-left:43px")).toBeGreaterThan(css.indexOf("padding-left:41px"))
+    const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as {
+      islands: { chunks: Record<string, { css: string[] }> }
+    }
+    const island = manifest.islands.chunks["islands/Tabs"]!.css[0]
+    expect(html).toContain(`data-hamur-holds="${island}"`)
+    expect(html).not.toContain(`href="${island}"`)
   },
   BUILD,
 )
