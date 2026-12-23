@@ -259,6 +259,9 @@ test("/ answers 200 with the document", async () => {
   })
   for (const url of Object.values(payload.chunks as Record<string, string>))
     expect(html).toContain(`<link rel="modulepreload" href="${url}" fetchpriority="low">`)
+  const preloads = html.match(/(?:<link rel="modulepreload"[^>]*>)+/g)!
+  expect(preloads).toHaveLength(1)
+  expect(html).toContain(`${preloads[0]}<script type="module" src="${hamur.manifest.entry}"`)
   expect(html.indexOf("__hamur_payload")).toBeGreaterThan(html.indexOf("<h1>home</h1>"))
   expect(html.indexOf("__hamur_payload")).toBeLessThan(html.lastIndexOf('<script type="module"'))
 })
@@ -728,6 +731,84 @@ test("a streamed document is byte-identical to the string one", async () => {
   expect(new Uint8Array(await (await page(true).fetch(new Request("http://localhost/"))).arrayBuffer())).toEqual(
     expected,
   )
+})
+
+describe("the module preloads of a body sent in parts", () => {
+  const LINKS =
+    '<link rel="modulepreload" href="/_hamur/e.js" fetchpriority="low"><link rel="modulepreload" href="/_hamur/index.js" fetchpriority="low">'
+  /** The document of a body whose chunks after the first come once `more` was called. */
+  const partsOf = async (
+    first: string[],
+    later: string[],
+    extra: Partial<Parameters<typeof createAppHandler>[0]> = {},
+  ) => {
+    const gate = Promise.withResolvers<void>()
+    const encoder = new TextEncoder()
+    const handler = createAppHandler({
+      routes: [route("index", "/")],
+      adapter: {
+        render: async () => ({
+          body: new ReadableStream<Uint8Array>({
+            start(controller) {
+              for (const chunk of first) controller.enqueue(encoder.encode(chunk))
+            },
+            async pull(controller) {
+              await gate.promise
+              for (const chunk of later) controller.enqueue(encoder.encode(chunk))
+              controller.close()
+            },
+          }),
+        }),
+      },
+      rootId: "r",
+      manifest: { entry: "/_hamur/e.js", css: [], routes: { index: { js: ["/_hamur/index.js"], css: [] } } },
+      ...extra,
+    })
+    const response = await handler.fetch(new Request("http://localhost/"))
+    const reader = response
+      .body!.pipeThrough(new TextDecoderStream() as never)
+      .getReader() as ReadableStreamDefaultReader<string>
+    let early = ""
+    for (let read = await reader.read(); !read.done; read = await reader.read())
+      if ((early += read.value).includes(first.at(-1)!)) break
+    const next = reader.read()
+    const waited = await Promise.race([next, Bun.sleep(100).then(() => undefined)])
+    if (waited) early += waited.value
+    gate.resolve()
+    let late = waited ? "" : ((await next).value ?? "")
+    for (let read = await reader.read(); !read.done; read = await reader.read()) late += read.value
+    return { early, late }
+  }
+
+  test("follow the first part, before the server waits for the next, as a script that adds the links to the head", async () => {
+    const { early, late } = await partsOf(["<p>shell</p>", "<i>fallback</i>"], ["<b>boundary</b>"])
+    expect(early).toMatch(/<i>fallback<\/i><script>[^<]*"\/_hamur\/e\.js"[^<]*"\/_hamur\/index\.js"[^<]*<\/script>$/)
+    expect(early).not.toContain('<link rel="modulepreload"')
+    expect(late).toStartWith("<b>boundary</b></div>")
+    expect(late).toContain('<script type="module" src="/_hamur/e.js"')
+    expect(late).not.toContain("modulepreload")
+  })
+
+  test("stay before the entry script when the first part ends inside a text or a tag", async () => {
+    const { early, late } = await partsOf(["<p>shell"], [" text</p>"])
+    expect(early).toEndWith("<p>shell")
+    expect(late).toContain(`${LINKS}<script type="module" src="/_hamur/e.js"`)
+    expect(early + late).toContain("<p>shell text</p>")
+  })
+
+  test("carry the nonce of the request", async () => {
+    const { early } = await partsOf(["<p>shell</p>"], ["<b>boundary</b>"], {
+      serverMiddleware: [
+        {
+          name: "nonce",
+          handler: async () => ({
+            default: eventHandler((event) => void (event.context.nonce = "bm9uY2UtMTIzNDU2Nzg5MA==")),
+          }),
+        },
+      ] as never,
+    })
+    expect(early).toMatch(/<\/p><script nonce="bm9uY2UtMTIzNDU2Nzg5MA==">[^<]*\["nonce","bm9uY2UtMTIzNDU2Nzg5MA=="\]/)
+  })
 })
 
 test("a reader that cancels a streamed document cancels the adapter's stream with its reason", async () => {
@@ -6293,16 +6374,13 @@ function hinting(
   return { get, sent }
 }
 
-test("with server.earlyHints a page sends a 103 and answers with the same Link header, stylesheets first", async () => {
+test("with server.earlyHints a page sends a 103 and answers with the same Link header, which names its stylesheets and no script", async () => {
   const { get, sent } = hinting({ earlyHints: true })
   const response = await get("/")
   const link = [
     "</_hamur/global.css>; rel=preload; as=style",
     "</_hamur/root.css>; rel=preload; as=style",
     "</_hamur/index.css>; rel=preload; as=style",
-    "</_hamur/e.js>; rel=modulepreload; crossorigin",
-    "</_hamur/app.js>; rel=modulepreload; crossorigin",
-    "</_hamur/index.js>; rel=modulepreload; crossorigin",
   ]
   expect(sent).toEqual([link])
   expect(response.headers.get("link")).toBe(link.join(", "))
@@ -6321,9 +6399,9 @@ test("without a 103-capable preset the answer still carries Link", async () => {
     adapter: { render: async () => ({ body: "page" }) } as never,
     rootId: "r",
     server: { earlyHints: true },
-    manifest: { entry: "/_hamur/e.js", css: [], routes: { index: { js: [], css: [] } } },
+    manifest: { entry: "/_hamur/e.js", css: ["/_hamur/a.css"], routes: { index: { js: [], css: [] } } },
   }).fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
-  expect(plain.headers.get("link")).toBe("</_hamur/e.js>; rel=modulepreload; crossorigin")
+  expect(plain.headers.get("link")).toBe("</_hamur/a.css>; rel=preload; as=style")
 })
 
 test("a redirect, a cached page, a HEAD request and a no-store page get no Link header", async () => {
@@ -7118,7 +7196,7 @@ describe("preloads walked from manifest.chunks", () => {
     return order
   }
 
-  test("every route of basic-react preloads, in its document and its early hints, the entry and the closure of its start's roots, never the chunk graph, and its payload's chunk table names each root the import map does not", async () => {
+  test("every route of basic-react preloads in its document, and not in its early hints, the entry and the closure of its start's roots, never the chunk graph, and its payload's chunk table names each root the import map does not", async () => {
     const fixture = await buildFixture("basic-react", { config: { server: { earlyHints: true } } })
     try {
       const manifest = (await Bun.file(join(fixture.root, ".output/server/manifest.json")).json()) as Manifest
@@ -7140,15 +7218,11 @@ describe("preloads walked from manifest.chunks", () => {
         expect(expected).toEqual([manifest.entry, ...chunkClosure(manifest, roots)])
         expect(expected.length).toBeGreaterThan(2)
         const response = await fixture.fetch(path, { headers: { accept: "text/html" } })
-        const hints = (response.headers.get("link") ?? "")
-          .split(", ")
-          .filter((link) => link.includes("rel=modulepreload"))
-          .map((link) => link.slice(1, link.indexOf(">")))
         const html = await response.text()
         const preloads = preloadsOf(html)
         expect(preloads).toEqual(expected)
         expect(preloads).toHaveLength(expected.length)
-        expect(hints).toEqual(expected)
+        expect(response.headers.get("link") ?? "").not.toContain(".js>")
         expect(html).not.toContain(`href="${graph}"`)
         expect(response.headers.get("link") ?? "").not.toContain(graph)
 

@@ -1,7 +1,7 @@
 import type { VirtualModuleSpec } from "../vfs.ts"
 import { discoversLazily, partitionRoutes } from "../route-manifest.ts"
 import { serverBundles } from "../server-bundles.ts"
-import { source, routeValues } from "../route-values.ts"
+import { tableSource, routeValues } from "../route-values.ts"
 import { notFoundShellMeta } from "../shell-meta.ts"
 
 const q = JSON.stringify
@@ -23,7 +23,12 @@ export default {
         value ? [`${name}: ${q(value)}`] : [],
       )
       const notFound = facts.length ? `Object.assign(${load}, { ${facts.join(", ")} })` : load
-      return `export default ${source(routeValues(hamur, routes, target, options.rootDir, undefined, bundles))};\nexport const notFound = ${notFound};\nexport const notFoundHydrate = ${hamur.notFound ? q(hamur.notFoundHydrate) : "undefined"};\n`
+      const table = tableSource(
+        hamur,
+        "default",
+        routeValues(hamur, routes, target, options.rootDir, undefined, bundles),
+      )
+      return `${table}export const notFound = ${notFound};\nexport const notFoundHydrate = ${hamur.notFound ? q(hamur.notFoundHydrate) : "undefined"};\n`
     }
   },
 } satisfies VirtualModuleSpec

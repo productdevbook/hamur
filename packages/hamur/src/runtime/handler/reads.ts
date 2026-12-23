@@ -79,14 +79,14 @@ const callsOf = (
   reads: ReadOwner["reads"],
   handlers: ReadOwner["calls"] | undefined,
   module: () => Promise<unknown>,
-): ReadOwner["calls"] =>
-  Object.fromEntries(
-    Object.entries(reads).flatMap(([name, { h }]) => {
-      const call =
-        h === undefined ? async () => ((await module()) as { reads: Reads }).reads[name]!.fn : handlers?.[name]
-      return call ? [[name, call]] : []
-    }),
-  )
+): ReadOwner["calls"] => {
+  const calls: Record<string, () => Promise<unknown>> = Object.create(null)
+  for (const [name, { h }] of Object.entries(reads)) {
+    const call = h === undefined ? async () => ((await module()) as { reads: Reads }).reads[name]!.fn : handlers?.[name]
+    if (call) calls[name] = call
+  }
+  return calls
+}
 
 /** The layout, then the chain outermost first: each with reads. */
 export function readOwners(chain: LazyRoute[], layout: string | undefined, layouts: LayoutMap): ReadOwner[] {
@@ -202,11 +202,10 @@ export async function readsOf(
     watch?.(cache, pending)
     return pending
   }
-  const calls = owners.flatMap((owner) =>
-    Object.entries(owner.reads).flatMap(([name, record]) =>
-      Object.hasOwn(owner.calls, name) ? [{ owner, name, record, value: Promise.resolve<unknown>(undefined) }] : [],
-    ),
-  )
+  const calls: { owner: ReadOwner; name: string; record: ReadRecord; value?: Promise<unknown> }[] = []
+  for (const owner of owners)
+    for (const [name, record] of Object.entries(owner.reads))
+      if (Object.hasOwn(owner.calls, name)) calls.push({ owner, name, record })
   const release = guardStatic(context, event, () => owners.map(({ file }) => file))
   guardReadHeaders(event)
   const reading = startRun(event, true)
@@ -222,8 +221,12 @@ export async function readsOf(
       call.value = withinPageRead(reading, true, async () => run(call.owner, call.name, call.record))
       call.value.then(done, done)
     }
-    void Promise.allSettled(calls.map(({ value }) => value)).then(() => endRun(reading))
-    await Promise.allSettled(calls.flatMap(({ record, value }) => (record.lazy ? [] : [value])))
+    const finished = Promise.allSettled(calls.map(({ value }) => value))
+    void finished.then(() => endRun(reading))
+    // Without lazy reads the page and the read guard wait for the same set of calls.
+    await (calls.some(({ record }) => record.lazy)
+      ? Promise.allSettled(calls.filter(({ record }) => !record.lazy).map(({ value }) => value))
+      : finished)
   } finally {
     release()
   }

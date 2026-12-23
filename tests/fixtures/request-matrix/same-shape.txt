@@ -13,7 +13,7 @@ GET /items/1 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 1266 bytes, sha256 8eea047c06af1d79
+    body: 1266 bytes, sha256 1a336ceb290ca7db
     calls: hook request > read item > render item > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /items/1
@@ -61,7 +61,7 @@ PROPFIND /items/1 {accept: text/html}
     allow: GET, HEAD
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 590 bytes, sha256 fb2e91a035ddbb0b
+    body: 590 bytes, sha256 246ee14436956cab
     calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 
 GET /things/1
@@ -69,7 +69,7 @@ GET /things/1 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1205 bytes, sha256 a9d4c357ebc6c901
+    body: 1205 bytes, sha256 022c842b9b186c3c
     calls: hook request > render thing > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /things/1
@@ -115,6 +115,6 @@ PROPFIND /things/1 {accept: text/html}
     allow: GET, HEAD, POST
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 593 bytes, sha256 f15b9109c1bb1df7
+    body: 593 bytes, sha256 d872f62a3dd2c205
     calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 

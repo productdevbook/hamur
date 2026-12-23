@@ -14,6 +14,7 @@
   <a href="https://server.hamur.dev"><b>Server</b></a> &nbsp;·&nbsp;
   <a href="https://showcase.hamur.dev"><b>Showcase</b></a> &nbsp;·&nbsp;
   <a href="https://discord.hamur.dev"><b>Discord</b></a> &nbsp;·&nbsp;
+  <a href="https://x.com/hamurdev"><b>X</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/sponsors/productdevbook"><b>Sponsor</b></a>
 </p>
 
@@ -58,7 +59,7 @@ codex plugin marketplace add productdevbook/hamur
 codex plugin add hamur@hamur
 ```
 
-<sub>Built in public. Follow along on <a href="https://x.com/productdevbook">X</a> and <a href="https://bsky.app/profile/productdevbook.com">Bluesky</a>.</sub>
+<sub>Built in public. Follow along on <a href="https://x.com/hamurdev">X</a> and <a href="https://bsky.app/profile/productdevbook.com">Bluesky</a>.</sub>
 
 &nbsp;
 

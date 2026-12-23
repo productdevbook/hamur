@@ -3,35 +3,26 @@ import { createEvent, eventInternals } from "./event.ts"
 import { appendLinks, capLinks, MAX_LINK_BYTES, preloadLinks, writeEarlyHints } from "./early-hints.ts"
 
 const assets = {
-  entry: "/_hamur/entry.js",
-  js: ["/_hamur/a.js", "/_hamur/entry.js"],
   css: ["/_hamur/app.css"],
   routeCss: ["/_hamur/route.css", "/_hamur/app.css"],
 }
 
-test("preloadLinks lists stylesheets as preload as=style and scripts as modulepreload with crossorigin, each once", () => {
-  expect(preloadLinks(assets, false)).toEqual([
-    "</_hamur/app.css>; rel=preload; as=style",
-    "</_hamur/route.css>; rel=preload; as=style",
-    "</_hamur/entry.js>; rel=modulepreload; crossorigin",
-    "</_hamur/a.js>; rel=modulepreload; crossorigin",
-  ])
-})
-
-test("a bare page has no modulepreload, and app.crossOrigin goes on stylesheets and modules", () => {
-  expect(preloadLinks(assets, true)).toEqual([
+test("preloadLinks lists each stylesheet once as preload as=style, with app.crossOrigin", () => {
+  expect(preloadLinks(assets)).toEqual([
     "</_hamur/app.css>; rel=preload; as=style",
     "</_hamur/route.css>; rel=preload; as=style",
   ])
-  expect(preloadLinks({ ...assets, js: [], routeCss: [] }, false, "use-credentials")).toEqual([
+  expect(preloadLinks({ css: assets.css }, "anonymous")).toEqual([
+    "</_hamur/app.css>; rel=preload; as=style; crossorigin",
+  ])
+  expect(preloadLinks({ css: assets.css }, "use-credentials")).toEqual([
     "</_hamur/app.css>; rel=preload; as=style; crossorigin=use-credentials",
-    "</_hamur/entry.js>; rel=modulepreload; crossorigin=use-credentials",
   ])
 })
 
 test("a URL with a space, angle bracket or line break is left out of the header", () => {
-  const links = preloadLinks({ entry: "/ok.js", js: ["/a b.js", "/x>.js", "/y\r\nSet-Cookie: a=b"], css: [] }, false)
-  expect(links).toEqual(["</ok.js>; rel=modulepreload; crossorigin"])
+  const links = preloadLinks({ css: ["/ok.css", "/a b.css", "/x>.css", "/y\r\nSet-Cookie: a=b"] })
+  expect(links).toEqual(["</ok.css>; rel=preload; as=style"])
 })
 
 test("links past 8 KiB are dropped, later ones first", () => {
@@ -66,8 +57,8 @@ test("writeEarlyHints on a preset without 103 support only sets Link", () => {
 })
 
 test("preloadLinks lists no stylesheet the document inlines", () => {
-  expect(preloadLinks(assets, true, false, { "/_hamur/route.css": "p{q:r}" })).toEqual([
+  expect(preloadLinks(assets, false, { "/_hamur/route.css": "p{q:r}" })).toEqual([
     "</_hamur/app.css>; rel=preload; as=style",
   ])
-  expect(preloadLinks(assets, true, false, { "/_hamur/app.css": "a{b:c}", "/_hamur/route.css": "p{q:r}" })).toEqual([])
+  expect(preloadLinks(assets, false, { "/_hamur/app.css": "a{b:c}", "/_hamur/route.css": "p{q:r}" })).toEqual([])
 })

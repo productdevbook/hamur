@@ -3,7 +3,7 @@ import { TableOfContents } from '@hamur/ui-react/table-of-contents'
 import type { ReactNode } from 'react'
 import sponsorsData from '../../../../scripts/ui/reports/sponsors.json'
 import { DISCORD_URL, GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { CI_URL } from '../lib/urls'
+import { CI_URL, X_URL } from '../lib/urls'
 import { NamespaceLogo } from './NamespaceLogo'
 
 /** An entry of "On this page". `depth: 1` indents it under the one before. */
@@ -57,6 +57,11 @@ export function Rail({
           <li>
             <a href={DISCORD_URL} rel="noreferrer">
               Chat on Discord
+            </a>
+          </li>
+          <li>
+            <a href={X_URL} rel="noreferrer">
+              Follow on X
             </a>
           </li>
         </ul>

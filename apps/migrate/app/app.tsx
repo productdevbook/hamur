@@ -33,6 +33,7 @@ function headOf(path: string): HeadInput {
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: info.title },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:site", content: "@hamurdev" },
       { name: "twitter:title", content: info.title },
       { name: "twitter:description", content: info.description },
       { name: "twitter:image", content: info.image },

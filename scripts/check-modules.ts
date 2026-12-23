@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { FIRST_PARTY_ADAPTERS } from "../packages/hamur/src/adapter/load.ts"
 import { FIRST_PARTY_MODULES } from "../packages/hamur/src/cli/modules.ts"
 import type { FirstPartyModule } from "../packages/hamur/src/cli/modules.ts"
 import { exitOnRootProblems, rootProblems } from "./lib/roots.ts"
@@ -14,9 +15,7 @@ export const REGISTRY = "apps/web/data/modules.json"
 export const missingRoots = (root: string): string[] => rootProblems("check-modules.ts", root, [REGISTRY])
 
 const LIST = "packages/hamur/src/cli/modules.ts"
-const FRAMEWORKS = ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"]
-// "all" is the six adapters the modules ship entries for until the `./angular` and `./qwik` entries land
-const ALL_FRAMEWORKS = FRAMEWORKS.filter((id) => id !== "angular" && id !== "qwik")
+const FRAMEWORKS: string[] = [...FIRST_PARTY_ADAPTERS].sort()
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== ""
 const names = (frameworks: readonly string[]) => [...frameworks].sort().join(", ")
@@ -58,7 +57,7 @@ export function checkModules(root: string, firstParty: readonly FirstPartyModule
     for (const key of ["description", "category", "repo"]) if (!isText(item[key])) fail(line, `${label} has no ${key}`)
     if (typeof item.firstParty !== "boolean") fail(line, `${label} must set firstParty to true or false`)
     let frameworks: string[] | undefined
-    if (item.frameworks === "all") frameworks = ALL_FRAMEWORKS
+    if (item.frameworks === "all") frameworks = FRAMEWORKS
     else if (
       Array.isArray(item.frameworks) &&
       item.frameworks.length > 0 &&
