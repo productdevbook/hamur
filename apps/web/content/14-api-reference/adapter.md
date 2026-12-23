@@ -1815,11 +1815,11 @@ interface ActionOptions<O> {
 
 ### `FailureOf`, `ActionValue`
 
-The type of `failure` in an `ActionSnapshot<O>`: the `ActionFailure<D>` members of the handler's value `O`, so `failure.data` is what the handler gave `fail()`. It is `ActionFailure`, whose `data` is `unknown`, when `O` has none. `ActionValue<O>` is `O` without its `ActionFailure` members: the type of `state` and of the `initial` and `onSuccess` of `ActionOptions`, since a `fail()` lands in `failure` and never in `state`.
+The type of `failure` in an `ActionSnapshot<O>`: the `ActionFailure<D>` members of the handler's value `O`, so `failure.data` is what the handler gave `fail()`. It is `ActionFailure`, whose `data` is `unknown`, when `O` has none. `ActionValue<O>` is `O` without its `ActionFailure` members and without a `redirect()`: the type of `state` and of the `initial` and `onSuccess` of `ActionOptions`, since a `fail()` lands in `failure`, and a redirect is followed and rejects the call.
 
 ```ts
 type FailureOf<O> = [Extract<O, ActionFailure<any>>] extends [never] ? ActionFailure : Extract<O, ActionFailure<any>>
-type ActionValue<O> = Exclude<O, ActionFailure<any>>
+type ActionValue<O> = WithoutRedirect<Exclude<O, ActionFailure<any>>> // WithoutRedirect<O>: O without its redirect()
 ```
 
 ### `createFormStatus`, `FormStatus`, `FormStatusStore`, `IDLE_FORM_STATUS`

@@ -115,7 +115,7 @@ declare module "@hamur/adapter-angular" {
   export interface InjectFormInstance<I, O> {
     readonly fields: FieldsOf<I>
     readonly pending: Signal<boolean>
-    readonly result: Signal<O | undefined>
+    readonly result: Signal<HandlerFormInstance<I, O>["result"]>
   }
   export interface InjectFormResult<I, O> extends InjectFormInstance<I, O> {
     for(key: string | number): InjectFormInstance<I, O>

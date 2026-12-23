@@ -3,7 +3,8 @@ import { logClient } from "./client-log.ts"
 import { toHamurError, type HamurError } from "./error.ts"
 import { getFunctionPage } from "./function-page.ts"
 import { reportRun, startRun, storeKey, type PendingRun } from "./optimistic.ts"
-import { isRedirect } from "./redirect.ts"
+import { isRedirect, type HamurRedirect } from "./redirect.ts"
+import type { Serialized } from "./serialized.ts"
 import { formNavigation } from "./forms.ts"
 import type { FollowInit } from "./server-function-call.ts"
 import type { Handler } from "./server-function.ts"
@@ -23,8 +24,15 @@ export type FailureOf<O> = [Extract<O, ActionFailure<any>>] extends [never]
   ? ActionFailure
   : Extract<O, ActionFailure<any>>
 
-/** What `state` holds for a handler's value `O`: the value of a call that succeeded, never a `fail()`. */
-export type ActionValue<O> = Exclude<O, ActionFailure<any>>
+/** The serializer's type of a redirect has no brand, so it is told by its shape both ways: a value with more fields is the handler's own. */
+type RedirectValue = Serialized<HamurRedirect>
+type Unredirected<V> = V extends RedirectValue ? (RedirectValue extends V ? never : V) : V
+
+/** `O` without the `redirect()` a handler returns: the call that gets one rejects. */
+export type WithoutRedirect<O> = Unredirected<Exclude<O, HamurRedirect>>
+
+/** What `state` holds for a handler's value `O`: the value of a call that succeeded, never a `fail()` or a `redirect()`. */
+export type ActionValue<O> = WithoutRedirect<Exclude<O, ActionFailure<any>>>
 
 const valueOf = <O>(value: unknown): ActionValue<O> => value as never
 

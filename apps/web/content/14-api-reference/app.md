@@ -89,7 +89,7 @@ interface HandlerFormOptions {
 interface HandlerFormInstance<I, O> {
   readonly fields: FieldsOf<I>
   readonly pending: boolean
-  readonly result: O | undefined
+  readonly result: WithoutRedirect<O> | undefined // O without the redirect() of its handler
 }
 interface HandlerForm<I, O> extends HandlerFormInstance<I, O> {
   for(key: string | number): HandlerFormInstance<I, O>

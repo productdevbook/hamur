@@ -4060,7 +4060,7 @@ declare module "hamur/app" {
   export interface HandlerFormInstance<I, O> {
     readonly fields: FieldsOf<I>
     readonly pending: boolean
-    readonly result: O | undefined
+    readonly result: WithoutRedirect<O> | undefined
   }
   export interface HandlerFormOptions {
     app: object | null | undefined
@@ -4804,6 +4804,7 @@ declare module "hamur/app" {
     document?: true
     replace?: true
   }
+  type RedirectValue = Serialized<HamurRedirect>
   type Refused<P extends string, What extends string> = `not serializable: ${P} is ${What}; the payload cannot carry it`
   export interface ReloadAppOptions {
     path?: string
@@ -5387,6 +5388,7 @@ declare module "hamur/app" {
   type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void
     ? I
     : never
+  type Unredirected<V> = V extends RedirectValue ? (RedirectValue extends V ? never : V) : V
   type Unregistered<
     P extends string,
     Class extends string,
@@ -5469,6 +5471,7 @@ declare module "hamur/app" {
     fields?: LogFields
     err?: WireError | unknown
   }
+  type WithoutRedirect<O> = Unredirected<Exclude<O, HamurRedirect>>
   export function abortNavigation(error?: string | CreateErrorOptions): false
   export function addLinkResolver(app: AppContext, resolver: LinkResolver): () => void
   export function addRouteMiddleware(
@@ -22510,7 +22513,7 @@ declare module "hamur/adapter" {
     error: HamurError | undefined
     failure: FailureOf<O> | undefined
   }
-  export type ActionValue<O> = Exclude<O, ActionFailure<any>>
+  export type ActionValue<O> = WithoutRedirect<Exclude<O, ActionFailure<any>>>
   export interface Activation {
     hidden: boolean
     readonly parent: Activation | undefined
@@ -34253,6 +34256,7 @@ declare module "hamur/adapter" {
       kind: "record"
     }
   >
+  type RedirectValue = Serialized<HamurRedirect>
   type Refused<P extends string, What extends string> = `not serializable: ${P} is ${What}; the payload cannot carry it`
   export interface RenderContext {
     url: URL
@@ -35639,6 +35643,7 @@ declare module "hamur/adapter" {
     readonly directives: ReadonlyArray<DirectiveNode>
     readonly types: ReadonlyArray<NamedTypeNode>
   }
+  type Unredirected<V> = V extends RedirectValue ? (RedirectValue extends V ? never : V) : V
   type Unregistered<
     P extends string,
     Class extends string,
@@ -35813,6 +35818,7 @@ declare module "hamur/adapter" {
     fields?: LogFields
     err?: WireError | unknown
   }
+  type WithoutRedirect<O> = Unredirected<Exclude<O, HamurRedirect>>
   export interface WriteMarkdownOptions {
     components?: Record<string, MarkdownComponentRenderer>
     link?(to: string, attrs: Record<string, string | true>, children: string): string

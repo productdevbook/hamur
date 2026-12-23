@@ -1,5 +1,5 @@
 import { issuePath, type ValidationFailure } from "./action.ts"
-import { restoredResult, type RestoredResult } from "./action-runner.ts"
+import { restoredResult, type RestoredResult, type WithoutRedirect } from "./action-runner.ts"
 import { pendingRuns, storeKey, subscribeRuns, type RunChange } from "./optimistic.ts"
 import type { Handler } from "./server-function.ts"
 import { holds, textOf } from "./form-values.ts"
@@ -51,8 +51,8 @@ export interface HandlerFormInstance<I, O> {
   readonly fields: FieldsOf<I>
   /** True while a run of this handler and instance is in `pendingRuns`. */
   readonly pending: boolean
-  /** What the last run returned, a `fail()` included. */
-  readonly result: O | undefined
+  /** What the last run returned, a `fail()` included; a `redirect()` is followed and leaves it. */
+  readonly result: WithoutRedirect<O> | undefined
 }
 
 export interface HandlerForm<I, O> extends HandlerFormInstance<I, O> {
@@ -234,7 +234,7 @@ export function createForm<I, O>(fn: Handler<I, O>, options: HandlerFormOptions)
       },
       get result() {
         const result = current()
-        return (result?.failure as O | undefined) ?? result?.state
+        return ((result?.failure as O | undefined) ?? result?.state) as WithoutRedirect<O> | undefined
       },
     }
   }
