@@ -146,6 +146,32 @@ describe("what the module needs", () => {
   )
 })
 
+describe("polar:sync", () => {
+  const scheduled = async (input: AppInput) =>
+    (await createContext({ rootDir: (await appOf(input)).root })).options.scheduledTasks["*/5 * * * *"]
+
+  test(
+    "runs every 5 minutes beside the app's own tasks, on a preset that has a clock",
+    async () => {
+      const site = `site: { url: "https://example.com" },`
+      const task = `import { defineTask } from "hamur/server";\nexport default defineTask({ run: () => {} });\n`
+      const files = { ...PAGES, "server/tasks/one.ts": task, "server/tasks/two.ts": task }
+      expect(await scheduled({})).toEqual(["polar:sync"])
+      expect(await scheduled({ files, config: `${site} scheduledTasks: { "*/5 * * * *": "one" },` })).toEqual([
+        "one",
+        "polar:sync",
+      ])
+      expect(await scheduled({ files, config: `${site} scheduledTasks: { "*/5 * * * *": ["one", "two"] },` })).toEqual([
+        "one",
+        "two",
+        "polar:sync",
+      ])
+      expect(await scheduled({ config: `preset: "static", ${site}` })).toBeUndefined()
+    },
+    TIMEOUT,
+  )
+})
+
 describe("a build", () => {
   test(
     "with the two secrets, a site.url and both pages has nothing to say",

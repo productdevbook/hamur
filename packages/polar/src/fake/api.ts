@@ -489,6 +489,11 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 200, body: bodies.order(data, row) }
     },
 
+    "GET /v1/refunds/"({ change: { data }, query }) {
+      const rows = data.refunds.map((row) => bodies.refund(data, row))
+      return page(query, rows, { order_id: (row, values) => values.includes(row.order_id) }, "-created_at")
+    },
+
     "GET /v1/products/"({ change: { data }, query }) {
       const rows = productsIn(data).map((row) => catalog.product(row, data.createdAt))
       return page(

@@ -89,6 +89,7 @@ for (const preset of ["bun", "node", "cloudflare"] as const) {
     const post = async (init: RequestInit) => (await fetch(`${output.origin}${WEBHOOK}`, init)).status
     const rows = () => {
       using file = new SQLite(join(app.root, ".data/db.sqlite"))
+      file.run("PRAGMA busy_timeout = 5000")
       return file.query("select server, id, state from polar_customers").all() as Array<Record<string, string>>
     }
 
