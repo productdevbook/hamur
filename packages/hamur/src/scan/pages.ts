@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises"
 import { extname, join, relative } from "node:path"
 import type { RouteRecord, RouteSlot } from "./types.ts"
-import { isLoadFile, LOAD_EXTENSIONS, loadFields, loadFileOf, oldFileError, orphanError } from "./page-modules.ts"
+import { oldFileError } from "./page-modules.ts"
 import { checkFolderConfig } from "./folder-config.ts"
 import {
   metaLiteralsOf,
@@ -57,8 +57,6 @@ export class ScanError extends DiagnosticError {}
 export interface Page {
   key: string
   file: string
-  /** The page's `x.load.ts`. */
-  loader?: string
   segments: string[]
   path: string
   name: string
@@ -244,7 +242,7 @@ function checkOptional(path: string, file: string, at?: string): void {
     throw new ScanError("HAMUR_E1486", diagnostic("HAMUR_E1486", { file }), { at })
 }
 
-export function buildPage(rel: string, extension: string, pagesDir: string, loader: string | undefined): Page {
+export function buildPage(rel: string, extension: string, pagesDir: string): Page {
   const file = join(pagesDir, rel)
   const key = rel.slice(0, -extension.length)
   const raw = key.split("/")
@@ -306,7 +304,6 @@ export function buildPage(rel: string, extension: string, pagesDir: string, load
   return {
     key,
     file,
-    loader,
     segments: raw,
     path,
     name: pathless ? pathlessName.join("-") : nameParts.join("-") || "index",
@@ -355,10 +352,7 @@ function checkSlots(
     return slashPath(rootDir ? relative(rootDir, file) : file)
   }
   const pageAt = (base: string) =>
-    byLength.some(
-      (ext) =>
-        fileSet.has(`${base}${ext}`) && !isLoadFile(`${base}${ext}`) && !/\.(?:error|not-found|pending)$/.test(base),
-    )
+    byLength.some((ext) => fileSet.has(`${base}${ext}`) && !/\.(?:error|not-found|pending)$/.test(base))
   for (const rel of files) {
     const folders = rel.split("/").slice(0, -1)
     const first = folders.findIndex((segment) => SLOT_SEGMENT.test(segment))
@@ -393,7 +387,7 @@ function checkSlots(
     ) {
       throw new ScanError("HAMUR_E1017", diagnostic("HAMUR_E1017", {}), { at: shown(parts.slice(0, up + 1).join("/")) })
     }
-    const extension = byLength.find((ext) => rel.endsWith(ext) && !isLoadFile(rel))
+    const extension = byLength.find((ext) => rel.endsWith(ext))
     if (extension && SLOT_SEGMENT.test(rel.slice(0, -extension.length).split("/").at(-1)!)) {
       const base = shown(rel.slice(0, -extension.length))
       throw new ScanError("HAMUR_E1018", diagnostic("HAMUR_E1018", { base, extension }), { at: shown(rel) })
@@ -497,86 +491,8 @@ async function readPageLiterals(pages: Page[], rootDir: string | undefined): Pro
   }
 }
 
-const transpiler = new Bun.Transpiler({ loader: "ts" })
-
-const SEARCH_KEYS = /\bexport\s+const\s+searchKeys\s*=\s*\[/g
-const STRING_LITERAL = /^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/
-
-function stringValue(literal: string): string {
-  if (literal.startsWith('"')) return JSON.parse(literal) as string
-  return JSON.parse(`"${literal.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, '\\"')}"`) as string
-}
-
-/** The `export const searchKeys = ["a", "b"]` literal of a loader file; `undefined` when it exports none, any other value fails. */
-export function searchKeysOf(source: string, exports: string[], shown: string): string[] | undefined {
-  if (!exports.includes("searchKeys")) return undefined
-  const fail = () => new ScanError("HAMUR_E1025", diagnostic("HAMUR_E1025", {}), { at: shown })
-  let code: string
-  try {
-    code = transpiler.transformSync(source)
-  } catch {
-    throw fail()
-  }
-  const starts = [...code.matchAll(SEARCH_KEYS)]
-  if (starts.length !== 1) throw fail()
-  const start = starts[0]!
-  let rest = code.slice(start.index + start[0].length)
-  const keys: string[] = []
-  for (;;) {
-    rest = rest.trimStart()
-    if (rest.startsWith("]")) break
-    const literal = STRING_LITERAL.exec(rest)?.[0]
-    if (literal === undefined) throw fail()
-    try {
-      keys.push(stringValue(literal))
-    } catch {
-      throw fail()
-    }
-    rest = rest.slice(literal.length).trimStart()
-    if (rest.startsWith(",")) rest = rest.slice(1)
-    else if (!rest.startsWith("]")) throw fail()
-  }
-  if (!rest.slice(1).startsWith(";")) throw fail()
-  return [...new Set(keys)]
-}
-
-const DYNAMIC_PARAMS = /^export\s+const\s+dynamicParams\s*=\s*(true|false)\s*;?\s*$/gm
-
-/** The literal `true` or `false` of `export const dynamicParams` in a loader file; `undefined` when it exports none, any other value fails. */
-export function dynamicParamsOf(source: string, exports: string[], shown: string): boolean | undefined {
-  if (!exports.includes("dynamicParams")) return undefined
-  const fail = () => new ScanError("HAMUR_E1026", diagnostic("HAMUR_E1026", { name: "dynamicParams", shown }))
-  let code: string
-  try {
-    code = transpiler.transformSync(source)
-  } catch {
-    throw fail()
-  }
-  const found = [...code.matchAll(DYNAMIC_PARAMS)]
-  if (found.length !== 1) throw fail()
-  return found[0]![1] === "true"
-}
-
-const BLOCKING = /^export\s+const\s+blocking\s*=\s*(.*?)\s*;?\s*$/gm
-const BLOCKING_SOURCE =
-  /\bexport\s+const\s+blocking\s*(?::[^=]*)?=\s*false\s*(?:as\s+const|satisfies\s+\w+)?\s*(?:;|$)/m
-
-/** `export const blocking = false` of a load file; `undefined` when it exports none, any value but the literal `false` fails. */
-export function blockingOf(source: string, exports: string[], shown: string): false | undefined {
-  if (!exports.includes("blocking")) return undefined
-  const fail = () => new ScanError("HAMUR_E1027", diagnostic("HAMUR_E1027", { shown }))
-  let code: string
-  try {
-    code = transpiler.transformSync(source)
-  } catch {
-    throw fail()
-  }
-  const found = [...code.matchAll(BLOCKING)]
-  // The transpiler folds `!1` to `false` and may print `let` as `const`, so the source itself must hold the literal too.
-  if (found.length !== 1 || found[0]![1] !== "false" || !BLOCKING_SOURCE.test(source)) throw fail()
-  return false
-}
-
+/** The extensions of a script that holds no markup. */
+export const MODULE_EXTENSIONS = [".ts", ".mts", ".js", ".mjs"]
 export const SCRIPT_LOADERS: Record<string, "js" | "jsx" | "ts" | "tsx"> = {
   js: "js",
   mjs: "js",
@@ -589,10 +505,17 @@ export const SCRIPT_LOADERS: Record<string, "js" | "jsx" | "ts" | "tsx"> = {
 }
 export const SCRIPT_FILE = /\.([cm]?[jt]sx?)$/
 const scanners = new Map<string, Bun.Transpiler>()
-const SERVER_EXPORTS = ["load", "head", "action", "actions"]
+const MISPLACED_EXPORTS: Record<string, string> = {
+  load: "name what it calls in export const reads = { … }",
+  head: "call useHead in the component",
+  headers: "call useResponseHeader in the component",
+  action: "a form calls a handler: Form action={fn}",
+  actions: "a form calls a handler: Form action={fn}",
+}
 const ENTRIES_ADVICE = {
-  dynamicParams: "write it in meta: { dynamicParams: false }",
-  generateStaticParams: "export entries in its place",
+  dynamicParams: (file: string) =>
+    `write it in ${file.endsWith(MDX_EXTENSION) ? "the frontmatter: " : ""}meta: { dynamicParams: false }`,
+  generateStaticParams: () => "export entries in its place",
 }
 
 /** The export names of a script file, of the `<script>` blocks of a `.vue` or `.svelte` file, or of an `.mdx` file's ESM; none for another file or one that does not parse (the build reports that). */
@@ -655,8 +578,8 @@ function scriptExports(file: string, source: string): { names: string[]; all: bo
   }
 }
 
-/** What a page file and its load file add to the 404 of a param a `dynamicParams: false` page did not list, one reason each. */
-export async function refusalNeedsOf(page: string, loader: string | undefined): Promise<string[]> {
+/** What a page file adds to the 404 of a param a `dynamicParams: false` page did not list, one reason each. */
+export async function refusalNeedsOf(page: string): Promise<string[]> {
   const needs: string[] = []
   if (!SCRIPT_FILE.test(page)) {
     needs.push(`its page file is a ${extname(page)} file, whose exports the build does not list`)
@@ -669,35 +592,17 @@ export async function refusalNeedsOf(page: string, loader: string | undefined): 
     if (names.length) needs.push(`its page file exports ${names.join(", ")}`)
     if (found?.all) needs.push("its page file re-exports everything of another module")
   }
-  if (loader) {
-    const found = scriptExports(loader, await Bun.file(loader).text())
-    if (found?.names.includes("headers")) needs.push("its load file exports headers")
-    if (found?.all) needs.push("its load file re-exports everything of another module")
-  }
   return needs
 }
 
-/** The first of `load`, `head`, `action`, `actions` that a page or layout file exports. */
-export function misplacedExport(exports: string[]): string | undefined {
-  return SERVER_EXPORTS.find((name) => exports.includes(name))
+/** The build error of a page or layout file that exports a name nothing runs there. */
+export function misplacedExportError(exports: string[], shown: string): ScanError | undefined {
+  const name = Object.keys(MISPLACED_EXPORTS).find((candidate) => exports.includes(candidate))
+  if (name === undefined) return undefined
+  return new ScanError("HAMUR_E1028", diagnostic("HAMUR_E1028", { shown, name, advice: MISPLACED_EXPORTS[name]! }))
 }
 
-/** `base` is the shown path of the file without its extension. */
-export function misplacedExportError(shown: string, base: string, name: string): ScanError {
-  return new ScanError(
-    "HAMUR_E1028",
-    diagnostic("HAMUR_E1028", {
-      shown,
-      name,
-      advice:
-        name === "load" || name === "head"
-          ? `${name} goes in ${base}.load.ts`
-          : "a form calls a handler: Form action={fn}",
-    }),
-  )
-}
-
-/** Edit distance where swapping two neighbouring letters is one edit: `laod` is 1 from `load`. */
+/** Edit distance where swapping two neighbouring letters is one edit: `pednign` is 2 from `pending`. */
 function distance(a: string, b: string): number {
   let before: number[] = []
   let row = Array.from({ length: b.length + 1 }, (_, index) => index)
@@ -714,10 +619,9 @@ function distance(a: string, b: string): number {
   return row[b.length]!
 }
 
-/** Server code in a file the build bundles for the browser, or a load file name the scan would ignore, fails. Reads exports by text and runs nothing. */
+/** A file of an old layout, or a page file that exports a name nothing runs there, fails. Reads exports by text and runs nothing. */
 async function checkPageFiles(
   files: string[],
-  fileSet: Set<string>,
   extensions: string[],
   pagesDir: string,
   rootDir: string | undefined,
@@ -726,50 +630,15 @@ async function checkPageFiles(
     const file = join(pagesDir, rel)
     return slashPath(rootDir ? relative(rootDir, file) : file)
   }
-  const pageAt = (base: string) =>
-    extensions.some((extension) => fileSet.has(`${base}${extension}`) && !isLoadFile(`${base}${extension}`))
   for (const rel of files) {
-    const old = oldFileError(rel, shown)
+    const old = oldFileError(rel, "page", shown)
     if (old) throw old
-    if (isLoadFile(rel)) continue
-    if (/\.load\.(?:tsx|jsx)$/.test(rel))
-      throw new ScanError("HAMUR_E1029", diagnostic("HAMUR_E1029", {}), { at: shown(rel) })
-
-    const named = /^(.+)\.([^./]+)(\.[^./]+)$/.exec(rel)
-    if (
-      named &&
-      (extensions.includes(named[3]!) || SCRIPT_FILE.test(named[3]!)) &&
-      distance(named[2]!.toLowerCase(), "load") <= 1 &&
-      pageAt(named[1]!)
-    ) {
-      const extension = LOAD_EXTENSIONS.includes(named[3]!) ? named[3]! : ".ts"
-      throw new ScanError(
-        "HAMUR_E1030",
-        diagnostic("HAMUR_E1030", {
-          subject: `Page file ${shown(rel)}`,
-          correct: shown(`${named[1]}.load${extension}`),
-        }),
-      )
-    }
-
-    const extension = extensions.find((candidate) => rel.endsWith(candidate))
+    if (!extensions.some((extension) => rel.endsWith(extension))) continue
     const exports = await exportedNames(join(pagesDir, rel))
-    const slash = rel.lastIndexOf("/")
-    const folderForm =
-      slash !== -1 && rel.slice(slash + 1).replace(SCRIPT_FILE, "") === "load" && pageAt(rel.slice(0, slash))
-    if ((folderForm || !extension) && exports.includes("load"))
-      throw new ScanError("HAMUR_E1031", diagnostic("HAMUR_E1031", { file: shown(rel) }))
-    const misplaced = extension ? misplacedExport(exports) : undefined
-    if (misplaced) throw misplacedExportError(shown(rel), shown(rel.slice(0, -extension!.length)), misplaced)
-    if (!extension) continue
+    const misplaced = misplacedExportError(exports, shown(rel))
+    if (misplaced) throw misplaced
     const name = (["dynamicParams", "generateStaticParams"] as const).find((candidate) => exports.includes(candidate))
-    if (name) throw misplacedList(shown(rel), name, ENTRIES_ADVICE[name])
-    if (rel.endsWith(MDX_EXTENSION) && exports.includes("entries"))
-      throw misplacedList(
-        shown(rel),
-        "entries",
-        `the entries of a Markdown page go in ${shown(`${rel.slice(0, -extension.length)}.load.ts`)}`,
-      )
+    if (name) throw misplacedList(shown(rel), name, ENTRIES_ADVICE[name](rel))
   }
 }
 
@@ -816,12 +685,9 @@ function routeBoundaries(
     const file = join(pagesDir, rel)
     return slashPath(rootDir ? relative(rootDir, file) : file)
   }
-  const extensionOf = (rel: string) => byLength.find((ext) => rel.endsWith(ext) && !isLoadFile(rel))
+  const extensionOf = (rel: string) => byLength.find((ext) => rel.endsWith(ext))
   const pageAt = (base: string) =>
-    pageExtensions.some(
-      (ext) =>
-        fileSet.has(`${base}${ext}`) && !isLoadFile(`${base}${ext}`) && !/\.(?:error|not-found|pending)$/.test(base),
-    )
+    pageExtensions.some((ext) => fileSet.has(`${base}${ext}`) && !/\.(?:error|not-found|pending)$/.test(base))
   const found: Scanned = {
     error: { suffix: new Map(), folder: new Map() },
     "not-found": { suffix: new Map(), folder: new Map() },
@@ -839,7 +705,7 @@ function routeBoundaries(
     const [, page, suffix] = named as unknown as [string, string, string]
     if (isBoundaryKind(suffix)) {
       if (!pageAt(page)) {
-        const path = buildPage(rel, extension, pagesDir, undefined).path
+        const path = buildPage(rel, extension, pagesDir).path
         throw new ScanError(
           "HAMUR_E1033",
           diagnostic("HAMUR_E1033", {
@@ -910,12 +776,12 @@ function routeBoundaries(
       continue
     }
     if (kind === "meta") {
-      if (!LOAD_EXTENSIONS.includes(extension))
+      if (!MODULE_EXTENSIONS.includes(extension))
         throw new ScanError(
           "HAMUR_E1036",
           diagnostic("HAMUR_E1036", {
-            list: LOAD_EXTENSIONS.slice(0, -1).join(", "),
-            last: String(LOAD_EXTENSIONS.at(-1)),
+            list: MODULE_EXTENSIONS.slice(0, -1).join(", "),
+            last: String(MODULE_EXTENSIONS.at(-1)),
           }),
           { at: shown(rel) },
         )
@@ -1106,7 +972,7 @@ export async function scanPages({
   const pageExtensions = markdown
     ? [...extensions, ...[MARKDOWN_EXTENSION, MDX_EXTENSION].filter((extension) => !extensions.includes(extension))]
     : extensions
-  await checkPageFiles(files, fileSet, pageExtensions, pagesDir, rootDir)
+  await checkPageFiles(files, pageExtensions, pagesDir, rootDir)
   const conventions = [...extensions].sort((a, b) => b.length - a.length)
   const byLength = [...pageExtensions].sort((a, b) => b.length - a.length)
   checkSlots(files, fileSet, byLength, pagesDir, rootDir)
@@ -1136,12 +1002,11 @@ export async function scanPages({
     ...boundaries.template.values(),
   ])
     await misplaced(rel)
-  const claimed = new Set<string>()
   const pages: Page[] = []
   const slotDefaults: Array<{ owner: string; name: string; rel: string }> = []
 
   for (const rel of files) {
-    const extension = byLength.find((ext) => rel.endsWith(ext) && !isLoadFile(rel))
+    const extension = byLength.find((ext) => rel.endsWith(ext))
     if (!extension) continue
     const fallback = boundaryFiles.has(rel) ? undefined : slotDefaultOf(rel, extension)
     if (fallback || boundaryFiles.has(rel)) await misplaced(rel)
@@ -1150,10 +1015,7 @@ export async function scanPages({
       slotDefaults.push({ ...fallback, rel })
       continue
     }
-    const base = rel.slice(0, -extension.length)
-    const load = loadFileOf(base, fileSet)
-    if (load) claimed.add(load)
-    pages.push(buildPage(rel, extension, pagesDir, load ? join(pagesDir, load) : undefined))
+    pages.push(buildPage(rel, extension, pagesDir))
   }
 
   const matchers = new Set((await scanParams({ paramsDirs, rootDir })).map((entry) => entry.name))
@@ -1170,13 +1032,6 @@ export async function scanPages({
         }),
       )
     }
-  }
-
-  for (const rel of files) {
-    const orphan = claimed.has(rel)
-      ? undefined
-      : orphanError(rel, slashPath(rootDir ? relative(rootDir, join(pagesDir, rel)) : join(pagesDir, rel)))
-    if (orphan) throw orphan
   }
 
   for (const page of pages) {
@@ -1330,29 +1185,10 @@ export async function scanPages({
     const folderConfig = foldersBelow(page.key, kept?.key)
       .flatMap((dir) => boundaries.meta.get(dir) ?? [])
       .map((rel) => join(pagesDir, rel))
-    const fields: Awaited<ReturnType<typeof loadFields>> = page.loader ? await loadFields(page.loader, rootDir) : {}
-    if (fields.entries && !fields.searchKeys && !/[:*]/.test(page.path.replace(/\\[\s\S]/g, "")))
-      throw new ScanError(
-        "HAMUR_E1048",
-        diagnostic("HAMUR_E1048", { file: shown(page.loader!), path: page.path, lacks: "no searchKeys" }),
-      )
-    const keyedParam = fields.entries
-      ? fields.searchKeys?.find((key) => paramsOfSegments(parsePagePath(page.path)).includes(key))
-      : undefined
-    if (keyedParam !== undefined)
-      throw new ScanError(
-        "HAMUR_E1361",
-        diagnostic("HAMUR_E1361", {
-          file: shown(page.loader!),
-          clash: `"${keyedParam}" is a param of ${page.path} and a key of searchKeys`,
-        }),
-      )
     const record: RouteRecord = {
       name,
       path: page.path,
       file: page.file,
-      ...fields,
-      ...(fields.fixedParams ? { refusalNeeds: await refusalNeedsOf(page.file, page.loader) } : {}),
       ...(error ? { error: join(pagesDir, error) } : {}),
       ...(notFound ? { notFound: join(pagesDir, notFound) } : {}),
       ...(pending ? { pending: join(pagesDir, pending) } : {}),

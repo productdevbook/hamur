@@ -9,6 +9,7 @@ import { agentsBlock } from "../../packages/hamur/src/cli/agents.ts"
 import { FIRST_PARTY_MODULES } from "../../packages/hamur/src/cli/modules.ts"
 import { documentedNames, entryPoints, exportNames } from "../../scripts/check-api-docs.ts"
 import { docsEntries } from "./build/docs-loader.ts"
+import { moduleSteps } from "./build/module-samples.ts"
 import registry from "./data/modules.json" with { type: "json" }
 import { publishedId } from "./lib/heading-id.ts"
 import { firstPartySentence, type RegistryEntry } from "./lib/module-list.ts"
@@ -245,6 +246,35 @@ describe("the module table of the agent page", () => {
   })
 })
 
+describe("moduleSteps", () => {
+  test("every page of a first-party module has its samples", async () => {
+    const pages = FIRST_PARTY_MODULES.filter(
+      (entry, at) => FIRST_PARTY_MODULES.findIndex(({ page }) => page === entry.page) === at,
+    )
+    for (const { name } of pages) await moduleSteps(name, docsSite)
+  })
+
+  test("a named export is shown with the imports and without the rest of its file", async () => {
+    const { use } = await moduleSteps("db", docsSite)
+    expect(use?.code).toStartWith("import ")
+    expect(use?.code).toContain("export const listTodos = ")
+    expect(use?.code.match(/^export /gm)).toHaveLength(1)
+  })
+
+  test("a sample that is gone, or lost the export, fails the build", async () => {
+    const root = await fixtureRoot({ "samples/data/database-config.ts": "export default {}\n" })
+    try {
+      const gone = "The page of @hamur/db shows samples/data/database-query.ts, which does not exist"
+      await expect(moduleSteps("db", root)).rejects.toThrow(gone)
+      await Bun.write(join(root, "samples/data/database-query.ts"), "export const other = 1\n")
+      const lost = "The page of @hamur/db shows listTodos of samples/data/database-query.ts, which has no such export"
+      await expect(moduleSteps("db", root)).rejects.toThrow(lost)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
 describe("firstPartySentence", () => {
   const entry = (name: string, firstParty = true): RegistryEntry => ({
     name,
@@ -298,7 +328,7 @@ describe("the agent page", () => {
     expect(missing).toEqual([])
   })
 
-  test("/agents/hamur names the layout, the loader rule and the zero-dependency rule", async () => {
+  test("/agents/hamur names the layout, the reads rule and the zero-dependency rule", async () => {
     const page = (await docsEntries(docsSite)).find((entry) => entry.path === "/agents/hamur")!.body
     for (const text of [
       "app/pages/",
@@ -307,7 +337,7 @@ describe("the agent page", () => {
       "shared/",
       "public/",
       "hamur.config.ts",
-      ".load.ts",
+      "export const reads",
       "defineHandler",
       "useFetch",
       "Form action=",

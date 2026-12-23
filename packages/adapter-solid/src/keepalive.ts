@@ -63,12 +63,7 @@ export function createKeptOutlet({
   function keptState(state: AppState, unit: KeptUnit): AppState {
     let own = keptStates.get(unit)
     if (!own) {
-      const {
-        data = {},
-        reads,
-        handlerState,
-      } = unit.payload as {
-        data?: Record<string, unknown>
+      const { reads, handlerState } = unit.payload as {
         reads?: Record<string, unknown>
         handlerState?: unknown
       }
@@ -78,7 +73,6 @@ export function createKeptOutlet({
           ...state,
           route: routeValue({ route: unit.route, payload: unit.payload, tree: unit.tree, app: state.app }),
           components: unit.tree.components,
-          data,
           reads,
           handlerState,
           tree: unit.tree,

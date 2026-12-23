@@ -80,7 +80,7 @@ export function livePage({ view, admin, page, reload }: LivePageContext): () => 
   let isPressed = false
   let isWaiting = false
   let placing: (() => void) | undefined
-  /** Set while the app paints other `load` data, which takes the elements on the page out with some libraries. */
+  /** Set while the app paints other values of its reads, which takes the elements on the page out with some libraries. */
   let painting: Promise<void> | undefined
 
   const say = (message: PageMessage) => admin.postMessage(message, view.location.origin)
@@ -144,7 +144,7 @@ export function livePage({ view, admin, page, reload }: LivePageContext): () => 
       isShown ||= mounted.has(key)
     }
     const loaded = shown.data()
-    const next = replaced(loaded, entry!, field, value) as Record<string, unknown>
+    const next = replaced(loaded, entry!, field, value) as typeof loaded
     if (next === loaded) return isShown
     const painted: Promise<void> = shown.show(next).then(() => {
       if (painting === painted) painting = undefined

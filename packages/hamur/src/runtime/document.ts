@@ -386,49 +386,6 @@ export function modulesScript(
   return `<script type="application/json" id="${modulesId(appId)}"${nonceAttr(nonce)}>${stringify(modules, "payload.modules", undefined, app && payloadTypesOf(app), taint)}</script>`
 }
 
-export const AUTO_SERIALIZATION_LIMIT = 8192
-
-/**
- * `payload` without the data of the routes whose `serialization` leaves it out, those routes listed in `omitted`.
- * `auto` measures the serialized text, so a value that cannot be serialized fails here naming `payload.data.<route>…`.
- */
-export function embeddedPayload<P extends Record<string, unknown>>(
-  payload: P,
-  modes: ReadonlyMap<string, "never" | "auto">,
-  app?: AppContext,
-  deferred?: DeferredWrite,
-): P {
-  if (!modes.size) return payload
-  const data = { ...(payload.data as Record<string, unknown>) }
-  const omitted: string[] = []
-  for (const [name, mode] of modes) {
-    if (!(name in data)) continue
-    if (
-      mode === "auto" &&
-      stringify(
-        data[name],
-        `payload.data.${name}`,
-        undefined,
-        app && payloadTypesOf(app),
-        undefined,
-        deferred && { ids: deferred.ids },
-      ).length <= AUTO_SERIALIZATION_LIMIT
-    )
-      continue
-    delete data[name]
-    omitted.push(name)
-  }
-  if (!omitted.length) return payload
-  const embedded: Record<string, unknown> = { ...payload, data, omitted }
-  const reads = payload.urlReads as Record<string, unknown> | undefined
-  if (reads) {
-    const urlReads = Object.fromEntries(Object.entries(reads).filter(([name]) => !omitted.includes(name)))
-    if (Object.keys(urlReads).length) embedded.urlReads = urlReads
-    else delete embedded.urlReads
-  }
-  return embedded as P
-}
-
 /** The start of the tag `entryScript` writes for `entry`. */
 export const entryScriptOpen = (entry: string): string => `<script type="module" src="${escapeHtml(entry)}"`
 

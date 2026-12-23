@@ -45,6 +45,9 @@ export interface MenuRootControllerParams {
 export class MenuRootController {
   private lastHighlightIndex = -1
   private allowOutsidePressDismissalTimeout = new Timeout()
+  /** Whether the touch or pen press that opened the menu is still down. */
+  private openingPressHeld = false
+  private openedByPress = false
   readonly allowOutsidePressDismissal: RefLike<boolean>
 
   constructor(
@@ -113,12 +116,36 @@ export class MenuRootController {
     if (!open) {
       this.allowOutsidePressDismissalTimeout.clear()
       this.allowOutsidePressDismissal.current = false
+      this.openedByPress = false
       return
     }
 
+    if (!this.openingPressHeld) {
+      this.startDismissalGrace()
+    }
+  }
+
+  /** Runs when a long press opens a context menu (`held`) and when that press ends. */
+  syncOpeningPress(held: boolean) {
+    if (held === this.openingPressHeld) {
+      return
+    }
+    this.openingPressHeld = held
+    if (held) {
+      this.openedByPress = true
+      this.allowOutsidePressDismissalTimeout.clear()
+      this.allowOutsidePressDismissal.current = false
+    } else if (this.getParams().store.select('open')) {
+      this.startDismissalGrace()
+    } else {
+      this.openedByPress = false
+    }
+  }
+
+  private startDismissalGrace() {
     // With `mousedown` outside press events and long press touch input, there
     // needs to be a grace period after opening to ensure the dismissal event
-    // doesn't fire immediately after open.
+    // doesn't fire immediately after open, or after a long press is released.
     this.allowOutsidePressDismissalTimeout.start(500, () => {
       this.allowOutsidePressDismissal.current = true
     })
@@ -129,7 +156,7 @@ export class MenuRootController {
     const { store } = this.getParams()
     if (
       store.select('parent').type !== 'context-menu' ||
-      store.context.lastOpenChangeEvent?.type === 'contextmenu'
+      (!this.openedByPress && store.context.lastOpenChangeEvent?.type === 'contextmenu')
     ) {
       return true
     }

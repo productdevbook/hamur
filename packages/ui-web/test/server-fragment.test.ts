@@ -142,6 +142,24 @@ describe('renderFragment', () => {
     expect(await server.renderFragment(html, [])).toBe(html)
   })
 
+  it.each([
+    { name: 'a data URL', value: 'url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)' },
+    {
+      name: 'a quoted data URL with parentheses',
+      value: `url("data:image/svg+xml;utf8,<svg style='fill:red;stroke:rgb(0 0 0)'/>")`,
+    },
+  ])("keeps $name in the author's style of a part that writes one", async ({ value }) => {
+    const host = document.createElement('div')
+    const authored = document.createElement('hamur-slider')
+    authored.style.backgroundImage = value
+    const background = authored.style.backgroundImage
+    expect(background).not.toBe('')
+    host.innerHTML = await server.renderFragment(authored.outerHTML, ['slider'])
+    const { style } = host.querySelector<HTMLElement>('hamur-slider')!
+    expect(style.backgroundImage).toBe(background)
+    expect(style.getPropertyValue('--slider-range-end')).toBe('0%')
+  })
+
   it('renders a splitter separator focusable, with the size of the panel before it and no label of its own', async () => {
     const rendered = await server.renderFragment(
       '<hamur-splitter><hamur-splitter-panel value="a" aria-label="Files"></hamur-splitter-panel>' +

@@ -415,8 +415,6 @@ export const APP_CONFIG = {
   }),
   /** The client cookie jar follows the browser's `cookieStore` `change` event where it exists. */
   cookieStore: /* @__PURE__ */ flag(true),
-  /** A prefetch that ran the target's loads adds the `link rel="preload"` of their `head` exports as `rel="prefetch"`; default `false`. */
-  prefetchPreloadTags: /* @__PURE__ */ flag(false),
   /** The web app manifest served at `<baseURL>manifest.webmanifest`; unset or `false` serves none. */
   manifest: /* @__PURE__ */ key<WebAppManifest | false>({
     optional: true,
@@ -424,7 +422,7 @@ export const APP_CONFIG = {
       if (value !== false && !isObject(value)) problems.push(`${path} must be an object or false (got ${show(value)})`)
     },
   }),
-  /** The client loader-data cache. */
+  /** The client's cache of read values. */
   data: /* @__PURE__ */ key<
     {
       staleTime?: number
@@ -1929,7 +1927,7 @@ export const PRERENDER_CONFIG = {
         problems.push(`${path} "file" cannot be used with app.trailingSlash "always"`)
     },
   }),
-  /** Server presets seed every page without params whose chain has no `load`; default `false`. */
+  /** Server presets seed every page without params whose chain has no `reads`; default `false`. */
   staticPages: /* @__PURE__ */ flag(false),
   /** A crawled link `/page#x` to a written page with no element `id="x"` or `<a name="x">`; default `"warn"`. */
   onMissingId: /* @__PURE__ */ quotedOneOf(PRERENDER_REPORTS, "warn"),
@@ -2541,7 +2539,7 @@ export const TOP_LEVEL_CONFIG = {
   outputDir: /* @__PURE__ */ key<string>({}),
   /** The cache directory, `<cacheDir>/build/` for the build cache and `<cacheDir>/<name>/` for a module; default `node_modules/.cache/hamur`. */
   cacheDir: /* @__PURE__ */ key<string>({ check: nonEmptyString }),
-  /** `false` makes the app a SPA; `"data-only"` renders layouts and runs the loads on the server, the pages in the browser. */
+  /** `false` makes the app a SPA; `"data-only"` renders layouts and runs the reads on the server, the pages in the browser. */
   ssr: /* @__PURE__ */ key<boolean | "data-only">({
     default: true,
     check(value, path, problems) {

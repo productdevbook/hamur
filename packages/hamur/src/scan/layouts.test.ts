@@ -104,66 +104,24 @@ test("unused layouts report invalid Markdown in route order", async () => {
   await expect(unusedLayouts(routes, [], root, [], [])).rejects.toMatchObject({ code: "HAMUR_E1114", at: "z.md" })
 })
 
-test("<name>.load.ts is the layout's load, run on both sides, and never a layout", async () => {
-  const root = await dir({
-    "dash.ts": "export default () => null;",
-    "dash.load.ts": 'export const load = () => 1;\nexport const searchKeys = ["q"];',
-  })
-  expect(await scanLayouts({ layoutsDir: root, extensions: [".ts"], rootDir: root })).toEqual([
-    {
-      name: "dash",
-      file: join(root, "dash.ts"),
-      loader: join(root, "dash.load.ts"),
-      sharedLoader: true,
-      searchKeys: ["q"],
-    },
-  ])
-})
-
-test("a layout load file has a layout, exports load and takes a searchKeys literal", async () => {
-  const scan = async (files: Record<string, string>) => {
-    const root = await dir(files)
-    return scanLayouts({ layoutsDir: root, extensions: [".tsx"], rootDir: root })
-  }
-  await expect(scan({ "dash.load.ts": "export const load = () => 1;" })).rejects.toThrow(
-    "Load file dash.load.ts has no layout with the same base name",
-  )
-  await expect(scan({ "dash.tsx": "", "dash.load.ts": "export const other = 1;" })).rejects.toThrow(
-    "dash.load.ts exports no load",
-  )
-  await expect(
-    scan({ "dash.tsx": "", "dash.load.ts": "export const load = () => 1;\nexport const searchKeys = names;" }),
-  ).rejects.toThrow("dash.load.ts: HAMUR_E1025 searchKeys must be an array of string literals")
-})
-
-test("a layout load file may export blocking = false, and nothing else under that name", async () => {
-  const scan = async (files: Record<string, string>) => {
-    const root = await dir(files)
-    return scanLayouts({ layoutsDir: root, extensions: [".tsx"], rootDir: root })
-  }
-  expect(
-    (await scan({ "dash.tsx": "", "dash.load.ts": "export const load = () => 1;\nexport const blocking = false;" }))[0]!
-      .blocking,
-  ).toBe(false)
-  await expect(
-    scan({ "dash.tsx": "", "dash.load.ts": "export const load = () => 1;\nexport const blocking = true;" }),
-  ).rejects.toThrow("blocking in dash.load.ts must be the literal false")
-})
-
-test("x.server.ts, x.client.ts and x.shared.ts in app/layouts fail with what replaces each", async () => {
+test("x.server.ts, x.client.ts, x.shared.ts and x.load.ts in app/layouts fail with what replaces each", async () => {
   const scan = async (file: string) => {
     const root = await dir({ "app/layouts/dash.tsx": "", [`app/layouts/${file}`]: "export const load = () => 1;" })
     return scanLayouts({ layoutsDir: join(root, "app/layouts"), extensions: [".tsx"], rootDir: root })
   }
   await expect(scan("dash.server.ts")).rejects.toThrow(
-    "app/layouts/dash.server.ts: HAMUR_E1067 app/ holds no server code; put it in a handler and call it from app/layouts/dash.load.ts",
+    "app/layouts/dash.server.ts: HAMUR_E1067 app/ holds no server code; put it in a handler in server/ and name it in the layout's reads",
   )
   await expect(scan("dash.client.ts")).rejects.toThrow(
     "app/layouts/dash.client.ts: HAMUR_E1068 a page has no client file; read browser-only data with useAsyncData(key, handler, { server: false })",
   )
   await expect(scan("dash.shared.ts")).rejects.toThrow(
-    "app/layouts/dash.shared.ts: HAMUR_E1069 rename it app/layouts/dash.load.ts",
+    "app/layouts/dash.shared.ts: HAMUR_E1069 a page has no .shared file; put the code in a file of app/lib/ and import it",
   )
+  for (const suffix of ["ts", "mts", "js", "mjs", "tsx", "jsx"])
+    await expect(scan(`dash.load.${suffix}`)).rejects.toThrow(
+      `app/layouts/dash.load.${suffix}: HAMUR_E1507 load files are gone; the layout names its data in export const reads. ${suffix.endsWith("x") ? "Write them by hand and delete the file" : "Run: hamur upgrade --fix"}`,
+    )
 })
 
 test("a layout exporting load or action fails and names what replaces it", async () => {
@@ -172,10 +130,10 @@ test("a layout exporting load or action fails and names what replaces it", async
     return scanLayouts({ layoutsDir: join(root, "app/layouts"), extensions: [".tsx"], rootDir: root })
   }
   await expect(scan("load")).rejects.toThrow(
-    "app/layouts/dash.tsx exports load, which never runs and reaches the browser: load goes in app/layouts/dash.load.ts",
+    "app/layouts/dash.tsx exports load, which never runs and reaches the browser: name what it calls in export const reads = { … }",
   )
   await expect(scan("head")).rejects.toThrow(
-    "app/layouts/dash.tsx exports head, which never runs and reaches the browser: head goes in app/layouts/dash.load.ts",
+    "app/layouts/dash.tsx exports head, which never runs and reaches the browser: call useHead in the component",
   )
   await expect(scan("action")).rejects.toThrow(
     "app/layouts/dash.tsx exports action, which never runs and reaches the browser: a form calls a handler: Form action={fn}",

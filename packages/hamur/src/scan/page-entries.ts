@@ -1,6 +1,7 @@
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { mask, scriptBlocks } from "../build/source-scan.ts"
 import { exportsEntries, readsEntries, withoutEntries } from "./entries-export.ts"
+import { isMdxPage, mdxScript } from "./markdown-pages.ts"
 import { exportScanner, literalStart, transpiledScripts } from "./page-meta.ts"
 import {
   blocksOf,
@@ -36,6 +37,14 @@ export const entriesFormError = (at: string, found: string): ScanError =>
 
 export const entriesError = (at: string, found: string, fix: string): ScanError =>
   new ScanError("HAMUR_E1506", diagnostic("HAMUR_E1506", { file: at, found, fix }))
+
+/** The error of a page that reads its own `entries`. */
+export const entriesReadError = (at: string): ScanError =>
+  entriesError(
+    at,
+    "is read by other code of the page, and the build keeps the list from the browser",
+    "Give what the page shows a name of its own",
+  )
 
 const MODULE_SCRIPT = /\s(?:module(?=[\s=>])|context\s*=\s*["']?module(?=["'\s>]))/
 const SETUP_SCRIPT = /\ssetup(?=[\s=>])/
@@ -77,8 +86,9 @@ function checkBlocks(file: string, source: string, shown: string): void {
 
 /** The `export const entries = …` of a page file, without running it; `undefined` when it exports none. What the build cannot read is a `ScanError`. */
 export function pageEntriesOf(file: string, source: string, shown: string): ScannedEntries | undefined {
-  if (!SCRIPT_FILE.test(file) && !SFC.test(file)) return undefined
   if (!/\bentries\b/.test(source)) return undefined
+  if (isMdxPage(file)) return pageEntriesOf(`${file}.tsx`, mdxScript(source), shown)
+  if (!SCRIPT_FILE.test(file) && !SFC.test(file)) return undefined
   checkBlocks(file, source, shown)
   const blocks = blocksOf(file, source)
   for (const { names, specifier, line } of reExportsOf(source, blocks))
@@ -95,11 +105,7 @@ export function pageEntriesOf(file: string, source: string, shown: string): Scan
     if (start !== undefined) {
       const found = valueOf(code, skip(code, start), at, importsOf(blocks))
       if (scripts.some((other) => (other === code ? withoutEntries(code, "js")?.read : readsEntries(other, "js"))))
-        throw entriesError(
-          at,
-          "is read by other code of the page, and the build keeps the list from the browser",
-          "Give what the page shows a name of its own",
-        )
+        throw entriesReadError(at)
       return { at, ...found }
     }
     if (exportScanner.scan(code).exports.includes("entries"))

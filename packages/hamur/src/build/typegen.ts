@@ -28,7 +28,6 @@ import { envExample, envNamesDts, envVarsDts } from "./env.ts"
 import { readTransportFiles } from "./transport.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
 import { entryParents, paramsOf } from "./entries.ts"
-import { entriesOf } from "./page-entries.ts"
 import { entryQueryNames } from "./page-reads.ts"
 import { layerName } from "../config/layers.ts"
 import { publicDirs } from "./layers.ts"
@@ -94,7 +93,7 @@ function flatten(routes: RouteRecord[]): RouteRecord[] {
   return routes.flatMap((route) => [route, ...flatten(route.children)])
 }
 
-/** With the pages and intercepting routes of each slot, which have a `load` and a `search` but no URL of their own to link to. */
+/** With the pages and intercepting routes of each slot, which have `reads` and a `search` but no URL of their own to link to. */
 function withSlots(routes: RouteRecord[]): RouteRecord[] {
   return routes.flatMap((route) => [
     route,
@@ -232,8 +231,9 @@ function searchDts(hamur: HamurContext): string {
     return `    ${q(name)}: ${schemas.length ? `SearchInput<${schemas.join(" & ")}>` : "Record<string, unknown>"};`
   })
   const keys = withSlots(hamur.routes).flatMap((route) => {
-    const names = entriesOf(route) ? entryQueryNames(hamur, route) : route.hasLoader ? route.searchKeys : undefined
-    return names ? [`    ${q(route.name)}: ${names.length ? names.map((key) => q(key)).join(" | ") : "never"};`] : []
+    if (!route.entries) return []
+    const names = entryQueryNames(hamur, route)
+    return [`    ${q(route.name)}: ${names.length ? names.map((key) => q(key)).join(" | ") : "never"};`]
   })
   return [
     `import type { StandardSchemaV1 } from "hamur/server";`,
@@ -253,32 +253,6 @@ function searchDts(hamur: HamurContext): string {
   ].join("\n")
 }
 
-function loadersDts(hamur: HamurContext): string {
-  const dir = join(hamur.options.buildDir, "types")
-  const included = inAppProgram(hamur)
-  const dataOf = (loader: string, blocking?: false) => {
-    if (!included(loader)) return "unknown"
-    const data = `Awaited<ReturnType<typeof import(${q(typeImportPath(dir, loader))})["load"]>>`
-    return blocking === false ? `Promise<${data}>` : data
-  }
-  const lines = withSlots(hamur.routes)
-    .filter((route) => route.hasLoader)
-    .map((route) => `    ${q(route.name)}: ${dataOf(route.loader!, route.blocking)};`)
-  const layouts = hamur.layouts
-    .filter((layout) => layout.loader)
-    .map((layout) => `    ${q(`layout:${layout.name}`)}: ${dataOf(layout.loader!, layout.blocking)};`)
-  return [
-    "export {};",
-    `declare module "hamur/app" {`,
-    "  interface HamurLoaders {",
-    ...lines,
-    ...layouts,
-    "  }",
-    "}",
-    "",
-  ].join("\n")
-}
-
 /** The params of `path` an entry gives itself: none its parent route's `entries` already gave. */
 function ownParams(path: string, parent: string | undefined): string[] {
   const inherited = new Set(parent === undefined ? [] : paramsOf(parent).map((info) => info.name))
@@ -288,42 +262,30 @@ function ownParams(path: string, parent: string | undefined): string[] {
 }
 
 /**
- * `.hamur/types/entries.ts`, one `satisfies Entries<"<route name>">` line per load file that exports `entries`, so `tsc` checks the sets against the route's params;
- * for a route with `searchKeys`, a second line fails on a key that is neither a param nor one of them, which an optional key alone would let through.
- * The list of a page file, or what its handler gives, gets both lines; the file of a component format is not read.
+ * `.hamur/types/entries.ts`: per page file that exports `entries` a line that checks each entry of its list, or of what its handler gives, against the
+ * params of its route, and a second one that fails on a key that is neither a param nor a `searchParam()` of its reads, which an optional key alone
+ * would let through. The file of a component format is not read.
  */
 function entriesTs(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
   const included = inAppProgram(hamur)
   const parents = entryParents(hamur.routes, undefined)
   const lines = [...parents]
-    .filter(([route]) => {
-      const file = entriesOf(route) ? route.file : route.loader!
-      return !route.pathless && included(file) && SCRIPT_FILE.test(file)
-    })
+    .filter(([route]) => !route.pathless && included(route.file) && SCRIPT_FILE.test(route.file))
     .flatMap(([route, above], index) => {
-      const ofPage = entriesOf(route) !== undefined
       const type = `Entries<${q(route.name)}${above ? `, ${q(above.name)}` : ""}>`
-      const keys = ofPage ? entryQueryNames(hamur, route) : route.searchKeys
+      const keys = [...new Set([...ownParams(route.path, above?.path), ...entryQueryNames(hamur, route)])]
       return [
-        `import { entries as entries${index} } from ${q(typeImportPath(dir, ofPage ? route.file : route.loader!))};`,
-        ofPage
-          ? `(null as unknown as EntryOf<typeof entries${index}>) satisfies EntryOf<${type}>;`
-          : `entries${index} satisfies ${type};`,
-        ...(keys
-          ? [
-              `export const entryKeys${index}: [OtherKeys<typeof entries${index}, ${
-                [...new Set([...ownParams(route.path, above?.path), ...keys])].map((key) => q(key)).join(" | ") ||
-                "never"
-              }>] extends [never] ? true : never = true;`,
-            ]
-          : []),
+        `import { entries as entries${index} } from ${q(typeImportPath(dir, route.file))};`,
+        `(null as unknown as EntryOf<typeof entries${index}>) satisfies EntryOf<${type}>;`,
+        `export const entryKeys${index}: [OtherKeys<typeof entries${index}, ${
+          keys.map((key) => q(key)).join(" | ") || "never"
+        }>] extends [never] ? true : never = true;`,
       ]
     })
-  const keyed = lines.some((line) => line.startsWith("export const entryKeys"))
   return [
     `import type { Entries } from "hamur/app";`,
-    ...(keyed
+    ...(lines.length
       ? [
           "type EntryOf<F> = F extends (...args: never[]) => infer R ? EntryOf<Awaited<R>> : F extends readonly (infer E)[] ? E : never;",
           "type OtherKeys<F, K> = EntryOf<F> extends infer E ? E extends { params: infer P } ? Exclude<keyof P, K> : Exclude<keyof E, K> : never;",
@@ -609,7 +571,7 @@ async function writeDoorTypes(hamur: HamurContext): Promise<void> {
 }
 
 /** Type files that import the app's pages, which must not compile under a layer's `#server`. */
-const PAGE_TYPES = ["search.d.ts", "loaders.d.ts", "errors.d.ts", "entries.ts"]
+const PAGE_TYPES = ["search.d.ts", "errors.d.ts", "entries.ts"]
 
 /** `.hamur/tsconfig.layers-<name>.json`, which an in-tree layer's `tsconfig.json` extends: the app's, with the layer's `#server` when it has a door. */
 async function writeLayerTsconfigs(hamur: HamurContext, app: TsConfigFile): Promise<void> {
@@ -1627,7 +1589,6 @@ export async function typegen(hamur: HamurContext): Promise<void> {
     },
     { filename: "fetch-routes.d.ts", getContents: fetchRoutesDts },
     { filename: "config.d.ts", getContents: configDts },
-    { filename: "loaders.d.ts", getContents: loadersDts },
     { filename: "search.d.ts", getContents: searchDts },
     ...(flatten(hamur.routes).some((route) => route.entries)
       ? [{ filename: "entries.ts", getContents: entriesTs }]
@@ -1773,7 +1734,6 @@ async function writeWasmTypes(hamur: HamurContext): Promise<boolean> {
 const APP_ONLY_TYPES = new Set([
   "islands.d.ts",
   "routes.d.ts",
-  "loaders.d.ts",
   "search.d.ts",
   "errors.d.ts",
   "plugins.d.ts",

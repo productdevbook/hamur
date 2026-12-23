@@ -74,6 +74,7 @@ import { RangeCalendar } from '../../src/range-calendar'
 import { DateField } from '../../src/date-field'
 import { DateTimeField } from '../../src/date-time-field'
 import { TimeField } from '../../src/time-field'
+import { DurationField } from '../../src/duration-field'
 import { Timer } from '../../src/timer'
 import { Marquee } from '../../src/marquee'
 import { Scheduler } from '../../src/scheduler'
@@ -89,12 +90,15 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { DrillDownMenu } from '../../src/drill-down-menu'
+import { SectionNav } from '../../src/section-nav'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
 import { WheelPicker } from '../../src/wheel-picker'
+import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -139,6 +143,17 @@ import { Toggle } from '../../src/toggle'
 import { ToggleGroup } from '../../src/toggle-group'
 import { Toolbar } from '../../src/toolbar'
 import { Tooltip, createTooltipHandle } from '../../src/tooltip'
+import { TruncatedText } from '../../src/truncated-text'
+
+const TRUNCATED_TEXT = `
+  <ng-container hamurTruncatedTextRoot truncate="middle">
+    <span hamurTruncatedTextText text="packages/app/src/components/Navigation.tsx"></span>
+    <ng-template hamurTruncatedTextPortal>
+      <div hamurTruncatedTextPositioner [sideOffset]="8">
+        <div hamurTruncatedTextPopup><div hamurTruncatedTextArrow></div></div>
+      </div>
+    </ng-template>
+  </ng-container>`
 
 function root(imports: readonly unknown[], template: string, members: object = {}): Type<unknown> {
   class Root {
@@ -1518,6 +1533,14 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'duration-field': root(
+    [DurationField],
+    `
+    <div hamurDurationFieldRoot aria-label="Length" name="length" [defaultValue]="'PT1H30M'">
+      <div hamurDurationFieldInput></div>
+    </div>
+    <p>after</p>`,
+  ),
   'date-time-field': root(
     [DateTimeField],
     `
@@ -2055,6 +2078,16 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'segment-group (before hydration)': root(
+    [SegmentGroup],
+    `
+    <div hamurSegmentGroupRoot aria-label="View" defaultValue="week" name="view">
+      <span hamurSegmentGroupIndicator [renderBeforeHydration]="true"></span>
+      <span hamurSegmentGroupItem value="day">Day</span>
+      <span hamurSegmentGroupItem value="week">Week</span>
+    </div>
+    <p>after</p>`,
+  ),
   'transfer-list': root(
     [TransferList],
     `
@@ -2311,6 +2344,18 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'section-nav': root(
+    [SectionNav],
+    `
+    <nav hamurSectionNavRoot aria-label="Repository">
+      <ul hamurSectionNavList>
+        <li hamurSectionNavItem><a hamurSectionNavLink href="/code" [active]="true">Code</a></li>
+        <li hamurSectionNavItem><a hamurSectionNavLink href="/issues">Issues 12</a></li>
+        <li hamurSectionNavIndicator [renderBeforeHydration]="true"></li>
+      </ul>
+    </nav>
+    <p>after</p>`,
+  ),
   'bottom-navigation': root(
     [BottomNavigation],
     `
@@ -2341,6 +2386,22 @@ export const compositions: Record<string, Type<unknown>> = {
     <p>after</p>`,
     { target: () => document.body },
   ),
+  'table-of-contents': root(
+    [TableOfContents],
+    `
+    <nav hamurTableOfContentsRoot defaultValue="options">
+      <ul hamurTableOfContentsList>
+        <li hamurTableOfContentsItem>
+          <a hamurTableOfContentsLink href="#install">Install</a>
+          <ul hamurTableOfContentsList>
+            <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#options">Options</a></li>
+          </ul>
+        </li>
+        <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#usage">Usage</a></li>
+      </ul>
+    </nav>
+    <p>after</p>`,
+  ),
   header: root(
     [Header],
     `
@@ -2349,6 +2410,28 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurHeaderRow><a href="/home">Shop</a></div>
       <div hamurHeaderRow scrollPolicy="hide">Departments</div>
     </header>
+    <p>after</p>`,
+  ),
+  'drill-down-menu': root(
+    [DrillDownMenu],
+    `
+    <nav hamurDrillDownMenuRoot aria-label="All departments" [defaultPath]="['men']">
+      <div hamurDrillDownMenuViewport>
+        <div hamurDrillDownMenuLevel id="departments">
+          <ul hamurDrillDownMenuList>
+            <li hamurDrillDownMenuItem><button hamurDrillDownMenuTrigger value="men">Men</button></li>
+            <li hamurDrillDownMenuItem><a hamurDrillDownMenuLink href="#women">Women</a></li>
+          </ul>
+        </div>
+        <div hamurDrillDownMenuLevel id="departments-men" value="men">
+          <button hamurDrillDownMenuBack>All departments</button>
+          <h2 hamurDrillDownMenuTitle>Men</h2>
+          <ul hamurDrillDownMenuList>
+            <li hamurDrillDownMenuItem><a hamurDrillDownMenuLink href="#men" [active]="true">All Men</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
     <p>after</p>`,
   ),
   log: root(
@@ -2733,6 +2816,18 @@ export const compositions: Record<string, Type<unknown>> = {
     <span hamurSwitchRoot name="wifi" uncheckedValue="off"><span hamurSwitchThumb></span></span>
     <p>after</p>`,
   ),
+  'tabs (before hydration)': root(
+    [Tabs],
+    `
+    <div hamurTabsRoot defaultValue="a">
+      <div hamurTabsList>
+        <button hamurTabsTab value="a">A</button>
+        <button hamurTabsTab value="b">B</button>
+        <span hamurTabsIndicator [renderBeforeHydration]="true"></span>
+      </div>
+    </div>
+    <p>after</p>`,
+  ),
   tabs: root(
     [Tabs],
     `
@@ -2775,6 +2870,8 @@ export const compositions: Record<string, Type<unknown>> = {
     <p>after</p>`,
   ),
   tooltip: root([Tooltip], TOOLTIP),
+  'truncated-text': root([TruncatedText], TRUNCATED_TEXT),
+  'truncated-text (open)': root([TruncatedText], open(TRUNCATED_TEXT)),
   'tooltip (open)': root([Tooltip], open(TOOLTIP)),
   'tooltip (detached trigger, open)': detached([Tooltip], 'hamurTooltip', createTooltipHandle),
 }

@@ -38,6 +38,7 @@ import { DateTimeField } from '../../src/date-time-field'
 import { Editable } from '../../src/editable'
 import { Dialog } from '../../src/dialog'
 import { DirectionProvider } from '../../src/direction-provider'
+import { DurationField } from '../../src/duration-field'
 import { Drawer } from '../../src/drawer'
 import { Field } from '../../src/field'
 import { FileUpload } from '../../src/file-upload'
@@ -98,6 +99,7 @@ import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { DrillDownMenu } from '../../src/drill-down-menu'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
@@ -112,9 +114,11 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { WheelPicker } from '../../src/wheel-picker'
+import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -133,6 +137,7 @@ import { YearRangePicker } from '../../src/year-range-picker'
 // `src/tree.ts` is the floating tree; the component is the folder.
 import { Tree } from '../../src/tree/index'
 import { TreeSelect } from '../../src/tree-select'
+import { TruncatedText } from '../../src/truncated-text'
 import { VisuallyHidden } from '../../src/visually-hidden'
 import { WeekCalendar } from '../../src/week-calendar'
 import type { WeekCalendarGridData } from '../../src/week-calendar'
@@ -499,6 +504,16 @@ const tooltip = (open: boolean) => () =>
     ]),
   )
 
+const truncatedText = (open: boolean) => () =>
+  h(TruncatedText.Root, { truncate: 'middle', defaultOpen: open }, () => [
+    h(TruncatedText.Text, null, () => 'packages/app/src/components/Navigation.tsx'),
+    h(TruncatedText.Portal, null, () =>
+      h(TruncatedText.Positioner, { sideOffset: 8 }, () =>
+        h(TruncatedText.Popup, null, () => [h(TruncatedText.Arrow)]),
+      ),
+    ),
+  ])
+
 const previewCard = (open: boolean) => () =>
   h(PreviewCard.Root, { defaultOpen: open }, () => [
     h(PreviewCard.Trigger, { href: '#typography' }, () => 'typography'),
@@ -778,6 +793,9 @@ const bottomNavigationItem = (href: string, label: string, active: boolean, badg
       ...(badge ? [h(BottomNavigation.Badge, null, () => badge)] : []),
     ]),
   ])
+
+const sectionNavItem = (href: string, label: string, active: boolean) =>
+  h(SectionNav.Item, null, () => [h(SectionNav.Link, { href, active }, () => label)])
 
 export const compositions: Composition[] = [
   {
@@ -1067,6 +1085,19 @@ export const compositions: Composition[] = [
           bottomNavigationItem('#home', 'Home', true),
           bottomNavigationItem('#inbox', 'Inbox', false, '3'),
           bottomNavigationItem('#profile', 'Profile', false),
+        ]),
+      ]),
+    ],
+  },
+  {
+    name: 'SectionNav',
+    render: () => [
+      h(SectionNav.Root, { 'aria-label': 'Repository' }, () => [
+        h(SectionNav.List, null, () => [
+          sectionNavItem('#code', 'Code', true),
+          sectionNavItem('#issues', 'Issues 12', false),
+          sectionNavItem('#settings', 'Settings', false),
+          h(SectionNav.Indicator, { renderBeforeHydration: true }),
         ]),
       ]),
     ],
@@ -1577,6 +1608,25 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'TableOfContents',
+    render: () =>
+      h(TableOfContents.Root, { defaultValue: 'options' }, () =>
+        h(TableOfContents.List, null, () => [
+          h(TableOfContents.Item, null, () => [
+            h(TableOfContents.Link, { href: '#install' }, () => 'Install'),
+            h(TableOfContents.List, null, () =>
+              h(TableOfContents.Item, null, () =>
+                h(TableOfContents.Link, { href: '#options' }, () => 'Options'),
+              ),
+            ),
+          ]),
+          h(TableOfContents.Item, null, () =>
+            h(TableOfContents.Link, { href: '#usage' }, () => 'Usage'),
+          ),
+        ]),
+      ),
+  },
+  {
     name: 'Header',
     render: () =>
       h(Header.Root, null, () => [
@@ -1584,6 +1634,33 @@ export const compositions: Composition[] = [
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
       ]),
+  },
+  {
+    name: 'DrillDownMenu',
+    render: () =>
+      h(DrillDownMenu.Root, { 'aria-label': 'All departments', defaultPath: ['men'] }, () =>
+        h(DrillDownMenu.Viewport, null, () => [
+          h(DrillDownMenu.Level, null, () =>
+            h(DrillDownMenu.List, null, () => [
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Trigger, { value: 'men' }, () => 'Men'),
+              ),
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Link, { href: '#women' }, () => 'Women'),
+              ),
+            ]),
+          ),
+          h(DrillDownMenu.Level, { value: 'men' }, () => [
+            h(DrillDownMenu.Back, null, () => 'All departments'),
+            h(DrillDownMenu.Title, null, () => 'Men'),
+            h(DrillDownMenu.List, null, () =>
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Link, { href: '#men', active: true }, () => 'All Men'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
   },
   {
     name: 'LoadingOverlay',
@@ -2373,6 +2450,20 @@ export const compositions: Composition[] = [
       ),
   },
   {
+    name: 'DurationField',
+    render: () =>
+      h(
+        DurationField.Root,
+        { 'aria-label': 'Length', defaultValue: 'PT1H30M', name: 'length' },
+        () =>
+          h(DurationField.Input, null, ({ segments }: any) =>
+            segments.map((segment: any) =>
+              h(DurationField.Segment, { key: segment.index, segment }),
+            ),
+          ),
+      ),
+  },
+  {
     name: 'TimeField',
     render: () =>
       h(TimeField.Root, { 'aria-label': 'Alarm', defaultValue: '14:30', name: 'alarm' }, () =>
@@ -2466,6 +2557,8 @@ export const compositions: Composition[] = [
   },
   { name: 'Tooltip', render: tooltip(false) },
   { name: 'Tooltip (open)', render: tooltip(true) },
+  { name: 'TruncatedText', render: truncatedText(false) },
+  { name: 'TruncatedText (open)', render: truncatedText(true) },
   { name: 'Tour', render: tour(false) },
   { name: 'Tour (open)', render: tour(true) },
 ]

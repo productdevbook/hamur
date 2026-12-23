@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import type { AppContext } from "../app/app.ts"
 import { createError } from "../app/error.ts"
-import { type LoaderContext } from "../app/loader.ts"
 import { markWaiting, renderInPasses } from "../adapter/passes.ts"
 import { fetchKey } from "../app/fetch-key.ts"
 import { useRequestEvent, useRequestFetch, useRequestHeader, useRequestHeaders, useRequestURL } from "../app/request.ts"
@@ -10,6 +9,8 @@ import { eventHandler } from "../server/handler.ts"
 import { parse } from "../shared/serialize.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
+import { setHeader } from "../server/utils.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const route = (name: string, path: string): LazyRoute => ({
@@ -188,12 +189,6 @@ test("two concurrent requests each see their own event, headers and URL", async 
   expect(seen).toEqual({ a: "a /a", b: "b /b" })
 })
 
-const loaderRoute = (name: string, path: string, load: (ctx: LoaderContext) => unknown): LazyRoute => ({
-  ...route(name, path),
-  loader: async () => ({ load }),
-  sharedLoader: async () => ({ load }),
-})
-
 function warnings() {
   const lines: string[] = []
   const original = console.warn
@@ -250,7 +245,7 @@ test("the status checks are those of hamur/server's setResponseStatus", async ()
   ])
 })
 
-test("a component's write wins over its loader's, and an error page's status wins over both", async () => {
+test("a component's write wins over its read's, and an error page's status wins over both", async () => {
   const adapter = {
     render: async (ctx: { app?: unknown }) => {
       const app = appOf(ctx)
@@ -259,12 +254,19 @@ test("a component's write wins over its loader's, and an error page's status win
       return { body: "" }
     },
   } as never
-  const routes = [loaderRoute("index", "/", ({ setHeaders }) => setHeaders({ "x-a": "loader", "x-l": "loader" }))]
+  const wrote = readsOf({
+    headers: (_input, { event }) => {
+      setHeader(event, "x-a", "read")
+      setHeader(event, "x-l", "read")
+      return null
+    },
+  })
+  const routes = [{ ...route("index", "/"), ...wrote }]
   const response = await createAppHandler({ routes, adapter, rootId: "r" }).fetch(page("/"))
   expect([response.status, response.headers.get("x-a"), response.headers.get("x-l")]).toEqual([
     203,
     "component",
-    "loader",
+    "read",
   ])
 
   let renders = 0

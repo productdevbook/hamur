@@ -1,11 +1,9 @@
 import {
   BOTTOM_NAVIGATION_DEFAULTS,
   BOTTOM_NAVIGATION_HEIGHT,
-  BOTTOM_NAVIGATION_KEYS,
   BOTTOM_NAVIGATION_ROOTS_WARNING,
   createBottomNavigationScrollState,
   expandBottomNavigationScroll,
-  getBottomNavigationKeyTarget,
   getBottomNavigationLinkWarnings,
   getBottomNavigationWarnings,
   isBottomNavigationKeyboardOpen,
@@ -28,6 +26,7 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, closest, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { resolveKeyboardInputTarget } from './drawer-touch'
+import { moveLinkRowFocus } from './link-row'
 import { tabbable } from './popups/tabbable'
 import { Timeout } from './popups/timeout'
 import { readScroll, watchScroll } from './scroll-direction'
@@ -70,9 +69,6 @@ const ROOT = '[data-slot="bottom-navigation"]'
 const ITEM = `[data-slot="${ITEM_SLOT}"]`
 const LINK = `[data-slot="${LINK_SLOT}"]`
 const ACTIVE_LINK = `${LINK}[data-active]`
-
-const isRtl = (element: Element) =>
-  ownerWindow(element).getComputedStyle(element).direction === 'rtl'
 
 /** The Root's Items, in order: those whose closest Root is this one. */
 const itemsOf = (root: Element) =>
@@ -253,30 +249,8 @@ function createRootApi(context: {
       }
     },
     rootKeyDown(event, element) {
-      if (
-        !options.navigationKeys ||
-        event.defaultPrevented ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        !BOTTOM_NAVIGATION_KEYS.has(event.key)
-      ) {
-        return
-      }
-      const targets = itemsOf(element)
-        .map(targetOf)
-        .filter(
-          (each): each is HTMLElement =>
-            each !== null &&
-            !closest(each, '[inert],[hidden]') &&
-            (each.checkVisibility?.() ?? true),
-        )
-      const index = targets.indexOf(activeElement(ownerDocument(element)) as HTMLElement)
-      if (index < 0) return
-      event.preventDefault()
-      const next = getBottomNavigationKeyTarget(event.key, index, targets.length, isRtl(element))
-      if (next !== null) targets[next].focus()
+      if (!options.navigationKeys) return
+      moveLinkRowFocus(event, element, () => itemsOf(element).map(targetOf))
     },
   }
 }

@@ -109,9 +109,6 @@ export type {
 } from "./head.ts"
 export { clientOnly, isomorphic, serverOnly } from "./sides.ts"
 export { injectScript } from "./inject-script.ts"
-export { noteDependency } from "./load-note.ts"
-export type { Loader, LoaderContext } from "./loader.ts"
-export type { Load, LoadContext, LoadHead, SharedLoaderContext } from "./client-loader.ts"
 export { withBase, withoutBase } from "./location.ts"
 export type { ShouldRefreshArgs } from "./routes.ts"
 export { markdownPageOf } from "./markdown-page.ts"
@@ -136,7 +133,6 @@ export type {
   HamurAppProvides,
   HamurErrors,
   HamurLayouts,
-  HamurLoaders,
   HamurPageMeta,
   HamurPluginNames,
   HamurPublicRuntimeConfig,
@@ -145,7 +141,6 @@ export type {
   HamurSearchKeys,
   HamurRuntimeConfig,
   HamurTransported,
-  LoaderData,
 } from "./registry.ts"
 export type { JsonSerialized, NotSerializable, Serialized } from "./serialized.ts"
 export { abortNavigation, addRouteMiddleware, defineRouteMiddleware } from "./middleware.ts"

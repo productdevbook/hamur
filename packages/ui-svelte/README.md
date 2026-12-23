@@ -98,6 +98,9 @@ other frameworks:
   Confirm are generic parts, and `onConfirm` is a plain Root prop whose return value the dom
   runtime awaits. The Trigger takes no `openOnHover`, `delay` or `closeDelay`: a stray one falls
   into the spread as an attribute and does nothing. No line in the renderer.
+- Truncated Text (not in upstream) is generated parts over `truncatedTextPrimitive`
+  (`truncated-text/parts`). `truncate="middle"` needs the Text's `text` prop, because a snippet's
+  string cannot be read; `TruncatedTextTextContent.svelte` renders the two runs.
 - Spotlight (BN-541, decision 88) is generated parts over `spotlightPrimitive` (`spotlight/parts`, the
   `spotlight` target of `gen-parts.ts`; types in `spotlight/types.ts`): Dialog's nine parts on the
   `dialog` family, so a Spotlight inside a Dialog nests. Its Popup renders its children inside
@@ -324,6 +327,10 @@ Field link (`SegmentFieldLink`), the options the Root fills (the text direction,
 MonthField and YearField, the warning for a `value` without `onValueChange`. Every Root provides its
 instance under `date-field` as well as its own name, so a part of any kind finds it. The value text
 and the hidden input are rendered after the Root by `SegmentFieldAfter.svelte`.
+
+`duration-field` is not in upstream. It is a sixth kind of the same layer (`durationFieldPrimitive`):
+its Root is generated (`bun scripts/ui/gen-parts.ts duration-field --framework svelte`) and its Input,
+Segment and Clear are DateField's; the value is an ISO 8601 duration string.
 `DateField.Input` takes a `children` snippet of `{ segments }` (`{#snippet children({ segments })}`)
 instead of a function child; without one it renders every segment. `DateFieldRootImpl.svelte` is
 what a picker's Control and a range's Inputs render: it picks the kind's Root and maps the
@@ -949,6 +956,12 @@ generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item,
 bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-navigation-item
 --framework svelte`, with no hooks and no hand-written content.
 
+`drill-down-menu` is not in upstream. Its parts are generated over dom's `drillDownMenuPrimitive`
+(Root, Viewport) and `drillDownMenuLevelPrimitive` (Level, Back, Title, List, Item, Link, Trigger):
+`bun scripts/ui/gen-parts.ts drill-down-menu --framework svelte` and `bun scripts/ui/gen-parts.ts
+drill-down-menu-level --framework svelte`. A Level is given the Root's instance
+(`src/drill-down-menu/drillDownMenuParts.svelte.ts`), and `path` is bindable.
+
 `log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
 --framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
 `LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
@@ -1274,6 +1287,30 @@ in the app's stylesheet:
 }
 ```
 
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-svelte/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value`, `defaultValue`, `onValueChange`, `focusTarget` and `labels`.
+
+```svelte
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
+
 ## Header
 
 `import { Header } from '@hamur/ui-svelte/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
@@ -1323,6 +1360,39 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
   --header-static-height: 0px !important;
 }
 ```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-svelte/section-nav'
+```
+
+```svelte
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>Code</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
 
 ## Loading Overlay
 

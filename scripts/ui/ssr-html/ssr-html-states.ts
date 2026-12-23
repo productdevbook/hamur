@@ -104,6 +104,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
   ],
   'emoji-picker': [
     {
+      match: /^hamur-emoji-picker-list: the upgrade measured a shorter list$/,
+      states: ({ props }) =>
+        props.selectable === true && props.disabled === true && props.virtualized === true,
+      reason:
+        'the virtualized list replaces its estimated minimum height with measured row heights',
+    },
+    {
       match: /^[\w-]+: the upgrade wrote id again$/,
       states: () => true,
       reason: 'the browser assigns the cells their client ids as they bind',
@@ -196,6 +203,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'with no value the server renders no tab selected; the client selects the first enabled tab once the tabs register, as the five do after hydrating',
     },
   ],
+  'section-nav': [
+    {
+      match: /^hamur-section-nav-indicator: the upgrade wrote (style|hidden) again$/,
+      states: () => true,
+      reason:
+        'the Indicator measures the active Link once it binds, which the five do in their effects after hydrating',
+    },
+  ],
   'loading-overlay': [
     {
       match: /^hamur-loading-overlay-overlay: the upgrade wrote hidden again$/,
@@ -226,6 +241,18 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     },
   ],
   'overflow-list': [
+    {
+      match:
+        /^hamur-overflow-list-(?:item: the upgrade removed the item|indicator: the upgrade removed the indicator) marker$/,
+      states: ({ props }) => props.renderBeforeHydration === true,
+      reason: 'the prehydration markers are removed when the controller takes over layout',
+    },
+    {
+      match: /^hamur-overflow-list-item: the upgrade revealed an item for measurement$/,
+      states: ({ props }) => typeof props.maxVisibleItems === 'number',
+      reason:
+        'the controller must measure the unpinned items hidden by the server cap before deciding which fit',
+    },
     {
       match: /^hamur-overflow-list-indicator: the upgrade wrote data-hidden-count again$/,
       states: () => true,
@@ -425,6 +452,22 @@ const NO_HIDDEN_INPUT: KnownDivergence = {
 }
 
 export const knownDivergences: Record<string, KnownDivergence[]> = {
+  'section-nav': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      states: (state) => state.props.prehydrate === true,
+      reason:
+        "The harness's server stand-in, not Angular: it runs the pre-hydration script Angular inserts in its document, which writes the variables as zeros there",
+    },
+    {
+      framework: 'vue',
+      attribute: 'data-allow-mismatch',
+      states: (state) => state.props.prehydrate === true,
+      reason:
+        "Vue's own hydration hint, which no other renderer has an attribute for: the pre-hydration script positions the Indicator, which Vue would report as a style mismatch",
+    },
+  ],
   stepper: [
     {
       framework: 'web',
@@ -789,13 +832,16 @@ const WEB_POPUP_REFS =
 const WEB_PORTAL =
   "the five render a Portal's subtree on the client only; the web template is the author's portal element with its parts, which moves to its container when it upgrades (`hidden` while the popup is closed)"
 const LABELLED = ['popover', 'popconfirm']
-for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
+for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card', 'truncated-text']) {
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
-    ...['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])].map(
+    ...(id === 'truncated-text'
+      ? []
+      : ['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])]
+    ).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(['data-base-ui-portal', 'hidden'] as const).map((attribute) => ({
+    ...['data-base-ui-portal', 'hidden'].map((attribute) => ({
       framework: 'web' as const,
       extra: 'div',
       attribute,
@@ -819,6 +865,27 @@ for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
     },
   ]
 }
+
+expectedLogs['truncated-text'].push({
+  match: /-(?:portal|positioner): the upgrade wrote hidden again$/,
+  states: () => true,
+  reason:
+    'a server cannot tell whether the text is cut, so the tooltip is closed there and its Portal and Positioner are written `hidden` again when they upgrade',
+})
+
+const announced = (state: State) => state.props.announce === true
+expectedLogs.popover.push(
+  {
+    match: /^Base UI: A Popover with `announce` opened with a focusable element inside its popup\./,
+    states: (state) => announced(state) && state.props.defaultOpen === true,
+    reason: "the tree's Popup holds a Close, and an announced one is only for text",
+  },
+  {
+    match: /^Base UI: <Popover\.Root> has both `announce` and `modal`\./,
+    states: (state) => announced(state) && state.props.modal !== false,
+    reason: 'the states cross `announce` with every `modal`, and the two props exclude each other',
+  },
+)
 
 // The color lane of BN-705: the form controls have no hidden input, and the picker's popup is
 // Popover's.
@@ -944,6 +1011,12 @@ for (const id of ['dialog', 'alert-dialog', 'drawer', 'spotlight', 'lightbox']) 
 knownDivergences.spotlight = [...knownDivergences.spotlight, NO_HIDDEN_INPUT]
 expectedLogs.lightbox.push(
   {
+    match: /^button: the upgrade released the first trigger$/,
+    states: ({ props }) => props.defaultOpen === true && props.value === 1,
+    reason:
+      'the first trigger owns an initially open dialog until the trigger for the selected second slide binds',
+  },
+  {
     match: /^hamur-lightbox-(?:backdrop|popup): the upgrade wrote hidden again$/,
     states: (state) => state.props.defaultOpen !== true,
     reason:
@@ -997,7 +1070,7 @@ expectedLogs.spotlight.push({
 const WEB_ABSENT_PART =
   "an absent web part keeps its element, `hidden` (the README's known differences), where the five render nothing: a closed popup in place, an unchecked item's Indicator"
 const WEB_MENU_MEASURED =
-  "the popup layer positions and starts the transition of an open or kept popup in the browser (`style`, `data-align`, `data-side`, `data-uncentered`, `data-instant`, `data-starting-style`), and a menubar's roving focus writes its orientation and tab stops, as the five do in their effects after hydrating"
+  "the popup layer positions and starts the transition of an open or kept popup in the browser (`style`, `data-align`, `data-side`, `data-uncentered`, `data-instant`, `data-starting-style`), as the five do in their effects after hydrating"
 const WEB_MENU_ITEMS =
   "an item takes its checked state from the author's default (`default-checked`, `default-value`) and its disabled state from its group or menubar when it binds, and a part that was absent writes its attributes when it shows; the server template evaluates one part"
 const WEB_MENU_OPEN =
@@ -1051,9 +1124,19 @@ for (const id of ['menu', 'context-menu', 'menubar', 'navigation-menu']) {
       : []),
   ]
   expectedLogs[id] = [
+    ...(id === 'navigation-menu'
+      ? []
+      : [
+          {
+            match:
+              /^hamur-(?:context-)?menu-(?:checkbox|radio)-item-indicator: the upgrade showed the checked indicator$/,
+            states: () => true,
+            reason: WEB_MENU_ITEMS,
+          },
+        ]),
     {
       match:
-        /: the upgrade wrote (?:style|data-starting-style|data-align|data-side|data-uncentered|data-instant|aria-orientation|data-orientation) again$/,
+        /: the upgrade wrote (?:style|data-starting-style|data-align|data-side|data-uncentered|data-instant) again$/,
       states: () => true,
       reason: WEB_MENU_MEASURED,
     },
@@ -1280,15 +1363,15 @@ for (const id of ['floating-panel', 'tour']) {
     ...(id === 'tour' ? ['id', 'aria-labelledby', 'aria-describedby'] : ['id']).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(id === 'tour' ? (['hidden'] as const) : (['data-base-ui-portal', 'hidden'] as const)).map(
-      (attribute) => ({
-        framework: 'web' as const,
-        extra: 'div',
-        attribute,
-        states: (state: State) => !inPlace(state),
-        reason: WEB_PORTAL,
-      }),
-    ),
+    ...(['data-base-ui-portal', 'hidden'] as const).map((attribute) => ({
+      framework: 'web' as const,
+      extra: 'div',
+      attribute,
+      states: (state: State) =>
+        !inPlace(state) &&
+        (id !== 'tour' || (attribute === 'data-base-ui-portal') === Boolean(state.props.keepMounted)),
+      reason: WEB_PORTAL,
+    })),
   ]
 }
 expectedLogs['floating-panel'] = [
@@ -1302,6 +1385,16 @@ expectedLogs['floating-panel'] = [
   },
 ]
 expectedLogs.tour = [
+  {
+    match: /^hamur-tour-positioner: the upgrade showed the tour part$/,
+    states: ({ props }) => props.defaultOpen === true,
+    reason: 'the positioner opens when the browser resolves the initial step',
+  },
+  {
+    match: /^hamur-tour-(?:spotlight|portal): the upgrade showed the tour part$/,
+    states: ({ props }) => props.defaultOpen === true && props.inPlace === false,
+    reason: 'the portal and spotlight open after the browser locates the target',
+  },
   {
     match:
       /^(?:hamur-tour-(?:positioner|backdrop|spotlight|arrow|popup)|div): the upgrade wrote (?:style|data-side|data-uncentered|data-starting-style|data-base-ui-inert) again$/,
@@ -1420,6 +1513,11 @@ knownDivergences.editable.push(
   })),
 )
 expectedLogs.editable = [
+  {
+    match: /^hamur-editable-preview: the upgrade showed the preview$/,
+    states: ({ props }) => props.disabled === true && props.defaultEditing === true,
+    reason: 'a disabled Editable ends the initial edit and shows its preview when it syncs',
+  },
   {
     match: /^hamur-editable-preview: the upgrade wrote tabindex again$/,
     states: (state) => state.props.triggers === true,
@@ -1570,7 +1668,14 @@ expectedLogs['mention-input'] = [
 
 // The date fields of BN-706: the Root's id, which its segments' and value text's ids and the
 // group's name derive from, is generated when it binds, and there is no hidden input.
-for (const id of ['date-field', 'time-field', 'date-time-field', 'month-field', 'year-field'])
+for (const id of [
+  'date-field',
+  'time-field',
+  'duration-field',
+  'date-time-field',
+  'month-field',
+  'year-field',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -2056,11 +2161,22 @@ export const residues: Record<string, Residue> = {
     fixed: { name: 'agree', value: 'yes' },
     single: ['nativeButton'],
   },
-  popover: {},
+  popover: { single: ['announce'] },
   tooltip: {
     single: ['disableHoverablePopup'],
   },
   popconfirm: {},
+  'truncated-text': {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'truncate',
+        value: 'middle',
+        reason:
+          "the web server markup is the author's string; the element splits it into the two runs of `truncate=\"middle\"` when it upgrades",
+      },
+    ],
+  },
   // The web server template has no presence builder yet (BN-554), so the web column does not render it.
   presence: { frameworks: FIVE },
   'preview-card': {},
@@ -2403,6 +2519,8 @@ export const residues: Record<string, Residue> = {
   sticky: {},
   // The three Rows of `headerTree`.
   header: {},
+  // Install with Options below it, and Usage (`tableOfContentsTree`).
+  'table-of-contents': {},
   // The hidden root and its two empty regions.
   'live-announcer': {
     modes: [{ prop: 'style', values: [undefined, { color: 'red' }] }],
@@ -2526,7 +2644,7 @@ export const residues: Record<string, Residue> = {
   // and Count (and its Key with `keyed`), or an empty object with `empty`.
   'json-tree-view': {
     skip: { ...unsampled(['expanded']) },
-    single: ['queryTarget', 'virtualized', 'loopFocus'],
+    single: ['queryTarget', 'loopFocus'],
   },
   // A Header row (a SelectAllCheckbox with `checkboxes` and `multiple`, two sortable
   // ColumnHeaders), two body rows (a RowCheckbox with `checkboxes`, a RowHeader and a Cell) or the
@@ -2690,6 +2808,10 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // The root Level and the Levels Men and Shoes, each with its Back and Title (`drillDownMenuTree`).
+  'drill-down-menu': {},
+  // Code active, Issues with its count, Settings and the Indicator; `prehydrate` adds its script (`sectionNavTree`).
+  'section-nav': {},
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
   log: {
     unrendered: [
@@ -2818,6 +2940,11 @@ export const residues: Record<string, Residue> = {
   // As DateField; `hourCycle` 24 drops the day period, `granularity` adds the seconds.
   'time-field': {
     single: ['forceLeadingZeros', 'autoAdvance', 'segmentRole'],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // As TimeField with a duration's segments; `max` bounds the first.
+  'duration-field': {
+    single: ['largestUnit', 'granularity', 'unitDisplay', 'autoAdvance', 'segmentRole'],
     unrendered: [WEB_NO_FIELD],
   },
   // As TimeField, with the date's segments first.

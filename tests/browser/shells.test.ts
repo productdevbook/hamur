@@ -1,8 +1,5 @@
 import { afterAll, beforeAll, expect } from "bun:test"
-import { functionInputHash } from "../../packages/hamur/src/shared/function-hash.ts"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
-
-const GREET = new Bun.CryptoHasher("sha256").update("#server#greet").digest("hex").slice(0, 16)
 
 const handlerCalls = (page: Page) =>
   page.requests.map((url) => new URL(url).pathname).filter((path) => path.startsWith("/_hamur/fn/"))
@@ -18,36 +15,37 @@ browserDescribe("partial-prerender shells on static", () => {
   const text = (page: Page, id: string) =>
     page.evaluate<string | null>(`document.getElementById(${JSON.stringify(id)})?.textContent ?? null`)
 
+  const shown = '#hours to read "Open until six"'
+
   browserTest(
-    "the static output's HTML holds the shell, and the client fills the hole through its handler",
+    "the static output's HTML holds the shell with its lazy read settled, and the client asks no handler",
     target,
     async (page) => {
-      const html = await (await fetch(new URL("/product", server!.origin), { headers: { accept: "text/html" } })).text()
-      expect(html).toContain('<p id="greeting-fallback">Loading the greeting</p>')
-      expect(html).not.toContain("Hello")
-      await page.goto("/product")
+      const html = await (await fetch(new URL("/visit", server!.origin), { headers: { accept: "text/html" } })).text()
+      expect(html).toContain('<p id="hours">Open until six</p>')
+      await page.goto("/visit")
       await page.waitFor(
-        () => text(page, "greeting"),
-        (value) => value === "Hello guest",
-        '#greeting to read "Hello guest"',
+        () => text(page, "hours"),
+        (value) => value === "Open until six",
+        shown,
       )
-      expect(await text(page, "greeting-fallback")).toBeNull()
-      expect(await text(page, "__hamur")).toContain("Lamp")
-      expect(handlerCalls(page)).toEqual([`/_hamur/fn/${GREET}/${functionInputHash("guest")}.json`])
+      await page.waitForQuiet()
+      expect(await text(page, "hours-fallback")).toBeNull()
+      expect(handlerCalls(page)).toEqual([])
       expect(page.documents).toHaveLength(1)
       expect(page.problems()).toEqual([])
     },
   )
 
-  browserTest("a link to a static shell loads its document, which fills the hole", target, async (page) => {
+  browserTest("a link to a static shell loads its document", target, async (page) => {
     await page.goto("/")
-    await page.evaluate(`document.querySelector('a[href="/product"]').click()`)
+    await page.evaluate(`document.querySelector('a[href="/visit"]').click()`)
     await page.waitFor(
-      () => text(page, "greeting"),
-      (value) => value === "Hello guest",
-      '#greeting to read "Hello guest"',
+      () => text(page, "hours"),
+      (value) => value === "Open until six",
+      shown,
     )
-    expect(page.documents.map((url) => new URL(url).pathname)).toEqual(["/", "/product"])
+    expect(page.documents.map((url) => new URL(url).pathname)).toEqual(["/", "/visit"])
     expect(page.problems((entry) => /_payload\.json/.test(entry.url ?? entry.text))).toEqual([])
   })
 })

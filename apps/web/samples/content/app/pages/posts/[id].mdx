@@ -1,0 +1,14 @@
+---
+title: A post
+meta:
+  dynamicParams: false
+  props: true
+---
+
+import { listPostParams } from "#server"
+
+export const entries = listPostParams
+
+# A post
+
+This is post {props.id}.

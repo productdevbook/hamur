@@ -27,7 +27,7 @@ export function slotsTests(name: string): void {
     expect(shown).not.toContain("Team default")
   })
 
-  test(`${name}: /dash/a renders the main page and @team side by side, and useData() in the slot reads the slot's data`, async () => {
+  test(`${name}: /dash/a renders the main page and @team side by side, and useData(reads) in the slot reads the slot's data`, async () => {
     const shown = text(await fixture.html("/dash/a"))
     expect(shown).toContain("Main A")
     expect(shown).toContain("Team A slot a data")

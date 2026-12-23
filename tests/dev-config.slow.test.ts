@@ -853,10 +853,10 @@ test("a server plugin that settles after 12 s serves afterwards, without a resta
 
 test("with --debug a scan error in a running dev server prints its stack", async () => {
   const { root, output } = await start({}, { args: ["--debug"] })
-  await writeFile(join(root, "app/pages/orphan.load.ts"), `export const load = () => ({});\n`)
+  await writeFile(join(root, "app/pages/index.load.ts"), `export const load = () => ({});\n`)
   await until(
     async () => output(),
-    (text) => text.includes("has no page with the same base name") && text.includes("at scanPages"),
+    (text) => text.includes("load files are gone") && /at (?:async )?(?:checkPageFiles|scanPages)/.test(text),
     "the scan error with its stack",
     output,
   )
@@ -1087,8 +1087,7 @@ const DEVTOOLS_APP = {
 import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [devtools()], devServer: { allowedHosts: [".ngrok.app"] } }));\n`,
   "server/index.ts": `export { apiHello } from "./api/hello.ts";\nexport { ws } from "./routes/ws.ts";\nexport { loadIndex } from "./pages/index.ts";\nexport { loadLogBoom } from "./pages/log-boom.ts";\nexport { loadCookie } from "./pages/cookie.ts";\n`,
   "server/pages/cookie.ts": `import { defineHandler } from "hamur/server";\n\nexport const loadCookie = defineHandler({\n  method: "GET",\n  handler(_input: void, { event }) {\n    return { cookie: event.request.headers.get("cookie") ?? "" };\n  },\n});\n`,
-  "app/pages/cookie.load.ts": `import { loadCookie } from "#server";\n\nexport const load = () => loadCookie();\n`,
-  "app/pages/cookie.ts": `import { useData } from "@hamur/adapter-html";\n\nexport default function Cookie(): string {\n  return \`<main><p id="cookie">[\${useData<{ cookie: string }>().cookie}]</p></main>\`;\n}\n`,
+  "app/pages/cookie.ts": `import { loadCookie } from "#server";\nimport { read, useData } from "@hamur/adapter-html";\n\nexport const reads = { sent: read(loadCookie) };\n\nexport default function Cookie(): string {\n  return \`<main><p id="cookie">[\${useData(reads).sent.cookie}]</p></main>\`;\n}\n`,
 }
 
 /** The first address of this machine that answers: an interface address can be one this machine cannot connect to. */
@@ -1097,7 +1096,7 @@ async function reachable(addresses: string[], port: string): Promise<string | un
   return undefined
 }
 
-test("dev data routes take the same origin and a local request or the dev token; the token's cookie never reaches a loader", async () => {
+test("dev data routes take the same origin and a local request or the dev token; the token's cookie never reaches a read", async () => {
   const { base, output } = await start(DEVTOOLS_APP, { port: false, args: ["--host", "0.0.0.0", "--port", "0"] })
   const port = new URL(base).port
   const local = `http://127.0.0.1:${port}`

@@ -10,11 +10,11 @@ onPlay('angular', () => version.update((v) => v + 1))
  */
 export const play = {
   // oxlint-disable-next-line typescript/no-explicit-any -- the value of any input
-  value(part: string, key: string): any {
+  value(part: string, key: string, own?: boolean): any {
     version()
-    return propsOf('angular', part)[key]
+    return propsOf('angular', part, own)[key]
   },
-  emit(part: string, key: string, value: unknown): void {
-    propsOf('angular', part)[key]?.(value)
+  emit(part: string, key: string, value: unknown, own?: boolean): void {
+    propsOf('angular', part, own)[key]?.(value)
   },
 }

@@ -169,6 +169,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Segment: 'time-field-segment',
     Trigger: 'popover-trigger',
   },
+  'table-of-contents': {
+    Link: 'table-of-contents-item-link',
+  },
   'bottom-navigation': {
     Link: 'bottom-navigation-item-link',
     Icon: 'bottom-navigation-item-icon',
@@ -177,6 +180,17 @@ const SHARED: Record<string, Record<string, string>> = {
   },
   'wheel-picker': {
     Item: 'wheel-picker-column-item',
+  },
+  'drill-down-menu': {
+    Back: 'drill-down-menu-level-back',
+    Title: 'drill-down-menu-level-title',
+    List: 'drill-down-menu-level-list',
+    Item: 'drill-down-menu-level-item',
+    Link: 'drill-down-menu-level-link',
+    Trigger: 'drill-down-menu-level-trigger',
+  },
+  'section-nav': {
+    Link: 'section-nav-item-link',
   },
   sidebar: {
     MenuButton: 'sidebar-menu-item-button',
@@ -266,6 +280,7 @@ const UNSHOWN: Record<string, string[]> = {
   'number-field': ['ScrubAreaCursor'],
   'otp-field': ['Input', 'Separator'],
   tooltip: ['Viewport'],
+  'truncated-text': ['Portal', 'Positioner', 'Popup', 'Arrow'],
   'preview-card': ['Viewport'],
   'alert-dialog': ['Viewport'],
   toast: ['Arrow', 'Portal', 'Positioner'],
@@ -349,6 +364,7 @@ const UNSHOWN: Record<string, string[]> = {
   'date-field': ['Clear'],
   'date-time-field': ['Clear'],
   'time-field': ['Clear'],
+  'duration-field': ['Clear'],
   'month-field': ['Clear'],
   'year-field': ['Clear'],
   'image-cropper': ['Area', 'Grid', 'Handle'],

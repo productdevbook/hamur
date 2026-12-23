@@ -40,6 +40,7 @@ import { setReroute } from "../../packages/hamur/src/shared/reroute.ts"
 import { siteBase } from "../../packages/hamur/src/shared/site.ts"
 import { masked, type Ask, type MatrixApp, type Note } from "./request-matrix.ts"
 import { rawRoutes, socket } from "./route.ts"
+import { fromParam } from "./server-reads.ts"
 
 type Options = Partial<AppHandlerOptions>
 
@@ -121,22 +122,17 @@ function serverRoutes(note: Note): NonNullable<Options["serverRoutes"]> {
 
 const pageOf =
   (note: Note) =>
-  (name: string, path: string, load?: (params: Record<string, unknown>) => unknown): LazyRoute => ({
-    name,
-    path,
-    children: [],
-    component: async () => ({ default: name }),
-    ...(load
-      ? {
-          loader: async () => ({
-            load: (({ params }: { params: Record<string, unknown> }) => (
-              note(`loader ${name}`),
-              load(params)
-            )) as never,
-          }),
-        }
-      : {}),
-  })
+  (name: string, path: string, read?: (params: Record<string, unknown>) => unknown): LazyRoute => {
+    const params = [...path.matchAll(/:(\w+)/g)].map(([, param]) => [param!, fromParam(param!)])
+    const fn = (input: Record<string, unknown> = {}) => (note(`read ${name}`), read!(input))
+    return {
+      name,
+      path,
+      children: [],
+      component: async () => ({ default: name, ...(read ? { reads: { [name]: { fn } } } : {}) }) as never,
+      ...(read ? { reads: { [name]: params.length ? { i: Object.fromEntries(params) } : {} } } : {}),
+    }
+  }
 
 function pages(note: Note): LazyRoute[] {
   const page = pageOf(note)

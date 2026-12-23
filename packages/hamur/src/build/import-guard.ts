@@ -84,12 +84,6 @@ const LOADERS: Record<string, "js" | "jsx" | "ts" | "tsx"> = {
 }
 const CLIENT_EXTENSIONS = ["ts", "tsx", "js", "jsx", "mts", "cts", "mjs", "cjs", "vue", "svelte"]
 const scanner = new Bun.Transpiler({ loader: "tsx" })
-const LOAD_FILE = /\.load\.[cm]?[jt]s$/
-const withoutHeaders = new Bun.Transpiler({
-  loader: "ts",
-  exports: { eliminate: ["headers"] },
-  trimUnusedImports: true,
-})
 const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
 const SCRIPT_LOADERS = new Set<Bun.Loader>(["js", "jsx", "ts", "tsx"])
 const importScanners = new Map<Bun.Loader, Bun.Transpiler>()
@@ -321,12 +315,10 @@ interface Refusal {
   replaced?: true
 }
 
-/** The guard's plugin and its chain steps: `functions` in group (0), `loadHeaders` in group (4), `importScan` a check. */
+/** The guard's plugin and its chain steps: `functions` in group (0), `importScan` a check. */
 export interface ImportGuard {
   plugin: Bun.BunPlugin
   functions: ChainStep
-  /** The client build only. */
-  loadHeaders?: ChainStep
   importScan: ChainStep
   /** The dev client's guard: a file under the watched roots changed, which may be one the door table was read from. */
   changed(file: string): void
@@ -1110,14 +1102,6 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     },
   }
 
-  const loadHeaders: ChainStep = {
-    name: "hamur:load-headers",
-    files: LOAD_FILE,
-    sees: (path, namespace) => namespace === "file" && LOAD_FILE.test(path),
-    code: /\bheaders\b/,
-    transform: (code) => ({ code: withoutHeaders.transformSync(code), loader: "js" }),
-  }
-
   let filter: RegExp | undefined
 
   /** What `check` replaces `file` with, by its stem: a server-only component's wrapper, an island's server module. */
@@ -1263,5 +1247,5 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   }
   const plugin = Object.assign(withImportHooks(guardPlugin, hooks, target), { [SCAN]: importScan })
 
-  return { plugin, functions, importScan, changed, islandImport, ...(target === "client" ? { loadHeaders } : {}) }
+  return { plugin, functions, importScan, changed, islandImport }
 }
