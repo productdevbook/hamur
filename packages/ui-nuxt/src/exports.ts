@@ -313,6 +313,17 @@ export const components: Record<string, string[]> = {
     'DurationFieldRoot',
     'DurationFieldSegment',
   ],
+  'drill-down-menu': [
+    'DrillDownMenuBack',
+    'DrillDownMenuItem',
+    'DrillDownMenuLevel',
+    'DrillDownMenuLink',
+    'DrillDownMenuList',
+    'DrillDownMenuRoot',
+    'DrillDownMenuTitle',
+    'DrillDownMenuTrigger',
+    'DrillDownMenuViewport',
+  ],
   editable: [
     'EditableCancelTrigger',
     'EditableEditTrigger',

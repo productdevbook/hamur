@@ -75,6 +75,12 @@ Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger an
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
 the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
 `src/bottom-navigation/BottomNavigation.test.tsx`.
+`drill-down-menu` has its fixture in `src/drill-down-menu/fixtures.tsx` (a named Root with the root
+Level, `men` with `shoes` below it and `sale` beside it, the fixtures' own CSS that slides the Levels, and a
+stand-in for `offsetHeight` and `ResizeObserver` in jsdom) and its cases in
+`src/drill-down-menu/DrillDownMenu.test.tsx`; focus under the slide, Tab, scroll and the measured height run in
+the browsers only.
+
 `section-nav` has its fixture in `src/section-nav/fixtures.tsx` (a named Root of Links with an
 Indicator, plain or as a sideways scrolling strip, an entry with a trigger and no Link, the More
 composition with Overflow List and Popover, and the stylesheet every case reads) and its cases in

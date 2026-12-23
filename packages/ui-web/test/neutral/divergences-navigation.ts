@@ -1,7 +1,6 @@
 /**
- * The divergences of ProgressGroup, MeterGroup, Breadcrumb, Pagination, SegmentGroup, Stepper,
- * Timer, OverflowList, Sidebar, BottomNavigation, LinkCard and TableOfContents (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
- * is a fragment of the full test name.
+ * The divergences of the navigation components, from ProgressGroup to the menus and link lists, by the
+ * reasons of `divergences.ts`. A name is a fragment of the full test name.
  */
 
 /** A part has no `render` prop (`noRender` in `divergences.ts`): the SegmentGroup fixture's `Field.Label render={<div />}`, the `render` cases of Breadcrumb and OverflowList, and a link Trigger or Pagination control, which the five render as an `a` where the web part wraps the author's own element. */
@@ -119,6 +118,7 @@ const noRender = [
 
 /** The element is the part's custom element, not the slot's tag (`customElementRef` in `divergences.ts`): the tests that read a `tagName` (`NAV`, `OL`, `LI`, `SPAN`, `TIME`, `DIV`), the Timer's spoken and drawn texts, which the fixture finds as `span` children of the Value, and Breadcrumb's warning for a Separator that is an `li` inside an Item. */
 const customElementRef = [
+  '<DrillDownMenu /> > markup > renders a nav, divs, a ul, li, a, buttons and an h2, each with its data-slot',
   '<SectionNav /> > markup > renders a nav, a ul, an li around each a, and an li as the Indicator',
   '<SectionNav /> > markup > gives the List and the Items no aria attribute and no role',
   '<LinkCard /> > markup > renders a div and an a',
@@ -315,6 +315,7 @@ const noChildrenFunction = [
 
 /** The adapter has no `renderToString` (`serverRendering` in `divergences.ts`): the server markup is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
+  '<DrillDownMenu /> > server rendering > ',
   '<SectionNav /> > server rendering > ',
   '<LinkCard /> > server rendering > ',
   '<BottomNavigation /> > server rendering > ',
@@ -358,6 +359,7 @@ const serverRendering = [
 
 /** A part has no `className` function of its state (`noStateCallback` in `divergences.ts`): its data attributes carry the state. */
 const noStateCallback = [
+  '<DrillDownMenu /> > markup > hands each part its public state',
   '<SectionNav /> > overflow edges > hands the List the sides that overflow as its state',
   '<SectionNav /> > markup > hands the Item and the Link their active state and the List and the Indicator theirs',
   '<LinkCard /> > markup > hands the Root its linked state',
@@ -380,6 +382,7 @@ const partOwnsRole = [
 /** A controlled key has no controlled mode (`noControlledMode` in `divergences.ts`): a `value` or `pageSize` the author does not write back still changes, and a Sidebar's `open` or `width` is its own state, which its `storageKey` stores. */
 const noControlledMode = [
   '<TableOfContents /> > prop: value > keeps the value it is given, and asks for the other one',
+  '<DrillDownMenu /> > prop: path > stays where the app holds it when a Trigger is pressed',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while open is controlled',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while width is controlled',
   '<Pagination /> > PageSize > keeps a controlled pageSize until the prop changes',

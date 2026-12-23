@@ -99,6 +99,7 @@ import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { DrillDownMenu } from '../../src/drill-down-menu'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
@@ -1614,6 +1615,33 @@ export const compositions: Composition[] = [
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
       ]),
+  },
+  {
+    name: 'DrillDownMenu',
+    render: () =>
+      h(DrillDownMenu.Root, { 'aria-label': 'All departments', defaultPath: ['men'] }, () =>
+        h(DrillDownMenu.Viewport, null, () => [
+          h(DrillDownMenu.Level, null, () =>
+            h(DrillDownMenu.List, null, () => [
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Trigger, { value: 'men' }, () => 'Men'),
+              ),
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Link, { href: '#women' }, () => 'Women'),
+              ),
+            ]),
+          ),
+          h(DrillDownMenu.Level, { value: 'men' }, () => [
+            h(DrillDownMenu.Back, null, () => 'All departments'),
+            h(DrillDownMenu.Title, null, () => 'Men'),
+            h(DrillDownMenu.List, null, () =>
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Link, { href: '#men', active: true }, () => 'All Men'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
   },
   {
     name: 'LoadingOverlay',

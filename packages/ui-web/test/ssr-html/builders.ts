@@ -73,6 +73,7 @@ import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
 import { headerBuilders } from './header'
+import { drillDownMenuBuilders } from './drill-down-menu'
 import { sectionNavBuilders } from './section-nav'
 import { logBuilders } from './log'
 import { linkCardBuilders } from './link-card'
@@ -771,6 +772,7 @@ export const builders: Record<string, WebBuilder> = {
   ...bottomNavigationBuilders(),
   ...sectionNavBuilders(),
   ...headerBuilders(),
+  ...drillDownMenuBuilders(),
   ...logBuilders(),
   ...linkCardBuilders(),
   ...loadingOverlayBuilders(),

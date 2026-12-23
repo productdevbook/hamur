@@ -90,6 +90,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
@@ -2408,6 +2409,28 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurHeaderRow><a href="/home">Shop</a></div>
       <div hamurHeaderRow scrollPolicy="hide">Departments</div>
     </header>
+    <p>after</p>`,
+  ),
+  'drill-down-menu': root(
+    [DrillDownMenu],
+    `
+    <nav hamurDrillDownMenuRoot aria-label="All departments" [defaultPath]="['men']">
+      <div hamurDrillDownMenuViewport>
+        <div hamurDrillDownMenuLevel id="departments">
+          <ul hamurDrillDownMenuList>
+            <li hamurDrillDownMenuItem><button hamurDrillDownMenuTrigger value="men">Men</button></li>
+            <li hamurDrillDownMenuItem><a hamurDrillDownMenuLink href="#women">Women</a></li>
+          </ul>
+        </div>
+        <div hamurDrillDownMenuLevel id="departments-men" value="men">
+          <button hamurDrillDownMenuBack>All departments</button>
+          <h2 hamurDrillDownMenuTitle>Men</h2>
+          <ul hamurDrillDownMenuList>
+            <li hamurDrillDownMenuItem><a hamurDrillDownMenuLink href="#men" [active]="true">All Men</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
     <p>after</p>`,
   ),
   log: root(

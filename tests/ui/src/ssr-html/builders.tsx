@@ -74,6 +74,7 @@ import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { Sticky } from '@base-ui/react/sticky'
 import { TableOfContents } from '@base-ui/react/table-of-contents'
 import { Header } from '@base-ui/react/header'
+import { DrillDownMenu } from '@base-ui/react/drill-down-menu'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { Log } from '@base-ui/react/log'
 import { LinkCard } from '@base-ui/react/link-card'
@@ -467,6 +468,7 @@ const components: Record<string, unknown> = {
   Sticky,
   TableOfContents,
   Header,
+  DrillDownMenu,
   SectionNav,
   Log,
   LinkCard,

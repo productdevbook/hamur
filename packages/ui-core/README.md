@@ -1049,6 +1049,28 @@ pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`, which is `getLink
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
+## List keys
+
+`list-keys.ts` holds the arrow keys of a list whose items are all tab stops, one function for Sidebar's
+Nav (`getSidebarNavIndex`), Bottom Navigation (`getBottomNavigationKeyTarget`) and Drill-down Menu:
+`getListKeyTarget(key, index, count, axis, rtl)` gives the next and the previous index on
+`VERTICAL_LIST_KEYS` or `HORIZONTAL_LIST_KEYS` (Left and Right swapped right to left), Home and End, with no wrap;
+`isListKey` tells the keys of an axis. `test/list-keys.test.ts` covers them.
+
+## Drill-down Menu
+
+`drill-down-menu.ts` holds the decisions of Drill-down Menu, a component upstream does not have. Its one
+state is the path, the values of the open levels below the root: `pushDrillDownMenuPath` opens a level
+from the level its Trigger is in, `popDrillDownMenuPath` and `truncateDrillDownMenuPath` go back,
+`getDrillDownMenuPosition` says where a level sits (`active`, `behind`, `ahead`) from the path alone, so
+a server renders any depth, `getDrillDownMenuDirection` which way a change slides and
+`getDrillDownMenuLeft` whose Trigger takes focus after it. `getDrillDownMenuKeyAction` maps a key to
+opening, going back, Escape or a move, right to left included; `getDrillDownMenuLabels` fills the texts
+and `getDrillDownMenuWarnings` gives the development warnings (two roots, a value given twice, a Level
+in a Level, an unknown value in the path or on a Trigger, a value twice in the path, a Level with no Back).
+A path with a value twice is read from its end, so Back and Escape agree.
+`test/drill-down-menu.test.ts` covers them.
+
 ## Scroll direction
 
 `scroll-direction.ts` holds the rules of a bar that hides while the reader scrolls away from the start,

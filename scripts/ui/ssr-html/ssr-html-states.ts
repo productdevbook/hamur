@@ -2793,6 +2793,8 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // The root Level and the Levels Men and Shoes, each with its Back and Title (`drillDownMenuTree`).
+  'drill-down-menu': {},
   // Code active, Issues with its count, Settings and the Indicator; `prehydrate` adds its script (`sectionNavTree`).
   'section-nav': {},
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).

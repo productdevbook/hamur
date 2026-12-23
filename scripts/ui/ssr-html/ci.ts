@@ -24,6 +24,7 @@ export const components = [
   'dialog',
   'direction-provider',
   'drawer',
+  'drill-down-menu',
   'editable',
   'emoji-picker',
   'duration-field',

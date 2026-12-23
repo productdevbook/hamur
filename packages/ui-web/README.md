@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `link-card`; `log`; `drill-down-menu`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -786,6 +786,12 @@ what the input would.
   `<hamur-bottom-navigation-link>`, which wraps your `<a>`, and its `-icon`, `-label` and `-badge`.
   Each Item is an instance of its own; the Root finds them in the page. `scrollContainer` is a
   property; `collapse-on-scroll` and `navigation-keys` are attributes.
+- **Drill-down Menu.** `<hamur-drill-down-menu>` (`role="navigation"`) around
+  `<hamur-drill-down-menu-viewport>` and its `<hamur-drill-down-menu-level>`s, each an instance of
+  its own, with `-back`, `-title` (a level 2 heading), `-list`, `-item`, `-link` and `-trigger`.
+  A Link wraps your `<a>`, a Back and a Trigger your `<button>`; `value` is an attribute of a
+  Level and a Trigger, `active` of a Link. `path`, `labels` and `onPathChangeComplete` are
+  properties of the Root, and `pathchange` reports a change.
 - **TransferList.** `items` is a property of the Root. Each side's List renders its `<template>`
   once per item the side shows and gives every `<hamur-transfer-list-item>` in a copy the item as
   its `value`; an ItemText with no children shows the item's label, and a server template's copies

@@ -134,6 +134,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'skip-nav-link',
   'sticky',
   'header',
+  'drill-down-menu',
   'loading-overlay',
   'live-announcer',
   'clipboard',

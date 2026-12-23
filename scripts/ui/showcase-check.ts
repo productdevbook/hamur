@@ -496,6 +496,9 @@ const components = [
   'BottomNavigationMore',
   'BottomNavigationFloating',
   'BottomNavigationChat',
+  'DrillDownMenu',
+  'DrillDownMenuDrawer',
+  'DrillDownMenuResponsive',
   'Log',
   'LogChat',
   'LogSearch',
@@ -3378,6 +3381,20 @@ const attributeIs = (el: Scope, name: string, want: string | null, step: string)
     () => el.getAttribute(name),
     want,
     (got) => `${step}: ${name} is ${got}, expected ${want}`,
+  )
+const focusedReads = (page: Page, want: string, step: string) =>
+  until(
+    page,
+    () => page.evaluate('document.activeElement?.textContent?.trim()') as Promise<string>,
+    want,
+    (got) => `${step}: focus is on "${got}", expected "${want}"`,
+  )
+const textIncludes = (el: Scope, want: string, step: string) =>
+  until(
+    el.page(),
+    async () => ((await el.textContent()) ?? '').includes(want),
+    true,
+    () => `${step}: the text does not include "${want}"`,
   )
 const panelWidthNear = (panel: Scope, want: number, step: string) =>
   until(
@@ -17525,6 +17542,79 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await scrollFrame(frame, 0)
     await attributeIs(rows.nth(0), 'data-compact', null, 'back at the top')
     return 'the row gets smaller once scrolled past and the scroll height does not change'
+  },
+  async DrillDownMenu(page) {
+    const host = page.locator('.host')
+    const levels = host.locator('.drill-down-level')
+    const men = host.getByRole('button', { name: 'Men', exact: true })
+    await attributeIs(levels.nth(0), 'data-active', '', 'on mount')
+    await attributeIs(levels.nth(1), 'data-ahead', '', 'on mount')
+    await attributeIs(levels.nth(1), 'inert', '', 'on mount')
+    await men.click()
+    await attributeIs(levels.nth(0), 'data-behind', '', 'a press on Men')
+    await focusedReads(page, 'Men', 'a press on Men')
+    await page.keyboard.press('ArrowDown')
+    await focusedReads(page, 'All Men', 'ArrowDown from the Title')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowRight')
+    await focusedReads(page, 'Shoes', 'ArrowRight on Shoes')
+    await attributeIs(levels.nth(2), 'data-active', '', 'ArrowRight on Shoes')
+    await page.keyboard.press('Escape')
+    await attributeIs(levels.nth(1), 'data-active', '', 'Escape')
+    await focusedReads(page, 'Shoes', 'Escape')
+    await page.keyboard.press('ArrowLeft')
+    await focusedReads(page, 'Men', 'ArrowLeft')
+    await attributeIs(levels.nth(0), 'data-active', '', 'ArrowLeft')
+    await page.keyboard.press('Enter')
+    await attributeIs(levels.nth(1), 'data-active', '', 'Enter on Men')
+    await host.getByRole('button', { name: 'All departments', exact: true }).click()
+    await focusedReads(page, 'Men', 'Back')
+    const sideways = await host.locator('.drill-down-viewport').evaluate((el) => el.scrollLeft)
+    if (sideways !== 0) throw new Error(`the Viewport scrolled sideways by ${sideways}px`)
+    return 'a Trigger, ArrowRight and Enter focus the Title; Escape, ArrowLeft and Back focus the opening Trigger; the other Levels are inert'
+  },
+  async DrillDownMenuDrawer(page) {
+    const host = page.locator('.host')
+    const open = () => host.getByRole('button', { name: 'Menu', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Shop' })
+    await open()
+    await dialog.waitFor()
+    await attributeIs(dialog.getByRole('link', { name: 'Boots' }), 'aria-current', 'page', 'open')
+    await dialog.getByRole('link', { name: 'Boots' }).focus()
+    await page.keyboard.press('Escape')
+    await focusedReads(page, 'Shoes', 'Escape at depth two')
+    await page.keyboard.press('Escape')
+    await focusedReads(page, 'Men', 'Escape at depth one')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await open()
+    await dialog.getByRole('link', { name: 'Sneakers' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    await textIncludes(host.locator('.drill-down-current'), 'Sneakers', 'a followed link')
+    return 'the panel opens at the current page; Escape goes back twice before it closes; a followed link changes the page and closes it'
+  },
+  async DrillDownMenuResponsive(page) {
+    const host = page.locator('.host')
+    const section = host.getByRole('button', { name: 'Men', exact: true })
+    const menu = host.getByRole('button', { name: 'Menu', exact: true })
+    const wide = await section.isVisible()
+    if (wide !== page.viewportSize()!.width > 520) {
+      const width = await host.locator('.drill-down-page').evaluate((el) => el.clientWidth)
+      throw new Error(`the wrong navigation is displayed: the header is ${width}px wide`)
+    }
+    if (wide) {
+      if (await menu.isVisible()) throw new Error('both navigations are displayed')
+      await section.click()
+      await page.getByRole('link', { name: 'Shirts' }).click()
+      await textIncludes(host.locator('.drill-down-current'), 'Shirts', 'a NavigationMenu link')
+      return 'the wide header shows the NavigationMenu alone, and its link changes the page'
+    }
+    await menu.click()
+    const dialog = page.getByRole('dialog', { name: 'Shop' })
+    await dialog.getByRole('link', { name: 'Sneakers' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    await textIncludes(host.locator('.drill-down-current'), 'Sneakers', 'a followed link')
+    return 'the narrow header shows the menu button alone, and a link in its panel changes the page'
   },
   async HeaderPhone(page) {
     const host = page.locator('.host')
