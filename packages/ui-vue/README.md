@@ -6,7 +6,7 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
-Ported (129): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream).
+Ported (130): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream), CameraCapture (not upstream).
 
 ## Install
 
@@ -77,6 +77,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { PromptInput } from '@hamur/ui-vue/prompt-input'`                           | not upstream: Root, Input and Submit of the prompt input research note's decision; the Root renders the status region last and the Input the key description after the textarea                                                                                                                                                                                    |
 | `import { ImageCompare } from '@hamur/ui-vue/image-compare'`                         | not upstream: Root, Before, After, Divider and Handle of the image compare research note's decision; the Handle renders its range input after its children                                                                                                                                                                                                         |
 | `import { BottomNavigation } from '@hamur/ui-vue/bottom-navigation'`                 | not upstream: Root, List, Item, Link, Icon, Label and Badge; the neutral suite `tests/ui/src/bottom-navigation/` is the spec; the Item is an instance of its own, and the Link's `active` is the app's current destination                                                                                                                                         |
+| `import { CameraCapture } from '@hamur/ui-vue/camera-capture'` | not upstream: Root, Video, Preview, the five Triggers, DeviceSelect and ErrorMessage; the Root renders the status region last |
 | `import { Log } from '@hamur/ui-vue/log'`                                            | not upstream: Root, Viewport, Content, Item, JumpToEnd and Status; `following` also takes `v-model:following`                                                                                                                                                                                                                                                      |
 | `import { LinkCard } from '@hamur/ui-vue/link-card'`                                 | not upstream: Root and Link; a press on the Root's surface follows the Link                                                                                                                                                                                                                                                                                        |
 | `import { PhoneInput } from '@hamur/ui-vue/phone-input'`                             | not upstream: the phone input research note's decision; the Root renders its group element with the hidden inputs of the number and the region after its children, and the picker's parts are the Combobox's                                                                                                                                                       |
@@ -705,5 +706,39 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Camera Capture
+
+`import { CameraCapture } from '@hamur/ui-vue/camera-capture'`: `CameraCapture.Root`, `.Video`, `.Preview`, `.StartTrigger`, `.CaptureTrigger`,
+`.RetakeTrigger`, `.ConfirmTrigger`, `.StopTrigger`, `.DeviceSelect` and `.ErrorMessage`.
+
+```vue
+<CameraCapture.Root :on-capture="upload">
+  <CameraCapture.Video />
+  <CameraCapture.Preview />
+  <CameraCapture.ErrorMessage />
+  <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+  <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+  <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+  <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+  <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+  <CameraCapture.DeviceSelect />
+</CameraCapture.Root>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
 }
 ```

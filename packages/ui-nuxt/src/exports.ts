@@ -108,6 +108,18 @@ export const components: Record<string, string[]> = {
     'CalendarHeatmapViewport',
     'CalendarHeatmapWeekdayHeader',
   ],
+  'camera-capture': [
+    'CameraCaptureCaptureTrigger',
+    'CameraCaptureConfirmTrigger',
+    'CameraCaptureDeviceSelect',
+    'CameraCaptureErrorMessage',
+    'CameraCapturePreview',
+    'CameraCaptureRetakeTrigger',
+    'CameraCaptureRoot',
+    'CameraCaptureStartTrigger',
+    'CameraCaptureStopTrigger',
+    'CameraCaptureVideo',
+  ],
   carousel: [
     'CarouselAutoplayControl',
     'CarouselNext',

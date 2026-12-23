@@ -380,6 +380,16 @@ const UNSHOWN: Record<string, string[]> = {
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
   'loading-overlay': ['Overlay'],
+  'camera-capture': [
+    'CaptureTrigger',
+    'ConfirmTrigger',
+    'DeviceSelect',
+    'ErrorMessage',
+    'Preview',
+    'RetakeTrigger',
+    'StopTrigger',
+    'Video',
+  ],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */

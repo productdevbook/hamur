@@ -121,6 +121,28 @@ describe('fileUploadPrimitive in the DOM', () => {
     expect(onValueChange.mock.calls[0][1].reason).toBe('input-change')
   })
 
+  it('adds through actionsRef with the checks of a pick, and drops the ref on unmount', async () => {
+    const onValueChange = vi.fn()
+    const onFileReject = vi.fn()
+    const actionsRef = {
+      current: null as import('../../src/file-upload').FileUploadActions | null,
+    }
+    const { instance } = upload([], { onValueChange, onFileReject, actionsRef, accept: 'image/*' })
+    const photo = makeFile('photo.jpg', 'image/jpeg')
+    const pdf = makeFile('c.pdf')
+    actionsRef.current!.add([photo, pdf])
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange.mock.calls[0][0]).toEqual([photo])
+    expect(onValueChange.mock.calls[0][1].reason).toBe('imperative-action')
+    expect(onFileReject.mock.calls[0][0].map(({ file }: { file: File }) => file)).toEqual([pdf])
+    expect(onFileReject.mock.calls[0][1].reason).toBe('imperative-action')
+    instance.update({ disabled: true, actionsRef, onValueChange })
+    actionsRef.current!.add([makeFile('d.jpg', 'image/jpeg')])
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    for (const unmount of unmounts.splice(0).toReversed()) unmount()
+    expect(actionsRef.current).toBe(null)
+  })
+
   it('keeps Clear disabled while there is nothing to clear', () => {
     const instance = create()
     const clear = instance.part('clear' as never).evaluate({})

@@ -774,7 +774,8 @@ to real elements in jsdom through a minimal adapter.
 
 `fileUploadPrimitive` and `fileUploadTags` (BN-515) are the component as a primitive, with
 `FileUploadController` as its runtime (one per instance, made by the api) and a
-`FileUploadDropzoneController` per bound Dropzone: slots `root`, `dropzone` (keyed, a `pressable`
+`FileUploadDropzoneController` per bound Dropzone: slots `root` (`actionsRef.add(files)` runs the checks of a pick with reason
+`imperative-action`), `dropzone` (keyed, a `pressable`
 button unless `openOnPress` is `false` or a Trigger is bound inside it), `trigger` (keyed,
 `pressable`), `list`, `item` (keyed), `itemPreview`, `itemName`, `itemSize`, `itemError`,
 `itemRemove` (`pressable`), `clear` (`pressable`), `input` (the file input) and `status`, with
@@ -1076,6 +1077,23 @@ ancestor. `surface-press.ts` holds it and the guards shared with Data Table, Tre
 selection inside the root through slots and shadow roots, read with `getComposedRanges` so a shadow
 root hides neither). `test/primitive/link-card.test.ts` and `test/surface-press.test.ts`
 cover them.
+
+## Camera Capture
+
+`camera-capture` exports `cameraCapturePrimitive` (Root, Video, Preview, the Start, Capture, Retake,
+Confirm and Stop Triggers, DeviceSelect, ErrorMessage and the `status` region the renderer renders as
+the Root's last child), `cameraCaptureTags`, `cameraCaptureDocs`, `cameraCaptureTree`,
+`getCameraCaptureDevices` (the DeviceSelect's options) and `getCameraCaptureErrorText` (the
+ErrorMessage's text). One `getUserMedia` call is open at a time: the same request made again while the
+prompt is open takes it over, another waits for it, and a stream nobody waits for is stopped. The
+tracks are stopped on a stop, a confirm, `disabled`, unmount, `pagehide` and when a
+`ResizeObserver` sees the Root without a place on the page. A change of `deviceId`, `facingMode` or
+`constraints` stops the camera and asks again; a chosen camera that is gone is replaced by any other.
+A track that ends, or stays muted for three seconds on a visible page, is `interrupted`. The photo is
+drawn to a canvas from the Video; the track is disabled, not stopped, until the retake. The Video sets
+`muted`, `autoplay` and `playsinline` on its element. Focus moves only when the element that has it goes
+with the status. `test/primitive/camera-capture.test.ts` and, in a browser,
+`test/camera-capture-browser.test.ts` (`VITEST_ENV=chromium`) cover it.
 
 ## Loading Overlay
 

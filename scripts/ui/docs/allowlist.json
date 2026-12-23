@@ -60,6 +60,9 @@
     "web:Root:onVisibleYearChange:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
+  "camera-capture": {
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "cascader": {
     "vue:Popup:render:missing": "The Vue Popup passes `render` through to the Popover Popup as an attribute, as Tree Select's does.",
     "angular:Root:onItemHighlighted:missing": "`onItemHighlighted` is a function input in Angular, not an `itemHighlighted` output: whether it is given decides whether the controller reports a move to a row that is not mounted, and the development warning for `virtualized` without it, which an output cannot tell (log/cascader.md, As built: Angular).",

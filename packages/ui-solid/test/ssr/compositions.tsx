@@ -108,6 +108,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { CameraCapture } from '../../src/camera-capture'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1558,6 +1559,22 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  CameraCapture: {
+    covers: ['camera-capture'],
+    render: () => (
+      <CameraCapture.Root>
+        <CameraCapture.Video />
+        <CameraCapture.Preview />
+        <CameraCapture.ErrorMessage />
+        <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+        <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+        <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+        <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+        <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+        <CameraCapture.DeviceSelect />
+      </CameraCapture.Root>
     ),
   },
   BottomNavigation: {

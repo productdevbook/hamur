@@ -112,6 +112,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { CameraCapture } from '../../src/camera-capture'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1056,6 +1057,22 @@ export const compositions: Composition[] = [
           h(PhoneInput.Input, { 'aria-label': 'Phone' }),
         ],
       ),
+    ],
+  },
+  {
+    name: 'CameraCapture',
+    render: () => [
+      h(CameraCapture.Root, null, () => [
+        h(CameraCapture.Video),
+        h(CameraCapture.Preview),
+        h(CameraCapture.ErrorMessage),
+        h(CameraCapture.StartTrigger, null, () => 'Start camera'),
+        h(CameraCapture.CaptureTrigger, null, () => 'Take photo'),
+        h(CameraCapture.RetakeTrigger, null, () => 'Retake'),
+        h(CameraCapture.ConfirmTrigger, null, () => 'Use photo'),
+        h(CameraCapture.StopTrigger, null, () => 'Stop'),
+        h(CameraCapture.DeviceSelect),
+      ]),
     ],
   },
   {

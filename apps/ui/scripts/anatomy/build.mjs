@@ -22,6 +22,7 @@ const anatomy = {
   button: [K.buttonCover, K.buttonDrawing],
   calendar: [K.calendarCover, K.calendarDrawing],
   'calendar-heatmap': [K.calendarHeatmapCover, K.calendarHeatmapDrawing],
+  'camera-capture': [K.cameraCaptureCover, K.cameraCaptureDrawing],
   carousel: [K.carouselCover, K.carouselDrawing],
   cascader: [K.cascaderCover, K.cascaderDrawing],
   checkbox: [K.checkboxCover, K.checkboxDrawing],

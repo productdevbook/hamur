@@ -30,6 +30,14 @@ import { Popover } from '@base-ui/react/popover'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Tooltip } from '@base-ui/react/tooltip'
 import * as React from 'react'
+import {
+  Camera,
+  firstFrame as cameraFrame,
+  installCamera,
+  press as pressCamera,
+  restoreCameras,
+  takePhoto,
+} from '../camera-capture/fixtures'
 import { builders } from '../ssr-html/builders'
 
 type UserEvent = {
@@ -164,6 +172,43 @@ const ariaGroups = [{ value: 'People', items: ['alice', 'bob'] }]
 const viewTrigger = (id: string) => `${id}-view-trigger`
 
 export const scenes: Record<string, Scene[]> = {
+  'camera-capture': [
+    {
+      parts: ['ErrorMessage'],
+      setup: () => {
+        installCamera({ auto: 'refuse' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+      },
+    },
+    {
+      parts: ['Video', 'CaptureTrigger', 'StopTrigger', 'DeviceSelect'],
+      setup: () => {
+        installCamera({ auto: 'grant' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+      },
+    },
+    {
+      parts: ['Preview', 'RetakeTrigger', 'ConfirmTrigger'],
+      setup: () => {
+        installCamera({ auto: 'grant' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+        await cameraFrame()
+        await takePhoto()
+      },
+    },
+  ],
   'loading-overlay': [{ parts: ['Overlay'], props: { keepMounted: true } }],
   spotlight: [
     {

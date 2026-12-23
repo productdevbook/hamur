@@ -106,6 +106,11 @@ Size column, an optional Actions column with two buttons, and a virtualized grid
 whose window follows `onRowHighlighted`) and its cases in `src/treegrid/Treegrid.test.tsx`; it runs
 on every adapter.
 
+`camera-capture` has its fixture in `src/camera-capture/fixtures.tsx` (a Root with every part, and `installCamera`, a
+fake `mediaDevices` whose requests the test grants or refuses: fake tracks and a stubbed canvas in jsdom, real tracks
+of a canvas stream in a browser) and its cases in `src/camera-capture/CameraCapture.test.tsx`; the frame that is
+written into the file and the displayed state of the Root run in a browser only.
+
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.
 

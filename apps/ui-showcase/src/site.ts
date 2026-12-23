@@ -2678,6 +2678,62 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'camera-capture',
+    label: 'Camera Capture',
+    group: 'Inputs',
+    blurb: 'A photo taken with the camera, in the page.',
+    more: 'A live picture, a shutter, a review and a File, with a message for every way the camera can fail.',
+    parts: [
+      'Root',
+      'Video',
+      'Preview',
+      'StartTrigger',
+      'CaptureTrigger',
+      'RetakeTrigger',
+      'ConfirmTrigger',
+      'StopTrigger',
+      'DeviceSelect',
+      'ErrorMessage',
+    ],
+    keys: [['Tab', 'Moves through the controls that apply']],
+  },
+  {
+    id: 'camera-capture-avatar',
+    label: 'Camera Capture Avatar',
+    group: 'Inputs',
+    blurb: 'A photo cropped to an avatar.',
+    more: 'The confirmed photo goes to ImageCropper as it is.',
+    parts: ['Root', 'Video', 'Preview', 'StartTrigger', 'CaptureTrigger', 'ConfirmTrigger'],
+    keys: [['Tab', 'Moves through the controls that apply']],
+  },
+  {
+    id: 'camera-capture-document',
+    label: 'Camera Capture Document',
+    group: 'Inputs',
+    blurb: 'A page photographed with the rear camera.',
+    more: 'facingMode environment, a framing guide of the page and a file input as the fallback.',
+    parts: ['Root', 'Video', 'Preview', 'StartTrigger', 'CaptureTrigger', 'ConfirmTrigger'],
+    keys: [['Tab', 'Moves through the controls that apply']],
+  },
+  {
+    id: 'camera-capture-scan',
+    label: 'Camera Capture Scan',
+    group: 'Inputs',
+    blurb: 'Codes read from the live picture.',
+    more: 'The browser’s BarcodeDetector as the detector, and a field to type the code.',
+    parts: ['Root', 'Video', 'StartTrigger', 'StopTrigger', 'DeviceSelect', 'ErrorMessage'],
+    keys: [['Tab', 'Moves through the controls that apply']],
+  },
+  {
+    id: 'camera-capture-dialog',
+    label: 'Camera Capture Dialog',
+    group: 'Inputs',
+    blurb: 'The camera inside a dialog.',
+    more: 'autoStart on open; closing the dialog turns the camera off.',
+    parts: ['Root', 'Video', 'Preview', 'CaptureTrigger', 'ConfirmTrigger'],
+    keys: [['Tab', 'Moves through the controls that apply']],
+  },
+  {
     id: 'file-upload',
     label: 'File Upload',
     group: 'Inputs',
@@ -6697,6 +6753,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'camera-capture',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6763,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

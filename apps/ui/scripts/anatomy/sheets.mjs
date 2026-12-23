@@ -9599,3 +9599,72 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Camera Capture ═════════════════════════════════════════════════════════════════════════
+// Root a column: the picture (Video, the Preview over it, the ErrorMessage inside), then a row of
+// triggers and the DeviceSelect
+export function cameraCaptureDrawing() {
+  const S = 1.4,
+    w = 220 * S,
+    x0 = 90,
+    x1 = x0 + w,
+    top = 52,
+    h = 150,
+    by = top + h + 14,
+    bw = 62
+  return frame({
+    name: 'Camera Capture',
+    rowH: 16,
+    total: 10,
+    scale: S,
+    parts: [
+      ['Root', 'group'],
+      ['Video', 'video · muted'],
+      ['Preview', 'img · the photo'],
+      ['ErrorMessage', 'why and what next'],
+      ['StartTrigger', 'button'],
+      ['CaptureTrigger', 'button'],
+      ['RetakeTrigger', 'button'],
+      ['ConfirmTrigger', 'button'],
+      ['StopTrigger', 'button'],
+      ['DeviceSelect', 'select'],
+    ],
+    body: [
+      rect(x0 - 8, top - 8, w + 16, h + 96, 6, 'thin dashed'),
+      rect(x0, top, w, h, 4, 'part'),
+      rect(x0 + 10, top + 10, w - 20, h - 20, 3, 'thin dashed'),
+      circle(x0 + w / 2, top + 58, 18, 'ink'),
+      rect(x0 + w / 2 - 38, top + 84, 76, 36, 18, 'ink'),
+      bar(x0 + 24, top + h - 24, 90, 4),
+      ...[0, 1, 2].map((k) => rect(x0 + k * (bw + 8), by, bw, 24, 3, k === 0 ? 'part tintp' : 'part')),
+      ...[0, 1].map((k) => rect(x0 + k * (bw + 8), by + 32, bw, 24, 3, 'part')),
+      rect(x0 + 2 * (bw + 8), by + 32, x1 - x0 - 2 * (bw + 8), 24, 3, 'part'),
+      text(x0, top - 22, '--camera-capture-aspect-ratio', 'dim start'),
+      dimH(x0, x1, by + 88, by + 60, '308'),
+    ],
+    bals: [
+      [1, x1 + 8, top - 2, 40],
+      [2, x1, top + 24, 72],
+      [3, x1 - 10, top + 56, 104],
+      [4, x0 + 114, top + h - 22, 136],
+      [5, x0 + bw / 2, by + 12, 168],
+      [6, x0 + bw + 8 + bw / 2, by + 12, 188],
+      [7, x0 + 2 * (bw + 8) + bw, by + 12, 208],
+      [8, x0 + bw / 2, by + 44, 228],
+      [9, x0 + bw + 8 + bw / 2, by + 44, 248],
+      [10, x1, by + 44, 268],
+    ],
+  })
+}
+export function cameraCaptureCover() {
+  const x0 = 60,
+    top = 10,
+    w = 160,
+    h = 60
+  return cover('Camera Capture', [
+    rect(x0, top, w, h, 6, 'part'),
+    circle(x0 + w / 2, top + 24, 10, 'ink'),
+    rect(x0 + w / 2 - 22, top + 38, 44, 20, 10, 'ink'),
+    circle(x0 + w / 2, top + h + 14, 8, 'part fw'),
+  ])
+}

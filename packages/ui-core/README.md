@@ -1099,6 +1099,18 @@ text selected, or no `href`), `getLinkCardOpenFeatures(rel)` the features of the
 `isModifiedClick(event)` (`events.ts`), a modifier key or a button other than the primary one, is
 shared with Pagination and Skip Nav Link. `test/link-card.test.ts` covers them.
 
+## Camera Capture
+
+`camera-capture.ts` holds the decisions of Camera Capture, a component upstream does not have: the
+status (`reduceCameraCapture`: `idle`, `starting`, `live`, `captured`, `error`, the same object for an
+event that does not apply), which parts each status shows (`isCameraCapturePartShown`) and where focus
+goes (`getCameraCaptureFocusTarget`), the error codes (`getCameraCaptureError`: `DeviceErrorCode` of
+`device-errors.ts`, `interrupted` and `failed`), what the camera is asked for
+(`getCameraCaptureConstraints`), the mirroring (`isCameraCaptureMirrored`), the photo's file name
+(`getCameraCaptureFileName`), the codes that are new in the frame (`trackCameraCaptureCodes`: a value
+is forgotten after two results in a row without it) and the texts (`getCameraCaptureLabels`).
+`test/camera-capture.test.ts` covers them.
+
 ## Loading Overlay
 
 `loading-overlay.ts` holds the decisions of Loading Overlay, a component upstream does not have:

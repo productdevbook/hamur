@@ -312,6 +312,7 @@ const TEST_FILES: Record<string, RegExp> = {
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
+  'camera-capture': /^(CameraCapture|camera-capture\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
@@ -501,6 +502,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     header: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'camera-capture': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1136,6 +1141,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'camera-capture': react(
+      'packages/ui-react/src/camera-capture/root/CameraCaptureRoot.tsx',
+      'CameraCaptureRoot',
+    ),
     'loading-overlay': react(
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
@@ -1246,6 +1255,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     log: VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    'camera-capture': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1648,6 +1658,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     header: {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'camera-capture': {
+      file: 'packages/ui-svelte/src/camera-capture/parts/CameraCaptureRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'loading-overlay': {

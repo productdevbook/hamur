@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'camera-capture',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'camera-capture',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -976,6 +978,37 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
+  },
+  'camera-capture': {
+    typedRef: [
+      'video',
+      'preview',
+      'startTrigger',
+      'captureTrigger',
+      'retakeTrigger',
+      'confirmTrigger',
+      'stopTrigger',
+      'deviceSelect',
+    ],
+    hidden: ['status'],
+    slotFromRest: ['aria-label', 'aria-labelledby'],
+    hooks: {
+      video: { from: '../../clipboard/labelled', name: 'useLabelled' },
+      startTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      captureTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      retakeTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      confirmTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      stopTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      deviceSelect: { from: '../../clipboard/labelled', name: 'useLabelled' },
+    },
+    content: {
+      root: { from: '../CameraCaptureRootContent.svelte', name: 'CameraCaptureRootContent' },
+      deviceSelect: {
+        from: '../CameraCaptureDeviceOptions.svelte',
+        name: 'CameraCaptureDeviceOptions',
+      },
+      errorMessage: { from: '../CameraCaptureErrorText.svelte', name: 'CameraCaptureErrorText' },
+    },
   },
   clipboard: {
     typedRef: ['trigger', 'input', 'label'],
@@ -4509,6 +4542,38 @@ const ANGULAR_NAMES: Record<
     },
     polite: { skip: true },
     assertive: { skip: true },
+  },
+  'camera-capture': {
+    root: {
+      types: { onDetect: "{ value: Parameters<NonNullable<Options['onDetect']>>[0] }" },
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureRoot' },
+      afterContent: { from: '../cameraCaptureParts', name: 'appendCameraCaptureStatus' },
+      transforms: {
+        mirror: {
+          from: '../cameraCaptureParts',
+          name: 'toMirror',
+          input: 'unknown',
+          type: "import('@hamur/ui-core').CameraCaptureMirror",
+        },
+      },
+    },
+    video: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureVideo' } },
+    startTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    captureTrigger: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' },
+    },
+    retakeTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    confirmTrigger: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' },
+    },
+    stopTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    deviceSelect: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureDeviceSelect' },
+    },
+    errorMessage: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureErrorMessage' },
+    },
+    status: { skip: true },
   },
   clipboard: {
     root: {

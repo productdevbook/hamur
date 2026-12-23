@@ -3260,3 +3260,36 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Camera Capture
+
+`CameraCapture` from `@hamur/ui-angular/camera-capture` is the array of the ten directives.
+
+```html
+<div hamurCameraCaptureRoot (capture)="upload($event.value)">
+  <video hamurCameraCaptureVideo></video>
+  <img hamurCameraCapturePreview />
+  <div hamurCameraCaptureErrorMessage></div>
+  <button hamurCameraCaptureStartTrigger>Start camera</button>
+  <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+  <button hamurCameraCaptureRetakeTrigger>Retake</button>
+  <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+  <button hamurCameraCaptureStopTrigger>Stop</button>
+  <select hamurCameraCaptureDeviceSelect></select>
+</div>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```

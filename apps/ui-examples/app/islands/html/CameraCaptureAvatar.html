@@ -1,0 +1,81 @@
+<div class="camera-capture-demo">
+  <hamur-camera-capture class="camera-capture">
+    <div class="camera-capture-frame">
+      <hamur-camera-capture-video>
+        <video class="camera-capture-media"></video>
+      </hamur-camera-capture-video>
+      <hamur-camera-capture-preview>
+        <img class="camera-capture-media" />
+      </hamur-camera-capture-preview>
+      <hamur-camera-capture-error-message class="camera-capture-error"></hamur-camera-capture-error-message>
+    </div>
+    <div class="camera-capture-controls">
+      <hamur-camera-capture-start-trigger>
+        <button type="button" class="button">Start camera</button>
+      </hamur-camera-capture-start-trigger>
+      <hamur-camera-capture-capture-trigger>
+        <button type="button" class="button">Take photo</button>
+      </hamur-camera-capture-capture-trigger>
+      <hamur-camera-capture-retake-trigger>
+        <button type="button" class="button">Retake</button>
+      </hamur-camera-capture-retake-trigger>
+      <hamur-camera-capture-confirm-trigger>
+        <button type="button" class="button">Use photo</button>
+      </hamur-camera-capture-confirm-trigger>
+      <hamur-camera-capture-stop-trigger>
+        <button type="button" class="button">Stop camera</button>
+      </hamur-camera-capture-stop-trigger>
+      <hamur-camera-capture-device-select>
+        <select class="camera-capture-select"></select>
+      </hamur-camera-capture-device-select>
+    </div>
+  </hamur-camera-capture>
+  <div class="camera-capture-demo" data-crop hidden>
+    <hamur-image-cropper class="camera-capture-cropper" shape="circle" aspect-ratio="1" fixed-area>
+      <hamur-image-cropper-viewport class="camera-capture-viewport">
+        <hamur-image-cropper-image>
+          <img alt="The photo to crop" />
+        </hamur-image-cropper-image>
+        <hamur-image-cropper-area class="camera-capture-area"></hamur-image-cropper-area>
+      </hamur-image-cropper-viewport>
+      <hamur-image-cropper-status></hamur-image-cropper-status>
+    </hamur-image-cropper>
+    <button type="button" class="button" data-save>Save avatar</button>
+  </div>
+  <img class="camera-capture-avatar" alt="Your avatar" data-avatar hidden />
+</div>
+
+<style>
+  hamur-camera-capture {
+    display: flex;
+  }
+  hamur-camera-capture-error-message,
+  hamur-image-cropper,
+  hamur-image-cropper-viewport,
+  hamur-image-cropper-area {
+    display: block;
+  }
+  .camera-capture-demo[hidden] {
+    display: none;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/camera-capture'
+  import '@hamur/ui-web/image-cropper'
+
+  const crop = document.querySelector('[data-crop]')
+  const result = document.querySelector('[data-avatar]')
+  const imperative = { current: null }
+  document.querySelector('hamur-image-cropper').actionsRef = imperative
+  document.querySelector('hamur-camera-capture').addEventListener('capture', (event) => {
+    document.querySelector('hamur-image-cropper-image').src = event.detail.value
+    crop.hidden = false
+  })
+  document.querySelector('[data-save]').addEventListener('click', async () => {
+    const blob = await imperative.current.toBlob()
+    if (result.src.startsWith('blob:')) URL.revokeObjectURL(result.src)
+    result.src = URL.createObjectURL(blob)
+    result.hidden = false
+  })
+</script>

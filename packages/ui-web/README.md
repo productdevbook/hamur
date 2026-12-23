@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `camera-capture`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -1099,5 +1099,40 @@ The component writes no layout style, so the app positions the two:
 }
 [data-slot='loading-overlay-overlay'][hidden] {
   display: none;
+}
+```
+
+## Camera Capture
+
+`import '@hamur/ui-web/camera-capture'` defines `<hamur-camera-capture>` and its parts. `constraints`,
+`detector`, `labels`, `actionsRef` and the callbacks are properties; `statuschange` and `capture` are also
+events.
+
+```html
+<hamur-camera-capture>
+  <hamur-camera-capture-video><video></video></hamur-camera-capture-video>
+  <hamur-camera-capture-preview><img /></hamur-camera-capture-preview>
+  <hamur-camera-capture-error-message></hamur-camera-capture-error-message>
+  <hamur-camera-capture-start-trigger><button>Start camera</button></hamur-camera-capture-start-trigger>
+  <hamur-camera-capture-capture-trigger><button>Take photo</button></hamur-camera-capture-capture-trigger>
+  <hamur-camera-capture-retake-trigger><button>Retake</button></hamur-camera-capture-retake-trigger>
+  <hamur-camera-capture-confirm-trigger><button>Use photo</button></hamur-camera-capture-confirm-trigger>
+  <hamur-camera-capture-stop-trigger><button>Stop</button></hamur-camera-capture-stop-trigger>
+  <hamur-camera-capture-device-select><select></select></hamur-camera-capture-device-select>
+</hamur-camera-capture>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
 }
 ```

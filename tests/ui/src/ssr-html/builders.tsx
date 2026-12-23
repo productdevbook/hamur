@@ -72,6 +72,7 @@ import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { Sticky } from '@base-ui/react/sticky'
 import { Header } from '@base-ui/react/header'
 import { PhoneInput } from '@base-ui/react/phone-input'
+import { CameraCapture } from '@base-ui/react/camera-capture'
 import { Log } from '@base-ui/react/log'
 import { LinkCard } from '@base-ui/react/link-card'
 import { Tabs } from '@base-ui/react/tabs'
@@ -463,6 +464,7 @@ const components: Record<string, unknown> = {
   Log,
   LinkCard,
   LoadingOverlay,
+  CameraCapture,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

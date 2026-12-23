@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { CameraCapture } from '../../src/camera-capture'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
@@ -2307,6 +2308,22 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurImageCompareBefore>Before</div>
       <div hamurImageCompareAfter>After</div>
       <div hamurImageCompareHandle aria-label="Comparison"></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'camera-capture': root(
+    [CameraCapture],
+    `
+    <div hamurCameraCaptureRoot>
+      <video hamurCameraCaptureVideo></video>
+      <img hamurCameraCapturePreview />
+      <div hamurCameraCaptureErrorMessage></div>
+      <button hamurCameraCaptureStartTrigger>Start camera</button>
+      <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+      <button hamurCameraCaptureRetakeTrigger>Retake</button>
+      <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+      <button hamurCameraCaptureStopTrigger>Stop</button>
+      <select hamurCameraCaptureDeviceSelect></select>
     </div>
     <p>after</p>`,
   ),
