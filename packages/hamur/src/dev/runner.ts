@@ -293,6 +293,7 @@ export async function runDev(
   )
   const routeTable = routeTableFile(hamur.options)
   const documentDirs = layered.map((dirs) => join(dirs.srcDir, "documents"))
+  const middlewareDirs = layered.map((dirs) => join(dirs.srcDir, "middleware"))
   const structure = new FileSet([
     ...layered.flatMap((dirs) => [
       ...pagesDirs(hamur.options, dirs.srcDir),
@@ -352,6 +353,9 @@ export async function runDev(
     (message) => printHydration(message),
     expectLoads,
     async (script) => {
+      // A connecting page can ask while the client entry still imports a deleted route.
+      // Fetching the shell then makes Bun rebuild and hot-send the entire broken graph.
+      await settled()
       const answer = shellUrl && (await fetch(shellUrl, own))
       const current = answer?.ok ? CLIENT_SCRIPT.exec(await answer.text())?.[0] : undefined
       return current === undefined || current === script
@@ -1342,6 +1346,13 @@ export async function runDev(
       operations ||
       namesChanged ||
       restyled ||
+      // Component HMR does not run route middleware again for the open page.
+      server.some(
+        (file) =>
+          middlewareDirs.some((dir) => isInside(file, dir)) ||
+          hamur.middleware.some((entry) => entry.path === file) ||
+          middlewareFiles(hamur).includes(file),
+      ) ||
       files.some((file) => reloadConfigFiles.has(file) || serverPageFiles(hamur).has(file))
     ) {
       await virtual.reload()

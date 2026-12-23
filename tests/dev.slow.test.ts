@@ -317,6 +317,34 @@ test("the client bundle's entry module id names a module the bundle defines", as
   expect({ main, defined: body.includes(`\n  ${main}: [`) }).toEqual({ main, defined: true })
 })
 
+test("a client connecting during a route change checks its bundle only after the new routes are published", async () => {
+  const socket = new WebSocket(base.replace("http", "ws") + "/_hamur/reload")
+  const file = join(root, "app/pages/bundle-check.ts")
+  const events: string[] = []
+  socket.onmessage = ({ data }) => {
+    const { type, state } = JSON.parse(String(data))
+    events.push(state ?? type)
+    if (state === "building") socket.send(JSON.stringify({ type: "bundle", script: "/_bun/client/old.js" }))
+  }
+  try {
+    await until(
+      async () => events,
+      (seen) => seen.includes("reload"),
+      "the initial reload stamp",
+    )
+    events.length = 0
+    await writeFile(file, 'export default () => "<main>bundle check</main>"\n')
+    await until(
+      async () => events,
+      (seen) => seen.includes("stale"),
+      "the answer to the bundle check",
+    )
+    expect(events.slice(0, events.indexOf("stale"))).toContain("reload")
+  } finally {
+    socket.close()
+  }
+}, 60_000)
+
 test("an imported image has one URL in the SSR HTML and the client bundle, served from disk; a CSS url() over the inline limit is the same URL", async () => {
   const html = await (await fetch(`${base}/img`, { headers: { accept: "text/html" } })).text()
   const src = html.match(/<img src="([^"]+)">/)?.[1] ?? ""
