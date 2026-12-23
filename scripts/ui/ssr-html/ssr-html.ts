@@ -17,7 +17,7 @@
  * framework's project; React's own `renderToString` for react-next, the server copy of the
  * package for Svelte and Solid, `@angular/platform-server` for Angular, `vue/server-renderer`
  * for Vue). The markup of each state is read back with `innerHTML` of a jsdom container, so all
- * five go through one serializer. The frameworks run one after another.
+ * five go through one serializer. Up to three frameworks render at once.
  *
  * Normalization (`normalizeHtml`), applied to each string before the comparison:
  * 1. Comments are dropped (Vue's and Svelte's fragment and hydration markers `<!--[-->`,
@@ -71,7 +71,6 @@
  * listed together under one diff.
  */
 import { withTypescript6 } from '../lib/sources'
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -569,14 +568,14 @@ export function validateRender(framework: Framework, job: Job, result: Rendered)
 }
 
 /** One Vitest run of `framework`'s project renders every component of `jobs`. */
-function renderIn(framework: Framework, jobs: Job[], dir: string) {
-  const input = join(dir, 'states.json')
+async function renderIn(framework: Framework, jobs: Job[], dir: string) {
+  const input = join(dir, `${framework}.states.json`)
   const output = join(dir, `${framework}.json`)
   writeFileSync(input, JSON.stringify(jobs))
   const { project, env } = RUN[framework]
-  const run = spawnSync(
-    'bunx',
+  const run = Bun.spawn(
     [
+      'bunx',
       'vitest',
       'run',
       '--config',
@@ -590,7 +589,8 @@ function renderIn(framework: Framework, jobs: Job[], dir: string) {
     ],
     {
       cwd: ROOT,
-      encoding: 'utf8',
+      stdout: 'pipe',
+      stderr: 'pipe',
       env: {
         ...process.env,
         [env]: 'ssr-html',
@@ -602,8 +602,13 @@ function renderIn(framework: Framework, jobs: Job[], dir: string) {
       },
     },
   )
-  if (run.status !== 0) {
-    throw new Error(`${framework}: the server render failed\n${run.stdout}\n${run.stderr}`)
+  const [status, stdout, stderr] = await Promise.all([
+    run.exited,
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+  ])
+  if (status !== 0) {
+    throw new Error(`${framework}: the server render failed\n${stdout}\n${stderr}`)
   }
   return new Map(
     jobs.map((job): [string, Rendered] => {
@@ -689,15 +694,30 @@ export interface Result {
   lines: string[]
 }
 
+/** Three concurrent Vitest processes fit the 16 GB runner. Wait for every worker before cleanup. */
+export async function renderFrameworks(
+  frameworks: Framework[],
+  render: (framework: Framework) => Promise<void>,
+) {
+  const pending = [...new Set(frameworks)]
+  async function worker() {
+    while (pending.length) await render(pending.shift()!)
+  }
+  const results = await Promise.allSettled(Array.from({ length: 3 }, worker))
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason
+  }
+}
+
 /**
  * Renders the state space of each of `ids` in `frameworks` and compares it; throws when a render
  * fails. A framework's project runs once for all of `ids`.
  */
-export function runSsrHtmlAll(
+export async function runSsrHtmlAll(
   ids: string[],
   frameworks: Framework[] = [...FRAMEWORKS],
   show?: string,
-): Result[] {
+): Promise<Result[]> {
   const spaces = ids.map((id) => ({
     id,
     states: enumerateStates(stateSpaces[id]),
@@ -714,15 +734,15 @@ export function runSsrHtmlAll(
       stateSpaces[id].unrendered?.some(
         (entry) => entry.framework === framework && unrenders(entry, state),
       )
-    for (const framework of frameworks) {
+    await renderFrameworks(frameworks, async (framework) => {
       const jobs = spaces
         .filter((space) => space.renderedBy.includes(framework))
         .map(({ id, states }) => ({
           component: id,
           states: states.filter((state) => !skips(id, framework, state)),
         }))
-      if (jobs.length) rendered.set(framework, renderIn(framework, jobs, dir))
-    }
+      if (jobs.length) rendered.set(framework, await renderIn(framework, jobs, dir))
+    })
     return spaces.map(({ id, states, renderedBy }) => {
       const html: Partial<Record<Framework, Record<string, string>>> = {}
       const hydration: Partial<Record<Framework, Record<string, string[]>>> = {}
@@ -776,14 +796,16 @@ export function runSsrHtmlAll(
 }
 
 /** Renders `id`'s state space in `frameworks` and compares it; throws when a render fails. */
-export const runSsrHtml = (id: string, frameworks?: Framework[], show?: string): Result =>
-  runSsrHtmlAll([id], frameworks, show)[0]
+export async function runSsrHtml(id: string, frameworks?: Framework[], show?: string) {
+  const results = await runSsrHtmlAll([id], frameworks, show)
+  return results[0]
+}
 
 export function failed(result: Pick<Result, 'differences' | 'mismatches' | 'stale'>) {
   return result.differences.length > 0 || result.mismatches.length > 0 || result.stale.length > 0
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2)
   const id = args.find((arg) => !arg.startsWith('--'))
   const flag = (name: string) => {
@@ -803,9 +825,9 @@ function main() {
     console.error(`unknown framework: ${unknown.join(', ')}`)
     process.exit(2)
   }
-  const result = runSsrHtml(id, frameworks, flag('--show-normalized'))
+  const result = await runSsrHtml(id, frameworks, flag('--show-normalized'))
   console.log(result.lines.join('\n'))
   process.exitCode = failed(result) ? 1 : 0
 }
 
-if (import.meta.main) main()
+if (import.meta.main) await main()
