@@ -812,6 +812,33 @@ test("an island unmounted as it left the document mounts again when it is put ba
   })
 })
 
+test("an island page mounts the elements an island makes under c<n>, gives them new props, and leaves the server's to its own runtime", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    const load = async (specifier: string) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} }
+    startIslands({ libraries: ["react", "vue"] }, withApp(load))
+    make({ component: "#hamur-chunk/islands/Host", library: "react" })
+    const early = make({ ...made({ start: 1 }) }, [])
+    await settle()
+    expect(calls).toEqual(["hydrate #hamur-chunk/islands/Host"])
+    const app = pageApp(reports)
+    defineIslands({ app }, load)
+    defineIslands({ app }, load)
+    const late = make({ ...made({ start: 2 }) }, [])
+    await settle()
+    expect([early.getAttribute("uid"), late.getAttribute("uid")]).toEqual(["c0", "c1"])
+    expect(calls.slice(1)).toEqual([`mount ${COUNTER}`, `mount ${COUNTER}`])
+    const before = late.getAttribute("props")
+    late.setAttribute("props", stringify({ start: 3 }, "props"))
+    late.attributeChangedCallback!("props", before, late.getAttribute("props"))
+    await settle()
+    expect(calls.slice(3)).toEqual([`update ${COUNTER}`])
+    await putBack(late, settle)
+    expect(calls.slice(4)).toEqual([`unmount ${COUNTER}`, `mount ${COUNTER}`])
+    expect(reports.infos).toEqual([])
+  }))
+
 test("an update that fails gives the element back the nodes from just before that update", () =>
   onIslandPage(async ({ make, reports, settle }) => {
     const { entry } = failingEntry(() => {})
