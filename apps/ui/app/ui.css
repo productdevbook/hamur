@@ -327,7 +327,7 @@ kbd.u-cap {
 .u-prose > section > div + div > h3:first-child {
   margin-top: 34px;
 }
-.u-prose > section:not(.u-card) > div > * + * {
+.u-prose > section:not(.u-card) > div:not(.u-cmd, .u-codeblock, .dp-caps) > * + * {
   margin-top: 14px;
 }
 .u-prose :is(p, li, td, dd, figcaption) a:not([class], .cp-mount *, .ui-surface *) {

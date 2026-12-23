@@ -7,7 +7,7 @@ import { PREFIXED } from '../home/lang'
 import { hasWebExample, webFramework, type DocsFramework } from '../lib/web'
 
 const IN_APP = new RegExp(
-  `^/(?:$|(?:${PREFIXED.join('|')})(?:$|/)|mcp$|nuxt$|privacy$|brand$|apply$|components$|changelog$|benchmarks$|(?:docs|handbook|integrations|compare|blog|ui)(?:$|/))(?!.*\\.\\w+$)`,
+  `^/(?:$|(?:${PREFIXED.join('|')})(?:$|/)|mcp$|privacy$|brand$|apply$|components$|changelog$|benchmarks$|(?:docs|handbook|integrations|compare|blog|ui)(?:$|/))(?!.*\\.\\w+$)`,
 )
 
 /**

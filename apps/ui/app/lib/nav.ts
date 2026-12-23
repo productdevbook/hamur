@@ -5,6 +5,8 @@
 import type {} from './ui-gate'
 import { newComponents } from '../../../ui-showcase/src/site'
 import { HANDBOOK, handbookHref } from './handbook'
+import { INTEGRATION_PAGES } from './integration-pages'
+import { installationHref, viteApp } from './integrations'
 import { groups, pages } from './pages'
 import { hrefOf } from './sections'
 
@@ -65,13 +67,18 @@ export const START: NavEntry[] = [
   { label: 'Compare', href: '/compare' },
 ]
 
-/** Where the components run. */
-export const INTEGRATIONS: NavEntry[] = [
-  { label: 'Nuxt', href: '/nuxt' },
+/** Where the components run: the pages here, then the apps the styled layer has steps for. */
+const integrations = (fw: string): NavEntry[] => [
+  ...INTEGRATION_PAGES.map((page) => ({ label: page.label, href: `${page.path}?framework=${fw}` })),
   ...(typeof __UI_PREVIEW__ !== 'undefined' && __UI_PREVIEW__
     ? [
-        // The styled layer's installation has the steps for Vite, SvelteKit, Angular and SolidStart.
-        { label: 'Vite and others', href: '/ui/installation', tag: 'styled' },
+        {
+          label: 'Vite',
+          href: installationHref(`vite-${viteApp(fw)}`, viteApp(fw)),
+          tag: 'styled',
+        },
+        { label: 'SvelteKit', href: installationHref('sveltekit', 'svelte'), tag: 'styled' },
+        { label: 'Angular', href: installationHref('angular', 'angular'), tag: 'styled' },
       ]
     : []),
 ]
@@ -95,13 +102,9 @@ const guides = HANDBOOK.filter((page) => page.slug !== 'quick-start')
 export const docsNav = (fw: string): NavGroup[] => [
   {
     title: 'Start',
-    entries: START.map((entry) =>
-      entry.href?.startsWith('/handbook/')
-        ? { ...entry, href: `${entry.href}?framework=${fw}` }
-        : entry,
-    ),
+    entries: START.map((entry) => ({ ...entry, href: `${entry.href}?framework=${fw}` })),
   },
-  { title: 'Integrations', entries: INTEGRATIONS },
+  { title: 'Integrations', entries: integrations(fw) },
   {
     title: 'Handbook',
     entries: guides.map((page) => ({ label: page.label, href: handbookHref(fw, page.slug) })),

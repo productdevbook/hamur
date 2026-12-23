@@ -60,6 +60,9 @@ export default defineConfig(() => ({
   site: { url: 'https://hamur.dev', name: 'hamur' },
   experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },
   cloudflare: { observability: true },
+  routeRules: {
+    '/nuxt': { redirect: { to: '/integrations/nuxt', status: 308 } },
+  },
   prerender: {
     routes: () => [
       '/',
@@ -69,8 +72,11 @@ export default defineConfig(() => ({
       '/changelog',
       '/components',
       '/compare',
+      '/docs',
+      '/integrations',
+      '/integrations/hamur-server',
+      '/integrations/nuxt',
       '/llms.txt',
-      '/nuxt',
       '/ui',
       '/ui/cli',
       '/ui/components',
