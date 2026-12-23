@@ -497,6 +497,23 @@ query (`getMentionInputQuery`, `isSameMentionInputQuery`, `shouldOpenMentionInpu
 the field's ARIA (`getMentionInputInputAria`), the key map (`getMentionInputKeyAction`) and
 `mentionInputStateAttributesMapping`. The defaults are in `spec/mention-input.ts`.
 
+## Token Field
+
+Experimental. `token-field.ts` holds Token Field, a text field whose value mixes text and tokens. It
+never reads the DOM. The value is a list of `TokenFieldSegment`s; a position counts a token as 1 and
+a text by its UTF-16 length. `normalizeTokenFieldValue`, `sliceTokenField`,
+`replaceTokenFieldRange`, `getTokenFieldRun`, `hasTokenFieldStructure`, `foldTokenFieldValue` and
+`isSameTokenFieldValue` edit and compare it; `mapTokenFieldSelection` moves a caret to a value the
+app replaced; `getTokenFieldDeletion` gives the range Backspace or Delete removes (a token whole, a
+grapheme, a word by `Intl.Segmenter`, a line). The history is immutable
+(`createTokenFieldHistory`, `recordTokenFieldHistory`, `closeTokenFieldHistory`,
+`moveTokenFieldHistory`, `getTokenFieldHistoryAction`). The clipboard is plain text beside
+`TOKEN_FIELD_CLIPBOARD_TYPE` (`serializeTokenField`; `parseTokenField` rebuilds only known fields).
+`getTokenFieldQuery` applies Mention Input's query rules to the run of text at the caret, and
+`getTokenFieldInsertion`, `tokenizeTokenFieldText`, `getTokenFieldFormValue`,
+`getTokenFieldMovedToken`, `getTokenFieldLabels`, `getTokenFieldInputAria` and
+`tokenFieldStateAttributesMapping` are the rest. `test/token-field.test.ts` covers them.
+
 ## Transfer List
 
 `transfer-list.ts` holds Transfer List, a component upstream does not have

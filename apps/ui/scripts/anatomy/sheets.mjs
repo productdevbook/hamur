@@ -9599,3 +9599,61 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ── Token Field: one box of text with two tokens inside it, the caret after the second one and the
+// list that opens at it ────────────────────────────────────────────────────────────────────────
+export function tokenFieldDrawing() {
+  return frame({
+    name: 'Token Field',
+    total: 6,
+    scale: 2,
+    parts: [
+      ['Input', 'div · plaintext editing'],
+      ['token', 'span · data-token'],
+      ['Positioner', 'at the caret'],
+      ['Popup', 'div'],
+      ['List', 'role listbox'],
+      ['Item', 'role option'],
+    ],
+    body: [
+      rect(40, 56, 380, 72, 4, 'part'),
+      bar(54, 80, 44, 5, 'bar'),
+      rect(106, 70, 70, 20, 3, 'part tintp'),
+      bar(116, 80, 50, 5, 'bar'),
+      bar(184, 80, 60, 5, 'bar'),
+      rect(252, 70, 90, 20, 3, 'part tintp'),
+      bar(262, 80, 70, 5, 'bar'),
+      line(348, 70, 348, 90, 'thin'),
+      bar(54, 108, 120, 5, 'bar'),
+      rect(264, 144, 150, 96, 4, 'part'),
+      rect(270, 150, 138, 84, 3, 'thin dashed'),
+      rect(276, 156, 126, 22, 2, 'part tintp'),
+      bar(284, 167, 70, 5, 'bar'),
+      bar(284, 193, 58, 5, 'bar'),
+      bar(284, 217, 80, 5, 'bar'),
+      line(348, 92, 348, 144, 'thin dashed'),
+      text(40, 46, '[data-empty] · [data-trigger]', 'dim start', 6.5),
+      dimH(40, 420, 270, 248, '380'),
+    ],
+    bals: [
+      [1, 400, 62],
+      [2, 328, 74],
+      [3, 414, 144],
+      [4, 414, 190],
+      [5, 408, 212],
+      [6, 402, 167],
+    ],
+  })
+}
+export function tokenFieldCover() {
+  return cover('Token Field', [
+    rect(50, 28, 180, 44, 3, 'part'),
+    bar(60, 50, 24, 4, 'bar'),
+    rect(90, 42, 44, 16, 3, 'part tintp'),
+    bar(98, 50, 28, 4, 'bar'),
+    bar(140, 50, 26, 4, 'bar'),
+    rect(172, 42, 38, 16, 3, 'part tintp'),
+    bar(179, 50, 24, 4, 'bar'),
+    line(215, 41, 215, 59, 'thin'),
+  ])
+}

@@ -19,6 +19,7 @@ import {
 } from '@hamur/ui-dom/image-cropper'
 import { fileUploadPrimitive, fileUploadTags } from '@hamur/ui-dom/file-upload'
 import { mentionInputPrimitive, mentionInputTags } from '@hamur/ui-dom/mention-input'
+import { tokenFieldPrimitive, tokenFieldTags } from '@hamur/ui-dom/token-field'
 import type { AnyInstance, Primitive } from '@hamur/ui-core/primitive/index'
 import {
   attributesOf,
@@ -38,6 +39,7 @@ import '../../src/signature-pad/index'
 import '../../src/image-cropper/index'
 import '../../src/file-upload/index'
 import '../../src/mention-input/index'
+import '../../src/token-field/index'
 
 type Props = Record<string, unknown>
 
@@ -380,6 +382,63 @@ function mentionInput(): WebBuilder {
   }
 }
 
+/** A TokenField's editing host and its popup of three items: the portal around the positioner, or the positioner in place (`inPlace`). */
+function tokenField(): WebBuilder {
+  const target = tokenFieldPrimitive as unknown as Primitive
+  const tags: Record<string, string> = {
+    root: '',
+    ...without(tokenFieldTags as Record<string, string>, 'hiddenInput'),
+  }
+  const names = nameOf(target.name)
+  return {
+    tags,
+    nameOf: names,
+    authored: [...optionNames(target), ...slotPropNames(target)],
+    properties: ({ itemDisabled: _, inPlace: __, ...props }) => ({
+      [names('root')]: { ...authoredOf(target, props).properties, items: PEOPLE },
+      ...Object.fromEntries(
+        PEOPLE.map((value, index) => [
+          `${names('list')} > ${names('item')}:nth-of-type(${index + 1})`,
+          { value },
+        ]),
+      ),
+    }),
+    markup({ itemDisabled, inPlace, ...props }) {
+      const instance = serverInstance(target, { ...props, items: undefined })
+      const at = shown(instance, partOf(instance, names, tags))
+      const items = PEOPLE.map((person) =>
+        at(
+          'item',
+          {
+            key: person.id,
+            value: person,
+            disabled: person.id === 'bob' && itemDisabled ? true : undefined,
+          },
+          person.label,
+        ),
+      ).join('')
+      const positioner = at(
+        'positioner',
+        {},
+        at('popup', {}, at('arrow', {}) + at('empty', {}) + at('list', {}, items)),
+      )
+      const html =
+        element(
+          names('root'),
+          '',
+          '',
+          `<${names('input')} aria-label="Message" ${attributesOf(instance, 'input')}></${names('input')}>` +
+            (inPlace ? positioner : at('portal', {}, positioner)),
+          authoredOf(target, props).attributes,
+        ) +
+        element(names('status'), tags.status, attributesOf(instance, 'status')) +
+        element(names('tokenStatus'), tags.tokenStatus, attributesOf(instance, 'tokenStatus'))
+      instance.destroy()
+      return withoutId(html).replace(/ style(?=[ >])/g, '')
+    },
+  }
+}
+
 export function collectionsBuilders(): Record<string, WebBuilder> {
   return {
     'tag-group': tagGroup(),
@@ -388,5 +447,6 @@ export function collectionsBuilders(): Record<string, WebBuilder> {
     'image-cropper': imageCropper(),
     'file-upload': fileUpload(),
     'mention-input': mentionInput(),
+    'token-field': tokenField(),
   }
 }

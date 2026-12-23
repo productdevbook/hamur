@@ -427,6 +427,7 @@ const COMPONENTS = [
   'color-picker-input',
   'file-upload',
   'mention-input',
+  'token-field',
   'date-field',
   'time-field',
   'date-time-field',
@@ -599,6 +600,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'tag-group',
   'tags-input',
   'mention-input',
+  'token-field',
   'signature-pad',
   'file-upload',
   'image-cropper',
@@ -689,6 +691,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'color-picker': ['hiddenInput'],
   'tags-input': ['hiddenInput', 'nameInput'],
   'mention-input': ['hiddenInput'],
+  'token-field': ['hiddenInput'],
   'signature-pad': ['hiddenInput'],
   'emoji-picker': ['input'],
   'image-cropper': ['hiddenInput'],
@@ -782,10 +785,14 @@ const withPhoneInput = <T extends object>(
   alsoSelectedBy: [...(entry.alsoSelectedBy ?? []), `hamurPhoneInput${part}`],
   exportAs: `${entry.exportAs ?? `hamurCombobox${own}`}, hamurPhoneInput${part}`,
 })
-/** A Combobox part that a Mention Input takes too, beside the Autocomplete: it also answers to `hamurMentionInput<Part>`. */
+/** A Combobox part that a Mention Input and a Token Field take too, beside the Autocomplete: it also answers to their selectors. */
 const sharedWithMentionInput = <T extends object = object>(part: string, rest?: T) => ({
-  alsoSelectedBy: [`hamurAutocomplete${part}`, `hamurMentionInput${part}`],
-  exportAs: `hamurCombobox${part}, hamurAutocomplete${part}, hamurMentionInput${part}`,
+  alsoSelectedBy: [
+    `hamurAutocomplete${part}`,
+    `hamurMentionInput${part}`,
+    `hamurTokenField${part}`,
+  ],
+  exportAs: `hamurCombobox${part}, hamurAutocomplete${part}, hamurMentionInput${part}, hamurTokenField${part}`,
   ...(rest as T),
 })
 const comboboxHook = (name: string, from = '../comboboxParts') => ({ from, name })
@@ -1469,6 +1476,53 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { MentionInputGroupProps, MentionInputGroupState, MentionInputGroupLabelProps, MentionInputGroupLabelState, MentionInputRowProps, MentionInputRowState } from '../types'",
       "export type { MentionInputSeparatorProps, MentionInputSeparatorState } from '../types'",
       "export type { ComboboxCollectionProps as MentionInputCollectionProps } from '../../combobox/types'",
+    ],
+  },
+  'token-field': {
+    // The parts are the Combobox's family on the Token Field's own editing host: the Input, the
+    // Positioner (aligned to the start) and the Separator are hand-written.
+    skip: [
+      'input',
+      'positioner',
+      'separator',
+      'status',
+      'tokenStatus',
+      'trigger',
+      'inputGroup',
+      'clear',
+      'label',
+      'icon',
+      'backdrop',
+      'value',
+      'hiddenInput',
+    ],
+    rootProps: ['id', 'name'],
+    rootOptions: {
+      from: '../tokenFieldParts.svelte',
+      name: 'useTokenFieldRootOptions',
+      keys: ['id', 'name'],
+    },
+    after: { from: '../TokenFieldAfter.svelte', name: 'TokenFieldAfter' },
+    hooks: {
+      root: { from: '../tokenFieldParts.svelte', name: 'useTokenFieldRoot' },
+      item: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxItem' },
+      group: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxGroup' },
+      groupLabel: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxGroupLabel' },
+      row: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxRow' },
+      empty: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxEmpty' },
+    },
+    exports: [
+      "export { default as Input } from '../TokenFieldInput.svelte'",
+      "export { default as Positioner } from '../TokenFieldPositioner.svelte'",
+      "export { default as Separator } from '../TokenFieldSeparator.svelte'",
+      "export { default as Collection } from '../../combobox/ComboboxCollectionView.svelte'",
+      "export type { TokenFieldRootProps, TokenFieldRootState, TokenFieldRootActions, TokenFieldRootChangeEventReason, TokenFieldRootChangeEventDetails, TokenFieldRootOpenChangeEventDetails } from '../types'",
+      "export type { TokenFieldRootInsertEventDetails, TokenFieldRootSubmitEventDetails, TokenFieldRootHighlightEventDetails, TokenFieldInputProps, TokenFieldInputState, TokenFieldPortalProps, TokenFieldPortalState } from '../types'",
+      "export type { TokenFieldPositionerProps, TokenFieldPositionerState, TokenFieldPopupProps, TokenFieldPopupState, TokenFieldArrowProps, TokenFieldArrowState } from '../types'",
+      "export type { TokenFieldListProps, TokenFieldListState, TokenFieldItemProps, TokenFieldItemState, TokenFieldEmptyProps, TokenFieldEmptyState } from '../types'",
+      "export type { TokenFieldGroupProps, TokenFieldGroupState, TokenFieldGroupLabelProps, TokenFieldGroupLabelState, TokenFieldRowProps, TokenFieldRowState } from '../types'",
+      "export type { TokenFieldSeparatorProps, TokenFieldSeparatorState } from '../types'",
+      "export type { ComboboxCollectionProps as TokenFieldCollectionProps } from '../../combobox/types'",
     ],
   },
   'phone-input': {
@@ -3289,6 +3343,7 @@ const virtualizerNumber = (name: string) => ({
   type: 'number',
 })
 const mentionInputHook = (name: string) => ({ from: '../mentionInputParts', name })
+const tokenFieldHook = (name: string) => ({ from: '../tokenFieldParts', name })
 const phoneInputHook = (name: string) => ({ from: '../phoneInputParts', name })
 const defaultTrueBoolean = {
   from: '../../internals/defaultInputs',
@@ -8112,6 +8167,92 @@ const ANGULAR_NAMES: Record<
       host: { '[attr.dir]': 'direction()' },
       injected: { direction: { from: '../../internals/direction', name: 'injectDirection' } },
     },
+    portal: { skip: true },
+    popup: { skip: true },
+    arrow: { skip: true },
+    list: { skip: true },
+    item: { skip: true },
+    empty: { skip: true },
+    group: { skip: true },
+    groupLabel: { skip: true },
+    row: { skip: true },
+    status: { skip: true },
+    trigger: { skip: true },
+    inputGroup: { skip: true },
+    clear: { skip: true },
+    label: { skip: true },
+    icon: { skip: true },
+    backdrop: { skip: true },
+    itemIndicator: { skip: true },
+    separator: { skip: true },
+    value: { skip: true },
+    chip: { skip: true },
+    chipRemove: { skip: true },
+    chips: { skip: true },
+    hiddenInput: { skip: true },
+  },
+  'token-field': {
+    root: {
+      hooks: tokenFieldHook('injectTokenFieldRoot'),
+      providers: [tokenFieldHook('provideComboboxRoot')],
+      injected: { state: { ...tokenFieldHook('injectTokenFieldRootState'), owner: true } },
+      types: {
+        value: "import('@hamur/ui-core').TokenFieldValue",
+        defaultValue: "import('@hamur/ui-core').TokenFieldValue",
+        items: 'any',
+        filteredItems: 'readonly any[]',
+        filter: '((item: any, query: string, toString?: any) => boolean) | null',
+        actionsRef: "{ current: import('../types').TokenFieldRootActions | null }",
+        trigger:
+          "string | readonly (string | import('@hamur/ui-core').MentionInputTrigger)[] | null",
+        onValueChange: "import('../types').TokenFieldValueChangeEvent",
+        onQueryChange: "import('../types').TokenFieldQueryChangeEvent",
+        onItemInsert: "import('../types').TokenFieldItemInsertEvent",
+        onItemHighlighted: "import('../types').TokenFieldItemHighlightedEvent",
+      },
+      inputs: {
+        itemToStringValue: {
+          type: '((itemValue: any) => string) | undefined',
+          initial: 'undefined',
+          doc: 'Converts an item to the string it is filtered and inserted by.',
+        },
+        itemToToken: {
+          type: "((itemValue: any, trigger: string) => import('@hamur/ui-core').TokenFieldTokenInit | string) | undefined",
+          initial: 'undefined',
+          doc: 'Converts an item to the token, or the text, that replaces the query.',
+        },
+        tokenize: {
+          type: "((text: string) => import('@hamur/ui-core').TokenFieldValue | null | undefined) | undefined",
+          initial: 'undefined',
+          doc: 'Turns typed or pasted text into segments, so that it can become tokens.',
+        },
+        getTokenProps: {
+          type: "((token: import('@hamur/ui-core').TokenFieldToken) => import('@hamur/ui-dom/token-field').TokenFieldTokenProps | undefined) | undefined",
+          initial: 'undefined',
+          doc: "The class and the data attributes of a token's element.",
+        },
+        getFormValue: {
+          type: "((value: import('@hamur/ui-core').TokenFieldValue) => string) | undefined",
+          initial: 'undefined',
+          doc: 'The text a form submits for the content.',
+        },
+        onSubmit: {
+          type: "((value: import('@hamur/ui-core').TokenFieldValue, details: import('@hamur/ui-core').TokenFieldSubmitEventDetails) => void) | undefined",
+          initial: 'undefined',
+          doc: 'Called on Enter. A function input: with it, a multiline field breaks the line with Shift+Enter.',
+        },
+      },
+    },
+    input: {
+      hooks: tokenFieldHook('injectTokenFieldInput'),
+      inputs: ID_INPUT,
+    },
+    positioner: {
+      hooks: tokenFieldHook('injectTokenFieldPositioner'),
+      host: { '[attr.dir]': 'direction()' },
+      injected: { direction: { from: '../../internals/direction', name: 'injectDirection' } },
+    },
+    tokenStatus: { skip: true },
     portal: { skip: true },
     popup: { skip: true },
     arrow: { skip: true },

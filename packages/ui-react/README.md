@@ -192,6 +192,12 @@ Positioner is Combobox's with `align="start"`; the other parts are Combobox's, g
 state. Its tests are the neutral suite in
 `tests/ui/src/mention-input/`.
 
+`token-field` is Hamur's own: `TokenField`, the parts of `MentionInput` rendered from dom's
+`tokenFieldPrimitive` with `comboboxRootCapability(tokenFieldKind, 'textarea')`, the polite and
+assertive status regions after the Root's children. The Input is an editing host whose content is
+rendered once from the first value (`getTokenFieldHTML`) and written by the controller after that,
+and the form's control is a hidden `<textarea>`.
+
 `transfer-list` is not upstream either (`docs/design/log/transfer-list.md`): `TransferList`
 (`Root`, `Source`, `Target`, `Label`, `Filter`, `List`, `Item`, `ItemText`, `ItemIndicator`,
 `Empty`, `Action`). The Root holds dom's `TransferListController`, is the Field's control, renders

@@ -58,6 +58,7 @@ import { Marquee } from '../../src/marquee'
 import { MaskedInput } from '../../src/masked-input'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { MonthCalendar } from '../../src/month-calendar'
 import { MonthField } from '../../src/month-field'
 import { MonthPicker } from '../../src/month-picker'
@@ -151,6 +152,10 @@ const ColorModeText = defineComponent(() => {
 })
 
 const FRUITS = ['Apple', 'Banana', 'Cherry']
+const TOKENS = [
+  { type: 'text' as const, text: 'Ask ' },
+  { type: 'token' as const, text: '@Alice' },
+]
 
 function weekGrid() {
   return h(WeekCalendar.Grid, null, {
@@ -1156,6 +1161,23 @@ export const compositions: Composition[] = [
               h(MentionInput.Empty, null, () => 'No fruits found.'),
               h(MentionInput.List, null, (item: string) =>
                 h(MentionInput.Item, { key: item, value: item }, () => item),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+  },
+  {
+    name: 'TokenField',
+    render: () =>
+      h(TokenField.Root, { items: FRUITS, name: 'message', defaultValue: TOKENS }, () => [
+        h(TokenField.Input, { 'aria-label': 'Message' }),
+        h(TokenField.Portal, null, () =>
+          h(TokenField.Positioner, null, () =>
+            h(TokenField.Popup, null, () => [
+              h(TokenField.Empty, null, () => 'No fruits found.'),
+              h(TokenField.List, null, (item: string) =>
+                h(TokenField.Item, { key: item, value: item }, () => item),
               ),
             ]),
           ),

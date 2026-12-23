@@ -1477,6 +1477,30 @@ makes them props), and `mentionInputTags` are Autocomplete's without `value`. `v
 option: the runtime warns once in development when it switches between defined and `undefined`
 (`warnControlledSwitch`).
 `test/primitive/mention-input.test.ts` mounts the slots in jsdom.
+What the controller shares with Token Field is in `text-suggestions`: `SuggestionController` (the
+query, what opens and closes the popup, the keys, the highlight and the status) over a
+`SuggestionTextSource` (`element()`, `query()`, `editable()`), `createSuggestionStore`,
+`suggestionSharedOptions`, `getSuggestionKindAria`, `followSuggestionPopup` and `suggestionKeyGate`.
+
+## Token Field
+
+Experimental. `token-field` exports `tokenFieldPrimitive`: the Combobox runtime with
+`tokenFieldKind`, on an editing host whose children `TokenFieldController` owns. The `input` slot is
+the host: a renderer emits its content once with `getTokenFieldHTML(value, getTokenProps)` (every
+text escaped) and never patches it; the controller takes those nodes over when the Input binds. The
+`hiddenInput` slot is the form's control, a `<textarea>` so that line breaks reach the form. `status`
+(polite) and `tokenStatus` (assertive, the token at the caret) are the live regions a renderer
+renders after the Root's children. Without `items` or `filteredItems` the Input is a plain textbox.
+
+The browser types and deletes plain text, and the controller reads the nodes back on `input`. It
+cancels `beforeinput` and edits by itself when a token or a line break is involved, and for the
+history, the clipboard and a drop. During a composition it writes no node. A zero-width space stands
+where the caret needs text beside a token; it is never part of the value, and an arrow key passes it
+in the same press. A controlled value the app did not accept is put back after 20 ms.
+The popup anchors to a character through `ComboboxAria.createCaretAnchor`.
+`test/primitive/token-field.test.ts` mounts the slots in jsdom, and
+`test/token-field-browser.test.ts` uses real keys in Chromium, Firefox and WebKit
+(`VITEST_ENV=all-browsers`), with composition in Chromium.
 
 ## Transfer List
 

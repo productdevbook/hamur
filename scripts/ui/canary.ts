@@ -272,6 +272,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'segment-group': /^(SegmentGroup|segment-group\.)/,
   'media-player': /^(MediaPlayer|media-player\.)/,
   'mention-input': /^(MentionInput|mention-input\.)/,
+  'token-field': /^(TokenField|token-field[.-])/,
   'transfer-list': /^(TransferList|transfer-list\.|list-reorder\.)/,
   'masked-input': /^(MaskedInput|masked-input\.)/,
   'currency-input': /^(CurrencyInput|currency-input\.)/,
@@ -605,6 +606,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'mention-input': {
       file: 'packages/ui-angular/src/mention-input/parts/index.ts',
       insertAfter: /export class MentionInputRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+    },
+    'token-field': {
+      file: 'packages/ui-angular/src/token-field/parts/index.ts',
+      insertAfter: /export class TokenFieldRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+      tests: ['packages/ui-angular/test/token-field-idioms.test.ts'],
     },
     'transfer-list': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
@@ -1089,6 +1095,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/mention-input/root/MentionInputRoot.tsx',
       'MentionInputRoot',
     ),
+    'token-field': react(
+      'packages/ui-react/src/token-field/root/TokenFieldRoot.tsx',
+      'TokenFieldRoot',
+    ),
     'transfer-list': react(
       'packages/ui-react/src/transfer-list/root/TransferListRoot.tsx',
       'TransferListRoot',
@@ -1281,6 +1291,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-vue/test/media-player-idioms.test.ts'],
     },
     'mention-input': VUE_PRIMITIVE_ROOT,
+    'token-field': {
+      ...VUE_PRIMITIVE_ROOT,
+      tests: ['packages/ui-vue/test/token-field-idioms.test.ts'],
+    },
     'transfer-list': {
       ...VUE_PRIMITIVE_ROOT,
       tests: ['packages/ui-vue/test/transfer-list-idioms.test.ts'],
@@ -1758,6 +1772,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/mention-input/parts/MentionInputRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
       tests: ['packages/ui-svelte/test/mention-input-idioms.svelte.test.ts'],
+    },
+    'token-field': {
+      file: 'packages/ui-svelte/src/token-field/parts/TokenFieldRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+      tests: ['packages/ui-svelte/test/token-field-idioms.svelte.test.ts'],
     },
     'transfer-list': {
       file: 'packages/ui-svelte/src/transfer-list/parts/TransferListRoot.svelte',

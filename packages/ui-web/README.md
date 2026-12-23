@@ -24,7 +24,7 @@ and `overflow-list`, and the layout family `splitter`, `floating-panel`, `carous
 `tour` and `media-player`; and of wave 5 (BN-705), the inputs `password-input`, `search-field`,
 `masked-input`, `currency-input`, `phone-input`, `textarea-autosize`, `editable`, `rating`,
 `rating-display`, `angle-slider`, `color-swatch`, `color-swatch-picker`, `color-picker`,
-`tag-group`, `tags-input`, `mention-input`, `signature-pad`, `file-upload` and `image-cropper`;
+`tag-group`, `tags-input`, `mention-input`, `token-field`, `signature-pad`, `file-upload` and `image-cropper`;
 and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-field`,
 `month-field` and `year-field` and
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
@@ -551,6 +551,11 @@ what the input would.
   as `value`, and `items`, `itemToStringValue` and `itemToInsertText` are properties of the root;
   `valuechange` and `querychange` report the text and the query. Form-associated: the form gets the
   text under the root's `name`.
+- **TokenField.** `<hamur-token-field-input>` is the editing host itself: leave it empty. The
+  popup parts are an Autocomplete's. `value`, `defaultValue`, `items`, `itemToToken`,
+  `tokenize`, `getTokenProps` and `onSubmit` are properties of the root; `valuechange` and
+  `querychange` report the content and the query. Form-associated: the form gets the text under the
+  root's `name`.
 - **SignaturePad.** The Strokes wrap your `<svg>`, which gets one `<path>` per stroke; Clear, Undo
   and Redo wrap your `<button>` (an `aria-label` you write on one replaces its label text).
   `valuechange` reports the strokes. Form-associated: the form gets them under the root's `name`,

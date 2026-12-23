@@ -2294,6 +2294,23 @@ runtime with `mentionInputKind`: `bun scripts/ui/gen-parts.ts mention-input --fr
   `injectPopupPart` merges under `provideDefaultInputs`), carries `dir`, and is anchored by the
   kind's `detached` hook at the trigger character; the Popup's focus manager is never modal.
 
+### TokenField
+
+Not in upstream. A field of text and tokens that suggests items after a trigger character,
+generated over `tokenFieldPrimitive`: `bun scripts/ui/gen-parts.ts token-field --framework angular`
+(the hooks are `src/token-field/tokenFieldParts.ts`, the event types `types.ts`).
+
+```html
+<ng-container hamurTokenFieldRoot name="message" (valueChange)="onValueChange($event)">
+  <div hamurTokenFieldInput aria-label="Message"></div>
+  <!-- the popup parts, as the Mention Input's -->
+</ng-container>
+```
+
+- `onSubmit` is a function input, not an output: with it, Enter submits and Shift+Enter breaks the
+  line.
+- The Root renders a hidden `<textarea>` and two status regions after itself.
+
 ### PhoneInput
 
 Not in upstream: the decision of `docs/design/log/phone-input-research.md` and

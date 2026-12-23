@@ -5377,6 +5377,64 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'token-field',
+    label: 'Token Field',
+    group: 'Inputs',
+    blurb: 'A prompt box where teammates and commands become tokens inside the text.',
+    more: 'A token is deleted with one press, steps over with one arrow and copies as its text.',
+    parts: [
+      'Root',
+      'Input',
+      'Portal',
+      'Positioner',
+      'Popup',
+      'Empty',
+      'List',
+      'Collection',
+      'Item',
+    ],
+    keys: [
+      ['↑ ↓', 'Moves between the suggestions'],
+      ['Enter', 'Puts the highlighted item in as a token'],
+      ['Backspace Delete', 'Removes a whole token beside the caret'],
+      ['Esc', 'Closes the suggestions; the text stays as typed'],
+    ],
+  },
+  {
+    id: 'token-field-tokenize',
+    label: 'Token Field Tokenize',
+    group: 'Inputs',
+    blurb: 'A note whose #tags become tokens as they are typed.',
+    more: 'tokenize runs at a space and on pasted text; undo gives the plain text back.',
+    parts: ['Root', 'Input'],
+    keys: [
+      ['Space', 'Makes a token of the tag before it'],
+      ['Ctrl+Z ⌘Z', 'Turns the token back into text'],
+    ],
+  },
+  {
+    id: 'token-field-form',
+    label: 'Token Field Form',
+    group: 'Inputs',
+    blurb: 'A recipient field that submits the handles of the picked people.',
+    more: 'getFormValue gives the form its string; required and reset work as on a native field.',
+    parts: [
+      'Root',
+      'Input',
+      'Portal',
+      'Positioner',
+      'Popup',
+      'Empty',
+      'List',
+      'Collection',
+      'Item',
+    ],
+    keys: [
+      ['Enter', 'Picks the highlighted person, or submits the form'],
+      ['↑ ↓', 'Moves between the suggestions'],
+    ],
+  },
+  {
     id: 'tree',
     label: 'Tree',
     group: 'Inputs',
@@ -6697,6 +6755,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'token-field',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6765,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

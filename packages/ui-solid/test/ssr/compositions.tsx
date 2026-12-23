@@ -52,6 +52,7 @@ import { Marquee } from '../../src/marquee'
 import { MaskedInput } from '../../src/masked-input'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { Menu } from '../../src/menu'
 import { Menubar } from '../../src/menubar'
 import { Meter } from '../../src/meter'
@@ -1752,6 +1753,31 @@ export const compositions: Record<string, Composition> = {
           </MentionInput.Positioner>
         </MentionInput.Portal>
       </MentionInput.Root>
+    ),
+  },
+  TokenField: {
+    covers: ['token-field'],
+    render: () => (
+      <TokenField.Root
+        items={tags}
+        name="message"
+        defaultValue={[
+          { type: 'text', text: 'Ask ' },
+          { type: 'token', text: '@fix' },
+        ]}
+      >
+        <TokenField.Input aria-label="Message" />
+        <TokenField.Portal>
+          <TokenField.Positioner>
+            <TokenField.Popup>
+              <TokenField.Empty>No tags found.</TokenField.Empty>
+              <TokenField.List>
+                {(tag: string) => <TokenField.Item value={tag}>{tag}</TokenField.Item>}
+              </TokenField.List>
+            </TokenField.Popup>
+          </TokenField.Positioner>
+        </TokenField.Portal>
+      </TokenField.Root>
     ),
   },
   TransferList: {

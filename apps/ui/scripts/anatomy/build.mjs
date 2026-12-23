@@ -132,6 +132,7 @@ const anatomy = {
   tour: [K.tourCover, K.tourDrawing],
   'transfer-list': [K.transferListCover, K.transferListDrawing],
   tree: [K.treeCover, K.treeDrawing],
+  'token-field': [K.tokenFieldCover, K.tokenFieldDrawing],
   'tree-select': [K.treeSelectCover, K.treeSelectDrawing],
   treegrid: [K.treegridCover, K.treegridDrawing],
   virtualizer: [K.virtualizerCover, K.virtualizerDrawing],

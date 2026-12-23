@@ -29,7 +29,11 @@ const ids = new WeakMap<object, ComputedRef<string>>()
  * The root of a combobox kind: its id and name (the Field's wins), its Field link, the hidden
  * inputs a form reads and the Virtualizer host its list shares with a `Virtualizer`.
  */
-export function comboboxRoot(kind: ComboboxKind, hiddenRef = true): RootCapability {
+export function comboboxRoot(
+  kind: ComboboxKind,
+  hiddenRef = true,
+  hiddenTag: 'input' | 'textarea' = 'input',
+): RootCapability {
   const holds = (kind.selectionMode({}) === 'none' ? ['value'] : ['inputValue']).map((key) =>
     heldValue(key),
   )
@@ -103,7 +107,7 @@ export function comboboxRoot(kind: ComboboxKind, hiddenRef = true): RootCapabili
         if (typeof ref === 'function') ref(input)
         else if (ref) ref.current = input
       }
-      const hidden = usePart(instance, 'hiddenInput', 'input', setHiddenInput)
+      const hidden = usePart(instance, 'hiddenInput', hiddenTag, setHiddenInput)
       return {
         attrs(rest) {
           void fieldValue.value
@@ -141,13 +145,15 @@ export function comboboxRoot(kind: ComboboxKind, hiddenRef = true): RootCapabili
               },
               {
                 ...rest,
-                type: getHiddenInputType(
-                  field.provided,
-                  name,
-                  options.autoComplete,
-                  required,
-                  hiddenRef ? props.inputRef : undefined,
-                ),
+                ...(hiddenTag === 'input' && {
+                  type: getHiddenInputType(
+                    field.provided,
+                    name,
+                    options.autoComplete,
+                    required,
+                    hiddenRef ? props.inputRef : undefined,
+                  ),
+                }),
                 onInvalid: handleHiddenInputInvalid,
               },
             ),

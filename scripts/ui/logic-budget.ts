@@ -185,6 +185,7 @@ const NEW_COMPONENTS = [
   'marquee',
   'media-player',
   'mention-input',
+  'token-field',
   'masked-input',
   'meter-group',
   'month-calendar',

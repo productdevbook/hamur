@@ -678,6 +678,12 @@ controller and binds it to the runtime. The Positioner is hand-written: the Comb
 `align="start"` and the text direction. The Separator is the Listbox's, wrapped so its `class`, `style`
 and `render` get the Root state under its own; `Collection` is Combobox's as it is.
 
+`token-field` is not in upstream. The parts are generated over dom's `tokenFieldPrimitive`
+(`bun scripts/ui/gen-parts.ts token-field --framework svelte`; `src/token-field/parts/`).
+`TokenFieldAfter.svelte` renders the hidden `<textarea>` and the two status regions after the Root's
+children; `TokenFieldInput.svelte` renders the first value's content once and leaves it to the
+controller.
+
 `masked-input` is not in upstream; the spec is `docs/design/log/masked-input.md` (decision 67) and the neutral suite `tests/ui/src/masked-input/`. Parts only, generated from `maskedInputPrimitive` (`src/masked-input/parts/`; hooks in `maskedInputParts.svelte.ts`). The Root renders the hidden input as its last child (`MaskedInputRootContent.svelte`) and reports focus from `focusin`/`focusout`; the Guide's `children` snippet gets the part's state through `usePartState` (BN-506, `docs/design/log/as-built/506-svelte.md`).
 
 `currency-input` is not in upstream; the spec is `docs/design/log/currency-input.md` (decision 68) and the neutral suite `tests/ui/src/currency-input/`. Parts only, generated from `currencyInputPrimitive`, built as MaskedInput is (`currencyInputParts.svelte.ts`; BN-506).

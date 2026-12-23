@@ -157,6 +157,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'color-picker',
   'file-upload',
   'mention-input',
+  'token-field',
   'phone-input',
   'date-field',
   'date-time-field',

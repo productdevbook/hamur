@@ -80,6 +80,7 @@ import { Scheduler } from '../../src/scheduler'
 import { SegmentGroup } from '../../src/segment-group'
 import { MediaPlayer } from '../../src/media-player'
 import { MentionInput } from '../../src/mention-input'
+import { TokenField } from '../../src/token-field'
 import { TransferList } from '../../src/transfer-list'
 import { SortableList } from '../../src/sortable-list'
 import { InfiniteScroll } from '../../src/infinite-scroll'
@@ -901,6 +902,32 @@ export const compositions: Record<string, Type<unknown>> = {
     </ng-container>
     <p>after</p>`,
     { items: ['Alice', 'Alan', 'Bob'] },
+  ),
+  'token-field': root(
+    [TokenField],
+    `
+    <ng-container hamurTokenFieldRoot name="message" [defaultValue]="value" [items]="items">
+      <div hamurTokenFieldInput aria-label="Message"></div>
+      <ng-template hamurTokenFieldPortal>
+        <div hamurTokenFieldPositioner>
+          <div hamurTokenFieldPopup>
+            <div hamurTokenFieldList aria-label="People">
+              <ng-template hamurTokenFieldCollection let-item>
+                <div hamurTokenFieldItem [value]="item">{{ item }}</div>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+      </ng-template>
+    </ng-container>
+    <p>after</p>`,
+    {
+      items: ['Alice', 'Alan', 'Bob'],
+      value: [
+        { type: 'text', text: 'Ask ' },
+        { type: 'token', text: '@Alice' },
+      ],
+    },
   ),
   scheduler: root(
     [Scheduler],
