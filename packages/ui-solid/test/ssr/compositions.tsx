@@ -108,6 +108,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AlphabetIndex } from '../../src/alphabet-index'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1558,6 +1559,23 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  AlphabetIndex: {
+    covers: ['alphabet-index'],
+    render: () => (
+      <AlphabetIndex.Root>
+        <AlphabetIndex.Section value="A">Ada</AlphabetIndex.Section>
+        <AlphabetIndex.Section value="C">Cem</AlphabetIndex.Section>
+        <AlphabetIndex.List>
+          <AlphabetIndex.Item value="A">A</AlphabetIndex.Item>
+          <AlphabetIndex.Item value="B" disabled>
+            B
+          </AlphabetIndex.Item>
+          <AlphabetIndex.Item value="C">C</AlphabetIndex.Item>
+        </AlphabetIndex.List>
+        <AlphabetIndex.Bubble />
+      </AlphabetIndex.Root>
     ),
   },
   BottomNavigation: {

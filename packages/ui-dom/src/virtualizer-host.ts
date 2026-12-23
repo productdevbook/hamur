@@ -49,6 +49,26 @@ export interface VirtualizerHandle {
   getRowElement(key: string): Element | null
   /** The key of the mounted row `element` is or is in. */
   getRowKey(element: Element): string | undefined
+  /** The groups in order; none while unmounted, without groups or in a horizontal list. */
+  readGroups(): readonly VirtualizerGroupReading[]
+  /**
+   * Scrolls the header of the group with this key to the start of the scroller at once, corrected as
+   * the rows on the way are measured. `false` for a key without a windowed group.
+   */
+  scrollToGroup(key: string, options?: { paddingStart?: number | undefined }): boolean
+  /**
+   * What takes the focus for the group with this key, while it is mounted: its wrapper, or inside a
+   * host the first of its rows that can.
+   */
+  getGroupElement(key: string): HTMLElement | null
+  /** Remembers what is at the start of the scroller; the returned function scrolls back to it. */
+  savePosition(): () => void
+}
+
+export interface VirtualizerGroupReading {
+  readonly key: string
+  /** The px from the start of the scroll content to the header; `undefined` with `enabled={false}`. */
+  readonly offset: number | undefined
 }
 
 export type VirtualizerFollower = (writing: boolean) => boolean

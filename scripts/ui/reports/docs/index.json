@@ -53,6 +53,23 @@
       "issues": []
     },
     {
+      "id": "alphabet-index",
+      "component": "AlphabetIndex",
+      "parts": 5,
+      "props": 23,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "angle-slider",
       "component": "AngleSlider",
       "parts": 7,

@@ -949,6 +949,11 @@ generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item,
 bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-navigation-item
 --framework svelte`, with no hooks and no hand-written content.
 
+`alphabet-index` is not in upstream; the neutral suite `tests/ui/src/alphabet-index/` is its spec. Its parts are
+generated over dom's `alphabetIndexPrimitive` (`bun scripts/ui/gen-parts.ts alphabet-index --framework svelte`),
+with the List's name in `src/alphabet-index/alphabetIndexParts.svelte.ts` and the Bubble's default text in
+`AlphabetIndexBubbleText.svelte`.
+
 `log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
 --framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
 `LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.

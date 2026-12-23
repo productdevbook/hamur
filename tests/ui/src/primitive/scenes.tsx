@@ -165,6 +165,30 @@ const viewTrigger = (id: string) => `${id}-view-trigger`
 
 export const scenes: Record<string, Scene[]> = {
   'loading-overlay': [{ parts: ['Overlay'], props: { keepMounted: true } }],
+  'alphabet-index': [
+    {
+      parts: ['Bubble'],
+      browser: true,
+      act: async () => {
+        const list = slot('alphabet-index-list')
+        const box = list.querySelector('button')!.getBoundingClientRect()
+        await act(async () => {
+          list.dispatchEvent(
+            new PointerEvent('pointerdown', {
+              bubbles: true,
+              pointerId: 1,
+              pointerType: 'mouse',
+              isPrimary: true,
+              width: 10,
+              height: 10,
+              pressure: 0.5,
+              clientY: box.top + box.height / 2,
+            }),
+          )
+        })
+      },
+    },
+  ],
   spotlight: [
     {
       parts: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],

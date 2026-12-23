@@ -312,6 +312,7 @@ const TEST_FILES: Record<string, RegExp> = {
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
+  'alphabet-index': /^(AlphabetIndex|alphabet-index\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
@@ -508,6 +509,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'alphabet-index': ANGULAR_PRIMITIVE_ROOT,
     'bottom-navigation': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1136,6 +1138,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'alphabet-index': REACT_PRIMITIVE_ROOT,
     'loading-overlay': react(
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
@@ -1246,6 +1249,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     log: VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    'alphabet-index': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1648,6 +1652,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     header: {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'alphabet-index': {
+      file: 'packages/ui-svelte/src/alphabet-index/parts/AlphabetIndexRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'loading-overlay': {

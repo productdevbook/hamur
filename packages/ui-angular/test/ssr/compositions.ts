@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AlphabetIndex } from '../../src/alphabet-index'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
@@ -2307,6 +2308,21 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurImageCompareBefore>Before</div>
       <div hamurImageCompareAfter>After</div>
       <div hamurImageCompareHandle aria-label="Comparison"></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'alphabet-index': root(
+    [AlphabetIndex],
+    `
+    <div hamurAlphabetIndexRoot>
+      <div hamurAlphabetIndexSection value="A">Ada</div>
+      <div hamurAlphabetIndexSection value="C">Cem</div>
+      <div hamurAlphabetIndexList>
+        <button hamurAlphabetIndexItem value="A">A</button>
+        <button hamurAlphabetIndexItem value="B" [disabled]="true">B</button>
+        <button hamurAlphabetIndexItem value="C">C</button>
+      </div>
+      <div hamurAlphabetIndexBubble></div>
     </div>
     <p>after</p>`,
   ),

@@ -1,5 +1,6 @@
 import { Accordion } from '@base-ui/react/accordion'
 import { AlertDialog } from '@base-ui/react/alert-dialog'
+import { AlphabetIndex } from '@base-ui/react/alphabet-index'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Avatar } from '@base-ui/react/avatar'
 import { Breadcrumb } from '@base-ui/react/breadcrumb'
@@ -463,6 +464,7 @@ const components: Record<string, unknown> = {
   Log,
   LinkCard,
   LoadingOverlay,
+  AlphabetIndex,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

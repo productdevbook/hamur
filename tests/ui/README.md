@@ -96,6 +96,10 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`alphabet-index` has its fixtures in `src/alphabet-index/fixtures.tsx` (a 300 px scroller with 400 px Sections for A, C, D
+and F and a fixed List of seven 20 px letters, a grouped Virtualizer of twelve letters in place of the Sections,
+the boxes jsdom does not lay out, and pointer helpers) and its cases in `src/alphabet-index/AlphabetIndex.test.tsx`;
+the Virtualizer cases run in the browsers only.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

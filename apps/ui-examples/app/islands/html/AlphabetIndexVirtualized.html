@@ -1,0 +1,131 @@
+<hamur-alphabet-index class="alphabet-index-frame">
+  <hamur-virtualizer
+    class="alphabet-index-scroller"
+    role="region"
+    aria-label="1,040 contacts"
+    tabindex="0"
+  >
+    <template data-group-header>
+      <h3 class="alphabet-index-heading"></h3>
+    </template>
+    <template>
+      <div class="alphabet-index-row"></div>
+    </template>
+  </hamur-virtualizer>
+  <hamur-alphabet-index-list class="alphabet-index-list">
+    <hamur-alphabet-index-item value="A">
+      <button class="alphabet-index-item">A</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="B">
+      <button class="alphabet-index-item">B</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="C">
+      <button class="alphabet-index-item">C</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="D">
+      <button class="alphabet-index-item">D</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="E">
+      <button class="alphabet-index-item">E</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="F">
+      <button class="alphabet-index-item">F</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="G">
+      <button class="alphabet-index-item">G</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="H">
+      <button class="alphabet-index-item">H</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="I">
+      <button class="alphabet-index-item">I</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="J">
+      <button class="alphabet-index-item">J</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="K">
+      <button class="alphabet-index-item">K</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="L">
+      <button class="alphabet-index-item">L</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="M">
+      <button class="alphabet-index-item">M</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="N">
+      <button class="alphabet-index-item">N</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="O">
+      <button class="alphabet-index-item">O</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="P">
+      <button class="alphabet-index-item">P</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="Q">
+      <button class="alphabet-index-item">Q</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="R">
+      <button class="alphabet-index-item">R</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="S">
+      <button class="alphabet-index-item">S</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="T">
+      <button class="alphabet-index-item">T</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="U">
+      <button class="alphabet-index-item">U</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="V">
+      <button class="alphabet-index-item">V</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="W">
+      <button class="alphabet-index-item">W</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="X">
+      <button class="alphabet-index-item">X</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="Y">
+      <button class="alphabet-index-item">Y</button>
+    </hamur-alphabet-index-item>
+    <hamur-alphabet-index-item value="Z">
+      <button class="alphabet-index-item">Z</button>
+    </hamur-alphabet-index-item>
+  </hamur-alphabet-index-list>
+  <hamur-alphabet-index-bubble class="alphabet-index-bubble"></hamur-alphabet-index-bubble>
+</hamur-alphabet-index>
+
+<style>
+  hamur-alphabet-index,
+  hamur-alphabet-index-list,
+  hamur-alphabet-index-bubble,
+  hamur-virtualizer,
+  hamur-virtualizer-spacer,
+  hamur-virtualizer-window,
+  hamur-virtualizer-group {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/alphabet-index'
+  import '@hamur/ui-web/virtualizer'
+
+  const firstNames = ['Alex', 'Kim', 'Noor', 'Robin', 'Sam']
+  const groups = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => ({
+    letter,
+    items: Array.from({ length: 40 }, (_, index) => `${letter}. ${firstNames[index % 5]} ${index + 1}`),
+  }))
+
+  const list = document.querySelector('hamur-virtualizer.alphabet-index-scroller')
+  list.itemHeight = 36
+  list.estimatedGroupHeaderHeight = 32
+  list.getGroupKey = (group) => group.letter
+  list.renderGroupHeader = (element, group) => {
+    element.textContent = group.letter
+  }
+  list.renderItem = (element, name) => {
+    element.textContent = name
+  }
+  list.items = groups
+</script>

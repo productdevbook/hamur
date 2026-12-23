@@ -745,6 +745,85 @@ describe('VirtualizerController', () => {
     })
   })
 
+  describe('groups', () => {
+    const keys = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']
+    const grouped = (overrides: Parameters<typeof setup>[0] = {}) =>
+      setup({
+        collection: Array.from({ length: 100 }, (_, index) => index),
+        groupSizes: keys.map(() => 10),
+        getGroupKey: (group) => keys[group],
+        ...overrides,
+      })
+
+    it('reads where each header is, with those that are not mounted', () => {
+      const { controller, mount } = grouped()
+      expect(controller.handle.readGroups()).toEqual([])
+      mount()
+      expect(controller.handle.readGroups()).toEqual(
+        keys.map((key, group) => ({ key, offset: group * 11 * 32 })),
+      )
+    })
+
+    it('reads no offset when disabled, and no group in a flat or a horizontal list', () => {
+      const disabled = grouped({ enabled: false })
+      disabled.mount()
+      expect(disabled.controller.handle.readGroups()[1]).toEqual({ key: 'B', offset: undefined })
+      expect(disabled.controller.handle.scrollToGroup('B')).toBe(false)
+      const flat = setup()
+      flat.mount()
+      expect(flat.controller.handle.readGroups()).toEqual([])
+      const horizontal = grouped({ orientation: 'horizontal' })
+      horizontal.mount()
+      expect(horizontal.controller.handle.readGroups()).toEqual([])
+      expect(horizontal.controller.handle.scrollToGroup('B')).toBe(false)
+    })
+
+    it('brings the header of a group under the padding, and refuses an unknown key', () => {
+      const { controller, element, mount } = grouped()
+      mount()
+      expect(controller.handle.scrollToGroup('F', { paddingStart: 20 })).toBe(true)
+      expect(element.scrollTop).toBe(5 * 11 * 32 - 20)
+      const { sections } = controller.getRenderSnapshot()
+      expect(sections.find((section) => section.key.endsWith('F'))?.header).toBe('shown')
+      expect(controller.handle.scrollToGroup('Z')).toBe(false)
+      expect(element.scrollTop).toBe(5 * 11 * 32 - 20)
+    })
+
+    it('stays on the header as the rows before it are measured', () => {
+      const { controller, element, rows, mount } = grouped()
+      mount()
+      controller.handle.scrollToGroup('F')
+      const before = Array.from(rows).find(([key]) => key === '49')!
+      FakeResizeObserver.report(new Map([[before[1], 72]]))
+      expect(element.scrollTop).toBe(5 * 11 * 32 + 40)
+    })
+
+    it('gives the wrapper of a group while it is bound, and in a host its first row', () => {
+      const { controller, rows, mount } = grouped()
+      mount()
+      const wrapper = document.createElement('div')
+      const unbind = controller.bindGroup(controller.getHeaderKey(0), wrapper)
+      expect(controller.handle.getGroupElement('A')).toBe(wrapper)
+      const leave = controller.bindHost(createVirtualizerRegistry())
+      expect(controller.handle.getGroupElement('A')).toBe(rows.get('0'))
+      leave()
+      unbind()
+      expect(controller.handle.getGroupElement('A')).toBe(null)
+    })
+
+    it('goes back to what was at the start, also after the rows before it grew', async () => {
+      const { controller, element, rows, mount, scrollTo } = grouped()
+      mount()
+      await scrollTo(360)
+      const restore = controller.handle.savePosition()
+      controller.handle.scrollToGroup('A')
+      expect(element.scrollTop).toBe(0)
+      FakeResizeObserver.report(new Map([[rows.get('0')!, 52]]))
+      restore()
+      expect(element.scrollTop).toBe(380)
+    })
+  })
+
   describe('host registry', () => {
     it('registers the handle and reports whether an enabled Virtualizer is present', () => {
       const registry = createVirtualizerRegistry()

@@ -5896,6 +5896,52 @@ const unsorted: ComponentInfo[] = [
     keys: [['← → ↑ ↓', 'Moves the tab stop and checks the radio']],
   },
   {
+    id: 'alphabet-index',
+    label: 'Alphabet Index',
+    group: 'Layout',
+    blurb: 'The strip of letters beside a long list sorted into lettered sections.',
+    more: 'It marks the section being read, jumps by press, key or a sliding finger, and is one tab stop.',
+    parts: ['Root', 'Section', 'List', 'Item', 'Bubble'],
+    keys: [
+      ['↑ ↓', 'Moves between the letters that have names'],
+      ['Home End', 'Moves to the first or the last of them'],
+      ['Enter Space', 'Jumps to the section and focuses it'],
+    ],
+  },
+  {
+    id: 'alphabet-index-sticky',
+    label: 'Alphabet Index Sticky',
+    group: 'Layout',
+    blurb: 'Sticky headings under a sticky bar.',
+    more: 'The scroller’s scroll padding makes a jump land below the bar.',
+    parts: ['Root', 'Section', 'List', 'Item', 'Bubble'],
+    keys: [
+      ['Enter Space', 'Jumps to the section and focuses it'],
+    ],
+  },
+  {
+    id: 'alphabet-index-virtualized',
+    label: 'Alphabet Index Virtualized',
+    group: 'Layout',
+    blurb: 'The strip beside 1,040 windowed contacts.',
+    more: 'A grouped Virtualizer takes the place of the Sections.',
+    parts: ['Root', 'List', 'Item', 'Bubble'],
+    keys: [
+      ['Enter Space', 'Jumps to the group and focuses it'],
+    ],
+  },
+  {
+    id: 'alphabet-index-greek',
+    label: 'Alphabet Index Greek',
+    group: 'Layout',
+    blurb: 'The letters are whatever you render.',
+    more: 'A Greek alphabet, named in Greek.',
+    parts: ['Root', 'Section', 'List', 'Item', 'Bubble'],
+    keys: [
+      ['Α–Ω', 'Moves to the typed letter'],
+    ],
+  },
+  {
     id: 'log',
     label: 'Log',
     group: 'Layout',
@@ -6697,6 +6743,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'alphabet-index',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6753,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

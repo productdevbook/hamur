@@ -931,6 +931,44 @@ Items' Links, or the first tabbable element of an Item without one, right to lef
 computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
 covers it.
 
+## Active section
+
+`trackActiveSection(owner, { getTargets, onChange, onPinSettled })` from `active-section` tells which of
+the targets the reader is at, by core's rules, in the nearest scroll container of the first target in the
+page. It reads at each `scroll`, and in a frame after a resize of the container or its children, a
+change of the container's `style` or `class`, which is how Sticky's padding changes, or `refreshSoon()`.
+Content that is not rendered is left out. `pin(id, change, held)` holds the target of a jump until the
+next scroll after it; without `held` only if the scroll ends where a jump to it does, since the back button
+and a reload restore a scroll position after the fragment changed. The wheel, a touch, a scrolling key or a
+press on the scrollbar releases it at once. `test/active-section.test.ts` covers it.
+
+It scrolls only when asked. `jump(id, change)` puts a target under the `scroll-padding` and its
+`scroll-margin` at once, by the container's own position, so nothing around it scrolls, and pins it.
+`save()` returns a function that puts the position and the pin back. A target that can be out of the page (a
+virtualized group) gives its `offset` and its own `scrollTo`. `test/active-section-jump.test.ts` covers them.
+
+`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
+`scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles
+after the 100ms too. `test/scroll-settled.test.ts` covers it.
+
+## Alphabet Index
+
+`alphabet-index` exports `alphabetIndexPrimitive` (Root, Section, List, Item, Bubble), its tags,
+`alphabetIndexDocs`, `alphabetIndexSamples` and `alphabetIndexTree`. The List is a vertical toolbar with one
+tab stop: the active letter's Item until an Item had the focus, then the last focused one; on the server
+the default letter's, else the first enabled one. The arrows, Home, End and typeahead move only the focus
+and skip `disabled` letters, which stay `aria-disabled`. The Root follows the Sections bound in it, or
+the groups of a `Virtualizer` inside it, whose group keys are then the letters.
+
+Every jump is the tracker's `jump`. A tap jumps when the pointer is released; once the pointer reaches
+another letter each one jumps live, found by the pointer's height alone, and Escape or a `pointercancel`
+puts the scroll position back. Neither moves focus. Enter, Space and a click with no pointer behind it, which
+is how assistive technology presses, focus the Section too, or the group once it is drawn. The List needs
+`touch-action: none` in the app's CSS for a touch to scrub. The Bubble is present while a pointer is down,
+with `--alphabet-index-item-center` for its place; a renderer without children for it shows the `value` of
+its state. The missing Section warning waits a second for Sections that mount late.
+`test/primitive/alphabet-index.test.ts` and, in a browser, `test/alphabet-index-browser.test.ts` cover it.
+
 ## Scroll direction
 
 `scroll-direction` exports `watchScroll` (one passive listener per scroller, on the window for the
@@ -1096,8 +1134,8 @@ hydrating: the overlay is then rendered shown, with no enter and no minimum time
 (`VITEST_ENV=all-browsers`) cover it.
 
 `temporary-focus` exports `focusWithTabIndex`, which focuses an element that takes no focus through a
-`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link and Loading Overlay use
-it. `test/temporary-focus.test.ts` covers it.
+`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link, Loading Overlay and
+Alphabet Index use it. `test/temporary-focus.test.ts` covers it.
 
 ## Calendar Heatmap
 
@@ -2099,7 +2137,10 @@ scrolled-in cell once it mounts (a `MutationObserver` on the table while one is 
 next commit, once the spacer has its new size, and so does a scroller that changes size, unless the
 reader is past the end, in what follows the list in an outer scroller. The handle also has what Log
 needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the end, in place of the
-1px rule), `subscribeKeys()`, `getRowElement()` and `getRowKey()`; `watchVirtualizers` tells
+1px rule), `subscribeKeys()`, `getRowElement()` and `getRowKey()`, and what Alphabet Index needs of a vertical
+list in groups: `readGroups()` (each group's key and where its header is, mounted or not), `scrollToGroup()` (the
+header to the start at once, corrected as rows are measured), `getGroupElement()` (the wrapper, or in a
+host the group's first row) and `savePosition()`; `watchVirtualizers` tells
 which Virtualizers are mounted inside an element. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
 `LIST_PAGE_SIZE` items, only while a Virtualizer is registered. `ComboboxRootController` resets a
 registered Virtualizer's scroll on typing (`virtualizerRegistry`), and `checkTreeItem` skips the

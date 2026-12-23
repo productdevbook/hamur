@@ -1025,6 +1025,14 @@ angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root pass
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
 
+### Alphabet Index
+
+Not in upstream. `AlphabetIndex` is the array of Root, Section, List, Item and Bubble, generated over
+dom's `alphabetIndexPrimitive` (`bun scripts/ui/gen-parts.ts alphabet-index --framework angular`):
+`<div hamurAlphabetIndexRoot>`, `<div hamurAlphabetIndexSection value>`, `<div hamurAlphabetIndexList>`,
+`<button hamurAlphabetIndexItem value>` and `<div hamurAlphabetIndexBubble>`, which shows the letter under
+the pointer while the template gives it no content. `actionsRef` is an input.
+
 ### Bottom Navigation
 
 Not in upstream. `BottomNavigation` is the array of Root, List, Item, Link, Icon, Label and Badge,

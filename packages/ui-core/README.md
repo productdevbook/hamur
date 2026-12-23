@@ -1023,6 +1023,29 @@ Home and End, no wrap) and the development warnings (two active Links, more than
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
+## Active section
+
+`active-section.ts` holds the rules of a list that marks the section the reader is in, for the
+components that have one. `getActiveSectionPosition` is the scroll position a jump to a target ends at,
+and `getActiveSection` picks the current target at a scroll position as CSS Overflow 5 does for scroll
+markers: the last one reached, a next one early once its own is over half a scrollport behind, and the
+targets too near an end of the range to be reached spread over the last eighth of a scrollport. Chrome's
+`:target-current` differs in two places: it takes the nearer target where the next is within half a
+scrollport, and the last where nothing scrolls. The pin holds the target of a jump:
+`createActiveSectionPin`, `settleActiveSectionPin` once the scroll is quiet and
+`scrollActiveSectionPin`, which releases it at the next scroll that is not scroll anchoring.
+`resolveScrollInset` reads a computed `scroll-padding` or `scroll-margin`.
+`test/active-section.test.ts` covers them.
+
+## Alphabet Index
+
+`alphabet-index.ts` holds the rest of Alphabet Index, a component upstream does not have:
+`ALPHABET_INDEX_DEFAULTS`, the texts (`getAlphabetIndexLabels`), the letter at a position on the strip
+(`getAlphabetIndexItemAt`: the nearest one, so a pointer past an end stays on the last letter there), the
+letter an empty one leads to (`resolveAlphabetIndexItem`: the next enabled one, else the previous), the
+name of the Bubble's custom property and the development warning for an enabled letter without a section.
+`test/alphabet-index.test.ts` covers them.
+
 ## Scroll direction
 
 `scroll-direction.ts` holds the rules of a bar that hides while the reader scrolls away from the start,

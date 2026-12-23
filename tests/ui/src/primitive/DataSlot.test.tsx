@@ -380,6 +380,7 @@ const UNSHOWN: Record<string, string[]> = {
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
   'loading-overlay': ['Overlay'],
+  'alphabet-index': ['Bubble'],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */

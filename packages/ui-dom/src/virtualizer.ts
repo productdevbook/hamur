@@ -42,6 +42,7 @@ import type {
 import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/index'
 import type { Context, ResolvedOptions } from '@hamur/ui-core/primitive/index'
 import { findScrollableAncestor } from './scrollable'
+import { focusable, isFocusable } from './popups/tabbable'
 import { Frame, Timeout } from './popups/timeout'
 import { scrollToInstantly } from './follow'
 import type {
@@ -388,6 +389,7 @@ export class VirtualizerController {
     entry: number
     options: VirtualizerScrollToIndexOptions
     passes: number
+    instant?: boolean
   } | null = null
   private pendingScroll: { index: number; options: VirtualizerScrollToIndexOptions } | null = null
   private endTrigger = createEdgeTrigger(0)
@@ -412,6 +414,7 @@ export class VirtualizerController {
   private holdRange = false
   private follower: VirtualizerFollower | null = null
   private keysListeners = new Set<VirtualizerKeysListener>()
+  private groupElements = new Map<string, HTMLElement>()
 
   readonly actions: VirtualizerActions
   readonly handle: VirtualizerHandle
@@ -460,6 +463,10 @@ export class VirtualizerController {
         while (node && !this.keyOfElement.has(node)) node = node.parentElement
         return node ? this.keyOfElement.get(node) : undefined
       },
+      readGroups: () => this.readGroups(),
+      scrollToGroup: (key, options) => this.scrollToGroup(key, options?.paddingStart),
+      getGroupElement: (key) => this.getGroupElement(key),
+      savePosition: () => this.savePosition(),
     }
   }
 
@@ -570,6 +577,65 @@ export class VirtualizerController {
   getHeaderKey(group: number) {
     const params = this.getParams()
     return `${HEADER_PREFIX}${params.getGroupKey ? params.getGroupKey(group) : group}`
+  }
+
+  /** Records the wrapper of the group whose header has this key, until the returned function. */
+  bindGroup(headerKey: string, element: HTMLElement) {
+    this.groupElements.set(headerKey, element)
+    return () => {
+      if (this.groupElements.get(headerKey) === element) this.groupElements.delete(headerKey)
+    }
+  }
+
+  private readGroups() {
+    const { model } = this
+    const { enabled, getGroupKey, orientation } = this.getParams()
+    if (!this.mounted || !model || orientation !== 'vertical') return []
+    return model.headers.map((entry, group) => ({
+      key: String(getGroupKey ? getGroupKey(group) : group),
+      offset: enabled ? this.listOffset + this.ledger.offsetOf(entry) : undefined,
+    }))
+  }
+
+  private scrollToGroup(key: string, paddingStart: number | undefined) {
+    this.ensureModel()
+    const entry = this.model?.keyToEntry.get(HEADER_PREFIX + key)
+    const { enabled, orientation } = this.getParams()
+    if (entry === undefined || !this.mounted || !enabled || orientation !== 'vertical') return false
+    this.reconcile = { entry, options: { align: 'start', paddingStart }, passes: 0, instant: true }
+    this.stepReconcile()
+    this.publish()
+    return true
+  }
+
+  private getGroupElement(key: string) {
+    const headerKey = HEADER_PREFIX + key
+    const wrapper = this.groupElements.get(headerKey) ?? null
+    if (!this.registry) return wrapper
+    const rows = this.snapshot?.sections.find((section) => section.key === headerKey)?.rows ?? []
+    for (const row of rows) {
+      const element = this.elementOfKey.get(row.key)
+      if (!element) continue
+      if (isFocusable(element)) return element as HTMLElement
+      const inner = focusable(element)[0]
+      if (inner) return inner as HTMLElement
+    }
+    return wrapper
+  }
+
+  private savePosition() {
+    const { offset } = this
+    const anchor = this.getAnchor()
+    return () => {
+      if (!this.mounted) return
+      this.reconcile = null
+      const entry = anchor ? this.model?.keyToEntry.get(anchor.key) : undefined
+      this.writeScroll(
+        anchor && entry !== undefined ? this.ledger.offsetOf(entry) + anchor.within : offset,
+        true,
+      )
+      this.publish()
+    }
   }
 
   mount(element: HTMLElement | null) {
@@ -1188,7 +1254,7 @@ export class VirtualizerController {
       const win = ownerWindow(scroller)
       win.scrollTo(
         vertical
-          ? { top: raw, left: win.scrollX }
+          ? { top: raw, left: win.scrollX, ...(instant && { behavior: 'instant' }) }
           : { left: fromLogicalOffset(raw, this.rtl), top: win.scrollY },
       )
     } else if (vertical) {
@@ -1690,7 +1756,7 @@ export class VirtualizerController {
     )
     if (Math.abs(target - this.offset) >= 1) {
       reconcile.passes += 1
-      this.writeScroll(target)
+      this.writeScroll(target, reconcile.instant)
       this.lastWrite = this.offset
     }
     const measured = this.ledger.isMeasured(entry)
@@ -2251,6 +2317,23 @@ export const virtualizerPrimitive = /* @__PURE__ */ definePrimitive({
       attrs: {
         role: 'group',
         'aria-labelledby': (_, __, props) => props.labelledBy,
+      },
+      bind: (el, part) => {
+        const { controller } = apiOf(part)
+        let key: string | undefined
+        let release: (() => void) | undefined
+        const sync = () => {
+          if (part.props.key === key) return
+          release?.()
+          key = part.props.key
+          release = key === undefined ? undefined : controller.bindGroup(key, el as HTMLElement)
+        }
+        sync()
+        const stop = part.watchProps?.(sync)
+        return () => {
+          stop?.()
+          release?.()
+        }
       },
     }),
     trailing: slot({

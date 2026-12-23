@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'alphabet-index',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'alphabet-index',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -962,6 +964,18 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'alphabet-index': {
+    typedRef: true,
+    hooks: { list: { from: '../alphabetIndexParts.svelte', name: 'useAlphabetIndexList' } },
+    content: {
+      bubble: { from: '../AlphabetIndexBubbleText.svelte', name: 'AlphabetIndexBubbleText' },
+    },
+    exports: [
+      "export type { AlphabetIndexRootProps, AlphabetIndexRootState, AlphabetIndexRootActions, AlphabetIndexRootValueChangeEventReason, AlphabetIndexRootValueChangeEventDetails, AlphabetIndexLabels } from '../types'",
+      "export type { AlphabetIndexSectionProps, AlphabetIndexSectionState, AlphabetIndexListProps, AlphabetIndexListState } from '../types'",
+      "export type { AlphabetIndexItemProps, AlphabetIndexItemState, AlphabetIndexBubbleProps, AlphabetIndexBubbleState } from '../types'",
+    ],
+  },
   'loading-overlay': {
     typedRef: true,
     skip: ['status'],
@@ -4471,6 +4485,11 @@ const ANGULAR_NAMES: Record<
         },
       },
     },
+  },
+  'alphabet-index': {
+    root: { types: { value: 'string | null', defaultValue: 'string | null' } },
+    list: { hooks: { from: '../alphabetIndexParts', name: 'injectAlphabetIndexList' } },
+    bubble: { hooks: { from: '../alphabetIndexParts', name: 'injectAlphabetIndexBubble' } },
   },
   sticky: {
     root: {

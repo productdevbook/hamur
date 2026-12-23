@@ -112,6 +112,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AlphabetIndex } from '../../src/alphabet-index'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1056,6 +1057,21 @@ export const compositions: Composition[] = [
           h(PhoneInput.Input, { 'aria-label': 'Phone' }),
         ],
       ),
+    ],
+  },
+  {
+    name: 'AlphabetIndex',
+    render: () => [
+      h(AlphabetIndex.Root, null, () => [
+        h(AlphabetIndex.Section, { value: 'A' }, () => 'Ada'),
+        h(AlphabetIndex.Section, { value: 'C' }, () => 'Cem'),
+        h(AlphabetIndex.List, null, () => [
+          h(AlphabetIndex.Item, { value: 'A' }, () => 'A'),
+          h(AlphabetIndex.Item, { value: 'B', disabled: true }, () => 'B'),
+          h(AlphabetIndex.Item, { value: 'C' }, () => 'C'),
+        ]),
+        h(AlphabetIndex.Bubble),
+      ]),
     ],
   },
   {

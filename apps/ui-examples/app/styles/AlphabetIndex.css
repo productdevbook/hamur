@@ -1,0 +1,137 @@
+/*
+ * AlphabetIndex: the Root frames a scroller and the strip beside it, so the strip stays while the
+ * names scroll. A List that a finger scrubs needs `touch-action: none`, so the page does not pan under
+ * it, and `user-select: none`. The Bubble follows the letter through
+ * `--alphabet-index-item-center`, measured from the top of the List.
+ */
+.alphabet-index-frame {
+  --alphabet-index-list-top: 8px;
+  position: relative;
+  box-sizing: border-box;
+  width: min(320px, 100vw - 48px);
+  height: 500px;
+  overflow: hidden;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.alphabet-index-scroller {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.alphabet-index-scroller:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.alphabet-index-heading {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  height: 32px;
+  margin: 0;
+  padding: 0 14px;
+  line-height: 31px;
+  border-bottom: 1px solid var(--demo-border);
+  background: var(--demo-hover);
+  font-size: 13px;
+  font-weight: 600;
+}
+[data-active] > .alphabet-index-heading {
+  color: var(--demo-accent);
+}
+.alphabet-index-names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.alphabet-index-names > li,
+.alphabet-index-row {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+  line-height: 36px;
+}
+.alphabet-index-stuck .alphabet-index-scroller {
+  scroll-padding-top: 40px;
+}
+.alphabet-index-bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 40px;
+}
+.alphabet-index-stuck .alphabet-index-heading {
+  top: 40px;
+}
+.alphabet-index-list {
+  position: absolute;
+  top: var(--alphabet-index-list-top);
+  inset-inline-end: 4px;
+  display: flex;
+  flex-direction: column;
+  width: 24px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.alphabet-index-stuck .alphabet-index-list,
+.alphabet-index-stuck .alphabet-index-bubble {
+  --alphabet-index-list-top: 48px;
+}
+.alphabet-index-item {
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.alphabet-index-item[data-active] {
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.alphabet-index-item[data-disabled] {
+  opacity: 0.35;
+}
+.alphabet-index-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.alphabet-index-bubble {
+  position: absolute;
+  top: calc(var(--alphabet-index-list-top) + var(--alphabet-index-item-center, 0px));
+  inset-inline-end: 40px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 48px;
+  text-align: center;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alphabet-index-bubble {
+    transition: opacity 0.12s;
+  }
+}
+.alphabet-index-bubble[data-starting-style],
+.alphabet-index-bubble[data-ending-style] {
+  opacity: 0;
+}

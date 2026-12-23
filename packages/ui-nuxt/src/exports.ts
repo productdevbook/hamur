@@ -21,6 +21,13 @@ export const components: Record<string, string[]> = {
     'AlertDialogTrigger',
     'AlertDialogViewport',
   ],
+  'alphabet-index': [
+    'AlphabetIndexBubble',
+    'AlphabetIndexItem',
+    'AlphabetIndexList',
+    'AlphabetIndexRoot',
+    'AlphabetIndexSection',
+  ],
   'angle-slider': [
     'AngleSliderControl',
     'AngleSliderIndicator',

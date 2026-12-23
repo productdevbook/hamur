@@ -72,6 +72,7 @@ import { calendarHeatmapBuilders } from './calendar-heatmap'
 import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
+import { alphabetIndexBuilders } from './alphabet-index'
 import { headerBuilders } from './header'
 import { logBuilders } from './log'
 import { linkCardBuilders } from './link-card'
@@ -748,6 +749,7 @@ export const builders: Record<string, WebBuilder> = {
   ...promptInputBuilders(),
   ...imageCompareBuilders(),
   ...bottomNavigationBuilders(),
+  ...alphabetIndexBuilders(),
   ...headerBuilders(),
   ...logBuilders(),
   ...linkCardBuilders(),

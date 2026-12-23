@@ -2689,6 +2689,8 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Two Sections, the List with an enabled, a disabled and an enabled Item, and the absent Bubble (`alphabetIndexTree`).
+  'alphabet-index': {},
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
   log: {
     unrendered: [

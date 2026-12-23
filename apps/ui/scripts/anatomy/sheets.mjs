@@ -9599,3 +9599,62 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Alphabet Index ═════════════════════════════════════════════════════════════════════════
+// Root a frame, two Sections of rows, the List of letters at its edge with the second Item current,
+// and the Bubble beside that letter
+export function alphabetIndexDrawing() {
+  const x0 = 84,
+    w = 300,
+    top = 40,
+    h = 240,
+    lx = x0 + w - 34,
+    iy = (k) => top + 18 + k * 26
+  const rows = [66, 92, 118, 196, 222, 248].map((y) => bar(x0 + 18, y, 130, 5))
+  const letters = [...Array(8).keys()].flatMap((k) => [
+    rect(lx, iy(k), 22, 22, 4, k === 1 ? 'part tintp' : 'thin dashed'),
+    text(lx + 11, iy(k) + 15, 'ABCDEFGH'[k], 'glyph'),
+  ])
+  return frame({
+    name: 'Alphabet Index',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-scrubbing'],
+      ['Section', 'div · data-active'],
+      ['List', 'toolbar · vertical'],
+      ['Item', 'button · aria-current'],
+      ['Bubble', 'aria-hidden'],
+    ],
+    body: [
+      rect(x0, top, w, h, 10, 'part'),
+      rect(x0 + 10, top + 8, 220, 104, 4, 'thin dashed'),
+      rect(x0 + 10, top + 138, 220, 94, 4, 'thin dashed'),
+      ...rows,
+      rect(lx - 4, top + 12, 30, 216, 8, 'thin'),
+      ...letters,
+      circle(lx - 34, iy(1) + 11, 20, 'part'),
+      text(lx - 34, iy(1) + 17, 'B', 'glyph'),
+      text(x0, top - 14, '--alphabet-index-item-center', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w, top + h - 8, 250],
+      [2, x0 + 230, top + 170, 196],
+      [3, lx + 26, top + 200, 216],
+      [4, lx + 22, iy(3) + 11, 130],
+      [5, lx - 34, iy(1) - 9, 56],
+    ],
+  })
+}
+export function alphabetIndexCover() {
+  const x0 = 70,
+    lx = 196
+  return cover('Alphabet Index', [
+    rect(x0, 8, 140, 84, 8, 'part'),
+    ...[24, 40, 56, 72].map((y) => bar(x0 + 12, y, 62, 4)),
+    ...[0, 1, 2, 3, 4].map((k) =>
+      rect(lx, 14 + k * 15, 10, 12, 3, k === 1 ? 'part tintp' : 'thin dashed'),
+    ),
+    circle(lx - 22, 35, 12, 'part'),
+  ])
+}

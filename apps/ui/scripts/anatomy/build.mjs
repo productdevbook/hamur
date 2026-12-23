@@ -15,6 +15,7 @@ const anatomy = {
   accordion: [K.accordionCover, K.accordionDrawing],
   'alert-dialog': [K.alertDialogCover, K.alertDialogDrawing],
   'angle-slider': [K.angleSliderCover, K.angleSliderDrawing],
+  'alphabet-index': [K.alphabetIndexCover, K.alphabetIndexDrawing],
   autocomplete: [K.autocompleteCover, K.autocompleteDrawing],
   avatar: [K.avatarCover, K.avatarDrawing],
   'bottom-navigation': [K.bottomNavigationCover, K.bottomNavigationDrawing],

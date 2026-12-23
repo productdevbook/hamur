@@ -64131,6 +64131,192 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/alphabet-index/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-alphabet-index",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The value of the active Section, or `null` for none. It marks the Item and the Section, and never\nscrolls. The server marks the default one."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `scrollToSection(value)`."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the index: `list`, the name of the List when it has no `aria-label` or\n`aria-labelledby` (\"Alphabetical index\")."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Section",
+          "tagName": "hamur-alphabet-index-section",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The letter of the section: the `value` of its Item."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The letter of the section: the `value` of its Item.",
+              "attribute": "value",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-alphabet-index-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-alphabet-index-item",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The letter: the `value` of the Section it scrolls to."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether no name is under the letter. The arrow keys skip it, and a pointer on it goes to the next\nenabled letter."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The letter: the `value` of the Section it scrolls to.",
+              "attribute": "value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether no name is under the letter. The arrow keys skip it, and a pointer on it goes to the next\nenabled letter.",
+              "attribute": "disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Bubble",
+          "tagName": "hamur-alphabet-index-bubble",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-alphabet-index",
+          "declaration": {
+            "name": "Root",
+            "module": "src/alphabet-index/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-alphabet-index-section",
+          "declaration": {
+            "name": "Section",
+            "module": "src/alphabet-index/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-alphabet-index-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/alphabet-index/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-alphabet-index-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/alphabet-index/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-alphabet-index-bubble",
+          "declaration": {
+            "name": "Bubble",
+            "module": "src/alphabet-index/index.ts"
+          }
+        }
+      ]
     }
   ]
 }
