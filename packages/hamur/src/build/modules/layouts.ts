@@ -1,5 +1,5 @@
 import { readHandlersOf } from "../page-reads.ts"
-import { handlerLoads, source as sourceOf } from "../route-values.ts"
+import { handlerLoads, tableSource } from "../route-values.ts"
 import type { VirtualModuleSpec } from "../vfs.ts"
 
 const q = JSON.stringify
@@ -19,7 +19,11 @@ export default {
     const readHandlers =
       target === "client"
         ? ""
-        : `export const readHandlers = ${sourceOf(Object.fromEntries(reading.map((layout) => [layout.name, handlerLoads(readHandlersOf(layout))])))};\n`
+        : tableSource(
+            hamur,
+            "const readHandlers =",
+            Object.fromEntries(reading.map((layout) => [layout.name, handlerLoads(readHandlersOf(layout))])),
+          )
     return `${reads}${readHandlers}${entries.length ? `export default {\n${entries.join("\n")}\n};\n` : "export default {};\n"}`
   },
 } satisfies VirtualModuleSpec

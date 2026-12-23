@@ -350,14 +350,25 @@ export function nodeListener(
     res.on("close", () => {
       if (!res.writableFinished) controller?.abort()
     })
-    let exceeded!: () => void
+    const method = req.method ?? "GET"
+    const bodyless = method === "GET" || method === "HEAD"
     let tooLarge = false
-    const overflow = new Promise<undefined>((resolve) => (exceeded = () => ((tooLarge = true), resolve(undefined))))
-    const cap: BodyCap | undefined = limit === undefined ? undefined : { limit, onExceed: exceeded }
+    let cap: BodyCap | undefined
+    let overflow: Promise<undefined> | undefined
+    if (!bodyless && limit !== undefined) {
+      const { promise, resolve } = Promise.withResolvers<undefined>()
+      overflow = promise
+      cap = {
+        limit,
+        onExceed() {
+          tooLarge = true
+          resolve(undefined)
+        },
+      }
+    }
     let response: Response | undefined
     try {
-      const method = req.method ?? "GET"
-      const deferredFetch = (method === "GET" || method === "HEAD") && inputFetch.get(handler.fetch)
+      const deferredFetch = bodyless && inputFetch.get(handler.fetch)
       const input = deferredFetch ? new NodeInput(req, method) : undefined
       controller = input ?? new AbortController()
       const request = input ?? toRequest(req, controller.signal, cap)
@@ -374,8 +385,7 @@ export function nodeListener(
         ...(options.fallthrough ? { fallthrough: true } : {}),
       }
       const pending = deferredFetch ? deferredFetch(request, platform) : handler.fetch(requestOf(request), platform)
-      pending.catch(() => {})
-      response = await Promise.race([pending, overflow])
+      response = await (overflow ? Promise.race([pending, overflow]) : pending)
     } catch (error) {
       useLogger().child({ name: "hamur" }).error(error)
       response = new Response("Internal Server Error", {
@@ -389,7 +399,7 @@ export function nodeListener(
       return payloadTooLarge(req, res, cap!)
     }
     if (cap?.reader && !req.readableEnded) lingerAfter(req, res, cap, cap.reader)
-    else if (!cap && response.status === 413 && !req.readableEnded) {
+    else if (limit === undefined && response.status === 413 && !req.readableEnded) {
       res.setHeader("connection", "close")
       res.once("finish", () => req.destroy())
     }

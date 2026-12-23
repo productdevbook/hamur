@@ -97,10 +97,26 @@ describe("the route table", () => {
     expect(client).not.toContain("server/posts.ts")
     const server = await hamur.vfs.source("#hamur/routes", "server")
     expect(server).toContain(JSON.stringify(record.reads))
-    const handler = (name: string) =>
-      `() => import(${JSON.stringify(join(hamur.options.serverDir, "posts.ts"))}).then((module) => module["${name}"])`
-    expect(server).toContain(`post: ${handler("getPost")}`)
-    expect(server).toContain(`all: ${handler("listPosts")}`)
+    const file = join(hamur.options.serverDir, "posts.ts")
+    let attempts = 0
+    const bindings = { getPost: 1, listPosts: 2 }
+    const load = async (path: string) => {
+      expect(path).toBe(file)
+      if (++attempts === 1) throw new Error("offline")
+      return bindings
+    }
+    const routes = new Function(
+      "load",
+      server.replace("export default", "return").split("export const notFound")[0]!.replaceAll("import(", "load("),
+    )(load) as { readHandlers: { post: () => Promise<number>; all: () => Promise<number> } }[]
+    const { post, all } = routes[0]!.readHandlers
+    expect(attempts).toBe(0)
+    await expect(post()).rejects.toThrow("offline")
+    expect(await post()).toBe(1)
+    bindings.getPost = 3
+    expect(await all()).toBe(2)
+    expect(await post()).toBe(3)
+    expect(attempts).toBe(2)
     expect(server).not.toContain("stock: () =>")
   }, 60_000)
 
@@ -174,7 +190,7 @@ describe("the route table", () => {
     expect(client).not.toContain("readHandlers")
     const server = await hamur.vfs.source("#hamur/layouts", "server")
     expect(server).toContain(reads)
-    expect(server).toContain('module["getPost"]')
+    expect(server).toContain(')["getPost"]')
     expect(server).toContain('{ reads: reads["team"], readHandlers: readHandlers["team"] })')
     expect(recordOf(hamur, "index").known).toEqual({ layout: "team" })
   }, 60_000)
