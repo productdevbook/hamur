@@ -79,6 +79,8 @@ describe('storiesPrimitive', () => {
   })
   beforeEach(() => {
     vi.useFakeTimers()
+    // A browser's own observer reports in its own time, which the fake clock does not move.
+    vi.stubGlobal('IntersectionObserver', undefined)
     warnings = vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => {
