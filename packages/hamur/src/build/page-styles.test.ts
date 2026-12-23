@@ -86,10 +86,14 @@ test.each([
       linked[name] = [...css.join("\n").matchAll(/sheet-([a-z]+)/g)].map((match) => match[1]!)
     }
 
-    expect(listed).toEqual(linked)
+    const { lazy, ...rest } = listed
+    const { lazy: own, ...others } = linked
+    expect(rest).toEqual(others)
     expect(listed["index"]).toEqual(["base", "badge", "card", "home"])
     expect(listed["about"]!.toSorted()).toEqual(["about", "badge", "base", "card"])
-    expect(listed["lazy"]!.toSorted()).toEqual(["badge", "base", "card", "later", "lazy"])
+    // The stylesheets of an import() are files of their own on a page the client hydrates.
+    expect(lazy!.toSorted()).toEqual(["badge", "base", "card", "later", "lazy"])
+    expect(own).toEqual(["lazy"])
     expect(listed["kit"]).toContain("used")
     expect(listed["plain"]).toEqual([])
   },

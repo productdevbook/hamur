@@ -1,12 +1,14 @@
 import { observeLazyImport } from "../app/lazy-chunk.ts"
-import { setAssetAttributes, type CrossOrigin } from "../shared/csp.ts"
+import { createSheet, sheetLoad, sheetURL, STYLESHEETS } from "../app/stylesheets.ts"
+import { cspNonce, setAssetAttributes, type CrossOrigin } from "../shared/csp.ts"
 import { appGlobal, chunkPrefix, graphPart, scopedApp } from "../shared/app-id.ts"
 import { tableURL } from "./chunk-table.ts"
+import { mergeInOrder } from "./lazy-styles.ts"
 import type { StartFunction } from "./start-trigger.ts"
 
 declare global {
   var __hamur_preload: ((specifier: string, withRoot?: boolean, from?: string) => void) | undefined
-  var __hamur_import: ((specifier: string, from?: string) => Promise<unknown>) | undefined
+  var __hamur_import: ((specifier: string, from?: string, styled?: 1) => Promise<unknown>) | undefined
   var __hamur_prefetch: (() => void) | undefined
   var __hamur_render: ((names: string[]) => void) | undefined
 }
@@ -63,7 +65,8 @@ type Load = (specifier: string) => Promise<unknown>
 /** The part with the routes, the CSS and the render imports, and the name of the graph's one file. */
 const ENTRY = "entry"
 
-let source: { specifier: string; load: Load; credentials: RequestCredentials } | undefined
+let source:
+  { specifier: string; load: Load; credentials: RequestCredentials; crossOrigin: CrossOrigin | false } | undefined
 let place: GraphPlace | undefined
 let reads = new Map<string, GraphRead>()
 let chunks = new Map<string, GraphChunk>()
@@ -71,6 +74,10 @@ let chunks = new Map<string, GraphChunk>()
 let lazy = new Map<string, string[]>()
 /** By key: the keys of the chunks its render imports are in. */
 let renders = new Map<string, string[]>()
+/** By key: the names of the CSS files the chunk links when an `import()` loads it. */
+let sheets = new Map<string, string[]>()
+/** The names of those of the chunks this document imported. */
+let imported = new Set<string>()
 let walkStatic: ((specifier: string) => void) | undefined
 
 /** The chunk graph's file at `url`, read with `fetch` and the `integrity` the import map lists for it; any failure rejects with the chunk graph's error. */
@@ -152,6 +159,11 @@ function addGraph(graph: ChunkGraph): void {
       chunks.set(key, { file: graph.files[at]!, imports: named(graph.imports[at] ?? []), parted: parted.has(at) })
   })
   for (const [at, targets] of Object.entries(graph.dynamic)) lazy.set(keys[Number(at)]!, named(targets))
+  for (const [at, files] of Object.entries(graph.sheets ?? {}))
+    sheets.set(
+      keys[Number(at)]!,
+      files.map((file) => graph.styles[file]!),
+    )
   for (const [at, targets] of Object.entries(graph.render ?? {})) renders.set(keys[Number(at)]!, named(targets))
 }
 
@@ -187,8 +199,13 @@ const mapped = (specifier: string): boolean =>
  * the graph does not list rejects with an `Error`, a failed import with the browser's error, a failed read of the graph with the chunk
  * graph's error.
  */
-export function importChunk(specifier: string, from?: string): Promise<unknown> {
+export function importChunk(specifier: string, from?: string, styled?: 1): Promise<unknown> {
   if (!source) return import(/* @hamur-ignore */ specifier)
+  if (styled && typeof document !== "undefined") {
+    // Without the chunk graph the import fails with its own error, or needs none.
+    const linked = linkSheets(specifier, from).catch(() => {})
+    return Promise.all([importChunk(specifier, from), linked]).then(([module]) => module)
+  }
   const { load } = source
   if (mapped(specifier)) return load(specifier)
   const url = tableURL(specifier)
@@ -220,6 +237,71 @@ export function cssURL(key: string): Promise<string | undefined> {
   })
 }
 
+const styleURL = (file: string): string => `${graphPlace().folder}${file}.css${graphPlace().query}`
+
+/** Of the CSS files `files`, those of which no stylesheet of `urls` holds the rules. */
+function unheld(graph: ChunkGraph, files: readonly string[], urls: ReadonlySet<string>): string[] {
+  return files.filter((file) => {
+    const by = graph.held?.[String(graph.styles.indexOf(file))] ?? []
+    return !by.some((at) => urls.has(styleURL(graph.styles[at]!)))
+  })
+}
+
+/**
+ * The URLs of the CSS files that a page of the CSS keys `keys` links behind its own stylesheets `own`: those of the chunks an `import()` of
+ * this document loaded and the page can reach. Empty until the chunk graph is loaded, and `cssURL` waits for that.
+ */
+export function lazyCSS(keys: readonly string[], own: readonly string[]): string[] {
+  const graph = source && reads.get(ENTRY)?.graph
+  if (!graph?.later) return []
+  const files: string[] = []
+  for (const key of ["app", ...keys])
+    if (Object.hasOwn(graph.later, key))
+      mergeInOrder(
+        files,
+        graph.later[key]!.map((at) => graph.styles[at]!),
+      )
+  const linked = new Set(Array.from(document.querySelectorAll(STYLESHEETS), sheetURL))
+  return unheld(graph, files, new Set(own))
+    .filter((file) => imported.has(file) || linked.has(styleURL(file)))
+    .map(styleURL)
+    .filter((url) => !own.includes(url))
+}
+
+/** Links the CSS files of the chunk an `import()` loads behind the page's own stylesheets, but one a stylesheet of the document holds; settles once each loaded or failed. */
+async function linkSheets(specifier: string, from: string | undefined): Promise<void> {
+  const key = keyOf(specifier)
+  if (key === undefined) return
+  if (!sheets.has(key)) await loadPart(partOf(key, from))
+  const graph = await loadPart(ENTRY)
+  const files = sheets.get(key) ?? []
+  for (const file of files) imported.add(file)
+  const present = Array.from(document.querySelectorAll(STYLESHEETS))
+  const byURL = new Map(present.map((sheet) => [sheetURL(sheet), sheet]))
+  const urls = unheld(graph, files, new Set(byURL.keys())).map(styleURL)
+  const nonce = cspNonce()
+  urls.forEach((url, at) => {
+    const existing = byURL.get(url)
+    if (existing) return existing.setAttribute("data-hamur-lazy", "")
+    const link = createSheet(url)
+    const integrity = integrityOf(url)
+    setAssetAttributes(link, {
+      crossOrigin: source!.crossOrigin,
+      ...(integrity ? { integrity } : {}),
+      ...(nonce ? { nonce } : {}),
+    })
+    link.setAttribute("data-hamur-css", "")
+    link.setAttribute("data-hamur-lazy", "")
+    const next = urls.slice(at + 1).flatMap((later) => byURL.get(later) ?? [])[0]
+    const last = Array.from(document.querySelectorAll("[data-hamur-css]")).at(-1)
+    if (next) next.before(link)
+    else if (last) last.after(link)
+    else document.head.append(link)
+    byURL.set(url, link)
+  })
+  await Promise.all(urls.map((url) => sheetLoad(byURL.get(url)!)))
+}
+
 /** The `integrity` the import map lists for `url`, one of the build's files; `undefined` for any other URL. */
 export function integrityOf(url: string): string | undefined {
   return typeof document === "undefined" ? undefined : importMap().integrity[url]
@@ -247,6 +329,12 @@ export interface ChunkGraph {
   files: string[]
   /** Each CSS file a CSS key names, `<16 hex>` without `.css`, each once, sorted. */
   styles: string[]
+  /** By position, as a string: the positions in `styles` of the CSS files a chunk links when an `import()` loads it; a chunk with none is left out. */
+  sheets?: Record<string, number[]>
+  /** By CSS key: the positions of the CSS files of every chunk the page can load with `import()`, without those its own stylesheet holds; only in the entry's part. */
+  later?: Record<string, number[]>
+  /** By position of such a file, as a string: the positions of the stylesheets that hold its rules too; only in the entry's part. */
+  held?: Record<string, number[]>
   /** Each CSS key (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `not-found/<name>`, `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`, `component/<name>`) that has CSS, and the position of its file in `styles`. */
   css: Record<string, number>
 }
@@ -282,12 +370,19 @@ export function installPreload(
   const rendered = new Set<string>()
   let nonce: string | null | undefined
   map = undefined
-  source = { specifier: graph, load, credentials: crossOrigin === "use-credentials" ? "include" : "same-origin" }
+  source = {
+    specifier: graph,
+    load,
+    credentials: crossOrigin === "use-credentials" ? "include" : "same-origin",
+    crossOrigin,
+  }
   place = undefined
   reads = new Map()
   chunks = new Map()
   lazy = new Map()
   renders = new Map()
+  sheets = new Map()
+  imported = new Set()
   walkStatic = (specifier) => {
     if (typeof document !== "undefined") walkPreload(specifier)
   }
@@ -397,12 +492,12 @@ export function installPreload(
   }
   const globals = globalThis as Record<string, unknown>
   globals[appGlobal("_preload")] = preload
-  globals[appGlobal("_import")] = (specifier: string, from?: string): Promise<unknown> => {
+  globals[appGlobal("_import")] = (specifier: string, from?: string, styled?: 1): Promise<unknown> => {
     const key = keyOf(specifier)
     if ((key !== undefined && chunks.has(key)) || !(mapped(specifier) || tableURL(specifier) !== undefined))
       preload(specifier, false, from)
     else called.set(specifier, from)
-    return observeLazyImport(importChunk(specifier, from))
+    return observeLazyImport(importChunk(specifier, from, styled))
   }
   globals[appGlobal("_prefetch")] = () => {
     if (typeof document === "undefined") return

@@ -9,6 +9,7 @@ import type { AppContext } from "./app.ts"
 import { isChunkError } from "./chunk.ts"
 import { logClient } from "./client-log.ts"
 import { documentBridge, noteDocumentComponent, waitDocument } from "./document-names.ts"
+import { createSheet, sheetLoad, sheetURL, STYLESHEETS } from "./stylesheets.ts"
 
 /** `#hamur/markdown-components`. */
 export type DocumentFiles = Readonly<Record<string, () => Promise<{ default: unknown }>>>
@@ -252,16 +253,13 @@ function loadFile(list: DocumentFiles, name: string, linked = false): Promise<vo
   return file
 }
 
-const SHEETS = 'link[rel="stylesheet"], style[data-hamur-href]'
 const PAGE_KEY = /^(?:route|error|not-found|outlet-not-found|template|pending)\//
-const sheetURL = (sheet: Element) => sheet.getAttribute("href") ?? sheet.getAttribute("data-hamur-href") ?? ""
-const styles = /* @__PURE__ */ new WeakMap<Element, Promise<void>>()
 
 /** The component's stylesheet linked, then its module imported; settles once both loaded. */
 async function loadStyled(name: string, load: () => Promise<{ default: unknown }>): Promise<{ default: unknown }> {
   // Without the chunk graph the import fails with its error.
   const link = await linkStyle(name).catch(() => undefined)
-  const [module] = await Promise.all([load(), link && styles.get(link)])
+  const [module] = await Promise.all([load(), link && sheetLoad(link)])
   return module
 }
 
@@ -279,16 +277,14 @@ async function linkStyle(name: string): Promise<Element | undefined> {
   const pageURLs = new Set(
     [...pages].filter((at) => !others.has(at)).map((at) => `${folder}${graph.styles[at]}.css${query}`),
   )
-  const sheets = Array.from(document.querySelectorAll(SHEETS))
+  const sheets = Array.from(document.querySelectorAll(STYLESHEETS))
   const existing = sheets.find((sheet) => sheetURL(sheet) === url)
   if (existing) {
     // A page's own stylesheet with the same content: it now belongs to the component too, so no navigation removes it.
     existing.setAttribute("data-hamur-component", "")
     return existing
   }
-  const link = document.createElement("link")
-  link.rel = "stylesheet"
-  link.href = url
+  const link = createSheet(url)
   link.setAttribute("data-hamur-component", "")
   const { nonce } = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]') ?? {}
   const crossOrigin = document.querySelector('script[type="module"][crossorigin]')?.getAttribute("crossorigin")
@@ -296,20 +292,6 @@ async function linkStyle(name: string): Promise<Element | undefined> {
   if (nonce) link.nonce = nonce
   if (integrity) link.setAttribute("integrity", integrity)
   if (crossOrigin != null) link.setAttribute("crossorigin", crossOrigin)
-  styles.set(
-    link,
-    new Promise((resolve) => {
-      link.addEventListener("load", () => resolve(), { once: true })
-      link.addEventListener(
-        "error",
-        () => {
-          logClient("error", `[hamur] The stylesheet ${url} did not load.`)
-          resolve()
-        },
-        { once: true },
-      )
-    }),
-  )
   const page = sheets.find((sheet) => pageURLs.has(sheetURL(sheet)))
   const last = sheets.findLast(
     (sheet) => sheet.hasAttribute("data-hamur-css") || sheet.hasAttribute("data-hamur-component"),

@@ -519,27 +519,29 @@ export function heldStyles(
   return held.length ? held : undefined
 }
 
-/** The CSS key of the app modules, the root, each layout, route, route component and document component that has CSS, and the URL of its file: the chunk graph's `styles` and `css`. */
-export function cssKeys(manifest: Manifest): Record<string, string> {
-  const imports: Record<string, string> = {}
-  const add = (key: string, css: string[] | undefined) => {
-    if (css?.[0]) imports[key] = css[0]
+/** The CSS key of the app modules, the root, each layout, route, route component, island and document component, and its record. */
+export function cssRecords(manifest: Manifest): Record<string, { js: string[]; css: string[] }> {
+  const records: Record<string, { js: string[]; css: string[] }> = { ...manifest.islands?.chunks }
+  if (manifest.app) records["app"] = manifest.app
+  if (manifest.root) records["root"] = manifest.root
+  const groups = {
+    layout: manifest.layouts,
+    route: manifest.routes,
+    error: manifest.boundaries,
+    template: manifest.templates,
+    "not-found": manifest.notFound,
+    "outlet-not-found": manifest.outletNotFound,
+    pending: manifest.pending,
+    component: manifest.documentComponents,
   }
-  add("app", manifest.app?.css)
-  add("root", manifest.root?.css)
-  for (const [key, chunk] of Object.entries(manifest.islands?.chunks ?? {})) add(key, chunk.css)
-  for (const [name, layout] of Object.entries(manifest.layouts ?? {})) add(`layout/${name}`, layout.css)
-  for (const [name, route] of Object.entries(manifest.routes)) add(`route/${name}`, route.css)
-  for (const [name, boundary] of Object.entries(manifest.boundaries ?? {})) add(`error/${name}`, boundary.css)
-  for (const [name, template] of Object.entries(manifest.templates ?? {})) add(`template/${name}`, template.css)
-  for (const [name, component] of Object.entries(manifest.notFound ?? {})) add(`not-found/${name}`, component.css)
-  for (const [name, component] of Object.entries(manifest.outletNotFound ?? {}))
-    add(`outlet-not-found/${name}`, component.css)
-  for (const [name, component] of Object.entries(manifest.pending ?? {})) add(`pending/${name}`, component.css)
-  for (const [name, component] of Object.entries(manifest.documentComponents ?? {}))
-    add(`component/${name}`, component.css)
-  return imports
+  for (const [group, named] of Object.entries(groups))
+    for (const [name, record] of Object.entries(named ?? {})) records[`${group}/${name}`] = record
+  return records
 }
+
+/** Each CSS key that has CSS, and the URL of its file: the chunk graph's `styles` and `css`. */
+export const cssKeys = (manifest: Manifest): Record<string, string> =>
+  Object.fromEntries(Object.entries(cssRecords(manifest)).flatMap(([key, { css }]) => (css[0] ? [[key, css[0]]] : [])))
 
 /** The error for a `.css` input that `#hamur/client-entry` reaches through static imports, or `undefined`. */
 export function entryCssError(

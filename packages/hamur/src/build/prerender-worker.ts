@@ -1,4 +1,5 @@
 import { consoleToStderr } from "../log/index.ts"
+import { lazyRan } from "../runtime/lazy-styles.ts"
 import { settlePrerenderRuns } from "../shared/prerender.ts"
 import {
   answer,
@@ -28,6 +29,8 @@ async function reply(message: WorkerMessage): Promise<unknown> {
       return [...recordedCalls()]
     case "settle":
       return settlePrerenderRuns()
+    case "lazy":
+      return [...lazyRan()]
   }
 }
 

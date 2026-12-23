@@ -32,6 +32,7 @@ import {
   type ShellBuild,
 } from "../shared/prerender.ts"
 import { consoleIsOnStderr } from "../log/index.ts"
+import { forgetLazyRan, lazyRan } from "../runtime/lazy-styles.ts"
 import { stringify } from "../shared/serialize.ts"
 import { realPath, WASM_DIR } from "./paths.ts"
 
@@ -98,6 +99,8 @@ export interface PrerenderServer {
   takeFunctionCalls(): Promise<Map<string, RecordedCall[]>>
   /** Resolves once every `enqueue` run of the server settled. */
   settle(): Promise<void>
+  /** The ids of the marked `import()`s the server ran so far. */
+  lazyRan(): Promise<string[]>
   close(): void | Promise<void>
 }
 
@@ -198,6 +201,8 @@ function importApp(file: string): Promise<PrerenderApp> {
 export async function loadServer({ entry, sharedData }: ServerEntry): Promise<PrerenderFetch> {
   compileWasmImports(entry)
   stubWorkersModules(entry)
+  // Another build of this process may have run some.
+  forgetLazyRan()
   // Bun keys a file module by its path alone, so a query would not keep `index.mjs` free for a later import of the trimmed build.
   const copy = join(dirname(entry), `index.prerender-${crypto.randomUUID()}.mjs`)
   await copyFile(entry, copy)
@@ -318,6 +323,7 @@ export async function inProcessServer(entry: ServerEntry): Promise<PrerenderServ
     ask: (ask) => answer(fetch, entry.base, ask),
     takeFunctionCalls: async () => recordedCalls(),
     settle: settlePrerenderRuns,
+    lazyRan: async () => [...lazyRan()],
     close: remove,
   }
 }
@@ -328,6 +334,7 @@ export type WorkerCommand =
   | { type: "ask"; ask: PrerenderAsk }
   | { type: "calls" }
   | { type: "settle" }
+  | { type: "lazy" }
 
 /** A command with the `id` its reply carries. */
 export type WorkerMessage = WorkerCommand & { id: number }
@@ -453,6 +460,9 @@ export async function workerPool(
         for (const [id, calls] of taken) merged.set(id, [...(merged.get(id) ?? []), ...calls])
       }
       return merged
+    },
+    async lazyRan() {
+      return ((await Promise.all(slots.map((slot) => send(slot, { type: "lazy" })))) as string[][]).flat()
     },
     async settle() {
       await Promise.all(slots.map((slot) => send(slot, { type: "settle" })))

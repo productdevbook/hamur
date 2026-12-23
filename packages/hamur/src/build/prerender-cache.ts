@@ -10,12 +10,16 @@ export interface StoredPage {
   links: string[]
   /** The paths `prerenderRoutes` named while the page rendered. */
   handed?: string[]
+  /** Where the links of `fillLazyMark` stand in the page's document: at `at`, `length` characters in place of `mark`. */
+  lazy?: { at: number; length: number; mark: string }
 }
 
 /** `crawl` is kept with the store because `links` hold the links the crawl followed, which depend on it. */
 export interface PrerenderIndex {
   bundle: string
   crawl: boolean
+  /** The ids of the `import()`s the server had run once every page was rendered. */
+  lazyRan?: string[]
   pages: Record<string, StoredPage>
 }
 
@@ -45,6 +49,12 @@ export async function bundleHash(serverDir: string, manifest: unknown): Promise<
   return hasher.digest("hex")
 }
 
+const isLazy = (value: unknown): boolean => {
+  if (typeof value !== "object" || value === null) return false
+  const { at, length, mark } = value as Record<string, unknown>
+  return Number.isInteger(at) && Number.isInteger(length) && typeof mark === "string"
+}
+
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string")
 
@@ -56,7 +66,8 @@ function isStoredPage(value: unknown): value is StoredPage {
     Number.isInteger(page.status) &&
     isStrings(page.files) &&
     isStrings(page.links) &&
-    (page.handed === undefined || isStrings(page.handed))
+    (page.handed === undefined || isStrings(page.handed)) &&
+    (page.lazy === undefined || isLazy(page.lazy))
   )
 }
 
@@ -69,17 +80,18 @@ export async function readPrerenderIndex(dir: string): Promise<PrerenderIndex | 
     return undefined
   }
   if (typeof value !== "object" || value === null) return undefined
-  const { bundle, crawl, pages } = value as Record<string, unknown>
+  const { bundle, crawl, lazyRan, pages } = value as Record<string, unknown>
   if (
     typeof bundle !== "string" ||
     typeof crawl !== "boolean" ||
+    (lazyRan !== undefined && !isStrings(lazyRan)) ||
     typeof pages !== "object" ||
     pages === null ||
     Array.isArray(pages)
   )
     return undefined
   if (!Object.values(pages).every(isStoredPage)) return undefined
-  return { bundle, crawl, pages: pages as Record<string, StoredPage> }
+  return { bundle, crawl, ...(lazyRan ? { lazyRan } : {}), pages: pages as Record<string, StoredPage> }
 }
 
 /**

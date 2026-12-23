@@ -74,6 +74,7 @@ import {
   type PrerenderIndex,
   type StoredPage,
 } from "./prerender-cache.ts"
+import { fillLazyMark, lazyMarkIn } from "../runtime/lazy-styles.ts"
 import { mapStack } from "./stack.ts"
 import { listsEveryPayload, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
 import {
@@ -1134,9 +1135,40 @@ async function prerenderRoutes(
     claim(name)
     await mkdir(dirname(target), { recursive: true })
     const content = typeof body === "function" ? await body() : body
+    if (typeof content === "string" && lazyMarkIn(content)) lazyFiles.add(name)
     if (typeof content === "string" || content instanceof Uint8Array) await Bun.write(target, content)
     else await copyFile(content.file, target)
     return true
+  }
+
+  /** The written documents that hold a `lazyMark`. */
+  const lazyFiles = new Set<string>()
+
+  /** Writes the links of each `import()` the server ran into every document that can reach it: every page is rendered by now, so the order they were rendered in shows in none. */
+  async function fillLazyLinks(): Promise<string[]> {
+    const ran = new Set([...(await server.lazyRan()), ...((reused && reusable?.lazyRan) || [])])
+    const fill = (mark: string) => fillLazyMark(mark, (id) => ran.has(id))
+    const pageOf = new Map([...stored].map(([path, page]) => [page.files[0], path]))
+    for (const name of lazyFiles) {
+      const file = join(publicDir, name)
+      const html = await Bun.file(file).text()
+      const { at, mark } = lazyMarkIn(html)!
+      const links = fill(mark)
+      await Bun.write(file, html.slice(0, at) + links + html.slice(at + mark.length))
+      const path = pageOf.get(name)
+      if (path !== undefined) stored.set(path, { ...stored.get(path)!, lazy: { at, length: links.length, mark } })
+    }
+    for (const [path, page] of stored) {
+      if (!page.lazy || lazyFiles.has(page.files[0]!)) continue
+      const { at, length, mark } = page.lazy
+      const links = fill(mark)
+      const file = join(publicDir, page.files[0]!)
+      const html = await Bun.file(file).text()
+      if (html.slice(at, at + length) === links) continue
+      await Bun.write(file, html.slice(0, at) + links + html.slice(at + length))
+      stored.set(path, { ...page, lazy: { at, length: links.length, mark } })
+    }
+    return [...ran].toSorted()
   }
 
   const queue = [...seeds]
@@ -1476,11 +1508,18 @@ async function prerenderRoutes(
           })
         : []
     if (building?.shell && !everything) {
-      shells[shellKey(path)] = building.shell
+      shells[shellKey(path)] = { ...building.shell, html: fillLazyMark(building.shell.html, () => true) }
       recordHtml(path, html)
     } else if (onDemand) {
       isrPaths.push(canonical(trimSlash(path)))
-      if (seedTags) await writeSeed(canonical(trimSlash(path)), response.status, headers, body, seedTags)
+      if (seedTags)
+        await writeSeed(
+          canonical(trimSlash(path)),
+          response.status,
+          headers,
+          html ? fillLazyMark(html, () => true) : body,
+          seedTags,
+        )
       if (isHtml) recordHtml(path, html)
     } else {
       pageFiles.add(nameOf(file))
@@ -1851,7 +1890,7 @@ async function prerenderRoutes(
         ? answerText(home)
         : ""
     const shell = shellDocument(
-      index,
+      fillLazyMark(index, () => false),
       options.app.rootId,
       { tag: options.app.rootTag, attrs: options.app.rootAttrs },
       options.app.spaLoader.html ? options.app.spaLoader : undefined,
@@ -1874,6 +1913,8 @@ async function prerenderRoutes(
       if (answer) await write(`${status}.html`, answerText(answer), "the generated one is not written")
     }
   }
+
+  const lazyRan = checkOnly ? [] : await fillLazyLinks()
 
   if (checkFragments) {
     const lines = [
@@ -1900,7 +1941,12 @@ async function prerenderRoutes(
     try {
       await writePrerenderCache(
         cacheDir,
-        { bundle, crawl, pages: Object.fromEntries([...stored].sort(([a], [b]) => (a < b ? -1 : 1))) },
+        {
+          bundle,
+          crawl,
+          ...(lazyRan.length ? { lazyRan } : {}),
+          pages: Object.fromEntries([...stored].sort(([a], [b]) => (a < b ? -1 : 1))),
+        },
         publicDir,
       )
     } catch (error) {

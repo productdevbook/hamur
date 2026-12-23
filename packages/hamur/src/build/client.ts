@@ -52,6 +52,7 @@ import { discoversLazily } from "./route-manifest.ts"
 import { defines, plugins, runBuild } from "./shared.ts"
 import { assetsPath, publicPath } from "./asset-name.ts"
 import { preparePageStyles } from "./page-styles.ts"
+import { lazyStylesOf, splitLazyStyles, type LazyStyles } from "./lazy-styles.ts"
 import { precacheExclusion } from "./precache-exclude.ts"
 import { pageComponentFile, serverStyleEntries, serverStyleModule, type ServerStyleEntry } from "./server-only-pages.ts"
 import {
@@ -420,12 +421,13 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     hamur,
     "client/bun-build",
   )
-  await restoreCssDirFiles(output.outputs)
+  await restoreCssDirFiles(output.outputs, output.metafile, config.outdir)
   const { trace } = hamur
+  let lazyStyles: LazyStyles | undefined
   const cssNames = (metafile: Bun.BuildMetafile) =>
     trace.step("client/css-names", () => hashCssFiles(hamur, metafile, config.outdir!))
   const exclusion = (metafile: Bun.BuildMetafile) =>
-    precacheExclusion(hamur, metafile, config.entrypoints, config.outdir!)
+    precacheExclusion(hamur, metafile, config.entrypoints, config.outdir!, lazyStyles?.parts)
   const integrity = (metafile: Bun.BuildMetafile, sri: SriAlgorithm) =>
     trace.step("client/integrity", () => clientIntegrity(metafile, config.outdir!, publicPath(hamur), sri))
   const components = {
@@ -495,11 +497,31 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     )
   await dropEntryCss(output.metafile!, config.outdir!, CLIENT_ENTRY_INPUT)
   if (componentChunks) await dropComponentChunks(output.metafile!, config.outdir!)
+  // Before the CSS files get their names and before each `import()` is rewritten, which says whether its chunk has CSS.
+  lazyStyles =
+    options.dev || noEntry || adapter.resumes
+      ? undefined
+      : await trace.step("client/lazy-styles", () =>
+          splitLazyStyles(output.metafile!, config.outdir!, {
+            rootDir: options.rootDir,
+            salt: options.build.hashSalt,
+            whole: new Set(
+              [
+                ...islands.map(({ file }) => file),
+                ...serverStyles.map(({ file }) => file),
+                ...registration.map(({ file }) => file),
+                ...(hamur.documentComponents ?? []).map(({ file }) => file),
+              ].map(realPath),
+            ),
+            entrypoints: config.entrypoints,
+          }),
+        )
+  hamur.lazyImports = lazyStyles?.marks
   const render = options.dev || noEntry ? undefined : renderImportsOf(hamur, output.metafile!)
   const workers = await trace.step("client/workers", () =>
     buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
   )
-  const { metafile, importMap, urls, graph, loads } = await trace.step("client/stable-chunks", () =>
+  const { metafile, importMap, urls, graph, loads, sheets } = await trace.step("client/stable-chunks", () =>
     stableChunks(hamur, output, {
       outdir: config.outdir!,
       sourcemap: config.sourcemap,
@@ -509,6 +531,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ...(options.dev ? {} : { memo: contentMemo(hamur) }),
       ...(render ? { render } : {}),
       noEntry,
+      ...(lazyStyles ? { sheets: lazyStyles.parts } : {}),
     }),
   )
   output.metafile = metafile
@@ -553,6 +576,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     const repeated = heldStyles(manifest, metafile, publicPath(hamur))
     if (repeated) manifest.islands.held = repeated
   }
+  const table = lazyStyles && lazyStylesOf(manifest, lazyStyles, metafile, publicPath(hamur))
+  if (table) manifest.lazyStyles = table
   const graphURL = await writeChunkGraph(
     hamur,
     withoutPrefetch(graph, new Set(Object.keys(hamur.precacheExclusion?.files ?? {}))),
@@ -560,6 +585,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     cssKeys(manifest),
     config.outdir!,
     metafile,
+    sheets,
+    table,
   )
   hamur.chunkURLs = withGraph(urls, options.appId, graphURL)
   hamur.entryImports = entryImports(metafile, urls, publicPath(hamur))

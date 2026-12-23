@@ -210,6 +210,8 @@ export interface NavigatorOptions {
   scrollBehavior?: RouterOptions["scrollBehavior"]
   /** The CSS URL of `root`, `layout/<name>` or `route/<name>`, once the chunk graph that names it loaded; without it a navigation leaves stylesheets alone. */
   cssURL?: (key: string) => Promise<string | undefined>
+  /** The URLs of the stylesheets of the chunks this document loaded with `import()` that a page of those CSS keys can reach, but what its own stylesheets hold; read once `cssURL` answered. */
+  lazyCSS?: (keys: readonly string[], own: readonly string[]) => string[]
   /** The `integrity` and `crossorigin` of a stylesheet link to one of those URLs. */
   subresource?: (url: string) => AssetAttributes
   /** The prefix of the build's files, `<app.cdnURL or baseURL><app.buildAssetsDir>`, where payload parts are read; `<baseURL>_hamur/` without it. */

@@ -1277,6 +1277,7 @@ declare module "hamur" {
     manifest: Manifest
     chunkURLs?: Record<string, string>
     entryImports?: string[]
+    lazyImports?: Map<string, Map<string, string>> | undefined
     buildId?: string
     assetSources?: Map<string, Set<string>>
     precacheExclusion?: PrecacheExclusion | undefined
@@ -1575,6 +1576,19 @@ declare module "hamur" {
     file: string
     reads?: Record<string, ReadRecord>
   }
+  interface LazyChunk {
+    css: string[]
+    loads?: string[]
+  }
+  interface LazyStylesTable {
+    keys: Record<string, string[]>
+    marks: Record<string, number>
+    chunks: LazyChunk[]
+    held: Array<{
+      css: string
+      by: string[]
+    }>
+  }
   type LikePart =
     | {
         readonly kind: "text"
@@ -1726,6 +1740,7 @@ declare module "hamur" {
         by: string[]
       }>
     }
+    lazyStyles?: LazyStylesTable
     serverStyles?: {
       components: Record<string, string[]>
       islands: Record<string, string[]>
@@ -3259,7 +3274,7 @@ declare global {
 }
 declare global {
   var __hamur_preload: ((specifier: string, withRoot?: boolean, from?: string) => void) | undefined
-  var __hamur_import: ((specifier: string, from?: string) => Promise<unknown>) | undefined
+  var __hamur_import: ((specifier: string, from?: string, styled?: 1) => Promise<unknown>) | undefined
   var __hamur_prefetch: (() => void) | undefined
   var __hamur_render: ((names: string[]) => void) | undefined
 }
@@ -19549,6 +19564,7 @@ declare module "hamur/kit" {
     manifest: Manifest
     chunkURLs?: Record<string, string>
     entryImports?: string[]
+    lazyImports?: Map<string, Map<string, string>> | undefined
     buildId?: string
     assetSources?: Map<string, Set<string>>
     precacheExclusion?: PrecacheExclusion | undefined
@@ -19883,6 +19899,19 @@ declare module "hamur/kit" {
     file: string
     reads?: Record<string, ReadRecord>
   }
+  interface LazyChunk {
+    css: string[]
+    loads?: string[]
+  }
+  interface LazyStylesTable {
+    keys: Record<string, string[]>
+    marks: Record<string, number>
+    chunks: LazyChunk[]
+    held: Array<{
+      css: string
+      by: string[]
+    }>
+  }
   type LikePart =
     | {
         readonly kind: "text"
@@ -20044,6 +20073,7 @@ declare module "hamur/kit" {
         by: string[]
       }>
     }
+    lazyStyles?: LazyStylesTable
     serverStyles?: {
       components: Record<string, string[]>
       islands: Record<string, string[]>
@@ -32563,6 +32593,7 @@ declare module "hamur/adapter" {
     manifest: Manifest
     chunkURLs?: Record<string, string>
     entryImports?: string[]
+    lazyImports?: Map<string, Map<string, string>> | undefined
     buildId?: string
     assetSources?: Map<string, Set<string>>
     precacheExclusion?: PrecacheExclusion | undefined
@@ -33100,6 +33131,19 @@ declare module "hamur/adapter" {
     reads?: Record<string, ReadRecord>
   }
   type LayoutName = NameOf<HamurLayouts>
+  interface LazyChunk {
+    css: string[]
+    loads?: string[]
+  }
+  interface LazyStylesTable {
+    keys: Record<string, string[]>
+    marks: Record<string, number>
+    chunks: LazyChunk[]
+    held: Array<{
+      css: string
+      by: string[]
+    }>
+  }
   type Letter =
     | "a"
     | "b"
@@ -33386,6 +33430,7 @@ declare module "hamur/adapter" {
         by: string[]
       }>
     }
+    lazyStyles?: LazyStylesTable
     serverStyles?: {
       components: Record<string, string[]>
       islands: Record<string, string[]>
@@ -40098,6 +40143,7 @@ declare module "hamur/test" {
     manifest: Manifest
     chunkURLs?: Record<string, string>
     entryImports?: string[]
+    lazyImports?: Map<string, Map<string, string>> | undefined
     buildId?: string
     assetSources?: Map<string, Set<string>>
     precacheExclusion?: PrecacheExclusion | undefined
@@ -40405,6 +40451,19 @@ declare module "hamur/test" {
     file: string
     reads?: Record<string, ReadRecord>
   }
+  interface LazyChunk {
+    css: string[]
+    loads?: string[]
+  }
+  interface LazyStylesTable {
+    keys: Record<string, string[]>
+    marks: Record<string, number>
+    chunks: LazyChunk[]
+    held: Array<{
+      css: string
+      by: string[]
+    }>
+  }
   export type Library = "react" | "vue" | "preact" | "svelte" | "solid" | "html"
   type LikePart =
     | {
@@ -40562,6 +40621,7 @@ declare module "hamur/test" {
         by: string[]
       }>
     }
+    lazyStyles?: LazyStylesTable
     serverStyles?: {
       components: Record<string, string[]>
       islands: Record<string, string[]>

@@ -54,6 +54,7 @@ export async function precacheExclusion(
   metafile: Bun.BuildMetafile,
   entrypoints: readonly string[],
   outdir: string,
+  sheets: ReadonlyMap<string, readonly string[]> = new Map(),
 ): Promise<PrecacheExclusion | undefined> {
   const { options } = hamur
   if (!options.serviceWorker.exclude.length) return undefined
@@ -153,8 +154,12 @@ export async function precacheExclusion(
   }
 
   const namesOf = (path: string): string[] => {
-    const { cssBundle } = outputs[path]!
-    return [nameOf(path), ...(cssBundle === undefined ? [] : [nameOf(cssBundle)])]
+    const { cssBundle, entryPoint } = outputs[path]!
+    return [
+      nameOf(path),
+      ...(cssBundle === undefined ? [] : [nameOf(cssBundle)]),
+      ...(sheets.get(entryPoint ?? "") ?? []),
+    ]
   }
   const keptNames = new Set([...kept].flatMap(namesOf))
   const left = new Set(

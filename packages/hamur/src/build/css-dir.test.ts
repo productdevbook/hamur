@@ -164,6 +164,27 @@ describe("a font stack comes back as written", () => {
     })
 })
 
+test("the sizes of the metafile are those of the restored files", async () => {
+  const outdir = trackDirectory(await mkdtemp(join(tmpdir(), "hamur-css-sizes-")))
+  const { outputs, metafile } = await Bun.build({
+    entrypoints: ["/a/a.css"],
+    files: {
+      "/a/a.css": '@import "./b.css";\n.a{inset-inline-start:1px}',
+      "/a/b.css": protectCssDir(".b{font-family:system-ui;inset-inline-end:2px}"),
+    },
+    outdir,
+    minify: true,
+    metafile: true,
+    cssTarget: CSS_TARGET,
+  })
+  await restoreCssDirFiles(outputs, metafile, outdir)
+  const text = await Bun.file(outputs[0]!.path).text()
+  const [output] = Object.values(metafile!.outputs)
+  expect(output!.bytes).toBe(Buffer.byteLength(text))
+  const sizes = Object.entries(output!.inputs).map(([input, { bytesInOutput }]) => [input.slice(-5), bytesInOutput])
+  expect(sizes[0]).toEqual(["b.css", ".b{font-family:system-ui;inset-inline-end:2px}".length])
+})
+
 describe("a protected stylesheet comes back as written", () => {
   for (const css of LOWERED)
     test(css, async () => {

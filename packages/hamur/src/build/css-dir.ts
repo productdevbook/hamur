@@ -1,4 +1,6 @@
 import { shiftMappings, shiftSourceColumns, type ColumnShift, type RawSourceMap } from "../shared/sourcemap.ts"
+import { join } from "node:path"
+import { cutSheet } from "./css-pieces.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
 /** The properties Bun's CSS bundler turns into `:lang()` rules for the browsers of `CSS_TARGET`, each measured (see css-dir.test.ts). */
@@ -65,8 +67,13 @@ export function restoreCssDirMap<T extends RawSourceMap>(map: T, css: string): T
 
 const INLINE_MAP = /(\/\*# sourceMappingURL=data:application\/json;base64,)([A-Za-z0-9+/=]+)(?= \*\/\s*$)/
 
-/** Restores the protected names in the CSS files a build wrote, and in their source maps. */
-export async function restoreCssDirFiles(outputs: readonly Bun.BuildArtifact[]): Promise<void> {
+/** Restores the protected names in the CSS files a build wrote to `outdir`, and in their source maps and the sizes of `metafile`. */
+export async function restoreCssDirFiles(
+  outputs: readonly Bun.BuildArtifact[],
+  metafile?: Bun.BuildMetafile,
+  outdir = "",
+): Promise<void> {
+  const listed = new Map(Object.entries(metafile?.outputs ?? {}).map(([path, output]) => [join(outdir, path), output]))
   const maps = new Set(outputs.filter(({ kind }) => kind === "sourcemap").map(({ path }) => path))
   await Promise.all(
     outputs
@@ -76,6 +83,12 @@ export async function restoreCssDirFiles(outputs: readonly Bun.BuildArtifact[]):
         if (!text.includes(PREFIX)) return
         const restored = restoreCssDir(text)
         if (restored === text) return
+        const output = listed.get(path)
+        if (output) {
+          for (const [input, piece] of cutSheet(new TextEncoder().encode(text), output.inputs) ?? [])
+            output.inputs[input]!.bytesInOutput -= PREFIX.length * [...piece.matchAll(HELD)].length
+          output.bytes = Buffer.byteLength(restored)
+        }
         const map = `${path}.map`
         if (maps.has(map))
           await Bun.write(map, JSON.stringify(restoreCssDirMap((await Bun.file(map).json()) as RawSourceMap, text)))

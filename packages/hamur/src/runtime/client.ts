@@ -26,7 +26,7 @@ import { setLazyChunkReport } from "../app/lazy-chunk.ts"
 import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
 import { setOfflineRetry } from "../app/online.ts"
-import { cssURL, integrityOf } from "./preload.ts"
+import { cssURL, integrityOf, lazyCSS } from "./preload.ts"
 import { setChunkTable } from "./chunk-table.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
@@ -760,6 +760,7 @@ async function startApp(
     paths,
     trailingSlash,
     cssURL,
+    lazyCSS,
     subresource,
     publicPath,
     readPart,
@@ -1038,6 +1039,7 @@ async function startApp(
       baseURL,
       trailingSlash: trailingSlash ?? "ignore",
       cssURL,
+      lazyCSS,
       subresource,
       appPathname: (shown) => stripBase(shown.pathname, baseURL) ?? shown.pathname,
       appRule,

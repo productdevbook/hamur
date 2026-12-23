@@ -5,6 +5,7 @@ import { composeMappings, shiftMappings, type ColumnShift } from "../shared/sour
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
 import type { ChunkGraph } from "../runtime/preload.ts"
+import { lazyCss, type LazyStylesTable } from "../runtime/lazy-styles.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
 import { CLIENT_ENTRY_INPUT, noVirtualOutput, ROUTE_CHUNKS_INPUT } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
@@ -40,7 +41,7 @@ export interface ImportTarget {
 }
 
 /** The chunk graph before the build names its CSS: what `chunkGraph` returns, and the file of each chunk once `stableChunks` named it. */
-export type ChunkEdges = Omit<ChunkGraph, "files" | "styles" | "css">
+export type ChunkEdges = Omit<ChunkGraph, "files" | "styles" | "css" | "sheets" | "later" | "held">
 
 export interface StableChunks {
   metafile: Bun.BuildMetafile
@@ -51,6 +52,8 @@ export interface StableChunks {
   /** The chunk graph without its CSS, which `writeChunkGraph` adds once the CSS files have their names. */
   graph: ChunkEdges & Pick<ChunkGraph, "files">
   loads: ChunkLoads
+  /** By chunk key, the names of the CSS files of `ChunkOptions.sheets`. */
+  sheets: Record<string, readonly string[]>
 }
 
 /** By the part of the chunk graph that lists them, the keys of the chunks an `import()` names: the key of the chunk it is written in, or `entry`, with `/<hex digits>` for a table's. */
@@ -180,7 +183,11 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
 }
 
 /** `importEdits` for one set of targets, read once for many chunks; `from` gives the part of the chunk graph that lists an `import()`'s URL, `undefined` for the one its key names. */
-export function importEditor(targets: Map<string, ImportTarget>, appId = DEFAULT_APP_ID) {
+export function importEditor(
+  targets: Map<string, ImportTarget>,
+  appId = DEFAULT_APP_ID,
+  styled: (url: string) => boolean = () => false,
+) {
   const importer = globalReference(appGlobal("_import", appId))
   const scan = importLiterals(targets)
   return (code: string, from?: (url: string) => string | undefined) => {
@@ -192,7 +199,8 @@ export function importEditor(targets: Map<string, ImportTarget>, appId = DEFAULT
       if (literal.dynamic && literal.closed) {
         dynamic.push(literal.url)
         const part = from?.(literal.url)
-        const args = part === undefined ? "" : `,${JSON.stringify(part)}`
+        const sheets = styled(literal.url) ? ",1" : ""
+        const args = part === undefined ? sheets && `,void 0${sheets}` : `,${JSON.stringify(part)}${sheets}`
         edits.push({ start: literal.start, end: literal.end, text: `${importer}(${specifier}${args})` })
       } else {
         // Static imports and import() with options rely on the import map.
@@ -506,6 +514,8 @@ export interface ChunkOptions {
   render?: RenderImports
   /** The build has no client entry: every document is an island page. */
   noEntry?: boolean
+  /** By entry point, the CSS files of each chunk an `import()` loads (`LazyStyles.parts`). */
+  sheets?: ReadonlyMap<string, readonly string[]>
 }
 
 export const COMPILE_HINT = "//# allFunctionsCalledOnLoad"
@@ -602,6 +612,7 @@ export async function stableChunks(
     minifyFile: minifyOne = minifyFile,
     render,
     noEntry = false,
+    sheets: sheetsOf = new Map(),
   }: ChunkOptions,
 ): Promise<StableChunks> {
   const { rootDir } = hamur.options
@@ -650,7 +661,8 @@ export async function stableChunks(
     outputs[path]?.entryPoint !== undefined && realPath(metafilePath(outputs[path]!.entryPoint!)).startsWith(handlers)
   const targets = new Map<string, ImportTarget>()
   for (const [path, specifier] of specifiers) targets.set(`${base}${name(path)}`, { specifier })
-  const editor = importEditor(targets, hamur.options.appId)
+  const cssFiles = (path: string) => sheetsOf.get(outputs[path]!.entryPoint ?? "") ?? []
+  const editor = importEditor(targets, hamur.options.appId, (url) => cssFiles(byURL.get(url)!).length > 0)
   const tabled = tableTargets(output.metafile!)
   const keyOf = (path: string) => specifiers.get(path)!.slice(chunkPrefix(hamur.options.appId).length)
   const loads: ChunkLoads = {}
@@ -930,6 +942,7 @@ export async function stableChunks(
     urls,
     graph: { ...edges, files: fileNames },
     loads,
+    sheets: Object.fromEntries(js.flatMap((path) => (cssFiles(path).length ? [[keyOf(path), cssFiles(path)]] : []))),
   }
 }
 
@@ -1060,6 +1073,21 @@ export function chunkGraphParts(graph: ChunkGraph, loads: ChunkLoads, limit = PA
         files: order.map((from) => files[from]!),
         styles: isEntry ? graph.styles : [],
         css: isEntry ? graph.css : {},
+        ...(isEntry && graph.later ? { later: graph.later } : {}),
+        ...(isEntry && graph.held ? { held: graph.held } : {}),
+      }
+      if (graph.sheets) {
+        const named = order.flatMap((from, to) =>
+          graph.sheets![String(from)] ? [[to, graph.sheets![String(from)]!] as const] : [],
+        )
+        if (!isEntry)
+          part.styles = [...new Set(named.flatMap(([, list]) => list))]
+            .sort((a, b) => a - b)
+            .map((from) => graph.styles[from]!)
+        if (named.length)
+          part.sheets = Object.fromEntries(
+            named.map(([to, list]) => [to, list.map((from) => part.styles.indexOf(graph.styles[from]!))]),
+          )
       }
       return [name, part] as const
     }),
@@ -1078,16 +1106,35 @@ export async function writeChunkGraph(
   css: Record<string, string>,
   outdir: string,
   metafile: Bun.BuildMetafile,
+  sheets: Record<string, readonly string[]> = {},
+  lazy?: LazyStylesTable,
 ): Promise<string> {
   const base = publicPath(hamur)
   const salt = hamur.options.build.hashSalt
   const fileOf = (url: string) => (url.startsWith(base) ? url.slice(base.length) : url).replace(/\.css$/, "")
-  const styles = [...new Set(Object.values(css).map(fileOf))].sort()
+  const later = Object.entries(lazy?.keys ?? {}).flatMap(([key]) => {
+    const urls = lazyCss(lazy!, [key], css[key] === undefined ? [] : [css[key]!], () => true)
+    return urls.length ? [[key, urls.map(fileOf)] as const] : []
+  })
+  const linked = new Set([...Object.values(css), ...later.flatMap(([, files]) => files)].map(fileOf))
+  const held = (lazy?.held ?? []).flatMap(({ css: url, by }) => {
+    const files = by.map(fileOf).filter((file) => linked.has(file))
+    return files.length ? [[fileOf(url), files] as const] : []
+  })
+  const styles = [
+    ...new Set([...linked, ...Object.values(sheets).flat().map(fileOf), ...held.map(([file]) => file)]),
+  ].sort()
   const positions = new Map(styles.map((file, at) => [file, at]))
+  const placed = (entries: ReadonlyArray<readonly [string, readonly string[]]>, keyOf = (key: string) => key) =>
+    Object.fromEntries(entries.map(([key, files]) => [keyOf(key), files.map((file) => positions.get(fileOf(file))!)]))
+  const chunkAt = new Map(graph.keys.map((key, at) => [key, String(at)]))
   const full: ChunkGraph = {
     ...graph,
     styles,
     css: Object.fromEntries(Object.entries(css).map(([key, url]) => [key, positions.get(fileOf(url))!])),
+    ...(Object.keys(sheets).length ? { sheets: placed(Object.entries(sheets), (key) => chunkAt.get(key)!) } : {}),
+    ...(later.length ? { later: placed(later) } : {}),
+    ...(held.length ? { held: placed(held, (file) => String(positions.get(file)!)) } : {}),
   }
   const text = JSON.stringify(full)
   const written = new Map<string, string>()

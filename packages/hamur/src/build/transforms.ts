@@ -14,6 +14,7 @@ import { callSiteStep, type CallSiteScope } from "./call-sites.ts"
 import type { HamurContext } from "./context.ts"
 import { cssDirStep } from "./css-dir.ts"
 import { cssImportsStep } from "./css-imports.ts"
+import { lazyMarksStep } from "./lazy-marks.ts"
 import { dynamicImportStep } from "./dynamic-import.ts"
 import { entriesSteps } from "./entries-step.ts"
 import { envReadsStep } from "./env-reads.ts"
@@ -228,6 +229,7 @@ export function withTransforms(
     callSiteStep(callSiteScope(hamur, target)),
     ...group("post"),
     importCaseStep(hamur, target),
+    ...(target === "server" && !hamur.options.dev && !styleMarks ? [lazyMarksStep(hamur)] : []),
     ...(client ? [cssImportsStep(hamur.options.rootDir), cssDirStep] : []),
     // Last, so no later step puts an import above the directive; the dev client is not compiled by the build's flag.
     ...(hamur.options.experimental.reactCompiler && hamur.islandLibraries?.length && !(client && hamur.options.dev)

@@ -70,6 +70,7 @@ import type { RouteRuleTable } from "../shared/route-rules.ts"
 import type { Progress } from "../cli/output.ts"
 import { createTrace, type BuildTrace, type TraceArgs } from "./trace.ts"
 import type { BuildReport } from "./route-report.ts"
+import type { LazyStylesTable } from "../runtime/lazy-styles.ts"
 import type { PrecacheExclusion } from "./precache-exclude.ts"
 import type { PrerenderPage, PrerenderRun, PrerenderedPage } from "./prerender.ts"
 import type { RouteFilter } from "./route-filter.ts"
@@ -171,6 +172,8 @@ export interface Manifest {
     /** Each island stylesheet whose rules a page's, a layout's or the root's stylesheet holds too, and the URLs of those: a page with one of them links the island's no second time. */
     held?: Array<{ css: string; by: string[] }>
   }
+  /** The CSS of what the pages load with `import()`; only when some chunk loaded so has CSS. Absent in dev, with a single client bundle, without scripts, in an app of island pages alone and with an adapter that `resumes`. */
+  lazyStyles?: LazyStylesTable
   /**
    * The stylesheets of each server-only component and each server island that has some, by name, which `/_hamur/components/<Name>`
    * and `/_hamur/islands/<Name>` answer in `css`; no page's `css` lists them. Absent when none has, in dev and with a single client bundle.
@@ -334,6 +337,8 @@ export interface HamurContext {
   chunkURLs?: Record<string, string>
   /** The chunk specifiers of the files the client entry of the last client build imports statically, and of theirs, dependencies first. Absent in dev and for a build without chunks. */
   entryImports?: string[]
+  /** By real path of each module with an `import()` whose chunk has CSS: the specifiers of those and the id of each, which the server build marks as they run. */
+  lazyImports?: Map<string, Map<string, string>> | undefined
   /** `buildIdOf(manifest)` once the client build and `build:manifest` have run; absent in dev, where it is computed when read. */
   buildId?: string
   /** The source files of each asset the build wrote below `app.buildAssetsDir`, by the name of its file there. */

@@ -926,6 +926,7 @@ export function buildContexts(values: HandlerValues) {
     },
     shellContext,
     assetTagCache: new WeakMap(),
+    lazyStreamed: new Set(),
     warnedSlots: new Set(),
     warnedSsr: new Set(),
     triggerText,

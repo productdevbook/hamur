@@ -49,6 +49,17 @@ export function routeRoots(
   }
 }
 
+/** The CSS keys of what `routeRoots` lists, as `cssRecords` of the build names them. */
+export const pageCssKeys = (chain: LazyRoute[], layout?: string, lost = false, slots: string[] = []): string[] => [
+  "app",
+  "root",
+  ...(layout ? [`layout/${layout}`] : []),
+  ...[...chain.map((route) => route.name), ...slots].flatMap((name) =>
+    ["route", "error", "not-found", "template", "pending"].map((kind) => `${kind}/${name}`),
+  ),
+  ...(lost ? [chain.length ? `outlet-not-found/${chain.at(-1)!.name}` : `not-found/${ROOT_NOT_FOUND_ID}`] : []),
+]
+
 /** The assets of the components a page's documents took from files. */
 export interface DocumentComponentAssets {
   js: string[]
