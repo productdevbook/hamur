@@ -6,6 +6,7 @@ import { realPath } from "../build/paths.ts"
 export interface ClientLoads {
   /** Records each file Bun's dev bundler loads; it must be the first plugin, since a plugin that answers a load hides it from the next. */
   plugin: BunPlugin
+  has(file: string): boolean
   /** Makes sure that Bun loads the files it knows among `files` as they are now; resolves once Bun sent the update they are in, or gave up on them. */
   expect(files: string[], eager: boolean): Promise<void>
   /** Resolves once Bun's dev bundler has loaded no file for `ms`. */
@@ -101,6 +102,7 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
         })
       },
     },
+    has: (file) => loaded.has(realPath(file)),
     async quiet(ms) {
       for (let wait = lastLoad + ms - performance.now(); wait > 0; wait = lastLoad + ms - performance.now())
         await Bun.sleep(wait)
