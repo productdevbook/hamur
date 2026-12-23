@@ -18,9 +18,7 @@ export const reordered = (facts: PlanFacts, route: PlanRoute): boolean => facts.
 
 /** The handler routes of the entry end every request, so no stage after them answers. */
 export const settles = ({ terminal }: PlanRoute): boolean =>
-  terminal !== undefined &&
-  terminal.kind !== "none" &&
-  (terminal.kind === "options" || terminal.kind === "malformed" || !terminal.negotiates)
+  terminal !== undefined && terminal.kind !== "none" && !(terminal.kind === "handler" && terminal.negotiates)
 
 export const mayRender = (route: PlanRoute): boolean =>
   !settles(route) && (!route.entry || route.entry.page !== undefined || route.entry.malformed?.page === true)

@@ -48,8 +48,9 @@ The rules, limits and error messages behind the [Server](/server) guide. The sig
 Server route "/v1/x" (server/p.ts#b) conflicts with "/v1/x" (server/p.ts#a): duplicate GET /v1/x
 ```
 
-- A server route and a page can share a path.
-- The route wins for every method but `GET`, and for a `GET` whose `Accept` does not include `text/html`; otherwise the page wins.
+- A server route and a page can share a path. The route answers the methods it takes, and the page answers `GET` and `HEAD` where the route takes neither: beside a page at `/subscribe`, a `POST /subscribe` route leaves reading to the page, for any `Accept`.
+- A route that takes `GET` or `"*"` on a page's path wins for a request whose `Accept` does not include `text/html`; otherwise the page wins. The build warns about it ([HAMUR_W1194](/errors/HAMUR_W1194)).
+- Another method answers 405, whose `allow` names `GET, HEAD` too when the page answers them. A catch-all page such as `[...slug].tsx` leaves a path below it to its routes: a `GET` there of a route without one is a 405.
 
 ### What a route reads
 
@@ -195,7 +196,7 @@ A `CONNECT`, `TRACE` or `TRACK` request is answered `501 Not Implemented` as pla
 4. The `middleware` list of `defineServer`, outermost entry first: each module's list, each layer's from low priority to high, then the app's.
 5. The [OpenAPI document](/server#validated-routes-and-openapi) and the [GraphQL endpoint](/graphql), when they are on.
 6. A matching server route, a handler's `route` or a `raw` one.
-7. A path with routes but none for the method: 405 with `allow`.
+7. A path with routes but none for the method: 405 with `allow`. A `GET` or `HEAD` of a page's path goes on to the page.
 8. `/_hamur/fn/<id>`, the endpoint of a handler a page calls.
 9. With `app.trailingSlash: "redirect"`, a 308 to the path without its trailing slash when that path is a page; with `"always"`, a 308 to the path with one.
 10. A request whose `Accept` ranks another type above `text/html`, or as high while it names HTML only through `*/*`, and matches no page: a JSON 404. No `Accept` and `*/*` go on to step 12, except under a first path segment that only server routes use (`/api`), where only a request that prefers `text/html` does.

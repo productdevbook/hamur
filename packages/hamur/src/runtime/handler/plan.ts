@@ -898,10 +898,6 @@ export const STEP_ROWS: readonly StepRow[] = [
       const { rule, event } = ctx
       const { terminal } = ctx.found
       if (terminal.kind !== "options" && terminal.kind !== "not allowed") return undefined
-      if (terminal.kind === "not allowed" && terminal.negotiates) {
-        noteNegotiated(event)
-        if (acceptsHtml(ctx.input)) return undefined
-      }
       event.response.headers.set(
         "allow",
         terminal.kind === "not allowed" && rule.cors ? terminal.allowWithOptions : terminal.allow,
