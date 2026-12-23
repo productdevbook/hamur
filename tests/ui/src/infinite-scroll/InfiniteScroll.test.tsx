@@ -2085,6 +2085,70 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
   })
 
   describe('the start side', () => {
+    it.each([{ name: 'reset' }, { name: 'unmount' }])(
+      'restores native anchoring on $name during a start load',
+      async ({ name }) => {
+        const source = createSource({ first: 11 })
+        const actionsRef: { current: any } = { current: null }
+        const { unmount } = await render(<Posts source={source} start rootProps={{ actionsRef }} />)
+        const box = scroller()
+        box.style.setProperty('overflow-anchor', 'auto', 'important')
+        await perform(() => actionsRef.current.loadMore('start'))
+        expect(box.style.overflowAnchor).toBe('none')
+        if (name === 'reset') await perform(() => actionsRef.current.reset())
+        else unmount()
+        expect(box.style.overflowAnchor).toBe('auto')
+        expect(box.style.getPropertyPriority('overflow-anchor')).toBe('important')
+      },
+    )
+
+    it.each([
+      { name: 'the reader moves by the prepend height', anchor: 'auto', count: 1, top: 250 },
+      { name: 'feed padding changes', anchor: 'auto', padding: 20, top: 670 },
+      { name: 'the browser clamps a shrinking feed', anchor: 'none', shrink: true, count: 1, top: 150 },
+      { name: 'a parent is scaled', anchor: 'none', transform: 'scale(0.8)', top: 650 },
+      { name: 'a parent is zoomed', anchor: 'none', zoom: '0.8', top: 650 },
+    ])(
+      'preserves the reader position when $name',
+      async ({ anchor, count = 5, padding, shrink, transform, zoom, top }) => {
+        const source = createSource({ first: 11, count: 10, total: 30 })
+        const actionsRef: { current: any } = { current: null }
+        await render(
+          <Posts
+            source={source}
+            start
+            states={false}
+            triggers={false}
+            scrollerStyle={{ overflowAnchor: anchor, height: shrink ? '700px' : '300px' }}
+            rootProps={{ actionsRef, mode: 'manual' }}
+          />,
+        )
+        const box = scroller()
+        if (transform) box.parentElement!.style.transform = transform
+        if (zoom) box.parentElement!.style.zoom = zoom
+        await scrollTop(box, 250)
+        await perform(() => actionsRef.current.loadMore('start'))
+        expect(source.pendingOn('start')).toBe(true)
+        expect(box.scrollTop).toBe(250)
+        await perform(() => {
+          if (shrink) {
+            post(11).hidden = true
+            post(12).hidden = true
+          } else {
+            box.scrollTop = 150
+          }
+          if (padding) feed().style.paddingTop = padding + 'px'
+          source.finish('start', count)
+        })
+        await settleScroll()
+        await settleScroll()
+        expect(articles()).toHaveLength(10 + count)
+        if (shrink) expect(box.scrollHeight - box.clientHeight).toBe(200)
+        expect(box.scrollTop).toBe(top)
+        expect(box.style.overflowAnchor).toBe(anchor)
+      },
+    )
+
     it.each([
       { name: 'with the browser’s scroll anchoring', anchor: 'auto', move: 0 },
       { name: 'without it', anchor: 'none', move: 0 },
