@@ -1,4 +1,4 @@
-import { clampValue, formatNumber, valueToPercent } from './range'
+import { clampValue, formatNumber, getRangePercentage, valueToPercent } from './range'
 
 /** `-label` ids: the label of a control whose root has the given id. */
 export function getDefaultLabelId(id: string | null | undefined) {
@@ -598,6 +598,21 @@ export function getSliderIndicatorEdges(values: readonly number[], min: number, 
     start: valueToPercent(values[0], min, max),
     end: valueToPercent(values[values.length - 1], min, max),
   }
+}
+
+/**
+ * The Root's `--slider-range-start` and `--slider-range-end`, inherited by every part: the first
+ * and the last value as percentages of `min` to `max`, both measured from `min`. One value starts
+ * at `0%`.
+ */
+export function getSliderRootStyle(
+  values: readonly number[],
+  min: number,
+  max: number,
+): Record<string, string> {
+  const start = values.length > 1 ? getRangePercentage(values[0], min, max) : 0
+  const end = getRangePercentage(values[values.length - 1], min, max)
+  return { '--slider-range-start': `${start}%`, '--slider-range-end': `${end}%` }
 }
 
 export interface SliderThumbStyleOptions {

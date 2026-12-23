@@ -237,8 +237,8 @@
       "gzip": 29438
     },
     "media-player": {
-      "min": 148435,
-      "gzip": 44311
+      "min": 149067,
+      "gzip": 44006
     },
     "mention-input": {
       "min": 321996,
@@ -405,8 +405,8 @@
       "gzip": 12223
     },
     "slider": {
-      "min": 96900,
-      "gzip": 30380
+      "min": 97702,
+      "gzip": 30338
     },
     "sortable-list": {
       "min": 104880,
@@ -803,8 +803,8 @@
       "gzip": 29942
     },
     "media-player": {
-      "min": 155848,
-      "gzip": 46630
+      "min": 156480,
+      "gzip": 46313
     },
     "mention-input": {
       "min": 349879,
@@ -967,8 +967,8 @@
       "gzip": 12387
     },
     "slider": {
-      "min": 97636,
-      "gzip": 30798
+      "min": 98372,
+      "gzip": 30739
     },
     "sortable-list": {
       "min": 110788,
@@ -1365,8 +1365,8 @@
       "gzip": 30822
     },
     "media-player": {
-      "min": 166497,
-      "gzip": 46592
+      "min": 167129,
+      "gzip": 46311
     },
     "mention-input": {
       "min": 337120,
@@ -1529,8 +1529,8 @@
       "gzip": 12912
     },
     "slider": {
-      "min": 103724,
-      "gzip": 31492
+      "min": 104522,
+      "gzip": 31411
     },
     "sortable-list": {
       "min": 113743,
@@ -1927,8 +1927,8 @@
       "gzip": 33398
     },
     "media-player": {
-      "min": 198221,
-      "gzip": 53062
+      "min": 198853,
+      "gzip": 52729
     },
     "mention-input": {
       "min": 394745,
@@ -2091,8 +2091,8 @@
       "gzip": 14526
     },
     "slider": {
-      "min": 120327,
-      "gzip": 35298
+      "min": 120960,
+      "gzip": 35171
     },
     "sortable-list": {
       "min": 146090,
@@ -2493,8 +2493,8 @@
       "gzip": 28681
     },
     "media-player": {
-      "min": 150076,
-      "gzip": 44839
+      "min": 150823,
+      "gzip": 44527
     },
     "mention-input": {
       "min": 332514,
@@ -2657,8 +2657,8 @@
       "gzip": 12640
     },
     "slider": {
-      "min": 94845,
-      "gzip": 29806
+      "min": 95762,
+      "gzip": 29848
     },
     "sortable-list": {
       "min": 106757,
@@ -3059,8 +3059,8 @@
       "gzip": 31811
     },
     "media-player": {
-      "min": 156277,
-      "gzip": 46383
+      "min": 157215,
+      "gzip": 46163
     },
     "mention-input": {
       "min": 338843,
@@ -3223,8 +3223,8 @@
       "gzip": 14149
     },
     "slider": {
-      "min": 105802,
-      "gzip": 32506
+      "min": 106780,
+      "gzip": 32448
     },
     "sortable-list": {
       "min": 132338,
