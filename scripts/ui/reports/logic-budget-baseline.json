@@ -6594,21 +6594,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3412,
+        "lines": 3414,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4876,
+        "lines": 4878,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4632,
+        "lines": 4634,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,

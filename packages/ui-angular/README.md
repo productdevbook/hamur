@@ -3401,7 +3401,6 @@ Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
 }
 ```
 
-
 ### Animated Image
 
 Not in upstream. `AnimatedImage` is the array of Root, PlayControl, Picture, Source, Image and
@@ -3422,7 +3421,6 @@ before the directive runs.
 
 Without `stillSrc`, write the `<img hamurAnimatedImageImage>` and after it a
 `<canvas hamurAnimatedImageStill>`.
-
 
 ## Zoomable View
 
