@@ -574,24 +574,65 @@ export function createUnitStore(
     }
   }
 
-  // The graph names imported files, but an edit can start using a previously unused name
-  // from the same file. Bun leaves cross-unit imports external, so compare the imports it
-  // actually emitted. Leave re-exports and clauses the scanner cannot account for to Bun.
+  // Bun leaves cross-unit imports external. Compare the imports actually emitted, since a
+  // body edit can start using a previously unused name without changing the source imports.
   const scanner = new Bun.Transpiler({ loader: "js" })
-  function bindings(code: string): string | undefined {
+  function bindings(code: string, masked?: string) {
     const edges = scanner.scanImports(code).filter((edge) => edge.kind === "import-statement")
-    if (!edges.length) return ""
-    const statements = parseImports(code, mask(code, { jsx: false }))
+    if (!edges.length) return []
+    const statements = parseImports(code, masked ?? mask(code, { jsx: false }))
     if (statements.length !== edges.length || statements.some((s, i) => s.specifier !== edges[i]!.path)) return
-    return JSON.stringify(statements.map(({ start, end }) => code.slice(start, end)))
+    return statements
   }
 
-  async function sameBindings(key: string, unit: Built): Promise<boolean> {
+  // Bun ends an ESM unit with the list of local bindings it exports. An alias of an
+  // import can forward a missing name. Leave it, export * and unfamiliar output to Bun.
+  function localExports(code: string): Set<string> | undefined {
+    const masked = mask(code, { jsx: false })
+    const list = /(?:^|\n)export \{([^{}]*)\};\s*$/.exec(masked)?.[1]
+    if (!list) return
+    const imports = bindings(code, masked)
+    if (!imports) return
+    const imported = new Set(imports.flatMap((s) => s.bindings.map((b) => b.local)))
+    const local = new Set<string>()
+    for (const part of list.split(",")) {
+      const match = /^([\w$]+)(?: as ([\w$]+))?$/.exec(part.trim())
+      if (!match) return
+      if (!imported.has(match[1]!)) local.add(match[2] ?? match[1]!)
+    }
+    return local
+  }
+
+  async function linkedBindings(graph: Inputs, built: Map<string, Built>, key: string, unit: Built): Promise<boolean> {
     const name = unitName(key, entry, unit.format)
     const previous = await Bun.file(join(dir, name)).text()
     if (previous === unitText(name, unit)) return true
+    const before = bindings(previous)
     const next = bindings(unit.code)
-    return next !== undefined && next === bindings(previous)
+    if (!before || !next || before.length !== next.length) return false
+    for (const [index, statement] of next.entries()) {
+      const old = before[index]!
+      const { specifier, start, end, bindings: names } = statement
+      if (previous.slice(old.start, old.end) === unit.code.slice(start, end)) continue
+      if (old.specifier !== specifier || graph[key]?.format !== "esm") return false
+      if ([...old.bindings, ...names].some((binding) => binding.kind === "namespace")) return false
+      const edge = graph[key]!.imports.find((item) => {
+        if (item.kind !== "import-statement" || item.external) return false
+        const target = targetOf(item)
+        return graph[target]?.format === "esm" && specifier === `./${unitName(target, entry, "esm")}`
+      })
+      if (!edge) return false
+      const target = targetOf(edge)
+      const patch = built.get(target)
+      const current = patch ?? records.get(target)
+      if (!current || names.some(({ imported }) => !current.exports.includes(imported))) return false
+      if (graph[target]!.imports.some((item) => item.kind === "import-statement")) {
+        const code = patch?.code ?? (await Bun.file(join(dir, specifier)).text())
+        const local = localExports(code)
+        if (!local || names.some(({ imported }) => !local.has(imported))) return false
+      }
+    }
+    return true
   }
 
   /** Logs why the whole server is built for an edit, for `--log-level debug`. */
@@ -647,7 +688,7 @@ export function createUnitStore(
     }
     let relink: string | undefined
     await each([...result.built], async ([key, unit]) => {
-      if (!relink && !(await sameBindings(key, unit).catch(() => false))) relink = key
+      if (!relink && !(await linkedBindings(graph, result.built, key, unit).catch(() => false))) relink = key
     })
     if (relink) return whole(`the imports of ${relink} need linking`)
     if (graph !== inputs) return whole("a newer server build came first")
