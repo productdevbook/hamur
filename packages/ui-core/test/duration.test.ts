@@ -66,12 +66,19 @@ describe('duration: the string and its milliseconds', () => {
     expect(durationFromMilliseconds(999.6)).toBe('PT1S')
   })
 
-  it.each([{ ms: -1 }, { ms: Number.NaN }, { ms: Number.POSITIVE_INFINITY }])(
-    'has no string for $ms',
-    ({ ms }) => {
-      expect(durationFromMilliseconds(ms)).toBe(null)
-    },
-  )
+  it.each([
+    { ms: -1 },
+    { ms: Number.NaN },
+    { ms: Number.POSITIVE_INFINITY },
+    { ms: Number.MAX_SAFE_INTEGER + 1 },
+  ])('has no string for $ms', ({ ms }) => {
+    expect(durationFromMilliseconds(ms)).toBe(null)
+  })
+
+  it('reads the longest string it writes back', () => {
+    const text = durationFromMilliseconds(Number.MAX_SAFE_INTEGER)
+    expect(durationToMilliseconds(text)).toBe(Number.MAX_SAFE_INTEGER)
+  })
 })
 
 describe('duration: texts', () => {

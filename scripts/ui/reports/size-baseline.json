@@ -136,6 +136,10 @@
       "min": 208180,
       "gzip": 58821
     },
+    "duration-field": {
+      "min": 107288,
+      "gzip": 32928
+    },
     "editable": {
       "min": 82565,
       "gzip": 25591
@@ -682,6 +686,10 @@
       "min": 215974,
       "gzip": 61310
     },
+    "duration-field": {
+      "min": 110689,
+      "gzip": 34077
+    },
     "editable": {
       "min": 86259,
       "gzip": 26833
@@ -1224,6 +1232,10 @@
       "min": 220458,
       "gzip": 61284
     },
+    "duration-field": {
+      "min": 114490,
+      "gzip": 34643
+    },
     "editable": {
       "min": 88965,
       "gzip": 26561
@@ -1765,6 +1777,10 @@
     "drawer": {
       "min": 234133,
       "gzip": 63791
+    },
+    "duration-field": {
+      "min": 153558,
+      "gzip": 43832
     },
     "editable": {
       "min": 116847,
@@ -2312,6 +2328,10 @@
       "min": 214453,
       "gzip": 60562
     },
+    "duration-field": {
+      "min": 109259,
+      "gzip": 33442
+    },
     "editable": {
       "min": 83791,
       "gzip": 25642
@@ -2857,6 +2877,10 @@
     "drawer": {
       "min": 214298,
       "gzip": 60211
+    },
+    "duration-field": {
+      "min": 135085,
+      "gzip": 40407
     },
     "editable": {
       "min": 105449,

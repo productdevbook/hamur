@@ -2151,7 +2151,9 @@ a length of time. It passes `defineSegmentField` its own `resolveConfig` and the
 without `onIncompleteChange`, `forceLeadingZeros`, `placeholderValue`, `today` and `timeZone`. The
 hidden input is a `text` input with the duration string, a custom message outside `min` and `max`,
 and a form reset reports the default value with the reason `none`. A literal's text follows the
-number before it, so a renderer reads it from the model's segment of the same `index`.
+number before it, so a renderer reads it from the model's segment of the same `index`. A pasted
+duration keeps the units its segments do not show, and a `step` no segment can move by is a
+development warning.
 `test/primitive/duration-field.test.ts` covers it.
 
 ## Calendars

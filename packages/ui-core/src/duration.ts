@@ -79,19 +79,17 @@ export function durationToMilliseconds(value: unknown): number | null {
 /**
  * The HTML duration string of `ms`, rounded to whole milliseconds and balanced to `largestUnit`:
  * `PT48H` with hours on top, `P2D` with days. Units of zero are left out, and zero is `PT0S`.
- * `null` for a negative or non-finite number.
+ * `null` for a negative or non-finite number, or for more than `durationToMilliseconds` reads.
  */
 export function durationFromMilliseconds(
   ms: number,
   largestUnit: DurationLargestUnit = 'hours',
 ): string | null {
-  if (!Number.isFinite(ms) || ms < 0) {
+  const whole = Math.round(ms)
+  if (!Number.isSafeInteger(whole) || ms < 0) {
     return null
   }
-  const { days, hours, minutes, seconds, milliseconds } = balanceDuration(
-    Math.round(ms),
-    largestUnit,
-  )
+  const { days, hours, minutes, seconds, milliseconds } = balanceDuration(whole, largestUnit)
   let clock = ''
   if (hours !== 0) {
     clock += `${hours}H`

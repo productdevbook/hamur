@@ -4,7 +4,7 @@
 
 A length of time typed in segments, such as 1 hr 30 min. Each segment is a real input, as in [DateField](date-field), with the unit written beside it. The value is an ISO 8601 duration string such as `'PT1H30M'` or `'P2DT3H'`, `'PT0S'` for zero and `null` for empty. It is balanced to `largestUnit` (hours by default): 90 minutes is reported as `'PT1H30M'`, and two days as `'PT48H'`, never `'P2D'`. A controlled value written another way is shown balanced and is not reported back until the user edits it. An empty segment counts as 0 once another is filled, so typing 30 minutes reports `'PT30M'`. `durationToMilliseconds` and `durationFromMilliseconds` from `@hamur/ui-core` convert to and from a number.
 
-`largestUnit` is `'days'`, `'hours'`, `'minutes'` or `'seconds'`, and `granularity`, the finest segment, is `'hour'`, `'minute'`, `'second'` or `'millisecond'`; without it the minute is the finest, or a smaller unit when `step` (in seconds) needs one. `step` sets how far an arrow key moves and does not make a value invalid. `min` and `max` are duration strings: a value outside them is marked invalid without blocking the typing. The first segment ends at `max`, or at 999 without one. `unitDisplay` is `'short'`, `'narrow'` or `'none'`; `'none'` shows `1:30:00`, and the page must then say which units those are.
+`largestUnit` is `'days'`, `'hours'`, `'minutes'` or `'seconds'`, and `granularity`, the finest segment, is `'hour'`, `'minute'`, `'second'` or `'millisecond'`; without it the minute is the finest, or a smaller unit when `step` (in seconds) needs one. `step` sets how far an arrow key moves and does not make a value invalid. It is a whole number of one segment's unit and fits that segment, such as 30, 900 or 3600: with 90 or 5400 the arrow keys move by 1 and the field warns in development. `min` and `max` are duration strings: a value outside them is marked invalid without blocking the typing. The first segment ends at `max`, or at 999 without one. `unitDisplay` is `'short'`, `'narrow'` or `'none'`; `'none'` shows `1:30:00`, and the page must then say which units those are.
 
 For a single unit, such as a timeout in minutes, a [NumberField](number-field) or `<input type="number">` is enough. The platform has no input for a duration: `<input type="time">` holds a time of day, not a length. Not in this version: weeks, months, years, negative durations and typed text such as "1h 30m".
 
@@ -17,7 +17,7 @@ Group of spin buttons, one real input per segment
 | Keys | Does | Part | Test |
 | --- | --- | --- | --- |
 | Digits | Types into the segment and moves on when no further digit fits | Segment | `../behavior-tests/src/duration-field/DurationField.test.tsx` "moves on from the top segment after three digits without a max" |
-| `:`, `.`, space | Move on from a filled segment | Segment | `../behavior-tests/src/duration-field/DurationField.test.tsx` "moves on from a filled segment with \"%s\"" |
+| `:`, `.`, space | Move on from a filled segment; after a segment that moved on by itself they do nothing | Segment | `../behavior-tests/src/duration-field/DurationField.test.tsx` "moves on from a filled segment with \"%s\"" |
 | `ArrowUp`, `ArrowDown` | Step by one, or by `step`. A lower segment wraps without carrying; the first one stops at its ends | Segment | `../behavior-tests/src/duration-field/DurationField.test.tsx` "wraps a lower segment without carrying" |
 | `PageUp`, `PageDown` | Step days by 7, hours by 6, minutes and seconds by 15 | Segment | `../behavior-tests/src/duration-field/DurationField.test.tsx` "moves by PageUp, Home and End" |
 | `Home`, `End` | Set the segment to its smallest or largest number | Segment | `../behavior-tests/src/duration-field/DurationField.test.tsx` "stops the top segment at both ends" |
@@ -29,7 +29,7 @@ Group of spin buttons, one real input per segment
 
 ## Paste
 
-A duration string (`PT90M`), or exactly as many numbers as there are segments (`1:30`), fills the field. Text with letters or a leading minus is ignored, as is a set with a number too large for its segment. Other digits are typed into the focused segment.
+A duration string (`PT90M`), or exactly as many numbers as there are segments (`1:30`), fills the field. A pasted string keeps units finer than the segments, as a value does, until the next edit. Text with letters or a leading minus is ignored, as is a set with a number too large for its segment. Digits that are not a whole set are typed into the focused segment.
 
 ## Accessibility
 

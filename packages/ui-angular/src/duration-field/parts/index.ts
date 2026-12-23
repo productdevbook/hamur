@@ -31,7 +31,7 @@ export class DurationFieldRoot extends SegmentFieldRootBase {
   readonly largestUnit = input<'days' | 'hours' | 'minutes' | 'seconds'>('hours')
   /** The finest segment shown: the minute, or finer when `step` needs it. */
   readonly granularity = input<'hour' | 'minute' | 'second' | 'millisecond' | undefined>(undefined)
-  /** How far an arrow key moves, in seconds. */
+  /** How far an arrow key moves, in seconds: a whole number of one segment's unit, within it. */
   readonly step = input<number | undefined, unknown>(undefined, { transform: toOptionalNumber })
   /** How the unit words are written; `none` separates the numbers with the time separator. */
   readonly unitDisplay = input<'short' | 'narrow' | 'none'>('short')

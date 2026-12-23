@@ -1,14 +1,19 @@
 'use client'
 import type * as React from 'react'
-import type { DurationFieldUnitDisplay, DurationLargestUnit, TimeGranularity } from '@hamur/ui-core'
+import type {
+  DurationFieldUnitDisplay,
+  DurationLargestUnit,
+  REASONS,
+  TimeGranularity,
+} from '@hamur/ui-core'
 import { durationFieldPrimitive } from '@hamur/ui-dom/duration-field'
 import { createSegmentFieldRoot } from '../../internals/segment-field/segmentField'
 import type {
   DateFieldRootBaseProps,
-  DateFieldRootChangeEventDetails,
   DateFieldRootChangeEventReason,
   DateFieldRootState,
 } from '../../date-field/root/DateFieldRootImpl'
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails'
 
 /**
  * Groups all parts of a field that edits a length of time in segments (days, hours, minutes,
@@ -36,7 +41,7 @@ export interface DurationFieldRootProps extends Omit<
    * Event handler called when the value changes, `null` once every segment is empty.
    */
   onValueChange?:
-    | ((value: string | null, eventDetails: DateFieldRootChangeEventDetails) => void)
+    | ((value: string | null, eventDetails: DurationFieldRootChangeEventDetails) => void)
     | undefined
   /**
    * The shortest valid duration. A shorter one is invalid; typing is not blocked.
@@ -57,7 +62,8 @@ export interface DurationFieldRootProps extends Omit<
    */
   granularity?: TimeGranularity | undefined
   /**
-   * How far an arrow key moves, in seconds. It does not make a value invalid.
+   * How far an arrow key moves, in seconds: a whole number of one segment's unit, within that
+   * segment (`900`, not `90` or `5400`). It does not make a value invalid.
    */
   step?: number | undefined
   /**
@@ -70,12 +76,15 @@ export interface DurationFieldRootProps extends Omit<
 export namespace DurationFieldRoot {
   export type State = DateFieldRootState
   export type Props = DurationFieldRootProps
-  export type ChangeEventReason = DateFieldRootChangeEventReason
-  export type ChangeEventDetails = DateFieldRootChangeEventDetails
+  export type ChangeEventReason = DurationFieldRootChangeEventReason
+  export type ChangeEventDetails = DurationFieldRootChangeEventDetails
 }
 
-export type {
-  DateFieldRootState as DurationFieldRootState,
-  DateFieldRootChangeEventDetails as DurationFieldRootChangeEventDetails,
-  DateFieldRootChangeEventReason as DurationFieldRootChangeEventReason,
-}
+export type DurationFieldRootChangeEventReason =
+  | DateFieldRootChangeEventReason
+  | typeof REASONS.none
+
+export type DurationFieldRootChangeEventDetails =
+  BaseUIChangeEventDetails<DurationFieldRootChangeEventReason>
+
+export type { DateFieldRootState as DurationFieldRootState }

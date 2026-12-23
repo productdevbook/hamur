@@ -798,7 +798,7 @@
         },
         {
           "name": "onValueChange",
-          "type": "((value: string | null, eventDetails: DateFieldRootChangeEventDetails) => void)",
+          "type": "((value: string | null, eventDetails: DurationFieldRootChangeEventDetails) => void)",
           "default": null,
           "required": false,
           "description": "Event handler called when the value changes, `null` once every segment is empty.",
@@ -971,7 +971,7 @@
           "type": "number",
           "default": null,
           "required": false,
-          "description": "How far an arrow key moves, in seconds. It does not make a value invalid.",
+          "description": "How far an arrow key moves, in seconds: a whole number of one segment's unit, within that\nsegment (`900`, not `90` or `5400`). It does not make a value invalid.",
           "kind": "prop",
           "frameworks": {
             "react": {

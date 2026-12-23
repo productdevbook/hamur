@@ -47,7 +47,9 @@ export const durationFieldPrimitive = /* @__PURE__ */ defineSegmentField(
     granularity: /* @__PURE__ */ opt.enum(['hour', 'minute', 'second', 'millisecond'] as const, {
       doc: 'The finest segment shown: the minute, or finer when `step` needs it.',
     }),
-    step: /* @__PURE__ */ opt.number({ doc: 'How far an arrow key moves, in seconds.' }),
+    step: /* @__PURE__ */ opt.number({
+      doc: "How far an arrow key moves, in seconds: a whole number of one segment's unit, within it.",
+    }),
     unitDisplay: /* @__PURE__ */ opt.enum(['short', 'narrow', 'none'] as const, {
       default: 'short',
       doc: 'How the unit words are written; `none` separates the numbers with the time separator.',

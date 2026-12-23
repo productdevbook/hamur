@@ -1,9 +1,13 @@
-import type { DurationFieldUnitDisplay, DurationLargestUnit, TimeGranularity } from '@hamur/ui-core'
+import type {
+  ChangeEventDetails as CoreChangeEventDetails,
+  DurationFieldUnitDisplay,
+  DurationLargestUnit,
+  TimeGranularity,
+} from '@hamur/ui-core'
 import { durationFieldPrimitive } from '@hamur/ui-dom/duration-field'
 import { createSegmentFieldRoot } from '../date-field/segmentField'
 import type {
   DateFieldRootBaseProps,
-  DateFieldRootChangeEventDetails,
   DateFieldRootChangeEventReason,
   DateFieldRootState,
 } from '../date-field/DateFieldRoot'
@@ -34,7 +38,7 @@ export interface DurationFieldRootProps extends Omit<
    * Event handler called when the value changes, `null` once every segment is empty.
    */
   onValueChange?:
-    | ((value: string | null, eventDetails: DateFieldRootChangeEventDetails) => void)
+    | ((value: string | null, eventDetails: DurationFieldRootChangeEventDetails) => void)
     | undefined
   /**
    * The shortest valid duration. A shorter one is invalid; typing is not blocked.
@@ -55,7 +59,8 @@ export interface DurationFieldRootProps extends Omit<
    */
   granularity?: TimeGranularity | undefined
   /**
-   * How far an arrow key moves, in seconds. It does not make a value invalid.
+   * How far an arrow key moves, in seconds: a whole number of one segment's unit, within that
+   * segment (`900`, not `90` or `5400`). It does not make a value invalid.
    */
   step?: number | undefined
   /**
@@ -66,8 +71,9 @@ export interface DurationFieldRootProps extends Omit<
 }
 
 export type DurationFieldRootState = DateFieldRootState
-export type DurationFieldRootChangeEventReason = DateFieldRootChangeEventReason
-export type DurationFieldRootChangeEventDetails = DateFieldRootChangeEventDetails
+export type DurationFieldRootChangeEventReason = DateFieldRootChangeEventReason | 'none'
+export type DurationFieldRootChangeEventDetails =
+  CoreChangeEventDetails<DurationFieldRootChangeEventReason>
 
 export namespace DurationFieldRoot {
   export type State = DurationFieldRootState

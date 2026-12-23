@@ -1,3 +1,4 @@
+import type { ChangeEventDetails } from '@hamur/ui-core'
 import { durationFieldPrimitive } from '@hamur/ui-dom/duration-field'
 import { createParts } from '../primitive'
 import {
@@ -7,6 +8,16 @@ import {
   DateFieldSegment,
 } from '../date-field'
 import { segmentFieldRoot } from '../segment-field'
+
+export type DurationFieldRootChangeEventReason =
+  | 'type'
+  | 'step'
+  | 'paste'
+  | 'clear'
+  | 'blur'
+  | 'none'
+export type DurationFieldRootChangeEventDetails =
+  ChangeEventDetails<DurationFieldRootChangeEventReason>
 
 const parts = createParts(durationFieldPrimitive, { root: 'div' }, segmentFieldRoot)
 
@@ -23,7 +34,6 @@ export type {
   DateFieldClearState as DurationFieldClearState,
   DateFieldInputState as DurationFieldInputState,
   DateFieldParts as DurationFieldParts,
-  DateFieldRootChangeEventDetails as DurationFieldRootChangeEventDetails,
   DateFieldRootState as DurationFieldRootState,
   DateFieldSegmentState as DurationFieldSegmentState,
 } from '../date-field'

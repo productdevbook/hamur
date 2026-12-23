@@ -12,6 +12,17 @@ export function Duration(props: { rootProps?: Record<string, any> }) {
   )
 }
 
+/** Duration in a form, for the value every adapter submits, with or without a hidden input. */
+export function DurationForm(props: { rootProps?: Record<string, any> }) {
+  return (
+    <form>
+      <Duration rootProps={{ name: 'length', ...props.rootProps }} />
+    </form>
+  )
+}
+
+export const submitted = () => new FormData(document.querySelector('form')!).get('length')
+
 export function seg(type: string): HTMLInputElement {
   const found = document.querySelector<HTMLInputElement>(`input[data-type="${type}"]`)
   if (!found) {

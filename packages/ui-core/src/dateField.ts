@@ -243,7 +243,7 @@ export function formatDateTimeParts(
 // ---------------------------------------------------------------------------------------------
 
 export interface FieldConfigInput {
-  kind: DateFieldKind
+  kind: Exclude<DateFieldKind, 'duration'>
   locale?: string | undefined
   hourCycle?: 12 | 24 | undefined
   granularity?: TimeGranularity | undefined
@@ -264,7 +264,10 @@ export interface FieldConfig {
   hourCycle: 12 | 24
   /** `'day'` for a date, `'month'` or `'year'` for those kinds; otherwise the finest time segment shown. */
   granularity: 'day' | 'month' | 'year' | TimeGranularity
-  /** The native `step`: days for a date, seconds for a time; `null` when it is the default. */
+  /**
+   * The native `step`: days for a date, seconds for a time or a duration; `null` when it is the
+   * default, or when no segment of a duration can move by it.
+   */
   step: number | null
   /** The size of one arrow key press in each segment. */
   increments: Record<FieldEditableType, number>
@@ -287,6 +290,8 @@ export interface FieldConfig {
 export interface FieldRules {
   /** The segment that stops at its ends instead of wrapping. */
   stops: FieldEditableType
+  /** The number that tells when `stops` is full while typing. A larger one is kept, not restarted. */
+  typingMax: number
   /** The parts of a value string, finer numbers than the segments show included. */
   partsFromValue(value: unknown): FieldParts | null
   valueFromParts(parts: FieldParts): string | null
@@ -1040,6 +1045,11 @@ function setPart(
   return clamp && (type === 'month' || type === 'year') ? clampFieldDay(config, next) : next
 }
 
+/** A character that moves on from a filled segment: a separator or a space. */
+export function isFieldSeparator(char: string) {
+  return /^[\s\p{P}\p{S}]$/u.test(char)
+}
+
 /**
  * One typed character in a segment. Digits fill numeric segments (a digit that cannot extend the
  * number restarts it); letters pick a month by its name or a day period; a separator or a space
@@ -1055,17 +1065,19 @@ export function typeCharacter(
   const char = toAsciiDigits(character)
   if (/^[0-9]$/.test(char) && type !== 'dayPeriod') {
     const previous = /^\d*$/.test(buffer) ? buffer : ''
-    const { min, max } = getSegmentBounds(config, type, parts)
+    const bounds = getSegmentBounds(config, type, parts)
+    const stops = config.rules?.stops === type
+    const max = stops ? config.rules!.typingMax : bounds.max
     const length = String(max).length
     let next = previous + char
     let number = Number(next)
-    if (next.length > length || number > max) {
+    if (next.length > length || (number > max && !stops)) {
       next = char
       number = Number(char)
     }
     const advance = next.length >= length || number * 10 > max
     const complete = type !== 'year' || next.length >= 4
-    if (number < min) {
+    if (number < bounds.min) {
       return { parts: setPart(config, parts, type, null), buffer: next, advance: false }
     }
     return {
@@ -1112,8 +1124,7 @@ export function typeCharacter(
     }
     return { parts, buffer, advance: false }
   }
-  // A separator or a space moves on once the segment has a value.
-  return { parts, buffer: '', advance: parts[type] !== null && /^[\s\p{P}\p{S}]$/u.test(char) }
+  return { parts, buffer: '', advance: parts[type] !== null && isFieldSeparator(char) }
 }
 
 /** The number a key press adds in each segment (Page Up and Page Down). */

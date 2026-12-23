@@ -3,8 +3,8 @@
     <hamur-field-label><label>Rental period</label></hamur-field-label>
     <hamur-duration-field
       class="duration-box"
+      id="rental-period"
       largest-unit="days"
-      default-value="P2DT3H"
     >
       <hamur-duration-field-input class="duration-box-input"></hamur-duration-field-input>
     </hamur-duration-field>
@@ -13,9 +13,9 @@
     <hamur-field-label><label>Lap time</label></hamur-field-label>
     <hamur-duration-field
       class="duration-box"
+      id="lap-time"
       largest-unit="minutes"
       granularity="millisecond"
-      default-value="PT1M42.5S"
     >
       <hamur-duration-field-input class="duration-box-input"></hamur-duration-field-input>
     </hamur-duration-field>
@@ -24,9 +24,9 @@
     <hamur-field-label><label>Clip length (h:mm:ss)</label></hamur-field-label>
     <hamur-duration-field
       class="duration-box"
+      id="clip-length"
       unit-display="none"
       granularity="second"
-      default-value="PT1H4M30S"
     >
       <hamur-duration-field-input class="duration-box-input"></hamur-duration-field-input>
     </hamur-duration-field>
@@ -36,4 +36,8 @@
 <script type="module">
   import '@hamur/ui-web/field'
   import '@hamur/ui-web/duration-field'
+
+  document.querySelector('#rental-period').value = 'P2DT3H'
+  document.querySelector('#lap-time').value = 'PT1M42.5S'
+  document.querySelector('#clip-length').value = 'PT1H4M30S'
 </script>

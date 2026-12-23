@@ -56,7 +56,7 @@ export interface DurationFieldConfigInput {
   largestUnit?: DurationLargestUnit | undefined
   /** The finest segment shown; the largest unit when that is finer. */
   granularity?: TimeGranularity | undefined
-  /** Seconds. */
+  /** Seconds: a whole number of one segment's unit, within that segment. Another one has no effect. */
   step?: number | undefined
   /** A duration string, which bounds the top segment. */
   max?: string | undefined
@@ -158,7 +158,7 @@ export function resolveDurationFieldConfig(input: DurationFieldConfigInput): Fie
   )
   const types = SEGMENT_TYPES.slice(start, end + 1)
   const finest = types[types.length - 1]
-  const step = input.step !== undefined && input.step > 0 ? input.step : null
+  let step: number | null = null
 
   const increments: Record<FieldEditableType, number> = {
     year: 1,
@@ -170,11 +170,12 @@ export function resolveDurationFieldConfig(input: DurationFieldConfigInput): Fie
     millisecond: 1,
     dayPeriod: 1,
   }
-  if (step !== null) {
-    const ms = Math.round(step * 1000)
+  if (input.step !== undefined) {
+    const ms = Math.round(input.step * 1000)
     const stepped = types.find((type) => ms >= segmentMs(type) && ms % segmentMs(type) === 0)
     if (stepped && (stepped === top || ms / segmentMs(stepped) <= SEGMENT_MAX[stepped])) {
       increments[stepped] = ms / segmentMs(stepped)
+      step = input.step
     }
   }
 
@@ -223,6 +224,8 @@ export function resolveDurationFieldConfig(input: DurationFieldConfigInput): Fie
     periods: ['', ''],
     rules: {
       stops: top,
+      // Alone, the segment has no next one to move on to, so it takes digits past a short `max`.
+      typingMax: types.length > 1 ? topMax : Math.max(topMax, DURATION_FIELD_TOP_MAX),
       partsFromValue,
       valueFromParts(parts) {
         if (!isFieldStarted(config, parts)) {

@@ -5,7 +5,18 @@ import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer, pasteText } from '#test-utils'
 import { screen } from '@mui/internal-test-utils'
 import { settle } from '../neutral/timing'
-import { blur, Duration, editable, focus, hidden, seg, texts, unitText } from './fixtures'
+import {
+  blur,
+  Duration,
+  DurationForm,
+  editable,
+  focus,
+  hidden,
+  seg,
+  submitted,
+  texts,
+  unitText,
+} from './fixtures'
 
 /**
  * The behavior tests of DurationField. Upstream has no duration field, so this file is the spec.
@@ -77,7 +88,7 @@ describe('<DurationField />', () => {
 
     it('shows milliseconds and reads their fraction', async () => {
       await render(
-        <Duration
+        <DurationForm
           rootProps={{
             largestUnit: 'seconds',
             granularity: 'millisecond',
@@ -87,7 +98,7 @@ describe('<DurationField />', () => {
       )
       expect(editable()).toEqual(['second', 'millisecond'])
       expect(seg('millisecond')).toHaveValue('250')
-      expect(hidden()).toHaveValue('PT0.25S')
+      expect(submitted()).toBe('PT0.25S')
     })
 
     it('separates the numbers with the time separator with unitDisplay="none"', async () => {
@@ -120,7 +131,7 @@ describe('<DurationField />', () => {
   describe('typing', () => {
     it('reports one value typed across the segments', async () => {
       const onValueChange = vi.fn()
-      const { user } = await render(<Duration rootProps={{ onValueChange }} />)
+      const { user } = await render(<DurationForm rootProps={{ onValueChange }} />)
       await focus('hour')
       await user.keyboard('1:30')
       expect(seg('minute')).toHaveFocus()
@@ -128,7 +139,7 @@ describe('<DurationField />', () => {
         ['PT1H', 'type'],
         ['PT1H30M', 'type'],
       ])
-      expect(hidden()).toHaveValue('PT1H30M')
+      expect(submitted()).toBe('PT1H30M')
     })
 
     it.each([':', '.', ' '])('moves on from a filled segment with "%s"', async (separator) => {
@@ -153,6 +164,17 @@ describe('<DurationField />', () => {
       await focus('hour')
       await user.keyboard('3')
       expect(seg('minute')).toHaveFocus()
+    })
+
+    it('replaces a filled duration typed with its separators', async () => {
+      const { user } = await render(
+        <DurationForm
+          rootProps={{ defaultValue: 'PT1H10M20S', max: 'PT24H', granularity: 'second' }}
+        />,
+      )
+      await focus('hour')
+      await user.keyboard('12:30:45')
+      expect(submitted()).toBe('PT12H30M45S')
     })
 
     it('keeps focus on a full segment with autoAdvance={false}', async () => {
@@ -284,6 +306,23 @@ describe('<DurationField />', () => {
       expect(reported(onValueChange)).toEqual([[value, 'paste']])
     })
 
+    it('keeps the seconds of a pasted duration', async () => {
+      await render(<DurationForm />)
+      await focus('hour')
+      await pasteText(seg('hour'), 'PT45S')
+      expect(submitted()).toBe('PT45S')
+      expect(group()).toHaveAccessibleName('Length 45 seconds')
+    })
+
+    it('ignores a number too large for a single segment', async () => {
+      const onValueChange = vi.fn()
+      await render(<Duration rootProps={{ largestUnit: 'minutes', max: 'PT90M', onValueChange }} />)
+      await focus('minute')
+      await pasteText(seg('minute'), '120')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(seg('minute')).toHaveValue('')
+    })
+
     it.each(['1h 30m', '-1:30', '1:75', 'P1M'])('ignores %s', async (text) => {
       const onValueChange = vi.fn()
       await render(<Duration rootProps={{ onValueChange }} />)
@@ -318,20 +357,26 @@ describe('<DurationField />', () => {
     })
 
     it('keeps a finer precision until an edit', async () => {
-      const { user } = await render(<Duration rootProps={{ defaultValue: 'PT1H30M15S' }} />)
-      expect(hidden()).toHaveValue('PT1H30M15S')
+      const { user } = await render(<DurationForm rootProps={{ defaultValue: 'PT1H30M15S' }} />)
+      expect(submitted()).toBe('PT1H30M15S')
       await focus('minute')
       await blur()
-      expect(hidden()).toHaveValue('PT1H30M15S')
+      expect(submitted()).toBe('PT1H30M15S')
       await focus('minute')
       await user.keyboard('{ArrowUp}')
-      expect(hidden()).toHaveValue('PT1H31M')
+      expect(submitted()).toBe('PT1H31M')
     })
 
     it('warns about a value that is not a duration', async () => {
       await expect(async () => {
         await render(<Duration rootProps={{ value: 'P1M' }} />)
       }).toWarnDev('DurationField: `value` must be')
+    })
+
+    it('warns about a step no segment can move by', async () => {
+      await expect(async () => {
+        await render(<Duration rootProps={{ step: 90 }} />)
+      }).toWarnDev('DurationField: `step` (90)')
     })
 
     it('clears from Clear', async () => {
@@ -410,11 +455,8 @@ describe('<DurationField />', () => {
       { value: 'PT2H', invalid: false },
       { value: 'PT2H1M', invalid: true },
     ])('$value between PT1H and PT2H is invalid: $invalid', async ({ value, invalid }) => {
-      await render(
-        <Duration rootProps={{ min: 'PT1H', max: 'PT2H', defaultValue: value, name: 'length' }} />,
-      )
+      await render(<Duration rootProps={{ min: 'PT1H', max: 'PT2H', defaultValue: value }} />)
       expect(group().hasAttribute('data-invalid')).toBe(invalid)
-      expect(hidden().validity.customError).toBe(invalid)
     })
 
     it('accepts a typed number above max and marks it', async () => {
@@ -423,6 +465,18 @@ describe('<DurationField />', () => {
       await focus('hour')
       await user.keyboard('3')
       expect(reported(onValueChange)).toEqual([['PT3H', 'type']])
+      expect(group()).toHaveAttribute('data-invalid')
+    })
+
+    it.each([
+      { max: 'PT24H', largestUnit: 'hours', text: '25:30', value: 'PT25H30M' },
+      { max: 'PT5M', largestUnit: 'minutes', text: '12', value: 'PT12M' },
+    ])('keeps every digit of $text above $max', async ({ max, largestUnit, text, value }) => {
+      const { user } = await render(<DurationForm rootProps={{ max, largestUnit }} />)
+      await focus(largestUnit.slice(0, -1))
+      await user.keyboard(text)
+      await blur()
+      expect(submitted()).toBe(value)
       expect(group()).toHaveAttribute('data-invalid')
     })
   })
@@ -437,6 +491,18 @@ describe('<DurationField />', () => {
       expect(hidden()).toBeRequired()
       expect(hidden()).not.toHaveAttribute('min')
       expect(hidden()).not.toHaveAttribute('max')
+    })
+
+    it.each([
+      { value: 'PT30M', invalid: true },
+      { value: 'PT1H', invalid: false },
+      { value: 'PT2H', invalid: false },
+      { value: 'PT2H1M', invalid: true },
+    ])('has a validity message for $value: $invalid', async ({ value, invalid }) => {
+      await render(
+        <Duration rootProps={{ min: 'PT1H', max: 'PT2H', defaultValue: value, name: 'length' }} />,
+      )
+      expect(hidden().validity.customError).toBe(invalid)
     })
 
     it('is missing while required and empty', async () => {

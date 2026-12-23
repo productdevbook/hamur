@@ -83,6 +83,16 @@ describe('duration field: segments', () => {
     expect(resolveDurationFieldConfig(input).increments[type]).toBe(amount)
   })
 
+  it.each<{ input: DurationFieldConfigInput; step: number | null }>([
+    { input: { step: 900 }, step: 900 },
+    { input: { step: 1 }, step: 1 },
+    { input: { step: 90 }, step: null },
+    { input: { step: 5400 }, step: null },
+    { input: { step: 30, granularity: 'minute' }, step: null },
+  ])('has the step $step for $input', ({ input, step }) => {
+    expect(resolveDurationFieldConfig(input).step).toBe(step)
+  })
+
   it('writes the unit words, the lower segments padded', () => {
     expect(row(HM, 'PT1H5M')).toBe('1 hr 05 min')
     expect(row(HM, null)).toBe('hh hr mm min')
@@ -253,6 +263,22 @@ describe('duration field: editing', () => {
     const day = resolveDurationFieldConfig({ max: 'PT24H' })
     expect(typeAll(day, 'hour', '1230')).toMatchObject({ parts: { hour: 12, minute: 30 } })
     expect(typeAll(day, 'hour', '330')).toMatchObject({ parts: { hour: 3, minute: 30 } })
+  })
+
+  it.each<{ input: DurationFieldConfigInput; text: string; value: string; over: string }>([
+    { input: { max: 'PT24H' }, text: '2530', value: 'PT25H30M', over: 'PT24H' },
+    {
+      input: { max: 'PT90M', largestUnit: 'minutes' },
+      text: '120',
+      value: 'PT120M',
+      over: 'PT90M',
+    },
+    { input: { max: 'PT5M', largestUnit: 'minutes' }, text: '12', value: 'PT12M', over: 'PT5M' },
+  ])('keeps the digits of $text above $over', ({ input, text, value, over }) => {
+    const config = resolveDurationFieldConfig(input)
+    const { parts } = typeAll(config, config.types[0], text)
+    expect(valueFromParts(config, parts)).toBe(value)
+    expect(getRangeError('duration', value, undefined, over)).toBe('over')
   })
 
   it.each([{ separator: ':' }, { separator: '.' }, { separator: ' ' }])(

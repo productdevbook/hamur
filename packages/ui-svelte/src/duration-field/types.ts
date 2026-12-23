@@ -1,11 +1,16 @@
-import type { DurationFieldUnitDisplay, DurationLargestUnit, TimeGranularity } from '@hamur/ui-core'
-import type { DateFieldRootBaseProps, DateFieldRootChangeEventDetails } from '../date-field/types'
+import type {
+  ChangeEventDetails,
+  DurationFieldUnitDisplay,
+  DurationLargestUnit,
+  TimeGranularity,
+} from '@hamur/ui-core'
+import type { DateFieldRootBaseProps, DateFieldRootChangeEventReason } from '../date-field/types'
 
-export type {
-  DateFieldRootState as DurationFieldRootState,
-  DateFieldRootChangeEventReason as DurationFieldRootChangeEventReason,
-  DateFieldRootChangeEventDetails as DurationFieldRootChangeEventDetails,
-} from '../date-field/types'
+export type { DateFieldRootState as DurationFieldRootState } from '../date-field/types'
+
+export type DurationFieldRootChangeEventReason = DateFieldRootChangeEventReason | 'none'
+export type DurationFieldRootChangeEventDetails =
+  ChangeEventDetails<DurationFieldRootChangeEventReason>
 
 export interface DurationFieldRootProps extends Omit<
   DateFieldRootBaseProps,
@@ -23,7 +28,7 @@ export interface DurationFieldRootProps extends Omit<
    * Event handler called when the value changes, `null` once every segment is empty.
    */
   onValueChange?:
-    | ((value: string | null, details: DateFieldRootChangeEventDetails) => void)
+    | ((value: string | null, details: DurationFieldRootChangeEventDetails) => void)
     | undefined
   /**
    * The shortest valid duration. A shorter one is invalid; typing is not blocked.
@@ -44,7 +49,8 @@ export interface DurationFieldRootProps extends Omit<
    */
   granularity?: TimeGranularity | undefined
   /**
-   * How far an arrow key moves, in seconds. It does not make a value invalid.
+   * How far an arrow key moves, in seconds: a whole number of one segment's unit, within that
+   * segment (`900`, not `90` or `5400`). It does not make a value invalid.
    */
   step?: number | undefined
   /**

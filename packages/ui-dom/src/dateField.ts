@@ -17,6 +17,7 @@ import {
   getRangeError,
   getSegmentText,
   isFieldComplete,
+  isFieldSeparator,
   isFieldStarted,
   isLocaleRtl,
   isValidDate,
@@ -45,6 +46,7 @@ import type {
   DurationLargestUnit,
   FieldChangeReason,
   FieldConfig,
+  FieldConfigInput,
   FieldEditableType,
   FieldHiddenInput,
   FieldParts,
@@ -131,6 +133,8 @@ export interface DateFieldModel {
 interface Typing {
   type: FieldEditableType | null
   buffer: string
+  /** A full segment moved focus here, so a separator typed now is the one that ends it. */
+  advanced?: boolean | undefined
 }
 
 const COMPONENT_NAMES: Record<DateFieldKind, string> = {
@@ -158,6 +162,10 @@ const CC_EXP_WARNING = (kind: DateFieldKind) =>
   `${COMPONENT_NAMES[kind]}: \`autoComplete="cc-exp"\` names a card's expiry month and year, ` +
   'which only MonthField and YearField edit, so the segments are written with ' +
   '`autocomplete="off"`. Pass `"bday"` or `"off"`.'
+
+const STEP_WARNING = (kind: DateFieldKind, step: number) =>
+  `${COMPONENT_NAMES[kind]}: \`step\` (${step}) is not a whole number of one segment's unit within that ` +
+  'segment, so the arrow keys move by 1. Pass seconds that are, such as 30, 900 or 3600.'
 
 const CONTROLLED_WARNING = (kind: DateFieldKind) =>
   `${COMPONENT_NAMES[kind]}: \`${COMPONENT_NAMES[kind]}.Root\` was given a \`value\` without ` +
@@ -232,7 +240,9 @@ export class DateFieldController {
     // Only a duration's limit and words depend on these: the numbers stay as they are.
     const literalKey = params.resolveConfig ? `${params.max}|${params.unitDisplay}` : ''
     if (!this.config || key !== this.configKey || literalKey !== this.literalKey) {
-      this.config = (params.resolveConfig ?? resolveFieldConfig)(params)
+      this.config = params.resolveConfig
+        ? params.resolveConfig(params)
+        : resolveFieldConfig(params as FieldConfigInput)
       this.literalKey = literalKey
       if (this.configKey && key !== this.configKey) {
         // The cycle or the segments changed: the numbers are read again from the value.
@@ -319,6 +329,9 @@ export class DateFieldController {
     }
     if (params.autoComplete === 'cc-exp' && !unit) {
       warn(CC_EXP_WARNING(params.kind))
+    }
+    if (config.rules && params.step !== undefined && config.step === null) {
+      warn(STEP_WARNING(params.kind, params.step))
     }
     for (const [prop, text] of [
       ['min', params.min],
@@ -618,6 +631,10 @@ export class DateFieldController {
     for (const character of Array.from(toAsciiDigits(text))) {
       const params = this.getParams()
       const { config, parts } = this.model()
+      const separator = isFieldSeparator(character)
+      if (separator && this.typing.type === current && this.typing.advanced) {
+        continue
+      }
       const buffer = this.typing.type === current ? this.typing.buffer : ''
       const edit = typeCharacter(config, parts, current, buffer, character)
       this.set(edit.parts, current, edit.buffer, 'type')
@@ -638,9 +655,9 @@ export class DateFieldController {
       if (!next) {
         break
       }
-      this.typing = { type: next, buffer: '' }
       current = next
       this.focusSegment(next)
+      this.typing = { type: next, buffer: '', advanced: !separator }
     }
   }
 
@@ -863,7 +880,7 @@ export class DateFieldController {
     const { config } = this.model()
     const pasted = parsePastedValue(config, text)
     if (pasted) {
-      this.parts = dropHiddenParts(config, pasted)
+      this.parts = pasted
       this.typing = { type, buffer: '' }
       this.version += 1
       this.model()
@@ -872,8 +889,10 @@ export class DateFieldController {
       this.syncElement(type)
       return
     }
+    // One number is the whole value of a quantity's only segment, so it was refused, not misplaced.
+    const refused = config.rules !== undefined && config.types.length === 1
     const digits = toAsciiDigits(text).trim()
-    if (/^\d+$/.test(digits)) {
+    if (!refused && /^\d+$/.test(digits)) {
       this.insertText(type, digits, event)
     }
   }

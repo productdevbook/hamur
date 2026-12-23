@@ -50,7 +50,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "How far an arrow key moves, in seconds."
+              "description": "How far an arrow key moves, in seconds: a whole number of one segment's unit, within it."
             },
             {
               "name": "unit-display",
@@ -197,7 +197,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "How far an arrow key moves, in seconds.",
+              "description": "How far an arrow key moves, in seconds: a whole number of one segment's unit, within it.",
               "attribute": "step",
               "reflects": true
             },

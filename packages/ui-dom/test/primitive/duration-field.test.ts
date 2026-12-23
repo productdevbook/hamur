@@ -182,6 +182,55 @@ describe('durationFieldPrimitive', () => {
     ])
   })
 
+  it('keeps the seconds of a pasted duration until the next edit', async () => {
+    const { segments, hidden, changes } = await field()
+    segments.minute.focus()
+    paste(segments.minute, 'PT45S')
+    expect(changes()).toEqual([['PT45S', 'paste']])
+    await flush()
+    expect(hidden.value).toBe('PT45S')
+    press(segments.minute, 'ArrowUp')
+    expect(changes().at(-1)).toEqual(['PT1M', 'step'])
+  })
+
+  it('ignores a pasted number too large for a single segment', async () => {
+    const { segments, changes } = await field({ largestUnit: 'minutes', max: 'PT90M' })
+    segments.minute.focus()
+    paste(segments.minute, '120')
+    expect(changes()).toEqual([])
+    expect(segments.minute.value).toBe('')
+    paste(segments.minute, '80')
+    expect(changes()).toEqual([['PT80M', 'paste']])
+  })
+
+  it('takes a separator typed after a full segment as the move it already made', async () => {
+    const { segments, changes } = await field({
+      defaultValue: 'PT1H10M20S',
+      max: 'PT24H',
+      granularity: 'second',
+    })
+    segments.hour.focus()
+    type(segments.hour, '12:30:45')
+    expect(changes().at(-1)).toEqual(['PT12H30M45S', 'type'])
+  })
+
+  it('moves on for each separator typed after a segment that was not full', async () => {
+    const { segments } = await field({ defaultValue: 'PT1H10M20S', granularity: 'second' })
+    segments.hour.focus()
+    type(segments.hour, '2:')
+    expect(document.activeElement).toBe(segments.minute)
+    type(segments.minute, ':')
+    expect(document.activeElement).toBe(segments.second)
+  })
+
+  it('warns about a step no segment can move by', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await field({ step: 900 })
+    expect(warn).not.toHaveBeenCalled()
+    await field({ step: 90 })
+    expect(warn.mock.calls.flat().join(' ')).toContain('DurationField: `step` (90)')
+  })
+
   it('does not echo an unbalanced controlled value, and balances it on the first edit', async () => {
     const { segments, outside, changes } = await field({ value: 'PT90M' })
     expect(segments.hour.getAttribute('value')).toBe('1')
