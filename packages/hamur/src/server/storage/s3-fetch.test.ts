@@ -128,3 +128,46 @@ test("S3 starts waiting for an answer only once fetch has consumed the upload", 
   )
   expect(await response.text()).toBe("8:abcdefgh")
 })
+
+test("Node repeats the signed PUT bytes once after losing the answer, never multipart POSTs", async () => {
+  const requests: string[] = []
+  const server = createServer(async (request, response) => {
+    let body = ""
+    for await (const chunk of request) body += chunk
+    requests.push(`${request.method} ${request.url} ${body}`)
+    if (requests.length === 2) response.end()
+    else request.socket.destroy()
+  })
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready))
+  try {
+    const address = server.address()
+    if (!address || typeof address === "string") throw new Error("Missing test server address")
+    const options = { ...credentials, endpoint: `http://127.0.0.1:${address.port}` }
+    const script = `
+      import { fetchS3 } from ${JSON.stringify(new URL("./s3-fetch.ts", import.meta.url).href)}
+      import assert from "node:assert/strict"
+      const send = input => fetchS3(${JSON.stringify(options)}, { key: "key", ...input })
+      const answer = await send({method:"PUT",body:new TextEncoder().encode("value")})
+      await answer.text()
+      await assert.rejects(send({method:"POST",query:{uploads:""}}), /may have been stored/)
+      await assert.rejects(send({method:"POST",query:{uploadId:"u"},body:"xml"}), /may have been stored/)
+    `
+    const run = Bun.spawn(["node", "--input-type=module", "-e", script], { stderr: "pipe" })
+    expect(await run.exited, await new Response(run.stderr).text()).toBe(0)
+    expect(requests).toEqual([
+      "PUT /test/key value",
+      "PUT /test/key value",
+      "POST /test/key?uploads= ",
+      "POST /test/key?uploadId=u xml",
+    ])
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test("S3 rejects invalid upload input before treating a write as unconfirmed", async () => {
+  await expect(fetchS3(credentials, { method: "PUT", key: "key", body: new ReadableStream() })).rejects.toThrow(
+    "content-length",
+  )
+})
