@@ -1,16 +1,23 @@
 /**
- * `/mcp`: the site's MCP server at `/api/mcp`, what it is, how to add it to a coding agent and
- * its tools.
+ * `/mcp`: the site's MCP server at `/api/mcp`. The wall asks it one of three questions, as an agent
+ * would; then how to add it to a coding agent, its tools and what it is.
  */
 import { useHead } from '@hamur/adapter-react'
 import { Tabs } from '@hamur/ui-react/tabs'
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { Wall } from '../components/parts'
-import { Article, Shell, type TocItem } from '../components/Shell'
-import { Code } from '../components/Code'
+import { Cap } from '../components/Cap'
+import { Highlighted } from '../components/Code'
+import { useFrameworkParam } from '../components/links'
+import { PageActions } from '../components/PageActions'
+import { Case, CodeBlock, Command, Section, Wall } from '../components/parts'
 import { ScrollBox } from '../components/ScrollBox'
-import '../lib/info-pages.css'
+import { withFramework } from '../components/Sections'
+import { Article, Shell, type TocItem } from '../components/Shell'
+import { askMcp, QUESTIONS } from '../lib/mcp-ask'
+import { shownPageMarkdown } from '../lib/page-markdown'
+import { useShortcuts } from '../lib/shortcuts'
+import '../lib/docs-pages.css'
 
 const MCP_URL = 'https://hamur.dev/api/mcp'
 
@@ -21,9 +28,9 @@ const DESCRIPTION =
 export const meta = { share: { title: 'MCP server', text: DESCRIPTION } }
 
 const TOC: TocItem[] = [
-  { id: 'what', label: 'What it is' },
   { id: 'add', label: 'Add it' },
   { id: 'tools', label: 'Tools' },
+  { id: 'what', label: 'What it is' },
 ]
 
 const CLIENTS: {
@@ -180,92 +187,184 @@ const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
   },
 ]
 
+/** The questions, the key that asks, and the server's own answer. */
+function Ask() {
+  const board = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState(0)
+  const [answer, setAnswer] = useState('')
+  const [said, setSaid] = useState('')
+  const turn = useRef(0)
+  const { tool, args } = QUESTIONS[at]
+  const pick = (next: number) => {
+    turn.current++
+    setAt(next)
+    setAnswer('')
+    setSaid('')
+  }
+  const ask = async (question: number) => {
+    pick(question)
+    const mine = turn.current
+    setAnswer('Asking…')
+    const { text, ok } = await askMcp(QUESTIONS[question])
+    if (mine !== turn.current) return
+    setAnswer(text)
+    setSaid(ok ? `${QUESTIONS[question].tool} answered` : 'No answer')
+  }
+  useShortcuts(board, (key) => {
+    if (key !== 'Enter') return false
+    const focused = document.activeElement
+    const question = focused?.closest<HTMLElement>('[data-question]')?.dataset.question
+    if (!question && focused?.matches('a, button, summary')) return false
+    void ask(question ? Number(question) : at)
+    return true
+  })
+  return (
+    <Case join ref={board} className="dp-ask">
+      <div className="dp-questions" role="group" aria-label="Question">
+        {QUESTIONS.map((question, i) => (
+          <button
+            key={question.text}
+            type="button"
+            data-question={i}
+            aria-pressed={i === at}
+            onClick={() => pick(i)}
+          >
+            {question.text}
+          </button>
+        ))}
+      </div>
+      <Cap
+        name="Enter"
+        data-key="Enter"
+        size={62}
+        width={2.4}
+        lit
+        aria-label="Enter: ask"
+        onClick={() => void ask(at)}
+      />
+      <div className="dp-answer">
+        <p>
+          <b>{tool}</b> <code>{JSON.stringify(args)}</code>
+        </p>
+        <pre tabIndex={0} role="region" aria-label="Answer">
+          {answer || 'Press Enter to ask.'}
+        </pre>
+        <span role="status" className="sr">
+          {said}
+        </span>
+      </div>
+    </Case>
+  )
+}
+
+/** The clients' files have no grammar here: they show plain, with no highlighter in the browser. */
+const PLAIN = {}
+
 export default function Mcp() {
   useHead({ title: 'MCP server', meta: [{ name: 'description', content: DESCRIPTION }] })
+  const framework = useFrameworkParam()
+  const [fw] = framework
   return (
-    <Shell area="docs">
+    <Shell area="docs" framework={framework}>
       <Wall
-        title="MCP server"
-        lead="Your coding agent can ask these docs directly, instead of fetching pages."
-      />
-      <Article toc={TOC} links={[{ href: GITHUB_URL, label: 'Source on GitHub' }]}>
-        <h2 id="what" className="u-h2">
-          What it is
-        </h2>
-        <p className="u-p">
-          The site answers the <a href="https://modelcontextprotocol.io">Model Context Protocol</a>{' '}
-          at <code>{MCP_URL}</code>. It needs no sign-in.
-        </p>
-
-        <h2 id="add" className="u-h2">
-          Add it
-        </h2>
-        <Tabs.Root defaultValue={CLIENTS[0].id}>
-          <Tabs.List className="u-tabs" aria-label="Agent">
-            {CLIENTS.map((c) => (
-              <Tabs.Tab key={c.id} value={c.id} className="u-tab">
-                {c.label}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          {CLIENTS.map((c) => (
-            <Tabs.Panel key={c.id} value={c.id}>
-              <p className="u-p">
-                {c.note}
-                {c.file && (
-                  <>
-                    {' '}
-                    File: <code>{c.file}</code>
-                  </>
-                )}
-              </p>
-              <Code code={c.code} lang={c.lang} />
-            </Tabs.Panel>
-          ))}
-        </Tabs.Root>
-
-        <h2 id="tools" className="u-h2">
-          Tools
-        </h2>
-        <p className="u-p">
-          Every tool only reads. <code>library</code> is <code>react</code>, <code>vue</code>,{' '}
-          <code>svelte</code>, <code>solid</code>, <code>angular</code> or <code>web</code> (the
-          custom elements of <code>@hamur/ui-web</code>). Left out, it is <code>react</code>.
-        </p>
-        <ScrollBox label="Tools">
-          <table className="u-tbl">
-            <caption className="sr">Tools</caption>
-            <thead>
-              <tr>
-                <th scope="col">Tool</th>
-                <th scope="col">Input</th>
-                <th scope="col">Answers</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TOOLS.map((t) => (
-                <tr key={t.name}>
-                  <td>
-                    <code>{t.name}</code>
-                  </td>
-                  <td className="u-muted">{t.input}</td>
-                  <td className="u-muted">{t.answers}</td>
-                </tr>
+        crumb={<a href={withFramework('/docs', fw.id)}>Docs</a>}
+        title="Let your agent ask"
+        lead="Your coding agent can ask these docs directly, instead of fetching pages. Pick a question and press Enter."
+        actions={<PageActions markdown={shownPageMarkdown} />}
+      >
+        <Ask />
+      </Wall>
+      <Article
+        toc={TOC}
+        links={[
+          { href: GITHUB_URL, label: 'Source on GitHub' },
+          { href: `${GITHUB_URL}/issues/new`, label: 'Report an issue' },
+        ]}
+      >
+        <Section id="add" title="Add it">
+          <Highlighted.Provider value={PLAIN}>
+            <Tabs.Root defaultValue={CLIENTS[0].id}>
+              <Tabs.List className="u-tabs" aria-label="Agent">
+                {CLIENTS.map((c) => (
+                  <Tabs.Tab key={c.id} value={c.id} className="u-tab">
+                    {c.label}
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+              {CLIENTS.map((c) => (
+                <Tabs.Panel key={c.id} value={c.id} keepMounted className="dp-client">
+                  <h3 className="sr">{c.label}</h3>
+                  <p>{c.note}</p>
+                  {c.file ? (
+                    <CodeBlock code={c.code} lang={c.lang} name={c.file} />
+                  ) : (
+                    <Command command={c.code} />
+                  )}
+                </Tabs.Panel>
               ))}
-            </tbody>
-          </table>
-        </ScrollBox>
-        <p className="u-p">
-          A component is found by its id (<code>alert-dialog</code>), its name (
-          <code>AlertDialog</code>, <code>Alert Dialog</code>) or its page (
-          <code>/docs/alert-dialog</code>). An example that lives on another component&apos;s page,
-          such as <code>filterable-menu</code>, is found by its own id.
-        </p>
-        <p className="u-p">
-          <code>format_bug_report</code> sends nothing to GitHub and stores nothing. A bug report is
-          public, so your agent shows you the text first and leaves out everything of your project;
-          you open the link and send it yourself.
-        </p>
+            </Tabs.Root>
+          </Highlighted.Provider>
+        </Section>
+
+        <Section id="tools" title="Tools">
+          <p>
+            Every tool only reads. <code>library</code> is <code>react</code>, <code>vue</code>,{' '}
+            <code>svelte</code>, <code>solid</code>, <code>angular</code> or <code>web</code> (the
+            custom elements of <code>@hamur/ui-web</code>). Left out, it is <code>react</code>.
+          </p>
+          <ScrollBox label="The tools, their input and answers">
+            <table className="u-tbl dp-names dp-tools">
+              <caption className="sr">Tools</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Tool</th>
+                  <th scope="col">Input</th>
+                  <th scope="col">Answers</th>
+                </tr>
+              </thead>
+              <tbody>
+                {TOOLS.map((t) => (
+                  <tr key={t.name}>
+                    <th scope="row">
+                      <code>{t.name}</code>
+                    </th>
+                    <td>{t.input}</td>
+                    <td>{t.answers}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollBox>
+          <p>
+            A component is found by its id (<code>alert-dialog</code>), its name (
+            <code>AlertDialog</code>, <code>Alert Dialog</code>) or its page (
+            <code>/docs/alert-dialog</code>). An example that lives on another component&apos;s
+            page, such as <code>filterable-menu</code>, is found by its own id.
+          </p>
+          <p>
+            <code>format_bug_report</code> sends nothing to GitHub and stores nothing. A bug report
+            is public, so your agent shows you the text first and leaves out everything of your
+            project; you open the link and send it yourself.
+          </p>
+        </Section>
+
+        <Section id="what" title="What it is">
+          <p>
+            The site answers the{' '}
+            <a href="https://modelcontextprotocol.io">Model Context Protocol</a> at{' '}
+            <code>{MCP_URL}</code>. It needs no sign-in.
+          </p>
+        </Section>
+        <nav aria-label="Docs" className="u-pager">
+          <a href={withFramework('/handbook/quick-start', fw.id)} rel="prev">
+            <span>Previous</span>
+            Quick start
+          </a>
+          <a href={withFramework('/compare', fw.id)} rel="next">
+            <span>Next</span>
+            Compare
+          </a>
+        </nav>
       </Article>
     </Shell>
   )
