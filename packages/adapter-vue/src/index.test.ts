@@ -895,9 +895,10 @@ describe("useData", () => {
       },
     }
     const Page = {
-      setup: () => {
+      setup: async () => {
         const post = useData(own)
         const user = useData(above)
+        expect((await post).value).toEqual({ post: "hi" })
         return () => h("b", `${String(post.value.post)} ${String(user.value.user)}`)
       },
     }
@@ -2179,6 +2180,63 @@ describe("useAsyncData(fn, input)", () => {
     app.unmount()
   })
 
+  test("await gives the values once the server has the data, lazy or not, and the error of a call that failed", async () => {
+    const seen: unknown[] = []
+    const late = async () => {
+      await Bun.sleep(5)
+      return "late"
+    }
+    const failing = async () => {
+      await Bun.sleep(5)
+      throw createError({ status: 502, message: "down" })
+    }
+    const Page = {
+      async setup() {
+        const fetched = useAsyncData("own", late)
+        const others = [useLazyAsyncData("lazy", late), useAsyncData("failing", failing)] as const
+        const { data } = await fetched
+        seen.push(data.value, "then" in { ...fetched })
+        const [lazy, failed] = await Promise.all(others)
+        seen.push(lazy.data.value, failed.data.value, failed.error.value?.status)
+        return () => h("p", data.value)
+      },
+    }
+    const app = { asyncData: createAsyncData({ ssr: true }) } as unknown as AppContext
+    expect(await text((await render(context([{ id: "p", component: Page }], { app }))).body)).toBe("<p>late</p>")
+    expect(seen).toEqual(["late", false, "late", undefined, 502])
+  })
+
+  test("in the browser await waits for the run on its way, and not for a lazy or an idle call", async () => {
+    const { document } = globalThis
+    globalThis.document = {} as Document
+    const release = Promise.withResolvers<string>()
+    const ended: string[] = []
+    let waiting: PromiseLike<void> | undefined
+    const Page = {
+      setup() {
+        const wait = (key: string, options: { lazy?: boolean; immediate?: boolean } = {}) =>
+          useAsyncData(key, () => release.promise, options).then(
+            ({ data, status }) => void ended.push(`${key} ${status.value} ${data.value}`),
+          )
+        waiting = wait("slow")
+        void wait("lazy", { lazy: true })
+        void wait("idle", { immediate: false })
+        return () => h("p")
+      },
+    }
+    const { app } = mount(Page, createAsyncData())
+    try {
+      await settle()
+      expect(ended).toEqual(["lazy pending undefined", "idle idle undefined"])
+      release.resolve("done")
+      await waiting
+      expect(ended.slice(2)).toEqual(["slow success done"])
+    } finally {
+      app.unmount()
+      globalThis.document = document
+    }
+  })
+
   test("no input with options: the second argument is the input, never the options", async () => {
     const asyncData = createAsyncData({ ssr: true })
     const Page = {
@@ -2265,6 +2323,7 @@ const objectCookies = () => {
 }
 
 type CookieEqual<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
 describe("useCookie with objects", () => {
   test("an object cookie and a default render on the server", async () => {
     const { app } = objectCookies()

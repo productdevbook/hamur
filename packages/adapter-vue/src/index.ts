@@ -1211,6 +1211,9 @@ export interface UseAsyncDataResult<T, D = undefined> {
   clear(): void
 }
 
+/** What a call returns: the values at once, and `await` gives them once the run it started has ended. */
+interface AsyncDataCall<T, D = undefined> extends UseAsyncDataResult<T, D>, PromiseLike<UseAsyncDataResult<T, D>> {}
+
 export interface UseFetchOptions<T = unknown, R = T, K extends keyof T & string = never, D = T>
   extends Omit<FetchOptions, "query" | "body">, UseAsyncDataOptions<T, R, K, D> {
   /** The store key, instead of the one derived from the url and the request. */
@@ -1223,23 +1226,23 @@ export function useAsyncData<I, R, T = R, K extends keyof T & string = never, D 
   fn: Handler<I, R>,
   input: MaybeRefOrGetter<NoInfer<I>> | undefined,
   options: UseAsyncDataOptions<T, R, K, D> & { default: () => D },
-): UseAsyncDataResult<PickFrom<T, K>, D>
+): AsyncDataCall<PickFrom<T, K>, D>
 export function useAsyncData<I, R, T = R, K extends keyof T & string = never>(
   fn: Handler<I, R>,
   input?: MaybeRefOrGetter<NoInfer<I>>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,
-): UseAsyncDataResult<PickFrom<T, K>>
+): AsyncDataCall<PickFrom<T, K>>
 export function useAsyncData<R, T = R, K extends keyof T & string = never, D = T>(
   key: MaybeRefOrGetter<string>,
   handler: AsyncDataHandler<R>,
   options: UseAsyncDataOptions<T, R, K, D> & { default: () => D },
-): UseAsyncDataResult<PickFrom<T, K>, D>
+): AsyncDataCall<PickFrom<T, K>, D>
 export function useAsyncData<R, T = R, K extends keyof T & string = never>(
   key: MaybeRefOrGetter<string>,
   handler: AsyncDataHandler<R>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,
-): UseAsyncDataResult<PickFrom<T, K>>
-export function useAsyncData(...args: unknown[]): UseAsyncDataResult<any, any> {
+): AsyncDataCall<PickFrom<T, K>>
+export function useAsyncData(...args: unknown[]): AsyncDataCall<any, any> {
   const [first, second, given] = asyncDataArguments("useAsyncData", args, isRef) as [
     MaybeRefOrGetter<string> | HandlerReference,
     unknown,
@@ -1256,7 +1259,7 @@ function handlerAsyncData(
   fn: HandlerReference,
   input: MaybeRefOrGetter<unknown>,
   options: UseAsyncDataOptions<any, any, any, any>,
-): UseAsyncDataResult<any, any> {
+): AsyncDataCall<any, any> {
   const app = useApp()
   const inputs = new Map<string, unknown>()
   const keyOf = () => {
@@ -1282,7 +1285,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
   handlerFor: (key: string) => AsyncDataHandler<R>,
   options: UseAsyncDataOptions<T, R, K, D>,
   release?: (key: string) => void,
-): UseAsyncDataResult<PickFrom<T, K>, D> {
+): AsyncDataCall<PickFrom<T, K>, D> {
   const app = inject(AppKey, null)
   if (!app) requireApp("useAsyncData", HAMUR_E4104)
   const store = app.asyncData
@@ -1362,7 +1365,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
   }
   if (Array.isArray(sources) && sources.length) watch(sources, () => void again("watch"))
   const refresh = () => again("refresh:manual")
-  return {
+  const result: UseAsyncDataResult<PickFrom<T, K>, D> = {
     data: computed(() => {
       const value = snapshot.value.data
       return (deep === true && value !== null && typeof value === "object" ? reactive(value) : value) as
@@ -1375,6 +1378,16 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     execute: refresh,
     clear: () => clearAsyncData(app, active.value),
   }
+  // The server renders the data of a lazy call too, so only the browser goes on without it.
+  const ended = async () => {
+    if (lazy && typeof document !== "undefined") return result
+    for (let run = entry.promise; run; run = store.get(active.value)?.promise) await run
+    return result
+  }
+  // Not enumerable, so a copy of the values (`{ ...useFetch(url) }`) is no promise.
+  return Object.defineProperty({ ...result }, "then", {
+    value: (...then: Parameters<Promise<typeof result>["then"]>) => ended().then(...then),
+  }) as AsyncDataCall<PickFrom<T, K>, D>
 }
 
 type DeepRef<T> = T extends
@@ -1408,7 +1421,7 @@ export function useFetch<
   url: MaybeRefOrGetter<U>,
   options?: Unkeyed<UseFetchOptions<FetchData<U, M>, FetchData<U, M>, K, D>, FetchCheckedInput<U, M, B>> &
     FetchCall<U, M, B>,
-): UseAsyncDataResult<PickFrom<FetchData<U, M>, K>, D>
+): AsyncDataCall<PickFrom<FetchData<U, M>, K>, D>
 export function useFetch<
   T = unknown,
   R = T,
@@ -1420,7 +1433,7 @@ export function useFetch<
 >(
   url: MaybeRefOrGetter<U>,
   options: Unkeyed<UseFetchOptions<T, R, K, D>, FetchCheckedInput<U, M, B>> & { default: () => D } & FetchCall<U, M, B>,
-): UseAsyncDataResult<PickFrom<T, K>, D>
+): AsyncDataCall<PickFrom<T, K>, D>
 export function useFetch<
   T = unknown,
   R = T,
@@ -1431,11 +1444,11 @@ export function useFetch<
 >(
   url: MaybeRefOrGetter<U>,
   options?: Unkeyed<UseFetchOptions<T, R, K, undefined>, FetchCheckedInput<U, M, B>> & FetchCall<U, M, B>,
-): UseAsyncDataResult<PickFrom<T, K>>
+): AsyncDataCall<PickFrom<T, K>>
 export function useFetch<T = unknown, R = T, K extends keyof T & string = never, D = T>(
   url: MaybeRefOrGetter<string>,
   options: UseFetchOptions<T, R, K, D> = {},
-): UseAsyncDataResult<PickFrom<T, K>, D> {
+): AsyncDataCall<PickFrom<T, K>, D> {
   return fetchWith<T, R, K, D>(undefined, url, options)
 }
 
@@ -1443,7 +1456,7 @@ function fetchWith<T, R, K extends keyof T & string, D>(
   client: $Fetch | undefined,
   url: MaybeRefOrGetter<string>,
   options: UseFetchOptions<T, R, K, D>,
-): UseAsyncDataResult<PickFrom<T, K>, D> {
+): AsyncDataCall<PickFrom<T, K>, D> {
   const {
     key: fixedKey,
     server,
@@ -1504,15 +1517,15 @@ interface UseFetchLoose {
   <U extends string, M extends string = "GET", K extends keyof FetchData<U, M> & string = never, D = undefined>(
     url: MaybeRefOrGetter<U>,
     options?: UseFetchOptions<FetchData<U, M>, FetchData<U, M>, K, D> & { method?: M },
-  ): UseAsyncDataResult<PickFrom<FetchData<U, M>, K>, D>
+  ): AsyncDataCall<PickFrom<FetchData<U, M>, K>, D>
   <T = unknown, R = T, K extends keyof T & string = never, D = T>(
     url: MaybeRefOrGetter<string>,
     options: UseFetchOptions<T, R, K, D> & { default: () => D },
-  ): UseAsyncDataResult<PickFrom<T, K>, D>
+  ): AsyncDataCall<PickFrom<T, K>, D>
   <T = unknown, R = T, K extends keyof T & string = never>(
     url: MaybeRefOrGetter<string>,
     options?: UseFetchOptions<T, R, K, undefined>,
-  ): UseAsyncDataResult<PickFrom<T, K>>
+  ): AsyncDataCall<PickFrom<T, K>>
 }
 
 type AnyFetchOptions = UseFetchOptions<any, any, any, any>
