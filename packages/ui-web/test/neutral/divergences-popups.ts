@@ -213,6 +213,7 @@ const partWaitsForRoot = [
 
 /** The adapter has no `renderToString` (`serverRendering`). */
 const serverRendering = [
+  '<Popover.Root announce /> > server rendering > renders the closed button, and adds the region on hydration',
   '<Popconfirm /> > server > hydrates a closed Popconfirm without an error or a warning, and opens it on a press',
   '<Popconfirm /> > server > hydrates a defaultOpen Popconfirm without an error or a warning and shows the alertdialog',
   '<Popconfirm /> > server > renders only the closed Trigger on the server',
@@ -253,6 +254,7 @@ const noChildrenFunction = [
   '<Popconfirm /> > prop: handle > moves focus to finalFocus after a confirm that removes the row of the Trigger',
   '<Popconfirm /> > prop: handle > opens one Popconfirm from each detached Trigger, naming the row of the Trigger in the Title',
   '<Popconfirm /> > prop: handle > opens with handle.open(triggerId) for that Trigger, with imperative-action, and reports isOpen',
+  '<Popover.Root announce /> > the status region > leaves out the previous note while the Viewport morphs',
   '<Popover.Root /> > detached triggers conformance > contained triggers > multiple triggers > allows controlling the open state and active trigger programmatically',
   '<Popover.Root /> > detached triggers conformance > contained triggers > multiple triggers > does not leave an inline scale style on the popup after switching triggers',
   '<Popover.Root /> > detached triggers conformance > contained triggers > multiple triggers > keeps the trigger a controlled `triggerId` moved the popup to while it closes',
@@ -467,6 +469,8 @@ const reactOnly = [
 
 /** The unstyled popup element is inline, so its `width` does not apply and the arrow cannot centre (`inlineByDefault`). */
 const inlineByDefault = [
+  // Unstyled, the two parts are one run of text, as they look.
+  '<Popover.Root announce /> > the status region > puts a space between the Title and the Description',
   '<Tooltip.Arrow /> > is not marked uncentered when it can point at the anchor',
 ]
 

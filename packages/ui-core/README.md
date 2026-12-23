@@ -671,6 +671,12 @@ element. `spec/presence.ts` holds `PRESENCE_DEFAULTS` (`Presence: { keepMounted:
 Popup opened with no Title, `aria-label` or `aria-labelledby`). `events.ts` has
 `REASONS.confirmPress` (`'confirm-press'`). The primitive is dom's `popconfirm.ts`.
 
+## Popover
+
+`popover.ts` holds the two development warnings of a Popover with `announce`:
+`getPopoverAnnounceControlWarning()` (a focusable element inside the popup) and
+`getPopoverAnnounceModalWarning()` (`modal` as well). The primitive is dom's `popover.ts`.
+
 ## Spotlight
 
 `spec/spotlight.ts` holds `SPOTLIGHT_DEFAULTS` for Spotlight, a command palette upstream does not

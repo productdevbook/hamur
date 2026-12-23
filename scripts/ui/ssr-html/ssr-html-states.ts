@@ -872,6 +872,20 @@ expectedLogs['truncated-text'].push({
     'a server cannot tell whether the text is cut, so the tooltip is closed there and its Portal and Positioner are written `hidden` again when they upgrade',
 })
 
+const announced = (state: State) => state.props.announce === true
+expectedLogs.popover.push(
+  {
+    match: /^Base UI: A Popover with `announce` opened with a focusable element inside its popup\./,
+    states: (state) => announced(state) && state.props.defaultOpen === true,
+    reason: "the tree's Popup holds a Close, and an announced one is only for text",
+  },
+  {
+    match: /^Base UI: <Popover\.Root> has both `announce` and `modal`\./,
+    states: (state) => announced(state) && state.props.modal !== false,
+    reason: 'the states cross `announce` with every `modal`, and the two props exclude each other',
+  },
+)
+
 // The color lane of BN-705: the form controls have no hidden input, and the picker's popup is
 // Popover's.
 for (const id of ['rating', 'color-swatch', 'color-swatch-picker', 'color-picker', 'emoji-picker'])
@@ -2146,7 +2160,7 @@ export const residues: Record<string, Residue> = {
     fixed: { name: 'agree', value: 'yes' },
     single: ['nativeButton'],
   },
-  popover: {},
+  popover: { single: ['announce'] },
   tooltip: {
     single: ['disableHoverablePopup'],
   },
