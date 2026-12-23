@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises"
 import { isAbsolute, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { buildLogger } from "../log/index.ts"
+import { jsxPosition } from "../config/errors.ts"
 import { OVERLAY_HOOK, OVERLAY_ID, diagnosticCodeOf, overlayMarkup, type OverlayInfo } from "../runtime/overlay.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import {
@@ -77,7 +78,8 @@ async function pluginOutputs(chunkDir: string): Promise<Map<string, string>> {
           .catch(() => undefined)) as RawSourceMap | undefined
         map?.sources.forEach((source, index) => {
           const content = map.sourcesContent?.[index]
-          if (content && hasInlineMap(content)) outputs.set(resolve(chunkDir, source), content)
+          if (content && (hasInlineMap(content) || (/\.[jt]sx$/.test(source) && content.includes(" data-hamur-src="))))
+            outputs.set(resolve(chunkDir, source), content)
         })
       }),
   )
@@ -102,6 +104,14 @@ export async function serverOverlayInfo(error: unknown, chunkDir?: string): Prom
     const position = content
       ? throughInlineMap({ source: file, line: frame.line, column: frame.column, content })
       : undefined
+    if (position?.content && /\.[jt]sx$/.test(file)) {
+      const text = position.content.split(/\r?\n/)[position.line - 1]
+      const saved = text && jsxPosition(file, position.line, position.column, text)
+      if (saved) {
+        position.column = saved.column
+        position.content = saved.content
+      }
+    }
     if (position)
       mapped.set(
         `${frame.location}:${frame.line}:${frame.column}`,
