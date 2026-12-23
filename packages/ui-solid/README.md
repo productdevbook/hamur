@@ -625,7 +625,6 @@ reduced motion stop it. Render the AutoplayControl first. The current ProgressSe
 }
 ```
 
-
 ## Swipe Actions
 
 `import { SwipeActions } from '@hamur/ui-solid/swipe-actions'`. `openSide`, `onOpenSideChange` and

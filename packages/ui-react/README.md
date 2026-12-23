@@ -933,7 +933,6 @@ reduced motion stop it. Render the AutoplayControl first. The current ProgressSe
 }
 ```
 
-
 ## Swipe Actions
 
 `import { SwipeActions } from '@hamur/ui-react/swipe-actions'`. `openSide`, `defaultOpenSide`,

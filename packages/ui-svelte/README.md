@@ -1466,7 +1466,6 @@ reduced motion stop it. Render the AutoplayControl first. The current ProgressSe
 }
 ```
 
-
 ## Swipe Actions
 
 `import { SwipeActions } from '@hamur/ui-svelte/swipe-actions'`. `bind:openSide` binds the open side.

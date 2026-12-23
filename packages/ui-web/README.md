@@ -1221,7 +1221,6 @@ reduced motion stop it. Render the AutoplayControl first. The current ProgressSe
 }
 ```
 
-
 ## Swipe Actions
 
 `<hamur-swipe-actions>` and `-content`, `-actions`, `-action`, `-trigger`; an Action and a Trigger wrap

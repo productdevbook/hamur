@@ -3407,7 +3407,6 @@ reduced motion stop it. Render the AutoplayControl first. The current ProgressSe
 }
 ```
 
-
 ## Swipe Actions
 
 `SwipeActions` from `@hamur/ui-angular/swipe-actions` is the array of the five directives

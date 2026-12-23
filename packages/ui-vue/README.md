@@ -819,7 +819,6 @@ reduced motion stop it. Render the AutoplayControl first. The current ProgressSe
 }
 ```
 
-
 ## Swipe Actions
 
 `import { SwipeActions } from '@hamur/ui-vue/swipe-actions'`. `v-model:open-side` binds the open side.
