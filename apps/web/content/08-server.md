@@ -6,7 +6,7 @@ Code that must not run in the browser, such as reading a database or calling an 
 
 ## The one door
 
-A handler can be reached only when `server/index.ts` exports it:
+A handler can be reached only when `server/index.ts` exports it. The starter already exports `hello` and `getPost`. The last line below needs `server/time.ts` from [Getting started](/getting-started). The page that calls it also links to the `/contact` page from that guide.
 
 @include samples/my-app/server/index.ts
 

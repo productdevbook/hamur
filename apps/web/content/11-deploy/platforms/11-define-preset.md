@@ -4,4 +4,6 @@ A host without a preset gets one from a file or a package of your own. Write it 
 
 The preset says how the server runs and when, and Hamur follows it: `lifetime: "request"` flushes logs and spans after each request, for a function that may freeze after it answers; `startup: "load"` runs the server plugins when the module loads, `"request"` at the first request; `ownsProcess: true` lets a bad environment end the process with exit code 1. `runtime` is `event.runtime.name`, `serverTarget` the bundle target and `entry` the module that wraps the app handler for the host. `features` says which features the host runs. `finalize(ctx)` runs after the build and writes what the host reads, from `ctx.serverEntry`, `ctx.publicFiles`, `ctx.prerendered`, `ctx.routeRules` and `ctx.functions`. A missing field fails when the config loads, naming the file: `Preset "./presets/my-host.ts" has no entry`.
 
+Provide `presets/entry.ts` beside `presets/my-host.ts` before building. Its [default export](/api-reference/kit#definepreset-preset-presetcontext) receives the app handler and server options. For this host it starts the Node process’s listener.
+
 @include samples/api/kit-define-preset.ts

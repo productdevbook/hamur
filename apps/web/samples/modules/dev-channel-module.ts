@@ -1,12 +1,5 @@
 import { defineModule, useDevChannel } from "hamur/kit"
-
-declare module "hamur" {
-  interface HamurDevEvents {
-    "notes:update": { file: string }
-    "content:ping": { at: number }
-    "content:pong": { at: number }
-  }
-}
+import type {} from "../shared/dev-events.d.ts"
 
 export default defineModule({
   meta: { name: "content" },

@@ -8,7 +8,11 @@ A script signs in with an access token of a user. Turn tokens on:
 
 @include samples/cms/token-config.ts
 
-`server/token-user.ts` gives the user of an id, and the tokens need a table: both are in [`createAccessToken`](/api-reference/auth#createaccesstoken-revokeaccesstoken-accesstokenoptions). Then let a signed-in user make one:
+`server/token-user.ts` gives the user of an id, and the tokens need a table: both are in [`createAccessToken`](/api-reference/auth#createaccesstoken-revokeaccesstoken-accesstokenoptions). For the CMS starter, keep the starter’s `use` entries and add `accessTokens` to the existing `auth` call. Run `bunx hamur db new access_tokens` for the next migration number, paste in the access token table and run `bunx hamur db migrate`. Use the starter’s `users` table and `shared/auth.d.ts` with this `server/token-user.ts`:
+
+@include samples/cms/server/token-user.ts
+
+Then let a signed-in user make one:
 
 @include samples/cms/create-token.ts
 

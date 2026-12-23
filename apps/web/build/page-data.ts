@@ -18,6 +18,7 @@ const LIBRARIES: [id: string, library: string, extension: string][] = [
   ["svelte", "Svelte", "svelte"],
   ["solid", "Solid", "tsx"],
   ["angular", "Angular", "ts"],
+  ["qwik", "Qwik", "tsx"],
   ["html", "HTML", "ts"],
 ]
 

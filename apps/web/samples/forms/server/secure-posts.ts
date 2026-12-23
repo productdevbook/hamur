@@ -1,6 +1,6 @@
 import { defineHandler } from "hamur/server"
-import { schema } from "../forms/server/utils/schema.ts"
-import { getAccount, getPost, listMyPosts, type AccountDTO, type PostDTO } from "./dal.ts"
+import { schema } from "./utils/schema.ts"
+import { getAccount, getPost, listMyPosts, type AccountDTO, type PostDTO } from "./utils/dal.ts"
 
 const postOutput = schema<PostDTO>(
   {

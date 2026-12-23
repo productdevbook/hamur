@@ -2,8 +2,8 @@ import * as React from 'react'
 import * as MaskedInputModule from '@base-ui/react/masked-input'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { Field } from '@base-ui/react/field'
-import { Form } from '@base-ui/react/form'
 import { act, screen } from '@mui/internal-test-utils'
+import { wrapFormattedInput } from '../neutral/formattedInput'
 
 export { reasons, settle, tick, useWarningClock, values } from '../neutral/timing'
 
@@ -158,49 +158,7 @@ export function MaskedFixture(props: FixtureProps) {
     masked
   )
 
-  const around = (
-    <React.Fragment>
-      <button type="button" data-testid={`before${suffix}`}>
-        before
-      </button>
-      {content}
-      <button type="button" data-testid={`after${suffix}`}>
-        after
-      </button>
-    </React.Fragment>
-  )
-
-  if (form === 'base') {
-    return (
-      <Form data-testid={`form${suffix}`} {...formProps}>
-        {around}
-        <button type="submit" data-testid={`submit${suffix}`}>
-          Submit
-        </button>
-        <button type="reset" data-testid={`reset${suffix}`}>
-          Reset
-        </button>
-      </Form>
-    )
-  }
-  if (form === 'native') {
-    return (
-      <form
-        data-testid={`form${suffix}`}
-        onSubmit={(event: any) => event.preventDefault()}
-        {...formProps}
-      >
-        {around}
-        <button type="submit" data-testid={`submit${suffix}`}>
-          Submit
-        </button>
-        <button type="reset" data-testid={`reset${suffix}`}>
-          Reset
-        </button>
-      </form>
-    )
-  }
-  return <div>{around}</div>
+  return wrapFormattedInput(content, suffix, form, formProps)
 }
 
 export function Phone(props: FixtureProps) {
@@ -743,4 +701,15 @@ export function textStart(element: HTMLElement) {
     parseFloat(style.borderLeftWidth) +
     parseFloat(style.paddingLeft)
   )
+}
+
+export async function editPastUndoLimit() {
+  await focus(input())
+  for (let index = 0; index < 101; index += 1) {
+    if (index % 2 === 0) {
+      await typeKeys(input(), '5')
+    } else {
+      await pressDelete(input(), 'Backspace')
+    }
+  }
 }

@@ -1,7 +1,7 @@
 import { param, read, useData, useHead, useState } from "@hamur/adapter-solid"
 import { getPost } from "#server"
 
-export const reads = { post: read(getPost, { id: param("id") }) }
+export const reads = { post: read(getPost, { slug: param("slug") }) }
 
 export default function Post() {
   const data = useData(reads)

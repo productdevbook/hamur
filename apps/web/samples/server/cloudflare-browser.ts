@@ -3,7 +3,7 @@ import { createError, defineHandler, getQuery } from "hamur/server"
 import type { HamurEvent } from "hamur/server"
 
 interface Env {
-  BROWSER: unknown
+  BROWSER: Parameters<typeof puppeteer.launch>[0]
 }
 
 const bindings = (event: HamurEvent): Env => {
@@ -23,7 +23,9 @@ export const screenshot = defineHandler({
     try {
       const page = await browser.newPage()
       await page.goto(url, { waitUntil: "load" })
-      return new Response(await page.screenshot({ type: "png" }), { headers: { "content-type": "image/png" } })
+      return new Response(new Uint8Array(await page.screenshot({ type: "png" })), {
+        headers: { "content-type": "image/png" },
+      })
     } finally {
       await browser.close()
     }
