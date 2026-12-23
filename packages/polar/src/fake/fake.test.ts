@@ -348,7 +348,7 @@ describe("the API", () => {
       timestamp,
       metadata: { amount },
     })
-    const ingest = (events: unknown[], status = 200, schema: SchemaName = "EventsIngestResponse") =>
+    const ingest = (events: unknown[], status = 200, schema: SchemaName = "EventsIngestResponse"): Promise<unknown> =>
       ask("POST", "/v1/events/ingest", { events }, status, schema)
     expect(await ingest([usage("a", 3), usage("b", 4), usage("a", 3)])).toEqual({ inserted: 2, duplicates: 1 })
     expect(await ingest([usage("b", 4)])).toEqual({ inserted: 0, duplicates: 1 })
