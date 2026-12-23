@@ -1,0 +1,190 @@
+import { isObject } from "../server/state.ts"
+import { isBillable, type Actions } from "./actions.ts"
+import { isEmail } from "./api.ts"
+import { usedUnits } from "./bodies.ts"
+import type { Catalog } from "./catalog.ts"
+import type { Change, FakeCustomer, FakeStore, FakeSubscription } from "./data.ts"
+import type { createDelivery } from "./webhooks.ts"
+
+/** What is wrong with an argument, as HAMUR_E7201 says it. */
+export interface ControlProblem {
+  subject: string
+  expected: string
+  shown: string
+}
+
+export type ControlAnswer = { result: unknown } | { problem: ControlProblem }
+
+export interface ControlOptions {
+  store: FakeStore
+  catalog: Catalog
+  actions: Actions
+  delivery: ReturnType<typeof createDelivery>
+}
+
+class Wrong extends Error {
+  readonly problem: ControlProblem
+
+  constructor(subject: string, expected: string, value: unknown) {
+    super(subject)
+    this.problem = { subject: `fakePolar.${subject}`, expected, shown: String(JSON.stringify(value)) }
+  }
+}
+
+const list = (names: readonly string[]) => names.map((name) => JSON.stringify(name)).join(", ") || "nothing"
+
+/** An address for a customer the test names by an ID alone. */
+const emailOf = (id: string): string => (isEmail(id) ? id : `${id.replace(/[^\w.-]+/g, "-")}@example.com`)
+
+/** The methods of `fakePolar`: what a buyer, a bank or time does to a customer. */
+export function createControl({ store, catalog, actions, delivery }: ControlOptions) {
+  function text(subject: string, value: unknown): string {
+    if (typeof value !== "string" || value === "") throw new Wrong(subject, "a non-empty string", value)
+    return value
+  }
+
+  function oneOf(subject: string, option: string, names: readonly string[], value: unknown): string {
+    const name = names.find((candidate) => candidate === value)
+    if (name === undefined) throw new Wrong(subject, `one of ${option} (${list(names)})`, value)
+    return name
+  }
+
+  const customerOf = ({ data }: Change, id: string): FakeCustomer | undefined =>
+    data.customers.find(({ externalId }) => externalId === id)
+
+  function subscriptionsOf(change: Change, method: string, value: unknown): FakeSubscription[] {
+    const customer = customerOf(change, text(`${method}: customer`, value))
+    const found = change.data.subscriptions.filter((row) => row.customer === customer?.id && isBillable(row))
+    if (!found.length) throw new Wrong(`${method}: customer`, "someone with a subscription", value)
+    return found
+  }
+
+  /** Changes the data, then waits until the app has answered the webhooks. */
+  async function act(work: (change: Change) => void): Promise<void> {
+    await store.change(work)
+    await delivery.deliver()
+  }
+
+  const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
+    pay: ([customer, product]) =>
+      act((change) => {
+        const id = text("pay: customer", customer)
+        const name = oneOf("pay: product", "polar.products", catalog.names, product)
+        const buyer =
+          customerOf(change, id) ?? actions.addCustomer(change, { externalId: id, email: emailOf(id), name: null })
+        actions.buy(change, buyer, catalog.sold(name)!)
+      }),
+
+    renew: ([customer]) =>
+      act((change) => {
+        for (const row of subscriptionsOf(change, "renew", customer))
+          if (row.status === "past_due") actions.payOpen(change, row)
+          else actions.renew(change, row)
+      }),
+
+    failPayment: ([customer]) =>
+      act((change) => {
+        for (const row of subscriptionsOf(change, "failPayment", customer)) {
+          if (row.status === "past_due") continue
+          if (row.cancelAtPeriodEnd) actions.renew(change, row)
+          else actions.failRenewal(change, row)
+        }
+      }),
+
+    cancel: ([customer, options]) =>
+      act((change) => {
+        const now = isObject(options) && options.now === true
+        for (const row of subscriptionsOf(change, "cancel", customer))
+          if (now) actions.cancelNow(change, row)
+          else if (!row.cancelAtPeriodEnd) actions.cancelAtEnd(change, row)
+      }),
+
+    refund: ([customer, product, options]) =>
+      act((change) => {
+        const { amount, revoke }: Record<string, unknown> = isObject(options) ? options : {}
+        const id = text("refund: customer", customer)
+        const name = text("refund: product", product)
+        const buyer = customerOf(change, id)
+        const row = change.data.orders.findLast(
+          (order) =>
+            order.customer === buyer?.id && order.product === name && order.paid && order.refunded < order.amount,
+        )
+        if (!row) throw new Wrong("refund: product", `one that ${JSON.stringify(id)} has paid`, product)
+        if (revoke === true && row.subscription !== null)
+          throw new Wrong(
+            "refund: revoke",
+            "left out for a subscription, whose benefits end when it is cancelled",
+            revoke,
+          )
+        const left = row.amount - row.refunded
+        if (amount !== undefined && !(Number.isInteger(amount) && Number(amount) > 0 && Number(amount) <= left))
+          throw new Wrong("refund: amount", `a whole number of cents from 1 to ${left}`, amount)
+        actions.refund(change, row, amount === undefined ? left : Number(amount), revoke === true)
+      }),
+
+    deliver: () => delivery.deliver(),
+
+    holdWebhooks: () =>
+      store.change(({ data }) => {
+        data.held = true
+      }),
+
+    async releaseWebhooks([options]) {
+      const { twice, reversed, drop }: Record<string, unknown> = isObject(options) ? options : {}
+      const waiting = await store.change(({ data }) => {
+        const webhooks = data.webhooks
+        data.held = false
+        if (drop === true) data.webhooks = []
+        return drop === true ? [] : webhooks
+      })
+      const ordered = reversed === true ? waiting.toReversed() : waiting
+      await delivery.sendAll(twice === true ? [...ordered, ...ordered] : ordered)
+    },
+
+    usage: ([customer, meter]) =>
+      store.change(({ data }) =>
+        usedUnits(
+          data,
+          text("usage: customer", customer),
+          oneOf("usage: meter", "polar.meters", catalog.meters, meter),
+        ),
+      ),
+
+    fail: ([status]) =>
+      store.change(({ data }) => {
+        if (status !== null && !(Number.isInteger(status) && Number(status) >= 400 && Number(status) <= 599))
+          throw new Wrong("fail: status", "a status from 400 to 599, or null", status)
+        data.failure = status === null ? null : Number(status)
+      }),
+
+    /** The customers are deleted as Polar deletes one, so that the app's copy is empty too, and nothing of them is kept. */
+    async reset() {
+      await store.change((change) => {
+        const { data } = change
+        data.webhooks = []
+        data.held = false
+        data.failure = null
+        for (const customer of data.customers) if (customer.deletedAt === null) actions.remove(change, customer, false)
+        for (const rows of [data.customers, data.checkouts, data.sessions, data.subscriptions, data.orders, data.usage])
+          rows.length = 0
+      })
+      await delivery.deliver()
+    },
+  }
+
+  /** Does what the JSON of a `fakePolar` call asks: `{ method, args }`. */
+  return async (call: unknown): Promise<ControlAnswer> => {
+    const { method, args }: Record<string, unknown> = isObject(call) ? call : {}
+    const run = typeof method === "string" && Object.hasOwn(methods, method) ? methods[method]! : undefined
+    if (!run || !Array.isArray(args))
+      return {
+        problem: { subject: "fakePolar", expected: `one of ${Object.keys(methods).join(", ")}`, shown: String(method) },
+      }
+    try {
+      return { result: (await run(args)) ?? null }
+    } catch (error) {
+      if (error instanceof Wrong) return { problem: error.problem }
+      throw error
+    }
+  }
+}

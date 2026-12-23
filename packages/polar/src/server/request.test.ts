@@ -142,12 +142,40 @@ describe("a request", () => {
     expect(sent).toEqual([])
   })
 
-  test("is not sent under the fake", async () => {
-    const { request, sent } = polar()
+  test("goes to the fake alone where it answers, once and without a token", async () => {
+    const { call, request, sent } = polar()
+    const asked: Request[] = []
+    const fake = (...answers: Array<Response | undefined>): PolarAccess => ({
+      server: "fake",
+      async answer(request) {
+        asked.push(request)
+        return answers.shift()
+      },
+    })
+    setEnvValues({})
+    const date = "2026-12-23T10:00:05.123Z"
+    const query = { external_id: ["a", "b"] }
+    expect(await call("GET", "/v1/products/", { query }, fake(answer(200, { items: [] }, { date })))).toEqual({
+      ok: true,
+      data: { items: [] },
+      at: new Date(date),
+    })
+    await request("POST", "/v1/checkouts/", { body: { a: 1 } }, fake(answer(201, {})))
     await unavailable(
-      request("GET", "/v1/orders/", {}, { server: "fake", accessToken: undefined }),
-      "is the fake in this run, which has no answer to GET /v1/orders/",
+      request("GET", "/v1/orders/", {}, fake(failed(503), answer(200, {}))),
+      "answered 503 to GET /v1/orders/",
     )
+    await unavailable(
+      request("GET", "/v1/refunds/", {}, fake(undefined)),
+      "is the fake in this run, which has no answer to GET /v1/refunds/",
+    )
+    expect(asked.map(({ method, url }) => `${method} ${url.replace(/^http:\/\/localhost/, "")}`)).toEqual([
+      "GET /v1/products/?external_id=a&external_id=b",
+      "POST /v1/checkouts/",
+      "GET /v1/orders/",
+      "GET /v1/refunds/",
+    ])
+    expect(await asked[1]!.json()).toEqual({ a: 1 })
     expect(sent).toEqual([])
   })
 })

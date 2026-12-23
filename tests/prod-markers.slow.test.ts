@@ -1163,3 +1163,122 @@ describe("with no link resolver the seam costs the basic-react production client
     expect(seam - baseline).toBeLessThanOrEqual(100)
   }, 240_000)
 })
+
+describe("the fake Polar", () => {
+  /** A text of its pages, its registry and its addresses. */
+  const FAKE_MARKERS = [
+    "no card is asked for and no money moves",
+    "hamur.polar.fake",
+    "/_hamur/polar/fake",
+    "releaseWebhooks",
+  ]
+  const KEY = Buffer.from(new Uint8Array(32).fill(7)).toString("base64url")
+
+  async function polarApp(testBuild: boolean): Promise<string> {
+    const root = await mkdtemp(join(tmpdir(), "hamur-markers-polar-"))
+    await mkdir(join(root, "app/pages"), { recursive: true })
+    await mkdir(join(root, "server"), { recursive: true })
+    const files: Record<string, string> = {
+      "hamur.config.ts": `import db from "@hamur/db"
+import polar from "@hamur/polar"
+import { env } from "hamur"
+import { defineConfig } from ${DEFINE_CONFIG}
+export default defineConfig(() => ({
+  framework: "html",
+  preset: "bun",
+  site: { url: "https://example.com" },
+  use: [
+    db({ migrate: "start" }),
+    polar({
+      server: "sandbox",
+      accessToken: env("POLAR_ACCESS_TOKEN"),
+      webhookSecret: env("POLAR_WEBHOOK_SECRET"),
+      customer: "server/customer.ts",
+      products: { handbook: { benefits: ["handbook"] } },
+    }),
+  ],
+}))
+`,
+      "app/env.ts": `import { defineEnv } from "hamur"
+const optional = (value) => value ?? ""
+export default defineEnv({ POLAR_ACCESS_TOKEN: { schema: optional }, POLAR_WEBHOOK_SECRET: { schema: optional } })
+`,
+      "server/customer.ts": `export default async () => ({ id: "u1" })\n`,
+      "server/index.ts": `import { hasAccess, polarRequest } from "@hamur/polar/server"
+import { defineHandler } from "hamur/server"
+export const access = defineHandler({ route: "/access", method: "GET", raw: true, handler: async (_, { event }) => ({ access: await hasAccess(event, "handbook") }) })
+export const orders = defineHandler({ route: "/orders", method: "GET", raw: true, handler: () => polarRequest("GET", "/v1/orders/") })
+`,
+      "app/pages/index.ts": `export default () => "home"\n`,
+      "app/pages/pricing.ts": `export default () => "pricing"\n`,
+      "app/pages/account.ts": `export default () => "account"\n`,
+    }
+    for (const [file, source] of Object.entries(files)) await writeFile(join(root, file), source)
+    await linkPackages(root)
+    const before = process.env.HAMUR_TEST_BUILD
+    if (testBuild) process.env.HAMUR_TEST_BUILD = "1"
+    else delete process.env.HAMUR_TEST_BUILD
+    try {
+      const hamur = await createContext({ rootDir: root, dev: false })
+      await build(hamur)
+      await hamur.hooks.callHook("close")
+    } finally {
+      if (before === undefined) delete process.env.HAMUR_TEST_BUILD
+      else process.env.HAMUR_TEST_BUILD = before
+    }
+    return root
+  }
+
+  /** The markers that some file of the output holds. */
+  async function found(root: string): Promise<string[]> {
+    const output = join(root, ".output")
+    const files = [...new Glob("**/*").scanSync({ cwd: output, absolute: true, dot: true })]
+    expect(files.length).toBeGreaterThan(0)
+    const texts = await Promise.all(files.map((file) => readFile(file, "utf8")))
+    return FAKE_MARKERS.filter((marker) => texts.some((text) => text.includes(marker)))
+  }
+
+  test("is whole in a test build, so its markers are the right ones", async () => {
+    const root = await polarApp(true)
+    try {
+      expect(await found(root)).toEqual(FAKE_MARKERS)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 120_000)
+
+  test("is absent from a production build, and no variable or header brings it back", async () => {
+    const root = await polarApp(false)
+    try {
+      expect(await found(root)).toEqual([])
+      const server = await serveOutput(root, "bun", {
+        HAMUR_KEY: KEY,
+        HAMUR_TEST_BUILD: "1",
+        POLAR_SERVER: "fake",
+        HAMUR_POLAR_SERVER: "fake",
+        POLAR_ACCESS_TOKEN: "",
+        POLAR_WEBHOOK_SECRET: "",
+      })
+      try {
+        const headers = { "content-type": "application/json", "x-polar-server": "fake" }
+        for (const path of ["control", `checkout/${crypto.randomUUID()}`, "portal/polar_cst_x"])
+          for (const init of [
+            { headers },
+            { method: "POST", headers, body: '{"method":"pay","args":["u1","handbook"]}' },
+          ]) {
+            const response = await fetch(`${server.origin}/_hamur/polar/fake/${path}`, init)
+            await response.body?.cancel()
+            expect({ path, status: response.status }).toEqual({ path, status: 404 })
+          }
+        expect(await (await fetch(`${server.origin}/access`)).json()).toEqual({ access: false })
+        const orders = await fetch(`${server.origin}/orders`, { headers })
+        await orders.body?.cancel()
+        expect(orders.status).toBe(500)
+      } finally {
+        await server.stop()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 120_000)
+})
