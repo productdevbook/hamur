@@ -153,6 +153,7 @@ Three headings changed, and their old links open the page at its top:
 
 - The large-app dev row counts a slow page load as slow, not wrong - in [#805](https://github.com/productdevbook/hamur/pull/805) ([c4b6629](https://github.com/productdevbook/hamur/commit/c4b6629a0bf2eaeaf037deca2eab30f527e9fb49))
 - **hamur**:
+  - Keep refresh revisions in emitted modules and respect pending navigation - in [#948](https://github.com/productdevbook/hamur/pull/948) ([550570c](https://github.com/productdevbook/hamur/commit/550570cd4917859bb6fc200d690112ddc89d1d2f))
   - Build the server again when a file's imports change - in [#934](https://github.com/productdevbook/hamur/pull/934) ([b298f74](https://github.com/productdevbook/hamur/commit/b298f745bd45a844ce7966ad66ac503c71bfab00))
   - Keep every refresh of page reads, and run the reads of a layout it picks - in [#898](https://github.com/productdevbook/hamur/pull/898) ([b5bb0c0](https://github.com/productdevbook/hamur/commit/b5bb0c07809400aabe72bd769032fc4d4735424a))
   - Move more load files with hamur upgrade --fix - in [#894](https://github.com/productdevbook/hamur/pull/894) ([fdd2453](https://github.com/productdevbook/hamur/commit/fdd24537db4e5b460690445c14493fd38cb21f55))
@@ -194,6 +195,7 @@ Three headings changed, and their old links open the page at its top:
 ### 🏎 Performance
 
 - **hamur**:
+  - Keep a save on the quick path when the names it imports exist - in [#945](https://github.com/productdevbook/hamur/pull/945) ([eaf6b1e](https://github.com/productdevbook/hamur/commit/eaf6b1e252e6af29b472efdddd3de1dab9b0dcad))
   - Resume incremental SSR when the client update is sent - in [#915](https://github.com/productdevbook/hamur/pull/915) ([588689a](https://github.com/productdevbook/hamur/commit/588689aaa63e4b582a225aa984674f8bc4f250d5))
   - Skip the probe retry delay when watches have already reported - in [#911](https://github.com/productdevbook/hamur/pull/911) ([2864574](https://github.com/productdevbook/hamur/commit/2864574cc76a8fc3c39843bc69ff977380b57ce9))
   - Make the Web request only when it is read - in [#902](https://github.com/productdevbook/hamur/pull/902) ([0666013](https://github.com/productdevbook/hamur/commit/0666013cd1e7d9cdbbfbb857ddcb5248144934ae))
