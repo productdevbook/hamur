@@ -10,7 +10,6 @@ export interface RoutesManifest {
     name: string
     path: string
     file: string
-    loader?: string
     layout?: string
     middleware?: string[]
     reads?: PageRead[]
@@ -24,10 +23,9 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 export function routesManifest(table: DevRouteTable): RoutesManifest {
   const pages: RoutesManifest["pages"] = []
   for (const page of table.pages) {
-    const { name, path, file, loader, layout, middleware, reads } = page
+    const { name, path, file, layout, middleware, reads } = page
     const shared = {
       file,
-      ...(loader ? { loader } : {}),
       ...(layout ? { layout } : {}),
       ...(middleware.length ? { middleware } : {}),
       ...(reads ? { reads } : {}),

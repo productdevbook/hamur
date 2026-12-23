@@ -5,7 +5,11 @@ import { mergeConfig, defineProject } from 'vitest/config'
 // eslint-disable-next-line import/no-relative-packages
 import sharedConfig from '../../scripts/ui/vitest.shared.mts'
 // eslint-disable-next-line import/no-relative-packages
-import { UPSTREAM_BROWSER_RACES, skipPattern } from '../../tests/ui/vitest.neutral.mts'
+import {
+  RETIRED_TOUCH_LONG_PRESS,
+  UPSTREAM_BROWSER_RACES,
+  skipPattern,
+} from '../../tests/ui/vitest.neutral.mts'
 import { portalRemoved } from '../../tests/ui/portalRemoved.mts'
 import { createEntryResolver } from './vitest.entry.mts'
 
@@ -58,6 +62,7 @@ const RETIRED = [
   // The server HTML names the Slider's input by its Label, which upstream leaves until hydration;
   // `test/slider.test.tsx` asserts the name in the served markup.
   '<Slider.Root /> > server-side rendering > does not link Slider.Label before hydration',
+  ...RETIRED_TOUCH_LONG_PRESS,
 ]
 
 const DIR = dirname(fileURLToPath(import.meta.url))
@@ -129,7 +134,9 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'skip-nav-link',
   'sticky',
   'header',
+  'drill-down-menu',
   'loading-overlay',
+  'zoomable-view',
   'live-announcer',
   'clipboard',
   'qr-code',
@@ -161,6 +168,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'date-field',
   'date-time-field',
   'time-field',
+  'duration-field',
   'month-field',
   'year-field',
   'image-cropper',
@@ -206,9 +214,19 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'prompt-input',
   'image-compare',
   'bottom-navigation',
+  'camera-capture',
+  'stories',
+  'announcement-banner',
+  'animated-image',
+  'section-nav',
   'log',
   'message-thread',
   'link-card',
+  'payment-card',
+  'swipe-actions',
+  'list-detail',
+  'table-of-contents',
+  'truncated-text',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

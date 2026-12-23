@@ -10,12 +10,10 @@ The platform alone is often enough. `inert` blocks a region, `aria-busy` marks i
 
 `loading` is yours: the component never ends a load.
 
-| Prop | Default | |
-| --- | --- | --- |
-| `delay` | `200` | Milliseconds before the overlay shows and the region is blocked. A shorter load shows nothing and announces nothing. `0` blocks at once. |
-| `minDuration` | `500` | Milliseconds the overlay stays once shown, so it does not blink. |
-| `finalFocus` | the focused element | Where focus goes when the region is given back; `false` leaves it on the Root. |
-| `labels` | Loading, Loading finished | The announced texts. An empty one announces nothing. |
+- `delay` (default `200`): Milliseconds before the overlay shows and the region is blocked. A shorter load shows nothing and announces nothing. `0` blocks at once.
+- `minDuration` (default `500`): Milliseconds the overlay stays once shown, so it does not blink.
+- `finalFocus` (default the focused element): Where focus goes when the region is given back; `false` leaves it on the Root.
+- `labels` (default Loading, Loading finished): The announced texts. An empty one announces nothing.
 
 `onBlockedChange(blocked)` reports when the region is blocked and when it is given back. On `false` its controls can be focused already, so a focus call of yours, to an invalid field for example, wins. In Vue it is `@blocked-change`, in Angular `(blockedChange)` with `{ value, details }`, and in the web components a `blockedchange` event with the same two in its `detail`.
 

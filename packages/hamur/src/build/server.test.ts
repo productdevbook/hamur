@@ -184,13 +184,14 @@ test(
 )
 
 test(
-  "a .server plugin importing a .server file, and the route table's loader imports, still build",
+  "a .server plugin importing a .server file, and the route table's imports of handlers and page functions, still build",
   async () => {
     const { app } = await built({
       "app/plugins/audit.server.ts": `import { audit } from "./audit-data.server";\nexport default () => void audit;`,
       "app/plugins/audit-data.server.ts": `export const audit = 1;`,
-      "app/pages/post.ts": `export default () => "<h1>post</h1>";`,
-      "app/pages/post.load.ts": `export const load = () => ({ ok: true });`,
+      "app/pages/post.ts": `import { read } from "hamur/app";\nimport { getPost } from "#server";\nconst loadPost = () => ({ ok: true });\nexport const reads = { post: read(getPost), own: read(loadPost) };\nexport default () => "<h1>post</h1>";`,
+      "server/index.ts": `export { getPost } from "./post.ts";\n`,
+      "server/post.ts": `import { defineHandler } from "hamur/server";\nexport const getPost = defineHandler({ method: "GET", handler: () => ({ ok: true }) });\n`,
     })
     expect(await Bun.file(join(app.root, ".output/server/index.mjs")).exists()).toBe(true)
   },
@@ -717,7 +718,7 @@ test(
   "every source of a server chunk's map resolves beside the map",
   async () => {
     const { app } = await built({
-      "app/pages/about.load.ts": `export const load = () => ({ about: "about-data" });\n`,
+      "app/pages/about.ts": `import { read } from "hamur/app";\nconst loadAbout = () => "about-data";\nexport const reads = { about: read(loadAbout) };\nexport default () => "<h1>about</h1>";\n`,
     })
     expect((await maps(app.root)).some((file) => file.startsWith(`chunks${sep}`))).toBe(true)
     expect(await unresolvedSources(app.root)).toEqual([])
@@ -730,8 +731,7 @@ test(
   async () => {
     const { app } = await built(
       {
-        "app/pages/admin/[id].ts": `export default ({ id }) => "admin " + id;\n`,
-        "app/pages/admin/[id].load.ts": `export const load = () => ({ from: "admin-load" });\n`,
+        "app/pages/admin/[id].ts": `import { read } from "hamur/app";\nconst loadFrom = () => "admin-data";\nexport const reads = { from: read(loadFrom) };\nexport default ({ id }) => "admin " + id;\n`,
       },
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", build: { serverBundles: { admin: ["/admin/**"] } } }));`,
     )
@@ -759,16 +759,18 @@ test(
 )
 
 test(
-  "the stack Bun prints for a page loader in a server chunk names the loader's own path",
+  "the stack Bun prints for a function a page reads in a server chunk names the page's own path",
   async () => {
     const { app } = await built({
-      "app/pages/boom.ts": `export default () => "<h1>boom</h1>";`,
-      "app/pages/boom.load.ts": [
-        "export const load = () => {",
-        '  const error = new Error("loader-boom")',
+      "app/pages/boom.ts": [
+        'import { read } from "hamur/app"',
+        "const loadBoom = () => {",
+        '  const error = new Error("read-boom")',
         "  console.error(error.stack)",
         "  throw error",
         "}",
+        "export const reads = { boom: read(loadBoom) }",
+        'export default () => "<h1>boom</h1>"',
         "",
       ].join("\n"),
     })
@@ -776,11 +778,11 @@ test(
     servers.push(served)
     await fetch(`${served.origin}/boom`)
     const end = Date.now() + 10_000
-    while (!served.output().includes("loader-boom") && Date.now() < end) await Bun.sleep(50)
+    while (!served.output().includes("read-boom") && Date.now() < end) await Bun.sleep(50)
     const output = served.output()
-    expect(output).toContain("loader-boom")
+    expect(output).toContain("read-boom")
     const real = realpathSync(app.root)
-    const named = [...posix(output).matchAll(/([^\s(]*)app\/pages\/boom\.load\.ts:\d+/g)].map((found) => found[1]!)
+    const named = [...posix(output).matchAll(/([^\s(]*)app\/pages\/boom\.ts:\d+/g)].map((found) => found[1]!)
     expect(named.length).toBeGreaterThan(0)
     for (const prefix of named) expect(resolve(app.root, prefix)).toBeOneOf([app.root, real])
   },

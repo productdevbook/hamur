@@ -8,6 +8,10 @@ import {
   type ImportStatement,
 } from "../../build/source-scan.ts"
 
+const LOAD_FILE = /\.load\.(?:ts|mts|js|mjs)$/
+
+export const isLoadFile = (path: string): boolean => LOAD_FILE.test(path)
+
 export interface Span {
   start: number
   end: number
@@ -68,7 +72,7 @@ const CONTEXT_REASONS: Record<string, string> = {
   setHeaders:
     "it sets headers with setHeaders(), which a handler's answer does not give the page; call useResponseHeader in the page",
   runtimeConfig: "it reads ctx.runtimeConfig; read the config in a handler",
-  draft: "it reads ctx.draft; read the draft state in a handler",
+  draft: "it reads ctx.draft; read useDraftMode(event).enabled in a handler",
   url: "it reads ctx.url, which no input of a read holds; pass the params and the query keys it needs",
   route: "it reads ctx.route, which no input of a read holds; pass the params and the query keys it needs",
   untrack: "it calls untrack(), which a read has no use for; remove the call",
@@ -186,7 +190,7 @@ function declaresMany(masked: string, { start, end }: Span): boolean {
   return false
 }
 
-function statementsOf(masked: string): Statement[] {
+export function statementsOf(masked: string): Statement[] {
   const starts: number[] = []
   let depth = 0
   let at = 0
@@ -310,6 +314,51 @@ export function parseLoadFile(path: string, source: string): LoadFile {
   return { path, source, masked, statements, imports: importsIn(source, masked), ...(found ? { load: found } : {}) }
 }
 
+/** What a handler reads for `ctx.draft`. */
+const DRAFT = "useDraftMode(event).enabled"
+
+/** Each `name` of the code that is no member of another value. */
+export const usesOf = (code: string, name: string): RegExpExecArray[] => [
+  ...code.matchAll(new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${name.replaceAll("$", "\\$")}(?![\\w$])`, "g")),
+]
+
+/** The edits that write `value` where the body of the load reads `local`; `undefined` when the body may declare that name again. */
+function readAs({ load, masked }: LoadFile, local: string, value: string): Edit[] | undefined {
+  const { body } = load!
+  const code = masked.slice(body.start, body.end)
+  const word = `(?<![\\w$.])${local.replaceAll("$", "\\$")}(?![\\w$])`
+  if (
+    new RegExp(
+      `(?<![\\w$.])(?:const|let|var|function|class|catch\\s*\\()(?![\\w$])[^=;]*?${word}|\\([^()]*${word}[^()]*\\)\\s*(?::[^=;]*)?=>|(?<!(?<![\\w$.])(?:if|for|while|switch|with)\\s*)\\([^()]*${word}[^()]*\\)\\s*\\{|${word}\\s*(?:=(?!=)|[-+*/%&|?^]+=(?!=)|\\+\\+|--)|(?:\\+\\+|--)\\s*${word}`,
+    ).test(code)
+  )
+    return undefined
+  return usesOf(code, local).flatMap(({ index }) => {
+    const before = /[{,;]\s*$/.test(code.slice(0, index))
+    const after = code.slice(index + local.length)
+    if (before && /^\s*\??\s*:/.test(after)) return []
+    const short = before && /^\s*[,}]/.test(after) && inBraces(code, index)
+    const start = body.start + index
+    return [{ start, end: start + local.length, text: short ? `${local}: ${value}` : value }]
+  })
+}
+
+/** Whether `name`, once the load takes it from its context, would stand for another value the load reads. */
+function isTaken({ load, masked, statements, imports }: LoadFile, name: string): boolean {
+  if (
+    statements.some((entry) => entry.name === name) ||
+    imports.some(({ bindings }) => bindings.some(({ local }) => local === name))
+  )
+    return true
+  const code = masked.slice(load!.body.start, load!.body.end)
+  return usesOf(code, name).some(
+    ({ index }) =>
+      !/[{,;]\s*$/.test(code.slice(0, index)) ||
+      !/^\s*\??\s*:/.test(code.slice(index + name.length)) ||
+      !inBraces(code, index),
+  )
+}
+
 const LITERAL = "\"[^\"]*\"|'[^']*'|\\d+|true|false|null"
 
 /** The file with a load that takes `params` or the query apart in its parameter (`{ params: { id } }`) written with `{ params }` and `params.id`; the file itself when a name cannot be followed. */
@@ -335,24 +384,11 @@ function withoutNesting(file: LoadFile): LoadFile {
       )
       if (!found) return file
       const [, key, local = key, other] = found
-      const name = local!.replaceAll("$", "\\$")
-      const word = `(?<![\\w$.])${name}(?![\\w$])`
-      if (
-        new RegExp(
-          `(?<![\\w$.])(?:const|let|var|function|class|catch\\s*\\()(?![\\w$])[^=;]*?${word}|\\([^()]*${word}[^()]*\\)\\s*(?::[^=;]*)?=>|(?<!(?<![\\w$.])(?:if|for|while|switch|with)\\s*)\\([^()]*${word}[^()]*\\)\\s*\\{|${word}\\s*(?:=(?!=)|[-+*/%&|?^]+=(?!=)|\\+\\+|--)|(?:\\+\\+|--)\\s*${word}`,
-        ).test(code)
-      )
-        return file
       const value =
         other === undefined ? `${from}.${key}` : `(${from}.${key} ?? ${source.slice(at.end - other.length, at.end)})`
-      for (const { index } of code.matchAll(new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${name}(?![\\w$])`, "g"))) {
-        const before = /[{,;]\s*$/.test(code.slice(0, index))
-        const after = code.slice(index + local!.length)
-        if (before && /^\s*\??\s*:/.test(after)) continue
-        const short = before && /^\s*[,}]/.test(after) && inBraces(code, index)
-        const begin = body.start + index
-        edits.push({ start: begin, end: begin + local!.length, text: short ? `${local}: ${value}` : value })
-      }
+      const uses = readAs(file, local!, value)
+      if (!uses) return file
+      edits.push(...uses)
     }
   }
   return edits.length ? parseLoadFile(file.path, applyEdits(source, edits)) : file
@@ -368,6 +404,20 @@ function inBraces(masked: string, at: number): boolean {
   return false
 }
 
+/** The file with a load whose pattern takes `draft` written with the event a handler gets; the file itself when the name cannot be followed. */
+function withoutDraft(file: LoadFile): LoadFile {
+  const { load, masked, source } = file
+  const open = trimmed(masked, load!.params).start
+  if (masked[open] !== "{") return file
+  const close = closing(masked, open)
+  const names = members(masked, open, close).map(({ start, end }) => source.slice(start, end).trim())
+  if (!names.includes("draft") || (!names.includes("event") && isTaken(file, "event"))) return file
+  const uses = readAs(file, "draft", DRAFT)
+  if (!uses) return file
+  const pattern = [...new Set(names.map((name) => (name === "draft" ? "event" : name)))].join(", ")
+  return parseLoadFile(file.path, applyEdits(source, [{ start: open + 1, end: close, text: ` ${pattern} ` }, ...uses]))
+}
+
 /** The file with a load whose one parameter is a name (`ctx.params`) written as a pattern (`{ params }`), so both are read alike. */
 export function withContextPattern(original: LoadFile): LoadFile {
   const file = withoutNesting(original)
@@ -375,7 +425,7 @@ export function withContextPattern(original: LoadFile): LoadFile {
   if (!load) return file
   const params = trimmed(masked, load.params)
   const name = /^([\w$]+)\s*(?::[\s\S]*)?$/.exec(masked.slice(params.start, params.end))?.[1]
-  if (!name) return file
+  if (!name) return withoutDraft(file)
   const used = new Set<string>()
   let text = ""
   let from = load.body.start
@@ -386,10 +436,12 @@ export function withContextPattern(original: LoadFile): LoadFile {
     const member = /^\s*\??\.\s*([\w$]+)/.exec(masked.slice(found.index + name.length))
     if (!member)
       throw new LeftError(`it hands ${name} on as a whole; pass what is needed as the input of a handler`, found.index)
-    if (new RegExp(`(?<![\\w$.])${member[1]}(?![\\w$])`).test(masked))
-      throw new LeftError(`${member[1]} of ${name} and another ${member[1]} are in one file; rename one`, found.index)
-    used.add(member[1]!)
-    text += source.slice(from, found.index) + member[1]
+    const isDraft = member[1] === "draft"
+    const own = isDraft ? "event" : member[1]!
+    if (isTaken(file, own))
+      throw new LeftError(`${own} of ${name} and another ${own} are in one file; rename one`, found.index)
+    used.add(own)
+    text += source.slice(from, found.index) + (isDraft ? DRAFT : own)
     from = found.index + name.length + member[0].length
   }
   text += source.slice(from)
@@ -580,7 +632,8 @@ export function usageOf({ masked, source }: LoadFile, context: ReadonlySet<strin
         const after = masked.slice(at + name.length, span.end)
         if (/^\s*:/.test(after) && /[{,]\s*$/.test(masked.slice(span.start, at))) continue
         if (name === "event") {
-          if (!/^\s*\??\.\s*request\s*\??\.\s*headers\s*\??\.\s*(?:get|has)\s*\(/.test(after))
+          const isDraft = /(?<![\w$.])useDraftMode\(\s*$/.test(masked.slice(span.start, at)) && /^\s*\)/.test(after)
+          if (!isDraft && !/^\s*\??\.\s*request\s*\??\.\s*headers\s*\??\.\s*(?:get|has)\s*\(/.test(after))
             throw new LeftError("it uses the request for more than reading a header; write the handler by hand", at)
           usage.event = true
         } else if (name === "signal") usage.signal = true

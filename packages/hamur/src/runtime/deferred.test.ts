@@ -17,13 +17,13 @@ const options = (signal = new AbortController().signal) => ({
   signal,
 })
 
-test("data without a top-level promise has no deferred values; a nested one is left to the serializer", () => {
-  expect(deferValues({ page: { a: 1, b: { c: never() } }, list: [never()] }, options())).toBeUndefined()
+test("reads without a promise as a value have no deferred values; a nested one is left to the serializer", () => {
+  expect(deferValues({ page: { a: 1, b: { c: never() }, list: [never()] } }, options())).toBeUndefined()
 })
 
-test("each top-level promise is replaced in a copy of its route's data, in order, and marked when it settles", async () => {
+test("each top-level promise is replaced in a copy of its route's reads, in order, and marked when it settles", async () => {
   const own = { fast: 1, slow: Promise.resolve(2) }
-  const data: Record<string, unknown> = { layout: { a: Promise.resolve("a") }, page: own }
+  const data: Record<string, Record<string, unknown>> = { layout: { a: Promise.resolve("a") }, page: own }
   const deferred = deferValues(data, options())!
   expect(own.slow).toBeInstanceOf(Promise)
   expect(data.page).not.toBe(own)
@@ -32,24 +32,10 @@ test("each top-level promise is replaced in a copy of its route's data, in order
   expect(page.slow).not.toBe(own.slow)
   expect([...deferred.ids.values()]).toEqual([0, 1])
   expect(deferred.ids.get(page.slow)).toBe(1)
-  expect(deferred.roots).toEqual(["payload.data.layout.a", "payload.data.page.slow"])
+  expect(deferred.roots).toEqual(["payload.reads.layout.a", "payload.reads.page.slow"])
   await deferred.all()
   expect(settledOf(page.slow)).toEqual({ status: "fulfilled", value: 2 })
   expect(await page.slow).toBe(2)
-})
-
-test("the promises of the reads follow those of the data, each replaced in its own record", () => {
-  const load = Promise.resolve(1)
-  const read = Promise.resolve(2)
-  const data: Record<string, unknown> = { page: { late: load } }
-  const reads: Record<string, unknown> = { page: { late: read, now: 3 } }
-  const deferred = deferValues(data, options(), reads)!
-  expect(deferred.roots).toEqual(["payload.data.page.late", "payload.reads.page.late"])
-  const at = (values: Record<string, unknown>) => (values.page as { late: Promise<unknown> }).late
-  expect([deferred.ids.get(at(data)), deferred.ids.get(at(reads))]).toEqual([0, 1])
-  expect(reads.page).toMatchObject({ now: 3 })
-  expect(at(reads)).not.toBe(read)
-  deferred.stop()
 })
 
 test("a rejection becomes the masked error", async () => {

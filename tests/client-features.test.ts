@@ -12,9 +12,8 @@ for (const enabled of [false, true]) {
       ...(enabled
         ? {
             "app/pages/next/@side/default.ts": "export default () => 'sidebar'",
-            "app/pages/post/[slug].ts": "export default () => 'post'",
-            "app/pages/post/[slug].load.ts":
-              "export const entries = () => [{ slug: 'a' }]; export const dynamicParams = false; export const load = () => ({});",
+            "app/pages/post/[slug].ts":
+              "export const entries = [{ slug: 'a' }]; export const meta = { dynamicParams: false }; export default () => 'post'",
             "app/plugins/setup.client.ts": "export default () => console.log('installed plugin')",
             "app/pages/_meta.ts": "export const meta = { middleware: () => console.log('root middleware') }",
           }

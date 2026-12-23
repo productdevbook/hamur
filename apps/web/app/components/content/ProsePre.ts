@@ -1,10 +1,21 @@
-import { useHead } from "@hamur/adapter-html"
-import { escapeHtml } from "../../../lib/html.ts"
-import { highlight } from "../../../lib/site/code.ts"
-import copyCode from "../copy-code.ts?script"
+import { codeBlock } from "../../../lib/code.ts"
 
-/** Each code block in a panel under a bar with its language and Copy. */
-export default function ProsePre({ language = "text", code = "" }: { language?: string; code?: string }): string {
-  useHead({ script: [copyCode] })
-  return `<div class="ds-code"><div class="ds-code-bar"><span>${escapeHtml(language)}</span><button type="button" class="ds-copy" data-copy>Copy</button></div><pre><code>${highlight(code, language)}</code></pre></div>`
+const NAMED = /^\/\/ ([\w./[\]-]+\.\w+)\n/
+
+/** Each code block in a panel under a bar with its file and Copy. A first line that is only a path is that file. */
+export default function ProsePre({
+  language = "text",
+  filename,
+  code = "",
+}: {
+  language?: string
+  filename?: string
+  code?: string
+}): string {
+  const [line, name] = NAMED.exec(code) ?? []
+  return codeBlock({
+    ...(filename || name ? { name: (filename || name)! } : {}),
+    language,
+    code: code.slice(line?.length ?? 0).trimEnd(),
+  })
 }

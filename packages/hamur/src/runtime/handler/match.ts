@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import type { LazyRoute, RouteTable, TableMatch } from "../../app/routes.ts"
 import type { ServerRouter } from "../../server/routes.ts"
 import type { getCallContext, ServerFunctionEntry } from "../function.ts"
@@ -54,10 +55,12 @@ export function serverPrefixesOf(serverPaths: Iterable<string>, pages: readonly 
  * (`/api/...`) only for a request that prefers HTML, as a server route's error does; elsewhere unless `Accept` puts
  * another type before HTML.
  */
-export function pageMayAnswer(context: MatchContext, request: Request, url: URL): boolean {
+export function pageMayAnswer(context: MatchContext, request: RequestInput, url: URL): boolean {
   const below = stripBase(url.pathname, context.baseURL)
   const first = below?.split("/")[1]
-  return first !== undefined && context.serverPrefixes.has(first) ? prefersHtml(request) : acceptsPage(request)
+  return first !== undefined && context.serverPrefixes.has(first)
+    ? prefersHtml(requestOf(request))
+    : acceptsPage(request)
 }
 
 export function findRoute(context: MatchContext, url: URL): TableMatch | undefined {
@@ -77,7 +80,7 @@ export function matchRoute(context: MatchContext, url: URL): TableMatch {
 }
 
 /** An error page answers a page request, not a server route, a handler call or a `/_hamur/*` endpoint. */
-export function answersPage(context: MatchContext, request: Request, url: URL): boolean {
+export function answersPage(context: MatchContext, request: RequestInput, url: URL): boolean {
   const { baseURL } = context
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined || path.startsWith("/_hamur/")) return false
@@ -148,7 +151,7 @@ export function answersPath(context: MatchContext, path: string): boolean {
 }
 
 /** The matched server route pattern or page route path, for the request log only. */
-export function routeOf(context: MatchContext, request: Request): string | undefined {
+export function routeOf(context: MatchContext, request: RequestInput): string | undefined {
   try {
     return foundRoute(context.find(new URL(request.url).pathname, request.method), request)
   } catch {

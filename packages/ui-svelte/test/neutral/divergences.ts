@@ -554,7 +554,16 @@ export const sliderServerLabel = [
   '<Slider.Root /> > server-side rendering > does not link Slider.Label before hydration',
 ]
 
+/**
+ * A snippet's text cannot be read before it renders:
+ * `truncate="middle"` takes the string as `text`.
+ */
+export const truncatedTextDivergences = [
+  '<TruncatedText /> > truncate="middle" > reads a string child without the `text` prop',
+]
+
 export const knownDivergences = [
+  ...truncatedTextDivergences,
   ...sliderServerLabel,
   ...decision91TopLayer,
   ...infiniteScrollDivergences,

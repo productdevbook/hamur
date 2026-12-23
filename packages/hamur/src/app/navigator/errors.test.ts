@@ -18,6 +18,7 @@ import {
   page,
   pop,
   quiet,
+  readPage,
   renderFailureSetup,
   root,
   routes,
@@ -42,7 +43,7 @@ afterEach(() => {
   navigator = undefined
 })
 
-test("a failing loader on navigation shows the error page at the target URL", async () => {
+test("a failing read on navigation shows the error page at the target URL", async () => {
   const original = console.error
   console.error = () => {}
   try {
@@ -70,7 +71,7 @@ test("a failing loader on navigation shows the error page at the target URL", as
   }
 })
 
-test("a loader's error on navigation reaches useError() with the target route's name and its data", async () => {
+test("a read's error on navigation reaches useError() with the target route's name and its data", async () => {
   const original = console.error
   console.error = () => {}
   try {
@@ -484,15 +485,11 @@ test("a page that redirects away and is reached again in the same navigation ren
   expect(location.href).toBe("http://localhost/cart")
 })
 
-test("middleware, loaders, a handler's redirect held by a load and guards count on one counter", () =>
+test("middleware, reads, a handler's redirect held by a read and guards count on one counter", () =>
   quiet(async () => {
     const hops: string[] = []
     const updates: unknown[] = []
     stubFetch(() => (hops.push("handler"), fnRedirect("/guard")))
-    const loaded = (name: string, load: () => unknown) => ({
-      ...page(name, `/${name}`, true),
-      sharedLoader: async () => ({ load }),
-    })
     navigator = makeNavigator({
       root,
       routes: [
@@ -501,14 +498,14 @@ test("middleware, loaders, a handler's redirect held by a load and guards count 
           ...page("middleware", "/middleware"),
           component: async () => ({
             default: "middleware",
-            meta: { middleware: [() => (hops.push("middleware"), redirect("/loader"))] },
+            meta: { middleware: [() => (hops.push("middleware"), redirect("/read"))] },
           }),
         },
-        loaded("loader", () => {
-          hops.push("loader")
+        readPage("read", "/read", () => {
+          hops.push("read")
           throw redirect("/handler")
         }),
-        loaded("handler", () => addTodo("x")),
+        readPage("handler", "/handler", (_, { signal }) => addTodo("x", { signal })),
         page("guard", "/guard"),
       ],
       errorPage: "E",
@@ -521,8 +518,8 @@ test("middleware, loaders, a handler's redirect held by a load and guards count 
     navigator.beforeEach((to) => (to.path === "/guard" ? (hops.push("guard"), "/middleware") : undefined))
     await navigator.navigate("/middleware")
     expect(hops).toHaveLength(21)
-    expect(hops.slice(0, 5)).toEqual(["middleware", "loader", "handler", "guard", "middleware"])
-    expect(updates).toEqual(['Redirect loop: 20 redirects in one navigation, the last one to "/loader"'])
+    expect(hops.slice(0, 5)).toEqual(["middleware", "read", "handler", "guard", "middleware"])
+    expect(updates).toEqual(['Redirect loop: 20 redirects in one navigation, the last one to "/read"'])
   }))
 
 test("a throw from adapter.update shows the error page at the target URL with history committed, and calls app:error", () =>
@@ -647,7 +644,7 @@ test("a broken error page on the first URL of the document does not reload", () 
     expect(assigned).toEqual([])
   }))
 
-test("a loader error on a client navigation calls app:error once", () =>
+test("a read error on a client navigation calls app:error once", () =>
   quiet(async () => {
     const { hooked, navigator } = renderFailureSetup(
       () => false,

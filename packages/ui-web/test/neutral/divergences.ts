@@ -60,7 +60,9 @@ import {
   listsWave5Divergences,
   listsWave5JsdomDivergences,
 } from './divergences-lists-wave5.ts'
+import { cameraCaptureDivergences } from './divergences-camera-capture.ts'
 import { logBrowserDivergences, logDivergences } from './divergences-log.ts'
+import { swipeActionsDivergences } from './divergences-swipe-actions.ts'
 import {
   treesBrowserDivergences,
   treesDivergences,
@@ -315,6 +317,7 @@ export const serverRendering = [
   '<OTPField.Root /> > value handling > prop: validationType > hidden validation input > renders the hidden validation input with an alphanumeric pattern during SSR',
   '<Accordion.Root /> > ARIA attributes > preserves generated part associations during hydration',
   '<Tabs.Indicator /> > pre-hydration rendering > ',
+  '<Slider.Root /> range variables > renders them on the server and hydrates them',
 ]
 
 /**
@@ -789,6 +792,7 @@ export const noControlledMode = [
   '<CheckboxGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<RadioGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Tabs.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Slider.Root /> range variables > stays with a controlled value whose owner drops the change',
   '<SegmentGroup.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Rating.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Editable.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
@@ -1026,6 +1030,8 @@ export const knownDivergences = [
   ...pickersDivergences,
   ...listsWave5Divergences,
   ...logDivergences,
+  ...cameraCaptureDivergences,
+  ...swipeActionsDivergences,
   ...treesDivergences,
 ]
 

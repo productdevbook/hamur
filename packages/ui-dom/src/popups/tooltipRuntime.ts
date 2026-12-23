@@ -440,7 +440,11 @@ export function createTooltipRuntime(kernel: PopupKernel) {
     )
 
     // `useFocus`.
-    const focus = new FocusInteraction(() => ({ store, delay: undefined }))
+    const focus = new FocusInteraction(() => ({
+      store,
+      delay: undefined,
+      focusElement: () => part.focusElement?.() ?? null,
+    }))
     add(
       () => [!triggerDisabled()],
       () => (triggerDisabled() ? undefined : focus.connectWindow()),

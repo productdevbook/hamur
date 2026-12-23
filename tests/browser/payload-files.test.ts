@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect } from "bun:test"
-import { readFile, rm, writeFile } from "node:fs/promises"
+import { readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
@@ -9,9 +9,9 @@ import { browserDescribe, browserTest, SERVER_TIMEOUT, type Page } from "./runne
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
 
-const page = (name: string) =>
-  `import { useData } from "@hamur/adapter-react";\nexport default function Page() { return <h1>{"${name} " + useData<{ from: string }>().from}</h1>; }`
-const load = `export const load = () => ({ from: typeof document === "undefined" ? "build" : "browser" });`
+const place = `const place = async () => (typeof document === "undefined" ? "build" : "browser");`
+const page = (name: string, input = "") =>
+  `import { read, searchParam, useData } from "@hamur/adapter-react";\n${place}\nexport const reads = { from: read(place${input}) };\nexport default function Page() { return <h1>{"${name} " + useData(reads).from}</h1>; }`
 
 const files = {
   "app/layouts/default.tsx": `import { useAsyncData, useRouter } from "@hamur/adapter-react";
@@ -19,40 +19,41 @@ export default function Layout({ children }) {
   const { data, refresh } = useAsyncData("user", async () => (typeof document === "undefined" ? "nobody" : "Ada"));
   const router = useRouter();
   return <><p id="user">{data}</p><button onClick={() => refresh()}>Sign in</button><button onClick={() => router.refresh()}>Refresh</button>
-    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin", "/welcome", "/guide-a", "/lang?lang=de"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
+    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin", "/welcome", "/guide-a", "/torn-a", "/lang?lang=de"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
 }`,
   "app/pages/live.tsx": `import { ServerIsland, useAsyncData } from "@hamur/adapter-react";
 export default function Live() {
   const { data } = useAsyncData("live", async () => (typeof document === "undefined" ? "build" : "browser"));
   return <><h1>{"live " + data}</h1><ServerIsland name="Now" fallback="waiting" /></>;
 }`,
-  "app/layouts/member.tsx": `import { useAsyncData, useData, useState } from "@hamur/adapter-react";
+  "app/layouts/member.tsx": `import { read, useAsyncData, useData, useState } from "@hamur/adapter-react";
+${place}
+export const reads = { from: read(place) };
 const from = () => (typeof document === "undefined" ? "build" : "browser");
 export default function Member({ children }) {
   const { data } = useAsyncData("member", async () => from());
   const [state] = useState("member", from);
-  return <><p id="member">{[useData<{ from: string }>().from, data, state].join(" ")}</p><a href="/dashboard">to /dashboard</a>{children}</>;
+  return <><p id="member">{[useData(reads).from, data, state].join(" ")}</p><a href="/dashboard">to /dashboard</a>{children}</>;
 }`,
-  "app/layouts/member.load.ts": `${load}\nexport const searchKeys = [];`,
-  "app/pages/lang.tsx": `import { useData } from "@hamur/adapter-react";
-export default function Lang() { const data = useData<{ lang: string; from: string }>(); return <h1>{"lang " + data.lang + " " + data.from}</h1>; }`,
-  "app/pages/lang.load.ts": `export const searchKeys = ["lang"];
-export const load = ({ query }) => ({ lang: query.lang ?? "none", from: typeof document === "undefined" ? "build" : "browser" });
-export const entries = () => [{ lang: "en" }, { lang: "de" }];`,
+  "app/pages/lang.tsx": `import { read, searchParam, useData } from "@hamur/adapter-react";
+const find = async ({ lang }) => (lang ?? "none") + " " + (typeof document === "undefined" ? "build" : "browser");
+export const reads = { found: read(find, { lang: searchParam("lang") }) };
+export const entries = [{ lang: "en" }, { lang: "de" }];
+export default function Lang() { return <h1>{"lang " + useData(reads).found}</h1>; }`,
   ...Object.fromEntries(
     ["welcome", "dashboard"].map((name) => [
       `app/pages/${name}.tsx`,
       `export const meta = { layout: "member" };\nexport default function Page() { return <h1>${name}</h1>; }`,
     ]),
   ),
-  "app/layouts/account.tsx": `import { useAsyncData, useData } from "@hamur/adapter-react";
+  "app/layouts/account.tsx": `import { read, useAsyncData, useData } from "@hamur/adapter-react";
 import { me } from "#server";
+export const reads = { me: read(me) };
 export default function Account({ children }) {
   const { data } = useAsyncData("me", () => me());
-  return <><p id="account">{[useData<{ user: string }>().user, data?.user].join(" ")}</p>
+  return <><p id="account">{[useData(reads).me.user, data?.user].join(" ")}</p>
     {["/start", "/plans", "/inbox"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
 }`,
-  "app/layouts/account.load.ts": `import { me } from "#server";\nexport const searchKeys = [];\nexport const load = () => me();`,
   ...Object.fromEntries(
     ["start", "plans", "inbox"].map((name) => [
       `app/pages/${name}.tsx`,
@@ -60,17 +61,31 @@ export default function Account({ children }) {
     ]),
   ),
   "app/layouts/guide.tsx": `import { useMemo } from "react";
-import { useData } from "@hamur/adapter-react";
-
+import { read, useData } from "@hamur/adapter-react";
+import { tree } from "#server";
+export const reads = { guide: read(tree) };
 export default function Guide({ children }) {
-  const data = useData<{ items: string[] }>();
+  const { guide } = useData(reads);
   const items = useMemo(() => {
     globalThis.guideRuns = (globalThis.guideRuns ?? 0) + 1;
-    return data.items.length;
-  }, [data]);
+    return guide.items.length;
+  }, [guide]);
   return <><p id="items">{items}</p><a href="/guide-a">to /guide-a</a><a href="/guide-b">to /guide-b</a>{children}</>;
 }`,
-  "app/layouts/guide.load.ts": `import { tree } from "#server";\nexport const searchKeys = [];\nexport const load = () => tree();`,
+  "app/layouts/torn.tsx": `import { read, useData } from "@hamur/adapter-react";
+import { torn } from "#server";
+${place}
+export const reads = { torn: read(torn), from: read(place) };
+export default function Torn({ children }) {
+  const { torn, from } = useData(reads);
+  return <><p id="torn">{torn.items.length + " " + from}</p><a href="/plain">to /plain</a>{children}</>;
+}`,
+  ...Object.fromEntries(
+    ["torn-a", "torn-b"].map((name) => [
+      `app/pages/${name}.tsx`,
+      `export const meta = { layout: "torn" };\nexport default function Page() { return <h1>${name}</h1>; }`,
+    ]),
+  ),
   ...Object.fromEntries(
     ["guide-a", "guide-b"].map((name) => [
       `app/pages/${name}.tsx`,
@@ -78,8 +93,9 @@ export default function Guide({ children }) {
     ]),
   ),
   "server/tree.ts": `import { defineHandler } from "hamur/server";
-export const tree = defineHandler({ method: "GET", handler: () => ({ items: Array.from({ length: 300 }, (_, at) => "item " + at) }) });`,
-  "server/index.ts": `export { me, signIn } from "./session.ts";\nexport { tree } from "./tree.ts";`,
+export const tree = defineHandler({ method: "GET", handler: () => ({ items: Array.from({ length: 300 }, (_, at) => "item " + at) }) });
+export const torn = defineHandler({ method: "GET", handler: () => ({ items: Array.from({ length: 300 }, (_, at) => "torn " + at) }) });`,
+  "server/index.ts": `export { me, signIn } from "./session.ts";\nexport { torn, tree } from "./tree.ts";`,
   "server/session.ts": `import { defineHandler, useSession } from "hamur/server";
 const session = (event) => useSession<{ user?: string }>(event, { password: "${"p".repeat(32)}", cookie: { secure: false } });
 export const me = defineHandler({
@@ -96,9 +112,9 @@ export const signIn = defineHandler({
 });`,
   "app/server-islands/Now.tsx": `export default function Now() { return <i id="now">island</i>; }`,
   ...Object.fromEntries(
-    ["plain", "open", "gone", "admin"].flatMap((name) => [
-      [`app/pages/${name}.tsx`, page(name)],
-      [`app/pages/${name}.load.ts`, load],
+    ["plain", "open", "gone", "admin"].map((name) => [
+      `app/pages/${name}.tsx`,
+      page(name, name === "open" ? ', { x: searchParam("x") }' : ""),
     ]),
   ),
 }
@@ -107,7 +123,7 @@ const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default de
   "/open": { prerender: true }, "/gone": { prerender: true }, "/live": { prerender: true }, "/welcome": { prerender: true },
   "/start": { prerender: true }, "/plans": { prerender: true },
   "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } },
-}, hooks: { "prerender:routes": (routes) => { routes.add("/guide-a"); routes.add("/guide-b"); } } }));`
+}, hooks: { "prerender:routes": (routes) => { for (const path of ["/guide-a", "/guide-b", "/torn-a", "/torn-b"]) routes.add(path); } } }));`
 
 browserDescribe("payload files on the cloudflare preset", () => {
   let app: FakeApp
@@ -118,6 +134,9 @@ browserDescribe("payload files on the cloudflare preset", () => {
     await build(await createContext({ rootDir: app.root }))
     const output = join(app.root, ".output")
     await rm(join(output, "public/gone/_payload.json"))
+    const parts = join(output, "public/_hamur/payload")
+    for (const name of await readdir(parts))
+      if ((await Bun.file(join(parts, name)).text()).includes("torn 299")) await rm(join(parts, name))
     const worker = (await import(join(output, "server/index.mjs"))).default
     await app.write(".output/front.mjs", ASSETS_FRONT)
     const front = (await import(join(output, "front.mjs"))).default
@@ -169,7 +188,7 @@ browserDescribe("payload files on the cloudflare preset", () => {
   }
 
   browserTest(
-    "a page under prerender: true is one request for its payload file and runs no load",
+    "a page under prerender: true is one request for its payload file and runs no read",
     target,
     async (page) => {
       await page.goto("/plain")
@@ -178,7 +197,7 @@ browserDescribe("payload files on the cloudflare preset", () => {
     },
   )
 
-  browserTest("refresh() and a URL with a query run load", target, async (page) => {
+  browserTest("refresh() and a URL with a query no file was written for run the reads", target, async (page) => {
     await page.goto("/plain")
     await visit(page, "to /open", "open build")
     expect(await visit(page, "Refresh", "open browser")).toEqual([])
@@ -187,7 +206,7 @@ browserDescribe("payload files on the cloudflare preset", () => {
   })
 
   browserTest(
-    "what a layout read from a payload file is loaded in the browser on the next page that has none",
+    "what a layout took from a payload file is read in the browser on the next page that has none",
     target,
     async (page) => {
       await page.goto("/plain")
@@ -295,14 +314,39 @@ browserDescribe("payload files on the cloudflare preset", () => {
     },
   )
 
-  browserTest("a missing payload file runs load without a document load", target, async (page) => {
+  browserTest(
+    "where a part is missing, a click and a direct load ask its handler for that read alone, without another document",
+    target,
+    async (page) => {
+      await page.goto("/plain")
+      await page.waitFor(
+        async () => page.requests.some((url) => new URL(url).pathname === "/_payloads.json"),
+        (asked) => asked,
+        "the payload list",
+      )
+      await visit(page, "to /torn-a", "torn-a")
+      await text(page, "#torn", "300 build")
+      expect(page.documents).toHaveLength(1)
+      await page.goto("/torn-b")
+      await page.waitFor(
+        async () => page.console.filter((entry) => entry.text.includes("its read runs in the browser")).length,
+        (warned) => warned === 1,
+        "the warning about the part",
+      )
+      await text(page, "#torn", "300 build")
+      await visit(page, "to /plain", "plain browser")
+      expect(page.documents).toHaveLength(2)
+    },
+  )
+
+  browserTest("a missing payload file runs the reads without a document load", target, async (page) => {
     await page.goto("/plain")
     expect(await visit(page, "to /gone", "gone browser")).toEqual(["/gone/_payload.json?_b"])
     expect(page.documents).toHaveLength(1)
   })
 
   browserTest(
-    "a page without the rule and a page under basicAuth run load and ask for no file",
+    "a page without the rule and a page under basicAuth run their reads and ask for no file",
     target,
     async (page) => {
       await page.goto("/open")
@@ -337,7 +381,6 @@ export default function Home() { const router = useRouter(); return <><h1>home</
   "app/pages/links.tsx": `export default function Links() { return <><h1>links</h1><a href="/about">to /about</a><a href="/data">to /data</a></>; }`,
   "app/pages/about.tsx": `export const meta = { layout: "side" };\nexport default function About() { return <h1>about</h1>; }`,
   "app/pages/data.tsx": page("data"),
-  "app/pages/data.load.ts": load,
   "app/pages/other.tsx": `export default function Other() { return <h1>other one</h1>; }`,
 }
 

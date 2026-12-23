@@ -35,11 +35,6 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
       return painted
     }
 
-  const loaderData = (): Record<string, unknown> =>
-    Object.fromEntries(
-      Object.entries((shown?.payload.data ?? {}) as Record<string, unknown>).filter(([key]) => !key.startsWith("$")),
-    )
-
   const reads = (): DevtoolsRead[] => {
     if (!shown) return []
     const asked = devReads()
@@ -66,12 +61,11 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
       current(): DevtoolsCurrentRoute {
         if (!shown) return { name: "", path: location.pathname, params: {}, matches: [] }
         const route = shown.navigator.currentRoute
-        const data = loaderData()
         return {
           name: route.name,
           path: route.path,
           params: route.params,
-          matches: route.matched.map((match) => ({ name: match.name, path: match.path, data: data[match.name] })),
+          matches: route.matched.map((match) => ({ name: match.name, path: match.path })),
         }
       },
       pending() {
@@ -84,7 +78,7 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
       },
     },
     payload(): DevtoolsPayload {
-      if (!shown) return { data: {}, reads: [], state: {}, asyncData: [], bytes: documentPayloadBytes() }
+      if (!shown) return { reads: [], state: {}, asyncData: [], bytes: documentPayloadBytes() }
       const { app, payload } = shown
       const state = app.state.dump()
       const asyncData = app.asyncData.keys().flatMap((key) => {
@@ -99,7 +93,7 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
       } catch {
         bytes = documentPayloadBytes()
       }
-      return { data: loaderData(), reads: reads(), state, asyncData, bytes }
+      return { reads: reads(), state, asyncData, bytes }
     },
     setState(key, value) {
       screen().app.state.set(key, value)

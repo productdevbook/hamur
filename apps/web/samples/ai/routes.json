@@ -6,9 +6,18 @@
       "name": "about",
       "path": "/about",
       "file": "app/pages/about.tsx",
-      "loader": "app/pages/about.load.ts",
       "layout": "default",
-      "middleware": ["auth"]
+      "middleware": ["auth"],
+      "reads": [
+        {
+          "level": "about",
+          "name": "team",
+          "file": "app/pages/about.tsx",
+          "handler": "team.ts#listTeam",
+          "start": "page",
+          "reason": "route middleware of app/pages/about.tsx runs first"
+        }
+      ]
     }
   ],
   "server": [{ "path": "/api/posts", "method": "GET", "file": "server/posts.ts" }]

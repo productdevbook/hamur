@@ -8,7 +8,9 @@ import type {
   FileUploadLabels,
   FileUploadRejection,
 } from '@hamur/ui-core'
-import type { FileUploadChangeDetails, FileUploadValidate } from '@hamur/ui-dom'
+import type { FileUploadActions, FileUploadChangeDetails, FileUploadValidate } from '@hamur/ui-dom'
+
+export type { FileUploadActions }
 import type { PartProps } from '../internals/primitive.svelte'
 
 export type FileUploadRootChangeEventReason = FileUploadChangeReason
@@ -122,6 +124,8 @@ export interface FileUploadRootProps extends PartProps<FileUploadRootState> {
    * and `{maxFiles}` are replaced.
    */
   labels?: Partial<FileUploadLabels> | undefined
+  /** A ref to imperative actions: `add(files)`. */
+  actionsRef?: { current: FileUploadActions | null } | undefined
   /**
    * The locale used by `Intl.NumberFormat` when formatting sizes and counts.
    * Defaults to the user's runtime locale.

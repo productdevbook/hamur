@@ -18,6 +18,8 @@ export type PopoverState<Payload> = PopupStoreState<Payload> & {
   disabled: boolean
   instantType: 'dismiss' | 'click' | 'focus' | 'trigger-change' | undefined
   modal: boolean | 'trap-focus'
+  /** Focus stays on the trigger and the popup's text is spoken. */
+  announce: boolean
   focusManagerModal: boolean
   openMethod: InteractionType | null
   openChangeReason: string | null
@@ -82,6 +84,7 @@ export function createInitialPopoverState<Payload>(
     ...createInitialPopupStoreState<Payload>(defaultPopupId),
     disabled: false,
     modal: false,
+    announce: false,
     focusManagerModal: false,
     instantType: undefined,
     openMethod: null,

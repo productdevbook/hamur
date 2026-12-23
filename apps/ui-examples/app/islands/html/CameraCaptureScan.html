@@ -1,0 +1,62 @@
+<div class="camera-capture-demo">
+  <hamur-camera-capture class="camera-capture" facing-mode="environment">
+    <div class="camera-capture-frame">
+      <hamur-camera-capture-video>
+        <video class="camera-capture-media"></video>
+      </hamur-camera-capture-video>
+      <hamur-camera-capture-error-message class="camera-capture-error"></hamur-camera-capture-error-message>
+    </div>
+    <div class="camera-capture-controls">
+      <hamur-camera-capture-start-trigger>
+        <button type="button" class="button">Start scanning</button>
+      </hamur-camera-capture-start-trigger>
+      <hamur-camera-capture-stop-trigger>
+        <button type="button" class="button">Stop camera</button>
+      </hamur-camera-capture-stop-trigger>
+      <hamur-camera-capture-device-select>
+        <select class="camera-capture-select"></select>
+      </hamur-camera-capture-device-select>
+    </div>
+  </hamur-camera-capture>
+  <p class="camera-capture-hint" data-missing hidden>
+    This browser has no BarcodeDetector. Pass a polyfill with the same detect method.
+  </p>
+  <input
+    class="camera-capture-code-field"
+    aria-label="Code"
+    placeholder="Or type it here and press Enter"
+  />
+  <ul class="camera-capture-codes" aria-label="Codes"></ul>
+</div>
+
+<style>
+  hamur-camera-capture {
+    display: flex;
+  }
+  hamur-camera-capture-error-message {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/camera-capture'
+
+  const camera = document.querySelector('hamur-camera-capture')
+  const list = document.querySelector('.camera-capture-codes')
+  const add = (value) => {
+    const item = document.createElement('li')
+    item.textContent = value
+    list.append(item)
+  }
+  if (window.BarcodeDetector) camera.detector = new window.BarcodeDetector()
+  else document.querySelector('[data-missing]').hidden = false
+  camera.onDetect = (codes) => {
+    for (const each of codes) add(each.rawValue)
+  }
+  const field = document.querySelector('.camera-capture-code-field')
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || !field.value) return
+    add(field.value)
+    field.value = ''
+  })
+</script>

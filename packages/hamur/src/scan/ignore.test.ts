@@ -89,12 +89,12 @@ test("isIgnoredPath answers the scans' rules: prefix, dot, test, .d.ts, globs, n
   expect(isIgnoredPath(options(root, { ignorePrefix: "~" }), "app/pages/~helper.ts")).toBe(true)
 })
 
-test("pages: a glob drops a page and its load file, and a folder match hides the folder", async () => {
+test("pages: a glob drops a page and its boundary, and a folder match hides the folder", async () => {
   const root = await tree({
     "pages/index.ts": "export default () => 'home';\n",
     "pages/about.ts": "export default () => 'about';\n",
     "pages/about.draft.ts": "export default () => 'draft';\n",
-    "pages/about.draft.load.ts": "export const load = () => ({});\n",
+    "pages/about.draft.error.ts": "export default () => 'error';\n",
     "pages/wip/a.ts": "export default () => 'a';\n",
   })
   const ignore = createIgnore("_", [{ root, rules: parseRules(["**/*.draft.*", "pages/wip"], "glob") }])

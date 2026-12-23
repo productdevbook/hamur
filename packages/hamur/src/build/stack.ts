@@ -30,7 +30,7 @@ const shown = (rootDir: string, file: string) => {
 
 /**
  * `stack` with each frame in a built server file of `serverDir` replaced by the source file, line and column its
- * map gives, below `rootDir` (`app/pages/x.load.ts:3:9`); a source resolves beside its map, and a
+ * map gives, below `rootDir` (`server/pages/x.ts:3:9`); a source resolves beside its map, and a
  * virtual module keeps its name (`hamur-virtual:#hamur/routes:3:9`).
  */
 export async function mapStack(stack: string, serverDir: string, rootDir: string): Promise<string> {

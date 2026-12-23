@@ -19,35 +19,21 @@ export function settledOf<T>(promise: PromiseLike<T>): Settled<T> | undefined {
   return undefined
 }
 
-const isPlain = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== "object" || value === null) return false
-  const proto = Object.getPrototypeOf(value)
-  return proto === Object.prototype || proto === null
-}
-
-/** The promises at the top level of each route's data in `data`, by route name and key, in order; a route whose data is a promise (`blocking = false`) has no key. */
+/** The promises of `reads`, one per read still pending, by level and read name, in order. */
 export function deferredEntries(
-  data: Record<string, unknown>,
-): Array<{ route: string; key?: string; promise: Promise<unknown> }> {
-  const out: Array<{ route: string; key?: string; promise: Promise<unknown> }> = []
-  for (const route of Object.keys(data)) {
-    const value = data[route]
-    if (value instanceof Promise) out.push({ route, promise: value })
-    if (!isPlain(value)) continue
-    for (const key of Object.keys(value))
-      if (value[key] instanceof Promise) out.push({ route, key, promise: value[key] })
-  }
-  return out
+  reads: Record<string, unknown>,
+): Array<{ level: string; read: string; promise: Promise<unknown> }> {
+  return Object.entries(reads).flatMap(([level, values]) =>
+    Object.entries(values as Record<string, unknown>).flatMap(([read, value]) =>
+      value instanceof Promise ? [{ level, read, promise: value }] : [],
+    ),
+  )
 }
 
-/** The `deferred` sink of a payload's `stringify`, every top-level promise of the routes of `data`, then of the levels of `reads`, numbered in order. */
-export function deferredIds(
-  data: Record<string, unknown>,
-  reads: Record<string, unknown> = {},
-): Map<Promise<unknown>, number> {
+/** The `deferred` sink of a payload's `stringify`: every promise of `reads`, numbered in order. */
+export function deferredIds(reads: Record<string, unknown> = {}): Map<Promise<unknown>, number> {
   const ids = new Map<Promise<unknown>, number>()
-  for (const { promise } of [...deferredEntries(data), ...deferredEntries(reads)])
-    if (!ids.has(promise)) ids.set(promise, ids.size)
+  for (const { promise } of deferredEntries(reads)) if (!ids.has(promise)) ids.set(promise, ids.size)
   return ids
 }
 

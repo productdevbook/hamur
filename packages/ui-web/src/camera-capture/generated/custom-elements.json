@@ -1,0 +1,681 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/camera-capture/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-camera-capture",
+          "attributes": [
+            {
+              "name": "facing-mode",
+              "fieldName": "facingMode",
+              "type": {
+                "text": "\"user\" | \"environment\""
+              },
+              "default": "\"user\"",
+              "description": "The side the camera should face, while no `deviceId` is chosen: the person or away from them."
+            },
+            {
+              "name": "mirror-capture",
+              "fieldName": "mirrorCapture",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the photo itself is mirrored."
+            },
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "\"image/jpeg\" | \"image/png\" | \"image/webp\""
+              },
+              "default": "\"image/jpeg\"",
+              "description": "The type of the photo. A browser that cannot write it writes a PNG."
+            },
+            {
+              "name": "quality",
+              "fieldName": "quality",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.92",
+              "description": "The quality of a JPEG or WebP photo, from 0 to 1."
+            },
+            {
+              "name": "file-name",
+              "fieldName": "fileName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"photo\"",
+              "description": "The name of the photo's file. The extension of its type is added."
+            },
+            {
+              "name": "auto-start",
+              "fieldName": "autoStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the camera is requested on mount, or once the component is first displayed."
+            },
+            {
+              "name": "detect-interval",
+              "fieldName": "detectInterval",
+              "type": {
+                "text": "number"
+              },
+              "default": "250",
+              "description": "The milliseconds between the end of a detection and the next one."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction. A running camera is turned off."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "facingMode",
+              "type": {
+                "text": "\"user\" | \"environment\""
+              },
+              "default": "\"user\"",
+              "description": "The side the camera should face, while no `deviceId` is chosen: the person or away from them.",
+              "attribute": "facing-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "deviceId",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `deviceidchange` event. The chosen camera, `null` for none. When it is gone, another one is used.\nTo render an uncontrolled camera, use `defaultDeviceId` instead."
+            },
+            {
+              "kind": "field",
+              "name": "constraints",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "What to ask of the camera beside `facingMode` and `deviceId`. Prefer `ideal` values: a camera\nthat cannot meet an exact one is not found."
+            },
+            {
+              "kind": "field",
+              "name": "mirror",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"auto\"",
+              "description": "Whether the live picture is mirrored. `auto` mirrors it unless the camera says it faces away."
+            },
+            {
+              "kind": "field",
+              "name": "mirrorCapture",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the photo itself is mirrored.",
+              "attribute": "mirror-capture",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "\"image/jpeg\" | \"image/png\" | \"image/webp\""
+              },
+              "default": "\"image/jpeg\"",
+              "description": "The type of the photo. A browser that cannot write it writes a PNG.",
+              "attribute": "type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "quality",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.92",
+              "description": "The quality of a JPEG or WebP photo, from 0 to 1.",
+              "attribute": "quality",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fileName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"photo\"",
+              "description": "The name of the photo's file. The extension of its type is added.",
+              "attribute": "file-name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the camera is requested on mount, or once the component is first displayed.",
+              "attribute": "auto-start",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onCapture",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called with the photo when it is confirmed."
+            },
+            {
+              "kind": "field",
+              "name": "onStatusChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the status changes."
+            },
+            {
+              "kind": "field",
+              "name": "onError",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the camera fails, and with `failed` when `detector` does, which\nleaves the camera on. `cause` is what was thrown, if anything was."
+            },
+            {
+              "kind": "field",
+              "name": "detector",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Reads codes from the live picture: a `BarcodeDetector`, or an object with the same `detect`."
+            },
+            {
+              "kind": "field",
+              "name": "onDetect",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called with the codes that came into the frame, once each until they leave it."
+            },
+            {
+              "kind": "field",
+              "name": "detectInterval",
+              "type": {
+                "text": "number"
+              },
+              "default": "250",
+              "description": "The milliseconds between the end of a detection and the next one.",
+              "attribute": "detect-interval",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction. A running camera is turned off.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default: the names, the announcements and the error messages."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `start()`, `stop()`, `capture()`, `retake()` and `confirm()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "deviceidchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `deviceId` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Video",
+          "tagName": "hamur-camera-capture-video",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Preview",
+          "tagName": "hamur-camera-capture-preview",
+          "attributes": [
+            {
+              "name": "alt",
+              "fieldName": "alt",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text alternative. Defaults to `labels.preview`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "alt",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text alternative. Defaults to `labels.preview`.",
+              "attribute": "alt",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "StartTrigger",
+          "tagName": "hamur-camera-capture-start-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CaptureTrigger",
+          "tagName": "hamur-camera-capture-capture-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "RetakeTrigger",
+          "tagName": "hamur-camera-capture-retake-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ConfirmTrigger",
+          "tagName": "hamur-camera-capture-confirm-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "StopTrigger",
+          "tagName": "hamur-camera-capture-stop-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "DeviceSelect",
+          "tagName": "hamur-camera-capture-device-select",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ErrorMessage",
+          "tagName": "hamur-camera-capture-error-message",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-camera-capture-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture",
+          "declaration": {
+            "name": "Root",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-video",
+          "declaration": {
+            "name": "Video",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-preview",
+          "declaration": {
+            "name": "Preview",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-start-trigger",
+          "declaration": {
+            "name": "StartTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-capture-trigger",
+          "declaration": {
+            "name": "CaptureTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-retake-trigger",
+          "declaration": {
+            "name": "RetakeTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-confirm-trigger",
+          "declaration": {
+            "name": "ConfirmTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-stop-trigger",
+          "declaration": {
+            "name": "StopTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-device-select",
+          "declaration": {
+            "name": "DeviceSelect",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-error-message",
+          "declaration": {
+            "name": "ErrorMessage",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/camera-capture/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

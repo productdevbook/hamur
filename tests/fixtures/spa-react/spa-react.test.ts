@@ -44,7 +44,7 @@ test("the shell holds the loading template in #__hamur_loader after the root", a
   )
 })
 
-test("the shell's client gets the loader data from the page's handler", async () => {
+test("the shell's client gets the page's data from its handler", async () => {
   const id = new Bun.CryptoHasher("sha256").update("#server#loadIndex").digest("hex").slice(0, 16)
   const response = await fixture.fetch(`/_hamur/fn/${id}`)
   expect([response.status, response.headers.get("x-hamur-fn")]).toEqual([200, "value"])

@@ -38,6 +38,7 @@ import { DateTimeField } from '../../src/date-time-field'
 import { Editable } from '../../src/editable'
 import { Dialog } from '../../src/dialog'
 import { DirectionProvider } from '../../src/direction-provider'
+import { DurationField } from '../../src/duration-field'
 import { Drawer } from '../../src/drawer'
 import { Field } from '../../src/field'
 import { FileUpload } from '../../src/file-upload'
@@ -98,7 +99,10 @@ import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { DrillDownMenu } from '../../src/drill-down-menu'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
+import { ZoomableView } from '../../src/zoomable-view'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -113,8 +117,16 @@ import { PromptInput } from '../../src/prompt-input'
 import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
+import { AnnouncementBanner } from '../../src/announcement-banner'
+import { SwipeActions } from '../../src/swipe-actions'
+import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
+import { AnimatedImage } from '../../src/animated-image'
+import { ListDetail } from '../../src/list-detail'
+import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -133,6 +145,7 @@ import { YearRangePicker } from '../../src/year-range-picker'
 // `src/tree.ts` is the floating tree; the component is the folder.
 import { Tree } from '../../src/tree/index'
 import { TreeSelect } from '../../src/tree-select'
+import { TruncatedText } from '../../src/truncated-text'
 import { VisuallyHidden } from '../../src/visually-hidden'
 import { WeekCalendar } from '../../src/week-calendar'
 import type { WeekCalendarGridData } from '../../src/week-calendar'
@@ -499,6 +512,16 @@ const tooltip = (open: boolean) => () =>
     ]),
   )
 
+const truncatedText = (open: boolean) => () =>
+  h(TruncatedText.Root, { truncate: 'middle', defaultOpen: open }, () => [
+    h(TruncatedText.Text, null, () => 'packages/app/src/components/Navigation.tsx'),
+    h(TruncatedText.Portal, null, () =>
+      h(TruncatedText.Positioner, { sideOffset: 8 }, () =>
+        h(TruncatedText.Popup, null, () => [h(TruncatedText.Arrow)]),
+      ),
+    ),
+  ])
+
 const previewCard = (open: boolean) => () =>
   h(PreviewCard.Root, { defaultOpen: open }, () => [
     h(PreviewCard.Trigger, { href: '#typography' }, () => 'typography'),
@@ -770,6 +793,9 @@ const STANDUP = {
   end: '2026-11-10T09:30',
 }
 
+const announcement = (value: string, text: string) =>
+  h(AnnouncementBanner.Item, { value }, () => [text, h(AnnouncementBanner.Close, null, () => 'x')])
+
 const bottomNavigationItem = (href: string, label: string, active: boolean, badge?: string) =>
   h(BottomNavigation.Item, null, () => [
     h(BottomNavigation.Link, { href, active }, () => [
@@ -779,7 +805,24 @@ const bottomNavigationItem = (href: string, label: string, active: boolean, badg
     ]),
   ])
 
+const sectionNavItem = (href: string, label: string, active: boolean) =>
+  h(SectionNav.Item, null, () => [h(SectionNav.Link, { href, active }, () => label)])
+
 export const compositions: Composition[] = [
+  {
+    name: 'AnimatedImage',
+    render: () => [
+      h(AnimatedImage.Root, null, () => [
+        h(AnimatedImage.PlayControl),
+        h(AnimatedImage.Image, { alt: 'A cat', src: '/cat.gif', stillSrc: '/cat.png' }),
+      ]),
+      h(AnimatedImage.Root, null, () => [
+        h(AnimatedImage.PlayControl),
+        h(AnimatedImage.Image, { alt: 'A cat', src: '/cat.gif' }),
+        h(AnimatedImage.Still),
+      ]),
+    ],
+  },
   {
     name: 'Accordion',
     render: () =>
@@ -1060,6 +1103,36 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'PaymentCard',
+    render: () => [
+      h(PaymentCard.Root, null, () => [
+        h(Field.Root, { name: 'number' }, () => [
+          h(Field.Label, null, () => 'Card number'),
+          h(PaymentCard.Number, { defaultValue: '4111111111111111' }),
+          h(Field.Description, null, () => [h(PaymentCard.Brand)]),
+        ]),
+        h(PaymentCard.Expiry, { 'aria-label': 'Expiry date (MM/YY)', defaultValue: '1229' }),
+        h(PaymentCard.Cvc, { 'aria-label': 'Security code' }),
+      ]),
+    ],
+  },
+  {
+    name: 'CameraCapture',
+    render: () => [
+      h(CameraCapture.Root, null, () => [
+        h(CameraCapture.Video),
+        h(CameraCapture.Preview),
+        h(CameraCapture.ErrorMessage),
+        h(CameraCapture.StartTrigger, null, () => 'Start camera'),
+        h(CameraCapture.CaptureTrigger, null, () => 'Take photo'),
+        h(CameraCapture.RetakeTrigger, null, () => 'Retake'),
+        h(CameraCapture.ConfirmTrigger, null, () => 'Use photo'),
+        h(CameraCapture.StopTrigger, null, () => 'Stop'),
+        h(CameraCapture.DeviceSelect),
+      ]),
+    ],
+  },
+  {
     name: 'BottomNavigation',
     render: () => [
       h(BottomNavigation.Root, { 'aria-label': 'Main' }, () => [
@@ -1067,6 +1140,34 @@ export const compositions: Composition[] = [
           bottomNavigationItem('#home', 'Home', true),
           bottomNavigationItem('#inbox', 'Inbox', false, '3'),
           bottomNavigationItem('#profile', 'Profile', false),
+        ]),
+      ]),
+    ],
+  },
+  {
+    name: 'AnnouncementBanner',
+    render: () =>
+      h(
+        AnnouncementBanner.Root,
+        { items: [{ value: 'outage', priority: 1 }, { value: 'release' }] },
+        () => [
+          h(AnnouncementBanner.Status),
+          h(AnnouncementBanner.Region, null, () => [
+            announcement('outage', 'Uploads are failing.'),
+            announcement('release', 'Version 4 is out.'),
+          ]),
+        ],
+      ),
+  },
+  {
+    name: 'SectionNav',
+    render: () => [
+      h(SectionNav.Root, { 'aria-label': 'Repository' }, () => [
+        h(SectionNav.List, null, () => [
+          sectionNavItem('#code', 'Code', true),
+          sectionNavItem('#issues', 'Issues 12', false),
+          sectionNavItem('#settings', 'Settings', false),
+          h(SectionNav.Indicator, { renderBeforeHydration: true }),
         ]),
       ]),
     ],
@@ -1123,6 +1224,24 @@ export const compositions: Composition[] = [
     },
   },
   {
+    name: 'SwipeActions',
+    render: () => [
+      h(SwipeActions.Root, null, () => [
+        h(SwipeActions.Actions, { side: 'start' }, () => [
+          h(SwipeActions.Action, null, () => 'Pin'),
+        ]),
+        h(SwipeActions.Content, null, () => [
+          'Report.pdf',
+          h(SwipeActions.Trigger, { 'aria-label': 'More actions for Report.pdf' }, () => 'More'),
+        ]),
+        h(SwipeActions.Actions, { side: 'end' }, () => [
+          h(SwipeActions.Action, null, () => 'Archive'),
+          h(SwipeActions.Action, { fullSwipe: true }, () => 'Delete'),
+        ]),
+      ]),
+    ],
+  },
+  {
     name: 'LinkCard',
     render: () => [
       h(LinkCard.Root, null, () => [
@@ -1131,6 +1250,28 @@ export const compositions: Composition[] = [
         h('button', { type: 'button' }, 'Save'),
       ]),
     ],
+  },
+  {
+    name: 'ListDetail',
+    render: () =>
+      h(ListDetail.Root, { defaultValue: 'a' }, () => [
+        h(ListDetail.List, null, () => [
+          h(ListDetail.Item, { value: 'a' }, () => 'First'),
+          h(ListDetail.Item, { value: 'b', disabled: true }, () => 'Second'),
+        ]),
+        h(ListDetail.Detail, null, () => [
+          h(ListDetail.Back, null, () => 'Back'),
+          h(ListDetail.Title, null, () => 'Subject'),
+        ]),
+      ]),
+  },
+  {
+    name: 'ListDetail (empty)',
+    render: () =>
+      h(ListDetail.Root, null, () => [
+        h(ListDetail.List, null, () => [h(ListDetail.Item, { value: 'a' }, () => 'First')]),
+        h(ListDetail.Detail, null, () => [h(ListDetail.Empty, null, () => 'Nothing open')]),
+      ]),
   },
   { name: 'Lightbox', render: lightbox(false) },
   { name: 'Lightbox (open)', render: lightbox(true) },
@@ -1595,6 +1736,25 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'TableOfContents',
+    render: () =>
+      h(TableOfContents.Root, { defaultValue: 'options' }, () =>
+        h(TableOfContents.List, null, () => [
+          h(TableOfContents.Item, null, () => [
+            h(TableOfContents.Link, { href: '#install' }, () => 'Install'),
+            h(TableOfContents.List, null, () =>
+              h(TableOfContents.Item, null, () =>
+                h(TableOfContents.Link, { href: '#options' }, () => 'Options'),
+              ),
+            ),
+          ]),
+          h(TableOfContents.Item, null, () =>
+            h(TableOfContents.Link, { href: '#usage' }, () => 'Usage'),
+          ),
+        ]),
+      ),
+  },
+  {
     name: 'Header',
     render: () =>
       h(Header.Root, null, () => [
@@ -1604,11 +1764,71 @@ export const compositions: Composition[] = [
       ]),
   },
   {
+    name: 'Stories',
+    render: () => [
+      h(Stories.Root, { count: 2, defaultPlaying: false, 'aria-label': 'Lisbon' }, () => [
+        h(Stories.Progress, null, () => [
+          h(Stories.ProgressSegment, { index: 0 }),
+          h(Stories.ProgressSegment, { index: 1 }),
+        ]),
+        h(Stories.AutoplayControl),
+        h(Stories.MuteButton),
+        h(Stories.Viewport, null, () => [
+          h(Stories.Item, { index: 0 }, () => 'Harbour'),
+          h(Stories.Item, { index: 1 }, () => 'Tram'),
+        ]),
+        h(Stories.Previous),
+        h(Stories.Next),
+      ]),
+    ],
+  },
+  {
+    name: 'DrillDownMenu',
+    render: () =>
+      h(DrillDownMenu.Root, { 'aria-label': 'All departments', defaultPath: ['men'] }, () =>
+        h(DrillDownMenu.Viewport, null, () => [
+          h(DrillDownMenu.Level, null, () =>
+            h(DrillDownMenu.List, null, () => [
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Trigger, { value: 'men' }, () => 'Men'),
+              ),
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Link, { href: '#women' }, () => 'Women'),
+              ),
+            ]),
+          ),
+          h(DrillDownMenu.Level, { value: 'men' }, () => [
+            h(DrillDownMenu.Back, null, () => 'All departments'),
+            h(DrillDownMenu.Title, null, () => 'Men'),
+            h(DrillDownMenu.List, null, () =>
+              h(DrillDownMenu.Item, null, () =>
+                h(DrillDownMenu.Link, { href: '#men', active: true }, () => 'All Men'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+  },
+  {
     name: 'LoadingOverlay',
     render: () =>
       h(LoadingOverlay.Root, { loading: true }, () => [
         h(LoadingOverlay.Content, null, () => 'Saved addresses'),
         h(LoadingOverlay.Overlay, null, () => 'Saving'),
+      ]),
+  },
+  {
+    name: 'ZoomableView',
+    render: () =>
+      h(ZoomableView.Root, { defaultZoom: 2 }, () => [
+        h(ZoomableView.Viewport, null, () => [
+          h(ZoomableView.Content, null, () => 'Map of the valley'),
+        ]),
+        h(ZoomableView.ZoomIn, null, () => '+'),
+        h(ZoomableView.ZoomOut, null, () => '-'),
+        h(ZoomableView.Reset, null, () => 'Fit'),
+        h(ZoomableView.Pan, { direction: 'up' }, () => 'Up'),
+        h(ZoomableView.Value),
       ]),
   },
   {
@@ -2391,6 +2611,20 @@ export const compositions: Composition[] = [
       ),
   },
   {
+    name: 'DurationField',
+    render: () =>
+      h(
+        DurationField.Root,
+        { 'aria-label': 'Length', defaultValue: 'PT1H30M', name: 'length' },
+        () =>
+          h(DurationField.Input, null, ({ segments }: any) =>
+            segments.map((segment: any) =>
+              h(DurationField.Segment, { key: segment.index, segment }),
+            ),
+          ),
+      ),
+  },
+  {
     name: 'TimeField',
     render: () =>
       h(TimeField.Root, { 'aria-label': 'Alarm', defaultValue: '14:30', name: 'alarm' }, () =>
@@ -2484,6 +2718,8 @@ export const compositions: Composition[] = [
   },
   { name: 'Tooltip', render: tooltip(false) },
   { name: 'Tooltip (open)', render: tooltip(true) },
+  { name: 'TruncatedText', render: truncatedText(false) },
+  { name: 'TruncatedText (open)', render: truncatedText(true) },
   { name: 'Tour', render: tour(false) },
   { name: 'Tour (open)', render: tour(true) },
 ]

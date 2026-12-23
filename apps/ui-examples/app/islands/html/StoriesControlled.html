@@ -1,0 +1,94 @@
+<div class="stories-column">
+  <hamur-stories class="stories" id="stories-controlled" aria-label="Lisbon" count="3">
+    <div class="stories-chrome">
+      <hamur-stories-progress class="stories-progress">
+        <hamur-stories-progress-segment
+          class="stories-segment"
+          index="0"
+        ></hamur-stories-progress-segment>
+        <hamur-stories-progress-segment
+          class="stories-segment"
+          index="1"
+        ></hamur-stories-progress-segment>
+        <hamur-stories-progress-segment
+          class="stories-segment"
+          index="2"
+        ></hamur-stories-progress-segment>
+      </hamur-stories-progress>
+      <div class="stories-controls">
+        <hamur-stories-autoplay-control>
+          <button type="button" class="stories-control">
+            <svg class="stories-icon-play" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3l8 5-8 5z" />
+            </svg>
+            <svg class="stories-icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3v10M11 3v10" />
+            </svg>
+          </button>
+        </hamur-stories-autoplay-control>
+      </div>
+    </div>
+    <hamur-stories-viewport class="stories-view">
+      <hamur-stories-item class="stories-slide stories-slide-dusk" index="0">
+        <p class="stories-heading">Dusk at the harbor</p>
+        <p class="stories-text">The last ferry leaves at half past nine.</p>
+      </hamur-stories-item>
+      <hamur-stories-item class="stories-slide stories-slide-tram" index="1" hidden>
+        <p class="stories-heading">Trams of the old town</p>
+        <p class="stories-text">Line 28 climbs past the cathedral.</p>
+      </hamur-stories-item>
+      <hamur-stories-item class="stories-slide stories-slide-market" index="2" hidden>
+        <p class="stories-heading">Market morning</p>
+        <p class="stories-text">Stalls open at seven.</p>
+      </hamur-stories-item>
+    </hamur-stories-viewport>
+    <hamur-stories-previous>
+      <button type="button" class="stories-zone stories-zone-back"></button>
+    </hamur-stories-previous>
+    <hamur-stories-next>
+      <button type="button" class="stories-zone stories-zone-forward"></button>
+    </hamur-stories-next>
+  </hamur-stories>
+  <div class="stories-buttons">
+    <button type="button" class="button" id="stories-again">Start over</button>
+    <button type="button" class="button" id="stories-toggle">Stop playing</button>
+  </div>
+  <p class="stories-state" id="stories-note">Story 1 of 3 · none yet</p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/stories'
+
+  const stories = document.querySelector('#stories-controlled')
+  const toggle = document.querySelector('#stories-toggle')
+  let note = 'none yet'
+  // Written as properties, value and playing are controlled: each change event writes them back.
+  stories.value = 0
+  stories.playing = true
+  const show = () => {
+    toggle.textContent = stories.playing ? 'Stop playing' : 'Resume'
+    document.querySelector('#stories-note').textContent =
+      `Story ${stories.value + 1} of 3 · ${note}`
+  }
+  stories.addEventListener('valuechange', (event) => {
+    stories.value = event.detail.value
+    note = event.detail.details.reason
+    show()
+  })
+  stories.addEventListener('playingchange', (event) => {
+    stories.playing = event.detail.value
+    show()
+  })
+  stories.onComplete = () => {
+    note = 'the end'
+    show()
+  }
+  document.querySelector('#stories-again').addEventListener('click', () => {
+    stories.value = 0
+    show()
+  })
+  toggle.addEventListener('click', () => {
+    stories.playing = !stories.playing
+    show()
+  })
+</script>

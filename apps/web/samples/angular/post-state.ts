@@ -1,17 +1,20 @@
 import { Component } from "@angular/core"
-import { injectData, injectHead, injectState } from "@hamur/adapter-angular"
+import { injectData, injectHead, injectState, param, read } from "@hamur/adapter-angular"
+import { getPost } from "#server"
+
+export const reads = { post: read(getPost, { id: param("id") }) }
 
 @Component({
   template: `<article>
-    <h1>{{ data().title }}</h1>
+    <h1>{{ data().post.title }}</h1>
     <button type="button" (click)="likes.set(likes() + 1)">{{ likes() }} likes</button>
   </article>`,
 })
 export default class Post {
-  readonly data = injectData<{ title: string }>()
+  readonly data = injectData(reads)
   readonly likes = injectState("likes", 0)
 
   constructor() {
-    injectHead(() => ({ title: this.data().title }))
+    injectHead(() => ({ title: this.data().post.title }))
   }
 }

@@ -1,0 +1,181 @@
+<div class="price-filter" style="visibility: hidden">
+  <hamur-slider
+    class="slider price-slider"
+    min="0"
+    max="500"
+    large-step="50"
+    locale="en-US"
+  >
+    <div class="slider-head">
+      <hamur-slider-label>Price per night</hamur-slider-label>
+      <hamur-slider-value class="muted"></hamur-slider-value>
+    </div>
+    <p class="muted price-summary">167 stays from $80 to $260</p>
+    <div class="price-histogram" aria-hidden="true">
+      <div class="price-bars">
+        <span class="price-bar" style="height: 11.54%"></span>
+        <span class="price-bar" style="height: 19.23%"></span>
+        <span class="price-bar" style="height: 30.77%"></span>
+        <span class="price-bar" style="height: 46.15%"></span>
+        <span class="price-bar" style="height: 65.38%"></span>
+        <span class="price-bar" style="height: 84.62%"></span>
+        <span class="price-bar" style="height: 100%"></span>
+        <span class="price-bar" style="height: 92.31%"></span>
+        <span class="price-bar" style="height: 80.77%"></span>
+        <span class="price-bar" style="height: 69.23%"></span>
+        <span class="price-bar" style="height: 57.69%"></span>
+        <span class="price-bar" style="height: 50%"></span>
+        <span class="price-bar" style="height: 42.31%"></span>
+        <span class="price-bar" style="height: 34.62%"></span>
+        <span class="price-bar" style="height: 30.77%"></span>
+        <span class="price-bar" style="height: 26.92%"></span>
+        <span class="price-bar" style="height: 23.08%"></span>
+        <span class="price-bar" style="height: 19.23%"></span>
+        <span class="price-bar" style="height: 15.38%"></span>
+        <span class="price-bar" style="height: 11.54%"></span>
+        <span class="price-bar" style="height: 11.54%"></span>
+        <span class="price-bar" style="height: 7.69%"></span>
+        <span class="price-bar" style="height: 7.69%"></span>
+        <span class="price-bar" style="height: 3.85%"></span>
+        <span class="price-bar" style="height: 15.38%"></span>
+      </div>
+      <div class="price-bars price-bars-selected">
+        <span class="price-bar" style="height: 11.54%"></span>
+        <span class="price-bar" style="height: 19.23%"></span>
+        <span class="price-bar" style="height: 30.77%"></span>
+        <span class="price-bar" style="height: 46.15%"></span>
+        <span class="price-bar" style="height: 65.38%"></span>
+        <span class="price-bar" style="height: 84.62%"></span>
+        <span class="price-bar" style="height: 100%"></span>
+        <span class="price-bar" style="height: 92.31%"></span>
+        <span class="price-bar" style="height: 80.77%"></span>
+        <span class="price-bar" style="height: 69.23%"></span>
+        <span class="price-bar" style="height: 57.69%"></span>
+        <span class="price-bar" style="height: 50%"></span>
+        <span class="price-bar" style="height: 42.31%"></span>
+        <span class="price-bar" style="height: 34.62%"></span>
+        <span class="price-bar" style="height: 30.77%"></span>
+        <span class="price-bar" style="height: 26.92%"></span>
+        <span class="price-bar" style="height: 23.08%"></span>
+        <span class="price-bar" style="height: 19.23%"></span>
+        <span class="price-bar" style="height: 15.38%"></span>
+        <span class="price-bar" style="height: 11.54%"></span>
+        <span class="price-bar" style="height: 11.54%"></span>
+        <span class="price-bar" style="height: 7.69%"></span>
+        <span class="price-bar" style="height: 7.69%"></span>
+        <span class="price-bar" style="height: 3.85%"></span>
+        <span class="price-bar" style="height: 15.38%"></span>
+      </div>
+    </div>
+    <hamur-slider-control class="slider-control">
+      <hamur-slider-track class="slider-track">
+        <hamur-slider-indicator class="slider-indicator"></hamur-slider-indicator>
+        <hamur-slider-thumb
+          class="slider-thumb price-thumb"
+          index="0"
+          aria-label="Minimum price"
+        ></hamur-slider-thumb>
+        <hamur-slider-thumb
+          class="slider-thumb price-thumb"
+          index="1"
+          aria-label="Maximum price"
+        ></hamur-slider-thumb>
+      </hamur-slider-track>
+    </hamur-slider-control>
+  </hamur-slider>
+  <div class="price-fields">
+    <hamur-number-field class="price-field" locale="en-US">
+      <span>Minimum</span>
+      <hamur-number-field-control>
+        <input class="input price-input" aria-label="Minimum price" />
+      </hamur-number-field-control>
+    </hamur-number-field>
+    <hamur-number-field class="price-field" locale="en-US">
+      <span>Maximum</span>
+      <hamur-number-field-control>
+        <input class="input price-input" aria-label="Maximum price" />
+      </hamur-number-field-control>
+    </hamur-number-field>
+  </div>
+  <p class="price-status" role="status"></p>
+</div>
+
+<style>
+  hamur-slider,
+  hamur-slider-control,
+  hamur-slider-track,
+  hamur-slider-indicator,
+  hamur-slider-thumb {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/number-field'
+  import '@hamur/ui-web/slider'
+
+  const min = 0
+  const max = 500
+  // How many stays each equal slice of `min` to `max` has.
+  const bins = [3, 5, 8, 12, 17, 22, 26, 24, 21, 18, 15, 13, 11, 9, 8, 7, 6, 5, 4, 3, 3, 2, 2, 1, 4]
+  const width = (max - min) / bins.length
+  // The price of each stay, spread over its slice.
+  const prices = bins.flatMap((size, index) =>
+    Array.from({ length: size }, (_, stay) =>
+      Math.floor(min + width * (index + (stay + 0.5) / size)),
+    ),
+  )
+
+  const format = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }
+  const money = new Intl.NumberFormat('en-US', format)
+  const price = (value) => (value === max ? `${money.format(value)} or more` : money.format(value))
+
+  function summarize([low, high]) {
+    const count = prices.filter((value) => value >= low && value <= high).length
+    return `${count} stays from ${money.format(low)} to ${price(high)}`
+  }
+
+  const slider = document.querySelector('.price-slider')
+  const fields = document.querySelectorAll('.price-field')
+  const summary = document.querySelector('.price-summary')
+  const status = document.querySelector('.price-status')
+  let range = [80, 260]
+
+  function show(next) {
+    range = [...next]
+    summary.textContent = summarize(range)
+    Object.assign(fields[0], { min, max: range[1], value: range[0] })
+    Object.assign(fields[1], { min: range[0], max, value: range[1] })
+  }
+
+  // The values, the format and the callbacks are numbers, objects and functions, so they are
+  // properties.
+  slider.format = format
+  slider.value = range
+  slider.addEventListener('valuechange', (event) => show(event.detail.value))
+  slider.onValueCommitted = (next) => {
+    status.textContent = summarize(next)
+  }
+  for (const handle of slider.querySelectorAll('hamur-slider-thumb')) {
+    handle.getAriaValueText = (_, value) => price(value)
+  }
+
+  fields.forEach((field, index) => {
+    const take = (value) => {
+      const next = [...range]
+      next[index] = value
+      if (value === null || next[0] > next[1]) return false
+      slider.value = next
+      show(next)
+      return true
+    }
+    field.format = format
+    field.addEventListener('valuechange', (event) => take(event.detail.value))
+    field.onValueCommitted = (value) => {
+      if (take(value)) status.textContent = summarize(range)
+    }
+  })
+  show(range)
+  // The range is a property, so the server draws the slider without it.
+  document.querySelector('.price-filter').style.visibility = ''
+</script>

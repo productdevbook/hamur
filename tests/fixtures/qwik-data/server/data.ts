@@ -41,6 +41,6 @@ export const loadSide = defineHandler({
 export const loadHome = defineHandler({
   method: "GET",
   handler() {
-    return { greeting: "Hello from the loader" }
+    return { greeting: "Hello from the server" }
   },
 })

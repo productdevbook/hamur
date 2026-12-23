@@ -122,7 +122,7 @@ describe("the redirect of an answer", () => {
     expect(calls).toEqual([["refreshAfterNavigation"]])
   })
 
-  test("of a call a load makes stays held for that load", async () => {
+  test("of a call a read makes stays held for that read", async () => {
     const held: string[] = []
     const { calls, started } = page("redirect", { redirect: "/posts" }, (to) => (held.push(to), true))
     const written = call()

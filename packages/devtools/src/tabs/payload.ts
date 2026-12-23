@@ -1,4 +1,4 @@
-import { defineDevtoolsApp, type DevtoolsCurrentRoute, type DevtoolsPage, type DevtoolsPayload } from "hamur/app"
+import { defineDevtoolsApp, type DevtoolsPage, type DevtoolsPayload } from "hamur/app"
 import type { DevRouteTable } from "hamur/kit"
 import { element, UI } from "../panel/ui.ts"
 import { declaredInput, declaredReads, startText } from "./reads-model.ts"
@@ -65,33 +65,6 @@ function cell(key: string, look: string, ...children: (Node | string)[]): HTMLTa
 
 const KEY = "font-mono text-sm font-medium text-fg"
 const VALUE = "font-mono text-xs text-fg-2"
-
-function loaderSection(matches: DevtoolsCurrentRoute["matches"]): HTMLElement {
-  const list = element(
-    "ol",
-    { className: "m-0 p-0 list-none" },
-    ...matches.map((match) => {
-      const item = element(
-        "li",
-        { className: "flex flex-col gap-1 px-4 py-1.5" },
-        element("span", { className: "font-mono text-xs text-fg-3" }, `${match.name}  ${match.path}`),
-        element(
-          "pre",
-          { className: "m-0 px-3 py-2.5 rounded-lg bg-field font-mono text-xs text-fg-2 whitespace-pre-wrap" },
-          match.data === undefined ? "no loader data" : shown(match.data, 2),
-        ),
-      )
-      item.dataset.route = match.name
-      return item
-    }),
-  )
-  return section(
-    "data",
-    "Loader data",
-    matches.length,
-    matches.length ? list : element("p", { className: UI.notice }, "No route matches"),
-  )
-}
 
 function readsSection(reads: DevtoolsPayload["reads"], pages: DevRouteTable["pages"], current: string): HTMLElement {
   const rows = declaredReads(reads, pages, current).map(({ read, declared }) => {
@@ -240,12 +213,12 @@ export default defineDevtoolsApp({
     const paint = (force = false) => {
       const payload = hook.payload()
       const route = hook.router.current()
-      const snapshot = shown({ payload, matches: route.matches, failed: [...failed] })
+      const snapshot = shown({ payload, route: route.name, failed: [...failed] })
       if (!force && snapshot === last) return
       const editing = document.activeElement instanceof HTMLInputElement && state.contains(document.activeElement)
       last = editing ? "" : snapshot
       bytes.textContent = `${payload.bytes} bytes`
-      data.replaceChildren(readsSection(payload.reads, pages, route.name), loaderSection(route.matches))
+      data.replaceChildren(readsSection(payload.reads, pages, route.name))
       if (!editing) state.replaceChildren(stateSection(hook, payload.state))
       entries.replaceChildren(asyncSection(hook, payload.asyncData, failed, () => paint(true)))
     }

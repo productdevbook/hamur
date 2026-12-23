@@ -2,7 +2,6 @@ import { afterEach, describe, expect, jest, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type { AdapterServerEntry } from "../adapter/types.ts"
 import type { AppContext } from "../app/app.ts"
-import type { LoaderContext } from "../app/loader.ts"
 import { createAppHandler, type LazyRoute } from "../runtime/handler.ts"
 import type { RequestStore } from "./context.ts"
 import { createEvent, type HamurEvent } from "./event.ts"
@@ -220,7 +219,7 @@ describe("the default baseURL", () => {
 describe("in process", () => {
   const adapter: AdapterServerEntry = { render: async () => ({ body: "" }) }
 
-  test("a loader's ctx.fetch calls a server route with no socket, forwarding cookie and authorization", async () => {
+  test("a page's fetch calls a server route with no socket, forwarding cookie and authorization", async () => {
     const calls = noNetwork()
     let seen: unknown
     const routes: LazyRoute[] = [
@@ -228,15 +227,17 @@ describe("in process", () => {
         name: "index",
         path: "/",
         component: async () => ({ default: () => "" }),
-        loader: async () => ({
-          load: async (ctx: LoaderContext) => (seen = await ctx.fetch("/api/me", { query: { x: "1" } })),
-        }),
         children: [],
       },
     ]
     const handler = createAppHandler({
       routes,
-      adapter,
+      adapter: {
+        render: async (ctx) => {
+          seen = await (ctx.app as AppContext).fetch!("/api/me", { query: { x: "1" } })
+          return { body: "" }
+        },
+      },
       rootId: "r",
       serverRoutes: rawRoutes([
         {
@@ -905,7 +906,7 @@ describe("$fetch.create", () => {
 })
 
 describe("server hooks fetch:request and fetch:response", () => {
-  test("a fetch:request hook adding authorization is seen by the upstream of a loader's ctx.fetch", async () => {
+  test("a fetch:request hook adding authorization is seen by the upstream of a page's fetch", async () => {
     const upstream: { url: string; auth: string | null; cookie: string | null }[] = []
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const request = input as Request
@@ -931,13 +932,15 @@ describe("server hooks fetch:request and fetch:response", () => {
           name: "index",
           path: "/",
           component: async () => ({ default: () => "" }),
-          loader: async () => ({
-            load: async (ctx: LoaderContext) => (seen = await ctx.fetch("https://upstream.test/data")),
-          }),
           children: [],
         },
       ],
-      adapter: { render: async () => ({ body: "" }) },
+      adapter: {
+        render: async (ctx) => {
+          seen = await (ctx.app as AppContext).fetch!("https://upstream.test/data")
+          return { body: "" }
+        },
+      },
       rootId: "r",
     })
     const response = await handler.fetch(

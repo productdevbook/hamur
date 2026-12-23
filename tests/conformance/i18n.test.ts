@@ -135,7 +135,7 @@ describe.each(LIBRARIES)("i18n-%s", (library) => {
     }
   }
 
-  test("K54 · /fr/posts/1 passes the French text of the loader's handler through useTranslation(event)", async () => {
+  test("K54 · /fr/posts/1 passes the French text of the read's handler through useTranslation(event)", async () => {
     const { html } = await page("/fr/posts/1")
     expectAt(
       library,

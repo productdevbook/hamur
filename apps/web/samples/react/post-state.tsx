@@ -1,12 +1,15 @@
-import { useData, useHead, useState } from "@hamur/adapter-react"
+import { param, read, useData, useHead, useState } from "@hamur/adapter-react"
+import { getPost } from "#server"
+
+export const reads = { post: read(getPost, { id: param("id") }) }
 
 export default function Post() {
-  const { title } = useData<{ title: string }>()
+  const { post } = useData(reads)
   const [likes, setLikes] = useState("likes", 0)
-  useHead({ title })
+  useHead({ title: post.title })
   return (
     <article>
-      <h1>{title}</h1>
+      <h1>{post.title}</h1>
       <button type="button" onClick={() => setLikes(likes + 1)}>
         {likes} likes
       </button>

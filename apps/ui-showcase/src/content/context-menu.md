@@ -4,6 +4,37 @@
 
 A menu that appears at the pointer on right click or long press. Use it as a shortcut to actions that are also reachable some other way.
 
+The platform alone is enough when the actions are the browser's own, such as opening a link in a new tab, saving an image or copying text: leave the element as it is, and the browser shows its menu on right click and, on touch, on long press. Use ContextMenu for actions of your app.
+
+A finger or a pen held on Trigger for 500 ms opens the menu where it went down. A mouse does not long press: it has the right click.
+
+- The press is dropped when the pointer moves more than 10 px, the page or an ancestor scrolls, a second pointer goes down, `Escape` is pressed, the browser cancels the pointer, the window loses focus or the page is hidden.
+- Trigger has `data-pressing` while the press is pending. It is not in the server HTML.
+- Where the browser fires `contextmenu` for the same press before 500 ms, the menu opens then. It opens once per press, and `onOpenChange` reports `trigger-press` with the `pointerdown` or the `contextmenu` event.
+- A `contextmenu` that follows a press dropped by a move, a scroll, a second pointer or `Escape` opens nothing. One that follows a `pointercancel` opens the menu: some platforms take the pointer first and then ask for the menu.
+- The click that follows a hold reaches nothing, also when the menu closed before the pointer lifted. A click without a pointer, from a keyboard or a screen reader, is let through.
+- An outside press is ignored while the opening pointer is down and for 500 ms after it lifts.
+- In nested areas the innermost one takes the press.
+- To keep a part of the area out of it, call `preventDefault()` on its `pointerdown`; in React, `event.preventBaseUIHandler()` in Trigger's `onPointerDown` does the same for the whole area. A `contextmenu` of that press opens nothing either; a right click still opens the menu.
+- No text selection starts inside Trigger while a finger or a pen is down on it. A mouse selects the text as usual, and so does any pointer elsewhere on the page.
+
+Trigger turns off the iOS callout. Turn text selection off where the pointer is a finger, so a dropped press selects nothing either, and show the pending press:
+
+```css
+@media (pointer: coarse) {
+  .Trigger {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+.Trigger[data-pressing] {
+  background: rgb(0 0 0 / 5%);
+}
+```
+
+A hold is invisible and nothing announces it, so keep a visible way to the same actions, such as a [Menu](menu) button. How the long press behaves with VoiceOver and TalkBack, and on iOS Safari and Android Chrome devices, has not been checked by hand.
+
 ## Pattern
 
 Menu, opened from a context menu gesture
@@ -51,6 +82,15 @@ Pick by how the menu is found.
 | `submenu` | SubmenuRoot and SubmenuTrigger open a nested menu from an item. |
 
 ## Coming from @base-ui/react
+
+Trigger listens to Pointer Events for the long press, not to touch events, so a pen opens the menu too:
+
+- A test that opens the menu with `touchstart` dispatches `pointerdown` with `pointerType: 'touch'`, `isPrimary: true` and `button: 0`, and ends the press with `pointerup`.
+- Code that kept the long press off with `onTouchStart` moves to `onPointerDown`.
+- `onOpenChange`'s `event` is a `PointerEvent` or a `contextmenu` `MouseEvent`, never a `TouchEvent`.
+- Trigger no longer stops the propagation of `touchstart`, so a handler on an ancestor sees it.
+- A finger or a pen no longer starts a text selection inside Trigger. A mouse still does.
+- The 500 ms during which outside presses are ignored start when the finger lifts, not when the menu opens.
 
 Decision 91 (`BREAKING.md`): a Positioner written without its Portal renders where it is written and opens in the browser's top layer, above `overflow`, transforms and every `z-index`. In `@base-ui/react` the same markup throws "<ContextMenu.Portal> is missing". With a Portal nothing changes, and that stays the default.
 

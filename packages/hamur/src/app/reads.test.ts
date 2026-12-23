@@ -1,10 +1,12 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { markSettled, settledOf, type Settled } from "../shared/deferred.ts"
+import { createSlowWatch } from "../shared/dev-warnings.ts"
 import type { ReadRecord } from "../shared/page-reads.ts"
 import { parse, type DeferredRead } from "../shared/serialize.ts"
 import { decided, deciding } from "./deciding.ts"
 import { devReads, setDevStaleTime } from "./dev-reads.ts"
+import { setDevWarnings } from "./dev-warn.ts"
 import { createError } from "./error.ts"
 import { asyncDataKey } from "./async-data.ts"
 import { param, read, searchParam, type ReadContext, type Reads } from "./read.ts"
@@ -78,7 +80,7 @@ function setup() {
   }
 }
 
-const NONE = { type: "data", data: {} } as const
+const NONE = { type: "data" } as const
 
 /** The renewals of `group` so far; one of a lazy read still on its way comes later. */
 function renewals(group: PageReads): PageReads[] {
@@ -97,7 +99,7 @@ test("reads of one key share a call, which ends when the last reader lets go", a
   first.abort()
   expect(signal.aborted).toBe(false)
   answer("one")
-  expect(await other.join(NONE)).toEqual({ type: "data", data: {}, reads: { page: { post: "one" } } })
+  expect(await other.join(NONE)).toEqual({ type: "data", reads: { page: { post: "one" } } })
   expect(calls).toHaveLength(1)
 
   const left = new AbortController()
@@ -240,7 +242,7 @@ test("a value of the build on screen is taken by a page its file covers, until a
 
 test("a page that drops the cache on every read opens with the last value, which is not kept and is read once more", async () => {
   const { engine, calls, called, request, reuse } = setup()
-  const always = async (group: { join(load: typeof NONE): Promise<unknown> }, from: number) => {
+  const always = async (group: { join(page: typeof NONE): Promise<unknown> }, from: number) => {
     const joined = group.join(NONE)
     for (let count = from; count < from + 6; count++) {
       const call = await called(count)
@@ -278,7 +280,7 @@ test("a redirect of a call ends the page with the URL the server gave; its statu
   expect(redirectHold(new AbortController().signal)).toBeUndefined()
 })
 
-test("the first level that fails wins, a level's load before its reads", async () => {
+test("the first level that fails wins, and a redirect of the page before its reads", async () => {
   const { engine, called, request, route } = setup()
   const failure = new Error("read")
   const chain = [route("above"), route("page")]
@@ -287,15 +289,8 @@ test("the first level that fails wins, a level's load before its reads", async (
     ;(await called(count)).fail(failure)
     return group
   }
-  const load = { type: "error", error: new Error("load"), data: {} } as const
-  expect(await (await opened(1)).join({ ...load, route: "above" })).toMatchObject({ error: load.error })
-  expect(await (await opened(2)).join({ ...load, route: "page" })).toMatchObject({ error: failure, route: "above" })
-  expect(await (await opened(3)).join({ type: "redirect", to: "/x" })).toEqual({ type: "redirect", to: "/x" })
-  const inner = { type: "redirect", to: "/x", route: "page" } as const
-  expect(await (await opened(4)).join(inner)).toMatchObject({ type: "error", error: failure, route: "above" })
-  const fine = engine.open(request("5", { chain }))!
-  ;(await called(5)).answer("five")
-  expect(await fine.join(inner)).toEqual(inner)
+  expect(await (await opened(1)).join(NONE)).toMatchObject({ type: "error", error: failure, route: "above" })
+  expect(await (await opened(2)).join({ type: "redirect", to: "/x" })).toEqual({ type: "redirect", to: "/x" })
 })
 
 test("a layout whose reads name a param the page does not have fails with HAMUR_E3084 and calls nothing", async () => {
@@ -354,7 +349,7 @@ describe("a function of app/", () => {
 
   test("runs with its input, the signal of the run and the public config; its value is kept like a handler's", async () => {
     const { show, contexts, inputs } = functionSetup()
-    expect(await show("1")).toEqual({ type: "data", data: {}, reads: { page: { post: "post 1" } } })
+    expect(await show("1")).toEqual({ type: "data", reads: { page: { post: "post 1" } } })
     expect(contexts).toEqual([{ signal: expect.any(AbortSignal), runtimeConfig: runtimeConfig as never }])
     await show("1")
     expect(inputs).toEqual(["1"])
@@ -1107,5 +1102,70 @@ describe("the devtools' reads of the page on screen", () => {
     expect(production).toContain("createPageReads")
     expect(production).toContain("createPayload")
     expect(DEV_NAMES.filter((name) => production.includes(name))).toEqual([])
+  })
+})
+
+describe("a read that runs long", () => {
+  const warnings: string[] = []
+  const watch = () => setDevWarnings({ slow: createSlowWatch(20, (message) => warnings.push(message)) })
+  afterEach(() => {
+    setDevWarnings(undefined)
+    warnings.length = 0
+  })
+
+  test("warns once per run, with the read that started it and the path of its page, also in a refresh", async () => {
+    watch()
+    const { engine, called, request, route } = setup()
+    const chain = [route("page")]
+    const group = engine.open(request("1", { chain, layout: "team" }))!
+    const first = await called(1)
+    await Bun.sleep(60)
+    first.answer("one")
+    const { reads } = (await group.join(NONE)) as { reads: unknown }
+    expect(warnings).toEqual(["read post of layout:team is still running after 0.02 s (/1)"])
+
+    engine.show([group], reads, "a", 1000)
+    const { shown, signal } = request("1")
+    engine.refresh({ chain, shown, signal, covers: () => true, runs: () => true })
+    const second = await called(2)
+    await Bun.sleep(60)
+    second.answer("two")
+    expect(warnings).toEqual(Array(2).fill("read post of layout:team is still running after 0.02 s (/1)"))
+  })
+
+  test("so do a lazy read and a function of app/", async () => {
+    watch()
+    const { engine, called, request, route, get } = setup()
+    const answer = Promise.withResolvers<unknown>()
+    const reads = { stock: read(() => answer.promise), late: read(get, { id: param("id") }, { lazy: true }) }
+    const records: Record<string, ReadRecord> = {
+      stock: { code: true },
+      late: { h: "get", i: { id: { "~p": "id" } }, lazy: true },
+    }
+    const chain = [route("page", reads as unknown as Reads, records)]
+    const group = engine.open(request("1", { chain }))!
+    const late = await called(1)
+    await Bun.sleep(60)
+    answer.resolve("stock")
+    late.answer("late")
+    await group.join(NONE)
+    expect(warnings.toSorted()).toEqual([
+      "read late of page is still running after 0.02 s (/1)",
+      "read stock of page is still running after 0.02 s (/1)",
+    ])
+  })
+
+  test("one that ends in time warns nothing, nor does any without the watch", async () => {
+    watch()
+    const { engine, called, request } = setup()
+    engine.open(request("1"))
+    ;(await called(1)).answer("one")
+    await Bun.sleep(60)
+    setDevWarnings(undefined)
+    engine.open(request("2"))
+    const second = await called(2)
+    await Bun.sleep(60)
+    second.answer("two")
+    expect(warnings).toEqual([])
   })
 })

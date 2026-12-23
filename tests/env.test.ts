@@ -198,7 +198,8 @@ export default () => {
 };
 `
 const STATIC_X = `import { defineEnv } from "hamur";\nexport default defineEnv({ X: { public: true, static: true } });\n`
-const WHERE = `export const load = () => ({ where: import.meta.prerender ? "prerender" : "live" });\n`
+const wherePage = (text: string) =>
+  `import { read } from "hamur/app";\nconst find = () => (import.meta.prerender ? "prerender" : "live");\nexport const reads = { where: read(find) };\nexport default () => "${text}";\n`
 
 describe("import.meta.env and import.meta.prerender in a built app", () => {
   let app: FakeApp
@@ -207,10 +208,8 @@ describe("import.meta.env and import.meta.prerender in a built app", () => {
       {
         "app/pages/index.ts": META_PAGE,
         "app/env.ts": STATIC_X,
-        "app/pages/pre.ts": `export default () => "pre";\n`,
-        "app/pages/pre.load.ts": WHERE,
-        "app/pages/live.ts": `export default () => "live";\n`,
-        "app/pages/live.load.ts": WHERE,
+        "app/pages/pre.ts": wherePage("pre"),
+        "app/pages/live.ts": wherePage("live"),
       },
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", app: { baseURL: "/base/" }, routeRules: { "/pre": { prerender: true } } }));`,
     )
@@ -241,7 +240,7 @@ describe("import.meta.env and import.meta.prerender in a built app", () => {
     TIMEOUT,
   )
 
-  test("the prerendered page's loader saw import.meta.prerender", async () => {
+  test("the prerendered page's read saw import.meta.prerender", async () => {
     expect(await readFile(join(app.root, ".output/public/pre/index.html"), "utf8")).toContain(`"where":"prerender"`)
   })
 

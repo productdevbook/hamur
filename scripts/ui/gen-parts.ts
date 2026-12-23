@@ -332,6 +332,7 @@ const COMPONENTS = [
   'switch',
   'popover',
   'popconfirm',
+  'truncated-text',
   'separator',
   'button',
   'presence',
@@ -429,6 +430,7 @@ const COMPONENTS = [
   'mention-input',
   'date-field',
   'time-field',
+  'duration-field',
   'date-time-field',
   'month-field',
   'year-field',
@@ -480,15 +482,33 @@ const COMPONENTS = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'section-nav',
+  'section-nav-item',
+  'table-of-contents',
+  'table-of-contents-item',
   'sticky',
   'header',
   'header-row',
+  'announcement-banner',
+  'announcement-banner-item',
+  'drill-down-menu',
+  'drill-down-menu-level',
   'log',
   'link-card',
   'loading-overlay',
   'message-thread',
   'message-thread-message',
   'message-thread-branches',
+  'payment-card',
+  'payment-card-number',
+  'payment-card-expiry',
+  'payment-card-cvc',
+  'camera-capture',
+  'stories',
+  'swipe-actions',
+  'animated-image',
+  'list-detail',
+  'zoomable-view',
 ] as const
 
 /**
@@ -508,6 +528,7 @@ const WEB_COMPONENTS: readonly string[] = [
   // BN-555, the popups on the `popup` capability.
   'popover',
   'popconfirm',
+  'truncated-text',
   'tooltip',
   'tooltip-provider',
   'preview-card',
@@ -609,6 +630,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'date-field',
   'date-time-field',
   'time-field',
+  'duration-field',
   'month-field',
   'year-field',
   // BN-706, the date components: the calendars lane.
@@ -658,15 +680,33 @@ const WEB_COMPONENTS: readonly string[] = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'section-nav',
+  'section-nav-item',
+  'table-of-contents',
+  'table-of-contents-item',
   'sticky',
   'header',
   'header-row',
+  'announcement-banner',
+  'announcement-banner-item',
+  'drill-down-menu',
+  'drill-down-menu-level',
   'log',
   'link-card',
   'loading-overlay',
   'message-thread',
   'message-thread-message',
   'message-thread-branches',
+  'payment-card',
+  'payment-card-number',
+  'payment-card-expiry',
+  'payment-card-cvc',
+  'camera-capture',
+  'stories',
+  'swipe-actions',
+  'animated-image',
+  'list-detail',
+  'zoomable-view',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -701,6 +741,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'date-field': ['hiddenInput'],
   'date-time-field': ['hiddenInput'],
   'time-field': ['hiddenInput'],
+  'duration-field': ['hiddenInput'],
   'month-field': ['hiddenInput'],
   'year-field': ['hiddenInput'],
   calendar: CALENDAR_HIDDEN,
@@ -722,6 +763,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
  * binds: the HTML parser moves a custom element out of a `<table>`.
  */
 const WEB_NATIVE: Record<string, readonly string[]> = {
+  'animated-image': ['picture', 'source'],
   virtualizer: ['padding'],
   'data-table': [
     'caption',
@@ -760,6 +802,14 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
   'spotlight-command': { root: 'hamur-spotlight-command', parts: 'hamur-spotlight' },
   'transfer-list-list': { root: 'hamur-transfer-list-list', parts: 'hamur-transfer-list' },
   'tree-select-group': { root: 'hamur-tree-select-group', parts: 'hamur-tree-select-group' },
+  'announcement-banner-item': {
+    root: 'hamur-announcement-banner-item',
+    parts: 'hamur-announcement-banner',
+  },
+  'table-of-contents-item': {
+    root: 'hamur-table-of-contents-item',
+    parts: 'hamur-table-of-contents',
+  },
   'bottom-navigation-item': {
     root: 'hamur-bottom-navigation-item',
     parts: 'hamur-bottom-navigation',
@@ -772,6 +822,11 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
     root: 'hamur-message-thread-branches',
     parts: 'hamur-message-thread-branch',
   },
+  'drill-down-menu-level': {
+    root: 'hamur-drill-down-menu-level',
+    parts: 'hamur-drill-down-menu',
+  },
+  'section-nav-item': { root: 'hamur-section-nav-item', parts: 'hamur-section-nav' },
 }
 
 const PENDING: Record<string, readonly string[]> = {
@@ -965,7 +1020,67 @@ const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
 const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', name })
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
+  'payment-card': {
+    content: {
+      brand: { from: '../PaymentCardBrandContent.svelte', name: 'PaymentCardBrandContent' },
+    },
+  },
+  'payment-card-number': {
+    component: 'PaymentCard',
+    root: 'Number',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'payment-card-expiry': {
+    component: 'PaymentCard',
+    root: 'Expiry',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'payment-card-cvc': {
+    component: 'PaymentCard',
+    root: 'Cvc',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'animated-image': {
+    typedRef: true,
+    hidden: ['picture', 'source', 'image'],
+    hooks: {
+      playControl: { from: '../animatedImageParts.svelte', name: 'useAnimatedImagePlayControl' },
+      source: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageSource' },
+      image: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageImage' },
+    },
+    exports: ["export { default as Image } from '../AnimatedImageImage.svelte'"],
+  },
   'visually-hidden': {},
+  'zoomable-view': {
+    typedRef: true,
+    skip: ['instructions', 'status'],
+    hooks: { viewport: { from: '../zoomableViewParts.svelte', name: 'useZoomableViewViewport' } },
+    content: {
+      root: { from: '../ZoomableViewRootContent.svelte', name: 'ZoomableViewRootContent' },
+      value: { from: '../ZoomableViewValueText.svelte', name: 'ZoomableViewValueText' },
+    },
+    exports: [
+      "export type { ZoomableViewRootProps, ZoomableViewRootState, ZoomableViewRootActions, ZoomableViewViewportProps, ZoomableViewViewportState, ZoomableViewContentProps, ZoomableViewContentState, ZoomableViewZoomInProps, ZoomableViewZoomInState, ZoomableViewZoomOutProps, ZoomableViewZoomOutState, ZoomableViewResetProps, ZoomableViewResetState, ZoomableViewPanProps, ZoomableViewPanState, ZoomableViewValueProps, ZoomableViewValueState, ZoomableViewDirection, ZoomableViewLabels, ZoomableViewOffset, ZoomableViewWheelZoom, ZoomableViewZoomChangeEventReason, ZoomableViewZoomChangeEventDetails, ZoomableViewPanChangeEventReason, ZoomableViewPanChangeEventDetails } from '../types'",
+    ],
+  },
   sticky: {
     typedRef: true,
     preface: { from: '../StickyStyle.svelte', name: 'StickyStyle' },
@@ -976,6 +1091,19 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'swipe-actions': {
+    supplied: ['key'],
+    hooks: {
+      actions: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+      action: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+      trigger: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+    },
+    exports: [
+      "export type { SwipeActionsRootProps, SwipeActionsRootState, SwipeActionsRootActions, SwipeActionsRootChangeEventReason, SwipeActionsRootChangeEventDetails } from '../types'",
+      "export type { SwipeActionsContentProps, SwipeActionsContentState, SwipeActionsActionsProps, SwipeActionsActionsState, SwipeActionsActionProps, SwipeActionsActionState, SwipeActionsTriggerProps, SwipeActionsTriggerState } from '../types'",
+    ],
+  },
+  'list-detail': { typedRef: true },
   'loading-overlay': {
     typedRef: true,
     skip: ['status'],
@@ -990,6 +1118,37 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
+  },
+  'camera-capture': {
+    typedRef: [
+      'video',
+      'preview',
+      'startTrigger',
+      'captureTrigger',
+      'retakeTrigger',
+      'confirmTrigger',
+      'stopTrigger',
+      'deviceSelect',
+    ],
+    hidden: ['status'],
+    slotFromRest: ['aria-label', 'aria-labelledby'],
+    hooks: {
+      video: { from: '../../clipboard/labelled', name: 'useLabelled' },
+      startTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      captureTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      retakeTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      confirmTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      stopTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      deviceSelect: { from: '../../clipboard/labelled', name: 'useLabelled' },
+    },
+    content: {
+      root: { from: '../CameraCaptureRootContent.svelte', name: 'CameraCaptureRootContent' },
+      deviceSelect: {
+        from: '../CameraCaptureDeviceOptions.svelte',
+        name: 'CameraCaptureDeviceOptions',
+      },
+      errorMessage: { from: '../CameraCaptureErrorText.svelte', name: 'CameraCaptureErrorText' },
+    },
   },
   clipboard: {
     typedRef: ['trigger', 'input', 'label'],
@@ -1176,6 +1335,20 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
   },
+  'announcement-banner': {
+    content: {
+      root: {
+        from: '../AnnouncementBannerRootContent.svelte',
+        name: 'AnnouncementBannerRootContent',
+      },
+    },
+  },
+  'announcement-banner-item': {
+    component: 'AnnouncementBanner',
+    root: 'Item',
+    names: { root: 'Item' },
+    before: { from: '../announcementBannerParts.svelte', name: 'useAnnouncementBannerItem' },
+  },
   log: {
     typedRef: ['jumpToEnd'],
     skip: ['viewport'],
@@ -1246,11 +1419,31 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       count: { from: '../MessageThreadCountText.svelte', name: 'MessageThreadCountText' },
     },
   },
+  'table-of-contents': {
+    slotFromRest: ['aria-label', 'aria-labelledby'],
+  },
+  'table-of-contents-item': {
+    component: 'TableOfContents',
+    root: 'Item',
+    names: { root: 'Item' },
+    before: { from: '../tableOfContentsParts.svelte', name: 'useTableOfContentsItem' },
+  },
   'bottom-navigation-item': {
     component: 'BottomNavigation',
     root: 'Item',
     names: { root: 'Item' },
   },
+  'drill-down-menu-level': {
+    component: 'DrillDownMenu',
+    root: 'Level',
+    names: { root: 'Level' },
+    before: { from: '../drillDownMenuParts.svelte', name: 'useDrillDownMenuLevel' },
+  },
+  'section-nav': {
+    skip: ['indicator'],
+    exports: ["export { default as Indicator } from '../SectionNavIndicator.svelte'"],
+  },
+  'section-nav-item': { component: 'SectionNav', root: 'Item', names: { root: 'Item' } },
   'progress-group-item': {
     component: 'ProgressGroup',
     root: 'Item',
@@ -2061,6 +2254,12 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { AngleSliderMarkerProps, AngleSliderMarkerState, AngleSliderThumbProps, AngleSliderThumbState, AngleSliderValueProps, AngleSliderValueState } from '../types'",
     ],
   },
+  stories: {
+    exports: [
+      "export type { StoriesRootProps, StoriesRootState, StoriesRootChangeEventReason, StoriesRootChangeEventDetails, StoriesRootPlayingChangeEventReason, StoriesRootPlayingChangeEventDetails, StoriesRootMutedChangeEventReason, StoriesRootMutedChangeEventDetails, StoriesRootItemSeenEventDetails, StoriesRootCompleteEventReason, StoriesRootCompleteEventDetails, StoriesRootStartReachedEventReason, StoriesRootStartReachedEventDetails, StoriesRootActions, StoriesRootLabels } from '../types'",
+      "export type { StoriesProgressProps, StoriesProgressState, StoriesProgressSegmentProps, StoriesProgressSegmentState, StoriesAutoplayControlProps, StoriesAutoplayControlState, StoriesMuteButtonProps, StoriesMuteButtonState, StoriesViewportProps, StoriesViewportState, StoriesItemProps, StoriesItemState, StoriesPreviousProps, StoriesPreviousState, StoriesNextProps, StoriesNextState } from '../types'",
+    ],
+  },
   'image-compare': {
     sync: true,
     hidden: ['input'],
@@ -2148,6 +2347,17 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     exports: ["export { default as Provider } from '../provider/TooltipProviderRoot.svelte'"],
   },
   'tooltip-provider': { component: 'TooltipProvider' },
+  'truncated-text': {
+    hooks: { text: { from: '../truncatedTextParts.svelte', name: 'useTruncatedTextText' } },
+    content: {
+      text: {
+        from: '../TruncatedTextTextContent.svelte',
+        name: 'TruncatedTextTextContent',
+        props: ['text'],
+      },
+      popup: { from: '../TruncatedTextPopupContent.svelte', name: 'TruncatedTextPopupContent' },
+    },
+  },
   drawer: {
     hooks: { swipeArea: { from: '../drawerParts.svelte', name: 'useDrawerSwipeArea' } },
     exports: [
@@ -2427,6 +2637,24 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     exports: [
       "export { Input, Segment, Clear } from '../../date-field/parts/index.parts'",
       "export type { TimeFieldRootProps, TimeFieldRootState, TimeFieldRootChangeEventReason, TimeFieldRootChangeEventDetails } from '../types'",
+    ],
+  },
+  'duration-field': {
+    typedRoot: true,
+    anyOptions: true,
+    skip: ['valueText', 'hiddenInput', 'input', 'segment', 'clear'],
+    before: {
+      from: '../../date-field/segmentFieldParts.svelte',
+      name: 'useDurationFieldRootOptions',
+      rest: true,
+    },
+    after: { from: '../../date-field/SegmentFieldAfter.svelte', name: 'SegmentFieldAfter' },
+    hooks: {
+      root: { from: '../../date-field/segmentFieldParts.svelte', name: 'useSegmentFieldRoot' },
+    },
+    exports: [
+      "export { Input, Segment, Clear } from '../../date-field/parts/index.parts'",
+      "export type { DurationFieldRootProps, DurationFieldRootState, DurationFieldRootChangeEventReason, DurationFieldRootChangeEventDetails } from '../types'",
     ],
   },
   'date-time-field': {
@@ -3469,8 +3697,8 @@ function segmentFieldRoot(
     ...(!declares && { extends: segmentHook('SegmentFieldRootBase', '../../date-field/parts') }),
     providers: [{ ...segmentHook('provideSegmentFieldRoot', from), spread: 'PRIMITIVE' }],
     types: {
-      value: `${coreType(kind.value)} | null`,
-      defaultValue: `${coreType(kind.value)} | null`,
+      value: `${kind.value === 'string' ? 'string' : coreType(kind.value)} | null`,
+      defaultValue: `${kind.value === 'string' ? 'string' : coreType(kind.value)} | null`,
       min: kind.limit,
       max: kind.limit,
       ...(declares && { today: coreType('DateString') }),
@@ -4131,6 +4359,39 @@ const ANGULAR_NAMES: Record<
     }
   >
 > = {
+  'payment-card': {
+    brand: { hooks: { from: '../paymentCardParts', name: 'injectPaymentCardBrand' } },
+  },
+  'payment-card-number': {
+    root: {
+      class: 'PaymentCardNumber',
+      selector: 'input[hamurPaymentCardNumber]',
+      exportAs: 'hamurPaymentCardNumber',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardNumber' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
+  'payment-card-expiry': {
+    root: {
+      class: 'PaymentCardExpiry',
+      selector: 'input[hamurPaymentCardExpiry]',
+      exportAs: 'hamurPaymentCardExpiry',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardExpiry' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
+  'payment-card-cvc': {
+    root: {
+      class: 'PaymentCardCvc',
+      selector: 'input[hamurPaymentCardCvc]',
+      exportAs: 'hamurPaymentCardCvc',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardCvc' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
   tooltip: {
     trigger: {
       hooks: { from: '../tooltipParts', name: 'injectTooltipTrigger' },
@@ -4150,6 +4411,21 @@ const ANGULAR_NAMES: Record<
           initial: 'undefined',
         },
       },
+    },
+  },
+  'truncated-text': {
+    root: {
+      types: {
+        onTruncatedChange: "import('../types').TruncatedTextTruncatedChangeEvent",
+      },
+    },
+    text: {
+      hooks: { from: '../truncatedTextParts', name: 'injectTruncatedTextText' },
+      afterContent: { from: '../truncatedTextParts', name: 'readTruncatedTextContent' },
+    },
+    popup: {
+      hooks: { from: '../truncatedTextParts', name: 'injectTruncatedTextPopup' },
+      afterContent: { from: '../truncatedTextParts', name: 'readTruncatedTextContent' },
     },
   },
   'tooltip-provider': {
@@ -4552,6 +4828,39 @@ const ANGULAR_NAMES: Record<
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
   },
+  'animated-image': {
+    root: {
+      transforms: {
+        playing: {
+          from: '../animatedImageParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultPlaying: {
+          from: '../animatedImageParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    playControl: {
+      hooks: { from: '../animatedImageParts', name: 'injectAnimatedImagePlayControl' },
+    },
+    source: {
+      inputs: { stillSrc: { type: 'string | undefined', initial: 'undefined' } },
+    },
+    image: {
+      hooks: { from: '../animatedImageParts', name: 'injectAnimatedImageImage' },
+      inputs: {
+        srcSet: { type: 'string | undefined', initial: 'undefined', alias: 'srcset' },
+        sizes: { type: 'string | undefined', initial: 'undefined' },
+      },
+    },
+  },
   'loading-overlay': {
     root: {
       hooks: { from: '../loadingOverlayParts', name: 'injectLoadingOverlayRoot' },
@@ -4579,6 +4888,38 @@ const ANGULAR_NAMES: Record<
     },
     polite: { skip: true },
     assertive: { skip: true },
+  },
+  'camera-capture': {
+    root: {
+      types: { onDetect: "{ value: Parameters<NonNullable<Options['onDetect']>>[0] }" },
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureRoot' },
+      afterContent: { from: '../cameraCaptureParts', name: 'appendCameraCaptureStatus' },
+      transforms: {
+        mirror: {
+          from: '../cameraCaptureParts',
+          name: 'toMirror',
+          input: 'unknown',
+          type: "import('@hamur/ui-core').CameraCaptureMirror",
+        },
+      },
+    },
+    video: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureVideo' } },
+    startTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    captureTrigger: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' },
+    },
+    retakeTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    confirmTrigger: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' },
+    },
+    stopTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    deviceSelect: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureDeviceSelect' },
+    },
+    errorMessage: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureErrorMessage' },
+    },
+    status: { skip: true },
   },
   clipboard: {
     root: {
@@ -5076,6 +5417,94 @@ const ANGULAR_NAMES: Record<
       exportAs: 'hamurSidebarSubmenu',
     },
   },
+  'announcement-banner': {
+    root: {
+      class: 'AnnouncementBannerRoot',
+      selector: 'hamurAnnouncementBannerRoot',
+      exportAs: 'hamurAnnouncementBannerRoot',
+      types: { storageKey: 'string | null' },
+      hooks: { from: '../announcementBannerParts', name: 'injectAnnouncementBannerRoot' },
+      afterContent: { from: '../announcementBannerParts', name: 'appendAnnouncementBannerScript' },
+    },
+  },
+  'announcement-banner-item': {
+    root: {
+      class: 'AnnouncementBannerItem',
+      selector: 'hamurAnnouncementBannerItem',
+      exportAs: 'hamurAnnouncementBannerItem',
+      hooks: { from: '../announcementBannerParts', name: 'injectAnnouncementBannerItem' },
+    },
+    close: {
+      class: 'AnnouncementBannerClose',
+      selector: 'hamurAnnouncementBannerClose',
+      exportAs: 'hamurAnnouncementBannerClose',
+    },
+  },
+  'table-of-contents': {
+    root: {
+      class: 'TableOfContentsRoot',
+      selector: 'hamurTableOfContentsRoot',
+      exportAs: 'hamurTableOfContentsRoot',
+      hooks: { from: '../tableOfContentsParts', name: 'injectTableOfContentsRoot' },
+    },
+  },
+  'table-of-contents-item': {
+    root: {
+      class: 'TableOfContentsItem',
+      selector: 'hamurTableOfContentsItem',
+      exportAs: 'hamurTableOfContentsItem',
+      hooks: { from: '../tableOfContentsParts', name: 'injectTableOfContentsItem' },
+    },
+    link: {
+      class: 'TableOfContentsLink',
+      selector: 'hamurTableOfContentsLink',
+      exportAs: 'hamurTableOfContentsLink',
+    },
+  },
+  'drill-down-menu': {
+    root: {
+      payloads: { onPathChangeComplete: 'path' },
+      types: { onPathChangeComplete: 'string[]' },
+    },
+  },
+  'drill-down-menu-level': {
+    root: {
+      class: 'DrillDownMenuLevel',
+      selector: 'hamurDrillDownMenuLevel',
+      exportAs: 'hamurDrillDownMenuLevel',
+      hooks: { from: '../drillDownMenuParts', name: 'injectDrillDownMenuLevel' },
+    },
+    back: {
+      class: 'DrillDownMenuBack',
+      selector: 'hamurDrillDownMenuBack',
+      exportAs: 'hamurDrillDownMenuBack',
+    },
+    title: {
+      class: 'DrillDownMenuTitle',
+      selector: 'hamurDrillDownMenuTitle',
+      exportAs: 'hamurDrillDownMenuTitle',
+    },
+    list: {
+      class: 'DrillDownMenuList',
+      selector: 'hamurDrillDownMenuList',
+      exportAs: 'hamurDrillDownMenuList',
+    },
+    item: {
+      class: 'DrillDownMenuItem',
+      selector: 'hamurDrillDownMenuItem',
+      exportAs: 'hamurDrillDownMenuItem',
+    },
+    link: {
+      class: 'DrillDownMenuLink',
+      selector: 'hamurDrillDownMenuLink',
+      exportAs: 'hamurDrillDownMenuLink',
+    },
+    trigger: {
+      class: 'DrillDownMenuTrigger',
+      selector: 'hamurDrillDownMenuTrigger',
+      exportAs: 'hamurDrillDownMenuTrigger',
+    },
+  },
   'bottom-navigation-item': {
     root: {
       class: 'BottomNavigationItem',
@@ -5101,6 +5530,23 @@ const ANGULAR_NAMES: Record<
       class: 'BottomNavigationBadge',
       selector: 'hamurBottomNavigationBadge',
       exportAs: 'hamurBottomNavigationBadge',
+    },
+  },
+  'section-nav': {
+    indicator: {
+      hooks: { from: '../sectionNavParts', name: 'injectSectionNavIndicator' },
+    },
+  },
+  'section-nav-item': {
+    root: {
+      class: 'SectionNavItem',
+      selector: 'hamurSectionNavItem',
+      exportAs: 'hamurSectionNavItem',
+    },
+    link: {
+      class: 'SectionNavLink',
+      selector: 'hamurSectionNavLink',
+      exportAs: 'hamurSectionNavLink',
     },
   },
   'progress-group-item': {
@@ -7443,6 +7889,82 @@ const ANGULAR_NAMES: Record<
     },
     input: { skip: true },
   },
+  stories: {
+    root: {
+      hooks: { from: '../storiesParts', name: 'injectStoriesRoot' },
+      transforms: {
+        count: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+        value: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        defaultValue: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        playing: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultPlaying: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        muted: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultMuted: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+      payloads: { onComplete: 'details' },
+      types: {
+        onComplete: "import('@hamur/ui-core').StoriesCompleteEventDetails",
+        onStartReached: "import('@hamur/ui-core').StoriesStartReachedEventDetails",
+      },
+    },
+    progressSegment: {
+      transforms: {
+        index: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+      },
+    },
+    item: {
+      transforms: {
+        index: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+        duration: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    autoplayControl: { transforms: { nativeButton: defaultTrueBoolean } },
+    muteButton: { transforms: { nativeButton: defaultTrueBoolean } },
+    previous: { transforms: { nativeButton: defaultTrueBoolean } },
+    next: { transforms: { nativeButton: defaultTrueBoolean } },
+  },
   'image-compare': {
     root: {
       hooks: { from: '../imageCompareParts', name: 'injectImageCompareRoot' },
@@ -8067,6 +8589,53 @@ const ANGULAR_NAMES: Record<
       types: { side: "'start' | 'end'" },
     },
   },
+  'swipe-actions': {
+    root: {
+      types: {
+        openSide: "import('@hamur/ui-core').SwipeActionsOpenSide",
+        defaultOpenSide: "import('@hamur/ui-core').SwipeActionsOpenSide",
+        onOpenSideChangeComplete: "import('@hamur/ui-core').SwipeActionsOpenSide",
+      },
+      injected: {
+        actions: { from: '../swipeActionsParts', name: 'injectSwipeActionsRootActions' },
+      },
+    },
+    actions: { hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' } },
+    action: {
+      hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
+      transforms: { closeOnClick: defaultTrueBoolean, nativeButton: defaultTrueBoolean },
+    },
+    trigger: {
+      hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+  },
+  'zoomable-view': {
+    root: {
+      hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewRoot' },
+      afterContent: { from: '../zoomableViewParts', name: 'appendZoomableViewRegions' },
+      transforms: { pinchZoom: defaultTrueBoolean, doubleTapZoom: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewViewport' } },
+    zoomIn: { transforms: { nativeButton: defaultTrueBoolean } },
+    zoomOut: { transforms: { nativeButton: defaultTrueBoolean } },
+    reset: { transforms: { nativeButton: defaultTrueBoolean } },
+    pan: {
+      transforms: { nativeButton: defaultTrueBoolean },
+      own: ['direction'],
+      inputs: {
+        direction: {
+          type: "'up' | 'down' | 'left' | 'right'",
+          initial: 'undefined',
+          required: true,
+          doc: 'The way the view moves over the content.',
+        },
+      },
+    },
+    value: { hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewValue' } },
+    instructions: { skip: true },
+    status: { skip: true },
+  },
   log: {
     root: {
       injected: { actions: { from: '../logParts', name: 'injectLogActions' } },
@@ -8362,6 +8931,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectDateFieldInput', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldInput',
+        'hamurDurationFieldInput',
         'hamurDateTimeFieldInput',
         'hamurMonthFieldInput',
         'hamurYearFieldInput',
@@ -8386,6 +8956,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectDateFieldSegment', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldSegment',
+        'hamurDurationFieldSegment',
         'hamurDateTimeFieldSegment',
         'hamurMonthFieldSegment',
         'hamurYearFieldSegment',
@@ -8396,6 +8967,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectSegmentFieldPart', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldClear',
+        'hamurDurationFieldClear',
         'hamurDateTimeFieldClear',
         'hamurMonthFieldClear',
         'hamurYearFieldClear',
@@ -8411,6 +8983,14 @@ const ANGULAR_NAMES: Record<
       limit: coreType('TimeString'),
       step: true,
       time: true,
+    }),
+    ...SEGMENT_FIELD_SKIPPED,
+  },
+  'duration-field': {
+    root: segmentFieldRoot('injectDurationFieldRoot', SEGMENT_FIELD_PARTS, {
+      value: 'string',
+      limit: 'string',
+      step: true,
     }),
     ...SEGMENT_FIELD_SKIPPED,
   },
@@ -10208,6 +10788,24 @@ const SHARED_MODULES: Record<
     webDir?: string
   }
 > = {
+  'payment-card-number': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/number',
+    webModule: 'src/payment-card/index.ts',
+  },
+  'payment-card-expiry': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/expiry',
+    webModule: 'src/payment-card/index.ts',
+  },
+  'payment-card-cvc': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/cvc',
+    webModule: 'src/payment-card/index.ts',
+  },
   'tooltip-provider': { module: 'tooltip', types: 'tooltip', dir: 'tooltip/provider' },
   'alert-dialog': { module: 'dialog', tags: 'dialogTags' },
   'drawer-provider': { module: 'drawer', types: 'drawer', dir: 'drawer/provider' },
@@ -10325,6 +10923,20 @@ const SHARED_MODULES: Record<
     dir: 'sidebar/menu-item',
     webModule: 'src/sidebar/index.ts',
   },
+  'announcement-banner-item': {
+    module: 'announcement-banner',
+    tags: 'announcementBannerItemTags',
+    types: 'announcement-banner',
+    dir: 'announcement-banner/item',
+    webModule: 'src/announcement-banner/index.ts',
+  },
+  'table-of-contents-item': {
+    module: 'table-of-contents',
+    tags: 'tableOfContentsItemTags',
+    types: 'table-of-contents',
+    dir: 'table-of-contents/item',
+    webModule: 'src/table-of-contents/index.ts',
+  },
   'bottom-navigation-item': {
     module: 'bottom-navigation',
     tags: 'bottomNavigationItemTags',
@@ -10345,6 +10957,20 @@ const SHARED_MODULES: Record<
     types: 'message-thread',
     dir: 'message-thread/branches',
     webModule: 'src/message-thread/index.ts',
+  },
+  'drill-down-menu-level': {
+    module: 'drill-down-menu',
+    tags: 'drillDownMenuLevelTags',
+    types: 'drill-down-menu',
+    dir: 'drill-down-menu/level',
+    webModule: 'src/drill-down-menu/index.ts',
+  },
+  'section-nav-item': {
+    module: 'section-nav',
+    tags: 'sectionNavItemTags',
+    types: 'section-nav',
+    dir: 'section-nav/item',
+    webModule: 'src/section-nav/index.ts',
   },
   'header-row': {
     module: 'header',

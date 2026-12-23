@@ -51,6 +51,7 @@ describe('avatarPrimitive', () => {
   afterEach(() => {
     window.Image = OriginalImage
     vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   const create = (env?: 'server' | 'browser') =>
@@ -189,6 +190,7 @@ describe('avatarPrimitive', () => {
   })
 
   it('exits the image when it stops being loaded, at once without animations', () => {
+    vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
     const instance = create()
     const { image } = parts(instance, { src: 'a.png' })
     api(instance).image()

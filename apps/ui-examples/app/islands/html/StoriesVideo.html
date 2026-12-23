@@ -1,0 +1,68 @@
+<hamur-stories class="stories" aria-label="Lisbon" count="2">
+  <div class="stories-chrome">
+    <hamur-stories-progress class="stories-progress">
+      <hamur-stories-progress-segment
+        class="stories-segment"
+        index="0"
+      ></hamur-stories-progress-segment>
+      <hamur-stories-progress-segment
+        class="stories-segment"
+        index="1"
+      ></hamur-stories-progress-segment>
+    </hamur-stories-progress>
+    <div class="stories-controls">
+      <hamur-stories-autoplay-control>
+        <button type="button" class="stories-control">
+          <svg class="stories-icon-play" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5 3l8 5-8 5z" />
+          </svg>
+          <svg class="stories-icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5 3v10M11 3v10" />
+          </svg>
+        </button>
+      </hamur-stories-autoplay-control>
+      <hamur-stories-mute-button>
+        <button type="button" class="stories-control">
+          <svg class="stories-icon-volume" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 3 5 6H2v4h3l3 3zM11 5.5a3.5 3.5 0 0 1 0 5" />
+          </svg>
+          <svg class="stories-icon-muted" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 3 5 6H2v4h3l3 3zM11 6l3 4M14 6l-3 4" />
+          </svg>
+        </button>
+      </hamur-stories-mute-button>
+    </div>
+  </div>
+  <hamur-stories-viewport class="stories-view">
+    <hamur-stories-item class="stories-slide" index="0">
+      <video
+        class="stories-video"
+        src="../../assets/media-player-test-pattern.webm"
+        playsinline
+        preload="auto"
+      >
+        <track
+          kind="captions"
+          srclang="en"
+          label="English"
+          src="../../assets/media-player-captions.vtt"
+          default
+        />
+      </video>
+    </hamur-stories-item>
+    <hamur-stories-item class="stories-slide stories-slide-tram" index="1" duration="4000" hidden>
+      <p class="stories-heading">After the clip</p>
+      <p class="stories-text">A story without media lasts as long as its duration.</p>
+    </hamur-stories-item>
+  </hamur-stories-viewport>
+  <hamur-stories-previous>
+    <button type="button" class="stories-zone stories-zone-back"></button>
+  </hamur-stories-previous>
+  <hamur-stories-next>
+    <button type="button" class="stories-zone stories-zone-forward"></button>
+  </hamur-stories-next>
+</hamur-stories>
+
+<script type="module">
+  import '@hamur/ui-web/stories'
+</script>

@@ -38,6 +38,7 @@ export class PopoverRoot implements OnInit {
   readonly defaultOpen = input<boolean, unknown>(false, { transform: booleanAttribute })
   readonly actionsRef = input<NonNullable<Options['actionsRef']> | undefined>(undefined)
   readonly modal = input<NonNullable<Options['modal']>>(false)
+  readonly announce = input<boolean, unknown>(false, { transform: booleanAttribute })
   readonly triggerId = input<string | null | undefined>(undefined)
   readonly defaultTriggerId = input<string | null | undefined>(undefined)
   readonly handle = input<NonNullable<Options['handle']> | undefined>(undefined)

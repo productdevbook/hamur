@@ -42,7 +42,6 @@ async function typecheck(source: string): Promise<{ output: string; code: number
 }
 
 const augmented = `
-import type { Load } from "hamur/app";
 import { defineHandler, type HamurEvent } from "hamur/server";
 import type { ResolverContext } from ${JSON.stringify(join(SRC, "server/graphql/resolvers.ts"))};
 
@@ -69,10 +68,6 @@ defineHandler({
     return null;
   },
 });
-(((ctx) => {
-  const event = ctx.event!;
-  same<typeof event.context.user, { id: string } | undefined>(true);
-}) satisfies Load);
 defineHandler({
   route: "/cached",
   method: "GET",
@@ -99,7 +94,7 @@ same<ReturnType<typeof graphql>, string | undefined>(true);
 export const read = (event: HamurEvent) => event.context["anything"];
 `
 
-test("augmented HamurEventContext and HamurRuntimeEnv type a handler, a loader's ctx.event, a cache fork, a WebSocket peer and the GraphQL context", async () => {
+test("augmented HamurEventContext and HamurRuntimeEnv type a handler, a cache fork, a WebSocket peer and the GraphQL context", async () => {
   const ok = await typecheck(augmented)
   expect(ok.output).toBe("")
   expect(ok.code).toBe(0)
