@@ -4,14 +4,15 @@ import { HEADER_MAX, unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
 import { xmlTag } from "../xml.ts"
-import { signS3Request, type S3Credentials } from "../sigv4.ts"
+import { fetchS3 } from "../s3-fetch.ts"
+import type { S3Credentials } from "../sigv4.ts"
 
 export interface S3DriverOptions extends Partial<S3Credentials> {
   /** Prefix of every object key of the mount, e.g. `cache/` (default none). */
   base?: string
 }
 
-/** The object operations the driver needs, from `Bun.S3Client` on bun or Hamur's SigV4 client elsewhere. */
+/** The object operations the driver needs, from Hamur's SigV4 client. */
 interface S3Backend {
   get(key: string): Promise<Uint8Array | undefined>
   /** The first `HEADER_MAX` bytes, the object's whole size and its last write time. */
@@ -19,47 +20,6 @@ interface S3Backend {
   put(key: string, bytes: Uint8Array): Promise<void>
   delete(key: string): Promise<void>
   list(prefix: string, continuationToken?: string): Promise<{ keys: string[]; next?: string }>
-}
-
-function bunBackend(connection: Partial<S3Credentials>): S3Backend {
-  let client: Bun.S3Client | undefined
-  const s3 = () => (client ??= new Bun.S3Client(connection))
-  const isMissing = (error: unknown) =>
-    (error as { code?: string })?.code === "NoSuchKey" || (error as { code?: string })?.code === "ENOENT"
-  return {
-    async get(key) {
-      try {
-        return await s3().file(key).bytes()
-      } catch (error) {
-        if (isMissing(error)) return undefined
-        throw error
-      }
-    },
-    async head(key) {
-      let bytes: Uint8Array
-      try {
-        bytes = await s3().file(key).slice(0, HEADER_MAX).bytes()
-      } catch (error) {
-        if (isMissing(error)) return undefined
-        throw error
-      }
-      const info = await s3().file(key).stat()
-      return { bytes, size: info.size, mtime: info.lastModified }
-    },
-    async put(key, bytes) {
-      await s3().write(key, bytes)
-    },
-    async delete(key) {
-      await s3().delete(key)
-    },
-    async list(prefix, continuationToken) {
-      const page = await s3().list({ prefix, ...(continuationToken ? { continuationToken } : {}) })
-      return {
-        keys: (page.contents ?? []).map(({ key }) => key),
-        next: page.isTruncated ? page.nextContinuationToken : undefined,
-      }
-    },
-  }
 }
 
 function credentialsFromEnv(options: Partial<S3Credentials>): S3Credentials {
@@ -98,7 +58,7 @@ function fetchBackend(options: Partial<S3Credentials>): S3Backend {
     key: string,
     init: { query?: Record<string, string>; body?: Uint8Array<ArrayBuffer>; headers?: Record<string, string> } = {},
   ): Promise<Response> {
-    return fetch(await signS3Request(credentials(), { method, key, ...init }))
+    return fetchS3(credentials(), { method, key, ...init })
   }
 
   async function failure(method: string, key: string, response: Response): Promise<Error> {
@@ -168,14 +128,11 @@ function fetchBackend(options: Partial<S3Credentials>): S3Backend {
 /**
  * One object per key at `<base><key>`, stored as `<expires ms or 0>\n<bytes>` (S3 has no per-object expiry time); an
  * expired object reads as absent and stays until a write, `removeItem`, `clear` or a bucket lifecycle rule removes it.
- * `Bun.S3Client` on bun, Hamur's SigV4 client over `fetch` elsewhere; options not given come from the `S3_*`/`AWS_*` env.
+ * Hamur signs every request over `fetch`. Options not given come from the `S3_*`/`AWS_*` env.
  */
-export function s3Driver(
-  options: S3DriverOptions = {},
-  client: "bun" | "fetch" = typeof Bun === "undefined" ? "fetch" : "bun",
-): StorageDriver {
+export function s3Driver(options: S3DriverOptions = {}): StorageDriver {
   const { base = "", ...connection } = options
-  const s3 = client === "bun" ? bunBackend(connection) : fetchBackend(connection)
+  const s3 = fetchBackend(connection)
   const full = (key: string) => `${base}${key}`
 
   async function read(key: string): Promise<Uint8Array | undefined> {

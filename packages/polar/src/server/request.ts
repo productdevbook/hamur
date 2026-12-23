@@ -23,11 +23,14 @@ export interface PolarRequestOptions {
   query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
 }
 
-/** Which Polar to call, and the variable that holds its token. */
-export interface PolarAccess {
-  server: PolarServer
-  accessToken: EnvRef | undefined
-}
+/** Which Polar to call: the variable that holds its token, or the function that answers in its place. */
+export type PolarAccess =
+  | { server: "production" | "sandbox"; accessToken: EnvRef | undefined }
+  | {
+      server: "fake"
+      /** `undefined` for a request the fake has no answer to. */
+      answer(request: Request): Promise<Response | undefined>
+    }
 
 /** What a test replaces. */
 export interface PolarDeps {
@@ -35,11 +38,55 @@ export interface PolarDeps {
   sleep(ms: number): Promise<void>
   /** A signal that aborts after `ms`. */
   timeout(ms: number): AbortSignal
+  /** The milliseconds of a clock that nobody sets. */
+  now(): number
+}
+
+/**
+ * Polar's no to a call it understood, such as an order that does not exist. Only `detail` holds Polar's text, which may
+ * repeat what was sent; the message, which a log writes, has the status and the type.
+ */
+export class PolarRefusedError extends Error {
+  readonly status: number
+  /** Polar's name of the error, such as `ResourceNotFound`; a 422 for a wrong value has none. */
+  readonly type: string | undefined
+  readonly detail: unknown
+
+  constructor(request: string, status: number, type: string | undefined, detail: unknown) {
+    super(`Polar refused ${request} (${status}${type ? ` ${type}` : ""})`)
+    this.name = "PolarRefusedError"
+    this.status = status
+    this.type = type
+    this.detail = detail
+  }
 }
 
 /** Polar's answer, or a refusal that only the caller knows the meaning of, such as a customer that does not exist. */
-export type PolarAnswer =
-  { ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown }
+export type PolarAnswer = {
+  /**
+   * By Polar's clock, a time no later than it began to answer: what changed after that may not be in the answer. The state of a
+   * customer can lack what changed some seconds before too, since Polar answers it out of a cache.
+   */
+  at: Date | undefined
+} & ({ ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown })
+
+export type PolarRefusal = Extract<PolarAnswer, { ok: false }>
+
+/** `callPolar` of the server the module talks to. */
+export type PolarCall = (method: PolarMethod, path: string, options?: PolarRequestOptions) => Promise<PolarAnswer>
+
+/** The error of a refusal that the caller has no answer of its own to. */
+export const refused = (method: PolarMethod, path: string, { status, type, detail }: PolarRefusal): PolarRefusedError =>
+  new PolarRefusedError(`${method} ${shownPath(path)}`, status, type, detail)
+
+/** Whether what the path names does not exist; a 404 without this type is of a path Polar does not have. */
+export const isMissing = ({ status, type }: PolarRefusal): boolean => status === 404 && type === "ResourceNotFound"
+
+/** Whether a 422 is about `field` of the body. */
+export const isAbout = ({ status, detail }: PolarRefusal, field: string): boolean =>
+  status === 422 &&
+  Array.isArray(detail) &&
+  detail.some((item: unknown) => isObject(item) && Array.isArray(item.loc) && item.loc.includes(field))
 
 const HOSTS = { production: "https://api.polar.sh", sandbox: "https://sandbox-api.polar.sh" }
 const TIMEOUT = 10_000
@@ -53,6 +100,7 @@ const DEPS: PolarDeps = {
   fetch: (url, init) => fetch(url, init),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   timeout: (ms) => AbortSignal.timeout(ms),
+  now: () => performance.now(),
 }
 
 const HOLDS_AN_ID = new Set(["external", "client", "claim", "members"])
@@ -96,6 +144,12 @@ function retryAfter(response: Response): number | undefined {
   if (!value) return undefined
   const wait = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now()
   return Number.isFinite(wait) ? Math.max(0, wait) : undefined
+}
+
+/** The `Date` of an answer, which is of its end, less the `took` milliseconds since the request was sent. */
+function startOf(response: Response, took: number): Date | undefined {
+  const at = Date.parse(response.headers.get("date") ?? "")
+  return Number.isNaN(at) ? undefined : new Date(at - Math.ceil(took))
 }
 
 function parsed(text: string): unknown {
@@ -143,7 +197,7 @@ function visitorEvent(): HamurEvent | undefined {
 }
 
 /** The 503 of a call without an answer. The visitor reads no more than its status; the log has `problem` and Polar's error type. */
-function unavailable(problem: string, fields: { status?: number; error?: string }, wait?: number): Error {
+export function unavailable(problem: string, fields: { status?: number; error?: string }, wait?: number): Error {
   const cause = new DiagnosticError(HAMUR_E7218, { problem })
   const event = visitorEvent()
   useLogger(event).child({ name: "polar" }).error(cause.message, fields)
@@ -154,10 +208,10 @@ function unavailable(problem: string, fields: { status?: number; error?: string 
 
 /**
  * One call to Polar. Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost
- * connection, any other method only after a 429, which says that nothing was done.
+ * connection, any other method only after a 429, which says that nothing was done. The fake is asked once.
  */
 export async function callPolar(
-  { server, accessToken }: PolarAccess,
+  access: PolarAccess,
   method: PolarMethod,
   path: string,
   { body, query }: PolarRequestOptions = {},
@@ -170,7 +224,14 @@ export async function callPolar(
       shown: typeof path === "string" ? "another address" : typeof path,
     })
   const request = `${method} ${shownPath(path)}`
-  if (server === "fake") throw unavailable(`is the fake in this run, which has no answer to ${request}`, {})
+  const json = body === undefined ? {} : { body: JSON.stringify(body) }
+  if (access.server === "fake") {
+    const response = await access.answer(new Request(urlOf("http://localhost", path, query), { method, ...json }))
+    if (!response) throw unavailable(`is the fake in this run, which has no answer to ${request}`, {})
+    const wait = retryAfter(response)
+    return answerOf(response, await response.text(), { server: access.server, request, body, wait, took: 0 })
+  }
+  const { server, accessToken } = access
   if (!accessToken)
     throw new DiagnosticError(HAMUR_E7201, {
       subject: "polar.accessToken",
@@ -187,15 +248,18 @@ export async function callPolar(
       "polar-version": POLAR_VERSION,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...json,
   }
   for (let sent = 0; ; sent++) {
     const pause = FIRST_WAIT * 2 ** sent
     const signal = deps.timeout(TIMEOUT)
     let response: Response
     let text: string
+    let took: number
+    const started = deps.now()
     try {
       response = await deps.fetch(url, { ...init, signal })
+      took = deps.now() - started
       text = await response.text()
     } catch (error) {
       if (signal.aborted) throw unavailable(`did not answer ${request} in ${TIMEOUT / 1000} s`, {})
@@ -214,23 +278,26 @@ export async function callPolar(
         continue
       }
     }
-    return answerOf(response, text, { server, request, body, wait })
+    return answerOf(response, text, { server, request, body, wait, took })
   }
 }
 
 interface Sent {
-  server: "production" | "sandbox"
+  server: PolarServer
   request: string
   body: unknown
   wait: number | undefined
+  /** Milliseconds from the request to the head of the answer. */
+  took: number
 }
 
-function answerOf(response: Response, text: string, { server, request, body, wait }: Sent): PolarAnswer {
+function answerOf(response: Response, text: string, { server, request, body, wait, took }: Sent): PolarAnswer {
   const { status } = response
   const read = parsed(text)
+  const at = startOf(response, took)
   if (response.ok) {
     if (text !== "" && read === undefined) throw unavailable(`answered ${status} to ${request}`, { status })
-    return { ok: true, data: read }
+    return { ok: true, data: read, at }
   }
   const { error, detail }: Record<string, unknown> = isObject(read) ? read : {}
   const type = word(error)
@@ -239,7 +306,8 @@ function answerOf(response: Response, text: string, { server, request, body, wai
     const scope = scopesOf(response)
     if (scope) throw new DiagnosticError(HAMUR_E7215, { request, scope })
   }
-  if (status === 404 && !(type === "ResourceNotFound" && response.headers.get("polar-version") === POLAR_VERSION))
+  // Polar names the version it answered in all but the answers to one it does not have.
+  if (status === 404 && response.headers.get("polar-version") !== POLAR_VERSION)
     throw new DiagnosticError(HAMUR_E7216, { version: POLAR_VERSION })
   if (status === 422) {
     const product = refusedProduct(detail, body)
@@ -247,10 +315,10 @@ function answerOf(response: Response, text: string, { server, request, body, wai
   }
   if (status < 400 || status === 429 || status >= 500)
     throw unavailable(`answered ${status} to ${request}`, { status, ...(type ? { error: type } : {}) }, wait)
-  return { ok: false, status, type, detail }
+  return { ok: false, status, type, detail, at }
 }
 
-/** `callPolar` for a caller that has no use for a refusal: it is a 503 like any other answer without data. */
+/** `callPolar` for a caller that has no answer of its own to a refusal. */
 export async function requestPolar(
   access: PolarAccess,
   method: PolarMethod,
@@ -260,6 +328,5 @@ export async function requestPolar(
 ): Promise<unknown> {
   const answer = await callPolar(access, method, path, options, deps)
   if (answer.ok) return answer.data
-  const { status, type } = answer
-  throw unavailable(`answered ${status} to ${method} ${shownPath(path)}`, { status, ...(type ? { error: type } : {}) })
+  throw refused(method, path, answer)
 }

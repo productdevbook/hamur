@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, type Mock, setSystemTime, spyOn, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { mkdtemp, readdir, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { connect as netConnect } from "node:net"
 import { join } from "node:path"
@@ -455,23 +455,6 @@ const drivers: Array<[string, () => Promise<Storage>, string?]> = [
       ),
   ],
   [
-    "s3 over SigV4",
-    async () =>
-      createStorage(
-        s3Driver(
-          {
-            bucket: "test",
-            endpoint: s3.endpoint,
-            accessKeyId: "k",
-            secretAccessKey: "s",
-            region: "us-east-1",
-            base: `t${++mountId}/`,
-          },
-          "fetch",
-        ),
-      ),
-  ],
-  [
     "cloudflare-kv",
     async () =>
       createStorage(
@@ -532,17 +515,7 @@ for (const [name, make, skip] of drivers) {
   const withMtime =
     isDb ||
     name.startsWith("overlay") ||
-    [
-      "memory",
-      "fs",
-      "sqlite",
-      "s3",
-      "s3 over SigV4",
-      "vercel-blob",
-      "azure-blob",
-      "azure-blob (SAS)",
-      "planetscale",
-    ].includes(name)
+    ["memory", "fs", "sqlite", "s3", "vercel-blob", "azure-blob", "azure-blob (SAS)", "planetscale"].includes(name)
   const native = isDb || ["memory", "sqlite", "planetscale"].includes(name) || name.startsWith("redis")
   const timed = name.includes("HAMUR_TEST_REDIS_URL") ? test.skip : test
   ;(skip ? describe.skip : describe)(`${name} driver${skip ? ` (${skip})` : ""}`, () => {
@@ -1125,30 +1098,25 @@ describe("storage metadata details", () => {
   })
 
   test("s3 meta comes from the object's first bytes and size, without the envelope header", async () => {
-    for (const client of ["bun", "fetch"] as const) {
-      const kv = createStorage(
-        s3Driver(
-          {
-            bucket: "test",
-            endpoint: s3.endpoint,
-            accessKeyId: "k",
-            secretAccessKey: "s",
-            region: "us-east-1",
-            base: `m${++mountId}/`,
-          },
-          client,
-        ),
-      )
-      const value = new Uint8Array(100).fill(7)
-      await kv.setItemRaw("big", value, { ttl: 60 })
-      const meta = await kv.getMeta("big")
-      expect(meta.size).toBe(100)
-      expect(meta.mtime).toBeInstanceOf(Date)
-      expect(meta.expires).toBeGreaterThan(Date.now())
-      setSystemTime(new Date(Date.now() + 61_000))
-      expect(await kv.getMeta("big")).toEqual({})
-      setSystemTime()
-    }
+    const kv = createStorage(
+      s3Driver({
+        bucket: "test",
+        endpoint: s3.endpoint,
+        accessKeyId: "k",
+        secretAccessKey: "s",
+        region: "us-east-1",
+        base: `m${++mountId}/`,
+      }),
+    )
+    const value = new Uint8Array(100).fill(7)
+    await kv.setItemRaw("big", value, { ttl: 60 })
+    const meta = await kv.getMeta("big")
+    expect(meta.size).toBe(100)
+    expect(meta.mtime).toBeInstanceOf(Date)
+    expect(meta.expires).toBeGreaterThan(Date.now())
+    setSystemTime(new Date(Date.now() + 61_000))
+    expect(await kv.getMeta("big")).toEqual({})
+    setSystemTime()
   })
 
   test("sqlite adds the mtime column to a table made before it", async () => {
@@ -1189,6 +1157,14 @@ describe("storage metadata details", () => {
 })
 
 describe("fs driver files", () => {
+  test("a failed replacement leaves no temporary file", async () => {
+    const base = await tempDir()
+    const kv = createStorage(fsDriver({ base }))
+    await mkdir(join(base, "held.data"))
+    await expect(kv.setItem("held", "value")).rejects.toThrow()
+    expect(await readdir(base)).toEqual(["held.data"])
+  })
+
   test("files stay inside base, and clear leaves other files alone", async () => {
     const root = await tempDir()
     const base = join(root, "base")
@@ -1889,18 +1865,15 @@ describe("s3 driver objects", () => {
 describe("s3 driver over SigV4", () => {
   const sigv4 = (base: string, extra: Record<string, unknown> = {}) =>
     createStorage(
-      s3Driver(
-        {
-          bucket: "test",
-          endpoint: s3.endpoint,
-          accessKeyId: "k",
-          secretAccessKey: "s",
-          region: "us-east-1",
-          base,
-          ...extra,
-        },
-        "fetch",
-      ),
+      s3Driver({
+        bucket: "test",
+        endpoint: s3.endpoint,
+        accessKeyId: "k",
+        secretAccessKey: "s",
+        region: "us-east-1",
+        base,
+        ...extra,
+      }),
     )
 
   test("keys with spaces, unicode and + are RFC 3986 encoded in the path and stored as they are", async () => {
@@ -1911,14 +1884,10 @@ describe("s3 driver over SigV4", () => {
     expect(s3.objects.has("enc/a b+c:ç~ğ")).toBe(true)
     expect(await kv.getItem("a b+c:ç~ğ")).toBe(1)
     expect(await kv.getKeys()).toEqual(["a b+c:ç~ğ"])
-    expect(
-      await createStorage(
-        s3Driver(
-          { bucket: "test", endpoint: s3.endpoint, accessKeyId: "k", secretAccessKey: "s", base: "enc/" },
-          "bun",
-        ),
-      ).getItem("a b+c:ç~ğ"),
-    ).toBe(1)
+    const previous = new Bun.S3Client({ bucket: "test", endpoint: s3.endpoint, accessKeyId: "k", secretAccessKey: "s" })
+    expect(await previous.file("enc/a b+c:ç~ğ").text()).toBe("0\n1")
+    await previous.write("enc/legacy", "0\n2")
+    expect(await kv.getItem("legacy")).toBe(2)
   })
 
   test("listing follows the continuation token page by page", async () => {
@@ -1942,46 +1911,39 @@ describe("s3 driver over SigV4", () => {
   test("an empty prefix= on a mount without base is signed and listed", async () => {
     const own = fakeS3()
     try {
-      for (const client of ["fetch", "bun"] as const) {
-        const kv = createStorage(
-          s3Driver({ bucket: "test", endpoint: own.endpoint, accessKeyId: "k", secretAccessKey: "s" }, client),
-        )
-        await kv.setItem("x", 1)
-        await kv.setItem("y:z", 2)
-        expect(await kv.getKeys()).toEqual(["x", "y:z"])
-        await kv.clear()
-      }
+      const kv = createStorage(
+        s3Driver({ bucket: "test", endpoint: own.endpoint, accessKeyId: "k", secretAccessKey: "s" }),
+      )
+      await kv.setItem("x", 1)
+      await kv.setItem("y:z", 2)
+      expect(await kv.getKeys()).toEqual(["x", "y:z"])
+      await kv.clear()
       expect(own.seen).toContain("GET /test?encoding-type=url&list-type=2&prefix=")
     } finally {
       own.stop()
     }
   })
 
-  test("the fake recomputes signatures: both clients pass with a session token and fail with a wrong secret", async () => {
-    for (const client of ["fetch", "bun"] as const) {
-      const make = (extra: Record<string, string>) =>
-        createStorage(
-          s3Driver(
-            {
-              bucket: "test",
-              endpoint: s3.endpoint,
-              accessKeyId: "k",
-              secretAccessKey: "s",
-              region: "eu-central-1",
-              base: `sig-${client}/`,
-              ...extra,
-            },
-            client,
-          ),
-        )
-      const kv = make({ sessionToken: "session/token+=" })
-      await kv.setItem("signed body", { n: 1 })
-      expect(await kv.getItem("signed body")).toEqual({ n: 1 })
-      expect(await kv.getKeys()).toEqual(["signed body"])
-      await expect(make({ secretAccessKey: "wrong" }).setItem("k", 1)).rejects.toMatchObject({
-        code: "SignatureDoesNotMatch",
-      })
-    }
+  test("the fake recomputes signatures: a session token works and a wrong secret fails", async () => {
+    const make = (extra: Record<string, string>) =>
+      createStorage(
+        s3Driver({
+          bucket: "test",
+          endpoint: s3.endpoint,
+          accessKeyId: "k",
+          secretAccessKey: "s",
+          region: "eu-central-1",
+          base: "sig-token/",
+          ...extra,
+        }),
+      )
+    const kv = make({ sessionToken: "session/token+=" })
+    await kv.setItem("signed body", { n: 1 })
+    expect(await kv.getItem("signed body")).toEqual({ n: 1 })
+    expect(await kv.getKeys()).toEqual(["signed body"])
+    await expect(make({ secretAccessKey: "wrong" }).setItem("k", 1)).rejects.toMatchObject({
+      code: "SignatureDoesNotMatch",
+    })
     await expect(sigv4("sig/", { secretAccessKey: "wrong" }).getItem("k")).rejects.toThrow(
       "S3 GET s3://test/sig/k failed: 403 SignatureDoesNotMatch: signature does not match",
     )
@@ -2029,10 +1991,10 @@ describe("s3 driver over SigV4", () => {
     const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]))
     try {
       for (const name of names) delete process.env[name]
-      await expect(createStorage(s3Driver({}, "fetch")).getItem("x")).rejects.toThrow(
+      await expect(createStorage(s3Driver({})).getItem("x")).rejects.toThrow(
         'The s3 storage driver needs "bucket" (or S3_BUCKET / AWS_BUCKET in the environment)',
       )
-      await expect(createStorage(s3Driver({ bucket: "test" }, "fetch")).getItem("x")).rejects.toThrow(
+      await expect(createStorage(s3Driver({ bucket: "test" })).getItem("x")).rejects.toThrow(
         'The s3 storage driver needs "accessKeyId" (or S3_ACCESS_KEY_ID / AWS_ACCESS_KEY_ID in the environment)',
       )
       Object.assign(process.env, {
@@ -2041,7 +2003,7 @@ describe("s3 driver over SigV4", () => {
         S3_ACCESS_KEY_ID: "k",
         AWS_SECRET_ACCESS_KEY: "s",
       })
-      const kv = createStorage(s3Driver({ base: "env/" }, "fetch"))
+      const kv = createStorage(s3Driver({ base: "env/" }))
       await kv.setItem("x", 1)
       expect(s3.objects.has("env/x")).toBe(true)
     } finally {
@@ -3050,29 +3012,6 @@ describe("expired items are never deleted by a read", () => {
               region: "us-east-1",
               base: prefix,
             }),
-          ),
-          deletes: () => s3.counts.deletes,
-          bytesOf: async (key) => s3.objects.has(`${prefix}${key}`),
-        }
-      },
-    ],
-    [
-      "s3 over SigV4",
-      async () => {
-        const prefix = `nd${++mountId}/`
-        return {
-          kv: createStorage(
-            s3Driver(
-              {
-                bucket: "test",
-                endpoint: s3.endpoint,
-                accessKeyId: "k",
-                secretAccessKey: "s",
-                region: "us-east-1",
-                base: prefix,
-              },
-              "fetch",
-            ),
           ),
           deletes: () => s3.counts.deletes,
           bytesOf: async (key) => s3.objects.has(`${prefix}${key}`),

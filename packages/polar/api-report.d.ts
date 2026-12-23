@@ -31,20 +31,156 @@ declare module "@hamur/polar" {
 
 // @hamur/polar/server
 declare module "@hamur/polar/server" {
+  type BenefitName = NameOf<"benefit">
+  export interface Billing {
+    access: BenefitName[]
+    subscriptions: Array<{
+      id: string
+      product: ProductName | null
+      status: "active" | "trialing"
+      amount: number
+      currency: string
+      interval: PolarInterval
+      renewsAt: string | null
+      endsAt: string | null
+      trialEndsAt: string | null
+    }>
+    meters: Partial<
+      Record<
+        MeterName,
+        {
+          used: number
+          included: number
+          balance: number
+        }
+      >
+    >
+    activating: ProductName[]
+  }
+  export type CheckoutFailure =
+    | {
+        reason: "subscribed" | "unpaid"
+        product: ProductName | null
+      }
+    | {
+        reason: "owned" | "busy"
+      }
+    | {
+        reason: "email"
+        problem: "missing" | "unverified" | "refused" | "taken"
+      }
+  export interface CheckoutOptions {
+    to?: string
+    back?: string
+    trial?: false
+    discount?: string
+    metadata?: Record<string, string | number | boolean>
+    additional?: boolean
+  }
+  interface HamurPolar {}
+  type MeterName = NameOf<"meter">
+  type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  export interface PlanFailure {
+    reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
+  }
+  type PolarInterval = "day" | "week" | "month" | "year"
   type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+  export class PolarRefusedError extends Error {
+    readonly status: number
+    readonly type: string | undefined
+    readonly detail: unknown
+    constructor(request: string, status: number, type: string | undefined, detail: unknown)
+  }
   interface PolarRequestOptions {
     body?: unknown
     query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
   }
+  export interface PortalFailure {
+    reason: "none"
+  }
+  export interface Product {
+    name: ProductName
+    title: string
+    description: string | null
+    interval: PolarInterval | null
+    trialDays: number | null
+    price: {
+      amount: number
+      currency: string
+    } | null
+  }
+  type ProductName = NameOf<"product">
   type QueryValue = string | number | boolean
+  export type Who =
+    | HamurEvent
+    | {
+        customer: string
+      }
+  export function changePlan(
+    event: HamurEvent,
+    product: ProductName,
+  ): Promise<HamurRedirect | ActionFailure<PlanFailure>>
+  export function getBilling(who: Who): Promise<Billing>
+  export function getProducts(): Promise<Product[]>
+  export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
+  export function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>>
   export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
+  export function refreshBilling(who: Who): Promise<Billing>
+  export function startCheckout(
+    event: HamurEvent,
+    product: ProductName,
+    options?: CheckoutOptions,
+  ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>>
 }
 
 // @hamur/polar/middleware
-declare module "@hamur/polar/middleware" {}
+declare module "@hamur/polar/middleware" {
+  type BenefitName = NameOf<"benefit">
+  interface HamurPolar {}
+  type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  export function requireAccess(benefit: BenefitName): FunctionMiddleware
+}
 
 // @hamur/polar/test
-declare module "@hamur/polar/test" {}
+declare module "@hamur/polar/test" {
+  export interface FakePolar {
+    pay(
+      customer: string,
+      product: ProductName,
+      options?: {
+        tax?: number
+      },
+    ): Promise<void>
+    renew(customer: string): Promise<void>
+    failPayment(customer: string): Promise<void>
+    cancel(
+      customer: string,
+      options?: {
+        now?: boolean
+      },
+    ): Promise<void>
+    refund(
+      customer: string,
+      product: ProductName,
+      options?: {
+        amount?: number
+        revoke?: boolean
+      },
+    ): Promise<void>
+    deliver(): Promise<void>
+    holdWebhooks(): Promise<void>
+    releaseWebhooks(options?: { twice?: boolean; reversed?: boolean; drop?: boolean }): Promise<void>
+    usage(customer: string, meter: MeterName): Promise<number>
+    fail(status: number | null): Promise<void>
+    lag(options: { payment?: number; state?: number }): Promise<void>
+    reset(): Promise<void>
+  }
+  interface HamurPolar {}
+  type MeterName = NameOf<"meter">
+  type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  type ProductName = NameOf<"product">
+  export const fakePolar: FakePolar
+}
 
 // @hamur/polar/cli
 declare module "@hamur/polar/cli" {}
