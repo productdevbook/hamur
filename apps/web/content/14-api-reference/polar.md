@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, the events that tell the app of payments and access, the task that puts lost webhooks right, and a fake Polar for `hamur dev` and tests. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, the events that tell the app of payments and access, the task that puts lost webhooks right, the commands that compare Polar with the options and fill the copy, and a fake Polar for `hamur dev` and tests, with a tab of the devtools to drive it. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -41,9 +41,21 @@ The `url` of a checkout and the `customer_portal_url` of a customer session are 
 - A call, a field or a filter that the module does not use itself has no answer: the call is a 503 whose `cause` says `Polar is the fake in this run, which has no answer to GET /v1/discounts/`.
 - An email address whose domain takes no mail is a 422, as it is at Polar: `example.com`, `example.net`, `example.org`, a name without a period such as `localhost`, and all below `.example`, `.invalid` and `.localhost`. An address below `.test` works in the fake alone.
 - A checkout with an `external_customer_id` that no customer has is sold to the customer who has the email address, if there is one, and the ID is lost. `POST /v1/customers/` before the checkout makes sure of the ID, and is a 422 for an address that is taken.
-- There are no discounts and no trials, an order has a tax only where [`fakePolar.pay`](#fakepolar-fakepolar) gives it one, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar).
+- There are no discounts and no trials, an order has a tax only where [`fakePolar.pay`](#fakepolar-fakepolar) gives it one, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar) or in the [tab of the devtools](#the-devtools-tab).
 
 A production build has no part of the fake, and no option, variable or header turns it on there.
+
+### The devtools tab
+
+`hamur dev` adds a **Polar** tab to the [devtools](/devtools). With the fake it shows the last 50 customers with the benefits the app knows of, their subscriptions and their orders, and does to one of them what a bank, time or you would do at Polar:
+
+- a subscription: **Renew**, **Fail the payment**, **End the period** and **Revoke**;
+- an order: **Refund**, and for a one-time product **Refund and revoke**;
+- the webhooks: **Hold webhooks** keeps them back, and **Let them go** and **Let them go reversed** send what waits. The last 50 webhooks are there with the status and with what the app did with each, and **Send again** sends one once more.
+
+A benefit that Polar has and the app has not heard of stands beside the ones the app knows, so a page that stays closed while webhooks are held says why.
+
+With `server: "sandbox"` the tab shows the app's copy and the webhooks that came, and changes nothing. It shows no email address, no token and no secret; an ID that is an address is shortened to `a…@…`. A build has no part of it.
 
 ### `polar:sync`
 
@@ -59,6 +71,8 @@ A task of the module that runs every 5 minutes, beside the app's own tasks of th
 - once a day, reads the products of the options, and deletes the rows of events told 100 days ago and of customers deleted 100 days ago.
 
 An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for, or whose answer cannot be read, is asked about again an hour later, after those who are due by then, and the run goes on with the others. After three customers in a row without an answer the run reads no more of them, and after three orders no more orders; after a 429 it asks Polar nothing more. It then does what needs no answer, and a later run goes on where it stopped, so every customer has a turn. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`. Two processes that run it at once share the work.
+
+With the payload `{ all: true }` it first lists every customer of Polar, those with a subscription before the others, so that a new or empty database learns who has access. A run lists at most 1,000 customers and reads at most 100 that are due; the scheduled runs after it go on until all are read. What a customer had before the app knew them is no news, so no `polar.access.granted` is told of it. [`hamur polar sync --all`](/cli#hamur-polar) does the same from a terminal, without the wait between the runs. On Cloudflare D1, which the terminal cannot open, post to the task through [`tasks.http`](/tasks): `POST /_hamur/tasks/polar:sync` with `{ "payload": { "all": true } }`.
 
 On a preset without [scheduled tasks](/tasks) nothing runs it: call it from a scheduler of your own, `runTask("polar:sync")`. Without it an event whose listener failed is not told again, and `polar.access.revoked` waits for the next state of the customer.
 
@@ -128,7 +142,7 @@ The interface behind the three names. Typegen fills it in from the options, in `
 
 ### The webhook
 
-The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed`, `customer.deleted`, `product.created`, `product.updated`, `order.paid` and `order.refunded`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
+The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed`, `customer.deleted`, `product.created`, `product.updated`, `order.paid` and `order.refunded`, and put its secret in the variable of `polar.webhookSecret`. [`hamur polar check --prod`](/cli#hamur-polar) says whether it is right. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
 
 A webhook is Polar's when one of the secrets signed its ID, its time and its bytes ([Standard Webhooks](https://www.standardwebhooks.com)), and its time is at most 5 minutes from the server's.
 
@@ -576,12 +590,25 @@ A wrong argument is an error of the test: `fakePolar.pay: product must be one of
 
 ## `@hamur/polar/cli`
 
-Nothing is exported yet.
+Internal: an app never imports it, and any release may change it.
+
+### `runPolarCommand`, `PolarCommand`
+
+```ts
+function runPolarCommand(args: PolarCommand, hamur: HamurContext, deps?: PolarDeps): Promise<number>
+interface PolarCommand {
+  command: "check" | "sync"
+  all?: boolean
+  out(line: string): void
+}
+```
+
+The body of [`hamur polar`](/cli#hamur-polar): the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/polar` code. It resolves to the exit code. `deps` is what a test of the module puts in the place of the network.
 
 ## `@hamur/polar/devtools`
 
-Internal: an app never imports it, and any release may change it. Nothing is exported yet.
+Internal: an app never imports it, and any release may change it. It is the browser code of [the devtools tab](#the-devtools-tab).
 
 ## `@hamur/polar/diagnostics`
 
-Internal: an app never imports it, and any release may change it. It is the table of the module's errors and warnings, `HAMUR_E7201` to `HAMUR_E7225`.
+Internal: an app never imports it, and any release may change it. It is the table of the module's errors and warnings, `HAMUR_E7201` to `HAMUR_E7230`.

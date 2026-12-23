@@ -2265,3 +2265,6 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7225](/errors/HAMUR_E7225) | fakePolar has no app |  |
 | [HAMUR_E7226](/errors/HAMUR_E7226) | A Polar product is archived |  |
 | [HAMUR_E7227](/errors/HAMUR_E7227) | A Polar product is not a subscription |  |
+| [HAMUR_E7228](/errors/HAMUR_E7228) | hamur polar is run with the fake Polar |  |
+| [HAMUR_E7229](/errors/HAMUR_E7229) | hamur polar runs in an app without polar() in use |  |
+| [HAMUR_E7230](/errors/HAMUR_E7230) | hamur polar sync cannot reach a D1 database |  |
