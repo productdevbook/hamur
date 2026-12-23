@@ -652,6 +652,22 @@ body {
     min-width: 0;
   }
 }
+/* The longest words of the header are in these two. */
+@media (max-width: 1460px) {
+  :is(:lang(ja), :lang(ru)) .ds-seg {
+    gap: 0;
+    margin-right: 0;
+  }
+  :is(:lang(ja), :lang(ru)) .ds-seg a {
+    padding-inline: 7px;
+  }
+  :is(:lang(ja), :lang(ru)) .ds-main-nav a {
+    padding-inline: 5px;
+  }
+  :is(:lang(ja), :lang(ru)) .ds-head {
+    gap: 3px;
+  }
+}
 @media (max-width: 1279px) {
   .ds-main-nav :is([data-area='changelog'], [data-area='benchmarks'], [data-area='blog']) {
     display: none;
@@ -673,6 +689,18 @@ body {
   }
   .ds-toc {
     display: none;
+  }
+}
+@media (max-width: 880px) {
+  .ds-head {
+    gap: 3px;
+  }
+  .ds-seg {
+    gap: 0;
+    margin-right: 0;
+  }
+  .ds-seg a {
+    padding-inline: 6px;
   }
 }
 @media (max-width: 800px) {
