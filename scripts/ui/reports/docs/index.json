@@ -70,6 +70,40 @@
       "issues": []
     },
     {
+      "id": "animated-image",
+      "component": "AnimatedImage",
+      "parts": 4,
+      "props": 21,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "announcement-banner",
+      "component": "AnnouncementBanner",
+      "parts": 5,
+      "props": 26,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "autocomplete",
       "component": "Autocomplete",
       "parts": 21,
@@ -194,6 +228,23 @@
       "component": "CalendarHeatmap",
       "parts": 14,
       "props": 66,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "camera-capture",
+      "component": "CameraCapture",
+      "parts": 10,
+      "props": 61,
       "ported": [
         "vue",
         "svelte",
@@ -598,6 +649,40 @@
       "issues": []
     },
     {
+      "id": "drill-down-menu",
+      "component": "DrillDownMenu",
+      "parts": 9,
+      "props": 38,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "duration-field",
+      "component": "DurationField",
+      "parts": 4,
+      "props": 34,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "editable",
       "component": "Editable",
       "parts": 6,
@@ -669,7 +754,7 @@
       "id": "file-upload",
       "component": "FileUpload",
       "parts": 11,
-      "props": 69,
+      "props": 70,
       "ported": [
         "vue",
         "svelte",
@@ -836,6 +921,23 @@
       "issues": []
     },
     {
+      "id": "inline-completion",
+      "component": "InlineCompletion",
+      "parts": 4,
+      "props": 34,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "input",
       "component": "Input",
       "parts": 1,
@@ -891,6 +993,23 @@
       "component": "LinkCard",
       "parts": 2,
       "props": 6,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "list-detail",
+      "component": "ListDetail",
+      "parts": 7,
+      "props": 31,
       "ported": [
         "vue",
         "svelte",
@@ -1061,6 +1180,23 @@
       "component": "Menubar",
       "parts": 1,
       "props": 7,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "message-thread",
+      "component": "MessageThread",
+      "parts": 15,
+      "props": 77,
       "ported": [
         "vue",
         "svelte",
@@ -1295,6 +1431,23 @@
       "issues": []
     },
     {
+      "id": "payment-card",
+      "component": "PaymentCard",
+      "parts": 5,
+      "props": 55,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "phone-input",
       "component": "PhoneInput",
       "parts": 19,
@@ -1332,7 +1485,7 @@
       "id": "popover",
       "component": "Popover",
       "parts": 11,
-      "props": 65,
+      "props": 66,
       "ported": [
         "vue",
         "svelte",
@@ -1533,10 +1686,44 @@
       "issues": []
     },
     {
+      "id": "reasoning-disclosure",
+      "component": "ReasoningDisclosure",
+      "parts": 6,
+      "props": 35,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "repeater",
       "component": "Repeater",
       "parts": 8,
       "props": 50,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "rolling-number",
+      "component": "RollingNumber",
+      "parts": 1,
+      "props": 10,
       "ported": [
         "vue",
         "svelte",
@@ -1605,6 +1792,23 @@
       "component": "SearchHighlight",
       "parts": 6,
       "props": 44,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "section-nav",
+      "component": "SectionNav",
+      "parts": 5,
+      "props": 19,
       "ported": [
         "vue",
         "svelte",
@@ -1822,10 +2026,61 @@
       "issues": []
     },
     {
+      "id": "stories",
+      "component": "Stories",
+      "parts": 9,
+      "props": 50,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "swipe-actions",
+      "component": "SwipeActions",
+      "parts": 5,
+      "props": 28,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "switch",
       "component": "Switch",
       "parts": 2,
       "props": 21,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "table-of-contents",
+      "component": "TableOfContents",
+      "parts": 4,
+      "props": 18,
       "ported": [
         "vue",
         "svelte",
@@ -2026,6 +2281,23 @@
       "issues": []
     },
     {
+      "id": "token-field",
+      "component": "TokenField",
+      "parts": 14,
+      "props": 101,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "toolbar",
       "component": "Toolbar",
       "parts": 6,
@@ -2132,6 +2404,23 @@
       "component": "Treegrid",
       "parts": 16,
       "props": 98,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "truncated-text",
+      "component": "TruncatedText",
+      "parts": 6,
+      "props": 47,
       "ported": [
         "vue",
         "svelte",
@@ -2302,6 +2591,23 @@
       "component": "YearRangePicker",
       "parts": 13,
       "props": 96,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "zoomable-view",
+      "component": "ZoomableView",
+      "parts": 8,
+      "props": 46,
       "ported": [
         "vue",
         "svelte",

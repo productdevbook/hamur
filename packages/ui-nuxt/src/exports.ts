@@ -847,6 +847,14 @@ export const components: Record<string, string[]> = {
   ],
   rating: ['RatingClear', 'RatingItem', 'RatingRoot', 'RatingValue'],
   'rating-display': ['RatingDisplayItem', 'RatingDisplayRoot'],
+  'reasoning-disclosure': [
+    'ReasoningDisclosurePanel',
+    'ReasoningDisclosureRoot',
+    'ReasoningDisclosureStatus',
+    'ReasoningDisclosureTime',
+    'ReasoningDisclosureTrigger',
+    'ReasoningDisclosureViewport',
+  ],
   repeater: [
     'RepeaterAdd',
     'RepeaterHandle',
@@ -856,14 +864,6 @@ export const components: Record<string, string[]> = {
     'RepeaterRemove',
     'RepeaterRoot',
     'RepeaterUndo',
-  ],
-  'reasoning-disclosure': [
-    'ReasoningDisclosurePanel',
-    'ReasoningDisclosureRoot',
-    'ReasoningDisclosureStatus',
-    'ReasoningDisclosureTime',
-    'ReasoningDisclosureTrigger',
-    'ReasoningDisclosureViewport',
   ],
   'rolling-number': ['RollingNumber'],
   scheduler: [
