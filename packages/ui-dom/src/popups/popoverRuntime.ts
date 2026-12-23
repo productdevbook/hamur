@@ -338,6 +338,14 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
   }
 
   // Positioner: `usePopupPositioner`, the trigger switch, the scroll lock, the internal backdrop.
+  let placing = false
+  /** Makes a trigger the active one of a popup that opened with none given: no move to animate. */
+  function placeAtTrigger(id: string) {
+    placing = true
+    store.set('activeTriggerId', id)
+    placing = false
+  }
+
   function bindPositioner(element: HTMLElement, part: PopoverPart) {
     return positioner.bindPositioner(element, part, {
       extend(add) {
@@ -355,7 +363,7 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
         )
         add(
           () => [store.state.anchorElement],
-          () => transition.syncTrigger(store.state.anchorElement),
+          () => transition.syncTrigger(store.state.anchorElement, !placing),
         )
         const trueModal = () =>
           store.state.modal === true && store.state.openChangeReason !== REASONS.triggerHover
@@ -508,6 +516,7 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
     triggerEvent,
     bindPortal: keep(layer.bindPortal),
     bindPositioner: keep(bindPositioner),
+    placeAtTrigger,
     bindPopup: keep(bindPopup),
     popupEvent: (type: string, event: Event) => popupEvent(floatingProps, type, event),
     bindClose,

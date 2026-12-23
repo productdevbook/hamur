@@ -300,7 +300,7 @@ function createCitationRuntime(runtime: PopoverRuntime, context: CitationContext
       ) {
         // The runtime took the marker bound first, which is not the first of the text in Solid's hydration.
         const first = next.find(({ key }) => store.context.triggerElements.getById(key))
-        if (first) store.set('activeTriggerId', first.key)
+        if (first) runtime.placeAtTrigger(first.key)
       }
       set('markers', next)
     },
@@ -954,7 +954,7 @@ function createCitationDocs() {
     description,
   })
   const { payload: _payload, handle: _handle, ...triggerProps } = popover.Trigger.props
-  const { modal: _modal, handle: _root, ...rootProps } = popover.Root.props
+  const { modal: _modal, handle: _root, announce: _note, ...rootProps } = popover.Root.props
   const renamed = (props: Props): Props =>
     JSON.parse(
       JSON.stringify(props)
