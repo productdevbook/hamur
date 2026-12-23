@@ -7,7 +7,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 
 export function ScrollBox({
   label,
-  className = 'u-scroll u-box',
+  className = 'u-scroll',
   children,
 }: {
   label: string
