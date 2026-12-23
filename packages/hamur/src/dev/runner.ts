@@ -134,6 +134,7 @@ import { createDevWorkers } from "./web-workers.ts"
 import { ignoreOf, IGNORE_FILE } from "../scan/ignore.ts"
 import { EVENTS_FILES } from "../scan/events.ts"
 import {
+  batchScans,
   changedBetween,
   existingDirs,
   FileSet,
@@ -564,10 +565,7 @@ export async function runDev(
     return roots !== undefined && rendersNone(hamur, path, roots)
   }
 
-  /** macOS FSEvents reports a save tens of ms late, after Bun's dev bundler (its own watcher) may already have pushed the client update. */
-  async function catchUp(page?: string): Promise<void> {
-    const held = () => page === undefined || !spared(page)
-    if (held()) await settled()
+  const scanInputs = batchScans(async () => {
     const files = [...ssr.inputs].filter((file) => !file.includes("/node_modules/"))
     const times = await Promise.all(
       files.map((file) =>
@@ -583,6 +581,13 @@ export async function runDev(
       noticed.set(file, time)
       watcher?.notify(file)
     })
+  })
+
+  /** macOS FSEvents reports a save tens of ms late, after Bun's dev bundler (its own watcher) may already have pushed the client update. */
+  async function catchUp(page?: string): Promise<void> {
+    const held = () => page === undefined || !spared(page)
+    if (held()) await settled()
+    await scanInputs()
     // A save the watcher had not reported yet is one of the unhandled ones now, and may reach this page.
     if (held()) await settled()
   }
