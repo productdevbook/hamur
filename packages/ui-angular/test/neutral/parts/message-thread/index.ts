@@ -17,6 +17,8 @@ import {
 } from '../../../../src/message-thread'
 import type { PartDef } from '../../renderer'
 
+export { getMessageThreadRows } from '../../../../src/message-thread'
+
 export const MessageThread = {
   Root: {
     kind: 'part',

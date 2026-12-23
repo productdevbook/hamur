@@ -162,6 +162,8 @@ export interface LogApi {
   /** JumpToEnd's press: to the end, following, with focus on the Viewport. */
   jump(event: Event, trigger: Element): void
   scrollToEnd(): void
+  /** Scrolls to the end at once and leaves the following as it is. */
+  showEnd(): void
   /** Scrolls an element of the log into view at once and releases the end. */
   scrollToElement(element: Element): void
   /**
@@ -191,12 +193,18 @@ export interface LogExtension {
   actions?: ((actions: LogActions) => LogActions) | undefined
   /** A development warning in the component's words. */
   warning?: ((message: string) => string) | undefined
+  /** Whether a Virtualizer's row is an Item; every row is by default. */
+  isItemKey?: ((key: string) => boolean) | undefined
 }
 
 /** Log's api over a primitive's context that has Log's options and state. */
 export function createLogApi(
   context: Context<any, any>,
-  { actions: extendActions, warning = (message) => message }: LogExtension = {},
+  {
+    actions: extendActions,
+    warning = (message) => message,
+    isItemKey = () => true,
+  }: LogExtension = {},
 ): LogApi {
   const { instance } = context
   const state = context.state as LogView
@@ -327,6 +335,15 @@ export function createLogApi(
     change(true, REASONS.imperativeAction)
     follow.sync()
     if (state.following) follow.jump()
+  }
+
+  const showEnd = () => {
+    if (!viewport) return
+    const rows = virtual()
+    if (rows) rows.scrollToIndex(rows.getKeys().length - 1, { align: 'end' })
+    else scrollToInstantly(viewport, viewport.scrollHeight)
+    follow.rest()
+    recordPlace()
   }
 
   const showElement = (element: Element) => {
@@ -523,7 +540,7 @@ export function createLogApi(
             !(writing && follow.hasUnreadMove()),
         )
         stopKeys = next.subscribeKeys((previous, keys) => {
-          if (virtual()) applyChange(previous, keys, silent)
+          if (virtual()) applyChange(previous.filter(isItemKey), keys.filter(isItemKey), silent)
         })
       }
       follow.syncScrollAnchoring()
@@ -673,6 +690,7 @@ export function createLogApi(
       follow.sync()
     },
     scrollToEnd,
+    showEnd,
     scrollToElement(element) {
       change(false, REASONS.imperativeAction)
       follow.sync()

@@ -17,15 +17,14 @@
   const part = usePart('message-thread', 'viewport', () => ({ renderBeforeHydration }), () => rest, {
     ref: (node) => (ref = node as typeof ref),
   })
-  const position = useSelect(
-    useInstance('message-thread')!,
-    (_, options) => options.initialPosition as 'unread' | 'end',
+  const script = useSelect(useInstance('message-thread')!, (_, options) =>
+    getMessageThreadPrehydrationScript(options),
   )
   // The server renders the script after the Viewport, which it reads as its previous sibling. The
   // closing tag is split: a literal one would end this script block.
   const markup = $derived(
     hydrating.value && renderBeforeHydration
-      ? `<script${csp.nonce ? ` nonce="${csp.nonce}"` : ''}>${getMessageThreadPrehydrationScript(position.value)}</${'script'}>`
+      ? `<script${csp.nonce ? ` nonce="${csp.nonce}"` : ''}>${script.value}</${'script'}>`
       : undefined,
   )
 </script>

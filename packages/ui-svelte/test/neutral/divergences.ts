@@ -525,6 +525,14 @@ export const logDivergences = [
   '<Log /> > the place while released, overflow-anchor none > keeps ',
 ]
 
+export const messageThreadDivergences = [
+  // The same unkeyed `{#each}`: a message that goes or comes before another creates that one's
+  // element again, without its focus. `message-thread-idioms.svelte.test.ts` has a keyed one.
+  '<MessageThread /> > keys and focus > gives the focus of a removed message to the next message',
+  '<MessageThread /> > keys and focus > moves no focus for messages that come',
+  '<MessageThread /> > older messages through InfiniteScroll, with no Feed > loads at the start, holds the place and keeps the focus',
+]
+
 /**
  * Decision 91: a Positioner written without its Portal renders in place in the top layer, so the
  * "Portal is missing" throw these tests assert is gone (`BREAKING.md`).
@@ -551,6 +559,7 @@ export const knownDivergences = [
   ...decision91TopLayer,
   ...infiniteScrollDivergences,
   ...logDivergences,
+  ...messageThreadDivergences,
   ...compositeDivergences,
   ...splitterDivergences,
   ...clipboardDivergences,

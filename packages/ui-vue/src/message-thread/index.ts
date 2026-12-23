@@ -100,8 +100,7 @@ function useDates() {
 }
 
 const viewportLife: PartLife = (instance, props) => {
-  const { initialPosition } = instance.options as { initialPosition: MessageThreadInitialPosition }
-  const script = usePrehydrationScript(getMessageThreadPrehydrationScript(initialPosition))
+  const script = usePrehydrationScript(getMessageThreadPrehydrationScript(instance.options))
   if (!props.renderBeforeHydration || script() == null) return
   return { after: () => [script()] }
 }

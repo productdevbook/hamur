@@ -95,6 +95,18 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       reason:
         "a following thread sets `overflow-anchor: none` on its Viewport's inline style when it binds, beside the author's styles, as the five do in their effects after hydrating",
     },
+    {
+      match: /^button: the upgrade wrote data-starting-style again$/,
+      states: (state) => state.props.following === false || state.props.defaultFollowing === false,
+      reason:
+        'JumpToEnd, present while the end is released, starts its transition when it binds, which the five do in their effects after hydrating',
+    },
+    {
+      match: /^hamur-message-thread-message: the upgrade wrote (aria-labelledby|tabindex) again$/,
+      states: () => true,
+      reason:
+        'a Message is named by its Author and Time once they bind and take their ids, and the newest one takes the tab stop then, as the five do in their effects after hydrating',
+    },
   ],
   log: [
     {
@@ -570,6 +582,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Overlay",
     },
   ],
+  'message-thread': (['id', 'aria-labelledby'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "`renderAttributes` evaluates one part: the ids of an Author and a Time and their Message's references to them are written by the elements when they upgrade (the README's server references)",
+  })),
   accordion: [
     {
       framework: 'web',

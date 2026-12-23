@@ -216,6 +216,27 @@ describe.skipIf(!ported)('<MessageThread />', () => {
       expect(said()).toEqual([])
     })
 
+    it('is silent for a conversation loaded into an empty thread, not for what comes after', async () => {
+      const { setProps } = await render(<Thread messages={[]} />)
+
+      await setProps({ messages: [...three, message('own', { own: true })] })
+      await announced()
+      expect(said()).toEqual([])
+      await setProps({ messages: [...three, message('own', { own: true }), message('new')] })
+      await announced()
+
+      expect(said()).toEqual(['Grace: Text new'])
+    })
+
+    it('says a reply that starts an empty thread with the message it answers', async () => {
+      const { setProps } = await render(<Thread messages={[]} />)
+
+      await setProps({ messages: [message('own', { own: true }), message('b', { pending: true })] })
+      await announced()
+
+      expect(said()).toEqual(['Grace is replying'])
+    })
+
     it('says an own message that asks for it', async () => {
       const { setProps } = await render(<Thread messages={two} />)
 
@@ -376,6 +397,28 @@ describe.skipIf(!ported)('<MessageThread />', () => {
       }
     })
 
+    it('counts, says and follows none of the replies that are loaded after a switch', async () => {
+      const turn = (branch: number) => message('turn', { branches: { branch, branchCount: 2 } })
+      const { setProps } = await render(
+        <Thread messages={[turn(0), message('a'), message('b')]} rootProps={released} />,
+      )
+      await setProps({ messages: [turn(1)] })
+      await announced()
+      expect(said()).toEqual(['Response 2 of 2'])
+      await tick(8000)
+
+      const loaded = [turn(1), message('c'), message('d', { own: true })]
+      await setProps({ messages: loaded })
+      await announced()
+      expect(said()).toEqual([])
+      expect(jump()).not.toHaveAttribute('data-count')
+
+      await setProps({ messages: [...loaded, message('new')] })
+      await announced()
+      expect(said()).toEqual(['Grace: Text new'])
+      expect(jump()).toHaveAttribute('data-count', '1')
+    })
+
     it('says a message that comes after a switch of the last one', async () => {
       const branches = { branch: 0, branchCount: 2 }
       const turn = message('turn', { branches })
@@ -426,6 +469,19 @@ describe.skipIf(!ported)('<MessageThread />', () => {
       expect(item('b')).toHaveFocus()
       await user.keyboard('{End}')
       expect(item('c')).toHaveFocus()
+    })
+
+    it('moves in the order the messages were given later', async () => {
+      const { user, setProps } = await render(<Thread messages={three} />)
+      await setProps({ messages: [ada, message('c'), message('b')] })
+      await flush()
+      await focus(item('a'))
+
+      await user.keyboard('{ArrowDown}')
+      expect(item('c')).toHaveFocus()
+      await user.keyboard('{End}')
+
+      expect(item('b')).toHaveFocus()
     })
 
     it.each(['{ArrowUp}', '{ArrowDown}', '{Home}', '{End}'])(
@@ -678,6 +734,46 @@ describe.skipIf(!ported)('<MessageThread />', () => {
       await settle()
       await settle()
       expect(item(300)).toHaveFocus()
+    })
+
+    it('moves by one message from a row that scrolled out of the window', async () => {
+      const actionsRef = { current: null as any }
+      const { user } = await open({ rootProps: { actionsRef } })
+      await act(async () => actionsRef.current.scrollToMessage('150', { focus: true }))
+      await settle()
+      await settle()
+      await scrollTo(0)
+      await settle()
+      expect(queryItem(152)).toBe(null)
+
+      await user.keyboard('{ArrowDown}')
+      await settle()
+      await settle()
+
+      expect(item(151)).toHaveFocus()
+      expect(topIn(item(151))).toBeGreaterThan(-1)
+      expect(topIn(item(151))).toBeLessThan(200)
+    })
+
+    it('says a message added far below the reader once, and follows an own one', async () => {
+      const { setProps } = await open()
+      await scrollTo(400)
+      expect(following()).toBe(false)
+
+      const later = [...many, message('new', { date: DATE + DAY })]
+      await setProps({ messages: later })
+      await settle()
+      expect(jump()).toHaveAttribute('data-count', '1')
+      await realWait(1100)
+      expect(said()).toEqual(['Grace: Text new'])
+
+      await setProps({ messages: [...later, message('own', { own: true, date: DATE + DAY })] })
+      await settle()
+      await settle()
+      expect(following()).toBe(true)
+      expect(distance()).toBeLessThan(1)
+      await realWait(1100)
+      expect(said()).toEqual(['Grace: Text new'])
     })
 
     it('opens at the marker with the end released', async () => {

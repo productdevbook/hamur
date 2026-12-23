@@ -1,9 +1,17 @@
-const MARGIN = '-(parseFloat(getComputedStyle(t).scrollMarginTop)||0)'
+interface ScriptInput {
+  /** What names the element. */
+  value: string | undefined
+  /** The expression of the element `i` names. */
+  find: string
+  /** What is taken off the element's place besides the scroll padding. */
+  margin?: string
+  /** What is done without the element. */
+  missing?: string
+}
 
-/** The script, with `find` the expression of the element `i` names and `margin` what is taken off its place. */
-function getScript(value: string | undefined, find: string, margin = '') {
+function getScript({ value, find, margin = '', missing = '' }: ScriptInput) {
   const id = JSON.stringify(value ?? null).replace(/</g, '\\u003c')
-  return `!function(i){var s=document.currentScript,e=s&&s.previousElementSibling;if(!e)return;var t=i&&${find},p=e.scrollHeight;if(t&&e.contains(t))p=e.scrollTop+t.getBoundingClientRect().top-e.getBoundingClientRect().top-e.clientTop-(parseFloat(getComputedStyle(e).scrollPaddingTop)||0)${margin};else if(!e.hasAttribute("data-following"))return;e.scrollTo({top:p,behavior:"instant"})}(${id});`
+  return `!function(i){var s=document.currentScript,e=s&&s.previousElementSibling;if(!e)return;var t=i&&${find},p=e.scrollHeight;if(t&&e.contains(t))p=e.scrollTop+t.getBoundingClientRect().top-e.getBoundingClientRect().top-e.clientTop-(parseFloat(getComputedStyle(e).scrollPaddingTop)||0)${margin};${missing}e.scrollTo({top:p,behavior:"instant"})}(${id});`
 }
 
 /**
@@ -13,10 +21,21 @@ function getScript(value: string | undefined, find: string, margin = '') {
  * instead, following or not, when the Viewport holds it.
  */
 export function getLogPrehydrationScript(options: { targetId?: string | undefined } = {}) {
-  return getScript(options.targetId, 'document.getElementById(i)')
+  return getScript({
+    value: options.targetId,
+    find: 'document.getElementById(i)',
+    missing: 'else if(!e.hasAttribute("data-following"))return;',
+  })
 }
 
-/** The same script for a component made of Log, with `selector` naming the element in the Viewport. */
+/**
+ * The same script for a component made of Log that opens at the first element `selector` names in
+ * the Viewport, or without one at its end, following or not.
+ */
 export function getLogSelectorPrehydrationScript(selector: string | undefined) {
-  return getScript(selector, 'e.querySelector(i)', MARGIN)
+  return getScript({
+    value: selector,
+    find: 'e.querySelector(i)',
+    margin: '-(parseFloat(getComputedStyle(t).scrollMarginTop)||0)',
+  })
 }

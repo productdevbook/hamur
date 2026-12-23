@@ -1100,7 +1100,8 @@ author, no more than `groupGap` after the message before, on the same day, with 
 Row keys are `message-<id>`, `date-<YYYY-MM-DD>` and `unread`. `getMessageThreadDate` and
 `getMessageThreadTime` write a date with its `datetime` ("Today" and "Yesterday" when `now` is known and
 the app gives no `format`; `now: null` is the server and the first client render, in `en-US` and UTC
-unless `locale` and `timeZone` are given). The rest: the arrow keys, Home and End
+unless `locale` and `timeZone` are given; a `format` is written in that zone, whatever it names itself).
+`isMessageThreadMessageKey` tells a message's row by its key, the app's own keys included. The rest: the arrow keys, Home and End
 (`getMessageThreadKeyTarget`, no wrap), the branches (`clampMessageThreadBranch`,
 `getMessageThreadBranchCount`, `isMessageThreadTailReplaced`: whether a change of the list is another
 branch's replies in place of the ones after a message) and the development warnings (a repeated

@@ -490,6 +490,9 @@ const components = [
   'LogChat',
   'LogSearch',
   'LogGroups',
+  'MessageThread',
+  'MessageThreadBranches',
+  'MessageThreadHistory',
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
@@ -18139,6 +18142,99 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       (now) => `JumpToEnd says ${now}`,
     )
     return 'released by a scroll to the top, a line added to the closed last group is counted as "1 new"'
+  },
+  async MessageThread(page) {
+    const log = page.locator('.host [role=log][aria-label="Release team"]')
+    const messages = log.locator('[role=article], article')
+    const marker = log.locator('.thread-new')
+    const input = page.locator('.host .thread-input')
+    const status = page.locator('.host [aria-live=polite]')
+    await log.waitFor({ timeout: 5000 })
+    await countIs(messages, 8, 'on mount')
+    await countIs(log.locator('.thread-day'), 2, 'the days')
+    await textIs(marker, 'New messages', 'on mount')
+    const [box, unread] = await Promise.all([log.boundingBox(), marker.boundingBox()])
+    if (!box || !unread || unread.y < box.y || unread.y + unread.height > box.y + box.height)
+      throw new Error(
+        `the unread marker is not in view on mount: ${JSON.stringify({ box, unread, scroll: await virtualizerScroll(log) })}`,
+      )
+    await messages.nth(3).focus()
+    await page.keyboard.press('ArrowDown')
+    await focusIs(messages.nth(4), true, 'ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await focusIs(messages.nth(3), true, 'ArrowUp')
+    await input.fill('Is it in?')
+    await input.press('Enter')
+    await countIs(messages, 10, 'after sending')
+    await attributeIs(messages.nth(9), 'aria-busy', 'true', 'while the reply streams')
+    await attributeIs(messages.nth(9), 'aria-busy', null, 'when the reply is done')
+    await until(
+      page,
+      async () => (await status.textContent())?.includes('Grace: Added it under Uploads.'),
+      true,
+      () => 'the finished reply was not announced',
+    )
+    if ((await status.textContent())!.includes('Is it in?'))
+      throw new Error('the own message was announced')
+    await until(
+      page,
+      async () => (await virtualizerScroll(log)).bottom <= 1,
+      true,
+      () => 'the thread does not follow its end after sending',
+    )
+    return 'eight messages on two days, opened with "New messages" in view; the arrows move between messages; Enter sends one, which is followed, and the reply streams as a busy message, announced with its author when done without the own message'
+  },
+  async MessageThreadBranches(page) {
+    const host = page.locator('.host')
+    const answer = host.locator('.thread-message').nth(1)
+    const body = answer.locator('.thread-body')
+    const count = answer.locator('.thread-branches').getByText(/^\d+ \/ \d+$/)
+    const previous = answer.getByRole('button', { name: 'Previous response' })
+    const next = answer.getByRole('button', { name: 'Next response' })
+    await textIs(count, '2 / 2', 'on mount')
+    await attributeIs(next, 'aria-disabled', 'true', 'at the last response')
+    await previous.click()
+    await textIs(count, '1 / 2', 'Previous')
+    if (!(await body.textContent())?.includes('Ship it behind a flag'))
+      throw new Error('Previous does not show the first response')
+    await attributeIs(previous, 'aria-disabled', 'true', 'at the first response')
+    await focusIs(previous, true, 'at the first response')
+    await answer.getByRole('button', { name: 'Regenerate' }).click()
+    await textIs(count, '3 / 3', 'Regenerate')
+    await attributeIs(answer, 'aria-busy', 'true', 'while the response streams')
+    await attributeIs(answer, 'aria-busy', null, 'when the response is done')
+    if (!(await body.textContent())?.includes('the old one is removed.'))
+      throw new Error('the new response is not whole')
+    return 'the second of two responses; Previous shows the first and keeps focus where it ends, Regenerate adds a third that streams as a busy message'
+  },
+  async MessageThreadHistory(page) {
+    const log = page.locator('.host [role=log][aria-label="Project history"]')
+    const messages = log.locator('.thread-message')
+    const pinned = messages.filter({ hasText: 'Release notes are due on Friday.' })
+    await log.waitFor({ timeout: 5000 })
+    await countIs(messages, 20, 'on mount')
+    await until(
+      page,
+      async () => (await virtualizerScroll(log)).bottom <= 1,
+      true,
+      () => 'the thread does not open at its end',
+    )
+    await page.locator('.host .button', { hasText: 'Show the pinned message' }).click()
+    await focusIs(pinned, true, 'Show the pinned message')
+    const toStart = () =>
+      log.evaluate((el) => {
+        ;(el as unknown as { scrollTop: number }).scrollTop = 0
+      })
+    for (const loaded of [40, 60]) {
+      await toStart()
+      await readoutShows(page, `${loaded} of 60 messages loaded`, 'at the start')
+      await countIs(messages, loaded, 'at the start')
+      const { top } = await virtualizerScroll(log)
+      if (top <= 0) throw new Error('older messages moved the ones on screen')
+    }
+    await focusIs(pinned, true, 'after the older messages')
+    await log.getByText('This is the start of the conversation.').waitFor({ timeout: 3000 })
+    return 'opens at its end; the pinned message is scrolled to and focused; reaching the start loads 20 older ones twice above the ones on screen, with focus kept, and then says that it is the start'
   },
   async VirtualizerChat(page) {
     const log = page.locator('.host [role=log][aria-label="Messages"]')

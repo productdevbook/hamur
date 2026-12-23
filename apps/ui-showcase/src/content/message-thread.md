@@ -8,11 +8,13 @@ You may not need it. A finished conversation that nobody adds to while it is rea
 
 The rows come from `getMessageThreadRows(messages, { getId, getAuthor, getDate, timeZone, unreadId, groupGap })`: one `date` row per day, the `unread` row before the message `unreadId` names, and the messages with their `groupStart` and `groupEnd`. A group ends at another author, another day, the unread row, or more than `groupGap` (five minutes) after the message before. Render each row under its `key`, and keep a message's `id` when a server answers with one of its own, or it counts as new again. `unreadId` is your read position: keep it still while the thread is open.
 
-A new message of the reader's own brings the view back to the end; turn that off with `followOwn={false}`. A `pending` message is announced once, when it is done, and if it takes longer than `announceDelay` its wait is said once: "Grace is replying". Switching a branch counts and announces nothing as new, says which branch is shown, and keeps the pressed button where it was.
+A new message of the reader's own brings the view back to the end; turn that off with `followOwn={false}`. A `pending` message is announced once, when it is done, and if it takes longer than `announceDelay` its wait is said once: "Grace is replying". Switching a branch counts and announces nothing as new, says which branch is shown, and keeps the pressed button where it was. A conversation that is loaded into an empty thread is announced as little as one that was there from the start.
 
 Older messages are yours to add at the start; the lines in view stay where they are. To load them as the reader arrives, put an InfiniteScroll around the thread, with its start Sentinel in the Viewport and no Feed. A long thread can be windowed by a [Virtualizer](virtualizer) with `anchor="end"`, the Viewport as its scroll element and the row keys as its item keys. Windowing has a price: find in page and a screen reader reading on reach only the mounted rows.
 
 With server rendering, pass `locale` and `timeZone`, and `renderBeforeHydration` on the Viewport to open at the right place before the page is hydrated. "Today" and "Yesterday" appear once it is.
+
+
 
 ## Pattern
 

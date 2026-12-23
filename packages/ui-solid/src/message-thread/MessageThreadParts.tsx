@@ -43,9 +43,7 @@ export function MessageThreadViewport(props: MessageThreadViewportProps): JSX.El
   // The server renders the script after the Viewport, which it reads as its previous sibling.
   const prehydrationScript = () =>
     hydrating() && props.renderBeforeHydration
-      ? getMessageThreadPrehydrationScript(
-          (instance.options as { initialPosition: 'unread' | 'end' }).initialPosition,
-        )
+      ? getMessageThreadPrehydrationScript(instance.options)
       : undefined
 
   return untrack(() => (

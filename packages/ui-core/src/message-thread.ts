@@ -131,7 +131,7 @@ const formatWith = (input: MessageThreadDateInput, format: Intl.DateTimeFormatOp
 
 /**
  * A DateSeparator's text: "Today" and "Yesterday" in the reader's language once the page is
- * hydrated, else the date. A `format` of the app's always formats the date.
+ * hydrated, else the date. A `format` of the app's always formats the date, in the thread's time zone.
  */
 export function getMessageThreadDate(input: MessageThreadDateInput): MessageThreadDateText {
   const { date, format, locale, now } = input
@@ -146,7 +146,10 @@ export function getMessageThreadDate(input: MessageThreadDateInput): MessageThre
       return { dateTime: day, text: first.toLocaleUpperCase(locale) + word.slice(first.length) }
     }
   }
-  return { dateTime: day, text: formatWith(input, format ?? MESSAGE_THREAD_DATE_FORMAT) }
+  return {
+    dateTime: day,
+    text: formatWith(input, { ...(format ?? MESSAGE_THREAD_DATE_FORMAT), timeZone: zone }),
+  }
 }
 
 /** A Time's text: the hour and the minute, or the app's `format`. */
@@ -190,12 +193,14 @@ export interface MessageThreadRowsOptions<Message> {
 
 export const MESSAGE_THREAD_UNREAD_KEY = 'unread'
 
-const MESSAGE_KEY = 'message-'
+const DATE_KEY = 'date-'
 
 /** The key of a message's row. */
-export const getMessageThreadRowKey = (id: string) => `${MESSAGE_KEY}${id}`
+export const getMessageThreadRowKey = (id: string) => `message-${id}`
 
-export const isMessageThreadMessageKey = (key: string) => key.startsWith(MESSAGE_KEY)
+/** Whether a row is a message: the app may give those keys of its own. */
+export const isMessageThreadMessageKey = (key: string) =>
+  key !== MESSAGE_THREAD_UNREAD_KEY && !key.startsWith(DATE_KEY)
 
 /**
  * The rows of a conversation, oldest first: one date row before the first message of each day, the
@@ -221,7 +226,7 @@ export function getMessageThreadRows<Message>(
     const day = getMessageThreadDay(date, timeZone)
     if (day !== '' && !days.has(day)) {
       days.add(day)
-      rows.push({ type: 'date', key: `date-${day}`, date })
+      rows.push({ type: 'date', key: `${DATE_KEY}${day}`, date })
     }
     const unread = unreadId != null && id === unreadId
     if (unread) rows.push({ type: 'unread', key: MESSAGE_THREAD_UNREAD_KEY })

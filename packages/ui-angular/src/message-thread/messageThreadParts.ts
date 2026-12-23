@@ -43,10 +43,7 @@ export function injectMessageThreadViewport(owner: Owner): PartHooks {
   const ssr = injectSsrState()
   usePrehydrationScript(
     host,
-    () =>
-      getMessageThreadPrehydrationScript(
-        (instanceOf(root).options as { initialPosition: 'unread' | 'end' }).initialPosition,
-      ),
+    () => getMessageThreadPrehydrationScript(instanceOf(root).options),
     () => owner.renderBeforeHydration(),
   )
   if (!ssr.server) {
@@ -84,7 +81,7 @@ export function injectMessageThreadDateSeparator(owner: Owner): PartHooks {
       if (dateTime) time.setAttribute('datetime', dateTime)
       else time.removeAttribute('datetime')
       if (time.textContent !== text) time.textContent = text
-      if (time.parentNode !== host) host.append(time)
+      if (time.parentNode !== host) host.appendChild(time)
     })
   })
   inject(DestroyRef).onDestroy(() => time?.remove())

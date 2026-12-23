@@ -39,11 +39,11 @@ import type {
   PartTree,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
-import { ownerDocument } from '@hamur/ui-utils/owner'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { mergeInDocumentOrder } from './document-order'
-import { scrollToInstantly } from './follow'
 import { createLogApi, getLogItemText, logJumpLabel, logPrimitive } from './log'
 import type { LogActions, LogApi, LogView } from './log'
 import { Frame, Timeout } from './popups/timeout'
@@ -125,6 +125,12 @@ const SWITCH_WINDOW = 100
 /** How many frames a row has to mount in after a Virtualizer scrolled to it. */
 const MOUNT_FRAMES = 10
 
+/** How many of the newest rows a Virtualizer keeps mounted: whose a new message is, is read there. */
+const NEWEST_ROWS = 10
+
+/** Midnight is at a quarter of an hour in every time zone. */
+const QUARTER = 900_000
+
 const on = (flag: unknown) => (flag ? '' : undefined)
 
 const log = logPrimitive.definition
@@ -157,8 +163,11 @@ export interface MessageThreadApi extends LogApi {
   messageFocusOut(element: Element): void
   /** The arrow keys, Home and End on a message itself. */
   messageKeyDown(event: KeyboardEvent, element: Element): void
-  /** Another branch of a message is shown: what follows the message is not new. */
-  branchSwitched(message: Element | undefined, branch: number, count: number): void
+  /**
+   * Another branch of a message is shown: what follows the message is not new. After a branch that
+   * was `added` only what comes in the same change is not.
+   */
+  branchSwitched(message: Element | undefined, branch: number, count: number, added?: boolean): void
   scrollToMessage: MessageThreadActions['scrollToMessage']
   scrollToUnread: MessageThreadActions['scrollToUnread']
 }
@@ -207,8 +216,16 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
       }),
     } as Context<any, any>,
     {
-      actions: (actions): MessageThreadActions => ({ ...actions, scrollToMessage, scrollToUnread }),
+      actions: ({ scrollToEnd }): MessageThreadActions => ({
+        scrollToEnd() {
+          mountFrame.cancel()
+          scrollToEnd()
+        },
+        scrollToMessage,
+        scrollToUnread,
+      }),
       warning: getMessageThreadLogWarning,
+      isItemKey: isMessageThreadMessageKey,
     },
   )
 
@@ -222,10 +239,15 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
   // Where it opens
 
   let opened: 'unread' | 'end' | null = null
+  /** Whether it opened now: a part that hydrates binds its element after others did. */
+  let opening = false
   let openWhenReleased = false
   const answerTimeout = new Timeout()
 
-  /** Where the UnreadMarker's start is from the start of the content, `null` without one. */
+  const readSpace = (element: Element, name: 'scrollMarginTop' | 'scrollPaddingTop') =>
+    Number.parseFloat(ownerWindow(element).getComputedStyle(element)[name]) || 0
+
+  /** Where a scroll to the UnreadMarker goes, and where the end is; `null` without one. */
   const readMarker = (rows: VirtualizerHandle | null) => {
     if (!viewport) return null
     if (rows) {
@@ -236,8 +258,9 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
     }
     if (!marker?.isConnected) return null
     const top = marker.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+    const space = readSpace(viewport, 'scrollPaddingTop') + readSpace(marker, 'scrollMarginTop')
     return {
-      position: viewport.scrollTop + top - viewport.clientTop,
+      position: viewport.scrollTop + top - viewport.clientTop - space,
       end: viewport.scrollHeight - viewport.clientHeight,
     }
   }
@@ -246,10 +269,16 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
     const rows = virtual()
     if (opened || !viewport || (rows ? rows.getKeys().length : entries.size) === 0) return
     opened = 'end'
-    if (options.initialPosition !== 'unread') return
-    const place = readMarker(rows)
+    opening = true
+    queueMicrotask(() => {
+      opening = false
+    })
+    const place = options.initialPosition === 'unread' ? readMarker(rows) : null
     // At the end the marker is in view too, and what comes next is followed.
-    if (!place || place.position >= place.end - options.endThreshold) return
+    if (!place || place.position > place.end - 1) {
+      if (!state.following) base.showEnd()
+      return
+    }
     opened = 'unread'
     // A conversation that is filled in later is not new either.
     base.resync()
@@ -273,9 +302,14 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
     const key = rows?.getKeys()[index]
     if (!rows || key === undefined) return
     rows.scrollToIndex(index, { align })
+    mountFrame.cancel()
     if (!focus) return
     let frames = MOUNT_FRAMES
+    const doc = ownerDocument(viewport)
+    const before = activeElement(doc)
     const attempt = () => {
+      const active = activeElement(doc)
+      if (active !== before && active !== doc.body) return
       const entry = entryOfRow(key)
       if (entry) {
         entry.element.focus({ preventScroll: true })
@@ -340,11 +374,17 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
   /** The page has the focus when the message that held it is gone: its neighbor takes it. */
   const restoreFocus = (previous: readonly Entry[]) => {
     const lost = focused
-    if (!lost || entries.has(lost.element)) return
-    focused = null
+    if (!lost) return
+    const stays = entries.has(lost.element)
+    if (!stays) focused = null
     const doc = ownerDocument(viewport ?? lost.element)
     const active = activeElement(doc)
     if (active && active !== doc.body && active !== doc.documentElement) return
+    // Without `moveBefore` an element that is moved loses the focus and says nothing of it.
+    if (stays) {
+      lost.element.focus({ preventScroll: true })
+      return
+    }
     const index = previous.indexOf(lost)
     const neighbor =
       index < 0
@@ -358,7 +398,14 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
   // What is new
 
   let switched: Entry | null = null
+  /** Whether the replies of the branch before may go first and the ones of this one be loaded. */
+  let reloads = false
+  /** Whether they went, and what comes in their place has not. */
+  let emptied = false
   const switchTimeout = new Timeout()
+  /** The message whose replies just went: an element hears of its new branch after them. */
+  let trimmed: Entry | undefined
+  const trimTimeout = new Timeout()
   /** The rows a Virtualizer has not mounted yet since they arrived. */
   const arriving = new Set<string>()
   const arrivingTimeout = new Timeout()
@@ -390,24 +437,59 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
     })
   }
 
+  /** Whether the messages that fill an empty place were written now: else they were loaded. */
+  const isStart = (count: number, last: Entry | undefined, own: boolean) => {
+    const pending = last !== undefined && isPending(last)
+    return count === 1 ? !emptied || own || pending : count === 2 && pending
+  }
+
   const readChange = <T extends Element | string>(
     previous: readonly T[],
     next: readonly T[],
     identify: (entry: Entry) => T | undefined,
+    find: (each: T) => Entry | undefined,
     onAdded: (each: T) => void,
   ) => {
     const turn = switched && identify(switched)
-    if (turn !== null && turn !== undefined && isMessageThreadTailReplaced(previous, next, turn)) {
-      switched = null
+    const replaced = turn != null && isMessageThreadTailReplaced(previous, next, turn)
+    const last = next.length > 0 ? find(next[next.length - 1]) : undefined
+    const count = next.length - (replaced ? next.indexOf(turn) + 1 : 0)
+    const own = last !== undefined && Boolean(optionsOf(last).own)
+    const fills = replaced ? emptied : previous.length === 0 && count > 0 && !cleared
+    const started = fills && isStart(count, last, own)
+    if (replaced) {
+      emptied = reloads && count === 0
+      if (!emptied) switched = null
       switchTimeout.clear()
+    }
+    if ((replaced || fills) && !started) {
       base.resync()
       return
+    }
+    if (next.length < previous.length && previous[next.length - 1] === next[next.length - 1]) {
+      trimmed = last
+      trimTimeout.start(0, () => {
+        trimmed = undefined
+      })
     }
     const { added, reset } = diffLogItems(previous, next)
     if (next.length === 0 && previous.length > 0) cleared = true
     const refilled = cleared && next.length > 0
     if (refilled) cleared = false
     if (!reset && !refilled) added.forEach(onAdded)
+  }
+
+  const dayTimeout = new Timeout()
+  const readDay = () => {
+    const now = Date.now()
+    dayTimeout.start(QUARTER - (now % QUARTER), readDay)
+    const { timeZone } = options
+    if (
+      state.now !== null &&
+      getMessageThreadDay(now, timeZone) !== getMessageThreadDay(state.now, timeZone)
+    ) {
+      context.set('now' as never, now as never)
+    }
   }
 
   const flush = () => {
@@ -434,20 +516,21 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
         previous.map((entry) => entry.element),
         byElement,
         (entry) => entry.element,
+        (element) => entries.get(element),
         (element) => arrive(entries.get(element)!),
       )
     }
     restoreFocus(previous ?? [])
     syncCurrent()
     open()
-    if (state.now !== null) {
-      const now = Date.now()
-      const { timeZone } = options
-      if (getMessageThreadDay(now, timeZone) !== getMessageThreadDay(state.now, timeZone)) {
-        context.set('now' as never, now as never)
-      }
-    }
+    readDay()
     check()
+  }
+
+  /** The app may have moved them since: that binds nothing again. */
+  const sortMessages = () => {
+    const elements = (ordered ?? []).map((entry) => entry.element)
+    ordered = mergeInDocumentOrder([], elements).flatMap((each) => entries.get(each) ?? [])
   }
 
   const schedule = () => {
@@ -472,13 +555,15 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
     if (next === handle) return
     stopKeys?.()
     handle = next
+    next?.keepTail(NEWEST_ROWS)
     stopKeys =
       next?.subscribeKeys((previous, keys) => {
         if (!virtual()) return
         readChange<string>(
-          previous,
-          keys,
+          previous.filter(isMessageThreadMessageKey),
+          keys.filter(isMessageThreadMessageKey),
           (entry) => handle?.getRowKey(entry.element),
+          entryOfRow,
           (key) => {
             const entry = entryOfRow(key)
             if (entry) {
@@ -491,6 +576,11 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
         )
         open()
       }) ?? null
+    // One that mounts again starts at its end.
+    if (next && opened === 'unread' && !state.following) {
+      scrollToUnread()
+      return
+    }
     if (next && opened === 'end') opened = null
     open()
   }
@@ -531,6 +621,7 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
       // Before Log's own microtask is queued: it reads what this one decides.
       schedule()
       const detach = base.attachRoot(...args)
+      const stopVisibility = addEventListener(ownerDocument(viewport), 'visibilitychange', readDay)
       const stop = instance.watch((tracker) => {
         const { following } = instance.view(tracker).state as unknown as MessageThreadView
         if (following || !openWhenReleased) return
@@ -539,6 +630,8 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
       })
       return () => {
         stop()
+        stopVisibility()
+        dayTimeout.clear()
         detach()
         attached = false
         ordered = null
@@ -546,11 +639,14 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
         openWhenReleased = false
         answerTimeout.clear()
         switched = null
+        emptied = false
         focused = null
         for (const entry of Array.from(waits.keys())) stopWait(entry)
         arriving.clear()
         arrivingTimeout.clear()
         switchTimeout.clear()
+        trimTimeout.clear()
+        trimmed = undefined
         checkTimeout.clear()
         mountFrame.cancel()
       }
@@ -559,9 +655,6 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
       viewport = element as HTMLElement
       // Before Log watches them: it hears of new rows after this did.
       const stop = watchVirtualizers(element, connect)
-      if (!opened && !virtual() && !state.following && entries.size > 0 && !readMarker(null)) {
-        scrollToInstantly(element, element.scrollHeight)
-      }
       const detach = base.attachViewport(element)
       open()
       return () => {
@@ -613,6 +706,10 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
     },
     attachUnreadMarker(element) {
       marker = element as HTMLElement
+      if (opening && opened === 'end') {
+        opened = null
+        open()
+      }
       return () => {
         if (marker === element) marker = null
       }
@@ -643,17 +740,22 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
         return
       }
       const rows = virtual()
-      const keys = rows?.getKeys() ?? []
-      const edges = { Home: 0, End: -1 } as Record<string, number | undefined>
-      const edgeKey = keys.filter(isMessageThreadMessageKey).at(edges[event.key] ?? keys.length)
-      const edge = edgeKey === undefined ? -1 : keys.indexOf(edgeKey)
-      if (rows && edge >= 0) {
+      const row = rows?.getRowKey(element)
+      if (rows && row !== undefined) {
+        const keys = rows.getKeys()
+        const messages = keys.filter(isMessageThreadMessageKey)
+        const to = getMessageThreadKeyTarget(event.key, messages.indexOf(row), messages.length)
+        if (to === null) return
         event.preventDefault()
-        if (rows.getRowKey(element) === keys[edge]) return
-        release(REASONS.scroll, event)
-        revealRow(edge, 'auto', true)
+        const index = keys.indexOf(messages[to])
+        // A row above the view leaves the end, which would be written again as rows are measured.
+        if (rows.getItemMetrics(index)!.offset < (rows.readEnd()?.position ?? 0)) {
+          release(REASONS.scroll, event)
+        }
+        revealRow(index, 'auto', true)
         return
       }
+      sortMessages()
       const shown = (ordered ?? []).filter(
         (entry) => entry.element === element || (entry.element.checkVisibility?.() ?? true),
       )
@@ -663,10 +765,12 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
       event.preventDefault()
       shown[target].element.focus()
     },
-    branchSwitched(element, branch, count) {
+    branchSwitched(element, branch, count, added = false) {
       const entry = element && entries.get(element)
       if (!entry || !attached) return
+      emptied = !added && (trimmed === entry || (emptied && switched === entry))
       switched = entry
+      reloads = !added
       switchTimeout.clear()
       const rows = virtual()
       const key = rows?.getRowKey(entry.element)
@@ -674,7 +778,7 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
         ? rows.getKeys()[rows.getKeys().length - 1] === key
         : ordered?.[ordered.length - 1] === entry
       // With replies after it the switch waits for them to go; without, only for this commit.
-      if (last) {
+      if (last && !emptied) {
         switchTimeout.start(SWITCH_WINDOW, () => {
           switched = null
         })
@@ -1036,7 +1140,12 @@ export const messageThreadBranchesPrimitive = /* @__PURE__ */ definePrimitive({
           const before = shown
           shown = { branch, count }
           if (before.branch === branch && before.count === count) return
-          thread()?.branchSwitched(state.message?.state.element, branch, count)
+          thread()?.branchSwitched(
+            state.message?.state.element,
+            branch,
+            count,
+            count > before.count,
+          )
         })
       },
       step(by, event, trigger) {

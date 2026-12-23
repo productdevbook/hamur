@@ -4,6 +4,7 @@ import {
   messageThreadBranchesPrimitive,
   messageThreadBranchesTags,
   messageThreadDate,
+  messageThreadJumpLabel,
   messageThreadMessagePrimitive,
   messageThreadMessageTags,
   messageThreadPrimitive,
@@ -74,7 +75,11 @@ function messageThread(): WebBuilder {
       ...optionNames(BRANCHES),
       ...slotPropNames(ROOT),
     ],
-    properties: (props) => ({ [names('root')]: authoredOf(ROOT, props).properties }),
+    properties: (props) => ({
+      [names('root')]: authoredOf(ROOT, props).properties,
+      [names('dateSeparator')]: { date: DAY },
+      [names('time')]: { date: DAY },
+    }),
     markup({ renderBeforeHydration: _, ...props }) {
       const given = { locale: 'en-US', timeZone: 'UTC', ...props }
       const instance = serverInstance(ROOT, given)
@@ -131,7 +136,7 @@ function messageThread(): WebBuilder {
         message({ messageId: 'c' }, 'Grace', 'It is.', true) +
         message({ messageId: 'd', pending: true }, 'Grace', 'Sending')
       const jump = instance.part('jumpToEnd' as never).evaluate({} as never).present
-        ? at('jumpToEnd', {})
+        ? at('jumpToEnd', {}, messageThreadJumpLabel(instance.state, instance.options))
         : ''
       const html = element(
         names('root'),

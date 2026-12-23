@@ -73,10 +73,10 @@
     regenerate.setAttribute('aria-disabled', String(writing !== null))
   }
 
-  branches.onBranchChange = (value) => {
-    branch = value
+  branches.addEventListener('branchchange', (event) => {
+    branch = event.detail.value
     render()
-  }
+  })
 
   regenerate.addEventListener('click', () => {
     if (writing !== null) return

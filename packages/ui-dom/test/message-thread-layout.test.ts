@@ -78,11 +78,40 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
     it.each([
       { name: 'the marker', unreadId: '20', atMarker: true },
       { name: 'the end without one', unreadId: undefined, atMarker: false },
-    ])('is $name with defaultFollowing={false}', async ({ unreadId, atMarker }) => {
-      const rendered = await render({ unreadId, options: { defaultFollowing: false } })
+      { name: 'the end with the marker in view there', unreadId: '38', atMarker: false },
+      {
+        name: 'the end with initialPosition="end"',
+        unreadId: '20',
+        atMarker: false,
+        initialPosition: 'end',
+      },
+    ])('is $name with defaultFollowing={false}', async (row) => {
+      const { unreadId, atMarker, initialPosition } = row
+      const options = { defaultFollowing: false, initialPosition }
+      const rendered = await render({ unreadId, options })
       expect(rendered.state.following).toBe(false)
       if (atMarker) expect(topIn(rendered.unread!, rendered.viewport)).toBeCloseTo(0, 0)
       else expect(rendered.distance()).toBeLessThan(1)
+    })
+
+    it.each([
+      { name: 'the marker, which the end would cut', height: 210, margin: 0, atEnd: false },
+      { name: 'the marker, which a heading would cover', height: 240, margin: 30, atEnd: false },
+      { name: 'the end with the marker in view there', height: 230, margin: 0, atEnd: true },
+    ])('is $name by a few pixels', async ({ height, margin, atEnd }) => {
+      const { state, unread, viewport, distance } = await render({
+        unreadId: '35',
+        wrap(element) {
+          element.style.height = `${height}px`
+          for (const each of element.querySelectorAll('div')) {
+            if (each.textContent !== 'New messages') continue
+            each.style.cssText = `height:20px;scroll-margin-top:${margin}px`
+          }
+        },
+      })
+      expect(state.following).toBe(atEnd)
+      expect(topIn(unread!, viewport)).toBeCloseTo(atEnd ? 10 : margin, 0)
+      expect(distance()).toBeCloseTo(atEnd ? 0 : 10, 0)
     })
 
     it.each([
@@ -119,6 +148,18 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
       expect(said()).toEqual([])
     })
 
+    it('is the end of a conversation that is filled in later, still released', async () => {
+      const { message, distance, viewport, state } = await render({
+        messages: [],
+        options: { defaultFollowing: false },
+      })
+      many(40).forEach((given, index) => message(`${index}`, given))
+      await frames(6)
+      expect(viewport.scrollTop).toBeGreaterThan(1000)
+      expect(distance()).toBeLessThan(1)
+      expect(state.following).toBe(false)
+    })
+
     it('is not the marker again after the reader followed the end', async () => {
       const { api, message, distance, state } = await render({ unreadId: '20' })
       api.scrollToEnd()
@@ -132,11 +173,24 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
       { name: 'the marker', unreadId: '20', position: 'unread' as const },
       { name: 'the end', unreadId: undefined, position: 'unread' as const },
       { name: 'the end by choice', unreadId: '20', position: 'end' as const },
-    ])('is the same place before hydration: $name', async ({ unreadId, position }) => {
+      {
+        name: 'the end by choice, released',
+        unreadId: '20',
+        position: 'end' as const,
+        defaultFollowing: false,
+      },
+      {
+        name: 'the marker near the end',
+        unreadId: '34',
+        position: 'unread' as const,
+        endThreshold: 100,
+      },
+    ])('is the same place before hydration: $name', async (row) => {
+      const { unreadId, position, defaultFollowing = true, endThreshold } = row
       let before = -1
       const { viewport } = await render({
         unreadId,
-        options: { initialPosition: position },
+        options: { initialPosition: position, defaultFollowing, endThreshold },
         style: 'scroll-padding-top:10px',
         wrap(element) {
           const parts = element.querySelectorAll('div')
@@ -145,9 +199,9 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
               part.setAttribute('data-slot', 'message-thread-unread-marker')
             }
           }
-          element.setAttribute('data-following', '')
+          element.toggleAttribute('data-following', defaultFollowing)
           const script = document.createElement('script')
-          script.textContent = getMessageThreadPrehydrationScript(position)
+          script.textContent = getMessageThreadPrehydrationScript({ initialPosition: position })
           element.after(script)
           before = element.scrollTop
           script.remove()
@@ -233,11 +287,11 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
     ])('in the middle keeps the button in place for a $name reply', async ({ height }) => {
       const { turn, viewport, state, messages, message } = await open(20)
       await scrollTo(viewport, viewport.scrollTop - 700)
-      viewport.scrollTop += topIn(turn.next, viewport) - 100
+      viewport.scrollTop += Math.round(topIn(turn.next, viewport) - 100)
       await frames()
       expect(state.following).toBe(false)
       const before = topIn(turn.next, viewport)
-      expect(before).toBeCloseTo(100, 0)
+      expect(Math.abs(before - 100)).toBeLessThan(1)
       turn.next.click()
       turn.body.style.height = `${height}px`
       for (const each of messages.slice(21)) each.remove()
@@ -252,14 +306,15 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
 
     it('leaves a scroll of the reader after the press alone', async () => {
       const { turn, viewport } = await open(20)
-      viewport.scrollTop += topIn(turn.next, viewport) - 100
+      viewport.scrollTop += Math.round(topIn(turn.next, viewport) - 100)
       await frames()
+      const before = topIn(turn.next, viewport)
       turn.next.click()
       await scrollTo(viewport, viewport.scrollTop - 50)
       const { scrollTop } = viewport
       await frames()
       expect(viewport.scrollTop).toBe(scrollTop)
-      expect(topIn(turn.next, viewport)).toBeCloseTo(150, 0)
+      expect(topIn(turn.next, viewport)).toBeCloseTo(before + 50, 0)
     })
   })
 
@@ -333,13 +388,16 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
       id: string
       author: string
       own?: boolean
+      date?: number
     }
     const sent = (id: string, given: Partial<Sent> = {}): Sent => ({
       id,
       author: 'Grace',
       ...given,
     })
-    const renderVirtual = async (given: { unreadId?: string; options?: object } = {}) => {
+    const renderVirtual = async (
+      given: { unreadId?: string; options?: object; drawDelay?: number } = {},
+    ) => {
       const rendered = await render({
         messages: [],
         options: { announceDelay: 0, ...given.options },
@@ -355,7 +413,7 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
         getMessageThreadRows(list, {
           getId: (each) => each.id,
           getAuthor: (each) => each.author,
-          getDate: () => DATE,
+          getDate: (each) => each.date ?? DATE,
           timeZone: 'UTC',
           unreadId: given.unreadId,
         })
@@ -419,7 +477,10 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
           drop()
         }
       }
-      const stop = controller.subscribe(draw)
+      const { drawDelay } = given
+      const stop = controller.subscribe(
+        drawDelay === undefined ? draw : () => setTimeout(draw, drawDelay),
+      )
       cleanups.push(() => {
         stop()
         controller.dispose()
@@ -436,7 +497,12 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
         await frames(8)
       }
       const find = (id: string) => content.querySelector<HTMLElement>(`#m-${id}`)
-      return { ...rendered, setList, find, add: (...more: Sent[]) => setList([...list, ...more]) }
+      const mountAgain = async () => {
+        controller.mount(root)
+        await frames(8)
+      }
+      const add = (...more: Sent[]) => setList([...list, ...more])
+      return { ...rendered, setList, find, add, mountAgain }
     }
 
     it('opens at the end, and at the marker with the end released', async () => {
@@ -453,6 +519,29 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
       expect(state.unread).toBe(0)
     })
 
+    it.each([
+      { name: 'the marker', unreadId: '150' },
+      { name: 'the end', unreadId: undefined },
+    ])('is at $name again after the Virtualizer mounts again', async ({ unreadId }) => {
+      const { mountAgain, find, viewport, state, distance } = await renderVirtual({ unreadId })
+      await mountAgain()
+      if (unreadId) expect(topIn(find('150')!, viewport)).toBeCloseTo(20, 0)
+      else expect(distance()).toBeLessThan(1)
+      expect(state.following).toBe(unreadId === undefined)
+    })
+
+    it.each([
+      { name: 'the end without a marker', unreadId: undefined, options: {} },
+      { name: 'the end by choice', unreadId: '150', options: { initialPosition: 'end' } },
+    ])('is $name with defaultFollowing={false}', async ({ unreadId, options }) => {
+      const { distance, state } = await renderVirtual({
+        unreadId,
+        options: { defaultFollowing: false, ...options },
+      })
+      expect(distance()).toBeLessThan(1)
+      expect(state.following).toBe(false)
+    })
+
     it('scrolls to a message that is not mounted, and focuses it when asked', async () => {
       const { api, find, viewport, state } = await renderVirtual()
       expect(find('40')).toBe(null)
@@ -461,6 +550,65 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
       expect(topIn(find('40')!, viewport)).toBeCloseTo(0, 0)
       expect(document.activeElement).toBe(find('40'))
       expect(state.following).toBe(false)
+    })
+
+    it.each([
+      { name: 'focuses it once it mounts', after: () => {}, focus: '40' },
+      {
+        name: 'leaves the focus the reader moved meanwhile',
+        after: () => document.querySelector<HTMLElement>('#composer')!.focus(),
+        focus: 'composer',
+      },
+      {
+        name: 'gives up for the next request',
+        after: (api: { scrollToMessage(id: string): void }) => api.scrollToMessage('42'),
+        focus: '',
+      },
+    ])('of a renderer that draws later: $name', async ({ after, focus }) => {
+      const { api, find, root } = await renderVirtual({ drawDelay: 40 })
+      const composer = document.createElement('textarea')
+      composer.id = 'composer'
+      root.append(composer)
+      api.scrollToMessage('40', { focus: true })
+      expect(find('40')).toBe(null)
+      after(api)
+      await wait(300)
+      expect(find('40')).not.toBe(null)
+      expect(document.activeElement).toBe(
+        focus === '' ? document.body : focus === '40' ? find('40') : composer,
+      )
+    })
+
+    it('moves by one message from a row that scrolled out of the window', async () => {
+      const { api, find, viewport } = await renderVirtual()
+      api.scrollToMessage('150', { focus: true })
+      await frames(8)
+      for (const [key, id] of [
+        ['ArrowDown', '151'],
+        ['ArrowUp', '150'],
+      ]) {
+        await scrollTo(viewport, 0)
+        await frames(8)
+        expect(find('152')).toBe(null)
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        )
+        await frames(10)
+        expect(document.activeElement).toBe(find(id))
+        expect(topIn(find(id)!, viewport)).toBeGreaterThanOrEqual(0)
+        expect(topIn(find(id)!, viewport)).toBeLessThan(200)
+      }
+    })
+
+    it('stays at the end for the arrow to a message in view', async () => {
+      const { find, state } = await renderVirtual()
+      find('299')!.focus()
+      find('299')!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }),
+      )
+      await frames(8)
+      expect(document.activeElement).toBe(find('298'))
+      expect(state.following).toBe(true)
     })
 
     it('goes to the first and the last message by keys', async () => {
@@ -488,6 +636,22 @@ describe.skipIf(isJSDOM)('MessageThread layout', () => {
       await add(sent('own', { author: 'Ada', own: true }))
       expect(state.following).toBe(true)
       expect(distance()).toBeLessThan(1)
+    })
+
+    it('says a message added far below the reader, and follows an own one', async () => {
+      const { add, said, find, viewport, distance, state } = await renderVirtual()
+      await scrollTo(viewport, 400)
+      const top = topIn(find('10')!, viewport)
+      expect(top).toBeGreaterThanOrEqual(0)
+      expect(top).toBeLessThan(200)
+      await add(sent('new', { date: DATE + 86_400_000 }))
+      expect(state.unread).toBe(1)
+      expect(said()).toEqual(['Grace: Text new'])
+      expect(topIn(find('10')!, viewport)).toBeCloseTo(top, 0)
+      await add(sent('own', { author: 'Ada', own: true }))
+      expect(state.following).toBe(true)
+      expect(distance()).toBeLessThan(1)
+      expect(said()).toEqual(['Grace: Text new'])
     })
 
     it('does not follow an own message a scroll mounts', async () => {

@@ -1,7 +1,6 @@
 'use client'
 import * as React from 'react'
 import { getMessageThreadPrehydrationScript } from '@hamur/ui-dom/message-thread-prehydration'
-import type { MessageThreadInitialPosition } from '@hamur/ui-core'
 import { PrehydrationScript } from '../../internals/PrehydrationScript'
 import { usePart } from '../../internals/primitive'
 import type { UsePartProps } from '../../internals/primitive'
@@ -21,13 +20,10 @@ export const MessageThreadViewport = function MessageThreadViewport(
   if (!componentProps.renderBeforeHydration) {
     return element
   }
-  const { initialPosition } = instance.options as {
-    initialPosition: MessageThreadInitialPosition
-  }
   return (
     <React.Fragment>
       {element}
-      <PrehydrationScript script={getMessageThreadPrehydrationScript(initialPosition)} />
+      <PrehydrationScript script={getMessageThreadPrehydrationScript(instance.options)} />
     </React.Fragment>
   )
 } as unknown as React.ForwardRefExoticComponent<

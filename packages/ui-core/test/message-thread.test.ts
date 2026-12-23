@@ -153,6 +153,15 @@ describe('dates', () => {
     expect(getMessageThreadDate({ ...input, date: NOON, format }).text).toBe('Jan 5')
   })
 
+  it('writes the day it is grouped under, whatever the time zone of the format', () => {
+    const date = Date.UTC(2026, 0, 5, 1)
+    const format = { day: 'numeric', timeZone: 'America/Los_Angeles' } as const
+    expect(getMessageThreadDate({ ...input, date, format })).toEqual({
+      dateTime: '2026-01-05',
+      text: '5',
+    })
+  })
+
   it('writes a time with its machine-readable moment', () => {
     const { dateTime, text } = getMessageThreadTime({ ...input, date: NOON })
     expect(dateTime).toBe('2026-01-05T12:00:00.000Z')

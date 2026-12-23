@@ -1032,12 +1032,13 @@ With a `Virtualizer` that scrolls the Viewport (`scrollElement`, `anchor="end"`)
 itself: it reads `readEnd()`, asks for `scrollToEnd()`, decides as its follower whether the end is
 kept, and counts by the row keys. A row that is not mounted is announced by the count.
 
-For a component made of Log, `createLogApi(context, { actions, warning })` (Log's api over a context with
-its options and state, more `actionsRef` actions, the warnings in the component's words), the internal options `getItemText` (an Item's announced text) and
+For a component made of Log, `createLogApi(context, { actions, warning, isItemKey })` (Log's api over a
+context with its options and state, more `actionsRef` actions, the warnings in the component's words,
+which of a Virtualizer's rows are Items), the internal options `getItemText` (an Item's announced text) and
 `getInitialElement` (where it opens while not following), and on the api `resync()` (the commit in
 progress changes content that is not new lines: what it takes away is no longer counted or announced),
 `keepElement()` (holds what was pressed at its place on the screen while the content around it changes),
-`pauseFollowing()`, `holdFollowing()`,
+`pauseFollowing()`, `holdFollowing()`, `showEnd()` (goes to the end without following it),
 `scrollToElement()` (less the element's `scroll-margin-top`) and `announce(text, append)`. `test/primitive/log.test.ts` covers the state and the
 announcements; `test/log-layout.test.ts` needs layout and runs in a browser
 (`VITEST_ENV=all-browsers`).
@@ -1064,13 +1065,15 @@ tags, `messageThreadDocs`, `messageThreadTree` and the texts a part has when the
 (`messageThreadDate`, `messageThreadTime`, `messageThreadUnreadLabel`, `messageThreadBranchCount`,
 `messageThreadJumpLabel`). A renderer passes the Message the Root's instance as `root`, the Branches
 the Message's as `message`, the DateSeparator a `key`, and renders
-`getMessageThreadPrehydrationScript(initialPosition)` right after the Viewport in server HTML with
+`getMessageThreadPrehydrationScript(options)`, with the Root's options, right after the Viewport in server HTML with
 `renderBeforeHydration`.
 
 The Root is Log's, over `createLogApi`: a message is an Item whose text is its Author's and its Body's.
 Its microtask is queued before Log's, so what it decides holds for Log's reading of the same change.
-It opens once, at the UnreadMarker with the end released (reason `initial`) unless all that follows it is
-in view at the end; a controlled `following` that does not answer stays at the end. A new `own` message
+It opens once, at the UnreadMarker with the end released (reason `initial`) unless a scroll to the marker,
+its scroll margin included, goes to the end; a controlled `following` that does not answer stays at the end. Released from the
+start (`defaultFollowing={false}`) it opens at the same place. Messages that fill an empty thread are its
+history, not new, unless they are one, or two that end in a `pending` one. A new `own` message
 while released calls `scrollToEnd()`. A `pending` message that is still pending after `announceDelay` is
 announced as a wait once. One message is the tab stop, the newest until focus enters another; the arrow
 keys, Home and End move from a message itself and never from a control inside it. The focus of a removed
@@ -1078,11 +1081,15 @@ message goes to the next one, else the one before, else the Viewport.
 
 A press on a branch button keeps the button in place through `keepElement()`. A new `branch` or
 `branchCount`, from a press or the app, is announced, and the change that then replaces what follows the
-message is Log's `resync()`: neither counted nor announced.
+message is Log's `resync()`: neither counted nor announced. When the replies go first, the ones that
+come in their place are not new either, unless a single `own` or `pending` one comes. After a branch
+that was added only the same change is not.
 
-With a `Virtualizer` the rows are told by the keys of `getMessageThreadRows`; a message that is not
-mounted is scrolled to by its index and focused once it mounts, and an own one is followed only when its
-row mounts as it is added: call `scrollToEnd()` after sending. `test/primitive/message-thread.test.ts`
+With a `Virtualizer` the rows are told by the keys of `getMessageThreadRows`: a `date-` or `unread` row is
+no message. A message that is not mounted is scrolled to by its index and focused once it mounts, unless
+the focus or the reader went elsewhere since; the arrow keys reach it too. The Virtualizer keeps the last
+ten rows mounted (`keepTail()` of its handle), so a new message's author, text and `own` are known
+wherever the reader is. "Today" and "Yesterday" are read again after midnight and when the page is shown. `test/primitive/message-thread.test.ts`
 covers the state; `test/message-thread-layout.test.ts` needs layout and runs in a browser.
 
 ## Link Card

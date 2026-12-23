@@ -112,6 +112,33 @@ describe.skipIf(!isJSDOM)('messageThreadPrimitive', () => {
       expect(said()).toEqual([])
     })
 
+    it.each([
+      { name: 'several', loaded: [{}, {}, { own: true }] },
+      { name: 'one that is still written after others', loaded: [{}, {}, { pending: true }] },
+    ])('is silent for a conversation loaded into an empty thread: $name', async ({ loaded }) => {
+      const { message, said } = await render({ messages: [] })
+      loaded.forEach((given, index) => message(`${index}`, given))
+      await announced()
+      expect(said()).toEqual([])
+      message('new')
+      await announced()
+      expect(said()).toEqual(['Grace: Text new'])
+    })
+
+    it.each([
+      { name: 'a message', sent: [{}], expected: 'Grace: Text 0' },
+      {
+        name: 'a reply to an own one',
+        sent: [{ own: true }, { pending: true }],
+        expected: 'Grace is replying',
+      },
+    ])('says $name that starts an empty thread', async ({ sent, expected }) => {
+      const { message, said } = await render({ messages: [] })
+      sent.forEach((given, index) => message(`${index}`, given))
+      await announced()
+      expect(said()).toEqual([expected])
+    })
+
     it('says an own message that asks for it', async () => {
       const { message, said } = await render()
       message('own', { author: 'Ada', own: true, announce: true })
@@ -298,6 +325,72 @@ describe.skipIf(!isJSDOM)('messageThreadPrimitive', () => {
       expect(said()).toEqual([])
     })
 
+    describe('whose replies are loaded after the ones before went', () => {
+      const empty = async () => {
+        const rendered = await render({
+          messages: conversation,
+          options: { defaultFollowing: false },
+        })
+        const { messages } = rendered
+        messages[1].next.click()
+        messages[2].remove()
+        messages[3].remove()
+        await microtasks()
+        vi.advanceTimersByTime(7000)
+        expect(rendered.said()).toEqual([])
+        return rendered
+      }
+
+      it.each([
+        { name: 'one', loaded: [{}] },
+        { name: 'several, an own one last', loaded: [{}, { own: true }] },
+      ])('counts, says and follows none of them: $name', async ({ loaded }) => {
+        const { message, said, state } = await empty()
+        loaded.forEach((given, index) => message(`loaded-${index}`, given))
+        await announced()
+        expect(said()).toEqual([])
+        expect(state.unread).toBe(0)
+        expect(state.following).toBe(false)
+        message('new')
+        await announced()
+        expect(said()).toEqual(['Grace: Text new'])
+        expect(state.unread).toBe(1)
+      })
+
+      it('also when another branch is asked for in between', async () => {
+        const { messages, message, said, state } = await empty()
+        messages[1].next.click()
+        await microtasks()
+        vi.advanceTimersByTime(7000)
+        message('loaded')
+        await announced()
+        expect(said()).toEqual([])
+        expect(state.unread).toBe(0)
+      })
+
+      it('follows an own message sent into it', async () => {
+        const { message, state } = await empty()
+        message('own', { own: true })
+        await microtasks()
+        expect(state.following).toBe(true)
+      })
+    })
+
+    it('says the reply that is written for a branch that was added', async () => {
+      const branches = { branch: 0, branchCount: 1 }
+      const { messages, message, said } = await render({
+        messages: [conversation[0], { branches }, ...conversation.slice(2)],
+      })
+      messages[1].updateBranches({ branch: 1, branchCount: 2 })
+      messages[2].remove()
+      messages[3].remove()
+      await microtasks()
+      vi.advanceTimersByTime(7000)
+      message('reply', { pending: true })
+      await announced()
+      expect(said()).toEqual(['Grace is replying'])
+    })
+
     it('says a message that comes after a switch of the last one', async () => {
       const { messages, message, said } = await render({
         messages: conversation.slice(0, 2),
@@ -382,6 +475,20 @@ describe.skipIf(!isJSDOM)('messageThreadPrimitive', () => {
       expect(document.activeElement).toBe(messages[2].element)
     })
 
+    it('moves in the order the messages were given later', async () => {
+      const { messages, message } = await render({ messages: three })
+      const [a, b, c] = messages.map((each) => each.element)
+      b.before(c)
+      const last = message('3').element
+      await microtasks()
+      a.focus()
+      const order = [c, b, last]
+      for (const next of order) {
+        press(document.activeElement!, 'ArrowDown')
+        expect(document.activeElement).toBe(next)
+      }
+    })
+
     it('leaves the keys of a control inside a message to it', async () => {
       const { messages } = await render({ messages: three })
       const field = document.createElement('textarea')
@@ -404,6 +511,16 @@ describe.skipIf(!isJSDOM)('messageThreadPrimitive', () => {
       expect(document.activeElement).toBe(document.body)
       await microtasks()
       expect(document.activeElement).toBe(messages[to].element)
+    })
+
+    it('gives a message its focus back that a renderer moved as others came', async () => {
+      const { messages, message, content } = await render({ messages: three })
+      messages[1].actions.focus()
+      message('new')
+      content.insertBefore(messages[1].element, messages[0].element)
+      expect(document.activeElement).toBe(document.body)
+      await microtasks()
+      expect(document.activeElement).toBe(messages[1].element)
     })
 
     it('leaves the focus alone that had left the message before', async () => {
@@ -469,6 +586,24 @@ describe.skipIf(!isJSDOM)('messageThreadPrimitive', () => {
       expect(thread.messageThreadDate(instance.state, instance.options, { date: DATE }).text).toBe(
         'Yesterday',
       )
+    })
+
+    it.each([
+      { name: 'when the day ends', pass: () => vi.advanceTimersByTime(24 * 3_600_000) },
+      {
+        name: 'when the reader comes back to the page',
+        pass: () => {
+          vi.setSystemTime(DATE + 24 * 3_600_000)
+          document.dispatchEvent(new Event('visibilitychange'))
+        },
+      },
+    ])('counts the days again $name', async ({ pass }) => {
+      const { instance } = await render()
+      const text = () => thread.messageThreadDate(instance.state, instance.options, { date: DATE })
+      instance.hydrated()
+      expect(text().text).toBe('Today')
+      pass()
+      expect(text().text).toBe('Yesterday')
     })
   })
 

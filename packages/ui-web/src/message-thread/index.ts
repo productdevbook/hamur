@@ -31,6 +31,7 @@ const provides: PartHooks = { bind: (_, instance, { host }) => provideInstance(h
 /** A `<time>` of the day while the author wrote no content in the DateSeparator. */
 const dayHeading: PartHooks = {
   rebind: true,
+  attrs: (attrs) => ({ role: 'heading', 'aria-level': '3', ...attrs }),
   options: (host) => ({ key: keyOf(host) }),
   bind(element, instance, { host }) {
     const time = element.ownerDocument.createElement('time')
@@ -74,7 +75,11 @@ const message: Elements<typeof messageThreadMessagePrimitive, typeof messageThre
   defineParts(messageThreadMessagePrimitive, messageThreadMessageTags, {
     names: { root: 'hamur-message-thread-message', parts: 'hamur-message-thread' },
     parts: {
-      root: { ...provides, options: (host) => ({ root: instanceOf(host, 'message-thread') }) },
+      root: {
+        ...provides,
+        attrs: (attrs) => ({ role: 'article', ...attrs }),
+        options: (host) => ({ root: instanceOf(host, 'message-thread') }),
+      },
       time: {
         rebind: true,
         ...fallbackText((view, host) => {
