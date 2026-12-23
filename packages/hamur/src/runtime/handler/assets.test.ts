@@ -204,6 +204,7 @@ const pluginIslands: NonNullable<Manifest["islands"]> = {
     "island-libraries/react": { js: ["/_hamur/react.js"], css: [] },
     "island-libraries/html": { js: ["/_hamur/html.js"], css: [] },
     "island-app": { js: ["/_hamur/island-app.js"], css: [] },
+    "island-plugins": { js: ["/_hamur/island-plugins.js"], css: [] },
   },
   appLibraries: ["react"],
   plugins: [
@@ -285,7 +286,10 @@ test("an island page carries authz and the payload keys of its island plugins on
     "/_hamur/count.js",
     "/_hamur/html.js",
     "/_hamur/island-app.js",
+    "/_hamur/island-plugins.js",
   ])
+  expect(tableIslandKeys(html, false, [OWN])).toContain("island-plugins")
+  expect(tableIslandKeys(html, false)).not.toContain("island-plugins")
   const react = islandAssets(
     pluginManifest,
     pluginIslands,

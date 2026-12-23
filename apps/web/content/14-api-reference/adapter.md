@@ -1033,6 +1033,16 @@ interface CreateAppContextOptions {
 
 @include samples/api/app-context.ts
 
+### `headOf`, `asyncDataOf`, `wholeApp`
+
+An island page makes `app.head` and `app.asyncData` only when a module that reads them is on the page, so an adapter's hook reads each through the function that brings it. `headOf(app)` is `app.head` and `asyncDataOf(app)` is `app.asyncData`, each for a module that reads no other part. `wholeApp(app)` returns `app` itself with every part there, for a hook that hands the app to the user's code, as `useApp()` does; `null` and `undefined` are returned as they are. On a fully hydrated page and on the server every part is always there. A read of a part no module brought throws, and names `wholeApp`.
+
+```ts
+function headOf(app: AppContext): Head
+function asyncDataOf(app: AppContext): AsyncData
+function wholeApp<T extends AppContext | null | undefined>(app: T): T
+```
+
 ### `runtimeConfigOf`
 
 What `useRuntimeConfig()` of every adapter returns (`ClientRuntimeConfig` of `hamur/app`). It builds the object once per app context and returns that object on every call.
@@ -1941,6 +1951,25 @@ interface RouterSource {
   url?: URL
   unavailable?: (name: string) => Error
 }
+```
+
+### `routerFrom`
+
+The `RouterApi` of what an adapter's root holds: a `RouterApi` as it is, and one made with [`createRouterApi`](#createrouterapi-routersource) from a `RouterSource`, the same one on every call with that source. An island's root holds the source, so an island whose components read no router loads none. A `RouterSource` it takes has `baseURL`.
+
+```ts
+function routerFrom(held: RouterApi | RouterSource): RouterApi
+```
+
+### `islandHref`
+
+The `href` an island's root gives its components, from `IslandContext` or `ComponentRenderContext`: the URL of `ctx.href(path)`, or `withBase(path, ctx.baseURL)` without one. An island holds no route table, so a target that names a route throws the error `named(name)` makes.
+
+```ts
+function islandHref(
+  context: { href?(path: string): string; baseURL: string },
+  named: (name: string) => Error,
+): (to: string | RouteLocation) => string
 ```
 
 ### `navigationHook`, `NavigationHookKind`

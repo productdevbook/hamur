@@ -25,6 +25,9 @@ export const peekPart = <K extends keyof AppParts>(name: K): AppParts[K] | undef
 
 export function partOf<K extends keyof AppParts>(name: K): AppParts[K] {
   const part = parts[name]
-  if (!part) throw new Error(`No module of this island page loaded the "${name}" part of the app`)
+  if (!part)
+    throw new Error(
+      `The "${name}" part of the app is not on this island page: take the app through wholeApp(app) of hamur/adapter`,
+    )
   return part as AppParts[K]
 }

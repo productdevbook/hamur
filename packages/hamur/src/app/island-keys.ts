@@ -18,6 +18,9 @@ export const LIBRARY_CHUNKS = "island-libraries/"
 /** The chunk key of the islands' app on an island page (`src/runtime/island-app.ts`), which its first island to start loads. */
 export const ISLAND_APP_CHUNK = "island-app"
 
+/** The chunk key of what runs the plugins of an island page (`src/runtime/island-plugins.ts`), which the islands' app imports on a page that lists one. */
+export const ISLAND_PLUGINS_CHUNK = "island-plugins"
+
 /** The chunk key of the script a document with a foreign island loads when its client entry waits for an event (`src/runtime/islands-start.ts`). */
 export const ISLANDS_START_CHUNK = "islands-start"
 

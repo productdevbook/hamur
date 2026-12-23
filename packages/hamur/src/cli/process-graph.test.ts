@@ -47,7 +47,7 @@ const BASE = ["package.json", "src/build/{paths,source-condition}.ts", "src/log/
 
 const CONFIG = [
   ...BASE,
-  "src/app/{client-log,error,view-transition-option}.ts",
+  "src/app/{client-log,error,error-store,view-transition-option}.ts",
   "src/cli/modules.ts",
   "src/config/*.ts",
   "src/markdown/highlight/themes.ts",

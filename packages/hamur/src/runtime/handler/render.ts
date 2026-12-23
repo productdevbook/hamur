@@ -1108,7 +1108,7 @@ export async function pageResponse(
         ? chunkTable(
             manifest,
             islandPluginJs(manifest.islands, islandPlugins ?? []),
-            tableIslandKeys(islands.keys, false),
+            tableIslandKeys(islands.keys, false, islandPlugins),
             appId,
           )
         : undefined

@@ -7,6 +7,7 @@ import {
   type TrustedScriptURL,
 } from "./trusted.ts"
 import { logClient } from "./client-log.ts"
+import type { AppContext } from "./app.ts"
 import { providePart } from "./parts.ts"
 import type { SiteConfig } from "../shared/site.ts"
 import {
@@ -142,6 +143,9 @@ export interface Head {
   /** Client mode only: brings the document in line with the stacked entries. */
   apply(): void
 }
+
+/** The head of `app`, for a module that reads no other part of it: an island page makes it with this module. */
+export const headOf = (app: AppContext): Head => app.head
 
 export interface CreateHeadOptions {
   document?: HeadDocument

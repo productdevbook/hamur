@@ -3,7 +3,13 @@ import type { Manifest } from "../../build/context.ts"
 import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
 import { chunkClosure, positionsOf } from "../chunk-closure.ts"
 import { chunkPrefix } from "../../shared/app-id.ts"
-import { CHUNK_GRAPH_CHUNK, ISLAND_APP_CHUNK, ISLANDS_START_CHUNK, LIBRARY_CHUNKS } from "../../app/island-keys.ts"
+import {
+  CHUNK_GRAPH_CHUNK,
+  ISLAND_APP_CHUNK,
+  ISLAND_PLUGINS_CHUNK,
+  ISLANDS_START_CHUNK,
+  LIBRARY_CHUNKS,
+} from "../../app/island-keys.ts"
 import { renderedIslands } from "../../app/island.ts"
 import { renderedServerIslands } from "../../app/server-island.ts"
 import type { AppContext } from "../../app/app.ts"
@@ -175,7 +181,7 @@ export const islandPluginJs = (islands: NonNullable<Manifest["islands"]>, plugin
 /**
  * The islands runtime, the chunks of the page's island plugins (`plugins`), and the chunks an island page rendered, by chunk
  * key; the JS of a `lazy` key waits for its directive, and the islands' app (`island-app`) is preloaded when the page lists an
- * island plugin, or beside an island that starts at load whose library reads it (`islands.appLibraries`).
+ * island plugin, with what runs them (`island-plugins`), or beside an island that starts at load whose library reads it (`islands.appLibraries`).
  */
 export function islandAssets(
   manifest: Manifest,
@@ -191,7 +197,11 @@ export function islandAssets(
     eagerKeys.some(
       (key) => key.startsWith(LIBRARY_CHUNKS) && islands.appLibraries.includes(key.slice(LIBRARY_CHUNKS.length)),
     )
-  const eager = [...eagerKeys, ...(readsApp ? [ISLAND_APP_CHUNK] : [])].flatMap((key) => islands.chunks[key] ?? [])
+  const eager = [
+    ...eagerKeys,
+    ...(readsApp ? [ISLAND_APP_CHUNK] : []),
+    ...(plugins.length ? [ISLAND_PLUGINS_CHUNK] : []),
+  ].flatMap((key) => islands.chunks[key] ?? [])
   const { runtime = "" } = islands
   return {
     entry: runtime,
@@ -252,11 +262,16 @@ export function routeChunkTable(
   return table
 }
 
-/** The island keys of the chunk table of a page that rendered the islands `keys`: those, `islands-runtime` on a fully hydrated page and `chunk-graph` on an island page, `island-app` and `swap`. */
-export const tableIslandKeys = (keys: readonly string[], hydrated: boolean): string[] => [
+/** The island keys of the chunk table of a page that rendered the islands `keys`: those, `islands-runtime` on a fully hydrated page and `chunk-graph` on an island page, `island-app`, `island-plugins` when the page lists `plugins`, and `swap`. */
+export const tableIslandKeys = (
+  keys: readonly string[],
+  hydrated: boolean,
+  plugins: readonly string[] = [],
+): string[] => [
   ...keys,
   ...(hydrated ? [FOREIGN_RUNTIME] : [CHUNK_GRAPH_CHUNK]),
   ISLAND_APP_CHUNK,
+  ...(plugins.length ? [ISLAND_PLUGINS_CHUNK] : []),
   "swap",
 ]
 
