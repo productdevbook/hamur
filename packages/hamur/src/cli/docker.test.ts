@@ -155,6 +155,24 @@ describe("HEALTHCHECK", () => {
   }
 })
 
+test("the build stage copies the lockfile beside package.json, whichever package manager wrote it", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-docker-"))
+  const copied = async () => {
+    await rm(join(root, "Dockerfile"), { force: true })
+    await writeDockerFiles(root, "bun", () => {})
+    return /^COPY package\.json (.+) \.\/$/m.exec(await Bun.file(join(root, "Dockerfile")).text())?.[1]
+  }
+  try {
+    expect(await copied()).toBe("bun.lock*")
+    for (const lockfile of ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock"]) {
+      await Bun.write(join(root, lockfile), "")
+      expect(await copied()).toBe(`${lockfile}*`)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test("writeDockerFiles writes once and leaves existing files", async () => {
   const root = await mkdtemp(join(tmpdir(), "hamur-docker-"))
   try {
