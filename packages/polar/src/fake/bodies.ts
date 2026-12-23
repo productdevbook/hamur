@@ -70,7 +70,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
   })
 
   const checkoutStatus = (row: FakeCheckout, now: string) =>
-    row.paid ? "succeeded" : row.expiresAt <= now ? "expired" : "open"
+    row.paid ? (row.confirming > 0 ? "confirmed" : "succeeded") : row.expiresAt <= now ? "expired" : "open"
 
   return {
     customer,
@@ -120,6 +120,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
           properties: {},
         })),
       active_meters: catalog.meters.flatMap((meter) => {
+        if (row.deletedAt !== null) return []
         const first = data.usage.find(
           ({ externalCustomerId, name }) =>
             row.externalId !== null && externalCustomerId === row.externalId && name === meter,
@@ -156,6 +157,8 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
       const product = catalog.held(row.product, subscription?.interval ?? null)
       const held = customerOf(data, row.customer)
       const orderProduct = catalog.orderProduct(product, data.createdAt)
+      const total = row.amount + row.tax
+      const refundedTax = Math.round((row.tax * row.refunded) / row.amount)
       return {
         id: row.id,
         ...dates(row.createdAt),
@@ -170,13 +173,13 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
         subtotal_amount: row.amount,
         discount_amount: 0,
         net_amount: row.amount,
-        tax_amount: 0,
-        tax_behavior: null,
-        total_amount: row.amount,
+        tax_amount: row.tax,
+        tax_behavior: row.tax ? "exclusive" : null,
+        total_amount: total,
         applied_balance_amount: 0,
-        due_amount: row.paid ? 0 : row.amount,
+        due_amount: row.paid ? 0 : total,
         refunded_amount: row.refunded,
-        refunded_tax_amount: 0,
+        refunded_tax_amount: refundedTax,
         currency: CURRENCY,
         billing_reason: row.reason,
         billing_name: held.name,
@@ -216,7 +219,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
         ],
         description: orderProduct.name,
         refundable_amount: row.paid ? row.amount - row.refunded : 0,
-        refundable_tax_amount: 0,
+        refundable_tax_amount: row.paid ? row.tax - refundedTax : 0,
       }
     },
 

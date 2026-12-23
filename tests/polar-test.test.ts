@@ -124,6 +124,7 @@ test("Polar being down leaves access as it was", async () => {
   expect(await status()).toBe(200)
   expect((await ask("/buy", { method: "POST" })).status).toBe(503)
   await fakePolar.fail(null)
+  await fakePolar.lag({ payment: 1, state: 1 })
   expect((await ask("/buy", { method: "POST" })).status).toBe(200)
 })
 
@@ -135,10 +136,12 @@ test("a checkout is paid on its page without a script, before the app's own guar
   expect(await page.text()).toContain("no money moves")
   const paid = await fetch(path, {
     method: "POST",
-    body: new URLSearchParams({ action: "pay", email: "ada@example.com", success_url: "https://evil.example/" }),
+    body: new URLSearchParams({ action: "pay", email: "ada@shop.test", success_url: "https://evil.example/" }),
     redirect: "manual",
   })
-  expect([paid.status, paid.headers.get("location")]).toEqual([303, "https://acme.dev/account"])
+  const location = new URL(paid.headers.get("location")!)
+  expect([paid.status, location.origin + location.pathname]).toEqual([303, "https://acme.dev/account"])
+  expect([...location.searchParams.keys()]).toEqual(["customer_session_token"])
   expect(await status()).toBe(200)
 })
 

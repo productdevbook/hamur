@@ -3,7 +3,7 @@ import { isObject } from "../server/state.ts"
 import { isBillable, type Actions } from "./actions.ts"
 import type { Bodies } from "./bodies.ts"
 import { idOf, ORGANIZATION, type Catalog, type CatalogProduct } from "./catalog.ts"
-import type { Change, FakeCustomer, FakeStore } from "./data.ts"
+import type { Change, FakeCustomer, FakeData, FakeStore } from "./data.ts"
 
 interface Call {
   change: Change
@@ -80,11 +80,38 @@ function text(body: Record<string, unknown>, field: string, kind: string[] = [])
 
 function email(body: Record<string, unknown>, field: string, kind: string[] = []): string | null {
   const value = text(body, field, kind)
-  if (value !== null && !isEmail(value)) throw wrong([...kind, field], "value is not a valid email address", value)
-  return value
+  const problem = value === null ? undefined : emailProblem(value)
+  if (!problem) return value
+  const { msg, ctx } = problem
+  throw invalid({ type: "value_error", loc: ["body", ...kind, field], msg, input: value, ...(ctx && { ctx }) })
 }
 
-export const isEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@.]+$/.test(value)
+/**
+ * Domains without mail, and names nobody can register. `.test` is one of those too, and the fake takes it: the customers
+ * that `fakePolar` makes have an address there.
+ */
+const NO_MAIL = /(?:^|\.)(?:example(?:\.(?:com|net|org))?|invalid|localhost)$/i
+
+interface EmailProblem {
+  msg: string
+  reason?: string
+  ctx?: Record<string, unknown>
+}
+
+/** Why Polar takes no customer with this address; it looks up whether the domain takes mail. */
+export function emailProblem(value: string): EmailProblem | undefined {
+  const domain = /^[^\s@]+@([^\s@]+)$/.exec(value)?.[1]
+  const msg = "value is not a valid email address"
+  if (domain === undefined) return { msg }
+  if (!domain.includes(".")) {
+    const reason = "The part after the @-sign is not valid. It should have a period."
+    return { msg: `${msg}: ${reason}`, reason, ctx: { reason } }
+  }
+  if (domain.split(".").includes("")) return { msg }
+  if (!NO_MAIL.test(domain)) return undefined
+  const reason = `The domain name ${domain} does not accept email.`
+  return { msg: `${value} is not a valid email address: ${reason}`, reason, ctx: { email: value, reason } }
+}
 
 function address(body: Record<string, unknown>, field: string, kind: string[] = []): string | null {
   const value = text(body, field, kind)
@@ -142,7 +169,7 @@ function page<T extends object>(query: URLSearchParams, rows: T[], filters: Filt
   }
 }
 
-/** Every product and meter of the fake is on sale. */
+/** Polar counts what is archived as live too. */
 const onSale = (_row: unknown, values: string[]) => values.includes("live")
 
 export interface ApiOptions {
@@ -157,7 +184,8 @@ export interface ApiOptions {
 
 /** Polar's API over the data of the store: the calls that `POLAR_FIELDS` lists, each answered as version 2027-01 does. */
 export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: ApiOptions) {
-  const byExternalId = ({ data }: Change, id: string) => data.customers.find((customer) => customer.externalId === id)
+  const byExternalId = ({ data }: Change, id: string) =>
+    data.customers.find((customer) => customer.externalId === id && customer.deletedAt === null)
 
   function customerWith(change: Change, id: string): FakeCustomer {
     const customer = byExternalId(change, id)
@@ -167,14 +195,29 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
 
   function product(found: CatalogProduct | undefined, field: Array<string | number>, input: unknown): CatalogProduct {
     if (!found) throw refused(field, "Product does not exist.", input)
+    if (found.archived) throw refused(field, "Product is archived.", input)
     return found
   }
+
+  /** The products of the config, and those that were sold before the config lost them, which are archived. */
+  function productsIn({ subscriptions, orders }: FakeData): CatalogProduct[] {
+    const sold = [...subscriptions, ...orders].map((row) => row.product)
+    const lost = [...new Set(sold)].filter((name) => !catalog.names.includes(name))
+    return [
+      ...catalog.names.map((name) => catalog.sold(name)!),
+      ...lost.map((name) => catalog.held(name, subscriptions.find((row) => row.product === name)?.interval ?? null)),
+    ]
+  }
+
+  /** The product with the app's ID, or with Polar's. */
+  const productWith = (data: FakeData, by: "name" | "id", value: string) =>
+    productsIn(data).find(({ name }) => (by === "name" ? name : idOf(`product:${name}`)) === value)
 
   /** The kind of checkout Polar takes a body for, which it names before each field that is wrong. */
   const kindOf = (body: Record<string, unknown>) => (body.external_products === undefined ? "products" : "external")
 
   /** The products a checkout is asked for, by the app's IDs or by Polar's. */
-  function productsOf(body: Record<string, unknown>): CatalogProduct[] {
+  function productsOf(data: FakeData, body: Record<string, unknown>): CatalogProduct[] {
     const kind = kindOf(body)
     const field = kind === "products" ? "products" : "external_products"
     const value = body[field]
@@ -184,7 +227,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     if (value.length === 0)
       throw wrong(place, "List should have at least 1 item after validation, not 0", value, "too_short")
     return value.map((name: unknown, at) =>
-      product(field === "products" ? catalog.byId(String(name)) : catalog.sold(String(name)), [field, at], name),
+      product(productWith(data, field === "products" ? "id" : "name", String(name)), [field, at], name),
     )
   }
 
@@ -236,7 +279,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
   const operations: Record<keyof typeof POLAR_FIELDS.operations, (call: Call) => Answer> = {
     "POST /v1/checkouts/"({ change, body }) {
       known(body, [...POLAR_FIELDS.schemas.CheckoutProductsExternalCreate, "products"])
-      const products = productsOf(body)
+      const products = productsOf(change.data, body)
       const kind = [kindOf(body)]
       const externalCustomerId = text(body, "external_customer_id", kind)
       const customer = externalCustomerId === null ? undefined : byExternalId(change, externalCustomerId)
@@ -250,6 +293,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         createdAt,
         expiresAt: new Date(Date.parse(createdAt) + 24 * HOUR).toISOString(),
         paid: false,
+        confirming: 0,
         declined: false,
         products: products.map(({ name }) => name),
         customer: customer?.id ?? null,
@@ -269,7 +313,9 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     "GET /v1/checkouts/{id}"({ change, key }) {
       const row = change.data.checkouts.find(({ id }) => id === key)
       if (!row) throw notFound()
-      return { status: 200, body: bodies.checkout(change.data, row, change.now()) }
+      const body = bodies.checkout(change.data, row, change.now())
+      if (row.confirming > 0) row.confirming--
+      return { status: 200, body }
     },
 
     "POST /v1/customer-sessions/"({ change, body }) {
@@ -278,17 +324,25 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       if (id === null) throw wrong("external_customer_id", "Field required", body, "missing")
       const customer = byExternalId(change, id)
       if (!customer) throw refused("external_customer_id", "Customer does not exist.", id)
-      const createdAt = change.now()
-      const row = {
-        id: crypto.randomUUID(),
-        token: `polar_cst_${crypto.randomUUID().replaceAll("-", "")}`,
-        createdAt,
-        expiresAt: new Date(Date.parse(createdAt) + HOUR).toISOString(),
-        customer: customer.id,
-        returnUrl: address(body, "return_url"),
-      }
-      change.data.sessions.push(row)
+      const row = actions.openSession(change, customer.id, address(body, "return_url"))
       return { status: 201, body: bodies.session(change.data, row) }
+    },
+
+    "POST /v1/customers/"({ change, body }) {
+      const kind = ["individual"]
+      known(body, POLAR_FIELDS.schemas.CustomerIndividualCreate)
+      const mail = email(body, "email", kind)
+      if (mail === null) throw wrong([...kind, "email"], "Field required", body, "missing")
+      const externalId = text(body, "external_id", kind)
+      const name = text(body, "name", kind)
+      const held = change.data.customers.filter(({ deletedAt }) => deletedAt === null)
+      if (held.some((other) => other.email.toLowerCase() === mail.toLowerCase()))
+        throw refused("email", "A customer with this email address already exists.", mail)
+      if (externalId !== null && byExternalId(change, externalId))
+        throw refused("external_id", "A customer with this external ID already exists.", externalId)
+      const customer = actions.addCustomer(change, { externalId, email: mail, name })
+      actions.sendState(change, customer)
+      return { status: 201, body: bodies.customer(customer) }
     },
 
     "GET /v1/customers/"({ change: { data }, query }) {
@@ -335,7 +389,11 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     },
 
     "GET /v1/customers/external/{external_id}/state"({ change, key }) {
-      return { status: 200, body: bodies.state(change.data, customerWith(change, key)) }
+      const customer = customerWith(change, key)
+      const old = change.data.stale.find((stale) => stale.customer === customer.id && stale.reads > 0)
+      if (!old) return { status: 200, body: bodies.state(change.data, customer) }
+      old.reads--
+      return { status: 200, body: old.state }
     },
 
     "DELETE /v1/customers/external/{external_id}"({ change, key, query }) {
@@ -364,6 +422,8 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       if (!row) throw notFound()
       known(body, ["external_product_id", "product_id", "cancel_at_period_end", "revoke"])
       if (Object.keys(body).length !== 1) throw new Unanswered()
+      const customer = change.data.customers.find(({ id }) => id === row.customer)!
+      const before = bodies.state(change.data, customer)
       const cancelled = () =>
         new Refusal(
           403,
@@ -390,10 +450,13 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         const name = text(body, field)
         if (name === null) throw new Unanswered()
         if (!isBillable(row) || row.cancelAtPeriodEnd) throw cancelled()
-        const next = product(field === "product_id" ? catalog.byId(name) : catalog.sold(name), [field], name)
+        const next = product(productWith(change.data, field === "product_id" ? "id" : "name", name), [field], name)
         if (next.interval === null) throw refused(field, "Product is not recurring.", name)
         actions.changeProduct(change, row, next)
       }
+      const reads = change.data.lag.state
+      change.data.stale = change.data.stale.filter((old) => old.customer !== customer.id)
+      if (reads > 0) change.data.stale.push({ customer: customer.id, reads, state: before })
       return { status: 200, body: bodies.subscription(change.data, row) }
     },
 
@@ -421,7 +484,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     },
 
     "GET /v1/products/"({ change: { data }, query }) {
-      const rows = catalog.names.map((name) => catalog.product(catalog.sold(name)!, data.createdAt))
+      const rows = productsIn(data).map((row) => catalog.product(row, data.createdAt))
       return page(
         query,
         rows,
@@ -431,7 +494,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     },
 
     "GET /v1/products/{id}"({ change: { data }, key }) {
-      const found = catalog.byId(key)
+      const found = productWith(data, "id", key)
       if (!found) throw notFound()
       return { status: 200, body: catalog.product(found, data.createdAt) }
     },
