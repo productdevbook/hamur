@@ -10,6 +10,8 @@ export type Match =
   | { kind: "call"; name: string }
   | { kind: "element"; name: string }
   | { kind: "attribute"; name: string }
+  /** A read of a member, in code or in a template: `error.statusCode`. */
+  | { kind: "property"; name: string }
   | { kind: "config"; key: string }
   | { kind: "module"; name: string }
   | { kind: "file"; glob: string }
@@ -111,6 +113,10 @@ export interface FixResult {
   door?: string[]
   /** Names the rewritten file now imports, merged into its imports as a row's are. */
   imports?: Array<{ from: string; name: string }>
+  /** Names of the source that are, in this file, not what their rows write: the name `to` of `from`, or left for the reason `left`. */
+  names?: Record<string, { to: string; from: string; note: string } | { left: string }>
+  /** The default export of the rewritten file goes in `middleware` of `defineServer` in the door. */
+  middleware?: true
   /** Imports the rewrite leaves unused, by the offset of their statement: the binding `name`, or the whole statement. */
   unused?: Array<{ at: number; name?: string }>
   /** Files the rewrite creates, relative to `dir`, each with the names it exports for the door. */

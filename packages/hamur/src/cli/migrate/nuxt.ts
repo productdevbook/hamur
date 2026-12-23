@@ -1,5 +1,6 @@
 import { closing, findCalls, parseImports, type Edit } from "../../build/source-scan.ts"
 import { literalOf } from "../../scan/page-meta.ts"
+import { middlewareCookies, providedNames, redirectStatus } from "./nuxt-names.ts"
 import { createErrorKeys, nuxtLinkProps } from "./renames.ts"
 import type { FixResult, Match, MigrationRow, MigrationSource, Rewrite, SourceFile, Status } from "./types.ts"
 
@@ -126,7 +127,7 @@ function modules(
   ])
 }
 
-const ROOT_DIRS = ["pages", "layouts", "middleware", "plugins", "composables", "utils", "components"]
+const ROOT_DIRS = ["pages", "layouts", "middleware", "plugins", "composables", "utils", "components", "stores"]
 const ROOT_FILES = ["app.vue", "error.vue"]
 const PUBLIC_CONFIG =
   "move its keys under `runtimeConfig.public` in `hamur.config.ts`; read them with `useRuntimeConfig().public`"
@@ -201,6 +202,13 @@ const vueApis: Api[] = [
 
 /** Names a module of the app adds to the auto-imports, listed for the modules the trial apps use; each applies when the app depends on one of the packages. */
 const moduleApis: Api[] = [
+  ...["defineStore", "storeToRefs", "acceptHMRUpdate"].map((name): Api => ({
+    name,
+    from: "pinia",
+    status: "manual",
+    note: "added by `@pinia/nuxt`",
+    when: ["@pinia/nuxt"],
+  })),
   {
     name: "useBreakpoints",
     from: "@vueuse/core",
@@ -292,13 +300,20 @@ const appApis: Api[] = [
   { name: "showError", from: VUE, status: "same" },
   { name: "clearError", from: VUE, status: "same" },
   { name: "createError", from: APP, status: "same" },
+  {
+    name: "NuxtError",
+    to: "ErrorPageProps",
+    from: APP,
+    status: "manual",
+    note: "the type of the `error` prop of `app/error.vue`, with `status` and `statusText`",
+  },
   { name: "isNuxtError", to: "isHamurError", from: APP, status: "manual", note: RENAMED },
   {
     name: "useNuxtApp",
     to: "useApp",
     from: VUE,
     status: "manual",
-    note: "the app holds `state`, `hooks`, `config` and what plugins `provide`",
+    note: "the app holds `state`, `hooks`, `config` and what plugins `provide`, without a `$` before its name",
   },
   {
     name: "defineNuxtPlugin",
@@ -495,13 +510,8 @@ function handlerAt(
   return { params, param: name, end }
 }
 
-/** A Nitro route file's `export default defineEventHandler(fn)` becomes a named raw handler with its `route`, for the door. */
-function route(file: SourceFile): FixResult {
-  const leave = (reason: string): FixResult => ({ edits: [], left: [{ at: 0, reason }] })
-  const shape = routeOf(file.path)
-  if (!shape)
-    return leave("the file name is not a route Hamur can write; write `defineHandler({ route, raw: true })` by hand")
-  const { source, masked } = file
+/** The `export default defineEventHandler(…)` of a Nitro file: where `export`, the callee and the parenthesis are, and the function written in place as its argument. */
+function defaultHandler(source: string, masked: string) {
   const callees = new Set(["defineEventHandler"])
   for (const statement of parseImports(source, masked)) {
     if (statement.specifier === "h3" || statement.specifier === "nuxt/server")
@@ -511,20 +521,32 @@ function route(file: SourceFile): FixResult {
   const exported = new RegExp(
     `(?<![\\w$.])export\\s+default\\s+(${[...callees].map((name) => name.replace(/\$/g, "\\$")).join("|")})\\s*\\(`,
   ).exec(masked)
+  if (!exported) return undefined
+  const open = exported.index + exported[0].length - 1
+  const close = closing(masked, open)
+  const fn = close === -1 ? undefined : handlerAt(masked, source, open + 1, close)
+  return { start: exported.index, callee: exported.index + exported[0].lastIndexOf(exported[1]!), open, fn }
+}
+
+/** A Nitro route file's `export default defineEventHandler(fn)` becomes a named raw handler with its `route`, for the door. */
+function route(file: SourceFile): FixResult {
+  const leave = (reason: string): FixResult => ({ edits: [], left: [{ at: 0, reason }] })
+  const shape = routeOf(file.path)
+  if (!shape)
+    return leave("the file name is not a route Hamur can write; write `defineHandler({ route, raw: true })` by hand")
+  const { source, masked } = file
+  const exported = defaultHandler(source, masked)
   if (!exported)
     return leave(
       "the default export is not `defineEventHandler(…)`; write `defineHandler({ route, raw: true })` by hand",
     )
-  const callee = exported.index + exported[0].lastIndexOf(exported[1]!)
-  const open = exported.index + exported[0].length - 1
-  const close = closing(masked, open)
-  const handler = close === -1 ? undefined : handlerAt(masked, source, open + 1, close)
+  const { start, callee, open, fn: handler } = exported
   if (!handler)
     return leave(
       "the handler is not a function of the event written in place; write `defineHandler({ route, raw: true, handler })` by hand",
     )
   const edits: Edit[] = [
-    { start: exported.index, end: callee, text: `export const ${shape.name} = ` },
+    { start, end: callee, text: `export const ${shape.name} = ` },
     {
       start: open + 1,
       end: open + 1,
@@ -535,6 +557,38 @@ function route(file: SourceFile): FixResult {
     edits.push({ ...handler.params, text: `(_, { event${handler.param === "event" ? "" : `: ${handler.param}`} })` })
   edits.push({ start: handler.end, end: handler.end, text: " }" })
   return { edits, left: [], door: [shape.name] }
+}
+
+/** A Nitro middleware's `export default defineEventHandler((event) => …)` becomes `defineMiddleware(({ event }) => …)`, for `middleware` of the door. */
+function step(file: SourceFile): FixResult {
+  const { source, masked } = file
+  const names: FixResult["names"] = {
+    defineEventHandler: {
+      to: "defineMiddleware",
+      from: SERVER,
+      note: "a step before each request takes `({ event })`; it goes in `middleware` of `defineServer`",
+    },
+  }
+  const handler = defaultHandler(source, masked)?.fn
+  if (!handler)
+    return {
+      edits: [],
+      left: [
+        {
+          at: 0,
+          reason:
+            "the default export is not `defineEventHandler` of a function written in place; write `defineMiddleware` by hand",
+        },
+      ],
+      names,
+    }
+  const { params, param } = handler
+  return {
+    edits: param === undefined ? [] : [{ ...params, text: `({ event${param === "event" ? "" : `: ${param}`} })` }],
+    left: [],
+    names,
+    middleware: true,
+  }
 }
 
 /**
@@ -755,6 +809,16 @@ export const nuxt: MigrationSource = {
       hamur: `${code(list)} of ${code("defineServer")}`,
       status: "manual",
       note: "listed in `server/index.ts`, in the order written",
+      ...(list === "middleware" ? { rewrite: { kind: "transform" as const, name: "step" } } : {}),
+    })),
+    ...[
+      ["statusCode", "status"],
+      ["statusMessage", "statusText"],
+    ].map(([name, to]): MigrationRow => ({
+      match: { kind: "property", name: name! },
+      hamur: code(to!),
+      status: "manual",
+      note: `the errors of Hamur, and the JSON body of an API's error, have \`${to}\`; another package's object keeps its own name`,
     })),
     {
       match: { kind: "dependency", name: "nuxt" },
@@ -814,18 +878,9 @@ export const nuxt: MigrationSource = {
         "pageTransition",
         "layoutTransition",
       ].map((key) => ({ key: `app.${key}`, status: "same" as const })),
-      ...[
-        "runtimeConfig",
-        "routeRules",
-        "devServer",
-        "srcDir",
-        "serverDir",
-        "buildDir",
-        "rootDir",
-        "dev",
-        "ignore",
-        "ignorePrefix",
-      ].map((key) => ({ key, status: "same" as const })),
+      ...["routeRules", "devServer", "srcDir", "serverDir", "buildDir", "rootDir", "dev", "ignore", "ignorePrefix"].map(
+        (key) => ({ key, status: "same" as const }),
+      ),
       { key: "modules", to: "use", status: "same" as const },
       ...["image", "i18n"].map((key) => ({
         key,
@@ -865,7 +920,17 @@ export const nuxt: MigrationSource = {
         note: 'put each plugin in `app/plugins/`, or re-export it from a file there (`export { default } from "@acme/analytics/plugin"`)',
       },
       { key: "hooks", status: "manual", note: "build hooks, whose names differ from Nuxt's" },
-      { key: "devtools", status: "manual", note: "with `@hamur/devtools` in `use`" },
+      {
+        key: "runtimeConfig",
+        status: "manual",
+        note: 'a `NUXT_` variable no longer replaces a key: declare each one in `app/env.ts` and write `env("NAME")` as the value',
+      },
+      {
+        key: "devtools",
+        status: "none",
+        note: "its options go in the call of a module: `bun add -d @hamur/devtools`, then `devtools({ … })` in `use`",
+        remove: true,
+      },
       {
         key: "nitro",
         to: "server",
@@ -1004,6 +1069,13 @@ export const nuxt: MigrationSource = {
         note: "`bun add -d @hamur/tailwind` and list it in `use`; see `docs/styling.md`",
       },
       {
+        name: "@pinia/nuxt",
+        to: "pinia",
+        module: false,
+        key: "pinia",
+        note: "`pinia` runs from an app plugin that you write, see `docs/recipes/pinia.md`",
+      },
+      {
         name: "@nuxt/ui",
         key: "ui",
         note: "does not run; its components run through a Bun plugin of your own, see `docs/nuxt-ui.md`",
@@ -1021,6 +1093,6 @@ export const nuxt: MigrationSource = {
       },
     ]),
   ],
-  transforms: { route, pageMeta, layout },
-  renames: { createErrorKeys, nuxtLinkProps },
+  transforms: { route, step, pageMeta, layout },
+  renames: { createErrorKeys, nuxtLinkProps, redirectStatus, providedNames, middlewareCookies },
 }
