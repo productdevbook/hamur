@@ -224,6 +224,39 @@ insert into hamur_exec (v) values ('a; -- not a comment');
     })
 
     if (transactions) {
+      if (dialect === "sqlite") {
+        test("SQLite keeps the transaction usable on an ordinary constraint error", async () => {
+          await clear()
+          await db.transaction(async (tx) => {
+            await tx.run`insert into hamur_suite (v) values ('first')`
+            await expect(Promise.resolve(tx.run`insert into hamur_suite (v) values (null)`)).rejects.toThrow()
+            await tx.run`insert into hamur_suite (v) values ('second')`
+          })
+          expect(await values()).toEqual(["first", "second"])
+        })
+
+        for (const batch of [false, true]) {
+          test(`SQLite preserves a statement error after ROLLBACK conflict resolution (batch=${batch})`, async () => {
+            await clear()
+            let message = ""
+            const failed = db.transaction(async (tx) => {
+              await tx.run`insert into hamur_suite (v) values ('first')`
+              const invalid = tx.run`insert or rollback into hamur_suite (v) values (null)`
+              try {
+                if (batch) await tx.batch([invalid])
+                else await invalid
+              } catch (error) {
+                message = (error as Error).message
+              }
+              await tx.run`insert into hamur_suite (v) values ('second')`
+            })
+            await expect(failed).rejects.toThrow()
+            expect(await values()).toEqual([])
+            expect(message.includes("NOT NULL")).toBe(true)
+          })
+        }
+      }
+
       test("transaction commits when fn resolves", async () => {
         await clear()
         const result = await db.transaction(async (tx) => {
