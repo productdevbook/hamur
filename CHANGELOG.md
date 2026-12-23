@@ -1,5 +1,264 @@
 # Changelog
 
+## 0.6.0 (2026-12-23)
+
+The reads release. A page, a layout and a slot page now name their data in the file itself, and load files are gone:
+
+```tsx
+import { param, read, useData } from "@hamur/adapter-react"
+import { getPost } from "#server"
+
+export const reads = { post: read(getPost, { id: param("id") }) }
+
+export default function Post() {
+  const { post } = useData(reads)
+  return <h1>{post.title}</h1>
+}
+```
+
+The build reads that declaration without running it. So a click can ask for the data beside the page's code instead of after it, a value is kept by its handler and its input, and `hamur routes` lists what each page reads and when it starts. [Data](https://server.hamur.dev/data) shows all of it.
+
+The rest of the release: a server built by `hamur` runs on Node 26 or newer, or on Bun; `hamur audit` reports how a built site loads, and `hamur audit --rules seo` replaces `hamur seo audit`; a Qwik page can hold islands of other libraries; and the server and the build do less work for each request and page.
+
+**Upgrading:** run `hamur upgrade --major`, commit, then `hamur upgrade --fix --dry-run` to see the change and `hamur upgrade --fix` to write it. It moves a load file into its page, writes a handler in `server/` where the load had code of its own, and prints a line for each file to check or to finish by hand. [From `.load.ts` to `reads`](https://server.hamur.dev/cli#from-loadts-to-reads) has the rules.
+
+### From load files to reads
+
+#### Load files fail the build
+
+A `.load` file beside a page or a layout stops the build and `hamur dev`:
+
+```text
+HAMUR_E1507 load files are gone; the page names its data in export const reads. Run: hamur upgrade --fix
+```
+
+The command does not read a `.load.tsx` or `.load.jsx` file. Write its reads by hand and delete it.
+
+#### What `hamur upgrade --fix` leaves to you
+
+It leaves a load file as it is, with the reason and the line, when a part of it has no new place:
+
+- constants and values of the URL, which the component can hold itself
+- `parent()`, `context`, `depends()`, `prime()`, the `fetch` of the load and the whole `query`
+- `head`, `headers` and `blocking = false`
+- a call of a handler that is not a `GET`, or of a module's API
+- data that another file reads with `useRouteData`, `useMatches` or `useData`
+- code of its own on a page that ran its load on the server alone, since a handler has an address anyone can call
+- a load file beside a Markdown page, in a layer, or imported by another file
+
+The [full list](https://server.hamur.dev/cli#from-loadts-to-reads) is in the docs. Read each handler it wrote: check what it answers to a caller that is not the page. Route middleware of the page does not stand before that address.
+
+#### What to write instead
+
+| Gone                                                 | Write                                                                                                                             |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `load`                                               | `export const reads`, with a `GET` handler, or a function of `app/` in an app without a server                                    |
+| a promise the load did not await, `blocking = false` | `read(fn, input, { lazy: true })` and `Await`                                                                                     |
+| `params`                                             | `param("id")` for each                                                                                                            |
+| `query`, `search`, `searchKeys`                      | `searchParam("page")` for each key. For keys you cannot name, `useAsyncData(handler, () => input)` in the component               |
+| `parent()`, one load that waits for another          | one handler that calls the other. During one request a `GET` handler runs once per input                                          |
+| `context`, a value of route middleware               | the handler's own `middleware`                                                                                                    |
+| `draft`                                              | `useDraftMode(event).enabled` in the handler                                                                                      |
+| a load that skips its call                           | a handler that answers with an empty value                                                                                        |
+| a constant, a spread or a computed input             | a literal in the declaration, or the code in the handler                                                                          |
+| `depends("posts")` and `router.refresh("posts")`     | `router.refresh(listPosts)`, or `router.refresh([getPost, listPosts])`                                                            |
+| `untrack`, `noteDependency`                          | nothing: a read depends on its handler and its input                                                                              |
+| `prime`                                              | nothing: `useAsyncData(handler, input)` takes the value of a read with the same handler and input                                 |
+| `head`                                               | `useHead` or `useSeoMeta` in the component, with the data of the read                                                             |
+| `headers`, `parentHeaders`, `setHeaders`             | `useResponseHeader` in the component, or a route rule for a fixed value                                                           |
+| `serialization`                                      | nothing for `"always"`. To keep data out of the document, an [island page](https://server.hamur.dev/rendering-modes#island-pages) |
+| `entries` as a function                              | a literal list, or a handler: `export const entries = listPostParams` in the page                                                 |
+| `export const dynamicParams`                         | `meta.dynamicParams` in the page                                                                                                  |
+
+#### Changed and removed names
+
+- **`useData()` takes its declaration.** Write `useData(reads)`, in Angular `injectData(reads)`. `useData()`, `useData<T>()` and `useData("name")` are gone. For the data of a page or a layout above, import its `reads` and pass them.
+- **`useRouteData`** is gone, with `injectRouteData`, `RouteDataName` and `RouteDataOf`. `useMatches()` stays; the `data` of a match holds the values by the name of the read.
+- **`router.refresh("key")`** runs the `useAsyncData` and `useFetch` entries of that key and nothing of the page. Name the handler to run a read again.
+- **`navigate(to, { refresh: ["key"] })`** is gone. Call `router.refresh(handler)` after the navigation, or pass `refreshAll: true`.
+- **`router.prefetch(to)`** still resolves to `{ type: "loaded" }`, without `data`.
+- **`hamur/app`** no longer exports `Load`, `LoadContext`, `LoadHead`, `Loader`, `LoaderContext`, `SharedLoaderContext`, `LoaderData`, `HamurLoaders` and `noteDependency`. The generated `Route.Load`, `Route.LoadContext`, `Route.LoadData` and `Route.ParentData` are gone too.
+- **`@hamur/i18n/load`** is gone. In a handler, use `useTranslation(event)` of `@hamur/i18n/server`, and pass the locale of the page with `param("locale")`.
+- **`app.prefetchPreloadTags`** is gone from the config: it worked on the `head` of a load file. Delete it.
+- **`hamur add loader`** and `hamur add page --loader` are gone. Use `hamur add page <name> --read <handler>`.
+- **`page:data`**: `data` holds the values by route name and then by the name of the read, as in `data["blog-slug"].post`.
+- **`hamur/test`**: the `data` of `renderPage` replaces reads by name, `{ data: { post: { title: "Hi" } } }`, and a read it leaves out runs. A record of `createRouteStub` takes `reads` in place of `load`.
+- **`hamur/adapter`**: `routeDataOf`, `RouteLoaderData` and `UseDataArgs` are gone. `matchesOf(route, data, reads)` is `matchesOf(route, reads)`. `DraftPage` takes and gives values by route name and read name.
+- **`.hamur/routes.json`**: a page has `reads` in place of `loader`.
+
+#### Changes without an error
+
+- **Route middleware holds the reads back.** On a page with route middleware, the first click loads the page's code and then asks for the data: two round trips. A hover loads the code alone. When the middleware does not change who asks, say so with [`defineRouteMiddleware(fn, { readsWait: false })`](https://server.hamur.dev/api-reference/app#defineroutemiddleware-routemiddlewareoptions), and the reads start at the click. `meta.validate`, a guard and a blocker hold them back too. The middleware of `@hamur/i18n` does not.
+- **`.md` and `.mdx` pages have no reads.** A component in the page gets its data with `useAsyncData`. An `.mdx` page can still list its paths in `entries`; a `.md` page cannot.
+- **A private answer makes the page private.** When the handler of a read answers with `cache-control: private`, `no-store` or `no-cache`, the document is `private, no-store`. No route rule or component can make it public again.
+- **A handler's other cache headers stay off the page.** A `max-age` or an `etag` it sets speaks for its own answer. Say how long a page may be kept in its route rule, or with `useResponseHeader`.
+- **A repeated query key is a list.** `?tag=a&tag=b` is a 400 for a handler whose `input` takes one string.
+
+#### Links into the docs
+
+Three headings changed, and their old links open the page at its top:
+
+- `/islands-and-streaming#blocking-false` is now `/islands-and-streaming#a-page-that-waits-for-nothing`
+- `/api-reference/adapter#matchesof-routedataof-matchedroute-routedataname-routedataof` is now `/api-reference/adapter#matchesof-matchedroute`
+- the heading of the adapter API types that starts with `RouteValue` no longer lists `RouteLoaderData` and `UseDataArgs`
+
+### 🚨 Breaking Changes
+
+- **hamur**:
+  - Load files, useRouteData and useData() without an argument are gone. Run `hamur upgrade --fix`, which writes the reads. - in [#922](https://github.com/productdevbook/hamur/pull/922) ([dd5e0fb](https://github.com/productdevbook/hamur/commit/dd5e0fb3825d536c0d00c781515445331259fe50))
+  - Give page:data, the draft page and route stubs the reads of the page - in [#904](https://github.com/productdevbook/hamur/pull/904) ([ac182a1](https://github.com/productdevbook/hamur/commit/ac182a1d12f745dcfefcc9c807f1fb90fbd9ef14))
+  - A server built by hamur refuses to start on Node 24 and 25. Run it on Node 26 and set the platform's Node to 26. The presets aws-amplify, azure-swa, edgeone-pages, stormkit, zeabur, koyeb, cleavr and flightcontrol no longer build until their platforms offer Node 26. - in [#818](https://github.com/productdevbook/hamur/pull/818) ([7fb9524](https://github.com/productdevbook/hamur/commit/7fb95243a23626e60fada47bda04fc3d1b158d86))
+  - A handler can no longer have method "CONNECT" or "TRACE", and a handler with method "*" no longer gets such a request. Delete the route: Hamur answers both methods, and TRACK, with 501. - in [#815](https://github.com/productdevbook/hamur/pull/815) ([15c9278](https://github.com/productdevbook/hamur/commit/15c927867977b119247c1eaa04df2c1a2c17d7a5))
+  - An event is no plain object: `{ ...event }`, `Object.keys(event)` and `JSON.stringify(event)` have only `request`, `method` and `runtime`, and a `Proxy` or an `Object.create` of an event cannot read the other fields. Pass the event itself, or an object of the fields you need. - in [#784](https://github.com/productdevbook/hamur/pull/784) ([5fb6001](https://github.com/productdevbook/hamur/commit/5fb6001a3d0f66aafc0716be93b69850be82dc19))
+  - A page or layout file with `export * from` fails the build, since the build cannot tell whether it exports `reads`, so name what the file re-exports. - in [#779](https://github.com/productdevbook/hamur/pull/779) ([d853688](https://github.com/productdevbook/hamur/commit/d853688b9a1832c8416b7bc8f81e22a6c6d239cb))
+- **@hamur/adapter-qwik**: Type the default export of an .mdx import by the adapter - in [#757](https://github.com/productdevbook/hamur/pull/757) ([5ac7127](https://github.com/productdevbook/hamur/commit/5ac7127369a5d3520ac891c3c619e180c57160e0))
+
+### 🚀 Features
+
+- Give the docs site its new look - in [#926](https://github.com/productdevbook/hamur/pull/926) ([55114e8](https://github.com/productdevbook/hamur/commit/55114e81f106919252a64d0e537ce1540b494b40))
+- **docs:** Make a playground link of a reproduction from the docs MCP server - in [#772](https://github.com/productdevbook/hamur/pull/772) ([572007d](https://github.com/productdevbook/hamur/commit/572007d6cdc2b45c522a75ce0f889a33e6b02fb2))
+- **hamur**:
+  - Remove load files; a page names its data in reads - in [#922](https://github.com/productdevbook/hamur/pull/922) ([dd5e0fb](https://github.com/productdevbook/hamur/commit/dd5e0fb3825d536c0d00c781515445331259fe50))
+  - Cut payload parts from the reads of a page - in [#905](https://github.com/productdevbook/hamur/pull/905) ([6433eca](https://github.com/productdevbook/hamur/commit/6433ecaceab33159ee1b59cd33793b0bfdbca380))
+  - Give page:data, the draft page and route stubs the reads of the page - in [#904](https://github.com/productdevbook/hamur/pull/904) ([ac182a1](https://github.com/productdevbook/hamur/commit/ac182a1d12f745dcfefcc9c807f1fb90fbd9ef14))
+  - Watch the reads of a page as its loads were watched - in [#903](https://github.com/productdevbook/hamur/pull/903) ([bc4a794](https://github.com/productdevbook/hamur/commit/bc4a794c9a911b68220eb311802575b8d5c842d0))
+  - List the paths of an .mdx page with entries - in [#895](https://github.com/productdevbook/hamur/pull/895) ([bcada8c](https://github.com/productdevbook/hamur/commit/bcada8c6dd74c4ce7a0f94edad49a1e20f83ad52))
+  - Fail a handler that answers rewrite() - in [#900](https://github.com/productdevbook/hamur/pull/900) ([6897428](https://github.com/productdevbook/hamur/commit/68974283797200a0c58f21e464686bf10de19d91))
+  - Write reads with hamur add, init and migrate - in [#860](https://github.com/productdevbook/hamur/pull/860) ([057eaf3](https://github.com/productdevbook/hamur/commit/057eaf384eedabcdf65d8aeadd67280217dcdac1))
+  - Move load files to reads with hamur upgrade --fix - in [#852](https://github.com/productdevbook/hamur/pull/852) ([fb78b73](https://github.com/productdevbook/hamur/commit/fb78b73b835b80665c87bc27496c9ccae0cec9b3))
+  - Give a page's reads values in a test and show them in the devtools - in [#849](https://github.com/productdevbook/hamur/pull/849) ([2533b5f](https://github.com/productdevbook/hamur/commit/2533b5f9a55560b9ed333a20cb51f04071f81044))
+  - Share a page's read with its components and read functions of app/ - in [#844](https://github.com/productdevbook/hamur/pull/844) ([2884bf2](https://github.com/productdevbook/hamur/commit/2884bf2d2be95d4aac7fd47ac87be13fe5071c2d))
+  - Give the reads of a localized page its locale - in [#843](https://github.com/productdevbook/hamur/pull/843) ([4ae2e86](https://github.com/productdevbook/hamur/commit/4ae2e869ab63a85090aebae426b31e3fdf9cf370))
+  - List the paths of a dynamic page in the page itself - in [#838](https://github.com/productdevbook/hamur/pull/838) ([721d078](https://github.com/productdevbook/hamur/commit/721d078ae2f862e7b5edb3f05b9374aaf37a68c8))
+  - Run the lazy reads of a page in the browser - in [#829](https://github.com/productdevbook/hamur/pull/829) ([8163582](https://github.com/productdevbook/hamur/commit/8163582c2b8a802c6a35b3d7a8bbc79f7b98290c))
+  - Fill the lazy reads of a shell per request and run reads on data-only pages - in [#828](https://github.com/productdevbook/hamur/pull/828) ([9be18a7](https://github.com/productdevbook/hamur/commit/9be18a7f40c466e3dcedc21c53ce2f748ffd377d))
+  - Let the reads of a page start before a middleware that declares it - in [#827](https://github.com/productdevbook/hamur/pull/827) ([86c062d](https://github.com/productdevbook/hamur/commit/86c062d8aedbf3a9d9ab698be081d370f5af82ca))
+  - Prefetch the reads of a page, and run them again with router.refresh() - in [#820](https://github.com/productdevbook/hamur/pull/820) ([f697307](https://github.com/productdevbook/hamur/commit/f6973077f23b73b8343d8cc1d98045bdce101e84))
+  - Start the reads of a page at the click - in [#817](https://github.com/productdevbook/hamur/pull/817) ([d0d7752](https://github.com/productdevbook/hamur/commit/d0d77526044dc0d59508241c296e24d5f0cfa0e6))
+  - Require Node 26 - in [#818](https://github.com/productdevbook/hamur/pull/818) ([7fb9524](https://github.com/productdevbook/hamur/commit/7fb95243a23626e60fada47bda04fc3d1b158d86))
+  - Check in the public API of every package and give each entry a stability tier - in [#816](https://github.com/productdevbook/hamur/pull/816) ([c4d8862](https://github.com/productdevbook/hamur/commit/c4d8862b340f8a8370d91121c3de8712d4f73c10))
+  - Run the reads of a page in the browser - in [#813](https://github.com/productdevbook/hamur/pull/813) ([3637e15](https://github.com/productdevbook/hamur/commit/3637e15c7f9cee03994d26a34d66851afb75fb4b))
+  - Answer CONNECT, TRACE and TRACK with 501 on every preset - in [#815](https://github.com/productdevbook/hamur/pull/815) ([15c9278](https://github.com/productdevbook/hamur/commit/15c927867977b119247c1eaa04df2c1a2c17d7a5))
+  - Mount an island again when its file changes under hamur dev, on every page - in [#802](https://github.com/productdevbook/hamur/pull/802) ([10d01b9](https://github.com/productdevbook/hamur/commit/10d01b9a9a74cb11aa4b6b9133d3f52701ee7e61))
+  - Run the reads of a page on the server before it renders - in [#783](https://github.com/productdevbook/hamur/pull/783) ([466331b](https://github.com/productdevbook/hamur/commit/466331b05e2e108b7213fe5daf145e85fa01ea4b))
+  - Read the reads of a page into the route table - in [#779](https://github.com/productdevbook/hamur/pull/779) ([d853688](https://github.com/productdevbook/hamur/commit/d853688b9a1832c8416b7bc8f81e22a6c6d239cb))
+  - Declare the data of a page with read, as types - in [#773](https://github.com/productdevbook/hamur/pull/773) ([150847f](https://github.com/productdevbook/hamur/commit/150847f878a0abaf8b6c3a7ab65751cfd4848991))
+  - Audit how a built site loads with hamur audit - in [#767](https://github.com/productdevbook/hamur/pull/767) ([3a8b91f](https://github.com/productdevbook/hamur/commit/3a8b91f93bc4c53684e94cd0a72ecca715634366))
+- **@hamur/adapter-qwik**:
+  - Host islands of other libraries - in [#806](https://github.com/productdevbook/hamur/pull/806) ([fc6f690](https://github.com/productdevbook/hamur/commit/fc6f69072aa6f0066051c78ad527e77a1074ae83))
+  - Type the default export of an .mdx import by the adapter - in [#757](https://github.com/productdevbook/hamur/pull/757) ([5ac7127](https://github.com/productdevbook/hamur/commit/5ac7127369a5d3520ac891c3c619e180c57160e0))
+- **@hamur/adapter-react**: Give the data of a page's reads in every adapter - in [#804](https://github.com/productdevbook/hamur/pull/804) ([bdb3cd3](https://github.com/productdevbook/hamur/commit/bdb3cd3cbaf80f404f78b34b8fb02f816598d258))
+
+### 🐞 Bug Fixes
+
+- The large-app dev row counts a slow page load as slow, not wrong - in [#805](https://github.com/productdevbook/hamur/pull/805) ([c4b6629](https://github.com/productdevbook/hamur/commit/c4b6629a0bf2eaeaf037deca2eab30f527e9fb49))
+- **hamur**:
+  - Build the server again when a file's imports change - in [#934](https://github.com/productdevbook/hamur/pull/934) ([b298f74](https://github.com/productdevbook/hamur/commit/b298f745bd45a844ce7966ad66ac503c71bfab00))
+  - Keep every refresh of page reads, and run the reads of a layout it picks - in [#898](https://github.com/productdevbook/hamur/pull/898) ([b5bb0c0](https://github.com/productdevbook/hamur/commit/b5bb0c07809400aabe72bd769032fc4d4735424a))
+  - Move more load files with hamur upgrade --fix - in [#894](https://github.com/productdevbook/hamur/pull/894) ([fdd2453](https://github.com/productdevbook/hamur/commit/fdd24537db4e5b460690445c14493fd38cb21f55))
+  - Drop a prerendered page that only mentions the word meta - in [#884](https://github.com/productdevbook/hamur/pull/884) ([f241737](https://github.com/productdevbook/hamur/commit/f2417379f17ae8e660fb29f309481a93b87edc15))
+  - Keep fatal on the error a handler call gives its caller - in [#887](https://github.com/productdevbook/hamur/pull/887) ([ddbf29d](https://github.com/productdevbook/hamur/commit/ddbf29d0f7a59658a7a4ca7cf212239821f8da63))
+  - Give each read of a page a server span - in [#876](https://github.com/productdevbook/hamur/pull/876) ([bfedabc](https://github.com/productdevbook/hamur/commit/bfedabcedf74498693d09922bc5a43db2936a579))
+  - Join a hover's reads when an older value is cached - in [#877](https://github.com/productdevbook/hamur/pull/877) ([8967267](https://github.com/productdevbook/hamur/commit/8967267fa2f8dd28ce023bce71324d4043f93b02))
+  - Send cached answers and server function values whole - in [#879](https://github.com/productdevbook/hamur/pull/879) ([78c9213](https://github.com/productdevbook/hamur/commit/78c9213ea74bb92bd6033486216479cfd001c33e))
+  - Report Svelte, Solid, Angular and Qwik compiler positions to Bun - in [#835](https://github.com/productdevbook/hamur/pull/835) ([7e7d046](https://github.com/productdevbook/hamur/commit/7e7d0461bdcb19656320f82c03cea972455910bb))
+  - Prerender a page on every server preset - in [#821](https://github.com/productdevbook/hamur/pull/821) ([8a7bbc9](https://github.com/productdevbook/hamur/commit/8a7bbc9ee95673ee873f20462e4ab4c5d242fab6))
+  - Answers of the auth, seo, i18n, db and blob modules, log redaction and platform headers - in [#812](https://github.com/productdevbook/hamur/pull/812) ([e9e6ee3](https://github.com/productdevbook/hamur/commit/e9e6ee3876586e08780089759842196ede898101))
+  - Keep cached answers, cookies, Vary and sessions right - in [#814](https://github.com/productdevbook/hamur/pull/814) ([0c7a60a](https://github.com/productdevbook/hamur/commit/0c7a60a1a04a99fec48ff22d28654d64206d9cad))
+  - Run the close hooks when hamur dev stops on Windows, and on Ctrl+C everywhere - in [#808](https://github.com/productdevbook/hamur/pull/808) ([37fe43c](https://github.com/productdevbook/hamur/commit/37fe43c7b1caeeafbd9b69ecf09180aa886d08a0))
+  - Preload only the first faces of a sliced font, and load no code for a client plugin that only brings CSS ([#786](https://github.com/productdevbook/hamur/issues/786), [#790](https://github.com/productdevbook/hamur/issues/790), [#787](https://github.com/productdevbook/hamur/issues/787)) - in [#796](https://github.com/productdevbook/hamur/pull/796) ([0463e44](https://github.com/productdevbook/hamur/commit/0463e44ea47c07e71be70ad39fdda1b279cb1c7e))
+  - An island of another library follows a changed component - in [#803](https://github.com/productdevbook/hamur/pull/803) ([55bb4cf](https://github.com/productdevbook/hamur/commit/55bb4cf2bf5196fcbfb58e20f58a458d9045d4a4))
+  - Answer a refused upload with its 413 on the node preset, and never stall an upload - in [#809](https://github.com/productdevbook/hamur/pull/809) ([e820799](https://github.com/productdevbook/hamur/commit/e820799ed782bc119229f017b6c6adc76923ff70))
+  - Keep what a read says of its own answer off the page - in [#800](https://github.com/productdevbook/hamur/pull/800) ([a5115e6](https://github.com/productdevbook/hamur/commit/a5115e6beb9f63dd0e7a61bbf15d1fd385e76c98))
+  - Four preset answers that differed from bun and node - in [#810](https://github.com/productdevbook/hamur/pull/810) ([c1a4421](https://github.com/productdevbook/hamur/commit/c1a442158a62e385794569df68bcafa85eba91e1))
+  - Keep the files of a waiting release out of the active worker's precache ([#747](https://github.com/productdevbook/hamur/issues/747)) - in [#794](https://github.com/productdevbook/hamur/pull/794) ([be3ce53](https://github.com/productdevbook/hamur/commit/be3ce533b00ac2032af65f2bc1f9d1ccca6b437e))
+  - Render a prerendered page on demand when bypassCache runs in a request hook ([#788](https://github.com/productdevbook/hamur/issues/788)) - in [#793](https://github.com/productdevbook/hamur/pull/793) ([814e348](https://github.com/productdevbook/hamur/commit/814e3481b1251b374f91779ec3ad79b826a84f82))
+  - Match rules, redirects and platform routes in the letter case the app asks for - in [#782](https://github.com/productdevbook/hamur/pull/782) ([1faab7a](https://github.com/productdevbook/hamur/commit/1faab7ac5607137f86a6136eb0b2fb5daba0b572))
+  - Compare the patterns of guarded cached paths as app.caseSensitive says - in [#780](https://github.com/productdevbook/hamur/pull/780) ([9417536](https://github.com/productdevbook/hamur/commit/9417536edfb43a69086a33f8df61971ebfa9a4e6))
+  - Keep an answer under an access rule out of every platform cache - in [#775](https://github.com/productdevbook/hamur/pull/775) ([ae9455c](https://github.com/productdevbook/hamur/commit/ae9455c0b809b0369343dc49d1883481a8bcb123))
+  - Leave files and params under an access rule out of what every visitor can read - in [#776](https://github.com/productdevbook/hamur/pull/776) ([7442fae](https://github.com/productdevbook/hamur/commit/7442fae642038df7606fd9ea0ac32bd8a7c5b579))
+  - Start hamur dev from the config as it is now - in [#770](https://github.com/productdevbook/hamur/pull/770) ([9f394d0](https://github.com/productdevbook/hamur/commit/9f394d0c60edb1ddbf17f96df6f242c8724f2023))
+  - Answer files under an access rule from the server on every preset - in [#771](https://github.com/productdevbook/hamur/pull/771) ([891f680](https://github.com/productdevbook/hamur/commit/891f680aef916bce3b3744f5981a243e5cd7e540))
+  - Give the islands of an error page useError() and clearError() - in [#752](https://github.com/productdevbook/hamur/pull/752) ([24c5751](https://github.com/productdevbook/hamur/commit/24c57516162ab28e807212fe4e482664e05becf5))
+  - Keep the React Compiler to React's files - in [#765](https://github.com/productdevbook/hamur/pull/765) ([92cf2ac](https://github.com/productdevbook/hamur/commit/92cf2ac9f15dc835f54ff6935ee84a87983f8caf))
+  - Do not report a literal import() with an escape as computed - in [#761](https://github.com/productdevbook/hamur/pull/761) ([297a684](https://github.com/productdevbook/hamur/commit/297a684c9f1220f42b4bd657e8af1563988cd1b3))
+  - Keep the dev certificate across a restart on Windows - in [#760](https://github.com/productdevbook/hamur/pull/760) ([a08c6a4](https://github.com/productdevbook/hamur/commit/a08c6a47d50798792b50b336a95844edcf6f0ff4))
+  - Load one copy of a linked library and refuse a nested link in init on Windows - in [#763](https://github.com/productdevbook/hamur/pull/763) ([f2557f0](https://github.com/productdevbook/hamur/commit/f2557f0312305032040556cca05660a998a8cf72))
+  - Warn of a stream rule on a page its layout, the app root or a parent route buffers - in [#755](https://github.com/productdevbook/hamur/pull/755) ([752396a](https://github.com/productdevbook/hamur/commit/752396a11109cb287e20d777471f2fa3a80e5617))
+  - Hold only a library folder's islands in a glob from outside it - in [#756](https://github.com/productdevbook/hamur/pull/756) ([bcdf929](https://github.com/productdevbook/hamur/commit/bcdf92900e5b2508ff39576b281dac30251e658c))
+  - Find the installed hamur binary on Windows in hamur upgrade - in [#754](https://github.com/productdevbook/hamur/pull/754) ([13a9495](https://github.com/productdevbook/hamur/commit/13a9495a5e179c3eac275ce1bec740ae6755040a))
+  - Say what parseMarkdown is missing and in which runtime - in [#751](https://github.com/productdevbook/hamur/pull/751) ([50b1a77](https://github.com/productdevbook/hamur/commit/50b1a77334d2887f7106c78eba0e67cdb5fdd0ca))
+  - Apply the compression threshold and server.etag to a handler's JSON answer - in [#748](https://github.com/productdevbook/hamur/pull/748) ([380f154](https://github.com/productdevbook/hamur/commit/380f154bb8945a09f02b05408472a3b9c801c222))
+- **@hamur/adapter-angular**: UseRouter().navigate works inside an island of another library - in [#758](https://github.com/productdevbook/hamur/pull/758) ([3ebbb6b](https://github.com/productdevbook/hamur/commit/3ebbb6bf6a66be83a7aa0e4edf529d794a732e74))
+
+### 🏎 Performance
+
+- **hamur**:
+  - Resume incremental SSR when the client update is sent - in [#915](https://github.com/productdevbook/hamur/pull/915) ([588689a](https://github.com/productdevbook/hamur/commit/588689aaa63e4b582a225aa984674f8bc4f250d5))
+  - Skip the probe retry delay when watches have already reported - in [#911](https://github.com/productdevbook/hamur/pull/911) ([2864574](https://github.com/productdevbook/hamur/commit/2864574cc76a8fc3c39843bc69ff977380b57ce9))
+  - Make the Web request only when it is read - in [#902](https://github.com/productdevbook/hamur/pull/902) ([0666013](https://github.com/productdevbook/hamur/commit/0666013cd1e7d9cdbbfbb857ddcb5248144934ae))
+  - Compact chunk traversal and scan written forms before decoding - in [#899](https://github.com/productdevbook/hamur/pull/899) ([1372033](https://github.com/productdevbook/hamur/commit/1372033357b505543a8966b9471995b08f7d06e4))
+  - Reuse server import scans for unchanged module content - in [#888](https://github.com/productdevbook/hamur/pull/888) ([7906fb3](https://github.com/productdevbook/hamur/commit/7906fb3ecb78ca8ab57ae7f3e96d9166b070e663))
+  - Read static files on Node without a stream adapter, and hash a cache tag once - in [#891](https://github.com/productdevbook/hamur/pull/891) ([3cb7587](https://github.com/productdevbook/hamur/commit/3cb758730849c86db5535fea0715cd895a5761da))
+  - Merge component source maps one generated line at a time - in [#890](https://github.com/productdevbook/hamur/pull/890) ([a4bc82e](https://github.com/productdevbook/hamur/commit/a4bc82e28923d37a4109be5fc246f33616024934))
+  - Avoid repeated realpath calls during module transforms - in [#882](https://github.com/productdevbook/hamur/pull/882) ([3770c67](https://github.com/productdevbook/hamur/commit/3770c678c88b1203fe4c084c3cc726385a73f654))
+  - Leave plugin, path rule and slot code out of apps that do not use it - in [#881](https://github.com/productdevbook/hamur/pull/881) ([fbf17ac](https://github.com/productdevbook/hamur/commit/fbf17ac7cbd4db4d148a6eeb77ccaaef8b0de761))
+  - Index incoming imports in the guard by importer and specifier - in [#875](https://github.com/productdevbook/hamur/pull/875) ([3bf6270](https://github.com/productdevbook/hamur/commit/3bf6270dc2996cb05a0b4849ccad27416f756a4e))
+  - Keep the keys that opened a session - in [#880](https://github.com/productdevbook/hamur/pull/880) ([0a2042d](https://github.com/productdevbook/hamur/commit/0a2042dad300527f52440bbcd07c95a7452605c9))
+  - Do less work for each rendered page - in [#878](https://github.com/productdevbook/hamur/pull/878) ([3c8b1f0](https://github.com/productdevbook/hamur/commit/3c8b1f07e6fd857028b0ed57de7c93ee9a1ca989))
+  - Load the React renderer and the Node bridge when they are used - in [#869](https://github.com/productdevbook/hamur/pull/869) ([0457d8f](https://github.com/productdevbook/hamur/commit/0457d8fa3f70620d63a1237731d89eab8df154a5))
+  - Distinguish trimmed server chunks with a single underscore - in [#868](https://github.com/productdevbook/hamur/pull/868) ([5f32307](https://github.com/productdevbook/hamur/commit/5f32307b1861bb6915329db3050484cca6dd1946))
+  - Keep client-only wrappers and focus handling out of the first load - in [#867](https://github.com/productdevbook/hamur/pull/867) ([922d03f](https://github.com/productdevbook/hamur/commit/922d03fe3063e0d6e1db0d16618549ac3845b181))
+  - Deduplicate manifest imports in first-seen order with a set - in [#862](https://github.com/productdevbook/hamur/pull/862) ([8d9de93](https://github.com/productdevbook/hamur/commit/8d9de93bbd6eb7fdc44d06b95a696b34b3949c8c))
+  - Queue import scans by module until the guard needs the graph - in [#865](https://github.com/productdevbook/hamur/pull/865) ([1fb9cea](https://github.com/productdevbook/hamur/commit/1fb9cea2d3fe7557c37afc4cc8a3c3cc3b740eaf))
+  - Append public paths and index prerendered URLs for reports - in [#866](https://github.com/productdevbook/hamur/pull/866) ([bc67e78](https://github.com/productdevbook/hamur/commit/bc67e7814c15bad9d7c7206b1001cd78eaabb3e1))
+  - Batch shared page and folder reads for unused layout warnings - in [#859](https://github.com/productdevbook/hamur/pull/859) ([a63dc39](https://github.com/productdevbook/hamur/commit/a63dc391d201be9c96b2c85319e0b87f0e60fab5))
+  - Use component workers for large Vue and Svelte dev server builds - in [#858](https://github.com/productdevbook/hamur/pull/858) ([dfc564c](https://github.com/productdevbook/hamur/commit/dfc564cc3d7941bbd1ef46871b7056c7245fafd0))
+  - Collect large build temporaries before the next server pass - in [#855](https://github.com/productdevbook/hamur/pull/855) ([6130812](https://github.com/productdevbook/hamur/commit/6130812a96ab54cc12a595cd0bc32084ca52d9e2))
+  - Release the first server output before trim - in [#853](https://github.com/productdevbook/hamur/pull/853) ([241e057](https://github.com/productdevbook/hamur/commit/241e057ddfdd122e38f6d66d9c651ad13d552910))
+  - Stream report.json one entry at a time - in [#850](https://github.com/productdevbook/hamur/pull/850) ([a965270](https://github.com/productdevbook/hamur/commit/a9652707098bf35304cbcb267f7e507a43d10a44))
+  - Scan each stable chunk once and deduplicate graph edges by index - in [#845](https://github.com/productdevbook/hamur/pull/845) ([e0e2f28](https://github.com/productdevbook/hamur/commit/e0e2f282d5f7b6e5de44ea12bd619b2938968f97))
+  - Skip HTML id scans when prerender cannot check fragments - in [#841](https://github.com/productdevbook/hamur/pull/841) ([d862de3](https://github.com/productdevbook/hamur/commit/d862de33ca2a48e2bef791a0554145938573496a))
+  - Reuse first-load calculations across routes with matching imports - in [#839](https://github.com/productdevbook/hamur/pull/839) ([bf5fb53](https://github.com/productdevbook/hamur/commit/bf5fb5362c1e78ab7c8fba4f41e2218b7e321aa2))
+  - Answer a route without a promise where nothing waits - in [#834](https://github.com/productdevbook/hamur/pull/834) ([2c29a08](https://github.com/productdevbook/hamur/commit/2c29a0897681f6b91fe7608fbc299f249d9d4176))
+  - Minify large client builds across Bun processes - in [#826](https://github.com/productdevbook/hamur/pull/826) ([ae87ff0](https://github.com/productdevbook/hamur/commit/ae87ff0c9f18866281361d3ed5b61fcd1f4e3cfb))
+  - Read a JSON body and answer with fewer promises - in [#824](https://github.com/productdevbook/hamur/pull/824) ([8e55c74](https://github.com/productdevbook/hamur/commit/8e55c742dbad8cfdb2916fe0f538960e4c4b28d9))
+  - Format import guard paths only on refusal - in [#823](https://github.com/productdevbook/hamur/pull/823) ([57512e9](https://github.com/productdevbook/hamur/commit/57512e9e54ca1a981a7d2e90319e17ced0d2c611))
+  - Reuse unchanged Vue components when trimming the server bundle - in [#822](https://github.com/productdevbook/hamur/pull/822) ([163cbef](https://github.com/productdevbook/hamur/commit/163cbef37baf324ea3acf5918c0fa838e47f4683))
+  - Keep the chunk minifier working directory small - in [#819](https://github.com/productdevbook/hamur/pull/819) ([5d10b94](https://github.com/productdevbook/hamur/commit/5d10b9444d96a50346512f37d8be702aec73069a))
+  - Collect route query values in one pass and skip absent queries - in [#750](https://github.com/productdevbook/hamur/pull/750) ([68615ac](https://github.com/productdevbook/hamur/commit/68615ace61ae42822ec2781818fc37e49d0c1807))
+  - Run every request from one entry, and split the plan by responsibility - in [#811](https://github.com/productdevbook/hamur/pull/811) ([84fb0d3](https://github.com/productdevbook/hamur/commit/84fb0d35a59eef3ce4240b9263b2a3f6a61493a9))
+  - Find public files in the table the build wrote - in [#801](https://github.com/productdevbook/hamur/pull/801) ([9053907](https://github.com/productdevbook/hamur/commit/90539077dbec681341e97f686f105e4f2ce7e437))
+  - Run a platform's own steps inside the request's plan - in [#792](https://github.com/productdevbook/hamur/pull/792) ([1fc9444](https://github.com/productdevbook/hamur/commit/1fc9444da010eabdbb571354c035f30f275ef0f3))
+  - Compose a server function and its middleware once - in [#791](https://github.com/productdevbook/hamur/pull/791) ([49a270f](https://github.com/productdevbook/hamur/commit/49a270f6c4c3dba8c3d761a837750fa66d53815c))
+  - Run only the answer steps that something asked for - in [#785](https://github.com/productdevbook/hamur/pull/785) ([c60f38c](https://github.com/productdevbook/hamur/commit/c60f38c0148c0221af325d5080379cfea0b7bc21))
+  - Make what an event holds when it is first read - in [#784](https://github.com/productdevbook/hamur/pull/784) ([5fb6001](https://github.com/productdevbook/hamur/commit/5fb6001a3d0f66aafc0716be93b69850be82dc19))
+  - Match a request only against the route rules its route can meet - in [#778](https://github.com/productdevbook/hamur/pull/778) ([88306cc](https://github.com/productdevbook/hamur/commit/88306ccdd46717ecc2c1e4aa82636487e6d1b39f))
+  - Load only the modules a command needs - in [#777](https://github.com/productdevbook/hamur/pull/777) ([b6b19c7](https://github.com/productdevbook/hamur/commit/b6b19c78a9173b3d9b35bd09e58a844857a8990e))
+  - Compose a request's plan of only the steps its route needs - in [#774](https://github.com/productdevbook/hamur/pull/774) ([10bcf49](https://github.com/productdevbook/hamur/commit/10bcf49493e3c51cfce0674869913b47da016ca7))
+- **@hamur/adapter-svelte**: Share compiler workers between Vue and Svelte - in [#842](https://github.com/productdevbook/hamur/pull/842) ([4759eea](https://github.com/productdevbook/hamur/commit/4759eeaf11117b2d7585181a79f4c5d00b0db1b1))
+- **@hamur/adapter-vue**:
+  - Reuse import scanners by script loader in dev - in [#863](https://github.com/productdevbook/hamur/pull/863) ([08b0080](https://github.com/productdevbook/hamur/commit/08b0080e617ad5b4fde410bbad43511685424b88))
+  - Compile Vue components across a bounded worker pool - in [#833](https://github.com/productdevbook/hamur/pull/833) ([592f1ec](https://github.com/productdevbook/hamur/commit/592f1ec988dce3e6421c6f40db9016c272844045))
+
+### 💅 Refactors
+
+- **docs:** Run the site's browser code as page scripts - in [#764](https://github.com/productdevbook/hamur/pull/764) ([46e4645](https://github.com/productdevbook/hamur/commit/46e46451fe10313d55d1f25f8e9aaecf32f7d4c0))
+- **hamur**:
+  - Find a request's route entry before any step runs - in [#769](https://github.com/productdevbook/hamur/pull/769) ([2c20f03](https://github.com/productdevbook/hamur/commit/2c20f038e66047136f8f7ec5566bafad130f89bd))
+  - Run a request's steps and its answer's steps from one ordered list - in [#759](https://github.com/productdevbook/hamur/pull/759) ([a9cc742](https://github.com/productdevbook/hamur/commit/a9cc7425a86e54c01580f12e3627455e63dc765e))
+- **@hamur/starters**: Use reads in the examples, playgrounds, starters and bench apps - in [#870](https://github.com/productdevbook/hamur/pull/870) ([9e62691](https://github.com/productdevbook/hamur/commit/9e62691fbdea14d2d8dfe01dc1c9a69e213932bd))
+
+### 📖 Documentation
+
+- Page reads as the one way to the data of a page - in [#913](https://github.com/productdevbook/hamur/pull/913) ([142bc0b](https://github.com/productdevbook/hamur/commit/142bc0b2d284b2e5f5928c8f0c81951716b2296e))
+- Add today's benchmark run ([c4a4b13](https://github.com/productdevbook/hamur/commit/c4a4b138e422867e563bf1b49e3aa37c87488f73))
+- Show islands of other libraries with type-checked samples and list their limits - in [#798](https://github.com/productdevbook/hamur/pull/798) ([c176d3e](https://github.com/productdevbook/hamur/commit/c176d3ee6ec809e5b27553e8f6f6bdd303ed8b49))
+- Add the monorepo recipe - in [#753](https://github.com/productdevbook/hamur/pull/753) ([0030c29](https://github.com/productdevbook/hamur/commit/0030c291977495d8a56be3a452a6070f66116bf6))
+- Add today's benchmark run ([ae2f536](https://github.com/productdevbook/hamur/commit/ae2f53649e5f23004043352b8608f4e5ffbcfcb6))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.5.0...v0.6.0)
+
 ## 0.5.0 (2026-12-21)
 
 The speed release. A page visited before shows its kept data at once and loads it again in the background: `staleReload` is `"background"` by default, and `app: { data: { staleReload: "blocking" } }` keeps the page before until the load answers, as in 0.4. The server does less work per request, on Bun and on Node, and an app with a `load` sends less JavaScript on its first page.

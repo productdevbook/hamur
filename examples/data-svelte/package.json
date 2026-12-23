@@ -13,8 +13,8 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-svelte": "0.5.0",
-    "hamur": "0.5.0"
+    "@hamur/adapter-svelte": "0.6.0",
+    "hamur": "0.6.0"
   },
   "devDependencies": {
     "@tanstack/svelte-query": "^6.4.7",
