@@ -1008,7 +1008,7 @@ test("the redirects file is read with the design's messages", async () => {
       ),
     ).rejects.toThrow('r.json: HAMUR_E0047 "/A/" is listed twice (entries 1 and 2)')
     await expect(read("k.json", JSON.stringify([{ from: "/a", to: "/b", statusCode: 301 }]))).rejects.toThrow(
-      'HAMUR_E0289 k.json entry 1 has no key "statusCode"; write status: 301',
+      'HAMUR_E0289 Unknown key in the redirects JSON: k.json entry 1 has no key "statusCode"; write status: 301',
     )
     await expect(read("t.json", JSON.stringify([{ from: "/a", to: "javascript:alert(1)" }]))).rejects.toThrow(
       't.json entry 1: HAMUR_E0044 Redirect target "javascript:alert(1)" uses the scheme "javascript:"; only http: and https: are allowed',

@@ -16010,7 +16010,7 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E0289: {
       readonly title: "A redirects JSON entry has an unknown key"
-      readonly message: "{problem}"
+      readonly message: "Unknown key in the redirects JSON: {problem}"
       readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
       readonly fix: "Write the key the message names, or remove it."
     }
@@ -29043,7 +29043,7 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E0289: {
       readonly title: "A redirects JSON entry has an unknown key"
-      readonly message: "{problem}"
+      readonly message: "Unknown key in the redirects JSON: {problem}"
       readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
       readonly fix: "Write the key the message names, or remove it."
     }

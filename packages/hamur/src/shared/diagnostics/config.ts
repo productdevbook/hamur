@@ -1944,7 +1944,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0289: {
     title: "A redirects JSON entry has an unknown key",
-    message: "{problem}",
+    message: "Unknown key in the redirects JSON: {problem}",
     cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads.",
     fix: "Write the key the message names, or remove it.",
   },
