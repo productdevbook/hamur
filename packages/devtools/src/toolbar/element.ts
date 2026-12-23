@@ -1,6 +1,7 @@
 import type { DevtoolsApp, DevtoolsPage } from "hamur/app"
 import { DEVTOOLS_HOOK } from "hamur/adapter/dev"
 import { serveBridge } from "../bridge.ts"
+import { hamurMark } from "../mark.ts"
 import {
   clampRect,
   isDocked,
@@ -17,7 +18,7 @@ import {
 } from "../panel/settings.ts"
 import { startView, viewContext } from "../view-context.ts"
 import { isTyping, matchesShortcut, parseShortcut } from "./shortcut.ts"
-import { HAMUR_ICON, TOOLBAR_CSS } from "./style.ts"
+import { TOOLBAR_CSS } from "./style.ts"
 
 export const TOOLBAR_TAG = "hamur-devtools"
 
@@ -91,7 +92,7 @@ class DevtoolsToolbar extends HTMLElement {
   constructor() {
     super()
     const shadow = this.attachShadow({ mode: "open" })
-    shadow.innerHTML = `<style>${TOOLBAR_CSS}</style><div data-root><div data-panel class="fixed bg-app shadow-panel" hidden></div><div data-pill class="${PILL}"><button type="button" data-hamur class="${BUTTON} text-fg aria-expanded:bg-active aria-expanded:text-accent" title="Hamur devtools" aria-label="Hamur devtools" aria-expanded="false">${HAMUR_ICON}</button><span data-badge class="inline-flex items-center h-8 px-1.5 text-fg-2 text-sm whitespace-nowrap" hidden></span></div></div>`
+    shadow.innerHTML = `<style>${TOOLBAR_CSS}</style><div data-root><div data-panel class="fixed bg-app shadow-panel" hidden></div><div data-pill class="${PILL}"><button type="button" data-hamur class="${BUTTON} text-fg aria-expanded:bg-active aria-expanded:text-accent" title="Hamur devtools" aria-label="Hamur devtools" aria-expanded="false">${hamurMark(20)}</button><span data-badge class="inline-flex items-center h-8 px-1.5 text-fg-2 text-sm whitespace-nowrap" hidden></span></div></div>`
     this.#root = shadow.querySelector("[data-root]")!
     this.#pill = shadow.querySelector("[data-pill]")!
     this.#button = shadow.querySelector("[data-hamur]")!

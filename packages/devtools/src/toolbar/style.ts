@@ -1,6 +1,3 @@
-export const HAMUR_ICON =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16.5c0-5.5 3.6-9.5 8-9.5s8 4 8 9.5z" fill="currentColor" fill-opacity="0.16" stroke="none"></path><path d="M4 16.5c0-5.5 3.6-9.5 8-9.5s8 4 8 9.5M3 16.5h18M9.5 12v1M14.5 12v1"></path></svg>'
-
 /** The shadow root's sheet, the panel's tokens and the utilities the toolbar uses, in px since `rem` is the page's. */
 export const TOOLBAR_CSS = String.raw`
 :host {
