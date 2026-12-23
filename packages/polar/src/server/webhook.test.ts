@@ -1,0 +1,237 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
+import {
+  customerState,
+  PERSON,
+  signedWebhook,
+  stateChanged,
+  subscriptionRow,
+  WEBHOOK_SECRET,
+} from "../../../../tests/utils/polar.ts"
+import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
+import { createDatabase } from "../../../db/src/runtime/database.ts"
+import type { Database } from "../../../db/src/types.ts"
+import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
+import { createEvent } from "../../../hamur/src/server/event.ts"
+import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { readCopy } from "./copy.ts"
+import { readState } from "./read-state.ts"
+import type { PolarDeps } from "./request.ts"
+import { createWebhook, type WebhookOptions } from "./webhook.ts"
+
+const NOW = Date.parse("2027-01-10T10:00:00Z")
+const at = (second: number) => new Date(NOW + second * 1000)
+
+let db: Database
+let now = NOW
+/** Polar's answers to the reads of a state, and the addresses asked. */
+let answers: Response[] = []
+let asked: string[] = []
+let logged: string[] = []
+const spies: Array<ReturnType<typeof spyOn>> = []
+
+const deps: PolarDeps = {
+  timeout: () => new AbortController().signal,
+  sleep: async () => {},
+  async fetch(url) {
+    asked.push(url)
+    return answers.shift()!
+  },
+}
+
+const webhook = (options: Partial<WebhookOptions> = {}) => {
+  const answer = createWebhook({
+    server: "sandbox",
+    secret: () => WEBHOOK_SECRET,
+    database: () => db,
+    read: (id) => readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, id, deps),
+    now: () => now,
+    ...options,
+  })
+  return (init: RequestInit) => answer(createEvent(new Request("http://a.test/_hamur/polar/webhook", init)))
+}
+
+const send = async (payload: unknown, answer = webhook()) => (await answer(await signedWebhook(payload, now))).status
+const benefits = async (id = "u1") => (await readCopy(db, "sandbox", id)).state?.benefits.map(({ benefit }) => benefit)
+const rows = () => db.sql`select * from polar_customers`
+const warnings = (code: string) => logged.filter((line) => line.includes(code))
+const paid = (second: number, ...names: string[]) => stateChanged(at(second), customerState("u1", { benefits: names }))
+const answer = (status: number, body: unknown, second: number) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "polar-version": "2027-01", date: at(second).toUTCString() },
+  })
+
+beforeAll(async () => {
+  db = createDatabase("default", "sqlite", () =>
+    openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
+  )
+  await db.exec(await readFile(join(MIGRATIONS_DIR, "sqlite/0001_polar.sql"), "utf8"))
+})
+afterAll(() => db.close())
+beforeEach(async () => {
+  await db.run`delete from polar_customers`
+  now = NOW
+  answers = []
+  asked = []
+  logged = []
+  setEnvValues({ POLAR_ACCESS_TOKEN: "polar_oat_s3cret" })
+  for (const method of ["log", "info", "warn", "error", "debug"] as const)
+    spies.push(spyOn(console, method).mockImplementation((...line: unknown[]) => void logged.push(line.join(" "))))
+})
+afterEach(() => {
+  for (const spy of spies.splice(0)) spy.mockRestore()
+  setEnvValues({})
+})
+
+describe("a customer's state", () => {
+  test("is stored before the 202, whichever way the webhooks come", async () => {
+    const first = paid(1, "pro")
+    const second = paid(2, "pro", "handbook")
+    const revoked = paid(3)
+    for (const order of [
+      [first, second, revoked],
+      [revoked, second, first],
+      [first, first, revoked, second, revoked],
+    ]) {
+      await db.run`delete from polar_customers`
+      for (const payload of order) expect(await send(payload)).toBe(202)
+      expect(await benefits()).toEqual([])
+    }
+    await db.run`delete from polar_customers`
+    const answered = webhook()
+    expect(await Promise.all([second, first, second].map((payload) => send(payload, answered)))).toEqual([
+      202, 202, 202,
+    ])
+    expect(await benefits()).toEqual(["pro", "handbook"])
+  })
+
+  test("is empty once the customer is deleted, and an older state does not bring it back", async () => {
+    await send(paid(1, "pro"))
+    const gone = { ...stateChanged(at(5), { external_id: "u1", ...PERSON }), type: "customer.deleted" }
+    expect(await send(gone)).toBe(202)
+    expect(await benefits()).toEqual([])
+    expect(await send(paid(4, "pro"))).toBe(202)
+    expect(await benefits()).toEqual([])
+  })
+
+  test("of a guest is not stored", async () => {
+    expect(await send(stateChanged(at(1), customerState(null, { benefits: ["pro"] })))).toBe(202)
+    expect(await send(stateChanged(at(1), customerState(null), "2026-10"))).toBe(202)
+    expect(await rows()).toEqual([])
+    expect(asked).toEqual([])
+  })
+
+  test("leaves no name, email or address in a column or a log line", async () => {
+    await send(stateChanged(at(1), customerState("u1", { benefits: ["pro"], subscriptions: [subscriptionRow()] })))
+    const kept = JSON.stringify(await rows())
+    for (const value of [...Object.values(PERSON), "GB", "ada.png"]) {
+      expect(kept).not.toContain(value)
+      expect(logged.join("\n")).not.toContain(value)
+    }
+    expect(logged.join("\n")).not.toContain("whsec_")
+  })
+
+  test("that cannot be read or stored is an error, so Polar sends it again", async () => {
+    await send(paid(1, "pro"))
+    const { granted_benefits: _, ...unreadable } = customerState("u1")
+    await expect(send(stateChanged(at(2), unreadable))).rejects.toThrow(
+      "Polar sent a customer.state_changed webhook that cannot be read",
+    )
+    await expect(send(stateChanged("soon", customerState("u1")))).rejects.toThrow("cannot be read")
+    expect(await benefits()).toEqual(["pro"])
+
+    const broken = webhook({
+      database: () => {
+        throw new Error("the database is down")
+      },
+    })
+    await expect(send(paid(2), broken)).rejects.toThrow("the database is down")
+  })
+})
+
+describe("a payload of another API version", () => {
+  const old = (second: number) =>
+    stateChanged(at(second), { ...customerState("u1"), granted_benefits: [{ id: "grant-1" }] }, "2026-10")
+
+  test("makes one read of the state, which is what is stored, and a warning", async () => {
+    answers = [answer(200, customerState("u1", { benefits: ["pro"] }), 7)]
+    expect(await send(old(6))).toBe(202)
+    expect(asked).toEqual(["https://sandbox-api.polar.sh/v1/customers/external/u1/state"])
+    expect(await readCopy(db, "sandbox", "u1")).toMatchObject({ asOf: at(7) })
+    expect(await benefits()).toEqual(["pro"])
+    expect(warnings("HAMUR_W7220")).toHaveLength(1)
+    expect(warnings("HAMUR_W7220")[0]).toContain(
+      "the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead",
+    )
+  })
+
+  test("empties the copy when Polar does not know the customer, and leaves it when Polar cannot say", async () => {
+    await send(paid(1, "pro"))
+    answers = [answer(403, { error: "HostedPortalUnavailable", detail: "off" }, 6)]
+    await expect(send(old(2))).rejects.toThrow("Polar refused GET /v1/customers/external/<id>/state (403")
+    answers = [new Response("Not Found", { status: 404, headers: { date: at(6).toUTCString() } })]
+    await expect(send(old(2))).rejects.toThrow("Polar no longer answers API version 2027-01")
+    answers = [answer(200, { items: [] }, 6)]
+    await expect(send(old(2))).rejects.toThrow("Service Unavailable")
+    answers = [new Response(JSON.stringify(customerState("u1")), { headers: { "polar-version": "2027-01" } })]
+    await expect(send(old(2))).rejects.toThrow("Service Unavailable")
+    expect(await benefits()).toEqual(["pro"])
+    answers = [answer(404, { error: "ResourceNotFound", detail: "Not found" }, 6)]
+    expect(await send(old(2))).toBe(202)
+    expect(await benefits()).toEqual([])
+  })
+})
+
+describe("the answer", () => {
+  test("is 202 to every other webhook, which changes nothing", async () => {
+    for (const payload of [{ type: "order.created", data: customerState("u1") }, { type: 1 }, [], "null", "{", ""])
+      expect(await send(payload)).toBe(202)
+    expect(await rows()).toEqual([])
+  })
+
+  test("is 403 to what no secret signed, with one warning a minute", async () => {
+    const answered = webhook()
+    const forged = await signedWebhook(paid(1, "pro"), now)
+    forged.body = String(forged.body).replace("pro", "all")
+    expect((await answered(forged)).status).toBe(403)
+    now += 59_000
+    expect((await answered({ method: "POST" })).status).toBe(403)
+    expect(warnings("HAMUR_W7219")).toHaveLength(1)
+    expect(warnings("HAMUR_W7219")[0]).toContain("refused a webhook: no secret of polar.webhookSecret signed it")
+    now += 353_000
+    expect((await answered(forged)).status).toBe(403)
+    expect(warnings("HAMUR_W7219")).toHaveLength(2)
+    expect(warnings("HAMUR_W7219")[1]).toContain("refused a webhook: it is 412 s old")
+    expect(await rows()).toEqual([])
+  })
+
+  test("is 413 to a body over 1 MB, and 202 to one of 1 MB", async () => {
+    const payload = JSON.stringify({ type: "order.created", data: "" })
+    const filled = (size: number) => payload.replace('""', `"${"x".repeat(size - payload.length)}"`)
+    expect(await send(filled(1024 * 1024))).toBe(202)
+    const large = send(filled(1024 * 1024 + 1))
+    await expect(large).rejects.toMatchObject({ status: 413 })
+  })
+
+  test("is 503 without a secret, with one error a minute", async () => {
+    const answered = webhook({
+      secret: () => {
+        throw new Error("polar.webhookSecret reads POLAR_WEBHOOK_SECRET, which is not set")
+      },
+    })
+    expect([await send(paid(1), answered), await send(paid(1), answered)]).toEqual([503, 503])
+    expect(logged.filter((line) => line.includes("which is not set"))).toHaveLength(1)
+  })
+})
+
+test("the ID of a customer is escaped in the address, and one that would name another address is refused", async () => {
+  const read = (id: string) => readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, id, deps)
+  answers = [answer(200, customerState("shop:4/2?x"), 1)]
+  await read("shop:4/2?x")
+  expect(asked).toEqual(["https://sandbox-api.polar.sh/v1/customers/external/shop%3A4%2F2%3Fx/state"])
+  for (const id of [".", ".."])
+    await expect(read(id)).rejects.toThrow("the ID of a customer must be an ID that can stand")
+  expect(asked).toHaveLength(1)
+})

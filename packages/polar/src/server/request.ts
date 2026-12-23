@@ -57,8 +57,10 @@ export class PolarRefusedError extends Error {
 }
 
 /** Polar's answer, or a refusal that only the caller knows the meaning of, such as a customer that does not exist. */
-export type PolarAnswer =
-  { ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown }
+export type PolarAnswer = {
+  /** When Polar gave it, by its own clock, in whole seconds. */
+  at: Date | undefined
+} & ({ ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown })
 
 const HOSTS = { production: "https://api.polar.sh", sandbox: "https://sandbox-api.polar.sh" }
 const TIMEOUT = 10_000
@@ -117,6 +119,11 @@ function retryAfter(response: Response): number | undefined {
   return Number.isFinite(wait) ? Math.max(0, wait) : undefined
 }
 
+function dateOf(response: Response): Date | undefined {
+  const at = Date.parse(response.headers.get("date") ?? "")
+  return Number.isNaN(at) ? undefined : new Date(at)
+}
+
 function parsed(text: string): unknown {
   try {
     return JSON.parse(text)
@@ -162,7 +169,7 @@ function visitorEvent(): HamurEvent | undefined {
 }
 
 /** The 503 of a call without an answer. The visitor reads no more than its status; the log has `problem` and Polar's error type. */
-function unavailable(problem: string, fields: { status?: number; error?: string }, wait?: number): Error {
+export function unavailable(problem: string, fields: { status?: number; error?: string }, wait?: number): Error {
   const cause = new DiagnosticError(HAMUR_E7218, { problem })
   const event = visitorEvent()
   useLogger(event).child({ name: "polar" }).error(cause.message, fields)
@@ -247,9 +254,10 @@ interface Sent {
 function answerOf(response: Response, text: string, { server, request, body, wait }: Sent): PolarAnswer {
   const { status } = response
   const read = parsed(text)
+  const at = dateOf(response)
   if (response.ok) {
     if (text !== "" && read === undefined) throw unavailable(`answered ${status} to ${request}`, { status })
-    return { ok: true, data: read }
+    return { ok: true, data: read, at }
   }
   const { error, detail }: Record<string, unknown> = isObject(read) ? read : {}
   const type = word(error)
@@ -266,7 +274,7 @@ function answerOf(response: Response, text: string, { server, request, body, wai
   }
   if (status < 400 || status === 429 || status >= 500)
     throw unavailable(`answered ${status} to ${request}`, { status, ...(type ? { error: type } : {}) }, wait)
-  return { ok: false, status, type, detail }
+  return { ok: false, status, type, detail, at }
 }
 
 /** `callPolar` for a caller that has no answer of its own to a refusal. */

@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables and a client of Polar's API, and sells nothing. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API and the webhook that keeps a copy of what each customer has, and sells nothing. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -58,6 +58,25 @@ The names of the app's products, of their benefits and of its meters, as unions 
 ### `HamurPolar`
 
 The interface behind the three names. Typegen fills it in from the options, in `.hamur/types/polar.d.ts`; an app never writes to it.
+
+### The webhook
+
+The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed` and `customer.deleted`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
+
+A webhook is Polar's when one of the secrets signed its ID, its time and its bytes ([Standard Webhooks](https://www.standardwebhooks.com)), and its time is at most 5 minutes from the server's.
+
+| Answer | When                                                                                                                                                                               |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 202    | what it says is stored, or there was nothing to store: an older state than the copy, a guest without an external ID, an event the module does not use                              |
+| 403    | no secret signed it, or it is too old. The log says `refused a webhook: it is 412 s old` or `refused a webhook: no secret of polar.webhookSecret signed it`, at most once a minute |
+| 413    | the body is over 1 MB                                                                                                                                                              |
+| 500    | the database failed or the payload could not be read; Polar sends it again                                                                                                         |
+| 503    | the variable of `polar.webhookSecret` is not set                                                                                                                                   |
+
+The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row.
+An endpoint with another API version sends other fields. The module then reads the customer from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
+
+The log names a webhook's type, its ID and what was done, and never its body.
 
 ## `@hamur/polar/server`
 

@@ -1,0 +1,112 @@
+import type { Database } from "@hamur/db"
+import { readBodyBytes, type HamurEvent } from "hamur/server"
+import { diagnostic, DiagnosticError } from "hamur/server/internal"
+import { POLAR_VERSION } from "../polar-fields.ts"
+import type { PolarServer } from "../types.ts"
+import { storeState } from "./copy.ts"
+import type { DatedState } from "./read-state.ts"
+import { signingKeys, webhookProblem } from "./signature.ts"
+import { emptyState, isObject, stateOf } from "./state.ts"
+import { HAMUR_E7218 } from "../diagnostics/HAMUR_E7218.ts"
+import { HAMUR_W7219 } from "../diagnostics/HAMUR_W7219.ts"
+import { HAMUR_W7220 } from "../diagnostics/HAMUR_W7220.ts"
+
+export interface WebhookOptions {
+  server: PolarServer
+  /** The value of `polar.webhookSecret`, or the error that says it is not set. */
+  secret(): string
+  database(): Database
+  /** The state of a customer, asked of Polar. */
+  read(id: string): Promise<DatedState>
+  now(): number
+}
+
+const MAX_BODY = 1024 * 1024
+const MINUTE = 60_000
+
+const empty = (status: number) => new Response(null, { status })
+
+function payloadOf(body: Uint8Array): Record<string, unknown> {
+  try {
+    const payload: unknown = JSON.parse(new TextDecoder().decode(body))
+    return isObject(payload) ? payload : {}
+  } catch {
+    return {}
+  }
+}
+
+/** A value of the payload as a log line may show it. */
+const word = (value: unknown): string => (typeof value === "string" && /^[\w.-]{1,64}$/.test(value) ? value : "unknown")
+
+/** Answers Polar's webhooks: 202 once what one says is stored, and 500 when it could not be, so Polar sends it again. */
+export function createWebhook({
+  server,
+  secret,
+  database,
+  read,
+  now,
+}: WebhookOptions): (event: HamurEvent) => Promise<Response> {
+  const said = new Map<string, number>()
+  /** Runs `say` at most once a minute for each `about`: anyone can send a request that is refused. */
+  const rarely = (about: string, say: () => void) => {
+    const last = said.get(about)
+    if (last !== undefined && now() - last < MINUTE) return
+    said.set(about, now())
+    say()
+  }
+
+  /** What a payload says a customer has, and when; `undefined` for a guest, who has no ID of the app. */
+  async function changed(
+    { type, timestamp, api_version: version, data }: Record<string, unknown>,
+    log: HamurEvent["log"],
+  ): Promise<(DatedState & { customer: string }) | undefined> {
+    const customer = isObject(data) ? data.external_id : undefined
+    if (typeof customer !== "string" || customer === "") return undefined
+    if (version !== POLAR_VERSION) {
+      log.warn(diagnostic(HAMUR_W7220, { sent: word(version), read: POLAR_VERSION }))
+      return { customer, ...(await read(customer)) }
+    }
+    const state = type === "customer.deleted" ? emptyState() : stateOf(data)
+    const asOf = new Date(typeof timestamp === "string" ? timestamp : Number.NaN)
+    if (!state || Number.isNaN(asOf.getTime()))
+      throw new DiagnosticError(HAMUR_E7218, { problem: `sent a ${word(type)} webhook that cannot be read` })
+    return { customer, state, asOf }
+  }
+
+  /** Does what the payload asks, and says what that was. */
+  async function handle(payload: Record<string, unknown>, log: HamurEvent["log"]): Promise<string> {
+    switch (payload.type) {
+      case "customer.state_changed":
+      case "customer.deleted": {
+        const change = await changed(payload, log)
+        if (!change) return "not stored, a customer without an external ID"
+        const { customer, state, asOf } = change
+        return (await storeState(database(), server, customer, state, asOf)) ? "stored" : "dropped, the copy is as late"
+      }
+      default:
+        return "nothing to do"
+    }
+  }
+
+  return async (event) => {
+    const log = event.log.child({ name: "polar" })
+    let keys: ReturnType<typeof signingKeys>
+    try {
+      keys = signingKeys(secret())
+    } catch (error) {
+      rarely("secret", () => log.error((error as Error).message))
+      return empty(503)
+    }
+    const { headers } = event.request
+    const body = (await readBodyBytes(event, { maxBodySize: MAX_BODY })) ?? new Uint8Array()
+    const reason = await webhookProblem(headers, body, keys, now())
+    if (reason !== undefined) {
+      rarely("refused", () => log.warn(diagnostic(HAMUR_W7219, { reason })))
+      return empty(403)
+    }
+    const payload = payloadOf(body)
+    const done = await handle(payload, log)
+    log.info(`webhook ${word(payload.type)} ${word(headers.get("webhook-id"))}: ${done}`)
+    return empty(202)
+  }
+}

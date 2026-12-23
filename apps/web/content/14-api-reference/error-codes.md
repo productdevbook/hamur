@@ -2256,8 +2256,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7216](/errors/HAMUR_E7216) | Polar has removed the API version |  |
 | [HAMUR_E7217](/errors/HAMUR_E7217) | Polar does not have a product on sale |  |
 | [HAMUR_E7218](/errors/HAMUR_E7218) | Polar did not answer |  |
-| [HAMUR_W7219](/errors/HAMUR_W7219) | A Polar webhook is refused | retired |
-| [HAMUR_W7220](/errors/HAMUR_W7220) | The Polar webhook endpoint has another API version | retired |
+| [HAMUR_W7219](/errors/HAMUR_W7219) | A Polar webhook is refused |  |
+| [HAMUR_W7220](/errors/HAMUR_W7220) | The Polar webhook endpoint has another API version |  |
 | [HAMUR_W7221](/errors/HAMUR_W7221) | A paid Polar order opened nothing | retired |
 | [HAMUR_W7222](/errors/HAMUR_W7222) | A deleted account has paid | retired |
 | [HAMUR_W7223](/errors/HAMUR_W7223) | Polar refuses a usage row | retired |
