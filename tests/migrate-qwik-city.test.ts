@@ -6,7 +6,7 @@ import { run, type Io } from "../packages/hamur/src/cli/index.ts"
 import { buildFixture } from "./utils/app.ts"
 
 const FIXTURE = join(import.meta.dir, "fixtures/migrate-qwik-city-in")
-const SUMMARY = /^hamur migrate qwik-city: \d+ uses in 16 files: \d+ same, \d+ manual, \d+ none$/
+const SUMMARY = /^hamur migrate qwik-city: \d+ uses in 20 files: \d+ same, \d+ manual, \d+ none$/
 const made: string[] = []
 
 async function copy(): Promise<string> {
@@ -52,7 +52,7 @@ test("hamur migrate qwik-city writes hamur-migration.md and nothing else", async
     "| `src/routes/**/layout.{tsx,jsx}` | `app/pages/docs.tsx` | same | `src/routes/docs/layout.tsx:1` | yes | – |",
     "| `src/routes/**/index.mdx` | `app/pages/docs/index.mdx` | same | `src/routes/docs/index.mdx:1` | yes | – |",
     "| `src/root.tsx` | `app/app.tsx` | manual | `src/root.tsx:1` | no |",
-    "| `src/entry.*` | `delete src/entry.ssr.tsx` | same | `src/entry.ssr.tsx:1` | yes | removed: the core renders |",
+    "| `src/entry.*` | `delete src/entry.ssr.tsx` | same | `src/entry.ssr.tsx:1` | yes | removed: the core renders; `containerAttributes` of `renderToStream` is `app.head.htmlAttrs` in the new `hamur.config.ts` |",
   ]) {
     expect(report).toContain(row)
   }
@@ -100,7 +100,7 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
     ]),
   )
   expect(out.at(-2)).toMatch(/^would hamur migrate qwik-city: /)
-  expect(out.at(-1)).toMatch(/^would rewrite 10 files, move 11, delete 1; \d+ uses are left to do$/)
+  expect(out.at(-1)).toMatch(/^would rewrite 13 files, move 13, delete 1; \d+ uses are left to do$/)
   expect(await contents(dir)).toEqual(before)
 })
 
