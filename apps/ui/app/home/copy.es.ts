@@ -44,6 +44,16 @@ export const es: Copy = {
     fonts: 'Tipografías',
     snow: 'Que nieve',
   },
+  ci: {
+    label: 'La ejecución de CI de este sitio',
+    run: 'Repetir la CI',
+    playing: 'Se repite',
+    passed: 'pruebas superadas',
+    result: 'pruebas superadas, {failed} fallidas',
+    jobs: '{jobs} jobs en {minutes} min',
+    minute: 'Minuto {at} de {minutes}',
+    on: 'en',
+  },
   hero: {
     title: 'Las teclas\nya funcionan',
     lead: `${FACTS.components} componentes para React, Vue, Svelte, Angular, Solid y HTML puro. Responden al teclado, cuidan el foco y ponen el ARIA. El aspecto es tuyo.`,

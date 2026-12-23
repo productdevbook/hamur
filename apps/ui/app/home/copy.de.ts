@@ -45,6 +45,16 @@ export const de: Copy = {
     fonts: 'Schriften',
     snow: 'Schneien lassen',
   },
+  ci: {
+    label: 'Der CI-Lauf hinter dieser Seite',
+    run: 'CI noch einmal',
+    playing: 'Läuft noch einmal',
+    passed: 'Tests bestanden',
+    result: 'Tests bestanden, {failed} fehlgeschlagen',
+    jobs: '{jobs} Jobs in {minutes} Min.',
+    minute: 'Minute {at} von {minutes}',
+    on: 'auf',
+  },
   hero: {
     title: 'Die Tasten\ngehen schon',
     lead: `${FACTS.components} Komponenten für React, Vue, Svelte, Angular, Solid und reines HTML. Sie reagieren auf die Tastatur, halten den Fokus und setzen ARIA. Das Aussehen bestimmst du.`,

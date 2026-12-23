@@ -82,7 +82,7 @@ export function Rail({
         </section>
         <section aria-labelledby="ds-ci-title">
           <h2 id="ds-ci-title">CI sponsor</h2>
-          <a href={CI_URL} rel="noreferrer" className="ds-ci" aria-label="Namespace">
+          <a href={CI_URL} className="ds-ci" aria-label="Namespace">
             <NamespaceLogo width={120} />
           </a>
         </section>

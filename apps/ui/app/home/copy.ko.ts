@@ -44,6 +44,16 @@ export const ko: Copy = {
     fonts: '글꼴',
     snow: '눈 내리기',
   },
+  ci: {
+    label: '이 사이트의 CI 실행',
+    run: 'CI 다시 보기',
+    playing: '다시 재생 중',
+    passed: '개 테스트 통과',
+    result: '개 테스트 통과, {failed}개 실패',
+    jobs: '작업 {jobs}개, {minutes}분',
+    minute: '{minutes}분 중 {at}분',
+    on: '환경:',
+  },
   hero: {
     title: '키는 이미\n작동합니다',
     lead: `React, Vue, Svelte, Angular, Solid, 순수 HTML을 위한 컴포넌트 ${FACTS.components}개. 키보드에 반응하고, 포커스를 지키고, ARIA를 설정해요. 모양은 여러분의 몫이에요.`,

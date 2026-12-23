@@ -44,6 +44,16 @@ export const ru: Copy = {
     fonts: 'Шрифты',
     snow: 'Пусть идёт снег',
   },
+  ci: {
+    label: 'Прогон CI этого сайта',
+    run: 'Повторить CI',
+    playing: 'Повторяем',
+    passed: 'тестов пройдено',
+    result: 'тестов пройдено, упало: {failed}',
+    jobs: 'Заданий: {jobs}, {minutes} мин',
+    minute: 'Минута {at} из {minutes}',
+    on: 'на',
+  },
   hero: {
     title: 'Клавиши уже\nработают',
     lead: `${FACTS.components} компонентов для React, Vue, Svelte, Angular, Solid и простого HTML. Они отвечают клавиатуре, держат фокус и ставят ARIA. Внешний вид за вами.`,

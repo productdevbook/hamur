@@ -44,6 +44,16 @@ export const zh: Copy = {
     fonts: '字体',
     snow: '下雪吧',
   },
+  ci: {
+    label: '本站背后的 CI 运行',
+    run: '重放 CI',
+    playing: '正在重放',
+    passed: '个测试通过',
+    result: '个测试通过，{failed} 个失败',
+    jobs: '{jobs} 个任务，{minutes} 分钟',
+    minute: '第 {at} 分钟，共 {minutes} 分钟',
+    on: '运行于',
+  },
   hero: {
     title: '按键已经\n能用了',
     lead: `${FACTS.components} 个组件，适用于 React、Vue、Svelte、Angular、Solid 和纯 HTML。它们响应键盘、管好焦点、写好 ARIA。外观由你决定。`,

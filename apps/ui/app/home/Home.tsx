@@ -4,10 +4,8 @@ import { useEffect, type ReactNode } from 'react'
 import sponsorsData from '../../../../scripts/ui/reports/sponsors.json'
 import type { HomeData } from '../../server/home'
 import { useFrameworkParam } from '../components/links'
-import { NamespaceLogo } from '../components/NamespaceLogo'
 import { Shell } from '../components/Shell'
 import { pages } from '../lib/pages'
-import { CI_URL } from '../lib/urls'
 import { Caps } from './Caps'
 import { Dressed } from './Dressed'
 import { Finder } from './Finder'
@@ -130,9 +128,6 @@ export default function Home({
                   </a>
                 </li>
               </ul>
-              <a href={CI_URL} className="hm-ci">
-                <NamespaceLogo width={170} />
-              </a>
             </div>
           </div>
         </Block>
