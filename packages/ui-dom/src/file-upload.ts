@@ -172,6 +172,7 @@ export class FileUploadController {
   private draggingZones = new Set<FileUploadDropzoneController>()
   private lastAnnouncement = ''
   private assumed: { from: readonly File[]; value: readonly File[] } | null = null
+  private assumedTimeout = new Timeout()
   private nameTimeout = new Timeout()
   private disposed = false
 
@@ -402,6 +403,7 @@ export class FileUploadController {
       const result = task()
       if (isThenable(result)) {
         this.busy = true
+        this.assumedTimeout.clear()
         this.setProcessing(true)
         const done = () => {
           this.busy = false
@@ -415,6 +417,12 @@ export class FileUploadController {
     }
     if (!this.busy) {
       this.setProcessing(false)
+      if (this.assumed) {
+        // A controlled app that refuses the change renders nothing, so only time ends the wait.
+        this.assumedTimeout.start(0, () => {
+          this.assumed = null
+        })
+      }
     }
   }
 
@@ -842,6 +850,8 @@ export class FileUploadController {
   dispose() {
     this.disposed = true
     this.tasks = []
+    this.assumed = null
+    this.assumedTimeout.clear()
     this.nameTimeout.clear()
     this.unlistenToDocument()
     this.formReset.dispose()

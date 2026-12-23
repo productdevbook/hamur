@@ -83,6 +83,7 @@ export interface TimerRootActions {
   toggle(): void
   reset(): void
   restart(): void
+  /** Adds `amount` milliseconds to a countdown; a negative amount changes nothing. */
   add(amount: number): void
   getTime(): TimerTime
   getValue(): TimerValue
@@ -315,7 +316,7 @@ export function applyTimerAction(
       return { elapsed: 0, startedAt: now }
     case 'add': {
       const amount = options.amount ?? 0
-      if (!Number.isFinite(amount)) {
+      if (!Number.isFinite(amount) || amount < 0) {
         return null
       }
       return { elapsed: value.elapsed - amount, startedAt: value.startedAt }

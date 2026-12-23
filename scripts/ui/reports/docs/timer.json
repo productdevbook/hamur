@@ -1691,7 +1691,7 @@
           "type": "number",
           "default": "60000",
           "required": false,
-          "description": "The milliseconds an `add` button adds.",
+          "description": "The milliseconds an `add` button adds. A negative amount changes nothing.",
           "kind": "prop",
           "frameworks": {
             "react": {

@@ -23719,7 +23719,7 @@
                 "text": "number"
               },
               "default": "60000",
-              "description": "The milliseconds an `add` button adds."
+              "description": "The milliseconds an `add` button adds. A negative amount changes nothing."
             },
             {
               "name": "native-button",
@@ -23756,7 +23756,7 @@
                 "text": "number"
               },
               "default": "60000",
-              "description": "The milliseconds an `add` button adds.",
+              "description": "The milliseconds an `add` button adds. A negative amount changes nothing.",
               "attribute": "amount",
               "reflects": true
             },
