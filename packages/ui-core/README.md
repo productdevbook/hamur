@@ -1041,7 +1041,8 @@ a server renders any depth, `getDrillDownMenuDirection` which way a change slide
 `getDrillDownMenuLeft` whose Trigger takes focus after it. `getDrillDownMenuKeyAction` maps a key to
 opening, going back, Escape or a move, right to left included; `getDrillDownMenuLabels` fills the texts
 and `getDrillDownMenuWarnings` gives the development warnings (two roots, a value given twice, a Level
-in a Level, an unknown value in the path or on a Trigger, a Level with no Back).
+in a Level, an unknown value in the path or on a Trigger, a value twice in the path, a Level with no Back).
+A path with a value twice is read from its end, so Back and Escape agree.
 `test/drill-down-menu.test.ts` covers them.
 
 ## Scroll direction

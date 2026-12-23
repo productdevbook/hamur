@@ -21,8 +21,8 @@ export const LEVELS: LevelName[] = ['root', 'men', 'shoes', 'sale']
 
 export interface MenuProps {
   rootProps?: Record<string, any>
-  /** What the Level `men` renders: all of it, without a Title, without Title and Back, or nothing. */
-  men?: 'full' | 'no-title' | 'bare' | 'empty'
+  /** What the Level `men` renders: all of it, without a Title, without Title and Back, nothing, or no Level. */
+  men?: 'full' | 'no-title' | 'bare' | 'empty' | 'gone'
   /** Whether the root Level has its first `men` Trigger. */
   menTrigger?: boolean
   /** Whether the Level `men` has its `shoes` Trigger. */
@@ -88,7 +88,7 @@ export function Menu(props: MenuProps) {
   return (
     <DrillDownMenu.Root data-testid="root" aria-label="All departments" {...props.rootProps}>
       <DrillDownMenu.Viewport data-testid="viewport">
-        <DrillDownMenu.Level {...level('root')}>
+        <DrillDownMenu.Level key="root" {...level('root')}>
           <DrillDownMenu.List data-testid="list-root">
             {menTrigger ? <TriggerRow name="men" extra={props.triggerProps} /> : null}
             <TriggerRow name="sale" />
@@ -97,25 +97,27 @@ export function Menu(props: MenuProps) {
             <LinkRow name="kids" />
           </DrillDownMenu.List>
         </DrillDownMenu.Level>
-        <DrillDownMenu.Level value="men" {...level('men')}>
-          {men === 'empty' ? null : (
-            <React.Fragment>
-              {header('men', backText, men === 'full', men !== 'bare')}
-              <DrillDownMenu.List data-testid="list-men">
-                <LinkRow name="all-men" />
-                {shoesTrigger ? <TriggerRow name="shoes" /> : null}
-                {props.children}
-              </DrillDownMenu.List>
-            </React.Fragment>
-          )}
-        </DrillDownMenu.Level>
-        <DrillDownMenu.Level value="shoes" {...level('shoes')}>
+        {men === 'gone' ? null : (
+          <DrillDownMenu.Level key="men" value="men" {...level('men')}>
+            {men === 'empty' ? null : (
+              <React.Fragment>
+                {header('men', backText, men === 'full', men !== 'bare')}
+                <DrillDownMenu.List data-testid="list-men">
+                  <LinkRow name="all-men" />
+                  {shoesTrigger ? <TriggerRow name="shoes" /> : null}
+                  {props.children}
+                </DrillDownMenu.List>
+              </React.Fragment>
+            )}
+          </DrillDownMenu.Level>
+        )}
+        <DrillDownMenu.Level key="shoes" value="shoes" {...level('shoes')}>
           {header('shoes', 'men', true)}
           <DrillDownMenu.List data-testid="list-shoes">
             <LinkRow name="all-shoes" />
           </DrillDownMenu.List>
         </DrillDownMenu.Level>
-        <DrillDownMenu.Level value="sale" {...level('sale')}>
+        <DrillDownMenu.Level key="sale" value="sale" {...level('sale')}>
           {header('sale', 'Departments', true)}
           <DrillDownMenu.List data-testid="list-sale">
             <LinkRow name="all-sale" />

@@ -941,11 +941,14 @@ the server too: `inert` unless it is the last, and `data-active`, `data-behind` 
 names its Level's id (`aria-controls`), a List its Title and an empty Back the label once they bind.
 
 A change of path is followed once the renderer wrote it: the Level is there and no longer `inert`. Then
-a Level that was ahead starts at the top, focus goes to its Title, else its Back, else its first tabbable
-element, or after a way back to the Trigger that opened the Level left, and `onPathChangeComplete` runs
-when the animations of both Levels ended. A path the app changes moves focus only out of a Level that
-becomes `inert`. Focus owed to a Level whose content is not rendered yet waits for its Title or Back,
-and is dropped once the user moves focus elsewhere. The browser moves focus off an `inert` element only when it renders next, so the order in which a renderer
+a Level that was ahead starts at the top, focus goes to the first that takes it of the Trigger that opened
+the Level left (after a way back), its Titles, its Backs and its tabbable elements, and
+`onPathChangeComplete` runs when the animations of both Levels ended. What takes focus is scrolled into
+view at once and again after the slide, when the Viewport has its new height; nothing is scrolled
+sideways. A path the app changes moves focus only out of a Level that becomes `inert` or is removed.
+Focus owed to a Level that is empty or not rendered is held by the Root (`temporary-focus`), a
+`MutationObserver` tries again with each change in it, and it is dropped once the user moves focus
+elsewhere, counted from the press that asked for the change. The browser moves focus off an `inert` element only when it renders next, so the order in which a renderer
 writes the two Levels does not matter; the CSS must make the active Level `visible` with no delay, or it
 takes no focus. `--drill-down-menu-height` on the Viewport is the active Level's `offsetHeight`, through a
 `ResizeObserver`; a menu that is not displayed keeps the last one.

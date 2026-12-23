@@ -154,6 +154,7 @@ describe('drillDownMenuPrimitive', () => {
     document.body.innerHTML = ''
     if (observer) Object.defineProperty(window, 'ResizeObserver', observer)
     else delete (window as { ResizeObserver?: unknown }).ResizeObserver
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
 
@@ -288,7 +289,8 @@ describe('drillDownMenuPrimitive', () => {
       )
       levels[1].list.remove()
       press('open-men')
-      expect(focused()).toBe('open-men')
+      await tick()
+      expect(focused()).toBe('menu')
       levels[1].child('back', 'button', { id: 'late-back' }, 'Up')
       levels[1].child('title', 'h2', { id: 'late-title' }, 'Men')
       await tick()
@@ -311,6 +313,118 @@ describe('drillDownMenuPrimitive', () => {
       levels[1].child('title', 'h2', { id: 'late-title' }, 'Men')
       await tick()
       expect(focused()).toBe('outside')
+    })
+
+    it.each([
+      { name: 'the app applies the path late', first: ['men'] },
+      { name: 'the app ignored the press and opens the path later', first: [] },
+    ])('stays where the user moved it when $name', async ({ first }) => {
+      const { instance } = t.menu({ path: [] })
+      const outside = document.createElement('button')
+      outside.id = 'outside'
+      document.body.append(outside)
+      press('open-men')
+      outside.focus()
+      instance.update({ path: first })
+      await tick()
+      instance.update({ path: ['men'] })
+      await tick()
+      expect(live()).toEqual(['level-men'])
+      expect(focused()).toBe('outside')
+    })
+
+    it.each([
+      { name: 'before', remove: false },
+      { name: 'after', remove: true },
+    ])(
+      'waits on the Root when the open Level is removed, its cleanup $name the element',
+      async ({ remove }) => {
+        const { levels, level, root } = t.menu({ defaultPath: ['men', 'shoes'] })
+        byId('all-shoes').focus()
+        if (remove) levels[2].element.remove()
+        levels[2].unmount()
+        await tick()
+        expect(focused()).toBe('menu')
+        level(LEVELS[2])
+        await tick()
+        expect(focused()).toBe('title-shoes')
+        expect(root.hasAttribute('tabindex')).toBe(false)
+      },
+    )
+
+    it('waits on the Root when the element of the open Level becomes another Level', async () => {
+      const { levels, instance } = t.menu({ defaultPath: ['men', 'shoes'] })
+      byId('all-shoes').focus()
+      levels[2].instance.update({ value: 'sale', menu: instance } as never)
+      await tick()
+      expect(live()).toEqual([])
+      expect(focused()).toBe('menu')
+    })
+
+    it('goes back with Escape from a Level that was removed', async () => {
+      const { levels } = t.menu({ defaultPath: ['men', 'shoes'] })
+      byId('all-shoes').focus()
+      levels[2].unmount()
+      await tick()
+      key(document.activeElement!, 'Escape')
+      expect(live()).toEqual(['level-men'])
+      expect(focused()).toBe('open-shoes')
+    })
+
+    it('stays outside when a Level the user left is removed', async () => {
+      const { levels } = t.menu({ defaultPath: ['men', 'shoes'] })
+      byId('all-shoes').focus()
+      byId('all-shoes').blur()
+      await tick()
+      levels[2].unmount()
+      await tick()
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it('skips an opening Trigger that takes no focus', () => {
+      t.menu()
+      press('open-men')
+      press('open-shoes')
+      byId('open-shoes').setAttribute('disabled', '')
+      press('back-shoes')
+      expect(focused()).toBe('title-men')
+      byId('open-men').setAttribute('disabled', '')
+      press('back-men')
+      expect(focused()).toBe('women')
+    })
+
+    it('goes to a plain control that comes later, and Escape works until then', async () => {
+      const { levels } = t.menu(
+        {},
+        { levels: [LEVELS[0], { value: 'men', title: false, back: null }] },
+      )
+      press('open-men')
+      await tick()
+      expect(focused()).toBe('menu')
+      key(document.activeElement!, 'Escape')
+      expect(focused()).toBe('open-men')
+      press('open-men')
+      await tick()
+      const input = document.createElement('input')
+      input.id = 'late-input'
+      levels[1].element.append(input)
+      await tick()
+      expect(focused()).toBe('late-input')
+    })
+
+    it('gives up a Level with nothing to focus once the user leaves the Root', async () => {
+      const { levels } = t.menu(
+        {},
+        { levels: [LEVELS[0], { value: 'men', title: false, back: null }] },
+      )
+      press('open-men')
+      await tick()
+      expect(focused()).toBe('menu')
+      byId('menu').blur()
+      await tick()
+      levels[1].row({ link: 'all-men' })
+      await tick()
+      expect(document.activeElement).toBe(document.body)
     })
 
     it('follows a path the app changes only while it is in a Level that becomes inert', () => {
@@ -336,6 +450,12 @@ describe('drillDownMenuPrimitive', () => {
 
     it('starts a Level at the top each time it opens, and keeps one that stays open', () => {
       t.menu()
+      // What takes focus stays in view, so no Level is scrolled to it.
+      const sheet = document.createElement('style')
+      sheet.textContent =
+        '[data-slot="drill-down-menu-level"] { box-sizing: border-box; height: 200px; overflow: auto; padding-top: 40px }' +
+        '[data-slot="drill-down-menu-level-list"] { padding-bottom: 400px }'
+      document.body.append(sheet)
       byId('level-root').scrollTop = 40
       press('open-men')
       expect(byId('level-root').scrollTop).toBe(40)
@@ -563,13 +683,11 @@ describe('drillDownMenuPrimitive', () => {
       expect(onPathChangeComplete).not.toHaveBeenCalled()
       byId('level-men').getAnimations = () => []
       level({ value: 'sale' })
-      await tick()
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-      await tick()
-      expect(onPathChangeComplete.mock.calls).toEqual([[['sale']]])
+      await vi.waitFor(() => expect(onPathChangeComplete.mock.calls).toEqual([[['sale']]]))
     })
 
     it('runs at once without animations, and not on mount', () => {
+      vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
       const onPathChangeComplete = vi.fn()
       t.menu({ defaultPath: ['men'], onPathChangeComplete })
       expect(onPathChangeComplete).not.toHaveBeenCalled()
@@ -580,6 +698,7 @@ describe('drillDownMenuPrimitive', () => {
 
   describe('the height variable', () => {
     it('is the height of the active Level, through a change of Level and of its content', () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(0)
       const { viewport } = t.menu()
       const size = (id: string, height: number) =>
         Object.defineProperty(byId(id), 'offsetHeight', { configurable: true, value: height })

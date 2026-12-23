@@ -1632,8 +1632,8 @@
     }
   },
   "drill-down-menu": {
-    "core": 175,
-    "dom": 819,
+    "core": 181,
+    "dom": 887,
     "packages": {
       "react-next": {
         "lines": 271,

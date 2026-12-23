@@ -11,6 +11,7 @@ import {
   getDrillDownMenuLeft,
   getDrillDownMenuPathWarning,
   getDrillDownMenuPosition,
+  getDrillDownMenuRepeatWarning,
   getDrillDownMenuTriggerWarning,
   getDrillDownMenuWarnings,
   isSameDrillDownMenuPath,
@@ -28,6 +29,12 @@ describe('the path', () => {
     { path: ['men', 'shoes'], from: undefined, value: 'women', expected: ['women'] },
     { path: ['men', 'shoes'], from: 'shoes', value: 'men', expected: ['men'] },
     { path: ['men'], from: 'unknown', value: 'shoes', expected: ['shoes'] },
+    {
+      path: ['men', 'sale', 'men'],
+      from: 'men',
+      value: 'shoes',
+      expected: ['men', 'sale', 'men', 'shoes'],
+    },
   ])('opens $value from $from in $path', ({ path, from, value, expected }) => {
     expect(pushDrillDownMenuPath(path, from, value)).toEqual(expected)
   })
@@ -43,6 +50,11 @@ describe('the path', () => {
     { value: 'unknown', expected: ['men', 'shoes'] },
   ])('closes $value and what it opened', ({ value, expected }) => {
     expect(truncateDrillDownMenuPath(['men', 'shoes'], value)).toEqual(expected)
+  })
+
+  it('closes the last of a level given twice, as Escape does', () => {
+    const path = ['men', 'sale', 'men']
+    expect(truncateDrillDownMenuPath(path, 'men')).toEqual(popDrillDownMenuPath(path))
   })
 
   it('compares paths by their values', () => {
@@ -193,6 +205,11 @@ describe('the warnings', () => {
       name: 'an unknown value in the path',
       facts: { path: ['men', 'gone'] },
       expected: getDrillDownMenuPathWarning('gone'),
+    },
+    {
+      name: 'a value twice in the path',
+      facts: { path: ['men', 'men'] },
+      expected: getDrillDownMenuRepeatWarning('men'),
     },
     {
       name: 'a Trigger of no Level',

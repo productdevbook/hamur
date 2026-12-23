@@ -137,8 +137,8 @@
       "gzip": 58821
     },
     "drill-down-menu": {
-      "min": 52769,
-      "gzip": 17521
+      "min": 54409,
+      "gzip": 18071
     },
     "editable": {
       "min": 82565,
@@ -675,8 +675,8 @@
       "gzip": 61310
     },
     "drill-down-menu": {
-      "min": 54540,
-      "gzip": 18164
+      "min": 56181,
+      "gzip": 18714
     },
     "editable": {
       "min": 86259,
@@ -1209,8 +1209,8 @@
       "gzip": 61284
     },
     "drill-down-menu": {
-      "min": 60182,
-      "gzip": 18550
+      "min": 61867,
+      "gzip": 19110
     },
     "editable": {
       "min": 88965,
@@ -1743,8 +1743,8 @@
       "gzip": 63791
     },
     "drill-down-menu": {
-      "min": 66894,
-      "gzip": 20179
+      "min": 68532,
+      "gzip": 20769
     },
     "editable": {
       "min": 116847,
@@ -2281,8 +2281,8 @@
       "gzip": 60562
     },
     "drill-down-menu": {
-      "min": 55196,
-      "gzip": 18127
+      "min": 56834,
+      "gzip": 18670
     },
     "editable": {
       "min": 83791,
@@ -2819,8 +2819,8 @@
       "gzip": 60211
     },
     "drill-down-menu": {
-      "min": 61430,
-      "gzip": 19637
+      "min": 63073,
+      "gzip": 20203
     },
     "editable": {
       "min": 105449,

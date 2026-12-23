@@ -39,6 +39,7 @@ import type {
   PartTree,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
+import { getParentNode } from '@floating-ui/utils/dom'
 import { generateId } from '@hamur/ui-utils/generateId'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
@@ -48,6 +49,7 @@ import { isEditableTarget } from './editable-target'
 import { afterAnimations } from './popups/animations'
 import { tabbable } from './popups/tabbable'
 import { Timeout } from './popups/timeout'
+import { focusWithTabIndex } from './temporary-focus'
 
 const drillDownMenuOptions = /* @__PURE__ */ defineOptions({
   path: /* @__PURE__ */ opt.value<DrillDownMenuPath, DrillDownMenuPathChangeReason>({
@@ -96,6 +98,25 @@ const within = (level: Element, selector: string) =>
     (each) => closest(each, LEVEL) === level,
   )
 
+const focusedIn = (element: Element) => activeElement(ownerDocument(element))
+
+/**
+ * Scrolls the element into view, but nothing sideways: its Level may still be sliding in from outside
+ * the Viewport.
+ */
+const reveal = (element: Element) => {
+  const lefts: [Element, number][] = []
+  let node: Node = element
+  // The document element is its own parent.
+  while (node !== (node = getParentNode(node))) {
+    lefts.push([node as Element, (node as Element).scrollLeft])
+  }
+  element.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  for (const [each, left] of lefts) {
+    if (each.scrollLeft !== left) each.scrollTo({ left, behavior: 'instant' })
+  }
+}
+
 export interface DrillDownMenuApi {
   /** The Root's element (its `bind`): follows the path, focus, the height and the checks. */
   attachRoot(element: Element): () => void
@@ -143,16 +164,14 @@ interface Pending {
   readonly fresh: boolean
 }
 
-/** Whether the user moved focus themselves while the Level had nothing to take it. */
-const hasMovedOn = (level: HTMLElement, from: Element | null) => {
-  const document = ownerDocument(level)
-  const focused = activeElement(document)
-  return (
-    focused !== null &&
-    focused !== from &&
-    focused !== document.body &&
-    !closest(focused, `${LEVEL}[inert]`)
-  )
+/** The focus owed to the active Level, kept until it has an element for it. */
+interface OwedFocus {
+  /** The Level gone back from, whose Trigger takes it. */
+  readonly returnTo: string | undefined
+  /** What had focus when the change was asked for. */
+  readonly from: Element | null
+  /** Whether the Root holds it meanwhile. */
+  held: boolean
 }
 
 const apis = new WeakMap<AnyInstance, DrillDownMenuApi>()
@@ -170,17 +189,20 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
   const triggers = new Map<Element, () => string>()
   /** The Trigger that opened each value: more than one may open the same. */
   const openers = new Map<string, Element>()
-  let bound = false
+  let root: HTMLElement | undefined
   let path = state.path
-  let requested: DrillDownMenuPath | undefined
+  let requested: { readonly path: DrillDownMenuPath; readonly from: Element | null } | undefined
   let pending: Pending | undefined
-  /** The focus owed to the active Level, kept until it has an element for it. */
-  let focus: { readonly returnTo: string | undefined; readonly from: Element | null } | undefined
+  let focus: OwedFocus | undefined
+  /** The Level that had focus last: a renderer may end it after the page lost its elements. */
+  let focused: HTMLElement | undefined
   let measured: HTMLElement | undefined
   let observer: ResizeObserver | undefined
+  let content: MutationObserver | undefined
   let slide: AbortController | undefined
   let scheduled = false
   const checks = new Timeout()
+  const blurs = new Timeout()
 
   const levelOf = (value: string | undefined) => {
     for (const [element, valueOf] of levels) if (valueOf() === value) return element
@@ -205,25 +227,46 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
     measure()
   }
 
-  const triggerOf = (level: HTMLElement, value: string) => {
-    const own = within(level, TRIGGER).filter((each) => triggers.get(each)?.() === value)
-    return own.find((each) => each === openers.get(value)) ?? own[0]
+  const triggersOf = (level: HTMLElement, value: string | undefined) => {
+    const isOpener = (each: Element) => Number(each === openers.get(value!))
+    return within(level, TRIGGER)
+      .filter((each) => triggers.get(each)?.() === value)
+      .sort((a, b) => isOpener(b) - isOpener(a))
   }
 
-  /** Moves focus into the Level; whether it had an element for it. */
-  const focusLevel = (level: HTMLElement, returnTo: string | undefined) => {
-    const trigger = returnTo === undefined ? undefined : triggerOf(level, returnTo)
-    if (trigger) {
-      trigger.focus({ preventScroll: true })
-      trigger.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  /** Moves focus to the first element of the Level that takes it; whether one did. */
+  const focusLevel = (level: HTMLElement, returnTo: string | undefined) =>
+    [
+      ...triggersOf(level, returnTo),
+      ...within(level, TITLE),
+      ...within(level, BACK),
+      ...(tabbable(level) as HTMLElement[]),
+    ].some((each) => {
+      each.focus({ preventScroll: true })
+      if (!contains(each, focusedIn(each))) return false
+      reveal(each)
       return true
-    }
-    const target =
-      within(level, TITLE)[0] ??
-      within(level, BACK)[0] ??
-      (tabbable(level)[0] as HTMLElement | undefined)
-    target?.focus({ preventScroll: true })
-    return target !== undefined
+    })
+
+  /** Whether the user moved focus themselves since the change was asked for. */
+  const hasMovedOn = ({ from, held }: OwedFocus) => {
+    const active = focusedIn(root!)
+    // The browser moves the focus of an `inert` or a removed element to the body.
+    if (active === null || active === ownerDocument(root!).body) return held
+    return active !== from && active !== root && !closest(active, `${LEVEL}[inert]`)
+  }
+
+  /** The Root takes the focus while the Level has nothing for it, so the keys still work. */
+  const holdFocus = (owed: OwedFocus) => {
+    owed.held = focusWithTabIndex(root!)
+    if (content) return
+    content = new (ownerWindow(root!) as typeof globalThis).MutationObserver(() => settle(true))
+    content.observe(root!, { subtree: true, childList: true, attributes: true })
+  }
+  const releaseFocus = () => {
+    focus = undefined
+    content?.disconnect()
+    content = undefined
   }
 
   const complete = (level: HTMLElement, leaving: HTMLElement | undefined) => {
@@ -231,7 +274,11 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
     slide = new AbortController()
     const { signal } = slide
     const done = () => {
-      if (!signal.aborted) options.onPathChangeComplete?.(path.slice())
+      if (signal.aborted) return
+      // The Viewport may only now be as high as the Level.
+      const active = focusedIn(level)
+      if (contains(level, active)) reveal(active!)
+      options.onPathChangeComplete?.(path.slice())
     }
     afterAnimations(
       level,
@@ -243,30 +290,35 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
 
   // Runs once the renderer wrote the new path to the active Level: while it is `inert` it takes no
   // focus. The browser moves focus off the Level that became inert only when it renders next.
-  const settle = () => {
-    if (!bound) return
+  // `rendered`: what the renderer had to write in this pass is there.
+  const settle = (rendered = false) => {
+    if (!root) return
     const level = levelOf(getDrillDownMenuActive(path))
-    if (!level || level.hasAttribute('inert')) return
-    observe(level)
-    const opened = pending
-    pending = undefined
-    if (opened?.fresh) level.scrollTop = 0
-    if (focus && (hasMovedOn(level, focus.from) || focusLevel(level, focus.returnTo))) {
-      focus = undefined
+    if (level?.hasAttribute('inert')) return
+    const opened = level && pending
+    if (level) {
+      observe(level)
+      pending = undefined
+      if (opened?.fresh) level.scrollTop = 0
     }
-    if (opened) complete(level, opened.leaving)
+    if (focus) {
+      if (hasMovedOn(focus) || (level && focusLevel(level, focus.returnTo))) releaseFocus()
+      else if (rendered) holdFocus(focus)
+      else later()
+    }
+    if (opened) complete(level!, opened.leaving)
   }
   const later = () => {
     if (scheduled) return
     scheduled = true
     queueMicrotask(() => {
       scheduled = false
-      settle()
+      settle(true)
     })
   }
 
   const check = () => {
-    if (process.env.NODE_ENV === 'production' || !bound) return
+    if (process.env.NODE_ENV === 'production' || !root) return
     // A tick later, so what binds in the same pass counts.
     checks.start(0, () => {
       const facts = {
@@ -289,25 +341,25 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
     if (isSameDrillDownMenuPath(next, path)) return
     const previous = path
     path = next
-    const asked = requested !== undefined && isSameDrillDownMenuPath(requested, next)
+    const asked = requested && isSameDrillDownMenuPath(requested.path, next) ? requested : undefined
     requested = undefined
-    const active = getDrillDownMenuActive(next)
     const direction = getDrillDownMenuDirection(previous, next)
     if (direction !== 'none') set('activationDirection', direction)
     const leaving = levelOf(getDrillDownMenuActive(previous))
-    const incoming = levelOf(active)
+    const incoming = levelOf(getDrillDownMenuActive(next))
+    const active = root ? focusedIn(root) : null
     const inside = Array.from(levels.keys()).some(
-      (each) => each !== incoming && contains(each, activeElement(ownerDocument(each))),
+      (each) => each !== incoming && contains(each, active),
     )
     pending = {
       leaving: leaving === incoming ? undefined : leaving,
       fresh: direction === 'forward',
     }
     if (direction !== 'none' && (asked || inside || focus)) {
-      const element = incoming ?? leaving
       focus = {
-        returnTo: asked ? getDrillDownMenuLeft(previous, next) : undefined,
-        from: element ? activeElement(ownerDocument(element)) : null,
+        returnTo: asked && getDrillDownMenuLeft(previous, next),
+        from: inside ? active : (asked ?? focus!).from,
+        held: focus?.held ?? false,
       }
     }
     slide?.abort()
@@ -322,7 +374,7 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
     trigger: Element | undefined,
   ) => {
     if (isSameDrillDownMenuPath(next, state.path)) return false
-    requested = next
+    requested = { path: next, from: root ? focusedIn(root) : null }
     const changed = change('path', next, { reason, event, trigger })
     if (!changed) requested = undefined
     return changed
@@ -343,9 +395,17 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
   }
 
   const api: DrillDownMenuApi = {
-    attachRoot() {
-      bound = true
+    attachRoot(element) {
+      root = element as HTMLElement
       path = state.path
+      const readFocus = () => {
+        const active = focusedIn(element)
+        focused = Array.from(levels.keys()).find((each) => contains(each, active))
+      }
+      const onFocusOut = () => blurs.start(0, readFocus)
+      readFocus()
+      element.addEventListener('focusin', readFocus)
+      element.addEventListener('focusout', onFocusOut)
       const stop = instance.watch((tracker) => {
         follow((instance.view(tracker).state as unknown as DrillDownMenuView).path)
       })
@@ -354,9 +414,13 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
       check()
       return () => {
         stop()
-        bound = false
+        element.removeEventListener('focusin', readFocus)
+        element.removeEventListener('focusout', onFocusOut)
+        blurs.clear()
+        releaseFocus()
+        root = undefined
+        focused = undefined
         pending = undefined
-        focus = undefined
         requested = undefined
         slide?.abort()
         checks.clear()
@@ -372,6 +436,10 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
       let value: string | undefined
       let id: string | undefined
       const release = () => {
+        if (element === focused) {
+          focus ??= { returnTo: undefined, from: null, held: false }
+          later()
+        }
         if (value === undefined || state.levelIds.get(value) !== id) return
         const ids = new Map(state.levelIds)
         ids.delete(value)
@@ -385,10 +453,14 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
           if (value !== undefined) set('levelIds', new Map(state.levelIds).set(value, id))
           check()
         }
-        settle()
       }
       sync()
-      const stop = part.watchProps?.(sync)
+      // A renderer may still write the attributes of what is in it.
+      if (!focus) settle()
+      const stop = part.watchProps?.(() => {
+        sync()
+        settle()
+      })
       later()
       check()
       return () => {

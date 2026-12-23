@@ -15,6 +15,8 @@ The app holds the tree and renders it as a flat list: every `Level` is a child o
 
 `onPathChange` reports each change with its reason (`trigger-press`, `close-press`, `escape-key` or `keyboard`), and `details.cancel()` keeps the Level. `onPathChangeComplete` is called once the slide has finished. Going back a level with the browser's or the phone's Back is not built in: a press of it leaves the page, or closes the Drawer. Push `path` to your history from `onPathChange` if you want it.
 
+
+
 ## Pattern
 
 Disclosure navigation (APG): a navigation landmark of links and disclosure buttons, with the current page marked by aria-current
@@ -48,17 +50,19 @@ Keys with a modifier are not handled, nor is any key while an input method compo
 - Name the Root, without the word "navigation", when the page has more than one navigation landmark.
 - Nothing is announced on its own when the level changes: the focus move is what is read. Give every non-root Level a Title.
 - The menu is one way to a page, not the only one (WCAG 2.4.5): the site needs another, such as search.
-- Development warns about two root Levels or two Levels with one `value`, a Level inside a Level, a value in `path` or on a Trigger that has no Level, and a non-root Level with no Back.
+- Development warns about two root Levels or two Levels with one `value`, a Level inside a Level, a value in `path` or on a Trigger that has no Level, a value twice in `path`, and a non-root Level with no Back.
 - Screen readers: how VoiceOver, NVDA, JAWS and TalkBack read the examples has not been tested by hand.
 - The server renders every Level with its links, its position and `inert`. The height is measured in the browser, so style the active Level to be in the flow.
 
 ## Focus order
 
 1. Nothing takes focus on mount. In a Drawer, the Drawer moves focus to its first control.
-2. Opening a Level moves focus to its Title, without one to its Back, without either to its first control.
-3. Going back moves focus to the Trigger that opened the Level left, and scrolls it into view.
-4. A `path` your app changes moves focus only when it was in a Level that is no longer shown, to the new Title.
-5. A Level keeps its scroll position while it is open, and starts at the top when it is opened again.
+2. Opening a Level moves focus to its Title, without one to its Back, without either to its first control. One that is hidden or disabled is passed over.
+3. Going back moves focus to the Trigger that opened the Level left, or as in 2 when it cannot take it.
+4. What takes focus is scrolled into view, also in a Drawer or a page around the menu.
+5. A `path` your app changes moves focus only when it was in a Level that is no longer shown, to the new Title.
+6. While the Level of `path` is empty or not rendered, the Root holds the focus, so Escape goes back; the Level gets it once it has something to focus. Focus your user moved elsewhere in the meantime stays there.
+7. A Level keeps its scroll position while it is open, and starts at the top when it is opened again.
 
 ## Or something else
 

@@ -410,6 +410,67 @@ describe('<DrillDownMenu />', () => {
       await focused(() => title('men'))
     })
 
+    it('waits on the Root for a Level with no Title and no Back, and goes to its first control', async () => {
+      await expect(async () => {
+        const { user, setProps } = await render(<Menu men="empty" />)
+        await user.click(trigger('men'))
+        await focused(root)
+
+        await setProps({ men: 'bare' })
+
+        await focused(() => link('all-men'))
+        expect(root()).not.toHaveAttribute('tabindex')
+        await realWait(20)
+      }).toWarnDev('has no Back')
+    })
+
+    it('goes back with Escape from a Level with nothing in it', async () => {
+      const { user } = await render(<Menu men="empty" />)
+      await user.click(trigger('men'))
+      await focused(root)
+
+      await user.keyboard('{Escape}')
+
+      await focused(() => trigger('men'))
+      expect(positions()).toEqual(AT_ROOT)
+    })
+
+    it('stays in the menu when the Level that has it is removed, and goes to its Title once it is back', async () => {
+      await expect(async () => {
+        const { setProps } = await render(<Menu rootProps={{ defaultPath: ['men'] }} />)
+        await focus(link('all-men'))
+
+        await setProps({ men: 'gone' })
+        await focused(root)
+        await realWait(20)
+
+        await setProps({ men: 'full' })
+        await focused(() => title('men'))
+      }).toWarnDev(['the path has "men"', 'a Trigger opens "men"'])
+    })
+
+    it('leaves focus the user moved before the app gave the path a press asked for', async () => {
+      const app = (path: string[]) => (
+        <div>
+          <button type="button" data-testid="outside">
+            Outside
+          </button>
+          <Menu rootProps={{ path }} />
+        </div>
+      )
+      const { user, rerender } = await render(app([]))
+      await user.click(trigger('men'))
+      await settle()
+      await focus(byTestId('outside'))
+
+      await rerender(app(['men']))
+      await settle()
+      await realWait(20)
+
+      expect(live()).toEqual(['men'])
+      expect(byTestId('outside')).toHaveFocus()
+    })
+
     it('leaves focus alone when the user moved it before that content came', async () => {
       const app = (men: 'empty' | 'full') => (
         <div>
@@ -763,6 +824,74 @@ describe('<DrillDownMenu />', () => {
       expect(Math.round(level('men').getBoundingClientRect().left)).toBe(
         Math.round(viewport().getBoundingClientRect().left),
       )
+    })
+
+    it('skips a Title and an opening Trigger that are not displayed', async () => {
+      const hidden = { style: { display: 'none' } }
+      const { user, setProps } = await render(<Menu titleProps={hidden} />)
+      await user.click(trigger('men'))
+      await focused(() => back('men'))
+
+      await setProps({ titleProps: hidden, triggerProps: hidden })
+      await user.click(back('men'))
+
+      await focused(() => trigger('men-again'))
+    })
+
+    it('scrolls what it focuses into view in a scroller around the menu, and nothing sideways', async () => {
+      const rows = Array.from({ length: 8 }, (_, index) => (
+        <li key={index} data-slot="drill-down-menu-level-item">
+          Row {index}
+        </li>
+      ))
+      const tall = { style: { maxHeight: 'none' } }
+      const disabled = globalThis.BASE_UI_ANIMATIONS_DISABLED
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false
+      try {
+        await render(
+          <div data-testid="scroller" style={{ width: '300px', height: '100px', overflow: 'auto' }}>
+            <Menu levelProps={{ root: tall, men: tall, shoes: tall }}>{rows}</Menu>
+          </div>,
+        )
+        const scroller = byTestId('scroller')
+        viewport().style.overflow = 'hidden'
+        const isInView = (element: HTMLElement) => {
+          const [own, around] = [element, scroller].map((each) => each.getBoundingClientRect())
+          return own.top >= around.top - 1 && own.bottom <= around.bottom + 1
+        }
+        await waitFor(() => {
+          expect(heightVariable()).toBe(`${level('root').offsetHeight}px`)
+        })
+        viewport().style.transition = `height ${SLIDE}ms`
+        await focus(trigger('men-again'))
+        scroller.scrollTop = 80
+        expect(scroller.scrollTop).toBe(80)
+
+        await press(trigger('men-again'), 'ArrowRight')
+        await focused(() => title('men'))
+        expect(isInView(title('men'))).toBe(true)
+        expect([viewport().scrollLeft, scroller.scrollLeft]).toEqual([0, 0])
+        await realWait(SLIDE + 100)
+
+        // The short Level leaves the Viewport too low for the Trigger until it has grown.
+        await focus(trigger('shoes'))
+        await press(trigger('shoes'), 'ArrowRight')
+        await focused(() => title('shoes'))
+        await realWait(SLIDE + 100)
+        await press(title('shoes'), 'Escape')
+        await focused(() => trigger('shoes'))
+        await waitFor(() => {
+          expect(isInView(trigger('shoes'))).toBe(true)
+        })
+        await press(trigger('shoes'), 'Escape')
+        await focused(() => trigger('men-again'))
+        await waitFor(() => {
+          expect(isInView(trigger('men-again'))).toBe(true)
+        })
+        expect([viewport().scrollLeft, scroller.scrollLeft]).toEqual([0, 0])
+      } finally {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = disabled
+      }
     })
 
     it('calls onPathChangeComplete only after the slide', async () => {

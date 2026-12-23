@@ -57,8 +57,8 @@ export function pushDrillDownMenuPath(
   from: string | undefined,
   value: string,
 ): string[] {
-  const base = path.slice(0, from === undefined ? 0 : path.indexOf(from) + 1)
-  const open = base.indexOf(value)
+  const base = path.slice(0, from === undefined ? 0 : path.lastIndexOf(from) + 1)
+  const open = base.lastIndexOf(value)
   return open < 0 ? [...base, value] : base.slice(0, open + 1)
 }
 
@@ -67,7 +67,7 @@ export const popDrillDownMenuPath = (path: DrillDownMenuPath): string[] => path.
 
 /** The path with the level `value` and those past it closed; the same levels when it is not open. */
 export function truncateDrillDownMenuPath(path: DrillDownMenuPath, value: string): string[] {
-  const index = path.indexOf(value)
+  const index = path.lastIndexOf(value)
   return index < 0 ? path.slice() : path.slice(0, index)
 }
 
@@ -166,6 +166,10 @@ export const getDrillDownMenuPathWarning = (value: string) =>
   `DrillDownMenu: the path has "${value}", but no Level has that value, so the menu shows no level ` +
   'when it is the last one. Render a Level with that value, or leave it out of the path.'
 
+export const getDrillDownMenuRepeatWarning = (value: string) =>
+  `DrillDownMenu: the path has "${value}" more than once, so going back shows the same level again. ` +
+  'Give each level once, in the order it was opened.'
+
 export const getDrillDownMenuTriggerWarning = (value: string) =>
   `DrillDownMenu: a Trigger opens "${value}", but no Level has that value, so pressing it shows an ` +
   'empty menu. Render a Level with that value.'
@@ -191,6 +195,9 @@ export function getDrillDownMenuWarnings({ path, levels, triggers }: DrillDownMe
   if (levels.some((level) => level.nested)) warnings.push(DRILL_DOWN_MENU_NESTED_WARNING)
   for (const value of new Set(path)) {
     if (!values.has(value)) warnings.push(getDrillDownMenuPathWarning(value))
+    if (path.indexOf(value) !== path.lastIndexOf(value)) {
+      warnings.push(getDrillDownMenuRepeatWarning(value))
+    }
   }
   for (const value of new Set(triggers)) {
     if (!values.has(value)) warnings.push(getDrillDownMenuTriggerWarning(value))
