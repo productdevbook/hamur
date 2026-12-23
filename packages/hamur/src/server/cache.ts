@@ -36,7 +36,7 @@ import {
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { currentRuns, noteNoStore, requestStore, withCallers, withEvent, type CallRun } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
-import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
+import { createEvent, eventInternals, eventStage, inputOf, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
   eventHandler,
   holdBody,
@@ -332,9 +332,13 @@ type Produced = CachedResponse | LiveResponse
 
 const encoder = new TextEncoder()
 
+const hex = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"))
+
 export async function sha256(text: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)))
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  let result = ""
+  for (const byte of digest) result += hex[byte]
+  return result
 }
 
 /** `W/"<32 hex>"` (`"<32 hex>"` when `strong`), the first 16 bytes of SHA-256 of the body. */
@@ -357,13 +361,15 @@ export async function withValidators(
 }
 
 /** RFC 9110 §13.1.3: `if-none-match` decides when present; otherwise `if-modified-since` at or after `last-modified`, to the second. */
-export function validatorsMatch(request: Headers, answer: Headers): boolean {
+export function validatorsMatch(request: Pick<Headers, "get">, answer: Headers): boolean {
   const ifNoneMatch = request.get("if-none-match")
   if (ifNoneMatch !== null) {
     const etag = answer.get("etag")
     return etag !== null && matchesETag(ifNoneMatch, etag)
   }
-  const since = Date.parse(request.get("if-modified-since") ?? "")
+  const date = request.get("if-modified-since")
+  if (date === null) return false
+  const since = Date.parse(date)
   const modified = Date.parse(answer.get("last-modified") ?? "")
   return !Number.isNaN(since) && !Number.isNaN(modified) && Math.floor(modified / 1000) <= Math.floor(since / 1000)
 }
@@ -530,8 +536,19 @@ export async function recordPathInvalidation(path: string, remote: boolean): Pro
 
 async function tagVersions(tags: string[]): Promise<TagVersions[]> {
   if (!tags.length) return []
-  const keys = await Promise.all(tags.map((tag) => counterKey(tag, false)))
-  const items = await tagIndex().getItems(keys.flatMap((key) => [key, `${key}:stale`]))
+  const keys: string[] = []
+  let pending: Promise<void>[] | undefined
+  const add = (i: number, key: string) => {
+    keys[2 * i] = key
+    keys[2 * i + 1] = `${key}:stale`
+  }
+  tags.forEach((tag, i) => {
+    const key = tagKeys.get(tag)
+    if (key) add(i, key)
+    else (pending ??= []).push(tagKey(tag).then((key) => add(i, key)))
+  })
+  if (pending) await Promise.all(pending)
+  const items = await tagIndex().getItems(keys)
   // a stored version is at least 1, so a counter the driver lost never matches one
   const count = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : ABSENT)
   return tags.map((_, i): TagVersions => [count(items[2 * i]?.value), count(items[2 * i + 1]?.value)])
@@ -630,7 +647,7 @@ function join(fill: CacheFill | undefined, answered: Answered<unknown>): void {
 
 /** The innermost fill a cached read joins: the event in context, else the in-process callers it was made for. */
 function outerFill(): CacheFill | undefined {
-  for (let event = requestStore()?.event; event; event = callerOf(event.request)) {
+  for (let event = requestStore()?.event; event; event = callerOf(inputOf(event))) {
     const fill = eventInternals(event).cacheFill
     if (fill) return fill
   }
@@ -648,7 +665,7 @@ export function calledNoStore(event: HamurEvent): boolean {
 /** The event, then each event it was forked or called in-process for, outermost last. */
 function callerChain(event: HamurEvent): HamurEvent[] {
   const chain: HamurEvent[] = []
-  for (let at: HamurEvent | undefined = event; at && !chain.includes(at); at = callerOf(at.request)) chain.push(at)
+  for (let at: HamurEvent | undefined = event; at && !chain.includes(at); at = callerOf(inputOf(at))) chain.push(at)
   return chain
 }
 
@@ -759,7 +776,7 @@ export function notePrerenderCheck(event: HamurEvent, name: string): void {
     runs.push(...currentRuns(at), ...(asker?.runs ?? []))
     // `$fetch` without an event leaves no caller for `keepUnstored`
     for (const fill of fillsOn(at)) if (!fill.tagsOnly) fill.checked = fill.unstorable = true
-    at = asker?.event ?? callerOf(at.request)
+    at = asker?.event ?? callerOf(inputOf(at))
   }
   noteRunChecks(runs, [name])
 }
@@ -1030,7 +1047,11 @@ const isStrings = (value: unknown): value is string[] =>
 
 const pendingKeys = perOwner(() => new MemoryCacheIndex())
 
-const storedKey = async (id: string, parts: string[]) => [id, ...(await Promise.all(parts.map(sha256)))].join(":")
+// Every unvaried handler has the same empty last part. Retain its digest, never request inputs or a pending promise.
+let emptyDigest: string | undefined
+const partDigest = (part: string) =>
+  part === "" ? (emptyDigest ?? sha256(part).then((digest) => (emptyDigest = digest))) : sha256(part)
+const storedKey = async (id: string, parts: string[]) => [id, ...(await Promise.all(parts.map(partDigest)))].join(":")
 
 /**
  * Runs an invalidation another instance sent on this instance's `memory` mounts only, and sends nothing back. A call it does
@@ -2136,15 +2157,15 @@ export function cacheFork(
   const state = eventInternals(event)
   const headers = new Headers()
   for (const name of state.settings.trustProxy ? [...varies, ...FORWARDED] : varies) {
-    const value = requestHeaders(event.request).get(name)
+    const value = requestHeaders(inputOf(event)).get(name)
     if (value !== null) headers.set(name, value)
   }
   if (allow?.cookies) {
-    const cookie = allowedCookieHeader(requestHeaders(event.request).get("cookie"), allow.cookies)
+    const cookie = allowedCookieHeader(requestHeaders(inputOf(event)).get("cookie"), allow.cookies)
     if (cookie) headers.set("cookie", cookie)
   }
   let url = event.url
-  const requestUrl = new URL(event.request.url)
+  const requestUrl = new URL(inputOf(event).url)
   if (allow?.query) {
     url = new URL(event.url)
     url.search = allowedSearch(event.url.search, allow.query)
@@ -2536,7 +2557,7 @@ export function cachedHandler<T>(
   async function handler(event: HamurEvent): Promise<Response> {
     servedTenants = eventInternals(event).tenantResolver ?? null
     if (event.method !== "GET" && event.method !== "HEAD") return toResponse(await inner.handler(event), event)
-    if (requestHeaders(event.request).has("range") || skipsCaches(event) || (await hooks.bypass([event])))
+    if (requestHeaders(inputOf(event)).has("range") || skipsCaches(event) || (await hooks.bypass([event])))
       return uncached(event)
     const response = await cached(event, await hooks.invalidate([event]))
     if (!response) return uncached(event)
@@ -2564,7 +2585,7 @@ export function cachedHandler<T>(
     let status: CacheStatus = "MISS"
     const header = statusHeaderName(options.statusHeader)
     const answer = (response: Response, answeredStatus: CacheStatus) => {
-      noteCacheState(event.request, answeredStatus === "MISS" ? "miss" : answeredStatus === "STALE" ? "stale" : "hit")
+      noteCacheState(inputOf(event), answeredStatus === "MISS" ? "miss" : answeredStatus === "STALE" ? "stale" : "hit")
       return withCacheStatus(response, header, answeredStatus)
     }
     const parts = [methodKey(await keyOf(fork), event.method), variant]
@@ -2647,8 +2668,13 @@ export function cachedHandler<T>(
     let headers = value.headers
     if (event.method === "GET" && value.status === 200 && !headers.some(([name]) => name.toLowerCase() === "etag"))
       headers = [...headers, ["etag", await bodyETag(value.body)]]
-    if (value.status === 200 && validatorsMatch(requestHeaders(event.request), new Headers(headers)))
-      return answer(notModifiedResponse(new Headers(headers), event), "REVALIDATED")
+    if (value.status === 200) {
+      const request = requestHeaders(inputOf(event))
+      if (request.has("if-none-match") || request.has("if-modified-since")) {
+        const validators = new Headers(headers)
+        if (validatorsMatch(request, validators)) return answer(notModifiedResponse(validators, event), "REVALIDATED")
+      }
+    }
     const init = { status: value.status, statusText: value.statusText, headers }
     if (event.method === "HEAD") return answer(new Response(null, init), status)
     return answer(holdBody(markReadyBody(new Response(value.body as BodyInit, init)), value.body), status)
