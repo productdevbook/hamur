@@ -185,6 +185,7 @@ export type DevUpgrade = (data: DevSocketData, headers: [string, string][]) => b
 export interface SsrWorkers {
   /** Files in the last server bundle's graph. */
   inputs: Set<string>
+  unitsReady(): boolean
   /** See `UnitStore.lazyRoots`. */
   lazyRoots(files: string[]): Set<string> | undefined
   /**
@@ -223,10 +224,9 @@ function fixedRoutesOption(hamur: HamurContext): string[] {
   const routes = found.map(([route, above]): DevEntriesRoute => ({
     name: route.name,
     path: route.path,
-    file: shownFile(hamur.options.rootDir, entriesOf(route) ? route.file : route.loader!),
-    ...(entriesOf(route) ? { readNames: entryQueryNames(hamur, route) } : {}),
+    file: shownFile(hamur.options.rootDir, route.file),
+    readNames: entryQueryNames(hamur, route),
     ...(entriesOf(route)?.list ? { list: entriesOf(route)!.list! } : {}),
-    ...(route.searchKeys ? { searchKeys: route.searchKeys } : {}),
     ...(route.matchers ? { matchers: route.matchers } : {}),
     ...(route.fixedParams ? { fixed: true } : {}),
     ...(opensByDocument(hamur, route) ? { guarded: true } : {}),
@@ -266,7 +266,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
       ...storageEntry(hamur, { outsideWorker: true }),
       ...passwordEntry(hamur.options),
       `import routes, { notFound, notFoundHydrate } from "#hamur/routes";`,
-      `import layouts, { loaders as layoutLoaders, searchKeys as layoutSearchKeys, sharedLoaders as layoutSharedLoaders } from "#hamur/layouts";`,
+      `import layouts from "#hamur/layouts";`,
       `import documents from "#hamur/documents";`,
       ...appRootImport(hamur),
       `import middleware from "#hamur/middleware";`,
@@ -293,9 +293,6 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
       `listen(${objectLines([
         "routes",
         "layouts",
-        "layoutLoaders",
-        "layoutSearchKeys",
-        "layoutSharedLoaders",
         "documents",
         ...appRootOption(hamur),
         "notFound",
@@ -930,6 +927,7 @@ export function createSsrWorkers(
 
   return {
     inputs,
+    unitsReady: () => units?.ready() ?? false,
     lazyRoots: (files) => units?.lazyRoots(files),
     rebuild: (files) => rebuild(false, files),
     hooks() {

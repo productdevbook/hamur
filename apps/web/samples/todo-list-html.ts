@@ -1,14 +1,12 @@
-import { Link, useData } from "@hamur/adapter-html"
+import { Link, read, searchParam, useData } from "@hamur/adapter-html"
+import { pageTodos } from "#server"
 
-interface TodoPage {
-  items: Array<{ id: number; title: string }>
-  nextCursor: string | null
-}
+export const reads = { page: read(pageTodos, { cursor: searchParam("cursor"), limit: 10 }) }
 
 const escape = (value: unknown) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 export default function Todos(): string {
-  const { items, nextCursor } = useData<TodoPage>()
+  const { items, nextCursor } = useData(reads).page
   const rows = items.map((todo) => `<li>${escape(todo.title)}</li>`).join("")
   const more = nextCursor
     ? Link({ to: `/todos?cursor=${nextCursor}`, children: "Next page" })

@@ -35,20 +35,15 @@ export interface DeferOptions {
 }
 
 /**
- * Replaces each promise at the top level of a route's data in `data`, then of a level's values in `reads` (the object of
- * the route or level is copied, never changed), and a route's data that is itself a promise, with one that settles as it
- * does, with the masked error when it rejects, or with a 504 after `timeout`, and is marked when it settles. `undefined`
- * when neither holds a promise.
+ * Replaces each promise among the values of a level in `reads` (the object of the level is copied, never changed) with one
+ * that settles as it does, with the masked error when it rejects, or with a 504 after `timeout`, and is marked when it
+ * settles. `undefined` when none holds a promise.
  */
 export function deferValues(
-  data: Record<string, unknown>,
+  reads: Record<string, Record<string, unknown>>,
   options: DeferOptions,
-  reads: Record<string, unknown> = {},
 ): DeferredValues | undefined {
-  const entries = [
-    ...deferredEntries(data).map((entry) => ({ ...entry, at: "payload.data", held: data })),
-    ...deferredEntries(reads).map((entry) => ({ ...entry, at: "payload.reads", held: reads })),
-  ]
+  const entries = deferredEntries(reads)
   if (!entries.length) return undefined
   const values = settleWithin(
     entries.map(({ promise }) => promise),
@@ -56,19 +51,15 @@ export function deferValues(
   )
   const ids = new Map<Promise<unknown>, number>()
   const roots: string[] = []
-  const copies = new Set<unknown>()
-  entries.forEach(({ route, key, at, held }, id) => {
+  const copied = new Set<string>()
+  entries.forEach(({ level, read }, id) => {
     const promise = values.promises[id]!
     if (isHeld(entries[id]!.promise)) markHeld(promise)
     ids.set(promise, id)
-    if (key === undefined) {
-      held[route] = promise
-      roots.push(formatPath(at, [route]))
-      return
-    }
-    if (!copies.has(held[route])) copies.add((held[route] = { ...(held[route] as Record<string, unknown>) }))
-    ;(held[route] as Record<string, unknown>)[key] = promise
-    roots.push(formatPath(at, [route, key]))
+    if (!copied.has(level)) reads[level] = { ...reads[level] }
+    copied.add(level)
+    reads[level]![read] = promise
+    roots.push(formatPath("payload.reads", [level, read]))
   })
   return { ...values, ids, roots }
 }

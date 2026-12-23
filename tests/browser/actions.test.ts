@@ -45,7 +45,7 @@ browserDescribe("handler forms on a page", () => {
   })
 
   browserTest(
-    "a post of a handler that calls refresh(event, fn) answers the page with fresh loader data in one document request",
+    "a post of a handler that calls refresh(event, fn) answers the page with fresh data in one document request",
     target,
     async (page) => {
       await page.goto("/todos")

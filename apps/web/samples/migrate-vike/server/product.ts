@@ -13,9 +13,9 @@ const idInput = schema<{ id: string }>(
   },
 )
 
-export const listProducts = defineHandler({
+export const listProductParams = defineHandler({
   method: "GET",
-  handler: () => [...products.values()],
+  handler: () => [...products.keys()].map((id) => ({ id })),
 })
 
 export const getProduct = defineHandler({

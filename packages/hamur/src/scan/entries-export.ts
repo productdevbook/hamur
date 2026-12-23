@@ -1,4 +1,5 @@
-import { dropUnusedImports, identifiers, scriptBlocks } from "../build/source-scan.ts"
+import { dropUnusedImports, identifiers, mask, scriptBlocks } from "../build/source-scan.ts"
+import { mdxEsm, mdxScript } from "./markdown-pages.ts"
 import { skipLiteral } from "./page-meta.ts"
 import { skip, valueAt } from "./page-reads.ts"
 
@@ -74,9 +75,13 @@ export interface WithoutEntries {
  * `code` with its `export const entries = …` blanked where it stands, so no other line or column moves, and without the imports only
  * that statement used. Where the statement ends is no guess: Bun's parser takes the export out by itself, and a blanked text is
  * taken only when it is that same module. `undefined` when none is; `code` itself when it exports no `entries`. Throws for code Bun
- * does not parse.
+ * does not parse. An import of a name in `used` stays.
  */
-export function withoutEntries(code: string, loader: ScriptLoader): WithoutEntries | undefined {
+export function withoutEntries(
+  code: string,
+  loader: ScriptLoader,
+  used?: ReadonlySet<string>,
+): WithoutEntries | undefined {
   if (!/\bentries\b/.test(code)) return { code, read: false }
   const exported = exportsOf(code, loader)
   if (!exported.includes("entries")) return { code, read: false }
@@ -93,18 +98,18 @@ export function withoutEntries(code: string, loader: ScriptLoader): WithoutEntri
       const read = readsEntries(rest, loader)
       const line = blank(statement).split("\n", 1)[0]!.length
       const declared = read ? rest.slice(0, start) + DECLARED.padEnd(line) + rest.slice(start + line) : rest
-      return { code: withoutImports(declared, statement, loader), read }
+      return { code: withoutImports(declared, identifiers(statement).difference(used ?? new Set()), loader), read }
     }
   return undefined
 }
 
 /** The module without the imports nothing uses, each import on one line: Bun keeps the lines a clause was written on. */
-const used = (code: string, loader: ScriptLoader): string | undefined =>
+const printed = (code: string, loader: ScriptLoader): string | undefined =>
   eliminated(code, loader, "trim")?.replace(/^import\b[^"']*/gm, (clause) => clause.replace(/\s+/g, " "))
 
-function withoutImports(code: string, statement: string, loader: ScriptLoader): string {
-  const dropped = dropUnusedImports(code, identifiers(statement), loader.endsWith("x"), true)
-  return used(dropped, loader) === used(code, loader) ? dropped : code
+function withoutImports(code: string, names: ReadonlySet<string>, loader: ScriptLoader): string {
+  const dropped = dropUnusedImports(code, names, loader.endsWith("x"), true)
+  return printed(dropped, loader) === printed(code, loader) ? dropped : code
 }
 
 /** The text of a page file as written, `.vue` and `.svelte` included, without its `entries`: for a source map. Empty when that text cannot be made. */
@@ -123,6 +128,99 @@ export function sourceWithoutEntries(source: string, loader: ScriptLoader | unde
     return result + source.slice(at)
   } catch {
     return ""
+  }
+}
+
+/** `code` with what its comments say blanked, their marks kept, as a line left blank may end a statement of MDX. A comment for a compiler (`@jsx …`, `#__PURE__`) stays with `directives`. */
+export function withoutComments(code: string, directives = false): string {
+  const masked = mask(code, { jsx: true, keepStrings: true })
+  let result = ""
+  let kept = 0
+  for (let at = code.indexOf("/"); at !== -1; at = code.indexOf("/", at + 1)) {
+    if (masked[at] !== " ") continue
+    const line = code[at + 1] === "/"
+    const close = code.indexOf(line ? "\n" : "*/", at + 2)
+    const end = close === -1 ? code.length : close
+    const text = code.slice(at + 2, end)
+    if (!directives || !/^[*!]?\s*[@#]/.test(text)) {
+      result += code.slice(kept, at + 2) + blank(text)
+      kept = end
+    }
+    at = line ? end : end + 1
+  }
+  return result + code.slice(kept)
+}
+
+/** What stands for a statement taken out of an `.mdx` file: with no ESM in its place, the text around it would read differently. */
+const NOTHING = "export {};"
+
+const sameModule = (one: string, other: string): boolean => {
+  const [a, b] = [one, other].map((code) =>
+    eliminated(withoutComments(code), "tsx")
+      ?.replace(/^export \{\};$/gm, "")
+      .replace(/\n+/g, "\n")
+      .trim(),
+  )
+  return a !== undefined && a === b
+}
+
+/**
+ * The text of an `.mdx` file as written without its `entries`, each line in its place: for MDX to compile, and for a source map. MDX
+ * puts the comments of a block of ESM at the top of its output, so those beside what is taken out go with it. Empty when that text cannot be made.
+ */
+export function mdxWithoutEntries(source: string): string {
+  if (!/\bentries\b/.test(source)) return source
+  try {
+    const { lines, blocks } = mdxEsm(source)
+    const text = (from: number, to: number) => lines.slice(from, to).join("\n")
+    if (blocks.some(({ start, end, parsed }) => !parsed && /\bentries\b/.test(text(start, end)))) return ""
+    const script = mdxScript(source)
+    const prose = blocks.reduceRight((rest, { start, end }) => rest.toSpliced(start, end - start), lines)
+    const left = withoutEntries(script, "tsx", identifiers(prose.join("\n")))
+    if (!left || left.read) return ""
+    if (left.code === script) return source
+    const written = source.split("\n")
+    const before = script.split("\n")
+    const after = left.code.split("\n")
+    for (const { start, end } of blocks) {
+      const own = after.slice(start, end)
+      const removed = own.map((line, index) => line !== before[start + index])
+      if (!removed.includes(true)) continue
+      const code = withoutComments(own.join("\n")).split("\n")
+      const last = code.findLastIndex((line) => line.trim() !== "")
+      const empty = own.map((_, index) => before[start + index]!.trim() === "")
+      const below = [...removed]
+      for (let at = below.length - 2; at >= 0; at--) if (empty[at]) below[at] = below[at + 1]!
+      let above = false
+      for (const [index, line] of code.entries()) {
+        if (!empty[index]) above = removed[index]!
+        const gap = line.trim() === "" && above && below[index] && index < last
+        const indent = line.length - line.trimStart().length
+        const opens = index === 0 && (indent > 0 || line === "")
+        const end = written[start + index]!.endsWith("\r") ? "\r" : ""
+        written[start + index] = (opens || gap ? NOTHING.padEnd(indent) + line.slice(indent) : line) + end
+      }
+    }
+    const result = written.join("\n")
+    return sameModule(mdxScript(result), left.code) ? result : ""
+  } catch {
+    return ""
+  }
+}
+
+/**
+ * A text a source map of an `.mdx` page holds, without its `entries`: the file itself, or what a compiler of the app made of it. Empty
+ * when the text still writes the export and is neither.
+ */
+export function mdxMapSource(text: string): string {
+  if (!/\bentries\b/.test(text)) return text
+  try {
+    const found = withoutEntries(text, "tsx")
+    if (!found) return ""
+    return found.code === text ? text : withoutComments(found.code, true)
+  } catch {
+    const left = mdxWithoutEntries(text)
+    return left === text && text.search(START) !== -1 ? "" : left
   }
 }
 

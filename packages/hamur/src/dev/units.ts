@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { realPath } from "../build/paths.ts"
 import { runBuild } from "../build/shared.ts"
+import { mask, parseImports } from "../build/source-scan.ts"
 import { VIRTUAL_NAMESPACE } from "../build/vfs.ts"
 import { buildLogger } from "../log/index.ts"
 import { decodeInlineMap, splitInlineMap } from "../shared/sourcemap.ts"
@@ -212,6 +213,8 @@ interface UnitRecord {
 }
 
 export interface UnitStore {
+  /** Whether the store is full enough to try an incremental build. */
+  ready(): boolean
   /** Takes the graph of a whole build run in the current directory, and builds in the background each unit the store lacks or holds from other files. */
   adopt(inputs: Inputs): void
   /** Forgets the graph after a whole build that failed: until the next one serves, every edit builds the whole graph. */
@@ -227,7 +230,7 @@ export interface UnitStore {
    * Builds again the units the saved `files` reach, with every virtual module, writes them to the store, and returns the
    * entry of a copy of the store for the generation whose folder is `owner`: a generation that still serves keeps loading
    * its own units, and the copy is used again once `owner` is removed. `undefined` when only a whole build serves the
-   * edit: a file the last whole build did not load, an import added or removed, an export removed, a module's format
+   * edit: a file the last whole build did not load, an import or its bindings changed, an export removed, a module's format
    * changed, a unit that could not be written, or a store not complete. Throws the build error of a file that does not
    * compile; the next patch builds that file's units again with its own.
    */
@@ -432,6 +435,9 @@ export function createUnitStore(
     return false
   }
 
+  const unitText = (name: string, unit: Built) =>
+    unit.map === undefined ? unit.code : `${unit.code}\n//# sourceMappingURL=${name}.map\n`
+
   /** Writes the units and the files they emitted; returns the units, by key, that could not be written. */
   async function write(built: Map<string, Built>, assets: Map<string, Blob>): Promise<Set<string>> {
     await mkdir(join(dir, ASSETS), { recursive: true })
@@ -439,8 +445,8 @@ export function createUnitStore(
     for (const [path, asset] of assets) files.push([undefined, path, asset])
     for (const [key, unit] of built) {
       const name = unitName(key, entry, unit.format)
-      if (unit.map === undefined) files.push([key, name, unit.code])
-      else files.push([key, name, `${unit.code}\n//# sourceMappingURL=${name}.map\n`], [key, `${name}.map`, unit.map])
+      files.push([key, name, unitText(name, unit)])
+      if (unit.map !== undefined) files.push([key, `${name}.map`, unit.map])
     }
     const unwritten = new Set<string>()
     let assetsLost = false
@@ -568,6 +574,26 @@ export function createUnitStore(
     }
   }
 
+  // The graph names imported files, but an edit can start using a previously unused name
+  // from the same file. Bun leaves cross-unit imports external, so compare the imports it
+  // actually emitted. Leave re-exports and clauses the scanner cannot account for to Bun.
+  const scanner = new Bun.Transpiler({ loader: "js" })
+  function bindings(code: string): string | undefined {
+    const edges = scanner.scanImports(code).filter((edge) => edge.kind === "import-statement")
+    if (!edges.length) return ""
+    const statements = parseImports(code, mask(code, { jsx: false }))
+    if (statements.length !== edges.length || statements.some((s, i) => s.specifier !== edges[i]!.path)) return
+    return JSON.stringify(statements.map(({ start, end }) => code.slice(start, end)))
+  }
+
+  async function sameBindings(key: string, unit: Built): Promise<boolean> {
+    const name = unitName(key, entry, unit.format)
+    const previous = await Bun.file(join(dir, name)).text()
+    if (previous === unitText(name, unit)) return true
+    const next = bindings(unit.code)
+    return next !== undefined && next === bindings(previous)
+  }
+
   /** Logs why the whole server is built for an edit, for `--log-level debug`. */
   function whole(reason: string): undefined {
     buildLogger("hamur").debug(`${WHOLE_BUILD}: ${reason}`)
@@ -619,6 +645,11 @@ export function createUnitStore(
       const removed = known.exports.find((name) => !unit.exports.includes(name))
       if (removed !== undefined) return whole(`${key} no longer exports ${removed}`)
     }
+    let relink: string | undefined
+    await each([...result.built], async ([key, unit]) => {
+      if (!relink && !(await sameBindings(key, unit).catch(() => false))) relink = key
+    })
+    if (relink) return whole(`the imports of ${relink} need linking`)
     if (graph !== inputs) return whole("a newer server build came first")
     const unwritten = await write(result.built, result.assets)
     for (const [key, unit] of result.built) {
@@ -647,6 +678,7 @@ export function createUnitStore(
   }
 
   return {
+    ready: () => ready,
     drop,
     async close() {
       closed = true

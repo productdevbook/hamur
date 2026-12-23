@@ -1,0 +1,53 @@
+<div class="stack">
+  <div class="swipe-actions-list">
+    <hamur-swipe-actions class="swipe-actions" id="swipe-controlled">
+      <hamur-swipe-actions-actions side="start" class="swipe-actions-actions">
+        <hamur-swipe-actions-action>
+          <button type="button" class="swipe-actions-action">Pin</button>
+        </hamur-swipe-actions-action>
+      </hamur-swipe-actions-actions>
+      <hamur-swipe-actions-content class="swipe-actions-content">
+        <span class="swipe-actions-body">
+          <span class="swipe-actions-name">Weekly summary</span>
+          <span class="swipe-actions-detail">The app holds which side is open</span>
+        </span>
+        <hamur-swipe-actions-trigger>
+          <button type="button" class="swipe-actions-trigger" aria-label="Actions for Weekly summary">More</button>
+        </hamur-swipe-actions-trigger>
+      </hamur-swipe-actions-content>
+      <hamur-swipe-actions-actions class="swipe-actions-actions">
+        <hamur-swipe-actions-action>
+          <button type="button" class="swipe-actions-action">Archive</button>
+        </hamur-swipe-actions-action>
+      </hamur-swipe-actions-actions>
+    </hamur-swipe-actions>
+  </div>
+  <div class="swipe-actions-bar">
+    <button type="button" class="swipe-actions-button" data-side="start">Show start</button>
+    <button type="button" class="swipe-actions-button" data-side="end">Show end</button>
+  </div>
+  <p class="muted">
+    Open side: <span id="swipe-side">none</span>. Last reason: <span id="swipe-reason">none</span>.
+  </p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/swipe-actions'
+
+  const row = document.querySelector('#swipe-controlled')
+  const side = document.querySelector('#swipe-side')
+  const reason = document.querySelector('#swipe-reason')
+
+  const show = (next) => {
+    row.openSide = next
+    side.textContent = next ?? 'none'
+  }
+  show(null)
+  row.addEventListener('opensidechange', (event) => {
+    reason.textContent = event.detail.details.reason
+    show(event.detail.value)
+  })
+  for (const button of document.querySelectorAll('button[data-side]')) {
+    button.addEventListener('click', () => show(button.dataset.side))
+  }
+</script>

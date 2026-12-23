@@ -17,7 +17,6 @@ export {
   usePreventNavigate,
   useResolvedPath,
   useRoute,
-  useRouteData,
   useRouter,
   useSearch,
 } from "./routing.tsx"

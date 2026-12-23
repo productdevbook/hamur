@@ -1,3 +1,4 @@
+import { requestOf } from "../shared/request-input.ts"
 import type { CompressOptions, PubsubConfig } from "../config/types.ts"
 import { previewHostSteps } from "../dev/hosts.ts"
 import { cronMatches, nextRun, parseCron, type ScheduledTask } from "../server/cron.ts"
@@ -100,7 +101,7 @@ export const eventStreamTimeout: AnswerStep<PlatformContext> = {
   run({ native, platform }, response) {
     // An answer built from memory is sent whole, so it is never quiet.
     if (builtFrom(response) === undefined && response.headers.get("content-type")?.startsWith("text/event-stream"))
-      platform.disableTimeout?.(native)
+      platform.disableTimeout?.(requestOf(native))
     return response
   },
 }

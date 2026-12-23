@@ -34,7 +34,7 @@ export function setFetchBaseURL(baseURL: string): void {
   clientBase = baseURL
 }
 
-/** `base`, with a call whose method is not GET dropping the client loader-data cache when it is sent and when it ends. */
+/** `base`, with a call whose method is not GET dropping the client's kept read values when it is sent and when it ends. */
 export function droppingCache(base: $Fetch): $Fetch {
   const raw = (<T>(url: string, options?: FetchOptions) => {
     if ((options?.method ?? "GET").toUpperCase() === "GET") return base.raw<T>(url, options)
@@ -91,7 +91,7 @@ function boundOnCall(resolve: () => $Fetch): $Fetch {
   return client
 }
 
-/** A client of its own; in the browser its non-GET calls drop the client loader-data cache as `$fetch`'s do. */
+/** A client of its own; in the browser its non-GET calls drop the client's kept read values as `$fetch`'s do. */
 export function createFetch(options?: AppFetchOptions): $Fetch {
   return import.meta.server
     ? boundOnCall(() => serverSide("hamur/app createFetch").createFetch(options))

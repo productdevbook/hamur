@@ -43,11 +43,11 @@ const readyBefore = ready
 await app.hooks.callHook("app:mounted", app)
 await app.hooks.callHook("app:mounted", app)
 await wait(30)
-await app.hooks.callHook("page:data", { route, data: { index: { n: 1 } } })
+await app.hooks.callHook("page:data", { route, data: { index: { post: { id: 1 } } } })
 await app.hooks.callHook("page:finish", route)
 const whileMounted = [...order]
 unmount(mounted)
 await wait(20)
-await app.hooks.callHook("page:data", { route, data: { index: { n: 2 } } })
+await app.hooks.callHook("page:data", { route, data: { index: { post: { id: 2 } } } })
 await app.hooks.callHook("page:finish", route)
 console.log(JSON.stringify({ readyBefore, ready, whileMounted, order, errors }))

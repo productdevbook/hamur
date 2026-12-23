@@ -65,9 +65,17 @@ const THROWS: Record<string, { ext: string; source: string }> = {
   },
 }
 
-/** A page whose loader returns the runtime config it sees and the one of a server route it fetches in process. */
-const RC_LOADER = `import type { LoadContext } from "hamur/app";\n\nexport const load = async ({ runtimeConfig, fetch }: LoadContext) => ({ site: runtimeConfig.public.site, api: await fetch("/api/rc") });\n`
-const FORBIDDEN_LOADER = `import { createError } from "hamur/app";\n\nexport const load = (): never => {\n  throw createError({ status: 403 });\n};\n`
+/** `source` as a page that reads `handler` of `#server`, in the module script of its library. */
+function pageReading(handler: string, source: string, ext: string): string {
+  const declared = `import { ${handler} } from "#server";\nimport { read } from "hamur/app";\n\nexport const reads = { value: read(${handler}) };\n`
+  if (ext === ".vue") return `<script lang="ts">\n${declared}</script>\n\n${source}`
+  if (ext === ".svelte") return `<script module lang="ts">\n${declared}</script>\n\n${source}`
+  return `${declared}${source}`
+}
+
+/** A read that gives the runtime config it sees and the one of a server route it fetches in process. */
+const RC_READ = `import { $fetch, defineHandler, useRuntimeConfig } from "hamur/server";\n\nexport const readRc = defineHandler({\n  method: "GET",\n  async handler(_input: void, { event }) {\n    return { site: useRuntimeConfig(event).public.site, api: await $fetch("/api/rc") };\n  },\n});\n`
+const FORBIDDEN_READ = `import { createError } from "hamur/app";\nimport { defineHandler } from "hamur/server";\n\nexport const readForbidden = defineHandler({\n  method: "GET",\n  handler(): never {\n    throw createError({ status: 403 });\n  },\n});\n`
 const RC_ROUTE = `import { defineHandler, useRuntimeConfig } from "hamur/server";\n\nexport const getApiRc = defineHandler({\n  route: "/api/rc",\n  method: "GET",\n  raw: true,\n  handler(_, { event }) {\n    return { site: useRuntimeConfig(event).public.site };\n  },\n});\n`
 
 /** Runs in the copy as the app's own test file, with no bunfig preload: the helpers register the test preload's plugin themselves. */
@@ -109,10 +117,10 @@ test("without data the page's read runs", async () => {
 });
 
 test("data on a page without reads throws", async () => {
-  await expect(renderPage("/about", { data: { post: "mocked" } })).rejects.toThrow('hamur/test: renderPage data replaces the loader or the reads of a page; /about has no load and no read "post"');
+  await expect(renderPage("/about", { data: { post: "mocked" } })).rejects.toThrow('hamur/test: renderPage data replaces the reads of a page; /about has no read "post"');
 });
 
-test("runtimeConfig reaches the loader, the server route it fetches and the page", async () => {
+test("runtimeConfig reaches the read, the server route it fetches and the page", async () => {
   const runtimeConfig = { public: { site: "Overridden" } };
   const loaded = await renderPage("/rc", { runtimeConfig });
   expect(loaded.status).toBe(200);
@@ -157,7 +165,7 @@ test("a page that throws gives the error page, its status, the thrown error and 
   expect(records).toHaveLength(1);
 });
 
-test("a loader that throws createError gives its status and that error", async () => {
+test("a read that throws createError gives its status and that error", async () => {
   const page = await renderPage("/forbidden");
   expect(page.status).toBe(403);
   expect(page.error).toMatchObject({ status: 403 });
@@ -179,15 +187,19 @@ async function runIn(library: string): Promise<{ code: number; output: string }>
   await linkPackages(root)
   const { file, source } = COMPONENTS[library]!
   await writeFile(join(root, file), source)
-  await writeFile(join(root, `app/pages/rc${file.slice(file.lastIndexOf("."))}`), source)
-  await writeFile(join(root, "app/pages/rc.load.ts"), RC_LOADER)
+  const ext = file.slice(file.lastIndexOf("."))
+  await writeFile(join(root, `app/pages/rc${ext}`), pageReading("readRc", source, ext))
+  await writeFile(join(root, "server/rc.ts"), RC_READ)
+  await writeFile(join(root, "server/forbidden.ts"), FORBIDDEN_READ)
   await writeFile(join(root, "server/api/rc.get.ts"), RC_ROUTE)
-  await appendFile(join(root, "server/index.ts"), `export { getApiRc } from "./api/rc.get.ts";\n`)
+  await appendFile(
+    join(root, "server/index.ts"),
+    `export { getApiRc } from "./api/rc.get.ts";\nexport { readForbidden } from "./forbidden.ts";\nexport { readRc } from "./rc.ts";\n`,
+  )
   const throws = THROWS[library]!
   await writeFile(join(root, `app/components/Throws${throws.ext}`), throws.source)
   await writeFile(join(root, `app/pages/throws${throws.ext}`), throws.source)
-  await writeFile(join(root, `app/pages/forbidden${file.slice(file.lastIndexOf("."))}`), source)
-  await writeFile(join(root, "app/pages/forbidden.load.ts"), FORBIDDEN_LOADER)
+  await writeFile(join(root, `app/pages/forbidden${ext}`), pageReading("readForbidden", source, ext))
   await writeFile(join(root, "render.test.ts"), childTest(file, `app/components/Throws${throws.ext}`))
   const env: Record<string, string | undefined> = { ...process.env, HAMUR_TEST_ROOT: root }
   delete env.HAMUR_TEST_TARGET

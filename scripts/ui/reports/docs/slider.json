@@ -1407,7 +1407,18 @@
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
       ],
-      "cssVariables": []
+      "cssVariables": [
+        {
+          "name": "--slider-range-start",
+          "description": "The first value as a percentage of `min` to `max`, inherited by every part. `0%` with one value.",
+          "type": "percentage"
+        },
+        {
+          "name": "--slider-range-end",
+          "description": "The last value as a percentage of `min` to `max`, measured from `min` and inherited by every part.",
+          "type": "percentage"
+        }
+      ]
     },
     {
       "name": "Thumb",

@@ -12,8 +12,6 @@ import * as interceptsFeature from "./intercept.ts"
 import * as documentRoutesFeature from "./document-routes.ts"
 import * as pendingFeature from "./pending.ts"
 import * as navigateFeature from "./engine.ts"
-import * as loadersFeature from "./loaders.ts"
-import * as loadsFeature from "./loads.ts"
 import * as readsFeature from "./reads.ts"
 import * as readsChunkFeature from "./reads-chunk.ts"
 import * as serverHTMLFeature from "../server-component.ts"
@@ -31,7 +29,9 @@ import { createState } from "../state.ts"
 import { createAsyncData } from "../async-data.ts"
 import { setBuildId, setPrerenderedData } from "../data.ts"
 import type { LazyRoute } from "../routes.ts"
-import type { LoaderContext, LoaderModule } from "../loader.ts"
+import { read } from "../read.ts"
+import type { Payload } from "../../adapter/types.ts"
+import type { ReadRecord } from "../../shared/page-reads.ts"
 
 export interface FakeForm {
   entries: Array<[string, string | File]>
@@ -110,46 +110,105 @@ export let browserReplaceState: History["replaceState"]
 
 export const root = {} as Element
 
-/** A `load` for each route with a loader that reads what the test's `fetch` answers for the page, as a stub call would. */
-const withLoads = (routes: LazyRoute[], fetcher: NavigatorOptions["fetch"]): LazyRoute[] =>
-  routes.map((record) => ({
-    ...record,
-    ...(record.children ? { children: withLoads(record.children, fetcher) } : {}),
-    ...(record.hasLoader && !record.sharedLoader
-      ? {
-          sharedLoader: async (): Promise<LoaderModule> => ({
-            load: async (context: LoaderContext) => {
-              const { url, signal, prime, depends } = context as LoaderContext & { signal: AbortSignal }
-              const response = await fetcher!(`${url.pathname}${url.search}`, {
-                headers: { accept: "application/json" },
-                signal,
-              })
-              const {
-                redirect: to,
-                routes: answers,
-                document,
-                replace,
-                async: primed = {},
-                deps = {},
-              } = parse(await response.text()) as {
-                redirect?: string
-                routes?: Record<string, { error?: unknown }>
-                document?: true
-                replace?: true
-                async?: Record<string, { data: unknown }>
-                deps?: Record<string, string[]>
-              }
-              depends(...(deps[record.name] ?? []))
-              for (const [key, entry] of Object.entries(primed)) prime(key, entry.data)
-              if (to) throw redirect(to, { ...(document ? { document } : {}), ...(replace ? { replace } : {}) })
-              const answer = answers?.[record.name]
-              if (answer?.error) throw answer.error
-              return answer
-            },
-          }),
-        }
-      : {}),
-  }))
+type Input = Record<string, unknown>
+
+const PARAM = /(\/?)(\*\*)?:([\w-]+)(\?)?/g
+
+/** The `reads` of a page at `path` that has one read, `page`: its input is every param of `path` and the query keys `search`. */
+const pageReads = (name: string, path: string, search: string[]): Record<string, ReadRecord> => ({
+  page: {
+    h: `page:${name}`,
+    i: Object.fromEntries([
+      ...[...path.matchAll(PARAM)].map(([, , rest, param, optional]) => [
+        param,
+        { "~p": `${rest ? "..." : ""}${param}${optional ?? ""}` },
+      ]),
+      ...search.map((key) => [key, { "~s": key }]),
+    ]),
+    code: true,
+  },
+})
+
+/** The URL of the page at `path` whose read got `input`. */
+function urlOf(path: string, input: Input): string {
+  const query = new Map(Object.entries(input))
+  const pathname = path.replace(PARAM, (_, slash: string, _rest, param: string) => {
+    const value = query.get(param)
+    query.delete(param)
+    const parts = value === undefined ? [] : [value].flat()
+    return parts.length ? slash + parts.map((part) => encodeURIComponent(String(part))).join("/") : ""
+  })
+  const search = new URLSearchParams([...query].map(([key, value]) => [key, String(value)])).toString()
+  return `${pathname || "/"}${search ? `?${search}` : ""}`
+}
+
+type Call = (input: Input, init: { signal: AbortSignal }) => unknown
+
+/** The handler of the read of a `readPage`, by the `reads` of its record. */
+const readCalls = new WeakMap<object, Call>()
+
+/** What the test's `fetch` answers for the page `name`. */
+const answered =
+  (name: string, path: string, fetcher: NonNullable<NavigatorOptions["fetch"]>, baseURL: string): Call =>
+  async (input, { signal }) => {
+    const response = await fetcher(`${baseURL.replace(/\/$/, "")}${urlOf(path, input)}`, {
+      headers: { accept: "application/json" },
+      signal,
+    })
+    const {
+      redirect: to,
+      routes: answers,
+      document,
+      replace,
+    } = parse(await response.text()) as {
+      redirect?: string
+      routes?: Record<string, { error?: unknown }>
+      document?: true
+      replace?: true
+    }
+    if (to) throw redirect(to, { ...(document ? { document } : {}), ...(replace ? { replace } : {}) })
+    const answer = answers?.[name]
+    if (answer?.error) throw answer.error
+    return answer
+  }
+
+/** The `reads` export of each page made with reads: a handler that runs the call of its `readPage`, or asks the test's `fetch`. */
+function withReads(routes: LazyRoute[], fetcher: NavigatorOptions["fetch"], baseURL: string): LazyRoute[] {
+  const made = routes.map((record): LazyRoute => {
+    const { name, path, component, reads, slots } = record
+    const children = record.children && withReads(record.children, fetcher, baseURL)
+    const id = `page:${name}`
+    const call =
+      reads && (readCalls.get(reads) ?? (reads.page?.h === id && fetcher && answered(name, path, fetcher, baseURL)))
+    if (!call && !slots && children === record.children) return record
+    const next: LazyRoute = { ...record, children }
+    if (slots)
+      next.slots = Object.fromEntries(
+        Object.entries(slots).map(([slot, own]) => [
+          slot,
+          {
+            ...own,
+            routes: withReads(own.routes, fetcher, baseURL),
+            ...(own.intercepts ? { intercepts: withReads(own.intercepts, fetcher, baseURL) } : {}),
+          },
+        ]),
+      )
+    if (!call) return next
+    const handler = Object.assign(async (input: Input, init: { signal: AbortSignal }) => call(input, init), { id })
+    next.component = async () => ({ ...(await component()), reads: { page: read(handler as never) } })
+    return next
+  })
+  return made.some((record, at) => record !== routes[at]) ? made : routes
+}
+
+/** What each level of a page shows: the value of its read `page`, else those of all its reads. */
+export const shownData = ({ reads }: Payload): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries((reads ?? {}) as Record<string, Input>).map(([level, values]) => [
+      level,
+      Object.hasOwn(values, "page") ? values.page : values,
+    ]),
+  )
 
 /** The navigator's parts the entry imports when the config or the route tree asks; a test leaves one out by passing it `undefined`. */
 const NAVIGATOR_PARTS = {
@@ -158,8 +217,6 @@ const NAVIGATOR_PARTS = {
   intercepts: interceptsFeature,
   pendingComponents: pendingFeature,
   navigate: navigateFeature,
-  loaders: loadersFeature,
-  loads: loadsFeature,
   readsChunk: readsChunkFeature,
   reads: readsFeature,
   serverHTML: serverHTMLFeature,
@@ -171,7 +228,7 @@ export const makeNavigator = (options: Omit<NavigatorOptions, "app"> & { app?: A
     app: testApp(),
     ...options,
     features: { ...NAVIGATOR_PARTS, ...options.features },
-    routes: options.fetch ? withLoads(options.routes, options.fetch) : options.routes,
+    routes: withReads(options.routes, options.fetch, options.baseURL),
   })
   setFunctionPage(functionPageOf(made))
   return made
@@ -277,13 +334,21 @@ export function install(): void {
   }
 }
 
-export const page = (name: string, path: string, hasLoader = false): LazyRoute => ({
+/** A page; with `reads` it reads what the test's `fetch` answers for it, a list also names the query keys the read takes. */
+export const page = (name: string, path: string, reads: boolean | string[] = false): LazyRoute => ({
   name,
   path,
   children: [],
   component: async () => ({ default: name }),
-  ...(hasLoader ? { hasLoader } : {}),
+  ...(reads ? { reads: pageReads(name, path, reads === true ? [] : reads) } : {}),
 })
+
+/** A page whose one read, `page`, runs `call`, with every param of `path` and the query keys `search` as its input. */
+export function readPage(name: string, path: string, call: Call, search: string[] = []): LazyRoute {
+  const reads = pageReads(name, path, search)
+  readCalls.set(reads, call)
+  return { ...page(name, path), reads }
+}
 
 export const routes = [
   page("index", "/"),
@@ -305,7 +370,8 @@ export function setup(
     baseURL: "/",
     payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
     adapter: {
-      update: (ctx) => void updates.push({ route: ctx.route.name, data: ctx.payload.data, path: ctx.url.pathname }),
+      update: (ctx) =>
+        void updates.push({ route: ctx.route.name, data: shownData(ctx.payload), path: ctx.url.pathname }),
     },
     fetch: async (input, init) => {
       requests.push({ url: input, signal: init!.signal!, accept: new Headers(init!.headers).get("accept") })
@@ -608,10 +674,15 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
   }
 }
 
-export const payloadAnswer = (route: string, extra: { async?: object; state?: object; data?: object } = {}) =>
+export const payloadAnswer = (
+  route: string,
+  extra: { async?: object; state?: object; reads?: object; parts?: object } = {},
+) =>
   jsonResponse({
     route,
-    data: { ...extra.data, ...(extra.async ? { $async: extra.async } : {}) },
+    data: extra.async ? { $async: extra.async } : {},
+    ...(extra.reads ? { reads: extra.reads } : {}),
+    ...(extra.parts ? { parts: extra.parts } : {}),
     state: extra.state ?? {},
     buildId: "b1",
   })
@@ -838,7 +909,7 @@ export function actionSetup(
         void updates.push({
           route: ctx.route.name,
           path: `${ctx.url.pathname}${ctx.url.search}`,
-          data: ctx.payload.data,
+          data: shownData(ctx.payload),
         }),
     },
     fetch: async (input, init = {}) => {

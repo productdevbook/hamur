@@ -32,11 +32,11 @@ Tooltip (visual only)
 
 Pick by who needs the information.
 
-| Component                   | Pick it when                                                  |
-| --------------------------- | ------------------------------------------------------------- |
-| [Popover](popover)          | the content is interactive, or everyone needs it (an infotip) |
-| [PreviewCard](preview-card) | a link shows a preview of what it points to                   |
-| [Toast](toast)              | the message reports the result of an action                   |
+| Component                   | Pick it when                                                   |
+| --------------------------- | -------------------------------------------------------------- |
+| [Popover](popover)          | the content is interactive, or everyone needs it (a toggletip) |
+| [PreviewCard](preview-card) | a link shows a preview of what it points to                    |
+| [Toast](toast)              | the message reports the result of an action                    |
 
 ## Examples
 

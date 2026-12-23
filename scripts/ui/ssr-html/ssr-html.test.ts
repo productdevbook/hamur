@@ -10,7 +10,7 @@ import {
   splitExpectedLogs,
 } from './ssr-html'
 import type { ExpectedLog, KnownDivergence } from './ssr-html-states'
-import { enumerateStates, stateSpaces } from './ssr-html-states'
+import { enumerateStates, expectedLogs, knownDivergences, stateSpaces } from './ssr-html-states'
 
 test('comments, framework attributes and attribute order do not count', () => {
   const react = '<span data-checked="" role="switch" id="base-ui-_R_0_">x</span>'
@@ -155,16 +155,17 @@ test('the neutral-test bridge host is transparent and a real wrapper element is 
   assert.notEqual(normalizeHtml(inner), normalizeHtml(`${inner}<div></div>`))
 })
 
-test('popover enumerates defaultOpen, each modal value, keepMounted and inPlace', () => {
+test('popover enumerates defaultOpen, each modal value, keepMounted, inPlace and announce', () => {
   const states = enumerateStates(stateSpaces.popover)
-  assert.equal(states.length, 2 * 3 * 2 * 2)
+  assert.equal(states.length, 2 * 3 * 2 * 2 + 3 * 2)
   assert.equal(new Set(states.map((state) => state.name)).size, states.length)
   assert.deepEqual(
     [...new Set(states.map((state) => state.props.modal))],
     [false, true, 'trap-focus'],
   )
-  assert.equal(states.filter((state) => state.props.defaultOpen === true).length, 12)
-  assert.equal(states.filter((state) => state.props.inPlace === true).length, 12)
+  assert.equal(states.filter((state) => state.props.defaultOpen === true).length, 18)
+  assert.equal(states.filter((state) => state.props.inPlace === true).length, 18)
+  assert.equal(states.filter((state) => state.props.announce === true).length, 3)
   assert.ok(states.every((state) => !('open' in state.props)))
 })
 
@@ -337,6 +338,37 @@ test('an expected message in a state the entry does not cover still fails', () =
   )
   assert.deepEqual(lines, [])
   assert.deepEqual(formatHydration(unexpected), [`svelte: hydrating "short" logged: ${overflow}`])
+})
+
+test('a client transition never excuses a repeated attribute write', () => {
+  for (const [id, tag, attribute] of [
+    ['menu', 'hamur-menu-checkbox-item-indicator', 'hidden'],
+    ['context-menu', 'hamur-context-menu-radio-item-indicator', 'hidden'],
+    ['menubar', 'hamur-menu-radio-item-indicator', 'hidden'],
+    ['menubar', 'hamur-menubar', 'aria-orientation'],
+    ['menubar', 'hamur-menubar', 'data-orientation'],
+    ['editable', 'hamur-editable-preview', 'hidden'],
+    ['emoji-picker', 'hamur-emoji-picker-list', 'style'],
+    ['lightbox', 'button', 'data-popup-open'],
+    ['overflow-list', 'hamur-overflow-list-item', 'data-overflow-list-item'],
+    ['tour', 'hamur-tour-positioner', 'hidden'],
+  ] as const) {
+    const message = `${tag}: the upgrade wrote ${attribute} again`
+    for (const state of enumerateStates(stateSpaces[id])) {
+      const covered = expectedLogs[id].some((rule) => rule.match.test(message) && rule.states(state))
+      assert.equal(covered, false, `${id} ${state.name}: ${message}`)
+    }
+  }
+})
+
+test('only the portal marker for the authored Tour state can differ', () => {
+  const markers = (props: Record<string, unknown>) =>
+    knownDivergences.tour
+      .filter((rule) => rule.extra === 'div' && (rule.states?.({ name: 'tour', props }) ?? true))
+      .map((rule) => rule.attribute)
+  assert.deepEqual(markers({ inPlace: true, keepMounted: true }), [])
+  assert.deepEqual(markers({ keepMounted: true }), ['data-base-ui-portal'])
+  assert.deepEqual(markers({ keepMounted: false }), ['hidden'])
 })
 
 test('adjacent text nodes split by a comment are one text node; a real text difference still counts', () => {

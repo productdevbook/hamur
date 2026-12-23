@@ -18,6 +18,26 @@ const RESTARTS_LOSE_EVENTS = process.platform === "darwin"
 const WATCH_EACH_FOLDER = process.platform === "linux"
 const RETURNED_EVERY_MS = 1_000
 
+/** A request arriving during a scan may have saved a file already read. It can only join the next scan. */
+export function batchScans(scan: () => Promise<void>): () => Promise<void> {
+  let running = false
+  let waiting: PromiseWithResolvers<void> | undefined
+
+  async function run() {
+    running = true
+    try {
+      await scan()
+    } finally {
+      const next = waiting
+      waiting = undefined
+      if (next) void run().then(next.resolve, next.reject)
+      else running = false
+    }
+  }
+
+  return () => (running ? (waiting ??= Promise.withResolvers<void>()).promise : run())
+}
+
 export function isIgnored(relative: string): boolean {
   const name = basename(relative)
   return (
@@ -471,10 +491,13 @@ export function watchFiles(
             ),
           ),
         )
+        // A watch can report its probe before the write promise settles.
+        const waiting = () => pending.some((dir) => !probed.has(dir) && !unwritable.has(dir))
+        if (!waiting()) continue
         await new Promise<void>((done) => {
           const timer = setTimeout(done, Math.min(PROBE_EVERY_MS, left))
           probeSeen = () => {
-            if (pending.some((dir) => !probed.has(dir))) return
+            if (waiting()) return
             clearTimeout(timer)
             done()
           }

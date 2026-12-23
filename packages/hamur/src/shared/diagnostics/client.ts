@@ -258,6 +258,7 @@ export const DIAGNOSTICS = {
     message: 'serialization of route "{name}" must be "always", "never" or "auto", got {value}',
     cause: "A page module exports `serialization` with a value other than `always`, `never` or `auto`.",
     fix: "Export one of the three modes, or remove the export.",
+    retired: true,
   },
   HAMUR_E3040: {
     title: "A navigation names a route that does not exist",

@@ -1,6 +1,7 @@
 import { createCookie, readCookie } from './cookie'
 import { REASONS, createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
+import { VERTICAL_LIST_KEYS, getListKeyTarget } from './list-keys'
 import { resolveSplitterSize } from './splitter'
 import type { SplitterMetrics, SplitterSize } from './splitter'
 
@@ -381,25 +382,7 @@ export function getSidebarCookie(key: string, state: SidebarStoredState) {
  * the first and last; `null` for another key or no move.
  */
 export function getSidebarNavIndex(key: string, index: number, count: number): number | null {
-  if (count === 0) return null
-  let next: number
-  switch (key) {
-    case 'ArrowDown':
-      next = Math.min(count - 1, index + 1)
-      break
-    case 'ArrowUp':
-      next = index < 0 ? 0 : Math.max(0, index - 1)
-      break
-    case 'Home':
-      next = 0
-      break
-    case 'End':
-      next = count - 1
-      break
-    default:
-      return null
-  }
-  return next === index ? null : next
+  return getListKeyTarget(key, index, count, VERTICAL_LIST_KEYS)
 }
 
 /** The first of the focus targets of 5.6 that exists: the cause, the first trigger, `finalFocus`. */

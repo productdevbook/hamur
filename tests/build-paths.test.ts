@@ -35,8 +35,8 @@ test("the JS of a production build names neither the app root nor a plugin packa
   const app = await createApp(
     {
       "app/pages/index.ts": "export default () => 'home';\n",
-      "app/pages/about.ts": "export default () => 'about';\n",
-      "app/pages/about.load.ts": "export const load = () => 1;\n",
+      "app/pages/about.ts":
+        'import { read } from "hamur/app";\nconst loadAbout = () => 1;\nexport const reads = { about: read(loadAbout) };\nexport default () => "about";\n',
       "/api/hello": "export default () => 'hi';\n",
       "modules/kit.ts": `import { addAppPlugin, defineModule } from ${JSON.stringify(KIT)};\nexport default defineModule({ meta: { name: "kit" }, setup() { addAppPlugin(${JSON.stringify(join(outside, "src/runtime/plugin.ts"))}); } });\n`,
     },

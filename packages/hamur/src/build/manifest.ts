@@ -153,10 +153,6 @@ export function createManifest({
         throw new Error(`The client build produced no chunk for the ${kind} of "${route.name}" (${file}).`)
       ;(manifest[key] ??= {})[route.name] = assets(component)
     }
-    if (route.sharedLoader && route.loader) {
-      const loader = byEntry.get(realPath(route.loader))
-      if (loader) (manifest.loaders ??= {})[route.name] = { js: assets(loader).js, css: [] }
-    }
     if (route.folderConfig?.length) {
       const js = new Set<string>()
       for (const file of route.folderConfig) {
@@ -177,10 +173,6 @@ export function createManifest({
     const chunk = byEntry.get(realPath(layout.file))
     if (!chunk) throw new Error(`The client build produced no chunk for layout "${layout.name}" (${layout.file}).`)
     manifest.layouts![layout.name] = assets(chunk)
-    if (layout.sharedLoader && layout.loader) {
-      const loader = byEntry.get(realPath(layout.loader))
-      if (loader) (manifest.loaders ??= {})[`layout:${layout.name}`] = { js: assets(loader).js, css: [] }
-    }
   }
   const pluginJs = new Set<string>()
   for (const file of plugins) {

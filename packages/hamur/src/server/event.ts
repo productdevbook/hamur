@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../shared/request-input.ts"
 import { createConsoleSink, createLogger, type Logger } from "../log/index.ts"
 import type { ErrorPhase, ErrorReporter, ErrorReportOptions } from "./error-context.ts"
 import { getRequestId } from "./telemetry/request-id.ts"
@@ -133,7 +134,7 @@ export interface EventInternals {
   /** The handler's own object, so a change for one event is a new object in its place. */
   settings: EventSettings
   /** The request as the platform gave it, which its `upgrade` and `disableTimeout` take. */
-  native: Request
+  native: RequestInput
   address?: string
   /** The limit of this request's body, which a route rule and `assertBodySize` change. */
   maxBodySize: number
@@ -173,7 +174,7 @@ export interface EventInternals {
   frozenRouteRule?: Readonly<RouteRule>
   /** In dev, the pattern of the route rule that caches this request's answer; its cache fork warns about the reads it drops. */
   cachePattern?: string
-  /** Set while the loads of an `ensureStatic` page run; a read of the request calls it, and it throws at build. */
+  /** Set while the reads of an `ensureStatic` page run; a read of the request calls it, and it throws at build. */
   staticGuard?: (what: string, stack: string | undefined) => void
   /** What `getCallContext` answers, set by the app handler. */
   actionCall?: () => { name: string; calledFrom: "fetch" | "form" | "route" } | undefined
@@ -346,11 +347,11 @@ type WaitUntil = (promise: Promise<unknown>) => void
 
 /** Accessors on the prototype over private fields: a field nobody reads is never made, and every event has one shape. */
 class RequestEvent {
-  request: Request
+  #input: RequestInput
   method: string
   runtime: RuntimeInfo
   /** The request the event was made for, whatever `request` holds since. */
-  #first: Request
+  #first: RequestInput
   #wait: WaitUntil | undefined
   #internals: EventInternals
   #url: URL | undefined = undefined
@@ -359,8 +360,8 @@ class RequestEvent {
   #response: HamurEvent["response"] | undefined = undefined
   #waitUntil: WaitUntil | undefined = undefined
 
-  constructor(request: Request, settings: EventSettings, call: EventCall) {
-    this.request = request
+  constructor(request: RequestInput, settings: EventSettings, call: EventCall) {
+    this.#input = request
     this.method = request.method
     this.runtime = call.runtime ?? { name: "unknown" }
     this.#first = request
@@ -375,6 +376,19 @@ class RequestEvent {
       platformWaitUntil: call.waitUntil !== undefined,
       answer: {},
     }
+  }
+
+  static input(event: HamurEvent): RequestInput {
+    const own: object = event
+    return #input in own ? own.#input : event.request
+  }
+
+  get request(): Request {
+    return requestOf(this.#input)
+  }
+
+  set request(request: Request) {
+    this.#input = request
   }
 
   static internals(event: object): EventInternals | undefined {
@@ -445,8 +459,12 @@ class RequestEvent {
   }
 }
 
+export function inputOf(event: HamurEvent): RequestInput {
+  return RequestEvent.input(event)
+}
+
 /** The event of `request` for a handler that keeps its `settings`. */
-export function requestEvent(request: Request, settings: EventSettings, call: EventCall): HamurEvent {
+export function requestEvent(request: RequestInput, settings: EventSettings, call: EventCall): HamurEvent {
   return new RequestEvent(request, settings, call) as unknown as HamurEvent
 }
 

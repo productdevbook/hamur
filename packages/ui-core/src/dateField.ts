@@ -11,18 +11,19 @@ import {
   parseYear,
 } from './date'
 import type { DateString } from './date'
+import { durationToMilliseconds } from './duration'
 import { fieldValidityMapping } from './field'
 import type { Props } from './props'
 
 /**
- * The segment engine of DateField, TimeField and DateTimeField. Values are strings (`'2026-11-07'`,
+ * The segment engine of DateField, TimeField, DateTimeField and their siblings. Values are strings (`'2026-11-07'`,
  * `'14:30'`, `'2026-11-07T14:30'`); the field edits `FieldParts`, one number per segment, and a
  * value exists only when every segment the field has is filled and the date is real.
  *
  * Nothing here reads the clock or the DOM: the starting point of an empty segment is a parameter.
  */
 
-export type DateFieldKind = 'date' | 'time' | 'datetime' | 'month' | 'year'
+export type DateFieldKind = 'date' | 'time' | 'datetime' | 'month' | 'year' | 'duration'
 
 export type DateFieldAutoComplete = 'off' | 'bday' | 'cc-exp'
 
@@ -242,7 +243,7 @@ export function formatDateTimeParts(
 // ---------------------------------------------------------------------------------------------
 
 export interface FieldConfigInput {
-  kind: DateFieldKind
+  kind: Exclude<DateFieldKind, 'duration'>
   locale?: string | undefined
   hourCycle?: 12 | 24 | undefined
   granularity?: TimeGranularity | undefined
@@ -263,7 +264,10 @@ export interface FieldConfig {
   hourCycle: 12 | 24
   /** `'day'` for a date, `'month'` or `'year'` for those kinds; otherwise the finest time segment shown. */
   granularity: 'day' | 'month' | 'year' | TimeGranularity
-  /** The native `step`: days for a date, seconds for a time; `null` when it is the default. */
+  /**
+   * The native `step`: days for a date, seconds for a time or a duration; `null` when it is the
+   * default, or when no segment of a duration can move by it.
+   */
   step: number | null
   /** The size of one arrow key press in each segment. */
   increments: Record<FieldEditableType, number>
@@ -275,6 +279,30 @@ export interface FieldConfig {
   pad: Record<FieldEditableType, number>
   /** The AM and PM strings. */
   periods: [string, string]
+  /** What a kind that is not a point in time does its own way (`resolveDurationFieldConfig`). */
+  rules?: FieldRules | undefined
+}
+
+/**
+ * The parts of the engine a quantity replaces: its value string, its limits and its words. An empty
+ * segment of it counts as 0 once another one is filled.
+ */
+export interface FieldRules {
+  /** The segment that stops at its ends instead of wrapping. */
+  stops: FieldEditableType
+  /** The number that tells when `stops` is full while typing. A larger one is kept, not restarted. */
+  typingMax: number
+  /** The parts of a value string, finer numbers than the segments show included. */
+  partsFromValue(value: unknown): FieldParts | null
+  valueFromParts(parts: FieldParts): string | null
+  getBounds(type: FieldEditableType): { min: number; max: number }
+  /** The layout with the literals of the current numbers; the items never change place. */
+  getLayout(parts: FieldParts): FieldLayoutItem[]
+  parsePasted(text: string): FieldParts | null
+  /** The text of a whole value, for the group's name. */
+  formatValue(value: string): string
+  /** The `aria-valuetext` of a filled segment. */
+  formatSegment(type: FieldEditableType, value: number): string
 }
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>()
@@ -302,7 +330,7 @@ export function getLocaleHourCycle(locale: string): 12 | 24 {
 const SAMPLE = Date.UTC(2026, 0, 5, 5, 6, 7, 250)
 
 /** The granularity a `step` (seconds) needs when none is given. */
-function granularityFromStep(step: number | undefined): TimeGranularity {
+export function granularityFromStep(step: number | undefined): TimeGranularity {
   if (step === undefined || !(step > 0)) {
     return 'minute'
   }
@@ -571,6 +599,9 @@ function toDisplayHour(config: FieldConfig, hour24: number) {
 
 /** The parts of a value string, `null` when it is not a valid value of the field's kind. */
 export function partsFromValue(config: FieldConfig, value: unknown): FieldParts | null {
+  if (config.rules) {
+    return config.rules.partsFromValue(value)
+  }
   const parts = emptyFieldParts()
   if (config.kind === 'month') {
     const month = isValidMonth(value) ? parseMonth(value) : null
@@ -620,14 +651,41 @@ export function partsFromValue(config: FieldConfig, value: unknown): FieldParts 
   return parts
 }
 
-/** Every segment the field shows is filled. */
+/** Every segment the field shows is filled, or one of a quantity's. */
 export function isFieldComplete(config: FieldConfig, parts: FieldParts) {
+  if (config.rules) {
+    return isFieldStarted(config, parts)
+  }
   return config.types.every((type) => parts[type] !== null)
 }
 
 /** Some segment is filled. */
 export function isFieldStarted(config: FieldConfig, parts: FieldParts) {
   return config.types.some((type) => parts[type] !== null)
+}
+
+/** Leaving a quantity: its empty segments become the 0 they count as, once one is filled. */
+export function fillFieldParts(config: FieldConfig, parts: FieldParts): FieldParts {
+  if (!config.rules || !isFieldStarted(config, parts)) {
+    return parts
+  }
+  const next = { ...parts }
+  for (const type of config.types) {
+    next[type] ??= 0
+  }
+  return next
+}
+
+/** An edit of a quantity drops the numbers finer than its segments, which a value can bring. */
+export function dropHiddenParts(config: FieldConfig, parts: FieldParts): FieldParts {
+  if (!config.rules) {
+    return parts
+  }
+  const next = emptyFieldParts()
+  for (const type of config.types) {
+    next[type] = parts[type]
+  }
+  return next
 }
 
 function getHour24(config: FieldConfig, parts: FieldParts) {
@@ -642,6 +700,9 @@ function getHour24(config: FieldConfig, parts: FieldParts) {
  * real. Only the segments the granularity shows count: finer ones are 0.
  */
 export function valueFromParts(config: FieldConfig, parts: FieldParts): string | null {
+  if (config.rules) {
+    return config.rules.valueFromParts(parts)
+  }
   if (!isFieldComplete(config, parts)) {
     return null
   }
@@ -679,7 +740,7 @@ export function normalizeFieldValue(config: FieldConfig, value: unknown): string
   if (!parts) {
     return null
   }
-  if (isFieldUnitKind(config.kind)) {
+  if (config.rules || isFieldUnitKind(config.kind)) {
     return valueFromParts(config, parts)
   }
   const granularity = toTimeGranularity(config)
@@ -744,6 +805,9 @@ export function compareFieldValues(kind: DateFieldKind, a: string, b: string) {
   if (kind === 'time') {
     return compareTimes(a, b)
   }
+  if (kind === 'duration') {
+    return Math.sign((durationToMilliseconds(a) ?? 0) - (durationToMilliseconds(b) ?? 0))
+  }
   const first = parseDateTime(a)
   const second = parseDateTime(b)
   if (!first || !second) {
@@ -792,7 +856,13 @@ export function getRangeError(
   }
   const valid = (text: string | undefined) =>
     !!text &&
-    (kind === 'date' ? parseDate(text) : kind === 'time' ? parseTime(text) : parseDateTime(text))
+    (kind === 'date'
+      ? parseDate(text)
+      : kind === 'time'
+        ? parseTime(text)
+        : kind === 'duration'
+          ? durationToMilliseconds(text) !== null
+          : parseDateTime(text))
   const hasMin = valid(min)
   const hasMax = valid(max)
   if (hasMin && hasMax && isWrappingRange(kind, min, max)) {
@@ -815,6 +885,9 @@ export function getRangeError(
 
 /** The smallest and largest number a segment accepts given the other segments. */
 export function getSegmentBounds(config: FieldConfig, type: FieldEditableType, parts: FieldParts) {
+  if (config.rules) {
+    return config.rules.getBounds(type)
+  }
   switch (type) {
     case 'year':
       return { min: 1, max: 9999 }
@@ -909,7 +982,8 @@ export function getFieldSegments(
   parts: FieldParts,
   typing: { type: FieldEditableType | null; buffer: string } = { type: null, buffer: '' },
 ): FieldSegment[] {
-  return config.layout.map((item, index) => {
+  const layout = config.rules ? config.rules.getLayout(parts) : config.layout
+  return layout.map((item, index) => {
     if (item.type === 'literal') {
       return {
         index,
@@ -952,7 +1026,7 @@ export interface FieldEdit {
 
 /** Keeps the day inside the month: what a finished month or year (or a blur) does to it. */
 export function clampFieldDay(config: FieldConfig, parts: FieldParts): FieldParts {
-  if (parts.day === null) {
+  if (config.rules || parts.day === null) {
     return parts
   }
   const { max } = getSegmentBounds(config, 'day', parts)
@@ -971,6 +1045,11 @@ function setPart(
   return clamp && (type === 'month' || type === 'year') ? clampFieldDay(config, next) : next
 }
 
+/** A character that moves on from a filled segment: a separator or a space. */
+export function isFieldSeparator(char: string) {
+  return /^[\s\p{P}\p{S}]$/u.test(char)
+}
+
 /**
  * One typed character in a segment. Digits fill numeric segments (a digit that cannot extend the
  * number restarts it); letters pick a month by its name or a day period; a separator or a space
@@ -986,17 +1065,19 @@ export function typeCharacter(
   const char = toAsciiDigits(character)
   if (/^[0-9]$/.test(char) && type !== 'dayPeriod') {
     const previous = /^\d*$/.test(buffer) ? buffer : ''
-    const { min, max } = getSegmentBounds(config, type, parts)
+    const bounds = getSegmentBounds(config, type, parts)
+    const stops = config.rules?.stops === type
+    const max = stops ? config.rules!.typingMax : bounds.max
     const length = String(max).length
     let next = previous + char
     let number = Number(next)
-    if (next.length > length || number > max) {
+    if (next.length > length || (number > max && !stops)) {
       next = char
       number = Number(char)
     }
     const advance = next.length >= length || number * 10 > max
     const complete = type !== 'year' || next.length >= 4
-    if (number < min) {
+    if (number < bounds.min) {
       return { parts: setPart(config, parts, type, null), buffer: next, advance: false }
     }
     return {
@@ -1043,8 +1124,7 @@ export function typeCharacter(
     }
     return { parts, buffer, advance: false }
   }
-  // A separator or a space moves on once the segment has a value.
-  return { parts, buffer: '', advance: parts[type] !== null && /^[\s\p{P}\p{S}]$/u.test(char) }
+  return { parts, buffer: '', advance: parts[type] !== null && isFieldSeparator(char) }
 }
 
 /** The number a key press adds in each segment (Page Up and Page Down). */
@@ -1060,8 +1140,9 @@ export const PAGE_AMOUNT: Record<FieldEditableType, number> = {
 }
 
 /**
- * Moves a segment by `amount`, wrapping inside its range without carrying into the next one. An
- * empty segment takes its value from `placeholder` first.
+ * Moves a segment by `amount`, wrapping inside its range without carrying into the next one; the
+ * top segment of a quantity stops at its ends. An empty segment takes its value from `placeholder`
+ * first.
  */
 export function stepSegment(
   config: FieldConfig,
@@ -1075,6 +1156,11 @@ export function stepSegment(
   if (current === null) {
     const start = placeholder[type] ?? min
     return setPart(config, parts, type, Math.min(Math.max(start, min), max))
+  }
+  if (config.rules?.stops === type) {
+    const end = amount > 0 ? Math.max(current, max) : min
+    const stopped = amount > 0 ? Math.min(current + amount, end) : Math.max(current + amount, end)
+    return stopped === current ? parts : setPart(config, parts, type, stopped)
   }
   const length = max - min + 1
   const next = ((((current - min + amount) % length) + length) % length) + min
@@ -1128,6 +1214,9 @@ export function isSegmentEmpty(parts: FieldParts, type: FieldEditableType) {
  */
 export function parsePastedValue(config: FieldConfig, text: string): FieldParts | null {
   const trimmed = toAsciiDigits(text).trim()
+  if (config.rules) {
+    return config.rules.parsePasted(trimmed)
+  }
   if (isFieldUnitKind(config.kind)) {
     return parsePastedUnit(config, trimmed)
   }
@@ -1257,6 +1346,9 @@ export function formatFieldValueText(config: FieldConfig, value: string | null):
   if (!value) {
     return ''
   }
+  if (config.rules) {
+    return config.rules.formatValue(value)
+  }
   const parts = partsFromValue(config, value)
   if (!parts) {
     return ''
@@ -1301,6 +1393,9 @@ export function getSegmentValueText(
   const value = parts[type]
   if (value === null) {
     return labels?.empty ?? DEFAULT_FIELD_LABELS.empty
+  }
+  if (config.rules) {
+    return config.rules.formatSegment(type, value)
   }
   if (type === 'month') {
     return getMonthLongName(config.locale, value)
@@ -1432,18 +1527,23 @@ export function getFieldInputType(kind: DateFieldKind): FieldHiddenInput['type']
       return 'month'
     case 'year':
       return 'number'
+    case 'duration':
+      return 'text'
     default:
       return 'datetime-local'
   }
 }
 
 export interface FieldHiddenInput {
-  type: 'date' | 'time' | 'datetime-local' | 'month' | 'number'
+  type: 'date' | 'time' | 'datetime-local' | 'month' | 'number' | 'text'
   value: string
   min: string | undefined
   max: string | undefined
   step: number | undefined
-  /** The custom validity message: incomplete, or outside a wrapping range. `''` when valid. */
+  /**
+   * The custom validity message: incomplete, or outside a range the native type cannot check (a
+   * wrapping one, a duration's). `''` when valid.
+   */
   message: string
 }
 
@@ -1463,19 +1563,19 @@ export function getFieldHiddenInput(options: {
   const max = normalize(options.max, 'max')
   const native = (text: string | undefined) =>
     config.kind === 'year' && text ? String(Number(text)) : text
-  const wraps = isWrappingRange(config.kind, min, max)
+  const custom = !!config.rules || isWrappingRange(config.kind, min, max)
   let message = ''
   if (options.started && value === null) {
     message = labels?.incomplete ?? DEFAULT_FIELD_LABELS.incomplete
-  } else if (wraps && getRangeError(config.kind, value, min, max)) {
+  } else if (custom && getRangeError(config.kind, value, min, max)) {
     message = labels?.outOfRange ?? DEFAULT_FIELD_LABELS.outOfRange
   }
   return {
     type: getFieldInputType(config.kind),
     value: value ?? '',
-    min: wraps ? undefined : native(min),
-    max: wraps ? undefined : native(max),
-    step: config.kind === 'year' ? 1 : (config.step ?? undefined),
+    min: custom ? undefined : native(min),
+    max: custom ? undefined : native(max),
+    step: config.rules ? undefined : config.kind === 'year' ? 1 : (config.step ?? undefined),
     message,
   }
 }

@@ -1,5 +1,6 @@
-import { DestroyRef, effect, inject } from '@angular/core'
+import { DestroyRef, ElementRef, effect, inject } from '@angular/core'
 import { injectCSP } from './csp'
+import type { PartHooks } from './primitive'
 import { injectSsrState, markAdded } from './ssr'
 
 /**
@@ -53,4 +54,28 @@ export function usePrehydrationScript(
     parent.insertBefore(element, host.nextSibling)
   })
   inject(DestroyRef).onDestroy(remove)
+}
+
+/**
+ * The hooks of an indicator the server cannot place: `script` does, before the page hydrates, and the
+ * client's part takes over the variables it wrote. Call from a constructor.
+ */
+export function usePlacedIndicator(
+  script: string | (() => string),
+  enabled: () => boolean,
+): PartHooks {
+  const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
+  const ssr = injectSsrState()
+  usePrehydrationScript(host, script, enabled)
+  if (ssr.server) return {}
+  let isPlacedByScript = false
+  // The render that hydrates keeps the server's script.
+  effect(() => {
+    const serverScript = host.parentNode && ssr.takeServerScript(host.parentNode)
+    if (!serverScript) return
+    isPlacedByScript = true
+    host.after(serverScript)
+  })
+  // The variables the script wrote are already on the element, as if the author had put them there.
+  return { style: (own) => (isPlacedByScript ? own : undefined) }
 }
