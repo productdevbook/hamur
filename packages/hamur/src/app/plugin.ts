@@ -1,5 +1,5 @@
 import type { AppContext, AppContextBase } from "./app.ts"
-import { ran, type RanPlugin } from "./plugins-ran.ts"
+import { ran } from "./plugins-ran.ts"
 import type { AppHooks } from "./hooks.ts"
 import { watchSlow } from "./dev-warn.ts"
 import type { HamurPluginNames } from "./registry.ts"
