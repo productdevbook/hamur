@@ -6,7 +6,7 @@ import type { PolarInterval } from "../types.ts"
 export interface FakeCustomer {
   id: string
   createdAt: string
-  /** `null` for a guest, and for a customer who is deleted. */
+  /** `null` for a guest. A customer who is deleted keeps it, and another one may have it then. */
   externalId: string | null
   email: string
   name: string | null
@@ -20,6 +20,8 @@ export interface FakeCheckout {
   createdAt: string
   expiresAt: string
   paid: boolean
+  /** How many more answers call the paid checkout `confirmed`. */
+  confirming: number
   /** The last try was declined, which the page says. */
   declined: boolean
   /** The external IDs of the products it offers; the first is sold. */
@@ -75,7 +77,9 @@ export interface FakeOrder {
   checkout: string | null
   reason: "purchase" | "subscription_create" | "subscription_cycle" | "subscription_update"
   paid: boolean
+  /** The price, without the tax on top of it, as is what was refunded of it. */
   amount: number
+  tax: number
   refunded: number
   /** The period it pays for. */
   period: { start: string; end: string } | null
@@ -98,6 +102,13 @@ export interface FakeUsage {
   name: string
   at: string
   amount: number
+}
+
+/** What a customer had before their subscription was changed, which the next `reads` of their state still give. */
+export interface FakeStale {
+  customer: string
+  reads: number
+  state: unknown
 }
 
 /** A webhook the app has not taken yet. */
@@ -123,6 +134,9 @@ export interface FakeData {
   held: boolean
   /** The status every call fails with. */
   failure: number | null
+  /** For how many answers a payment is `confirmed`, and a state the old one after a change. */
+  lag: { payment: number; state: number }
+  stale: FakeStale[]
 }
 
 /** One change: the data, and a clock that never gives one time twice, so of two states the later one is always known. */
@@ -149,6 +163,8 @@ export const emptyData = (now: number): FakeData => ({
   webhooks: [],
   held: false,
   failure: null,
+  lag: { payment: 0, state: 0 },
+  stale: [],
 })
 
 async function textOf(file: string): Promise<string | undefined> {

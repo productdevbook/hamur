@@ -2,7 +2,9 @@ import type { PolarInterval } from "../types.ts"
 import { POLAR_VERSION } from "../polar-fields.ts"
 import type { Bodies } from "./bodies.ts"
 import { ORGANIZATION, PRICE, type Catalog, type CatalogProduct } from "./catalog.ts"
-import type { Change, FakeCheckout, FakeCustomer, FakeOrder, FakeSubscription } from "./data.ts"
+import type { Change, FakeCheckout, FakeCustomer, FakeOrder, FakeSession, FakeSubscription } from "./data.ts"
+
+const HOUR = 3_600_000
 
 export type Actions = ReturnType<typeof createActions>
 
@@ -68,6 +70,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       checkout: null,
       paid: true,
       amount: PRICE,
+      tax: 0,
       refunded: 0,
       period: null,
       metadata: {},
@@ -95,8 +98,13 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     return customer
   }
 
-  /** A paid purchase. The state goes out twice for a subscription, as Polar's does: once it is active, and once its benefits are open. */
-  function buy(change: Change, customer: FakeCustomer, product: CatalogProduct, checkout?: FakeCheckout): void {
+  /** A paid purchase. The state goes out once all of it is open; that of a new customer has gone out empty before. */
+  function buy(
+    change: Change,
+    customer: FakeCustomer,
+    product: CatalogProduct,
+    { checkout, tax = 0 }: { checkout?: FakeCheckout; tax?: number } = {},
+  ): void {
     const { data, now } = change
     const { name, interval, benefits } = product
     const shared = {
@@ -106,7 +114,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       metadata: checkout?.metadata ?? {},
     }
     if (interval === null) {
-      const paid = order(change, { ...shared, reason: "purchase" })
+      const paid = order(change, { ...shared, tax, reason: "purchase" })
       sendOrder(change, "order.paid", paid)
       grant(change, customer.id, paid.id, benefits)
       sendState(change, customer)
@@ -128,9 +136,8 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       pastDueAt: null,
     }
     data.subscriptions.push(subscription)
-    sendState(change, customer)
     const period = { start, end: subscription.periodEnd }
-    const paid = order(change, { ...shared, subscription: subscription.id, reason: "subscription_create", period })
+    const paid = order(change, { ...shared, tax, subscription: subscription.id, reason: "subscription_create", period })
     sendOrder(change, "order.paid", paid)
     grantSubscription(change, subscription)
     sendState(change, customer)
@@ -160,6 +167,21 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     addCustomer,
     buy,
     sendState,
+
+    /** Opens the portal to a customer for an hour. */
+    openSession({ data, now }: Change, customer: string, returnUrl: string | null): FakeSession {
+      const createdAt = now()
+      const session = {
+        id: crypto.randomUUID(),
+        token: `polar_cst_${crypto.randomUUID().replaceAll("-", "")}`,
+        createdAt,
+        expiresAt: new Date(Date.parse(createdAt) + HOUR).toISOString(),
+        customer,
+        returnUrl,
+      }
+      data.sessions.push(session)
+      return session
+    },
 
     /** The card is charged again and pays the order that is open. */
     payOpen(change: Change, subscription: FakeSubscription): void {
@@ -245,15 +267,10 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       sendState(change, customerOf(change, row.customer))
     },
 
-    /** The external ID is taken away before the webhooks are written, so only Polar's own ID says who is gone. */
+    /** The customer keeps the external ID. The first state still has what they had, and a second one says that it is gone. */
     remove(change: Change, customer: FakeCustomer, anonymize: boolean): void {
+      const { data } = change
       const now = change.now()
-      for (const subscription of change.data.subscriptions)
-        if (subscription.customer === customer.id && isBillable(subscription)) {
-          subscription.status = "canceled"
-          subscription.canceledAt = subscription.endsAt = subscription.endedAt = now
-        }
-      change.data.grants = change.data.grants.filter((held) => held.customer !== customer.id)
       if (anonymize) {
         const scrubbed = customer.id.replaceAll("-", "")
         customer.email = `${scrubbed}@anonymized.polar.sh`
@@ -261,9 +278,17 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
         customer.metadata = { ...customer.metadata, __anonymized_at: now }
       }
       if (customer.externalId !== null) customer.metadata = { ...customer.metadata, __external_id: customer.externalId }
-      customer.externalId = null
       customer.deletedAt = now
       send(change, "customer.deleted", bodies.customer(customer))
+      sendState(change, customer)
+      const running = data.subscriptions.filter((row) => row.customer === customer.id && isBillable(row))
+      const kept = data.grants.filter((held) => held.customer !== customer.id)
+      if (!running.length && kept.length === data.grants.length) return
+      for (const subscription of running) {
+        subscription.status = "canceled"
+        subscription.canceledAt = subscription.endsAt = subscription.endedAt = now
+      }
+      data.grants = kept
       sendState(change, customer)
     },
   }

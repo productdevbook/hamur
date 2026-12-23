@@ -35,11 +35,13 @@ Without `server`, a build talks to `"production"`, and `hamur dev` uses `"fake"`
 
 With `"fake"` the module plays Polar in the app's own process. It sells the products of the options, each at 10.00 USD, answers the calls of [`polarRequest`](#polarrequest) with the statuses and the fields of API version `2027-01`, and sends signed webhooks to the app's own [webhook address](#the-webhook), so an app does in `hamur dev` what it does with Polar. Its data is in `.hamur/polar/fake.json`; without the file it starts with no customers.
 
-The `url` of a checkout and the `customer_portal_url` of a customer session are pages of the fake, plain forms that work without JavaScript and say that no money moves. A checkout has **Pay**, **Decline** and **Back**; the portal has **Cancel**, **Resume**, and **Pay** for a subscription whose payment failed. They lead only to the `success_url` and the `return_url` that the app sent.
+The `url` of a checkout and the `customer_portal_url` of a customer session are pages of the fake, plain forms that work without JavaScript and say that no money moves. A checkout has **Pay**, **Decline** and **Back**; the portal has **Cancel**, **Resume**, and **Pay** for a subscription whose payment failed. They lead only to the `success_url` and the `return_url` that the app sent. As Polar does, the fake adds a `customer_session_token` to the `success_url` of a buyer who paid: it opens the portal, so keep the query of that address out of logs.
 
 - A webhook that the app does not answer with a 2xx is kept, and sent again with the next one.
 - A call, a field or a filter that the module does not use itself has no answer: the call is a 503 whose `cause` says `Polar is the fake in this run, which has no answer to GET /v1/refunds/`.
-- There are no discounts, no trials and no taxes, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar).
+- An email address whose domain takes no mail is a 422, as it is at Polar: `example.com`, `example.net`, `example.org`, a name without a period such as `localhost`, and all below `.example`, `.invalid` and `.localhost`. An address below `.test` works in the fake alone.
+- A checkout with an `external_customer_id` that no customer has is sold to the customer who has the email address, if there is one, and the ID is lost. `POST /v1/customers/` before the checkout makes sure of the ID, and is a 422 for an address that is taken.
+- There are no discounts and no trials, an order has a tax only where [`fakePolar.pay`](#fakepolar-fakepolar) gives it one, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar).
 
 A production build has no part of the fake, and no option, variable or header turns it on there.
 
@@ -422,7 +424,7 @@ export const listReports = defineHandler({
 ```ts
 const fakePolar: FakePolar
 interface FakePolar {
-  pay(customer: string, product: ProductName): Promise<void>
+  pay(customer: string, product: ProductName, options?: { tax?: number }): Promise<void>
   renew(customer: string): Promise<void>
   failPayment(customer: string): Promise<void>
   cancel(customer: string, options?: { now?: boolean }): Promise<void>
@@ -432,6 +434,7 @@ interface FakePolar {
   releaseWebhooks(options?: { twice?: boolean; reversed?: boolean; drop?: boolean }): Promise<void>
   usage(customer: string, meter: MeterName): Promise<number>
   fail(status: number | null): Promise<void>
+  lag(options: { payment?: number; state?: number }): Promise<void>
   reset(): Promise<void>
 }
 ```
@@ -458,19 +461,20 @@ test("the report opens for a customer who paid, until the payment fails", async 
 
 Each method resolves once the app has answered the webhooks of what it did, so the next line of the test sees the new access.
 
-| Method            | What it does                                                                                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pay`             | buys the product, for a customer Polar need not know yet                                                                                                                                             |
-| `renew`           | ends the period of the customer's subscriptions: the next one is paid, a cancelled one is over, and a payment that had failed is paid                                                                |
-| `failPayment`     | ends the period with a card that is refused; the benefits are gone until `renew`                                                                                                                     |
-| `cancel`          | cancels at the end of the period, which keeps the benefits until `renew`, or with `now` at once                                                                                                      |
-| `refund`          | gives back the last payment for the product, all of it or `amount` cents. The benefits stay, as they do in Polar; `revoke` takes those of a one-time product away and is an error for a subscription |
-| `deliver`         | sends the webhooks that the app answered with an error again                                                                                                                                         |
-| `holdWebhooks`    | keeps webhooks back                                                                                                                                                                                  |
-| `releaseWebhooks` | sends those that were kept back, each `twice`, in `reversed` order, or with `drop` none of them                                                                                                      |
-| `usage`           | the units of the meter that the fake has counted for the customer                                                                                                                                    |
-| `fail`            | makes every call of the app to Polar fail with this status, 400 to 599, until `fail(null)` or `reset`; the methods of `fakePolar` still work                                                         |
-| `reset`           | deletes every customer of the fake, which empties their rows in the app's database too, and ends `holdWebhooks` and `fail`                                                                           |
+| Method            | What it does                                                                                                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pay`             | buys the product, for a customer Polar need not know yet, whose address is then `<id>@buyer.test`; `tax` is the cents on top of the price                                                                                                      |
+| `renew`           | ends the period of the customer's subscriptions: the next one is paid, a cancelled one is over, and a payment that had failed is paid                                                                                                          |
+| `failPayment`     | ends the period with a card that is refused; the benefits are gone until `renew`                                                                                                                                                               |
+| `cancel`          | cancels at the end of the period, which keeps the benefits until `renew`, or with `now` at once                                                                                                                                                |
+| `refund`          | gives back the last payment for the product, all of it or `amount` cents without the tax. The benefits stay, as they do in Polar; `revoke` takes those of a one-time product away and is an error for a subscription                           |
+| `deliver`         | sends the webhooks that the app answered with an error again                                                                                                                                                                                   |
+| `holdWebhooks`    | keeps webhooks back                                                                                                                                                                                                                            |
+| `releaseWebhooks` | sends those that were kept back, each `twice`, in `reversed` order, or with `drop` none of them                                                                                                                                                |
+| `usage`           | the units of the meter that the fake has counted for the customer                                                                                                                                                                              |
+| `fail`            | makes every call of the app to Polar fail with this status, 400 to 599, until `fail(null)` or `reset`; the methods of `fakePolar` still work                                                                                                   |
+| `lag`             | makes the fake as slow as Polar: a payment on the page is `confirmed` for `payment` answers before it is `succeeded`, and `state` answers after a changed subscription still have the old state; one left out is 0, as both are without a call |
+| `reset`           | deletes every customer of the fake, which empties their rows in the app's database too, and ends `holdWebhooks`, `fail` and `lag`                                                                                                              |
 
 A wrong argument is an error of the test: `fakePolar.pay: product must be one of polar.products ("pro-monthly") (got "pro")`. Without `setup` and without the preload every method throws `@hamur/polar/test: no app to drive; call setup() from hamur/test in this file or run the tests with the hamur/test/preload`.
 

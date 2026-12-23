@@ -108,10 +108,6 @@ export function createCatalog({ products, meters }: CatalogOptions) {
     /** The product a subscription or an order has, also once the config lists it no longer. */
     held: (name: string, interval: PolarInterval | null): CatalogProduct =>
       sold(name) ?? { name, interval, benefits: [], archived: true },
-    byId: (id: string): CatalogProduct | undefined => {
-      const name = Object.keys(products).find((product) => idOf(`product:${product}`) === id)
-      return name === undefined ? undefined : sold(name)
-    },
     price,
     orderProduct: (product: CatalogProduct, createdAt: string) => ({ metadata: {}, ...base(product, createdAt) }),
     checkoutProduct: (product: CatalogProduct, createdAt: string) => ({
