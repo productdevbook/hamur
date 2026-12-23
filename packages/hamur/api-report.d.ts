@@ -22477,7 +22477,7 @@ declare module "hamur/adapter" {
   }
   export interface ActionRunner<I, O> {
     run(...args: undefined extends I ? [input?: I] : [input: I]): Promise<O>
-    post(input: I, run: PendingRun): Promise<O>
+    post(input: I, run: PendingRun, started?: () => void): Promise<O>
     get(): ActionSnapshot<O>
     subscribe(listener: () => void): () => void
     reset(): void
