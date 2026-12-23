@@ -751,7 +751,9 @@ test("the status of the document stays out of the next page's payload, and a pay
         void seen.push({ route: ctx.route.name, status: ctx.payload.status, prerendered: ctx.payload.prerendered }),
     },
     fetch: async (input) =>
-      input.includes("_payload.json") ? payloadAnswer("slow", { data: { slow: 1 } }) : routesAnswer({ fast: 2 }),
+      input.includes("_payload.json")
+        ? payloadAnswer("slow", { reads: { slow: { page: 1 } } })
+        : routesAnswer({ fast: 2 }),
   })
   await navigator.navigate("/plain")
   expect(seen).toEqual([{ route: "plain", status: undefined, prerendered: undefined }])

@@ -37,17 +37,18 @@ import {
   createPartReader,
   fetchData,
   fetchPayload,
+  fillParts,
   hasLoaders,
   isPrerenderedData,
   payloadURL,
   setBuildId,
   setDeploymentId,
   type DataResult,
-  type PartReader,
+  type ReadValues,
+  type UnreadPart,
 } from "../app/data.ts"
 import {
   CHUNK_FAILED_MESSAGE,
-  CHUNK_RETRY_DELAY,
   callChunkError,
   chunkErrorsMode,
   isChunkError,
@@ -968,7 +969,7 @@ async function startApp(
     }
     if (!error) {
       await app.hooks
-        .callHook("page:data", { route, data: (payload.data ?? {}) as Record<string, unknown> })
+        .callHook("page:data", { route, data: (payload.reads ?? {}) as Record<string, Record<string, unknown>> })
         .catch(logError)
       await app.hooks.callHook("page:start", route).catch(logError)
     }
@@ -1173,21 +1174,12 @@ async function startApp(
         : []
     }
     let layoutRecords = layoutChain()
+    let unread: UnreadPart[] = []
     if (payload.parts !== undefined) {
-      const failed = await readLinkedParts(payload.parts, (payload.data ??= {}) as Record<string, unknown>, readPart)
+      unread = await fillParts((payload.reads ??= {}) as ReadValues, payload.parts, readPart)
       delete payload.parts
-      const unread = [...new Map(failed.map((entry) => [entry.hash, entry])).values()].map(
-        ({ hash, error }) =>
-          `the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)})`,
-      )
-      if (unread.length && isPrerenderedData())
-        throw createError({ status: 503, message: `${unread.join("; ")}; a static build has no load to run instead` })
-      for (const line of unread) logClient("warn", `[hamur] ${line}; its load runs in the browser`)
-      if (failed.length)
-        payload.omitted = [
-          ...(Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []),
-          ...failed.map(({ route }) => route),
-        ]
+      if (unread.length && isPrerenderedData()) throw staticPartError(unread)
+      for (const line of unreadLines(unread)) logClient("warn", `[hamur] ${line}; its read runs in the browser`)
     }
     const omitted = hydrating && Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []
     const signal = new AbortController().signal
@@ -1225,7 +1217,9 @@ async function startApp(
       return loads instanceof Promise ? loads.then((part) => part.chainData(options)) : loads.chainData(options)
     }
     const loadChain = (kept: Set<string>, held: Record<string, unknown>, context: RouteContextValues) =>
-      isPrerenderedData() ? fetchData(payloadURL(baseURL, match.path)) : runChain(loaderRecords(), kept, held, context)
+      isPrerenderedData()
+        ? fetchData(payloadURL(baseURL, match.path), undefined, undefined, undefined, readPart).then(withEveryPart)
+        : runChain(loaderRecords(), kept, held, context)
     /** Each slot's loaders beside the main chain's, with the slot's own params and search; `only` limits the runs to those names, the rest read from `held`. */
     const loadSlotData = (held: Record<string, unknown>, context: RouteContextValues, only?: string[]) =>
       Promise.all(
@@ -1280,6 +1274,37 @@ async function startApp(
       if (result.urlReads)
         payload.urlReads = { ...(payload.urlReads as Record<string, unknown> | undefined), ...result.urlReads }
       if (!(await slotData(slotsOmitted))) return
+    }
+    if (hydrating && unread.length) {
+      const asked = await (
+        await readsOf(features)
+      )?.readUnread({
+        chain: match.chain.slice(0, shownTo),
+        layout: layoutName(route.meta, layouts),
+        layouts,
+        params: route.params,
+        search: route.search,
+        match,
+        slots: slotLoads(match, shownTo, true),
+        url,
+        shown: shownURL,
+        signal,
+        routes: named,
+        baseURL,
+        runtimeConfig: () => runtimeConfigOf(app),
+        reads: payload.reads as ReadValues,
+        levels: new Set(unread.map(({ level }) => level)),
+      })
+      if (asked) {
+        const { result } = asked
+        if (result.type === "redirect")
+          return replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
+        if (result.type === "rewrite") return refuseRewrite(result.to)
+        if (result.type === "reload") return void reloadApp()
+        if (result.type === "error") throw result.error
+        payload.reads = { ...(payload.reads as ReadValues), ...result.reads }
+        if (!(await slotData(Promise.resolve(asked.slots)))) return
+      }
     }
     if (hydrating && isPrerenderedData() && pending.size) {
       const held = (payload.data ?? {}) as Record<string, unknown>
@@ -1367,7 +1392,8 @@ async function startApp(
           baseURL,
           runtimeConfig: () => runtimeConfigOf(app),
           loading,
-          payloadFile: () => fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart),
+          payloadFile: () =>
+            fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart).then(withEveryPart),
           loadSlots,
           slotInput: (slot) => slotInput(url, slot.match),
           early: sent,
@@ -1555,28 +1581,23 @@ async function startApp(
   await render(route, () => tree, undefined, boundary !== undefined, later)
 }
 
-/** Puts each payload part a prerendered document links into `data`, a part that fails read once more after `CHUNK_RETRY_DELAY`; the routes whose part still fails. */
-async function readLinkedParts(
-  parts: unknown,
-  data: Record<string, unknown>,
-  read: PartReader,
-): Promise<Array<{ route: string; hash: string; error: unknown }>> {
-  const failed: Array<{ route: string; hash: string; error: unknown }> = []
-  if (typeof parts !== "object" || parts === null) return failed
-  await Promise.all(
-    Object.entries(parts).map(async ([route, hash]) => {
-      if (typeof hash !== "string") return
-      try {
-        data[route] = await read(hash).catch(async () => {
-          await new Promise((resolve) => setTimeout(resolve, CHUNK_RETRY_DELAY))
-          return read(hash)
-        })
-      } catch (error) {
-        failed.push({ route, hash, error })
-      }
-    }),
+/** A line for each payload part of `unread`. */
+const unreadLines = (unread: UnreadPart[]): string[] =>
+  [...new Map(unread.map((entry) => [entry.hash, entry])).values()].map(
+    ({ hash, error }) =>
+      `the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)})`,
   )
-  return failed
+
+const staticPartError = (unread: UnreadPart[]) =>
+  createError({
+    status: 503,
+    message: `${unreadLines(unread).join("; ")}; a static build has no server to ask instead`,
+  })
+
+/** The answer of a payload file on a static build; throws the 503 of the parts that could not be read. */
+function withEveryPart(file: DataResult): DataResult {
+  if (file.type === "reload" && file.unread) throw staticPartError(file.unread)
+  return file
 }
 
 /** `route` with the `meta`, `params` and `search` the server wrote into `payload.route` for a resumable adapter. */

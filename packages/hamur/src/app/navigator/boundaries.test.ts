@@ -16,8 +16,10 @@ import {
   makeNavigator,
   page,
   payloadAnswer,
+  readPage,
   root,
   scrolled,
+  shownData,
   staticCleanup,
   testApp,
   uninstall,
@@ -72,7 +74,7 @@ describe("route boundaries", () => {
           void updates.push({
             route: ctx.route.name,
             ids: ctx.tree.components.map((entry) => entry.id),
-            data: ctx.payload.data,
+            data: shownData(ctx.payload),
             status: ctx.payload.status,
             boundary: ctx.payload.boundary,
             error: ctx.tree.components.at(-1)!.props?.error,
@@ -82,6 +84,7 @@ describe("route boundaries", () => {
     })
     return { updates, app, errors, navigator }
   }
+  const brokenPage = (call: () => unknown) => readPage("dash-broken", "/dash/broken", call)
   const quiet = async (run: () => Promise<unknown>) => {
     const original = console.error
     console.error = () => {}
@@ -92,7 +95,7 @@ describe("route boundaries", () => {
     }
   }
 
-  test("a child load's error renders the boundary in its place below the parent with its data; the next navigation clears it", () =>
+  test("a child read's error renders the boundary in its place below the parent with its data; the next navigation clears it", () =>
     quiet(async () => {
       const { updates, app, errors, navigator } = boundarySetup({}, () =>
         jsonResponse({
@@ -174,7 +177,7 @@ describe("route boundaries", () => {
     expect(assigned).toEqual([])
   })
 
-  test("a failing load whose boundary chunk failed shows the boundary above with the load's error", async () => {
+  test("a failing read whose boundary chunk failed shows the boundary above with the read's error", async () => {
     const { updates, navigator } = boundarySetup({ error: failingChunk([], "child") }, broken)
     await logged(() => navigator.navigate("/dash/broken"))
     expect(updates).toHaveLength(1)
@@ -188,7 +191,7 @@ describe("route boundaries", () => {
     expect(assigned).toEqual([])
   })
 
-  test("a failing load with no boundary chunk that loads shows the app error page with the load's error", async () => {
+  test("a failing read with no boundary chunk that loads shows the app error page with the read's error", async () => {
     const failing = failingChunk([], "all")
     const { updates, app, navigator } = boundarySetup({ error: failing }, broken, testApp(), failing)
     await logged(() => navigator.navigate("/dash/broken"))
@@ -221,7 +224,7 @@ describe("route boundaries", () => {
       expect(head.render().head.join("")).toContain('<link rel="canonical" href="https://example.com/"')
     }))
 
-  test("a route middleware's throw renders the boundary of its route; a redirect from the load is followed", () =>
+  test("a route middleware's throw renders the boundary of its route; a redirect from the read is followed", () =>
     quiet(async () => {
       const guarded = {
         component: async () => ({
@@ -300,7 +303,9 @@ describe("route boundaries", () => {
         }),
       }
       const { updates } = boundarySetup(guarded, () =>
-        payloadAnswer("dash-broken", { data: { dash: { nav: "n" }, "dash-broken": { secret: 1 } } }),
+        payloadAnswer("dash-broken", {
+          reads: { dash: { page: { nav: "n" } }, "dash-broken": { page: { secret: 1 } } },
+        }),
       )
       setPrerenderedData(true)
       setBuildId("b1")
@@ -329,9 +334,9 @@ describe("route boundaries", () => {
       expect(app.error!.get()).toEqual({ status: 500, message: "down", route: "dash-broken", url: "/dash/broken" })
     }))
 
-  test("notFound() in the failing route's load renders its boundary with 404 below the parent; the next navigation clears it", () =>
+  test("notFound() in the failing route's read renders its boundary with 404 below the parent; the next navigation clears it", () =>
     quiet(async () => {
-      const missing = { sharedLoader: async () => ({ load: () => notFound("No dash 7") }) }
+      const missing = brokenPage(() => notFound("No dash 7"))
       const { updates, app } = boundarySetup(missing, () => jsonResponse({ routes: { dash: { nav: "n" } } }))
       await navigator!.navigate("/dash/broken")
       const error = { status: 404, message: "No dash 7", route: "dash-broken", url: "/dash/broken" }
@@ -354,8 +359,8 @@ describe("route boundaries", () => {
   test("notFound() under a not-found component renders it, not the route boundary, in the failing route's place; another status keeps the boundary", () =>
     quiet(async () => {
       const missing = {
+        ...brokenPage(() => notFound("No dash 7")),
         notFound: async () => ({ default: "DashMissing" }),
-        sharedLoader: async () => ({ load: () => notFound("No dash 7") }),
       }
       const { updates } = boundarySetup(missing, () => jsonResponse({ routes: { dash: { nav: "n" } } }))
       await navigator!.navigate("/dash/broken")
@@ -372,7 +377,7 @@ describe("route boundaries", () => {
       ])
       navigator!.destroy()
       const denied = boundarySetup(
-        { notFound: async () => ({ default: "DashMissing" }), sharedLoader: async () => ({ load: () => forbidden() }) },
+        { ...brokenPage(() => forbidden()), notFound: async () => ({ default: "DashMissing" }) },
         () => jsonResponse({ routes: { dash: { nav: "n" } } }),
       )
       await denied.navigator.navigate("/dash/broken")
@@ -397,17 +402,13 @@ describe("route boundaries", () => {
       ])
     }))
 
-  test("permanentRedirect from a load, thrown or returned, and from a route middleware is followed, not caught", () =>
+  test("permanentRedirect from a read, thrown or returned, and from a route middleware is followed, not caught", () =>
     quiet(async () => {
       const children: Array<Partial<LazyRoute>> = [
-        {
-          sharedLoader: async () => ({
-            load: () => {
-              throw permanentRedirect("/login")
-            },
-          }),
-        },
-        { sharedLoader: async () => ({ load: () => permanentRedirect("/login") }) },
+        brokenPage(() => {
+          throw permanentRedirect("/login")
+        }),
+        brokenPage(() => permanentRedirect("/login")),
         {
           component: async () => ({
             default: "dash-broken",
@@ -426,10 +427,8 @@ describe("route boundaries", () => {
 
   describe("of a slot", () => {
     const down = () => createError({ status: 503, message: "team down" })
-    const loading = (load: () => unknown): Partial<LazyRoute> => ({
-      hasLoader: true,
-      sharedLoader: async () => ({ load: load as () => never }),
-    })
+    const pageRead = (call: () => unknown) => readPage("dash-a", "/dash/a", call)
+    const teamRead = (call: () => unknown) => readPage("dash@team-a", "/dash/a", call)
     const covered = { error: boundary }
     function slotSetup(team: Partial<LazyRoute>, main: Partial<LazyRoute> = {}) {
       const paints: Array<{ ids: string[]; team: string[]; data: unknown; slotErrors: unknown }> = []
@@ -467,7 +466,7 @@ describe("route boundaries", () => {
               team: (ctx.tree.components.find((entry) => entry.id === "dash")?.outlets?.team?.components ?? []).map(
                 (entry) => entry.id,
               ),
-              data: structuredClone(ctx.payload.data),
+              data: structuredClone(shownData(ctx.payload)),
               slotErrors: ctx.payload.slotErrors,
             }),
         },
@@ -482,11 +481,11 @@ describe("route boundaries", () => {
       },
     }
 
-    test("a failing load shows the boundary in that outlet below the slot's entries above it, and refresh keeps it", () =>
+    test("a failing read shows the boundary in that outlet below the slot's entries above it, and refresh keeps it", () =>
       quiet(async () => {
-        const main = loading(() => ({ main: 1 }))
+        const main = pageRead(() => ({ main: 1 }))
         const { paints, seen, app, navigator } = slotSetup(
-          { ...loading(() => Promise.reject(down())), ...covered },
+          { ...teamRead(() => Promise.reject(down())), ...covered },
           main,
         )
         await navigator.navigate("/dash/a")
@@ -508,18 +507,18 @@ describe("route boundaries", () => {
     test("a 404 takes the not-found component, an uncovered failure the app error page, and a redirect is followed", () =>
       quiet(async () => {
         const missing = slotSetup({
-          ...loading(() => notFound("No team")),
+          ...teamRead(() => notFound("No team")),
           ...covered,
           notFound: async () => ({ default: "TeamMissing" }),
         })
         await missing.navigator.navigate("/dash/a")
         expect(missing.paints.map((paint) => paint.team)).toEqual([["dash@team", "dash@team-a:not-found"]])
         missing.navigator.destroy()
-        const uncovered = slotSetup(loading(() => Promise.reject(down())))
+        const uncovered = slotSetup(teamRead(() => Promise.reject(down())))
         await uncovered.navigator.navigate("/dash/a")
         expect(uncovered.paints.map((paint) => paint.ids)).toEqual([["error"]])
         uncovered.navigator.destroy()
-        const redirected = slotSetup({ ...loading(() => permanentRedirect("/login")), ...covered })
+        const redirected = slotSetup({ ...teamRead(() => permanentRedirect("/login")), ...covered })
         await redirected.navigator.navigate("/dash/a")
         expect(redirected.paints.map((paint) => paint.ids)).toEqual([["login"]])
       }))
@@ -528,14 +527,14 @@ describe("route boundaries", () => {
     const held = () => {
       let settle!: { resolve: (value: unknown) => void; reject: (error: unknown) => void }
       const value = new Promise((resolve, reject) => (settle = { resolve, reject }))
-      return { ...settle, load: loading(() => value) }
+      return { ...settle, read: teamRead(() => value) }
     }
 
     test("a slot with a pending component does not hold the page: it paints alone, with no page hook, when its data is in", async () => {
       const slow = held()
       const { paints, seen, navigator } = slotSetup(
-        { ...slow.load, pending },
-        loading(() => ({ main: 1 })),
+        { ...slow.read, pending },
+        pageRead(() => ({ main: 1 })),
       )
       await navigator.navigate("/dash/a")
       expect(paints).toEqual([
@@ -566,14 +565,14 @@ describe("route boundaries", () => {
     test("a slot that fails after the page was painted shows its boundary then, or the app error page when nothing covers it", () =>
       quiet(async () => {
         const late = held()
-        const { paints, navigator } = slotSetup({ ...late.load, ...covered, pending })
+        const { paints, navigator } = slotSetup({ ...late.read, ...covered, pending })
         await navigator.navigate("/dash/a")
         late.reject(down())
         await until(() => paints.length === 2)
         expect(paints.at(-1)).toMatchObject({ team: ["dash@team", "dash@team-a:error"], slotErrors: shown })
         navigator.destroy()
         const uncovered = held()
-        const second = slotSetup({ ...uncovered.load, pending })
+        const second = slotSetup({ ...uncovered.read, pending })
         await second.navigator.navigate("/dash/a")
         uncovered.reject(down())
         await until(() => second.paints.length === 2)
@@ -582,7 +581,7 @@ describe("route boundaries", () => {
 
     test("a newer navigation drops the late slot, and a slot without a pending component is waited for", async () => {
       const slow = held()
-      const { paints, navigator } = slotSetup({ ...slow.load, pending })
+      const { paints, navigator } = slotSetup({ ...slow.read, pending })
       await navigator.navigate("/dash/a")
       await navigator.navigate("/dash/b")
       expect(paints.at(-1)).toMatchObject({ ids: ["dash", "dash-b"], team: ["dash@team:default"] })
@@ -591,7 +590,7 @@ describe("route boundaries", () => {
       expect(paints).toHaveLength(2)
       navigator.destroy()
       const waited = held()
-      const second = slotSetup(waited.load)
+      const second = slotSetup(waited.read)
       const done = second.navigator.navigate("/dash/a")
       await Bun.sleep(20)
       expect(second.paints).toEqual([])

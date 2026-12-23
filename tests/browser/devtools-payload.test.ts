@@ -10,12 +10,18 @@ const PATH = "/devtools-payload"
 const STATE_ROW = `${DOC}.querySelector('tr[data-state="count"]')`
 const ASYNC_ROW = `${DOC}.querySelector('tr[data-async="requests"]')`
 
-/** The page of each playground: `useState("count")` and a `useFetch` of `/api/async` under the key `requests`. */
+const READS = `import { read } from "hamur/app";
+import { getGreeting } from "#server";
+
+export const reads = { greeting: read(getGreeting) };
+`
+
+/** The page of each playground: a read, `useState("count")` and a `useFetch` of `/api/async` under the key `requests`. */
 const PAGES: Record<string, { file: string; source: string }> = {
   react: {
     file: "devtools-payload.tsx",
     source: `import { useFetch, useState } from "@hamur/adapter-react";
-
+${READS}
 export default function DevtoolsPayload() {
   const [count] = useState("count", () => 0);
   const { data } = useFetch<{ requests: number }>("/api/async", { key: "requests" });
@@ -31,7 +37,7 @@ export default function DevtoolsPayload() {
   preact: {
     file: "devtools-payload.tsx",
     source: `import { useFetch, useState } from "@hamur/adapter-preact";
-
+${READS}
 export default function DevtoolsPayload() {
   const [count] = useState("count", () => 0);
   const { data } = useFetch<{ requests: number }>("/api/async", { key: "requests" });
@@ -47,7 +53,7 @@ export default function DevtoolsPayload() {
   solid: {
     file: "devtools-payload.tsx",
     source: `import { useFetch, useState } from "@hamur/adapter-solid";
-
+${READS}
 export default function DevtoolsPayload() {
   const [count] = useState("count", () => 0);
   const { data } = useFetch<{ requests: number }>("/api/async", { key: "requests" });
@@ -62,7 +68,10 @@ export default function DevtoolsPayload() {
   },
   vue: {
     file: "devtools-payload.vue",
-    source: `<script setup lang="ts">
+    source: `<script lang="ts">
+${READS}</script>
+
+<script setup lang="ts">
 import { useFetch, useState } from "@hamur/adapter-vue";
 
 const count = useState("count", () => 0);
@@ -79,7 +88,10 @@ const { data } = useFetch<{ requests: number }>("/api/async", { key: "requests" 
   },
   svelte: {
     file: "devtools-payload.svelte",
-    source: `<script lang="ts">
+    source: `<script module lang="ts">
+${READS}</script>
+
+<script lang="ts">
   import { useFetch, useState } from "@hamur/adapter-svelte";
 
   const count = useState("count", () => 0);
@@ -95,7 +107,7 @@ const { data } = useFetch<{ requests: number }>("/api/async", { key: "requests" 
   html: {
     file: "devtools-payload.ts",
     source: `import { useFetch, useState } from "@hamur/adapter-html";
-
+${READS}
 export default function DevtoolsPayload(): string {
   const count = useState("count", () => 0);
   const result = useFetch<{ requests: number }>("/api/async", { key: "requests" });
@@ -138,20 +150,21 @@ export const getApiRequests = defineHandler({
     return { requests: requestCount() };
   },
 });
+
+export const getGreeting = defineHandler({ method: "GET", handler: () => "loaded" });
 `
 
 const withPayloadPage = (library: string) => async (root: string) => {
   const page = PAGES[library]!
   await Bun.write(join(root, "app/pages", page.file), page.source)
-  await Bun.write(
-    join(root, "app/pages/devtools-payload.load.ts"),
-    `export const load = () => ({ greeting: "loaded" });\n`,
-  )
   await Bun.write(join(root, "server/utils/requests.ts"), COUNTER)
   await Bun.write(join(root, "server/async.ts"), ASYNC)
   await Bun.write(join(root, "server/requests.ts"), REQUESTS)
   const door = await Bun.file(join(root, "server/index.ts")).text()
-  await Bun.write(join(root, "server/index.ts"), `${door}export { getApiRequests } from "./requests.ts";\n`)
+  await Bun.write(
+    join(root, "server/index.ts"),
+    `${door}export { getApiRequests, getGreeting } from "./requests.ts";\n`,
+  )
 }
 
 async function openPayloadTab(page: Page): Promise<void> {
@@ -196,15 +209,15 @@ browserDescribe("devtools Payload and State tab", () => {
         ((await (await fetch(`${server.origin}/api/requests`)).json()) as { requests: number }).requests
 
       browserTest(
-        "the tab shows the loader data of the matched route, the useState keys, the async-data entry and the payload's bytes",
+        "the tab shows the values of the matched route's reads, the useState keys, the async-data entry and the payload's bytes",
         target,
         async (page) => {
           await openPayloadTab(page)
           expect(
             await page.evaluate<string>(
-              `${DOC}.querySelector('[data-section="data"] li[data-route="devtools-payload"] pre').textContent`,
+              `${DOC}.querySelector('tr[data-read="devtools-payload.greeting"] [data-col="value"]').textContent`,
             ),
-          ).toBe(JSON.stringify({ greeting: "loaded" }, null, 2))
+          ).toBe(JSON.stringify("loaded"))
           expect(await page.evaluate<string>(`${STATE_ROW}.querySelector("input").value`)).toBe("0")
           expect(await page.evaluate<string>(`${ASYNC_ROW}.querySelector('[data-col="error"]').textContent`)).toBe("–")
           const bytes = await page.evaluate<number>(`window.__hamur_devtools.payload().bytes`)

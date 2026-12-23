@@ -9,6 +9,7 @@ const PREFIX: Record<TimingKind, string> = {
   hook: "hamur:hook:",
   middleware: "hamur:middleware:",
   loader: "hamur:loader:",
+  read: "hamur:read:",
   navigation: "hamur:navigation",
 }
 
@@ -17,6 +18,7 @@ const COLOR: Record<TimingKind, string> = {
   hook: "secondary",
   middleware: "primary-light",
   loader: "primary",
+  read: "primary",
   navigation: "primary-dark",
 }
 
@@ -45,6 +47,12 @@ function randomHex(bytes: number): string {
   do crypto.getRandomValues(buffer)
   while (buffer.every((byte) => byte === 0))
   return Array.from(buffer, (byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+function newTrace(): { trace: string; span: string; traceparent: string } {
+  const trace = randomHex(16)
+  const span = randomHex(8)
+  return { trace, span, traceparent: `00-${trace}-${span}-01` }
 }
 
 function write(kind: TimingKind, name: string, start: number, extra?: Record<string, unknown>): void {
@@ -97,6 +105,8 @@ function traced(fetch: $Fetch, traceparent: string): $Fetch {
 }
 
 export function createTiming(): TimingSink {
+  /** What the measure of each running read names, by the `traceparent` it was given. */
+  const reading = new Map<string, { trace: string; span: string }>()
   return {
     measure(kind, name, work, detail) {
       const start = performance.now()
@@ -106,13 +116,28 @@ export function createTiming(): TimingSink {
       write(kind, name, start, detail)
     },
     loader(name, fetch, work) {
-      const trace = randomHex(16)
-      const span = randomHex(8)
+      const { trace, span, traceparent } = newTrace()
       const start = performance.now()
       return settle(
-        () => work(traced(fetch, `00-${trace}-${span}-01`)),
+        () => work(traced(fetch, traceparent)),
         () => write("loader", name, start, { trace, span }),
       )
+    },
+    read(name, level, sends, work) {
+      const { traceparent, ...ids }: Partial<ReturnType<typeof newTrace>> = sends ? newTrace() : {}
+      if (traceparent !== undefined) reading.set(traceparent, ids as { trace: string; span: string })
+      const start = performance.now()
+      return settle(
+        () => work(traceparent),
+        () => {
+          if (traceparent !== undefined) reading.delete(traceparent)
+          write("read", name, start, { level, ...ids })
+        },
+      )
+    },
+    resent(traceparent, trace, span) {
+      const ids = reading.get(traceparent)
+      if (ids) Object.assign(ids, { trace, span })
     },
   }
 }

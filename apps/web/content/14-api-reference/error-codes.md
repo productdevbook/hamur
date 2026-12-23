@@ -535,7 +535,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W1236](/errors/HAMUR_W1236) | A module's setup is slow |  |
 | [HAMUR_W1237](/errors/HAMUR_W1237) | The wrangler config binds a kind Hamur does not type |  |
 | [HAMUR_W1238](/errors/HAMUR_W1238) | A parent route renders no Outlet |  |
-| [HAMUR_W1239](/errors/HAMUR_W1239) | A loader, middleware, plugin or async data call is still running |  |
+| [HAMUR_W1239](/errors/HAMUR_W1239) | A read, middleware, plugin or async data call is still running |  |
 | [HAMUR_W1240](/errors/HAMUR_W1240) | A navigation to an instant page blocks |  |
 | [HAMUR_W1241](/errors/HAMUR_W1241) | A page has a hydration mismatch |  |
 | [HAMUR_W1242](/errors/HAMUR_W1242) | A load file has an export Hamur does not read |  |

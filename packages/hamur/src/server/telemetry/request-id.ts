@@ -1,6 +1,7 @@
+import { currentOf, type RequestInput } from "../../shared/request-input.ts"
 import { ask } from "../answer-mask.ts"
 import type { CallRun } from "../context.ts"
-import { eventInternals, type HamurEvent } from "../event.ts"
+import { inputOf, eventInternals, type HamurEvent } from "../event.ts"
 
 /** The header each platform sets itself and a client cannot forge there. */
 export const PLATFORM_REQUEST_ID_HEADERS: Readonly<Record<string, string>> = {
@@ -21,8 +22,9 @@ export function linkRequest(request: Request, caller: HamurEvent): void {
 }
 
 /** The event of the request an in-process call or a cache fork was made for, `undefined` for a request from outside. */
-export function callerOf(request: Request): HamurEvent | undefined {
-  return callers.get(request)
+export function callerOf(request: RequestInput): HamurEvent | undefined {
+  const current = currentOf(request)
+  return current && callers.get(current)
 }
 
 /** What made an in-process request of the build: its event, and the runs its code belonged to. */
@@ -66,8 +68,9 @@ function trusted(value: string | null): string | undefined {
 
 function fromRequest(event: HamurEvent): string | undefined {
   const state = eventInternals(event)
-  const { headers } = event.request
-  const caller = callers.get(event.request)
+  const input = inputOf(event)
+  const { headers } = input
+  const caller = callerOf(input)
   if (caller) return getRequestId(caller)
   if (state.settings.trustProxy) {
     const id = trusted(headers.get(requestIdHeader(event)))

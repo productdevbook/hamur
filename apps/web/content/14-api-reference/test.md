@@ -451,28 +451,35 @@ clock.restore()
 interface RouteStubRecord {
   path: string
   component: unknown
-  load?: (ctx: LoadContext) => unknown
+  reads?: Reads // of hamur/app, as a page exports it
   children?: RouteStubRecord[]
 }
 
 function createRouteStub(routes: RouteStubRecord[], options?: { initialURL?: string }): RouteStub
 ```
 
-A route table and a start URL, nothing else. `renderComponent` and `mountSuspended` accept it as `component` and replace the app's table with it for that render or mount. `path` is the route's full path (a child's path holds its parent's), `component` a module path relative to the app root or a component value, `load` the route's loader. `initialURL` is `"/"` by default.
+A route table and a start URL, nothing else. `renderComponent` and `mountSuspended` accept it as `component` and replace the app's table with it for that render or mount. `path` is the route's full path (a child's path holds its parent's), `component` a module path relative to the app root or a component value, `reads` what the page of the route exports as `reads`, which `useData(reads)` in it finds as on a page of the app. `initialURL` is `"/"` by default.
 
 ```ts
+import { read } from "hamur/app"
+import { reads } from "../app/pages/posts/[id].tsx"
+
 const stub = createRouteStub([
-  { path: "/", component: "app/pages/index.tsx", load: () => ({ n: 1 }) },
-  { path: "/about", component: "app/pages/about.tsx" },
+  { path: "/", component: "app/components/Home.tsx", reads: { n: read(() => 1) } },
+  { path: "/posts/:id", component: "app/pages/posts/[id].tsx", reads },
 ])
 const { html } = await renderComponent(stub)
 ```
 
-- Its loaders run in the test process: on the server render, and in `mountSuspended` for each navigation, which the page sends to the mount server as a payload request. The browser side runs on a memory history at `initialURL`, so a `Link` between two stubbed routes changes the shown route with no document request.
+- Its reads run in the test process: on the server render, and in `mountSuspended` for each navigation, which the page sends to the mount server.
+- A function of `app/` has no id, so a test may give its own under the same name and input. To give a value in place of a handler's, mock the handler's module; for a page of the app, `renderPage(path, { data })` gives it.
+- The browser side runs on a memory history at `initialURL`, so a `Link` between two stubbed routes changes the shown route with no document request.
+- In `mountSuspended` a read whose input takes a `searchParam()` from the query, and one that failed, is asked for by the browser itself. Such a call of a handler leaves out the `client` part of its middleware, so its `sendContext` and headers do not reach the server part.
 - In `mountSuspended` every `component` must be a module path.
 - `hamur/test: createRouteStub route path must start with "/" (got "a")`
 - `hamur/test: createRouteStub has the path "/a" twice`
 - `hamur/test: createRouteStub route "/a" needs a component`
+- `hamur/test: createRouteStub route "/a" has reads.post, which read() did not make`
 - `hamur/test: createRouteStub initialURL "/c" matches no route`
 
 ### `createAuthorizer`, `Authorizer`, `AuthorizerOptions`, `AuthorizerRequest`, `AuthorizerResult`, `AuthorizerEntity`

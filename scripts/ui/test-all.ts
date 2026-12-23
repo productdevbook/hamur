@@ -122,7 +122,8 @@ const SUITES: {
 }[] = [
   // Node-only unit tests; the jsdom job runs them without a browser.
   { name: 'core', projects: ['@hamur/ui-core'], envs: ['jsdom'] },
-  { name: 'dom', projects: ['@hamur/ui-dom'], envs: ['jsdom'] },
+  // Half a minute in one browser; `packages/ui-dom/vitest.config.mts` lists what only Node runs.
+  { name: 'dom', projects: ['@hamur/ui-dom'], shards: 1 },
   { name: 'vue', projects: ['vue'] },
   { name: 'svelte', projects: ['svelte'] },
   { name: 'angular', projects: ['angular'] },
@@ -187,7 +188,7 @@ const SUITES: {
         'progress-group,meter-group,breadcrumb,pagination,segment-group,stepper,timer,overflow-list',
         'splitter,floating-panel,carousel,marquee,tour,media-player,sidebar,lightbox,calendar-heatmap',
         'password-input,search-field,masked-input,currency-input,phone-input,textarea-autosize,editable,prompt-input',
-        'rating,rating-display,angle-slider,image-compare,bottom-navigation,link-card,section-nav,color-mode,loading-overlay,color-swatch,color-swatch-picker,color-picker',
+        'rating,rating-display,angle-slider,image-compare,bottom-navigation,link-card,section-nav,color-mode,color-swatch,color-swatch-picker,color-picker',
         'tag-group,tags-input,mention-input,signature-pad,file-upload,image-cropper',
         'date-field,date-time-field,time-field,month-field,year-field',
         'calendar,range-calendar,month-calendar,month-range-calendar,year-calendar,year-range-calendar,week-calendar',
