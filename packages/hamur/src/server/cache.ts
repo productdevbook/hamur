@@ -1216,17 +1216,23 @@ export function createCache<T>(
     release()
   }
 
-  /** Taken before a read whose entry may be written back: `moved(key)` is true when a change of the key began since or was running then. */
-  function watch(): { moved: (key: string) => boolean; end: () => void } {
+  /** Taken before a read whose entry may be written back or served on error: `moved()` is true when a change of the key began since or was running then. */
+  function watch(key: string, track: boolean) {
+    // A remote expiration must reach a read that may backfill an empty memory
+    // tier or rescue a failed fill, even while no local entry exists.
+    const pending = track ? pendingKeys() : undefined
+    pending?.add(key)
     const watcher: Watcher = { seen: changed, open: [...changes].filter((change) => !change.done) }
     watchers.add(watcher)
     return {
-      moved: (key) =>
+      moved: () =>
         [...changes].some(
           (change) => change.match(key) && (change.sequence > watcher.seen || watcher.open.includes(change)),
         ),
       end: () => {
-        if (watchers.delete(watcher)) release()
+        if (!watchers.delete(watcher)) return
+        pending?.drop(key)
+        release()
       },
     }
   }
@@ -1308,6 +1314,15 @@ export function createCache<T>(
     observed = next
   }
 
+  // Apply a peer's expiration with beginChange and detach before deciding
+  // whether an earlier read can still be used. Recheck after each await.
+  function recovery(key: string): Promise<void> | undefined {
+    if (observed === memoryGeneration || !expiredSince(key, observed)) return
+    return (recovering ??= recover().finally(() => {
+      recovering = undefined
+    }))
+  }
+
   function forTier(base: string, key: string, entry: unknown) {
     return local?.has(useStorage(base)) && expiredSince(key, 0) && entry && typeof entry === "object"
       ? { ...entry, memoryGeneration: observed }
@@ -1360,8 +1375,10 @@ export function createCache<T>(
       }
       const ttl = lifeTtl(s, found.entry.life)
       const left = ttl === undefined ? undefined : ttl - (Date.now() - found.entry.mtime) / 1000
+      let pending
+      while ((pending = recovery(key))) await pending
       // no await between this check and the writes, so a change that began after the read always wins
-      if ((left !== undefined && left <= 0) || watcher.moved(key)) return
+      if ((left !== undefined && left <= 0) || watcher.moved()) return
       await lateWrite(
         Promise.all(
           tiers()
@@ -1709,16 +1726,12 @@ export function createCache<T>(
   ): Promise<Answered<T> | typeof SKIPPED> {
     const s = settings()
     const key = await storageKey(parts)
-    while (observed !== memoryGeneration && expiredSince(key, observed)) {
-      recovering ??= recover().finally(() => {
-        recovering = undefined
-      })
-      await recovering
-    }
+    let pending
+    while ((pending = recovery(key))) await pending
     const runs = runsOf()
     const running = runs?.get(key)
-    const watcher = watch()
     let found: Found | undefined
+    const watcher = watch(key, (fixed?.length ?? 0) > 1 || s.staleIfError !== undefined)
     try {
       found = await read(key, fail)
     } finally {
@@ -1780,6 +1793,11 @@ export function createCache<T>(
       )
         rescue = entry
     }
+    // A previous failure may let this read serve stale without starting a fill.
+    if (rescue) {
+      while ((pending = recovery(key))) await pending
+      if (watcher.moved()) rescue = undefined
+    }
     if (!rescue) watcher.end()
     else if (!runs?.has(key) && backingOff(key)) {
       watcher.end()
@@ -1811,9 +1829,11 @@ export function createCache<T>(
       return filled === SKIPPED ? filled : { ...filled, status: "MISS", ...(joined ? {} : { own: true as const }) }
     } catch (error) {
       // an invalidate, expire or newer write of the key since the read means the entry may no longer be served, and a request that left the caches gets none
-      if (!rescue || watcher.moved(key) || skipsCaches(event)) throw error
+      if (!rescue || watcher.moved() || skipsCaches(event)) throw error
       // a revalidateTag during the fill moves no key, only the tag's version
-      if ((await tagState(rescue.tags, fail)) === "expired" || skipsCaches(event)) throw error
+      if ((await tagState(rescue.tags, fail)) === "expired") throw error
+      while ((pending = recovery(key))) await pending
+      if (watcher.moved() || skipsCaches(event)) throw error
       reportOnce(call, fail)(error)
       return { ...stale(rescue), rescued: true }
     } finally {

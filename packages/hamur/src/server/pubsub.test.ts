@@ -1,5 +1,5 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
-import { afterEach, expect, spyOn, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { runHandler } from "./handler.ts"
 import {
   applyCacheInvalidation,
@@ -13,6 +13,8 @@ import { createEvent } from "./event.ts"
 import { MAX_MESSAGE, MAX_PAYLOAD, pubsubUrl, shownUrl, startPubsub, type Pubsub, type PubsubClient } from "./pubsub.ts"
 import { presence, presenceMembers } from "./presence.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
+import { nullDriver } from "./storage/drivers/null.ts"
+import { encryptedDriver } from "./storage/encrypt.ts"
 import { mountStorage, namedDriver, useStorage } from "./storage/index.ts"
 import {
   addPublisher,
@@ -912,4 +914,103 @@ test("an older definition's in-flight fill cannot overwrite a peer refresh, incl
   expect(await shared.getItem(key!)).toMatchObject({ value: 2 })
   expect(await shared.getItem(key!)).not.toHaveProperty("memoryGeneration")
   expect(await fresh()).toBe(2)
+})
+
+describe("remote expire during a cache operation", () => {
+  const options = { maxAge: 60, swr: false, getKey: () => "k" }
+  const expire = (key: string) => applyCacheInvalidation("expire", [key.slice(0, key.lastIndexOf(":")), ["k"], false])
+
+  test("a shared read paused before backfill cannot populate an empty memory tier", async () => {
+    const local = mountStorage("race-fast", memoryDriver())
+    const values = new Map<string, Uint8Array>()
+    const read = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const shared = mountStorage(
+      "race-slow",
+      namedDriver("redis", {
+        ...nullDriver(),
+        async getItem(key) {
+          const value = values.get(key)
+          if (value) {
+            read.resolve()
+            await release.promise
+          }
+          return value
+        },
+        async setItem(key, value) {
+          values.set(key, value)
+        },
+      }),
+    )
+    const get = defineCachedFunction(async (_event: ReturnType<typeof createEvent>) => 2, {
+      ...options,
+      base: ["race-fast", "race-slow"],
+    })
+    const waits: Promise<unknown>[] = []
+    const event = createEvent(new Request("http://localhost/"), { waitUntil: (promise) => void waits.push(promise) })
+    const [key] = await get.resolveKeys(event)
+    const entry = { value: 1, mtime: Date.now() }
+    await shared.setItem(key!, entry)
+    const reading = get(event)
+    await read.promise
+    await shared.setItem(key!, { ...entry, expired: true })
+    await expire(key!)
+    release.resolve()
+    expect(await reading).toBe(1)
+    await Promise.all(waits)
+    expect(await local.hasItem(key!)).toBe(false)
+    expect(await get(event)).toBe(2)
+  })
+
+  test("a cold encrypted write keeps the expiration received before the sealed bytes land", async () => {
+    const driver = memoryDriver()
+    const write = driver.setItem.bind(driver)
+    const writing = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    driver.setItem = async (...args) => {
+      writing.resolve()
+      await release.promise
+      await write(...args)
+    }
+    const base = "race-encrypted"
+    mountStorage(
+      base,
+      namedDriver(
+        "memory",
+        encryptedDriver(base, driver, ["x".repeat(32)], () => {}),
+      ),
+    )
+    let calls = 0
+    const get = defineCachedFunction(async () => ++calls, { ...options, base })
+    const [key] = await get.resolveKeys()
+    const first = get()
+    await writing.promise
+    await expire(key!)
+    release.resolve()
+    expect(await first).toBe(1)
+    expect(await get()).toBe(2)
+    expect(await get()).toBe(2)
+  })
+
+  test("a failed fill cannot rescue the value with staleIfError after expiration", async () => {
+    const base = "race-rescue"
+    const local = mountStorage(base, memoryDriver())
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const get = defineCachedFunction(
+      async () => {
+        entered.resolve()
+        await release.promise
+        throw new Error("refresh failed")
+      },
+      { ...options, base, staleIfError: 600 },
+    )
+    const [key] = await get.resolveKeys()
+    await local.setItem(key!, { value: 1, mtime: Date.now() - 90_000 })
+    const reading = get()
+    await entered.promise
+    await expire(key!)
+    release.resolve()
+    await expect(reading).rejects.toThrow("refresh failed")
+  })
 })

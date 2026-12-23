@@ -39,7 +39,9 @@ export class MemoryCacheIndex {
     }
     const stamp = cache.keys.get(target)
     if (stamp) stamp.users++
-    else cache.keys.set(target, { expired: 0, users: 1 })
+    // A cold write can be sealing its bytes when an expiration reaches the pending
+    // key. Carry that generation into storage before the pending record goes away.
+    else cache.keys.set(target, { expired: expiration(target), users: 1 })
   }
 
   drop(key: string): void {
@@ -82,11 +84,16 @@ export function expireMemoryKey(id: string, key: string): void {
   }
 }
 
-export function expiredSince(key: string, version: number): boolean {
-  if (gap > version) return true
-  const target = group(key)
+function expiration(target: string): number {
+  if (!memoryGeneration) return 0
+  let latest = 0
   for (const mount of byId.get(cacheId(target)) ?? []) {
-    if ((mount.ref.deref()?.get(target)?.expired ?? 0) > version) return true
+    const stamp = mount.ref.deref()?.get(target)
+    if (stamp && stamp.expired > latest) latest = stamp.expired
   }
-  return false
+  return latest
+}
+
+export function expiredSince(key: string, version: number): boolean {
+  return gap > version || expiration(group(key)) > version
 }
