@@ -934,8 +934,11 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
           items().length,
           options().loop,
         )
-        if (target.disabled) changePlaying(false, REASONS.autoplay)
-        else changeValue(target.value, REASONS.autoplay)
+        if (target.disabled) {
+          changePlaying(false, REASONS.autoplay)
+          return
+        }
+        changeValue(target.value, REASONS.autoplay)
         // The app may refuse the change, which changes nothing the watch would see.
         armTimer()
       },
