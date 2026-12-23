@@ -72,15 +72,17 @@ test("a page of a root with its own door keeps its route name in the app's progr
 })
 
 test("a page of a root with its own door has unknown data in Matches, which would check its reads under the app's #server", async () => {
-  const server = `import { defineHandler } from "hamur/server";\nexport const getShop = defineHandler({ method: "GET", handler: () => 1 });\n`
+  const handler = `import { defineHandler } from "hamur/server";\nexport const getShop = defineHandler({ method: "GET", handler: () => 1 });\n`
   const page = (name: string) =>
     `import { read } from "hamur/app";\nimport { ${name} } from "#server";\nexport const reads = { shop: read(${name}) };\nexport default () => "page";`
   const app = await typegenApp(
     {
-      "server/index.ts": server.replace("getShop", "getOwn"),
+      "server/index.ts": `export { getOwn } from "./own.ts";\n`,
+      "server/own.ts": handler.replace("getShop", "getOwn"),
       "app/pages/own.ts": page("getOwn"),
       "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
-      "layers/base/server/index.ts": server,
+      "layers/base/server/index.ts": `export { getShop } from "./shop.ts";\n`,
+      "layers/base/server/shop.ts": handler,
       "layers/base/app/pages/shop.ts": page("getShop"),
       "layers/base/app/pages/shop/[id].ts": `export default () => "item";`,
     },
