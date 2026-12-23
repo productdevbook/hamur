@@ -73,6 +73,7 @@ import { availabilityGridBuilders } from './availability-grid'
 import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
+import { alphabetIndexBuilders } from './alphabet-index'
 import { paymentCardBuilders } from './payment-card'
 import { cameraCaptureBuilders } from './camera-capture'
 import { announcementBannerBuilders } from './announcement-banner'
@@ -97,6 +98,7 @@ import { animatedImageBuilders } from './animated-image'
 import { zoomableViewBuilders } from './zoomable-view'
 import { tableOfContentsBuilders } from './table-of-contents'
 import { phoneInputBuilders } from './phone-input'
+import { wheelPickerBuilders } from './wheel-picker'
 import { treegridBuilders } from './treegrid'
 import { emojiPickerBuilders } from './emoji-picker'
 
@@ -788,6 +790,7 @@ export const builders: Record<string, WebBuilder> = {
   ...promptInputBuilders(),
   ...imageCompareBuilders(),
   ...bottomNavigationBuilders(),
+  ...alphabetIndexBuilders(),
   ...paymentCardBuilders(),
   ...cameraCaptureBuilders(),
   ...announcementBannerBuilders(),
@@ -812,6 +815,7 @@ export const builders: Record<string, WebBuilder> = {
   ...zoomableViewBuilders(),
   ...tableOfContentsBuilders(),
   ...phoneInputBuilders(),
+  ...wheelPickerBuilders(),
   ...treegridBuilders(),
   ...emojiPickerBuilders(),
 }

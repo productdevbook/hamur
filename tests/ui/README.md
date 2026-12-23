@@ -150,6 +150,16 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`alphabet-index` has its fixtures in `src/alphabet-index/fixtures.tsx` (a 300 px scroller with 400 px Sections for A, C, D
+and F and a fixed List of seven 20 px letters, a grouped Virtualizer of twelve letters in place of the Sections,
+the boxes jsdom does not lay out, and pointer helpers) and its cases in `src/alphabet-index/AlphabetIndex.test.tsx`;
+the Virtualizer cases run in the browsers only.
+
+`wheel-picker` has its fixture in `src/wheel-picker/fixtures.tsx` (a named Root with an Indicator and labelled
+hour and minute columns, a stand-in in jsdom for the layout and the scrolling the parts read, and helpers that
+scroll, press and drag) and its cases in `src/wheel-picker/WheelPicker.test.tsx`; the geometry, the mouse wheel
+and the hidden-picker cases run in a browser only.
+
 `search-highlight` has its fixtures in `src/search-highlight/fixtures.tsx` (a Root with a Search, Count,
 Previous, Next and a Content; folds, a windowed list by hand and one of a Virtualizer, a scroller, and a
 stand-in for the Highlight API, which jsdom lacks) and its cases in
@@ -223,6 +233,10 @@ lists the ones it leaves out); each of the others is shown by a scene in `src/pr
 click, and `browser: true` for what only a browser lays out) and read in that scene, or listed in
 `UNREACHED` with the reason a scene cannot show its value (a part that renders no `data-slot`, which
 the docs rows still name).
+
+`citation` has its fixture in `src/citation/fixtures.tsx` (two Triggers and any NoteRefs in a paragraph, a popup with
+a page per source, and the list with a back link per entry; a streaming variant and one in a Dialog) and its
+cases in `src/citation/Citation.test.tsx`; the scroll-container and Dialog cases run in the browsers only.
 
 This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps

@@ -240,6 +240,8 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
         () => [],
         () => () => {
           triggerHovers.delete(element)
+          if (hovered !== element) return
+          hovered = undefined
           intent.cancelPendingOpen()
           intent.stopSafePolygon()
         },
@@ -299,6 +301,8 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
     return triggers.bind(element, part, extend)
   }
   const triggerHovers = new WeakMap<Element, Props>()
+  /** The trigger the shared hover intent last heard from: its pending open and safe polygon. */
+  let hovered: Element | undefined
 
   /** A trigger's native event, after the author's handler (rule 9). */
   function triggerEvent(type: string, event: Event, element: Element, props: Props) {
@@ -315,12 +319,14 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
       case 'mouseleave': {
         const hover = triggerHovers.get(element)
         if (!hover?.enabled.current) break
+        hovered = element
         if (type === 'mouseenter') intent.onTriggerMouseEnter(event as MouseEvent, hover as never)
         else intent.onTriggerMouseLeave(event as MouseEvent, hover as never)
         break
       }
       case 'mousemove':
         if (props.openOnHover && !store.select('isTouchPressOpen', Boolean(props.openOnHover))) {
+          hovered = element
           intent.onTriggerMouseMove(at(event, element), {
             restMs: { current: props.delay ?? 300 },
             mouseOnly: true,
@@ -333,6 +339,14 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
   }
 
   // Positioner: `usePopupPositioner`, the trigger switch, the scroll lock, the internal backdrop.
+  let placing = false
+  /** Makes a trigger the active one of a popup that opened with none given: no move to animate. */
+  function placeAtTrigger(id: string) {
+    placing = true
+    store.set('activeTriggerId', id)
+    placing = false
+  }
+
   function bindPositioner(element: HTMLElement, part: PopoverPart) {
     return positioner.bindPositioner(element, part, {
       extend(add) {
@@ -350,7 +364,7 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
         )
         add(
           () => [store.state.anchorElement],
-          () => transition.syncTrigger(store.state.anchorElement),
+          () => transition.syncTrigger(store.state.anchorElement, !placing),
         )
         const trueModal = () =>
           store.state.modal === true && store.state.openChangeReason !== REASONS.triggerHover
@@ -449,6 +463,10 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
         ],
         beforeContentFocusGuardRef: store.context.beforeContentFocusGuardRef,
         marker: () => local.backdrop,
+        refocus: () =>
+          part.props.refocusOnTriggerPress &&
+          store.state.openChangeReason === REASONS.triggerPress &&
+          store.select('activeTriggerId'),
       }),
     )
     const noted = () => store.state.announce && store.select('open')
@@ -499,6 +517,7 @@ export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRunti
     triggerEvent,
     bindPortal: keep(layer.bindPortal),
     bindPositioner: keep(bindPositioner),
+    placeAtTrigger,
     bindPopup: keep(bindPopup),
     popupEvent: (type: string, event: Event) => popupEvent(floatingProps, type, event),
     bindClose,

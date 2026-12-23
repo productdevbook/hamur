@@ -223,6 +223,11 @@ export const alertDialogReactOnly = [
  */
 export const popconfirmDivergences = ['gives a render function of Confirm the pending state']
 
+/** The Trigger is the template's element, a `button`: a directive cannot replace its host. */
+export const citationDivergences = [
+  '<Citation /> > markup > renders a Trigger of an unknown source as a span',
+]
+
 /** Popover tests that render a Toolbar through a `render` element (translated in `test/toolbar.test.ts`). */
 export const popoverUnportedComponents = [
   'does not relay composite keys from the popup to the toolbar',
@@ -1057,6 +1062,7 @@ export const knownDivergences = [
   ...popoverRenderCallbacks,
   ...alertDialogReactOnly,
   ...popconfirmDivergences,
+  ...citationDivergences,
   ...menuRenderCallbacks,
   ...menuReactOnly,
   ...menuReactRouter,

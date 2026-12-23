@@ -61,6 +61,8 @@ export interface CompositeRootParams {
   onLoop?: ((event: any, prevIndex: number, nextIndex: number) => number) | undefined
   /** Matches the items' labels (`labelsRef`) as the user types. */
   typeahead?: boolean | undefined
+  /** Whether a character that does not go on with the typed text is matched on its own. */
+  restartsTypeahead?: boolean | undefined
   /**
    * Whether the starting tab stop follows its element when items are inserted or moved before
    * anything moved it. Upstream's internals keep the index instead.
@@ -444,6 +446,7 @@ export class CompositeRootController {
           onMatch: (index, event) => this.commitKeyboardMove(index, event, true),
           onTyping: undefined,
           resetMs: TYPEAHEAD_RESET_MS,
+          restarts: params.restartsTypeahead,
         }
       }, this.getParams().highlightedIndex)
     }

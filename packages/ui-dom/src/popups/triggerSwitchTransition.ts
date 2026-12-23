@@ -59,8 +59,8 @@ export class TriggerSwitchTransition {
     }
   }
 
-  /** Run when the anchor element changes. */
-  syncTrigger(domReference: Element | null) {
+  /** Run when the anchor element changes. `moved` is false for a change that is not a move. */
+  syncTrigger(domReference: Element | null, moved = true) {
     const { store, runOnceAnimationsFinish } = this.getParams()
     const currentTrigger = domReference
     const previousTrigger = this.previousTrigger
@@ -69,7 +69,7 @@ export class TriggerSwitchTransition {
       this.previousTrigger = currentTrigger
     }
 
-    if (!previousTrigger || !currentTrigger || currentTrigger === previousTrigger) {
+    if (!moved || !previousTrigger || !currentTrigger || currentTrigger === previousTrigger) {
       return undefined
     }
 

@@ -537,6 +537,10 @@ const components = [
   'DrillDownMenu',
   'DrillDownMenuDrawer',
   'DrillDownMenuResponsive',
+  'AlphabetIndex',
+  'AlphabetIndexSticky',
+  'AlphabetIndexVirtualized',
+  'AlphabetIndexGreek',
   'Log',
   'LogChat',
   'LogSearch',
@@ -549,6 +553,11 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'Citation',
+  'CitationFootnote',
+  'CitationPreview',
+  'WheelPicker',
+  'WheelPickerDrawer',
   'SaveBar',
   'SaveBarAction',
   'SaveBarLeave',
@@ -3759,6 +3768,13 @@ const countIs = (scope: Scope, want: number, step: string) =>
     want,
     (got) => `${step}: ${got} found, expected ${want}`,
   )
+const focusIsIn = (scope: Scope, step: string) =>
+  until(
+    scope.page(),
+    () => scope.evaluate((el) => el.contains(document.activeElement)),
+    true,
+    () => `${step}: focus is not there`,
+  )
 /** The Spotlight sits on the target's box grown by the Root's 8px `spotlightPadding`, clamped to
 the viewport. */
 const spotlightAround = (page: Page, target: Scope, step: string) =>
@@ -4466,6 +4482,27 @@ const zoomOf = (image: Scope) =>
   image.evaluate((node) =>
     Number((node as HTMLElement).style.getPropertyValue('--lightbox-zoom') || 1),
   )
+const letter = (page: Page, name: string) =>
+  page.locator('.host .alphabet-index-list').getByRole('button', { name, exact: true })
+
+/** Presses a letter: it is the only marked one, and its first name ends up `below` px into the scroller. */
+async function jumpsTo(page: Page, name: string, first: string, below: number) {
+  await letter(page, name).click()
+  await attributeIs(letter(page, name), 'aria-current', 'true', `a press on ${name}`)
+  await countIs(page.locator('.host .alphabet-index-item[aria-current]'), 1, 'the marked letters')
+  const row = page.locator('.host').getByText(first, { exact: true })
+  const scroller = page.locator('.host .alphabet-index-scroller')
+  await until(
+    page,
+    async () => {
+      const [a, b] = await Promise.all([row.boundingBox(), scroller.boundingBox()])
+      return !!a && !!b && Math.abs(a.y - b.y - below) <= 1
+    },
+    true,
+    () => `a press on ${name}: ${first} is not ${below}px below the start of the scroller`,
+  )
+}
+
 const interactions: Record<string, (page: Page) => Promise<string>> = {
   async Switch(page) {
     const root = page.locator('.host [role=switch]').first()
@@ -17635,6 +17672,49 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
     return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
   },
+  async AlphabetIndex(page) {
+    const bubble = page.locator('.host .alphabet-index-bubble')
+    await attributeIs(letter(page, 'A'), 'aria-current', 'true', 'on mount')
+    await attributeIs(letter(page, 'Q'), 'aria-disabled', 'true', 'on mount')
+    await scrollFrame(page.locator('.host .alphabet-index-scroller'), 10000)
+    await attributeIs(letter(page, 'Z'), 'aria-current', 'true', 'at the end')
+    await jumpsTo(page, 'K', 'Katherine Kaya', 32)
+    await letter(page, 'P').focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await attributeIs(letter(page, 'R'), 'aria-current', 'true', 'ArrowDown past Q, then Enter')
+    await letter(page, 'C').hover()
+    await page.mouse.down()
+    await textIs(bubble, 'C', 'a pointer down on C')
+    await letter(page, 'F').hover()
+    await textIs(bubble, 'F', 'a slide to F')
+    await attributeIs(letter(page, 'F'), 'aria-current', 'true', 'a slide to F')
+    await page.mouse.up()
+    await bubble.waitFor({ state: 'hidden', timeout: 3000 })
+    return 'the letter follows the scroll, a press lands on its names, ArrowDown skips the empty Q, and a slide shows the Bubble and jumps'
+  },
+  async AlphabetIndexSticky(page) {
+    await jumpsTo(page, 'D', 'Dakar', 72)
+    return 'a press lands below the sticky bar'
+  },
+  async AlphabetIndexVirtualized(page) {
+    await jumpsTo(page, 'M', 'M. Alex 1', 32)
+    await jumpsTo(page, 'C', 'C. Alex 1', 32)
+    return 'a press lands on a group that was not rendered, in both directions'
+  },
+  async AlphabetIndexGreek(page) {
+    await attributeIs(
+      page.locator('.host .alphabet-index-list'),
+      'aria-label',
+      'Αλφαβητικό ευρετήριο',
+      'on mount',
+    )
+    await jumpsTo(page, 'Μ', 'Μαρία', 32)
+    await letter(page, 'Α').focus()
+    await letter(page, 'Α').dispatchEvent('keydown', { key: 'κ' })
+    await attributeIs(letter(page, 'Κ'), 'tabindex', '0', 'typing κ')
+    return 'the strip is named in Greek, and a press and typing find the Greek letters'
+  },
   async AvailabilityGrid(page) {
     const host = page.locator('.host')
     const cell = availabilityCell(page)
@@ -18257,6 +18337,35 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await hashIs('#inv-1042', 'a click on a cell of the second row')
     return 'a press on a cell follows the row and the Remind button does not'
   },
+  async WheelPicker(page) {
+    const host = page.locator('.host')
+    const columns = host.locator('.wheel-picker-column')
+    const date = host.locator('p.muted')
+    await countIs(columns, 3, 'the columns')
+    await textIs(date, 'Date: January 31, 2027', 'on mount')
+    await columns.nth(0).getByRole('option', { name: 'February', exact: true }).click()
+    await textIs(date, 'Date: February 28, 2027', 'a click on February')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowUp')
+    await textIs(date, 'Date: February 27, 2027', 'ArrowRight and ArrowUp')
+    await columns.nth(2).hover()
+    await page.mouse.wheel(0, 36)
+    await textIs(date, 'Date: February 27, 2028', 'a turn of the wheel over the years')
+    return 'a press on February takes the day to 28, the arrows move between columns and values, and a turn of the wheel selects the next year'
+  },
+  async WheelPickerDrawer(page) {
+    const trigger = page.locator('.host button.button')
+    const sheet = page.locator('.wheel-picker-popup')
+    await textIs(trigger, 'Alarm at 09:30', 'on mount')
+    await trigger.click()
+    await sheet.waitFor({ timeout: 3000 })
+    await settled(page, '.wheel-picker-popup')
+    await sheet.getByRole('option', { name: '10', exact: true }).first().click()
+    await sheet.locator('button', { hasText: 'Done' }).click()
+    await sheet.waitFor({ state: 'detached', timeout: 3000 })
+    await textIs(trigger, 'Alarm at 10:30', 'after Done')
+    return 'a press on an hour in the drawer selects it and Done closes on the new time'
+  },
   async LinkCardRouter(page) {
     const host = page.locator('.host')
     const cards = host.locator('.link-card')
@@ -18272,6 +18381,69 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(route, 'Route /posts/tides', 'a click on the first Link')
     if (page.url() !== url) throw new Error(`the page left for ${page.url()}`)
     return 'a press on the surface runs the router handler of the Link and the page stays'
+  },
+  async Citation(page) {
+    const host = page.locator('.host')
+    const markers = host.locator('.citation-marker')
+    const entries = host.locator('.citation-entry')
+    const popup = page.locator('.citation-popup')
+    const title = popup.locator('.popover-title')
+    const status = popup.locator('.citation-status')
+    const pager = popup.locator('.citation-pager .citation-control')
+    await countIs(markers, 2, 'the markers')
+    await textIs(markers.nth(0), '1', 'on mount')
+    await textIs(markers.nth(1), '2, 3', 'on mount')
+    await markers.nth(0).click()
+    await popup.waitFor({ timeout: 3000 })
+    await textIs(title, 'Source 1', 'a press on the first marker')
+    await focusIsIn(popup, 'a press on the first marker')
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'hidden', timeout: 3000 })
+    await focusIsIn(markers.nth(0), 'Escape')
+    await markers.nth(1).focus()
+    await page.keyboard.press('Enter')
+    await popup.waitFor({ timeout: 3000 })
+    await textIs(title, 'Source 2', 'Enter on the second marker')
+    await textIs(status, '', 'before the pager is used')
+    await pager.nth(1).click()
+    await textIs(title, 'Source 3', 'a click on Next')
+    await textIs(status, '2 of 2', 'a click on Next')
+    await attributeIs(pager.nth(1), 'aria-disabled', 'true', 'at the last page')
+    await popup.locator('.citation-actions a').click()
+    await popup.waitFor({ state: 'hidden', timeout: 3000 })
+    await focusIsIn(entries.nth(2), 'a click on the list link')
+    await attributeIs(entries.nth(2), 'data-active', '', 'a click on the list link')
+    await entries.nth(2).locator('.citation-link').last().click()
+    await focusIsIn(markers.nth(1), 'a click on the back link')
+    return 'a press opens the popup with focus in it, Escape gives it back, the pager shows the next source, and the links go to the entry and back to its marker'
+  },
+  async CitationFootnote(page) {
+    const host = page.locator('.host')
+    const notes = host.locator('.citation-note')
+    const entries = host.locator('.citation-entry')
+    const links = entries.nth(0).locator('a:visible')
+    await countIs(notes, 3, 'the markers')
+    await countIs(links, 2, 'the back links of the note cited twice')
+    await textIs(links.nth(0), 'a', 'on mount')
+    await textIs(links.nth(1), 'b', 'on mount')
+    await countIs(entries.nth(1).locator('a:visible'), 1, 'the back links of the note cited once')
+    await notes.nth(1).click()
+    await focusIsIn(entries.nth(1), 'a click on the second marker')
+    await links.nth(1).click()
+    await focusIsIn(notes.nth(2), 'a click on the back link b')
+    return 'a marker goes to its note, and the second lettered back link to the third marker'
+  },
+  async CitationPreview(page) {
+    const host = page.locator('.host')
+    const note = host.locator('.citation-note')
+    const popup = page.locator('.citation-popup')
+    const entry = host.locator('.citation-entry')
+    await note.hover()
+    await popup.waitFor({ timeout: 3000 })
+    await textIs(popup, 'HTML has no footnote element.', 'a hover on the marker')
+    await note.click()
+    await focusIsIn(entry, 'a click on the marker')
+    return 'a hover shows the note and a click goes to it'
   },
   async SaveBar(page) {
     const host = page.locator('.host')

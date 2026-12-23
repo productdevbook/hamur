@@ -93,6 +93,8 @@ import { InlineCompletion } from '../../src/inline-completion'
 import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AlphabetIndex } from '../../src/alphabet-index'
+import { Citation } from '../../src/citation'
 import { SaveBar } from '../../src/save-bar'
 import { VoiceRecorder } from '../../src/voice-recorder'
 import { SearchHighlight } from '../../src/search-highlight'
@@ -112,6 +114,7 @@ import { Log } from '../../src/log'
 import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
+import { WheelPicker } from '../../src/wheel-picker'
 import { ListDetail } from '../../src/list-detail'
 import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
@@ -2451,6 +2454,51 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'alphabet-index': root(
+    [AlphabetIndex],
+    `
+    <div hamurAlphabetIndexRoot>
+      <div hamurAlphabetIndexSection value="A">Ada</div>
+      <div hamurAlphabetIndexSection value="C">Cem</div>
+      <div hamurAlphabetIndexList>
+        <button hamurAlphabetIndexItem value="A">A</button>
+        <button hamurAlphabetIndexItem value="B" [disabled]="true">B</button>
+        <button hamurAlphabetIndexItem value="C">C</button>
+      </div>
+      <div hamurAlphabetIndexBubble></div>
+    </div>
+    <p>after</p>`,
+  ),
+  citation: root(
+    [Citation],
+    `
+    <ng-container
+      hamurCitationRoot
+      [sources]="[
+        { id: 'alpha', title: 'Alpha report' },
+        { id: 'beta', title: 'Beta survey' },
+      ]"
+      [references]="['alpha', ['alpha', 'beta'], 'beta']"
+    >
+      <button hamurCitationTrigger sources="alpha"></button>
+      <button hamurCitationTrigger [sources]="['alpha', 'beta']"></button>
+      <a hamurCitationNoteRef source="beta"></a>
+      <ng-template hamurCitationPortal>
+        <div hamurCitationPositioner [sideOffset]="8">
+          <div hamurCitationPopup>
+            <h2 hamurCitationTitle></h2>
+            <div hamurCitationPage source="alpha">Alpha report</div>
+            <a hamurCitationListLink></a>
+          </div>
+        </div>
+      </ng-template>
+      <ol hamurCitationList>
+        <li hamurCitationListItem source="alpha">Alpha report <a hamurCitationBackLink></a></li>
+        <li hamurCitationListItem source="beta">Beta survey <a hamurCitationBackLink></a></li>
+      </ol>
+    </ng-container>
+    <p>after</p>`,
+  ),
   'voice-recorder': root(
     [VoiceRecorder],
     `
@@ -2630,6 +2678,20 @@ export const compositions: Record<string, Type<unknown>> = {
       </div>
       <button hamurLogJumpToEnd></button>
       <div hamurLogStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'wheel-picker': root(
+    [WheelPicker],
+    `
+    <div hamurWheelPickerRoot aria-label="Time">
+      <div hamurWheelPickerIndicator></div>
+      <div hamurWheelPickerColumnLabel>Hour</div>
+      <div hamurWheelPickerColumn name="hour" [items]="['07', '08', '09']" defaultValue="08">
+        @for (item of ['07', '08', '09']; track item) {
+          <div hamurWheelPickerItem [value]="item">{{ item }}</div>
+        }
+      </div>
     </div>
     <p>after</p>`,
   ),

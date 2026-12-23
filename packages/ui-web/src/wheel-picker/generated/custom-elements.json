@@ -1,0 +1,114 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/wheel-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-wheel-picker",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every column should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value of any column."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every column should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value of any column.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `settle()` ends the scroll of every moving column and selects\nthe item at its centre at once."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ColumnLabel",
+          "tagName": "hamur-wheel-picker-column-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-wheel-picker-indicator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-wheel-picker",
+          "declaration": {
+            "name": "Root",
+            "module": "src/wheel-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-wheel-picker-column-label",
+          "declaration": {
+            "name": "ColumnLabel",
+            "module": "src/wheel-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-wheel-picker-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/wheel-picker/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

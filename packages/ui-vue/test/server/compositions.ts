@@ -124,6 +124,8 @@ import { InlineCompletion } from '../../src/inline-completion'
 import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AlphabetIndex } from '../../src/alphabet-index'
+import { Citation } from '../../src/citation'
 import { PaymentCard } from '../../src/payment-card'
 import { CameraCapture } from '../../src/camera-capture'
 import { AnnouncementBanner } from '../../src/announcement-banner'
@@ -132,6 +134,7 @@ import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
 import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { LinkCard } from '../../src/link-card'
+import { WheelPicker } from '../../src/wheel-picker'
 import { AnimatedImage } from '../../src/animated-image'
 import { ListDetail } from '../../src/list-detail'
 import { TableOfContents } from '../../src/table-of-contents'
@@ -1173,6 +1176,21 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'AlphabetIndex',
+    render: () => [
+      h(AlphabetIndex.Root, null, () => [
+        h(AlphabetIndex.Section, { value: 'A' }, () => 'Ada'),
+        h(AlphabetIndex.Section, { value: 'C' }, () => 'Cem'),
+        h(AlphabetIndex.List, null, () => [
+          h(AlphabetIndex.Item, { value: 'A' }, () => 'A'),
+          h(AlphabetIndex.Item, { value: 'B', disabled: true }, () => 'B'),
+          h(AlphabetIndex.Item, { value: 'C' }, () => 'C'),
+        ]),
+        h(AlphabetIndex.Bubble),
+      ]),
+    ],
+  },
+  {
     name: 'VoiceRecorder',
     render: () => [
       h(VoiceRecorder.Root, { name: 'message' }, () => [
@@ -1230,6 +1248,42 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'Citation',
+    render: () => [
+      h(
+        Citation.Root,
+        {
+          sources: [
+            { id: 'alpha', title: 'Alpha report' },
+            { id: 'beta', title: 'Beta survey' },
+          ],
+          references: ['alpha', ['alpha', 'beta'], 'beta'],
+        },
+        () => [
+          h(Citation.Trigger, { sources: 'alpha' }),
+          h(Citation.Trigger, { sources: ['alpha', 'beta'] }),
+          h(Citation.NoteRef, { source: 'beta' }),
+          h(Citation.Portal, null, () =>
+            h(Citation.Positioner, { sideOffset: 8 }, () =>
+              h(Citation.Popup, null, () => [
+                h(Citation.Title),
+                h(Citation.Page, { source: 'alpha' }, () => 'Alpha report'),
+                h(Citation.ListLink),
+              ]),
+            ),
+          ),
+          h(Citation.List, null, () => [
+            h(Citation.ListItem, { source: 'alpha' }, () => [
+              'Alpha report ',
+              h(Citation.BackLink),
+            ]),
+            h(Citation.ListItem, { source: 'beta' }, () => ['Beta survey ', h(Citation.BackLink)]),
+          ]),
+        ],
+      ),
+    ],
+  },
+  {
     name: 'AnnouncementBanner',
     render: () =>
       h(
@@ -1271,6 +1325,24 @@ export const compositions: Composition[] = [
         h(Log.JumpToEnd),
         h(Log.Status),
       ]),
+  },
+  {
+    name: 'WheelPicker',
+    render: () => [
+      h(WheelPicker.Root, { 'aria-label': 'Time' }, () => [
+        h(WheelPicker.Indicator),
+        h(WheelPicker.ColumnLabel, null, () => 'Hour'),
+        h(
+          WheelPicker.Column,
+          { name: 'hour', items: ['07', '08', '09'], defaultValue: '08' },
+          {
+            default: ({ item }: { item: string }) => [
+              h(WheelPicker.Item, { value: item }, () => item),
+            ],
+          },
+        ),
+      ]),
+    ],
   },
   {
     name: 'ReasoningDisclosure',

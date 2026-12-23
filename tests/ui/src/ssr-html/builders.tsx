@@ -1,5 +1,6 @@
 import { Accordion } from '@base-ui/react/accordion'
 import { AlertDialog } from '@base-ui/react/alert-dialog'
+import { AlphabetIndex } from '@base-ui/react/alphabet-index'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Avatar } from '@base-ui/react/avatar'
 import { Breadcrumb } from '@base-ui/react/breadcrumb'
@@ -87,11 +88,13 @@ import { Header } from '@base-ui/react/header'
 import { AnnouncementBanner } from '@base-ui/react/announcement-banner'
 import { DrillDownMenu } from '@base-ui/react/drill-down-menu'
 import { PhoneInput } from '@base-ui/react/phone-input'
+import { Citation } from '@base-ui/react/citation'
 import { CameraCapture } from '@base-ui/react/camera-capture'
 import { ListDetail } from '@base-ui/react/list-detail'
 import { Log } from '@base-ui/react/log'
 import { MessageThread } from '@base-ui/react/message-thread'
 import { LinkCard } from '@base-ui/react/link-card'
+import { WheelPicker } from '@base-ui/react/wheel-picker'
 import { ReasoningDisclosure } from '@base-ui/react/reasoning-disclosure'
 import { AnimatedImage } from '@base-ui/react/animated-image'
 import { TruncatedText } from '@base-ui/react/truncated-text'
@@ -489,6 +492,7 @@ const components: Record<string, unknown> = {
   AvailabilityGrid,
   TruncatedText,
   BottomNavigation,
+  Citation,
   VoiceRecorder,
   ListDetail,
   Sticky,
@@ -501,8 +505,10 @@ const components: Record<string, unknown> = {
   Log,
   MessageThread,
   LinkCard,
+  WheelPicker,
   AnimatedImage,
   LoadingOverlay,
+  AlphabetIndex,
   InlineCompletion,
   ReasoningDisclosure,
   RollingNumber,

@@ -17,7 +17,14 @@ export interface TypeaheadParams {
   onMatch: ((index: number, event: any) => void) | undefined
   onTyping: ((isTyping: boolean) => void) | undefined
   resetMs: number
+  /** Whether a character that does not go on with the typed text is matched on its own. */
+  restarts?: boolean | undefined
+  /** Whether a label matches what was typed. By default it starts with it, whatever the case. */
+  matches?: ((label: string, typed: string) => boolean) | undefined
 }
+
+const startsWith = (label: string, typed: string) =>
+  label.toLowerCase().startsWith(typed.toLowerCase())
 
 /** Matches items as the user types, often used in tandem with list navigation. */
 export class Typeahead {
@@ -45,7 +52,7 @@ export class Typeahead {
   onKeyDown = (event: any) => {
     const { open, listRef, elementsRef, activeIndex, selectedIndex, disabledIndices, resetMs } =
       this.getParams()
-    const { onMatch, onTyping } = this.getParams()
+    const { onMatch, onTyping, matches = startsWith } = this.getParams()
 
     function getElement(index: number) {
       return elementsRef?.current[index]
@@ -70,12 +77,11 @@ export class Typeahead {
       }
 
       const normalizedStartIndex = ((startIndex % list.length) + list.length) % list.length
-      const lowerString = string.toLowerCase()
 
       for (let offset = 0; offset < list.length; offset += 1) {
         const index = (normalizedStartIndex + offset) % list.length
         const text = list[index]
-        if (!text?.toLowerCase().startsWith(lowerString) || !isItemAvailable(index)) {
+        if (!text || !matches(text, string) || !isItemAvailable(index)) {
           continue
         }
         return index
@@ -148,7 +154,11 @@ export class Typeahead {
     const prevIndex = isNewSession ? (selectedIndex ?? activeIndex ?? -1) : this.prevIndex
     const startIndex = (prevIndex ?? 0) + 1
 
-    const index = getMatchingIndex(listContent, this.string, startIndex)
+    let index = getMatchingIndex(listContent, this.string, startIndex)
+    if (index === -1 && this.getParams().restarts) {
+      this.string = event.key
+      index = getMatchingIndex(listContent, this.string, startIndex)
+    }
 
     if (index !== -1) {
       onMatch?.(index, event)

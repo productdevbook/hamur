@@ -10055,6 +10055,120 @@ export function loadingOverlayCover() {
   ])
 }
 
+// ════ Alphabet Index ═════════════════════════════════════════════════════════════════════════
+// Root a frame, two Sections of rows, the List of letters at its edge with the second Item current,
+// and the Bubble beside that letter
+export function alphabetIndexDrawing() {
+  const x0 = 84,
+    w = 300,
+    top = 40,
+    h = 240,
+    lx = x0 + w - 34,
+    iy = (k) => top + 18 + k * 26
+  const rows = [66, 92, 118, 196, 222, 248].map((y) => bar(x0 + 18, y, 130, 5))
+  const letters = [...Array(8).keys()].flatMap((k) => [
+    rect(lx, iy(k), 22, 22, 4, k === 1 ? 'part tintp' : 'thin dashed'),
+    text(lx + 11, iy(k) + 15, 'ABCDEFGH'[k], 'glyph'),
+  ])
+  return frame({
+    name: 'Alphabet Index',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-scrubbing'],
+      ['Section', 'div · data-active'],
+      ['List', 'toolbar · vertical'],
+      ['Item', 'button · aria-current'],
+      ['Bubble', 'aria-hidden'],
+    ],
+    body: [
+      rect(x0, top, w, h, 10, 'part'),
+      rect(x0 + 10, top + 8, 220, 104, 4, 'thin dashed'),
+      rect(x0 + 10, top + 138, 220, 94, 4, 'thin dashed'),
+      ...rows,
+      rect(lx - 4, top + 12, 30, 216, 8, 'thin'),
+      ...letters,
+      circle(lx - 34, iy(1) + 11, 20, 'part'),
+      text(lx - 34, iy(1) + 17, 'B', 'glyph'),
+      text(x0, top - 14, '--alphabet-index-item-center', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w, top + h - 8, 250],
+      [2, x0 + 230, top + 170, 196],
+      [3, lx + 26, top + 200, 216],
+      [4, lx + 22, iy(3) + 11, 130],
+      [5, lx - 34, iy(1) - 9, 56],
+    ],
+  })
+}
+export function alphabetIndexCover() {
+  const x0 = 70,
+    lx = 196
+  return cover('Alphabet Index', [
+    rect(x0, 8, 140, 84, 8, 'part'),
+    ...[24, 40, 56, 72].map((y) => bar(x0 + 12, y, 62, 4)),
+    ...[0, 1, 2, 3, 4].map((k) =>
+      rect(lx, 14 + k * 15, 10, 12, 3, k === 1 ? 'part tintp' : 'thin dashed'),
+    ),
+    circle(lx - 22, 35, 12, 'part'),
+  ])
+}
+
+// ════ Wheel Picker ═══════════════════════════════════════════════════════════════════════════
+// Root two labelled columns of rows; the Indicator marks the middle row, whose Item is the value
+export function wheelPickerDrawing() {
+  const x0 = 100,
+    w = 240,
+    top = 92,
+    row = 30,
+    col = 104
+  const columns = [x0 + 12, x0 + w - 12 - col]
+  return frame({
+    name: 'Wheel Picker',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'div · role=group'],
+      ['ColumnLabel', 'div · names a column'],
+      ['Column', 'div · role=listbox'],
+      ['Item', 'div · role=option'],
+      ['Indicator', 'aria-hidden'],
+    ],
+    body: [
+      rect(x0, 44, w, top + row * 5 - 32, 6, 'part'),
+      ...columns.flatMap((x) => [
+        bar(x + col / 2 - 24, 62, 48, 5),
+        rect(x, top, col, row * 5, 3, 'thin dashed'),
+      ]),
+      rect(x0 + 6, top + row * 2, w - 12, row, 0, 'part tintp'),
+      ...columns.flatMap((x) =>
+        [20, 30, 40, 30, 20].map((length, k) =>
+          bar(x + col / 2 - length / 2, top + row * k + row / 2, length, 5, k === 2 ? 'bar dk' : 'bar'),
+        ),
+      ),
+      dimH(x0, x0 + w, top + row * 5 + 40, top + row * 5 + 12, '240'),
+    ],
+    bals: [
+      [1, x0 + w, 48],
+      [2, columns[1] + col / 2 + 24, 62],
+      [3, columns[1] + col, top + row],
+      [4, columns[1] + col / 2 + 15, top + row * 3 + row / 2],
+      [5, x0 + w - 6, top + row * 2 + row / 2],
+    ],
+  })
+}
+export function wheelPickerCover() {
+  return cover('Wheel Picker', [
+    rect(80, 8, 120, 84, 6, 'part'),
+    rect(86, 42, 108, 16, 0, 'part tintp'),
+    ...[0, 1].flatMap((column) =>
+      [16, 24, 30, 24, 16].map((length, k) =>
+        bar(110 + column * 60 - length / 2, 18 + 16 * k, length, 4, k === 2 ? 'bar dk' : 'bar'),
+      ),
+    ),
+  ])
+}
+
 // ════ Repeater ═══════════════════════════════════════════════════════════════════════════════
 // Root round the List of two rows, each an Item with its Handle, two fields, the MoveButtons and
 // Remove; Add and Undo under the list
@@ -10991,5 +11105,72 @@ export function truncatedTextCover() {
     rect(80, 62, 120, 24, 3, 'part'),
     bar(88, 74, 86, 5, 'bar dk'),
     text(188, 78, '…', 'glyph', 14),
+  ])
+}
+
+// ════ Citation ═══════════════════════════════════════════════════════════════════════════════
+// A line of text with a marker, the popup of the marker above it with a title, a page and the
+// pager, and the ordered list under the text with an entry and its back link
+export function citationDrawing() {
+  const x0 = 110,
+    x1 = 370,
+    pt = 44,
+    pb = 150,
+    y = 188,
+    mx = 280,
+    ly = 242
+  return frame({
+    name: 'Citation',
+    total: 18,
+    scale: 1,
+    parts: [
+      ['Trigger', 'button · data-count'],
+      ['Popup', 'role="dialog"'],
+      ['Page', 'div · data-active'],
+      ['Previous', 'aria-disabled at an end'],
+      ['Status', 'role="status"'],
+      ['ListItem', 'li · value'],
+      ['BackLink', 'a'],
+    ],
+    body: [
+      rect(x0, pt, x1 - x0, pb - pt, 8, 'part'),
+      bar(x0 + 16, pt + 16, 90, 7, 'bar dk'),
+      rect(x0 + 10, pt + 32, x1 - x0 - 20, 36, 4, 'thin dashed'),
+      bar(x0 + 18, pt + 40, 180, 5),
+      bar(x0 + 18, pt + 54, 140, 5),
+      rect(x0 + 16, pb - 28, 20, 18, 4, 'ink'),
+      rect(x0 + 40, pb - 28, 20, 18, 4, 'ink'),
+      bar(x0 + 72, pb - 21, 36, 5),
+      arrow(mx, pb, 'down'),
+      bar(x0, y, mx - x0 - 18, 6),
+      box(mx - 11, y - 12, 22, 18, 4, 'part tintp'),
+      bar(mx + 18, y, x1 - mx - 18, 6),
+      line(x0, ly - 18, x1, ly - 18, 'thin'),
+      circle(x0 + 6, ly + 3, 3, 'ink'),
+      bar(x0 + 20, ly, 150, 6),
+      text(x0 + 190, ly + 7, '↩', 'dim'),
+    ],
+    bals: [
+      [1, mx + 11, y - 8, y - 22],
+      [2, x1, pt + 14],
+      [3, x1 - 10, pt + 52],
+      [4, x0 + 26, pb - 19],
+      [5, x0 + 108, pb - 19],
+      [6, x0 + 20, ly + 3, ly + 20],
+      [7, x0 + 194, ly + 4],
+    ],
+  })
+}
+export function citationCover() {
+  return cover('Citation', [
+    rect(70, 12, 140, 44, 6, 'part'),
+    bar(82, 22, 50, 5, 'bar dk'),
+    bar(82, 34, 110, 3.5),
+    bar(82, 43, 84, 3.5),
+    arrow(166, 56, 'down', 6),
+    bar(60, 76, 94, 4),
+    box(158, 68, 16, 14, 3, 'part tintp'),
+    bar(178, 76, 40, 4),
+    bar(60, 90, 120, 3.5),
   ])
 }

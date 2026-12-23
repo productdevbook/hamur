@@ -149,7 +149,7 @@ export class CompositeListController {
         labelsRef.current[item.index] =
           item.registration.label !== undefined
             ? item.registration.label
-            : (item.registration.textRef?.current?.textContent ?? item.element.textContent)
+            : (item.registration.textRef?.current ?? item.element).textContent!.trim()
       }
     })
 

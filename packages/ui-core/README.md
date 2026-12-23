@@ -707,6 +707,16 @@ element. `spec/presence.ts` holds `PRESENCE_DEFAULTS` (`Presence: { keepMounted:
 Popup opened with no Title, `aria-label` or `aria-labelledby`). `events.ts` has
 `REASONS.confirmPress` (`'confirm-press'`). The primitive is dom's `popconfirm.ts`.
 
+## Citation
+
+`citation.ts` holds the decisions of Citation, a component upstream does not have: a source's number
+(its position in `sources`), the known sources of a marker by number (`getCitedSources`), the text of
+several numbers (`formatCitationNumbers`, a run of three or more as "1–3"), `orderSources` for a
+document numbered by first appearance, the ids of the entries and of the markers `references` declares
+(`getCitationEntryId`, `getCitationReferenceId`, `getCitationReferenceIndex`), the letters of several
+back links, the page the pager moves to, and the labels. A reference is the ids a marker cites, or
+`{ sources, id }` for a marker with an `id` of the app's (`CitationReference`). `test/citation.test.ts` covers them.
+
 ## Popover
 
 `popover.ts` holds the two development warnings of a Popover with `announce`:
@@ -1158,6 +1168,15 @@ pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`, which is `getLink
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
+## Alphabet Index
+
+`alphabet-index.ts` holds the rest of Alphabet Index, a component upstream does not have:
+`ALPHABET_INDEX_DEFAULTS`, the texts (`getAlphabetIndexLabels`), the letter at a position on the strip
+(`getAlphabetIndexItemAt`: the nearest one, so a pointer past an end stays on the last letter there), the
+letter an empty one leads to (`resolveAlphabetIndexItem`: the next enabled one, else the previous), the
+name of the Bubble's custom property and the development warning for an enabled letter without a section.
+`test/alphabet-index.test.ts` covers them.
+
 ## Payment Card
 
 `payment-card.ts` holds the decisions of Payment Card, a component upstream does not have:
@@ -1564,3 +1583,14 @@ and part states (`CalendarCellPartState`, `INERT_CALENDAR_CELL_PART_STATE`,
 `getDatePickerFollowPage` (each the one page key to set, or `null`), `getDatePickerViewReset` with
 the unit, `getDatePickerFieldToday` and `getDatePickerCalendarProps` (what the popup calendar takes
 by unit). `test/calendarRootRules.test.ts` and `test/datePickerRootRules.test.ts` cover them.
+
+## Wheel Picker
+
+`wheel-picker.ts` holds the decisions of Wheel Picker: the item a column shows for a value
+(`getWheelPickerIndex`: the first enabled one without a value, and when the items lost it the one at the
+same index, else the last, passing over disabled ones), the item a scroll position rests on
+(`getWheelPickerRestIndex`: the nearest row, then the nearest enabled one the way the column moved),
+where a key goes (`getWheelPickerKeyTarget`, never past an end; a page is `getWheelPickerPageSize`, the
+rows in view less one), what typing matches (`matchesWheelPickerLabel`, with or without the leading
+zeros), which label names which column (`pairWheelPickerLabels`), and the styles of the parts from
+`--wheel-picker-item-height` and `--wheel-picker-visible-count`. `test/wheel-picker.test.ts` covers them.

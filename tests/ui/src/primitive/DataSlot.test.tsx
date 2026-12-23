@@ -189,6 +189,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Label: 'bottom-navigation-item-label',
     Badge: 'bottom-navigation-item-badge',
   },
+  'wheel-picker': {
+    Item: 'wheel-picker-column-item',
+  },
   'drill-down-menu': {
     Back: 'drill-down-menu-level-back',
     Title: 'drill-down-menu-level-title',
@@ -279,6 +282,7 @@ const SHARED: Record<string, Record<string, string>> = {
  * another state, or with no element (Angular's Portal sits on an `ng-template`).
  */
 const UNSHOWN: Record<string, string[]> = {
+  citation: ['Viewport', 'Previous', 'Next'],
   popover: ['Viewport'],
   avatar: ['Fallback', 'Image'],
   repeater: ['Undo'],
@@ -425,6 +429,7 @@ const UNSHOWN: Record<string, string[]> = {
   'calendar-heatmap': ['Caption'],
   'availability-grid': ['Caption'],
   'loading-overlay': ['Overlay'],
+  'alphabet-index': ['Bubble'],
   // jsdom cannot record, so there the Error is shown.
   'voice-recorder': isJSDOM ? ['Audio'] : ['Audio', 'Error'],
   'camera-capture': [

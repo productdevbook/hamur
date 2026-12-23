@@ -185,6 +185,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'json-tree-view',
   'hotkeys',
   'popconfirm',
+  'citation',
   'presence',
 
   'calendar',
@@ -230,6 +231,8 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'reasoning-disclosure',
   'message-thread',
   'link-card',
+  'alphabet-index',
+  'wheel-picker',
   'save-bar',
   'payment-card',
   'swipe-actions',

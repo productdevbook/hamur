@@ -1049,6 +1049,14 @@ angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root pass
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
 
+### Alphabet Index
+
+Not in upstream. `AlphabetIndex` is the array of Root, Section, List, Item and Bubble, generated over
+dom's `alphabetIndexPrimitive` (`bun scripts/ui/gen-parts.ts alphabet-index --framework angular`):
+`<div hamurAlphabetIndexRoot>`, `<div hamurAlphabetIndexSection value>`, `<div hamurAlphabetIndexList>`,
+`<button hamurAlphabetIndexItem value>` and `<div hamurAlphabetIndexBubble>`, which shows the letter under
+the pointer while the template gives it no content. `actionsRef` is an input.
+
 ### Voice Recorder
 
 Not in upstream. `VoiceRecorder` is the array of Root, Trigger, Pause, Cancel, Time, Waveform,
@@ -1077,6 +1085,17 @@ anatomy: `<nav hamurBottomNavigationRoot aria-label>`, `<ul hamurBottomNavigatio
 hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `collapseOnScroll`,
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
+
+### Citation
+
+Not in upstream. `Citation` is the array of its parts, generated over dom's `citationPrimitive` (`bun
+scripts/ui/gen-parts.ts citation --framework angular`; the hooks are `src/citation/citationParts.ts`).
+Put the attributes on the elements of the anatomy: `<ng-container hamurCitationRoot [sources]>`,
+`<button hamurCitationTrigger sources="alpha"></button>`, `<a hamurCitationNoteRef source="beta"></a>`,
+the popup inside `<ng-template hamurCitationPortal>`, and `<ol hamurCitationList>` with one
+`<li hamurCitationListItem source>` per source. A marker or a link with no content of its own shows
+its default text. The Trigger stays the element you write, also while none of its sources is known. `actionsRef` is an
+input that receives `{ close, unmount }`.
 
 ### Message Thread
 
@@ -1109,6 +1128,25 @@ over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`
 `<div hamurLogViewport aria-label>`, `<div hamurLogContent>`, `<div hamurLogItem>`,
 `<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
 also reachable through `#log="hamurLogRoot"`.
+
+### Wheel Picker
+
+Not in upstream. `WheelPicker` is the array of Root, ColumnLabel, Column, Item and Indicator,
+generated over dom's `wheelPickerPrimitive` and `wheelPickerColumnPrimitive` (`bun
+scripts/ui/gen-parts.ts wheel-picker --framework angular`, and `wheel-picker-column`; the hooks are
+`src/wheel-picker/wheelPickerParts.ts`). There is no function child: the template loops over the
+Column's `items` (`@for`) and gives each `hamurWheelPickerItem` its `[value]`.
+
+```html
+<div hamurWheelPickerRoot aria-label="Time">
+  <div hamurWheelPickerColumnLabel>Hour</div>
+  <div hamurWheelPickerColumn [items]="hours" [value]="hour" (valueChange)="hour = $event.value">
+    @for (item of hours; track item) {
+    <div hamurWheelPickerItem [value]="item">{{ item }}</div>
+    }
+  </div>
+</div>
+```
 
 ### List Detail
 

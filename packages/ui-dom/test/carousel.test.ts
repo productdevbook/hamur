@@ -243,6 +243,7 @@ function setup(options: Options = {}) {
 function pointer(type: string, clientX: number, timeStamp: number) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, button: 0 })
   Object.defineProperties(event, {
+    buttons: { value: type === 'pointermove' ? 1 : 0 },
     pointerId: { value: 1 },
     pointerType: { value: 'mouse' },
     timeStamp: { value: timeStamp },
@@ -440,6 +441,33 @@ describe('CarouselController', () => {
       carousel.viewport.dispatchEvent(new Event('scroll'))
       expect(carousel.state.scrolling).toBe(false)
     })
+  })
+
+  describe('a replaced Viewport', () => {
+    it.each([{ moved: 'scrolled' }, { moved: 'dragged' }])(
+      'ends the scroll of one the user $moved and shows the value',
+      ({ moved }) => {
+        const carousel = setup({ mouseDrag: true, scrollEnd: true, autoplay: true })
+        if (moved === 'dragged') drag(carousel, [100])
+        else carousel.userScroll(100)
+        expect(carousel.state.scrolling).toBe(true)
+        expect(carousel.state.dragging).toBe(moved === 'dragged')
+        const next = document.createElement('div')
+        for (const name of ['clientWidth', 'scrollWidth', 'scrollLeft'] as const) {
+          Object.defineProperty(next, name, { get: () => carousel.viewport[name] })
+        }
+        const scrollTo = vi.fn((to: ScrollToOptions) => {
+          carousel.viewport.scrollLeft = to.left ?? 0
+        })
+        next.scrollTo = scrollTo as unknown as typeof next.scrollTo
+        stubBox(next, () => ({ left: 0, width: 200 }))
+        carousel.controller.setViewportElement(next)
+        carousel.controller.sync()
+        expect(carousel.state).toMatchObject({ scrolling: false, dragging: false })
+        expect(carousel.rotation.dragging).toBe(false)
+        expect(scrollTo).toHaveBeenCalledWith({ left: 0, behavior: 'instant' })
+      },
+    )
   })
 
   describe('mouse drag', () => {

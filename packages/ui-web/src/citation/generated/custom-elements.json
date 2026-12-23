@@ -1,0 +1,884 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/citation/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-citation",
+          "attributes": [
+            {
+              "name": "default-open",
+              "fieldName": "defaultOpen",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "sources",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The sources. Their order is the numbering: the first is 1. Add new ones at the end, so no\nnumber changes while text streams."
+            },
+            {
+              "kind": "field",
+              "name": "references",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "What each Trigger and NoteRef cites, in text order: a source id, or a list of ids for a marker\nwith several. With it the back links and the ids of the markers are in the server HTML;\nwithout it the back links appear after the markers mount. Name a marker that has an `id` of your\nown as `{ sources, id }`."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the parts, with `{number}`, `{numbers}`, `{title}`, `{index}`, `{count}` and\n`{letter}` replaced where they apply."
+            },
+            {
+              "kind": "field",
+              "name": "onNavigate",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called when a NoteRef, the ListLink or a BackLink is followed.\nCall `details.event.preventDefault()` to stop the navigation and the focus move."
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "default-open",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "triggerId",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "defaultTriggerId",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "renderer",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-citation-trigger",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "open-on-hover",
+              "fieldName": "openOnHover",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the popup also opens when a mouse rests on the marker."
+            },
+            {
+              "name": "delay",
+              "fieldName": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "300",
+              "description": "How long to wait before the popup may be opened on hover. Specified in milliseconds.\n\nRequires the `openOnHover` prop."
+            },
+            {
+              "name": "close-delay",
+              "fieldName": "closeDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "100",
+              "description": "How long to wait before closing the popup that was opened on hover.\nSpecified in milliseconds.\n\nRequires the `openOnHover` prop."
+            },
+            {
+              "name": "occurrence",
+              "fieldName": "occurrence",
+              "type": {
+                "text": "number"
+              },
+              "description": "Which of the markers with this first number it is, from 1, when `references` cites a source\nmore than once. It gives the marker the id its back link names before the page's script runs."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "openOnHover",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the popup also opens when a mouse rests on the marker.",
+              "attribute": "open-on-hover",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "300",
+              "description": "How long to wait before the popup may be opened on hover. Specified in milliseconds.\n\nRequires the `openOnHover` prop.",
+              "attribute": "delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "closeDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "100",
+              "description": "How long to wait before closing the popup that was opened on hover.\nSpecified in milliseconds.\n\nRequires the `openOnHover` prop.",
+              "attribute": "close-delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "occurrence",
+              "type": {
+                "text": "number"
+              },
+              "description": "Which of the markers with this first number it is, from 1, when `references` cites a source\nmore than once. It gives the marker the id its back link names before the page's script runs.",
+              "attribute": "occurrence",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "sources",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The id of the source it cites, or a list of ids."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "NoteRef",
+          "tagName": "hamur-citation-note-ref",
+          "attributes": [
+            {
+              "name": "occurrence",
+              "fieldName": "occurrence",
+              "type": {
+                "text": "number"
+              },
+              "description": "Which of the markers with this first number it is, from 1, when `references` cites a source\nmore than once. It gives the marker the id its back link names before the page's script runs."
+            },
+            {
+              "name": "source",
+              "fieldName": "source",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the source or note it refers to."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "occurrence",
+              "type": {
+                "text": "number"
+              },
+              "description": "Which of the markers with this first number it is, from 1, when `references` cites a source\nmore than once. It gives the marker the id its back link names before the page's script runs.",
+              "attribute": "occurrence",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "source",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the source or note it refers to.",
+              "attribute": "source",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Portal",
+          "tagName": "hamur-citation-portal",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "container",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Positioner",
+          "tagName": "hamur-citation-positioner",
+          "attributes": [
+            {
+              "name": "sticky",
+              "fieldName": "sticky",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "disable-anchor-tracking",
+              "fieldName": "disableAnchorTracking",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "anchor",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "positionMethod",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sideOffset",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "align",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "alignOffset",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "collisionBoundary",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "collisionPadding",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sticky",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "sticky",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "arrowPadding",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "disableAnchorTracking",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disable-anchor-tracking",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "collisionAvoidance",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "nodeId",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "parentId",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Popup",
+          "tagName": "hamur-citation-popup",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Arrow",
+          "tagName": "hamur-citation-arrow",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-citation-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Close",
+          "tagName": "hamur-citation-close",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Title",
+          "tagName": "hamur-citation-title",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Page",
+          "tagName": "hamur-citation-page",
+          "attributes": [
+            {
+              "name": "source",
+              "fieldName": "source",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the source the page shows. It renders while the open marker cites it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "source",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the source the page shows. It renders while the open marker cites it.",
+              "attribute": "source",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-citation-previous",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-citation-next",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-citation-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ListLink",
+          "tagName": "hamur-citation-list-link",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-citation-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ListItem",
+          "tagName": "hamur-citation-list-item",
+          "attributes": [
+            {
+              "name": "source",
+              "fieldName": "source",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the source the entry describes."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "source",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the source the entry describes.",
+              "attribute": "source",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "BackLink",
+          "tagName": "hamur-citation-back-link",
+          "attributes": [
+            {
+              "name": "reference",
+              "fieldName": "reference",
+              "type": {
+                "text": "number"
+              },
+              "description": "Which of the markers that cite the source it goes to, from 1. It renders nothing while there\nis no such marker. Without it the link goes to the marker last used, else to the first."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "reference",
+              "type": {
+                "text": "number"
+              },
+              "description": "Which of the markers that cite the source it goes to, from 1. It renders nothing while there\nis no such marker. Without it the link goes to the marker last used, else to the first.",
+              "attribute": "reference",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation",
+          "declaration": {
+            "name": "Root",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-note-ref",
+          "declaration": {
+            "name": "NoteRef",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-portal",
+          "declaration": {
+            "name": "Portal",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-positioner",
+          "declaration": {
+            "name": "Positioner",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-popup",
+          "declaration": {
+            "name": "Popup",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-arrow",
+          "declaration": {
+            "name": "Arrow",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-close",
+          "declaration": {
+            "name": "Close",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-title",
+          "declaration": {
+            "name": "Title",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-page",
+          "declaration": {
+            "name": "Page",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-list-link",
+          "declaration": {
+            "name": "ListLink",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-list-item",
+          "declaration": {
+            "name": "ListItem",
+            "module": "src/citation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-citation-back-link",
+          "declaration": {
+            "name": "BackLink",
+            "module": "src/citation/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -32,6 +32,14 @@ test('ids are renamed by order of appearance, references included', () => {
   assert.ok(lines.includes('  aria-describedby="#1"'))
 })
 
+test('a fragment href is renamed when it resolves, marked when a generated one dangles, else kept', () => {
+  const link = (id: string, href: string) => normalizeHtml(`<p id="${id}"></p><a href="${href}">a</a>`)
+  assert.equal(link('base-ui-_R_0_-a', '#base-ui-_R_0_-a'), link('base-ui-v-0-a', '#base-ui-v-0-a'))
+  assert.ok(link('base-ui-s1-a', '#base-ui-s1-a').includes('href="#0"'))
+  assert.ok(link('base-ui-s1-a', '#base-ui-s1-b').includes('href="#<dangling>"'))
+  assert.ok(link('base-ui-s1-a', '#main').includes('href="#main"'))
+})
+
 const dangling = (id: string) => `<label for="${id}">a</label><input aria-labelledby="${id}">`
 
 test('references to an id no element carries are equal whatever the id is', () => {

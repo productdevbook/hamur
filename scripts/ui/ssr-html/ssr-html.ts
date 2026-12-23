@@ -34,6 +34,8 @@
  *    fixed `<dangling>`, since the frameworks generate a different string for a reference that
  *    points nowhere; a reference that resolves in one framework and dangles in another still
  *    differs. A dangling `form` is kept as it is.
+ *    An `href` to a fragment is renamed the same way; a generated one that no element carries is
+ *    `#<dangling>`, and an author's is kept.
  *    `data-id` is renamed the same way when an element carries that id; otherwise the generated
  *    prefix of its value (`base-ui-_R_0_`, `base-ui-v-0`) is `base-ui-<id>`. A menu Popup's
  *    `data-rootownerid` is renamed the same way, else it is the fixed `<root id>`.
@@ -200,6 +202,9 @@ export function normalizeHtml(html: string): string {
           if (name === 'data-rootownerid') return [name, ids.get(value) ?? '<root id>']
           if (name === 'data-id')
             return [name, ids.get(value) ?? value.replace(GENERATED_ID_PREFIX, 'base-ui-<id>')]
+          if (name === 'href' && ids.has(value.slice(1)) && value.startsWith('#'))
+            return [name, ids.get(value.slice(1))!]
+          if (name === 'href' && value.startsWith('#base-ui-')) return [name, `#${DANGLING}`]
           if (ID_LIST_ATTRIBUTES.has(name)) {
             return [
               name,

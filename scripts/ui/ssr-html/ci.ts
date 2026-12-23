@@ -5,6 +5,7 @@ import { enumerateStates, stateSpaces } from './ssr-html-states'
 export const components = [
   'accordion',
   'alert-dialog',
+  'alphabet-index',
   'angle-slider',
   'announcement-banner',
   'animated-image',
@@ -17,6 +18,7 @@ export const components = [
   'camera-capture',
   'carousel',
   'checkbox-group',
+  'citation',
   'clipboard',
   'collapsible',
   'color-swatch',
@@ -107,6 +109,7 @@ export const components = [
   'treegrid',
   'truncated-text',
   'visually-hidden',
+  'wheel-picker',
   'voice-recorder',
   'zoomable-view',
 ]

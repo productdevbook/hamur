@@ -499,7 +499,11 @@ const COMPONENTS = [
   'drill-down-menu-level',
   'log',
   'link-card',
+  'wheel-picker',
+  'wheel-picker-column',
   'loading-overlay',
+  'alphabet-index',
+  'citation',
   'save-bar',
   'repeater',
   'voice-recorder',
@@ -707,7 +711,11 @@ const WEB_COMPONENTS: readonly string[] = [
   'drill-down-menu-level',
   'log',
   'link-card',
+  'wheel-picker',
+  'wheel-picker-column',
   'loading-overlay',
+  'alphabet-index',
+  'citation',
   'save-bar',
   'repeater',
   'voice-recorder',
@@ -744,6 +752,7 @@ const CALENDAR_HIDDEN = ['hiddenInput', 'endInput', 'entry']
 
 /** The slots whose input a web root keeps out of the document (a form value): no element of their own. */
 const WEB_HIDDEN: Record<string, readonly string[]> = {
+  'wheel-picker-column': ['hiddenInput'],
   select: ['input'],
   'masked-input': ['input'],
   'currency-input': ['input'],
@@ -825,6 +834,7 @@ const WEB_ROOT_SLOT: Record<string, string> = {
 
 /** The element names of a web component whose primitive keeps another component's name. */
 const WEB_NAMES: Record<string, { root: string; parts: string }> = {
+  'wheel-picker-column': { root: 'hamur-wheel-picker-column', parts: 'hamur-wheel-picker' },
   'spotlight-command': { root: 'hamur-spotlight-command', parts: 'hamur-spotlight' },
   'transfer-list-list': { root: 'hamur-transfer-list-list', parts: 'hamur-transfer-list' },
   'tree-select-group': { root: 'hamur-tree-select-group', parts: 'hamur-tree-select-group' },
@@ -1057,6 +1067,33 @@ const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
 const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', name })
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
+  citation: {
+    rootOptions: { from: '../citationParts.svelte', name: 'useCitationRootOptions', keys: [] },
+    skip: ['trigger'],
+    hooks: {
+      noteRef: { from: '../citationParts.svelte', name: 'useCitationNoteRef' },
+      page: { from: '../citationParts.svelte', name: 'useCitationPage' },
+      previous: { from: '../citationParts.svelte', name: 'useCitationPager' },
+      next: { from: '../citationParts.svelte', name: 'useCitationPager' },
+      listItem: { from: '../citationParts.svelte', name: 'useCitationListItem' },
+      backLink: { from: '../citationParts.svelte', name: 'useCitationBackLink' },
+    },
+    content: {
+      noteRef: {
+        from: '../CitationNoteRefText.svelte',
+        name: 'CitationNoteRefText',
+        props: ['source'],
+      },
+      title: { from: '../CitationTitleText.svelte', name: 'CitationTitleText' },
+      listLink: { from: '../CitationListLinkText.svelte', name: 'CitationListLinkText' },
+      backLink: {
+        from: '../CitationBackLinkText.svelte',
+        name: 'CitationBackLinkText',
+        props: ['reference'],
+      },
+    },
+    exports: ["export { default as Trigger } from '../CitationTrigger.svelte'"],
+  },
   'payment-card': {
     content: {
       brand: { from: '../PaymentCardBrandContent.svelte', name: 'PaymentCardBrandContent' },
@@ -1128,6 +1165,18 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'alphabet-index': {
+    typedRef: true,
+    hooks: { list: { from: '../alphabetIndexParts.svelte', name: 'useAlphabetIndexList' } },
+    content: {
+      bubble: { from: '../AlphabetIndexBubbleText.svelte', name: 'AlphabetIndexBubbleText' },
+    },
+    exports: [
+      "export type { AlphabetIndexRootProps, AlphabetIndexRootState, AlphabetIndexRootActions, AlphabetIndexRootValueChangeEventReason, AlphabetIndexRootValueChangeEventDetails, AlphabetIndexLabels } from '../types'",
+      "export type { AlphabetIndexSectionProps, AlphabetIndexSectionState, AlphabetIndexListProps, AlphabetIndexListState } from '../types'",
+      "export type { AlphabetIndexItemProps, AlphabetIndexItemState, AlphabetIndexBubbleProps, AlphabetIndexBubbleState } from '../types'",
+    ],
+  },
   'swipe-actions': {
     supplied: ['key'],
     hooks: {
@@ -1448,6 +1497,22 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       action: 'MenuAction',
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  'wheel-picker': {
+    typedRef: true,
+    supplied: ['key'],
+    hooks: {
+      columnLabel: {
+        from: '../wheelPickerParts.svelte',
+        name: 'useWheelPickerColumnLabel',
+      },
+    },
+    exports: [
+      "export { default as Column } from '../WheelPickerColumn.svelte'",
+      "export { default as Item } from '../WheelPickerItem.svelte'",
+      "export type { WheelPickerRootProps, WheelPickerRootState, WheelPickerRootActions, WheelPickerColumnLabelProps, WheelPickerColumnLabelState, WheelPickerIndicatorProps, WheelPickerIndicatorState } from '../types'",
+      "export type { WheelPickerColumnProps, WheelPickerColumnState, WheelPickerColumnChangeEventReason, WheelPickerColumnChangeEventDetails, WheelPickerItemProps, WheelPickerItemState } from '../types'",
+    ],
   },
   'inline-completion': {
     typedRef: ['accept'],
@@ -4721,6 +4786,45 @@ const ANGULAR_NAMES: Record<
       },
     },
   },
+  citation: {
+    root: {
+      hooks: { from: '../citationParts', name: 'injectCitationRoot' },
+      types: { onNavigate: "{ value: import('@hamur/ui-core').CitationNavigateDetails }" },
+    },
+    trigger: {
+      hooks: { from: '../citationParts', name: 'injectCitationTrigger' },
+      inputs: { id: { type: 'string | undefined', initial: 'undefined' } },
+      transforms: {
+        delay: {
+          from: '../../internals/defaultInputs',
+          name: 'optionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        closeDelay: {
+          from: '../../internals/defaultInputs',
+          name: 'optionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    noteRef: {
+      hooks: { from: '../citationParts', name: 'injectCitationNoteRef' },
+      inputs: { id: { type: 'string | undefined', initial: 'undefined' } },
+    },
+    title: { hooks: { from: '../citationParts', name: 'injectCitationTitle' } },
+    previous: { hooks: { from: '../citationParts', name: 'injectCitationPager' } },
+    next: { hooks: { from: '../citationParts', name: 'injectCitationPager' } },
+    listLink: { hooks: { from: '../citationParts', name: 'injectCitationListLink' } },
+    listItem: {
+      hooks: { from: '../citationParts', name: 'injectCitationListItem' },
+      providers: [{ from: '../citationParts', name: 'CITATION_SOURCE_PROVIDER' }],
+    },
+    backLink: { hooks: { from: '../citationParts', name: 'injectCitationBackLink' } },
+  },
   'preview-card': {
     trigger: {
       transforms: {
@@ -5079,6 +5183,12 @@ const ANGULAR_NAMES: Record<
         },
       },
     },
+  },
+  'alphabet-index': {
+    root: { types: { value: 'string | null', defaultValue: 'string | null' } },
+    item: { hooks: { from: '../alphabetIndexParts', name: 'injectAlphabetIndexItem' } },
+    list: { hooks: { from: '../alphabetIndexParts', name: 'injectAlphabetIndexList' } },
+    bubble: { hooks: { from: '../alphabetIndexParts', name: 'injectAlphabetIndexBubble' } },
   },
   sticky: {
     root: {
@@ -9018,6 +9128,54 @@ const ANGULAR_NAMES: Record<
       types: { side: "'start' | 'end'" },
     },
   },
+  'wheel-picker': {
+    columnLabel: {
+      hooks: { from: '../wheelPickerParts', name: 'injectWheelPickerColumnLabel' },
+    },
+  },
+  'wheel-picker-column': {
+    root: {
+      class: 'WheelPickerColumn',
+      selector: 'hamurWheelPickerColumn',
+      exportAs: 'hamurWheelPickerColumn',
+      generics: 'Value = any',
+      hooks: { from: '../wheelPickerParts', name: 'injectWheelPickerColumn' },
+      types: {
+        items: 'readonly Value[]',
+        value: 'Value',
+        defaultValue: 'Value',
+      },
+      inputs: {
+        isItemDisabled: {
+          type: '((item: Value) => boolean) | undefined',
+          initial: 'undefined',
+          doc: 'Whether an item cannot be selected.',
+        },
+        isItemEqualToValue: {
+          type: '((item: Value, value: Value) => boolean) | undefined',
+          initial: 'undefined',
+          doc: 'Whether an item is the selected value.',
+        },
+        itemToStringLabel: {
+          type: '((item: Value) => string) | undefined',
+          initial: 'undefined',
+          doc: 'The text of an object item, which typeahead matches.',
+        },
+        itemToStringValue: {
+          type: '((item: Value) => string) | undefined',
+          initial: 'undefined',
+          doc: 'The string of an object item that a form submits.',
+        },
+      },
+    },
+    item: {
+      class: 'WheelPickerItem',
+      selector: 'hamurWheelPickerItem',
+      exportAs: 'hamurWheelPickerItem',
+      hooks: { from: '../wheelPickerParts', name: 'injectWheelPickerItem' },
+    },
+    hiddenInput: { skip: true },
+  },
   'reasoning-disclosure': {
     root: {
       transforms: { openWhileRunning: defaultTrueBoolean, closeWhenDone: defaultTrueBoolean },
@@ -11643,6 +11801,14 @@ const SHARED_MODULES: Record<
     types: 'meter-group',
     dir: 'meter-group/item',
     webModule: 'src/meter-group/index.ts',
+  },
+  'wheel-picker-column': {
+    module: 'wheel-picker',
+    tags: 'wheelPickerColumnTags',
+    types: 'wheel-picker',
+    dir: 'wheel-picker/column',
+    frameworks: ['angular', 'web'],
+    webModule: 'src/wheel-picker/index.ts',
   },
   'segment-group-item': {
     module: 'segment-group',

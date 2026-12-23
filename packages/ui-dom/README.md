@@ -414,6 +414,35 @@ named `'Popconfirm'`. Its `announce` is `internal`, so no prop, and its runtime 
 the behaviour is the neutral suite in `tests/ui/src/popconfirm/`. The index also
 exports `popoverPrimitive` and `popoverTags`, which that test compares against.
 
+## Citation
+
+`src/citation.ts` is Citation, a component upstream does not have: `citationPrimitive`,
+`citationTags`, `citationDocs`, `citationSamples`, `citationTree`, `getCitationText`,
+`getCitationPages` and `getCitationTriggerTag`. It is built on `popoverPrimitive` as Popconfirm is:
+its `api` is an object inheriting Popover's runtime, one per runtime. One root holds every marker of a
+text and the one popup they share. It has no `asleep`: the back links need the mounted markers.
+
+- Numbers, names, ids and `href`s are read from `sources`, `references` and `baseId` (which the
+  renderer fills from its id helper), so they are in the server HTML. Nothing counts render order: a
+  marker's id is the author's, the one `occurrence` or `references` gives, else the renderer's `key`.
+- The Trigger is Popover's with `openOnHover` on and a `closeDelay` of 100. Its payload is its sources,
+  by number. With no known source it is text (`getCitationTriggerTag` gives `span`), is not registered
+  with Popover and has none of its attributes. It closes the popup when it leaves while open.
+- The page is kept with the Trigger it belongs to (`paged`), so another marker starts at its first
+  source; a new open clears it. Status writes its own text and is empty until the pager moves.
+- A press or a key on another marker while the popup is open moves the focus into the popup
+  (`refocusOnTriggerPress`), also on the marker a hover gave it to. An open popup that names no marker
+  belongs to the first in document order, so a hydrated page picks the one a browser render picks.
+- Markers register in a `CompositeListController`, which gives the back links their document order.
+- `navigate` calls `onNavigate`, closes the popup for a ListLink with reason `link-press` and no return
+  focus, focuses the target, scrolls it into view and marks the pair until the next navigation or a
+  press outside it. It never prevents the click, so the browser still follows the `href`.
+
+`src/popups/initialFocus.ts` (`withInitialFocus`) gives a popup its own default focus; Popconfirm uses
+it too. The renderer fills the `source` of a BackLink from its ListItem and a `key` for every Trigger,
+NoteRef, Page, ListItem and BackLink. Tests: `test/primitive/citation.test.ts` and
+`test/citation-browser.test.ts`.
+
 ## Spotlight
 
 `src/spotlight.ts` is Spotlight, a command palette upstream does not have
@@ -1038,6 +1067,25 @@ Items' Links, or the first tabbable element of an Item without one, right to lef
 computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
 covers it.
 
+## Alphabet Index
+
+`alphabet-index` exports `alphabetIndexPrimitive` (Root, Section, List, Item, Bubble), its tags,
+`alphabetIndexDocs`, `alphabetIndexSamples` and `alphabetIndexTree`. The List is a vertical toolbar with one
+tab stop: the active letter's Item until an Item had the focus, then the last focused one; on the server
+the default letter's, else the next enabled one. The arrows, Home, End and typeahead move only the focus
+and skip `disabled` letters, which stay `aria-disabled`; a key that continues no match starts a new one. The Root follows the Sections bound in it, or
+the groups of a `Virtualizer` inside it, whose group keys are then the letters.
+
+Every jump is the tracker's `jump`. A tap jumps when the pointer is released; once the pointer reaches
+another letter each one jumps live, found by the pointer's height alone, and Escape or a `pointercancel`
+puts the scroll position back, as does the loss of the List's pointer capture. Neither moves focus. The click
+of a pointer that went down on the List is never acted on, since its release was. Enter, Space and a click with no pointer behind it, which
+is how assistive technology presses, focus the Section too, or the group once it is drawn. The List needs
+`touch-action: none` in the app's CSS for a touch to scrub. The Bubble is present while a pointer is down,
+with `--alphabet-index-item-center` for its place; a renderer without children for it shows the `value` of
+its state. The missing Section warning waits a second for Sections that mount late.
+`test/primitive/alphabet-index.test.ts` and, in a browser, `test/alphabet-index-browser.test.ts` cover it.
+
 ## Payment Card
 
 `payment-card` exports `paymentCardPrimitive` (Root, Brand) and one primitive per input,
@@ -1414,8 +1462,8 @@ hydrating: the overlay is then rendered shown, with no enter and no minimum time
 (`VITEST_ENV=all-browsers`) cover it.
 
 `temporary-focus` exports `focusWithTabIndex`, which focuses an element that takes no focus through a
-`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link, Loading Overlay and
-List Detail use it. `test/temporary-focus.test.ts` covers it.
+`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link, Loading Overlay,
+List Detail and Alphabet Index use it. `test/temporary-focus.test.ts` covers it.
 
 ## List Detail
 
@@ -1492,14 +1540,19 @@ page. It reads at each `scroll`, and in a frame after a resize of the container 
 change of the container's `style` or `class`, which is how Sticky's padding changes, an element or an
 `id` that comes or goes anywhere in the document, or `refreshSoon()`. Content that is not rendered is
 left out. A target its own mark pushed back, in a list above the sections in one flow, stays current until
-the reader scrolls the other way. `pin(id, change, held)` holds the target of a jump until the next scroll
+the reader scrolls the other way; `ownsTargets` turns that off for an owner that holds the targets. `pin(id, change, held)` holds the target of a jump until the next scroll
 after it; without `held` only if the scroll ends where a jump to it does, since the back button and a reload
 restore a scroll position after the fragment changed. One that is not in the page yet is awaited. The wheel,
 a touch, a scrolling key or a press on the scrollbar releases it at once; a wheel or a touch over a nested
-scroll container takes `held` away, since it can end the jump. It never scrolls. A `scroll` with 300
+scroll container takes `held` away, since it can end the jump. A `scroll` with 300
 headings takes about half a millisecond, so nothing is cached. `test/active-section.test.ts` covers it.
 
-`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
+It scrolls only when asked. `jump(id, change)` puts a target under the `scroll-padding` and its
+`scroll-margin` at once, by the container's own position, so nothing around it scrolls, and pins it.
+`save()` returns a function that puts the position and the pin back. A target that can be out of the page (a
+virtualized group) gives its `offset` and its own `scrollTo`. `test/active-section-jump.test.ts` covers them.
+
+`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: with its
 `scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles
 after the 100ms too. `test/scroll-settled.test.ts` covers it.
 
@@ -2713,7 +2766,10 @@ scrolled-in cell once it mounts (a `MutationObserver` on the table while one is 
 next commit, once the spacer has its new size, and so does a scroller that changes size, unless the
 reader is past the end, in what follows the list in an outer scroller. The handle also has what Log
 needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the end, in place of the
-1px rule), `getKeys()`, `subscribeKeys()`, `getRowElement()` and `getRowKey()`; `watchVirtualizers` tells
+1px rule), `getKeys()`, `subscribeKeys()`, `getRowElement()` and `getRowKey()`, and what Alphabet Index needs of a vertical
+list in groups: `readGroups()` (each group's key and where its header is, mounted or not), `scrollToGroup()` (the
+header to the start at once, corrected as rows are measured), `getGroupElement()` (the wrapper, or in a
+host the group's first row) and `savePosition()`; `watchVirtualizers` tells
 which Virtualizers are mounted inside an element. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
 `LIST_PAGE_SIZE` items, only while a Virtualizer is registered. `ComboboxRootController` resets a
 registered Virtualizer's scroll on typing (`virtualizerRegistry`), and `checkTreeItem` skips the
@@ -2997,3 +3053,22 @@ group part writes `data-overflow`, and ProgressGroup's the status attributes. Th
 `value` array is kept while the array lives. In development, a mounted Item registers its index and
 the group checks the indices against `value` in a microtask after a change; an Indicator checks
 its own `index`.
+
+## Wheel Picker
+
+`wheel-picker` exports `wheelPickerPrimitive` (Root, ColumnLabel, Indicator) and
+`wheelPickerColumnPrimitive` (Column, Item, HiddenInput), `wheelPickerTags`, `wheelPickerColumnTags`,
+`wheelPickerDocs` and `wheelPickerTree`. A renderer gives each Column its root's instance in the internal
+`root` option, renders an Item with its `value` (one of `items`) and an internal `key` for each of
+`items`, and the hidden input after the Column. A Column is a native scroll-snap container: a scroll or a
+mouse drag changes the value once, when it has settled; a key, a typed match and a press change it at once
+and the column scrolls after. `api.settle()`, a press outside and the form's `submit` settle a moving
+column synchronously; the position is then held against the frames of the scroll it cut short. The hidden
+input holds what a controlled owner renders, never what it was asked. Without a value the first enabled item
+becomes the value of the instance, with no change event. `WheelPicker.ColumnLabel` names a Column once both
+are bound, so server HTML has no `aria-labelledby` but the app's own.
+`wheelPickerPrehydrationScript` is the script of `renderBeforeHydration`, rendered right after the Column.
+
+`watchScrollSettled` tells it when a scroll has ended. `scroll-drag`, shared with Carousel, has `ScrollDrag`,
+the mouse drag of a snapping scroller with its release velocity, and `prefersReducedMotion`. Tests:
+`test/primitive/wheel-picker.test.ts` and `test/wheel-picker-layout.test.ts` (in a browser).

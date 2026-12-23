@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `availability-grid`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `voice-recorder`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; `rolling-number`; `reasoning-disclosure`; `inline-completion`; `search-highlight`; `repeater`; `save-bar`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `availability-grid`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `voice-recorder`; `alphabet-index`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `wheel-picker`; `log`; `drill-down-menu`; `stories`; `rolling-number`; `reasoning-disclosure`; `inline-completion`; `search-highlight`; `repeater`; `save-bar`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -794,6 +794,19 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
+- **Citation.** `<hamur-citation>` takes `sources`, `references` and `actionsRef` as properties. `<hamur-citation-trigger
+  sources="alpha beta">` wraps your `<button type="button">`; `<hamur-citation-note-ref source>`, the
+  list link and a back link wrap your `<a>`. The popup's parts are the Popover's, then
+  `<hamur-citation-list>` with one `<hamur-citation-list-item source>` per source. A part with no
+  content of its own shows its default text. A Trigger none of whose sources is known stays your
+  button.
+
+- **Wheel Picker.** `<hamur-wheel-picker>` with `<hamur-wheel-picker-column-label>`,
+  `<hamur-wheel-picker-indicator>` and `<hamur-wheel-picker-column>`. A column renders a
+  `<hamur-wheel-picker-item>` per entry of its `items` property; in HTML alone, write the items
+  yourself (their `value` attributes are the items) and set `default-value` on the column. A column
+  with a `name` adds a hidden input after itself. Give the columns and items `display: block`.
+
 - **Reasoning Disclosure.** `<hamur-reasoning-disclosure status="running">` with
   `<hamur-reasoning-disclosure-trigger>`, `-time` (without content it says how long the run has taken),
   `-panel`, `-viewport` and an empty `-status`, outside the trigger and the panel.
@@ -815,6 +828,11 @@ what the input would.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.
+- **Alphabet Index.** `<hamur-alphabet-index>` with `<hamur-alphabet-index-section value>`,
+  `<hamur-alphabet-index-list>`, one `<hamur-alphabet-index-item value>` per letter, which wraps your
+  `<button>`, and `<hamur-alphabet-index-bubble>`, which shows the letter under the pointer while it has no
+  content. `actionsRef` and `labels` are properties.
+
 - **Voice Recorder.** `<hamur-voice-recorder>` around its `-trigger`, `-pause`, `-cancel` (each
   wraps your `<button>`), `-time`, `-waveform` (wraps your `<svg>`), `-audio` (wraps your
   `<audio>`), `-error` and `-status`. It adds its file input itself. The recording is the `value` property; one

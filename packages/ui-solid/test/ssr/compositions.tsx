@@ -72,6 +72,7 @@ import { OTPField } from '../../src/otp-field'
 import { Pagination } from '../../src/pagination'
 import { PasswordInput } from '../../src/password-input'
 import { Popconfirm } from '../../src/popconfirm'
+import { Citation } from '../../src/citation'
 import { TruncatedText } from '../../src/truncated-text'
 import { Popover } from '../../src/popover'
 import { PreviewCard } from '../../src/preview-card'
@@ -121,6 +122,7 @@ import { InlineCompletion } from '../../src/inline-completion'
 import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { AlphabetIndex } from '../../src/alphabet-index'
 import { SearchHighlight } from '../../src/search-highlight'
 import { PaymentCard } from '../../src/payment-card'
 import { CameraCapture } from '../../src/camera-capture'
@@ -130,6 +132,7 @@ import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
 import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { LinkCard } from '../../src/link-card'
+import { WheelPicker } from '../../src/wheel-picker'
 import { SwipeActions } from '../../src/swipe-actions'
 import { ListDetail } from '../../src/list-detail'
 import { PhoneInput } from '../../src/phone-input'
@@ -1035,6 +1038,40 @@ export const compositions: Record<string, Composition> = {
       </Popover.Root>
     ),
   },
+  Citation: {
+    covers: ['citation'],
+    render: (props) => (
+      <Citation.Root
+        sources={[
+          { id: 'alpha', title: 'Alpha report' },
+          { id: 'beta', title: 'Beta survey' },
+        ]}
+        references={['alpha', ['alpha', 'beta'], 'beta']}
+        defaultOpen={props.open}
+      >
+        <Citation.Trigger sources="alpha" />
+        <Citation.Trigger sources={['alpha', 'beta']} />
+        <Citation.NoteRef source="beta" />
+        <Citation.Portal>
+          <Citation.Positioner sideOffset={8}>
+            <Citation.Popup>
+              <Citation.Title />
+              <Citation.Page source="alpha">Alpha report</Citation.Page>
+              <Citation.ListLink />
+            </Citation.Popup>
+          </Citation.Positioner>
+        </Citation.Portal>
+        <Citation.List>
+          <Citation.ListItem source="alpha">
+            Alpha report <Citation.BackLink />
+          </Citation.ListItem>
+          <Citation.ListItem source="beta">
+            Beta survey <Citation.BackLink />
+          </Citation.ListItem>
+        </Citation.List>
+      </Citation.Root>
+    ),
+  },
   Popconfirm: {
     covers: ['popconfirm'],
     render: (props) => (
@@ -1628,6 +1665,23 @@ export const compositions: Record<string, Composition> = {
       </>
     ),
   },
+  AlphabetIndex: {
+    covers: ['alphabet-index'],
+    render: () => (
+      <AlphabetIndex.Root>
+        <AlphabetIndex.Section value="A">Ada</AlphabetIndex.Section>
+        <AlphabetIndex.Section value="C">Cem</AlphabetIndex.Section>
+        <AlphabetIndex.List>
+          <AlphabetIndex.Item value="A">A</AlphabetIndex.Item>
+          <AlphabetIndex.Item value="B" disabled>
+            B
+          </AlphabetIndex.Item>
+          <AlphabetIndex.Item value="C">C</AlphabetIndex.Item>
+        </AlphabetIndex.List>
+        <AlphabetIndex.Bubble />
+      </AlphabetIndex.Root>
+    ),
+  },
   VoiceRecorder: {
     covers: ['voice-recorder'],
     render: () => (
@@ -1791,6 +1845,18 @@ export const compositions: Record<string, Composition> = {
         <Log.JumpToEnd />
         <Log.Status />
       </Log.Root>
+    ),
+  },
+  WheelPicker: {
+    covers: ['wheel-picker'],
+    render: () => (
+      <WheelPicker.Root aria-label="Time">
+        <WheelPicker.Indicator />
+        <WheelPicker.ColumnLabel>Hour</WheelPicker.ColumnLabel>
+        <WheelPicker.Column name="hour" items={['07', '08', '09']} defaultValue="08">
+          {(item) => <WheelPicker.Item value={item}>{item}</WheelPicker.Item>}
+        </WheelPicker.Column>
+      </WheelPicker.Root>
     ),
   },
   ReasoningDisclosure: {

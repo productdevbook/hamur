@@ -386,7 +386,16 @@ class VirtualizerRenderer {
         continue
       }
       content.push(
-        this.renderSection(section, groups, snapshot, controller, renderRow, usedSections, pending),
+        this.renderSection(
+          section,
+          groups,
+          snapshot,
+          controller,
+          renderRow,
+          usedSections,
+          pending,
+          binds,
+        ),
       )
     }
 
@@ -427,7 +436,9 @@ class VirtualizerRenderer {
 
     if (table) {
       this.removeLayers()
-      const anchor = itemTemplate ? templateContainers.get(itemTemplate)?.element.nativeElement : null
+      const anchor = itemTemplate
+        ? templateContainers.get(itemTemplate)?.element.nativeElement
+        : null
       this.appendOwn(host, content, anchor?.parentNode === host ? anchor : null)
       this.renderPadding(snapshot)
     } else {
@@ -478,6 +489,7 @@ class VirtualizerRenderer {
     renderRow: (row: VirtualizerRow, within: Node) => Node[],
     usedSections: Set<string>,
     pending: Array<EmbeddedViewRef<unknown>>,
+    binds: (() => void)[],
   ): Node {
     usedSections.add(section.key)
     let entry = this.sections.get(section.key)
@@ -520,7 +532,10 @@ class VirtualizerRenderer {
       entry.header = null
     }
     children.push(...section.rows.flatMap((row) => renderRow(row, entry.part.element)))
-    entry.part.write({ key: section.key, labelledBy: template ? headerId : undefined })
+    const props = { key: section.key, labelledBy: template ? headerId : undefined }
+    entry.part.write(props)
+    const { part } = entry
+    binds.push(() => part.bind(props))
     arrange(entry.part.element, children)
     return entry.part.element
   }
@@ -674,10 +689,19 @@ class VirtualizerRenderer {
     if (!this.padding) {
       const make = () => {
         const body = markAdded(
-          this.ssr.adopt<HTMLElement>(parent, 'tbody', (candidate) => !candidate.hasAttribute('data-slot')) ??
-            this.doc.createElement('tbody'),
+          this.ssr.adopt<HTMLElement>(
+            parent,
+            'tbody',
+            (candidate) => !candidate.hasAttribute('data-slot'),
+          ) ?? this.doc.createElement('tbody'),
         )
-        const part = new PartElement(this.root, 'padding', 'tr', this.doc, this.adoption(body, false))
+        const part = new PartElement(
+          this.root,
+          'padding',
+          'tr',
+          this.doc,
+          this.adoption(body, false),
+        )
         if (part.element.parentNode !== body) body.appendChild(part.element)
         return { part, body }
       }

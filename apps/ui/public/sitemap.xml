@@ -26,6 +26,7 @@
   <url><loc>https://hamur.dev/docs/accordion</loc></url>
   <url><loc>https://hamur.dev/docs/agent-avatar</loc></url>
   <url><loc>https://hamur.dev/docs/alert-dialog</loc></url>
+  <url><loc>https://hamur.dev/docs/alphabet-index</loc></url>
   <url><loc>https://hamur.dev/docs/angle-slider</loc></url>
   <url><loc>https://hamur.dev/docs/animated-image</loc></url>
   <url><loc>https://hamur.dev/docs/announcement-banner</loc></url>
@@ -42,6 +43,7 @@
   <url><loc>https://hamur.dev/docs/cascader</loc></url>
   <url><loc>https://hamur.dev/docs/checkbox</loc></url>
   <url><loc>https://hamur.dev/docs/checkbox-group</loc></url>
+  <url><loc>https://hamur.dev/docs/citation</loc></url>
   <url><loc>https://hamur.dev/docs/clipboard</loc></url>
   <url><loc>https://hamur.dev/docs/collapsible</loc></url>
   <url><loc>https://hamur.dev/docs/color-mode</loc></url>
@@ -171,6 +173,7 @@
   <url><loc>https://hamur.dev/docs/voice-recorder</loc></url>
   <url><loc>https://hamur.dev/docs/week-calendar</loc></url>
   <url><loc>https://hamur.dev/docs/week-picker</loc></url>
+  <url><loc>https://hamur.dev/docs/wheel-picker</loc></url>
   <url><loc>https://hamur.dev/docs/year-calendar</loc></url>
   <url><loc>https://hamur.dev/docs/year-field</loc></url>
   <url><loc>https://hamur.dev/docs/year-picker</loc></url>
@@ -180,6 +183,7 @@
   <url><loc>https://hamur.dev/compare/alert-dialog</loc></url>
   <url><loc>https://hamur.dev/compare/autocomplete</loc></url>
   <url><loc>https://hamur.dev/compare/cascader</loc></url>
+  <url><loc>https://hamur.dev/compare/citation</loc></url>
   <url><loc>https://hamur.dev/compare/color-picker</loc></url>
   <url><loc>https://hamur.dev/compare/combobox</loc></url>
   <url><loc>https://hamur.dev/compare/context-menu</loc></url>

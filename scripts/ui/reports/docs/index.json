@@ -53,6 +53,23 @@
       "issues": []
     },
     {
+      "id": "alphabet-index",
+      "component": "AlphabetIndex",
+      "parts": 5,
+      "props": 23,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "angle-slider",
       "component": "AngleSlider",
       "parts": 7,
@@ -313,6 +330,23 @@
       "component": "CheckboxGroup",
       "parts": 1,
       "props": 10,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "citation",
+      "component": "Citation",
+      "parts": 18,
+      "props": 95,
       "ported": [
         "vue",
         "svelte",
@@ -2523,6 +2557,23 @@
       "component": "WeekPicker",
       "parts": 8,
       "props": 76,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "wheel-picker",
+      "component": "WheelPicker",
+      "parts": 5,
+      "props": 32,
       "ported": [
         "vue",
         "svelte",

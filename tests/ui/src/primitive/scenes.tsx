@@ -33,6 +33,7 @@ import {
 } from '../token-field/fixtures'
 import { OTPField } from '@base-ui/react/otp-field'
 import { Popover } from '@base-ui/react/popover'
+import { Citation } from '@base-ui/react/citation'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { TruncatedText } from '@base-ui/react/truncated-text'
@@ -312,6 +313,30 @@ export const scenes: Record<string, Scene[]> = {
     },
   ],
   'loading-overlay': [{ parts: ['Overlay'], props: { keepMounted: true } }],
+  'alphabet-index': [
+    {
+      parts: ['Bubble'],
+      browser: true,
+      act: async () => {
+        const list = slot('alphabet-index-list')
+        const box = list.querySelector('button')!.getBoundingClientRect()
+        await act(async () => {
+          list.dispatchEvent(
+            new PointerEvent('pointerdown', {
+              bubbles: true,
+              pointerId: 1,
+              pointerType: 'mouse',
+              isPrimary: true,
+              width: 10,
+              height: 10,
+              pressure: 0.5,
+              clientY: box.top + box.height / 2,
+            }),
+          )
+        })
+      },
+    },
+  ],
   'reasoning-disclosure': [{ parts: ['Panel', 'Viewport'], props: { defaultOpen: true } }],
   spotlight: [
     {
@@ -473,6 +498,32 @@ export const scenes: Record<string, Scene[]> = {
     {
       parts: ['Year', 'YearGrid'],
       act: async ({ user }) => user.click(slot(viewTrigger('month-range-calendar'))),
+    },
+  ],
+  citation: [
+    {
+      parts: ['Viewport', 'Previous', 'Next'],
+      tree: () => (
+        <Citation.Root
+          sources={[
+            { id: 'alpha', title: 'Alpha' },
+            { id: 'beta', title: 'Beta' },
+          ]}
+        >
+          <Citation.Trigger sources={['alpha', 'beta']} />
+          <Citation.Portal>
+            <Citation.Positioner>
+              <Citation.Popup>
+                <Citation.Viewport>
+                  <Citation.Previous />
+                  <Citation.Next />
+                </Citation.Viewport>
+              </Citation.Popup>
+            </Citation.Positioner>
+          </Citation.Portal>
+        </Citation.Root>
+      ),
+      act: async ({ user }) => user.click(slot('citation-trigger')),
     },
   ],
   popover: [

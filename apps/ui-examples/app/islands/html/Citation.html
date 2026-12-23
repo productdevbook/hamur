@@ -1,0 +1,104 @@
+<hamur-citation>
+  <div class="citation-demo">
+    <p class="citation-answer">
+      A footnote is a link in superscript that leads to its note and back.
+      <hamur-citation-trigger sources="html"
+        ><button type="button" class="citation-marker"></button
+      ></hamur-citation-trigger>
+      A preview that opens on hover must also open from the keyboard.
+      <hamur-citation-trigger sources="wcag aria"
+        ><button type="button" class="citation-marker"></button
+      ></hamur-citation-trigger>
+    </p>
+    <hamur-citation-list class="citation-list">
+      <hamur-citation-list-item class="citation-entry" source="html">
+        <a class="citation-link" href="https://html.spec.whatwg.org/multipage/semantics-other.html">HTML Living Standard</a>
+        <hamur-citation-back-link><a class="citation-link"></a></hamur-citation-back-link>
+      </hamur-citation-list-item>
+      <hamur-citation-list-item class="citation-entry" source="wcag">
+        <a class="citation-link" href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a>
+        <hamur-citation-back-link><a class="citation-link"></a></hamur-citation-back-link>
+      </hamur-citation-list-item>
+      <hamur-citation-list-item class="citation-entry" source="aria">
+        <a class="citation-link" href="https://www.w3.org/TR/wai-aria-1.2/">WAI-ARIA 1.2</a>
+        <hamur-citation-back-link><a class="citation-link"></a></hamur-citation-back-link>
+      </hamur-citation-list-item>
+    </hamur-citation-list>
+  </div>
+  <hamur-citation-portal>
+    <hamur-citation-positioner side-offset="8">
+      <hamur-citation-popup class="citation-popup">
+        <hamur-citation-arrow class="citation-arrow"></hamur-citation-arrow>
+        <hamur-citation-title class="popover-title"></hamur-citation-title>
+        <hamur-citation-page source="html">
+          <a class="citation-link" href="https://html.spec.whatwg.org/multipage/semantics-other.html">HTML Living Standard</a>
+          <p class="muted">HTML does not have a dedicated mechanism for marking up footnotes.</p>
+        </hamur-citation-page>
+        <hamur-citation-page source="wcag">
+          <a class="citation-link" href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a>
+          <p class="muted">Content shown on hover or focus can be dismissed, hovered and stays in place.</p>
+        </hamur-citation-page>
+        <hamur-citation-page source="aria">
+          <a class="citation-link" href="https://www.w3.org/TR/wai-aria-1.2/">WAI-ARIA 1.2</a>
+          <p class="muted">A window that takes over the page needs an accessible name.</p>
+        </hamur-citation-page>
+        <div class="citation-pager">
+          <hamur-citation-previous
+            ><button type="button" class="citation-control">‹</button></hamur-citation-previous
+          >
+          <hamur-citation-next
+            ><button type="button" class="citation-control">›</button></hamur-citation-next
+          >
+          <hamur-citation-status class="citation-status"></hamur-citation-status>
+        </div>
+        <div class="citation-actions">
+          <hamur-citation-list-link><a class="citation-link"></a></hamur-citation-list-link>
+          <hamur-citation-close
+            ><button type="button" class="citation-control">Close</button></hamur-citation-close
+          >
+        </div>
+      </hamur-citation-popup>
+    </hamur-citation-positioner>
+  </hamur-citation-portal>
+</hamur-citation>
+
+<style>
+  hamur-citation,
+  hamur-citation-popup,
+  hamur-citation-title,
+  hamur-citation-list,
+  hamur-citation-status,
+  hamur-citation-page:not([hidden]) {
+    display: block;
+  }
+  hamur-citation-list-item {
+    display: list-item;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/citation'
+
+  const citation = document.querySelector('hamur-citation')
+  citation.references = ['html', ['wcag', 'aria']]
+  citation.sources = [
+    {
+      id: 'html',
+      title: 'HTML Living Standard',
+      href: 'https://html.spec.whatwg.org/multipage/semantics-other.html',
+      excerpt: 'HTML does not have a dedicated mechanism for marking up footnotes.',
+    },
+    {
+      id: 'wcag',
+      title: 'WCAG 2.2',
+      href: 'https://www.w3.org/TR/WCAG22/',
+      excerpt: 'Content shown on hover or focus can be dismissed, hovered and stays in place.',
+    },
+    {
+      id: 'aria',
+      title: 'WAI-ARIA 1.2',
+      href: 'https://www.w3.org/TR/wai-aria-1.2/',
+      excerpt: 'A window that takes over the page needs an accessible name.',
+    },
+  ]
+</script>

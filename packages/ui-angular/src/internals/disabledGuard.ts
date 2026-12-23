@@ -19,6 +19,9 @@ const claimed = new WeakSet<Element>()
  * reach the composite root for roving focus, so they are not stopped (a consumer's native
  * `keydown` listener on the host still runs, where upstream drops the consumer's `onKeyDown`).
  *
+ * `passPress`: for an item on which a press starts a gesture of its composite. Its `pointerdown` and
+ * `mousedown` must reach the composite root, so they are not stopped, as with `passKeys`.
+ *
  * `focusOnPress`: a disabled `pointerdown` is not prevented, so the element still takes focus
  * when pressed (Pagination's controls).
  *
@@ -29,7 +32,12 @@ export function useDisabledGuard(
   element: HTMLElement,
   isDisabled: () => boolean,
   isFocusableWhenDisabled: () => boolean,
-  options: { passKeys?: boolean; focusOnPress?: boolean; fallback?: boolean } = {},
+  options: {
+    passKeys?: boolean
+    passPress?: boolean
+    focusOnPress?: boolean
+    fallback?: boolean
+  } = {},
 ) {
   if (!options.fallback) {
     claimed.add(element)
@@ -48,6 +56,9 @@ export function useDisabledGuard(
       event.preventDefault()
     }
     if (options.passKeys && (event.type === 'keydown' || event.type === 'keyup')) {
+      return
+    }
+    if (options.passPress && (event.type === 'pointerdown' || event.type === 'mousedown')) {
       return
     }
     event.stopImmediatePropagation()

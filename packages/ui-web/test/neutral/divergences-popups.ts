@@ -1,10 +1,11 @@
 /**
- * The popups' divergences (BN-555: Popover, Popconfirm, Tooltip, PreviewCard, TruncatedText), by the reasons of
+ * The popups' divergences (BN-555: Popover, Popconfirm, Tooltip, PreviewCard, TruncatedText, Citation), by the reasons of
  * `divergences.ts`. A name is a fragment of the full test name.
  */
 
 /** A part has no `render` prop (`noRender` in `divergences.ts`): the Positioner conformance cases, the triggers rendered as another element and the render-count probes render through it. */
 const noRender = [
+  '<Citation /> > with a PreviewCard > keeps the NoteRef a link to its entry and shows the card on hover',
   '<TruncatedText /> > keyboard > adds no tab stop to a Text rendered as a link, and opens from its focus',
   '<Popconfirm /> > Popover conformance > Positioner conformance > passes the same state object while nothing it holds changes',
   '<Popconfirm /> > Popover conformance > Positioner conformance > places the popup on the default side when it fits',
@@ -171,6 +172,8 @@ const noRender = [
 
 /** The ref is the part's custom element, not an element of the slot's tag (`customElementRef`). */
 const customElementRef = [
+  '<Citation /> > markup > renders a Trigger of an unknown source as a span',
+  '<Citation /> > markup > renders the list and its entries as ol and li',
   '<TruncatedText /> > Popup > Base UI component API > ref > attaches the ref',
   '<TruncatedText /> > Text > Base UI component API > ref > attaches the ref',
   '<Popconfirm /> > markup > renders the Popup as an alertdialog named by the Title and described by the Description',
@@ -213,6 +216,9 @@ const partWaitsForRoot = [
 
 /** The adapter has no `renderToString` (`serverRendering`). */
 const serverRendering = [
+  '<Citation /> > server rendering > ',
+  '<Citation /> > server rendering with the popup or an id of the app > links back to the id the app gave a marker, the same after hydration',
+  '<Citation /> > server rendering with the popup or an id of the app > opens from the first marker for a defaultOpen that names none, hydrated',
   '<Popover.Root announce /> > server rendering > renders the closed button, and adds the region on hydration',
   '<Popconfirm /> > server > hydrates a closed Popconfirm without an error or a warning, and opens it on a press',
   '<Popconfirm /> > server > hydrates a defaultOpen Popconfirm without an error or a warning and shows the alertdialog',
@@ -222,8 +228,16 @@ const serverRendering = [
   '<TruncatedText /> > server rendering > ',
 ]
 
+/** An absent part keeps its element, `hidden` (`absentPartKeepsElement`). */
+const absentPartKeepsElement = [
+  '<Citation /> > back links > renders none for a source no marker cites',
+  '<Citation /> > back links > renders none past the last reference',
+  '<Citation /> > pages > renders no pager and no other page for a marker with one source',
+]
+
 /** A root has no children function (`noChildrenFunction`): the Viewport and detached-trigger conformance fixtures, the payload cases and Popconfirm's `Rows` read `({ payload }) =>`. */
 const noChildrenFunction = [
+  '<Citation /> > passes the sources of the open marker to a function child',
   '<Popconfirm /> > Popover conformance > detached triggers conformance > contained triggers > multiple triggers > allows controlling the open state and active trigger programmatically',
   '<Popconfirm /> > Popover conformance > detached triggers conformance > contained triggers > multiple triggers > keeps the trigger a controlled `triggerId` moved the popup to while it closes',
   '<Popconfirm /> > Popover conformance > detached triggers conformance > contained triggers > multiple triggers > marks the trigger matching a controlled `triggerId` as active',
@@ -520,6 +534,7 @@ export const popupDivergences = [
   ...customElementRef,
   ...partWaitsForRoot,
   ...serverRendering,
+  ...absentPartKeepsElement,
   ...noChildrenFunction,
   ...dependsOnLaterWave,
   ...reactOnly,

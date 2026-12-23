@@ -41,6 +41,7 @@ describe('watchScrollSettled', () => {
     expect(onSettled).not.toHaveBeenCalled()
     fire('scrollend')
     expect(onSettled).toHaveBeenCalledTimes(1)
+    expect(onSettled.mock.calls[0][0]).toMatchObject({ type: 'scrollend' })
   })
 
   it('settles 100ms after the last `scroll` where there is no `scrollend`', () => {

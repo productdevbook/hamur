@@ -260,6 +260,22 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'the Indicator measures the active Link once it binds, which the five do in their effects after hydrating',
     },
   ],
+  'alphabet-index': [
+    {
+      match:
+        /^(hamur-alphabet-index-section|button): the upgrade wrote (tabindex|aria-current|data-active) again$/,
+      states: (state) => state.props.value === 'C',
+      reason:
+        "a web `value` is the first value only, so the frame after binding marks the Section at the top, A, where the five keep the app's",
+    },
+  ],
+  'wheel-picker': [
+    {
+      match: /^hamur-wheel-picker-column-label: the upgrade wrote id again$/,
+      states: () => true,
+      reason: "a ColumnLabel's id is its element's generated key, as a Carousel Slide's is",
+    },
+  ],
   'loading-overlay': [
     {
       match: /^hamur-loading-overlay-overlay: the upgrade wrote hidden again$/,
@@ -488,9 +504,11 @@ const IN_PLACE_STYLE =
 const inPlace = (state: State) => state.props.inPlace === true
 
 /** Svelte and Angular leave an in-place Popup's label references out of the server HTML. */
-function popupLabelRefs(): KnownDivergence[] {
+function popupLabelRefs(
+  attributes: string[] = ['aria-labelledby', 'aria-describedby'],
+): KnownDivergence[] {
   return (['svelte', 'angular'] as const).flatMap((framework) =>
-    (['aria-labelledby', 'aria-describedby'] as const).map((attribute) => ({
+    attributes.map((attribute) => ({
       framework,
       attribute,
       states: inPlace,
@@ -601,6 +619,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
     },
   ],
   popover: popupLabelRefs(),
+  citation: popupLabelRefs(['aria-labelledby']),
   dialog: inPlaceDialog(),
   'alert-dialog': inPlaceDialog(),
   drawer: inPlaceDialog(),
@@ -774,6 +793,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       states: (state) => state.props.snapType === 'proximity',
       reason:
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and the jsdom stand-in leaves `proximity` out of `scroll-snap-type: x proximity`, where the other frameworks keep the string the primitive gives",
+    },
+  ],
+  'wheel-picker': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM writes `overflow-x` with `overflow-y` as one `overflow`, where the other frameworks keep the strings the primitive gives",
     },
   ],
   stories: [
@@ -2419,6 +2446,8 @@ export const residues: Record<string, Residue> = {
     single: ['disableHoverablePopup'],
   },
   popconfirm: {},
+  // The web server template has no builder for it yet, so the web column does not render it.
+  citation: { frameworks: FIVE },
   'truncated-text': {
     unrendered: [
       {
@@ -3075,6 +3104,8 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Two Sections, the List with an enabled, a disabled and an enabled Item, and the absent Bubble (`alphabetIndexTree`).
+  'alphabet-index': {},
   // Rows with a Handle, MoveButtons and a Remove, then Add and Undo (`repeaterTree`).
   repeater: {},
   // Three hours of seven days with the header rows, ActiveCell and a Legend of five (`availabilityGridTree`).
@@ -3120,6 +3151,8 @@ export const residues: Record<string, Residue> = {
       },
     ],
   },
+  // The Indicator and two labelled Columns (`wheelPickerTree`), the first of which takes the options.
+  'wheel-picker': {},
   // A Trigger with its Time, the Panel with a Viewport and the Status (`reasoningDisclosureTree`).
   'reasoning-disclosure': {
     single: ['openWhileRunning', 'closeWhenDone', 'disabled'],

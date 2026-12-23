@@ -17,11 +17,14 @@ export interface ScrollSettledWatch {
 }
 
 /**
- * Calls `onSettled` each time a scroll of `scroller` has ended: at its `scrollend`, else once no
+ * Calls `onSettled` each time a scroll of `scroller` has ended: with its `scrollend`, else once no
  * `scroll` came for the timeout. After `expect()` it can also be told before a scroll that starts
  * late.
  */
-export function watchScrollSettled(scroller: Element, onSettled: () => void): ScrollSettledWatch {
+export function watchScrollSettled(
+  scroller: Element,
+  onSettled: (event?: Event) => void,
+): ScrollSettledWatch {
   const target: EventTarget = isPageScroller(scroller) ? ownerWindow(scroller) : scroller
   const hasScrollEnd = 'onscrollend' in target
   const quiet = new Timeout()
@@ -32,10 +35,10 @@ export function watchScrollSettled(scroller: Element, onSettled: () => void): Sc
     quiet.clear()
     frame.cancel()
   }
-  const settle = () => {
+  const settle = (event?: Event) => {
     cancel()
     isExpected = false
-    onSettled()
+    onSettled(event)
   }
   // A frame later: after a long task the timer is due before the frame that starts the scroll.
   const wait = (timeout = SCROLL_SETTLED_TIMEOUT) => {

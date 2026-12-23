@@ -132,12 +132,15 @@ import { announcementBannerTree } from '../../../../packages/ui-dom/src/announce
 import { truncatedTextTree } from '../../../../packages/ui-dom/src/truncated-text'
 import { drillDownMenuTree } from '../../../../packages/ui-dom/src/drill-down-menu'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
+import { citationTree } from '../../../../packages/ui-dom/src/citation'
 import { cameraCaptureTree } from '../../../../packages/ui-dom/src/camera-capture'
 import { listDetailTree } from '../../../../packages/ui-dom/src/list-detail'
 import { logTree } from '../../../../packages/ui-dom/src/log'
+import { alphabetIndexTree } from '../../../../packages/ui-dom/src/alphabet-index'
 import { messageThreadTree } from '../../../../packages/ui-dom/src/message-thread'
 import { animatedImageTree } from '../../../../packages/ui-dom/src/animated-image'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
+import { wheelPickerTree } from '../../../../packages/ui-dom/src/wheel-picker'
 import { reasoningDisclosureTree } from '../../../../packages/ui-dom/src/reasoning-disclosure'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
@@ -273,12 +276,15 @@ export const trees: Record<string, PartTree> = {
   'announcement-banner': announcementBannerTree,
   'drill-down-menu': drillDownMenuTree,
   'link-card': linkCardTree,
+  'wheel-picker': wheelPickerTree,
   'reasoning-disclosure': reasoningDisclosureTree,
   'animated-image': animatedImageTree,
   'phone-input': phoneInputTree,
+  citation: citationTree,
   'camera-capture': cameraCaptureTree,
   'list-detail': listDetailTree,
   log: logTree,
+  'alphabet-index': alphabetIndexTree,
   'message-thread': messageThreadTree,
   'truncated-text': truncatedTextTree,
   'time-picker': timePickerTree,

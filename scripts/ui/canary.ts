@@ -315,6 +315,7 @@ const TEST_FILES: Record<string, RegExp> = {
   log: /^(Log|log\.)/,
   'message-thread': /^(MessageThread|message-thread\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
+  'wheel-picker': /^(WheelPicker|wheel-picker\.)/,
   'save-bar': /^(SaveBar|save-bar\.)/,
   'inline-completion': /^(InlineCompletion|inline-completion\.)/,
   'reasoning-disclosure': /^(ReasoningDisclosure|reasoning-disclosure\.)/,
@@ -327,6 +328,7 @@ const TEST_FILES: Record<string, RegExp> = {
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
+  'alphabet-index': /^(AlphabetIndex|alphabet-index\.)/,
   repeater: /^(Repeater|repeater\.)/,
   'search-highlight': /^(SearchHighlight|search-highlight\.)/,
   'rolling-number': /^(RollingNumber|rolling-number\.)/,
@@ -337,6 +339,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
+  citation: /^(Citation|citation\.)/,
   popconfirm: /^(Popconfirm|popconfirm\.)/,
   'truncated-text': /^(TruncatedText|truncated-text\.)/,
   spotlight: /^(Spotlight|spotlight\.)/,
@@ -396,6 +399,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     popover: {
       file: 'packages/ui-angular/src/popover/parts/index.ts',
       insertAfter: /export class PopoverRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+    },
+    citation: {
+      file: 'packages/ui-angular/src/citation/parts/index.ts',
+      insertAfter: /export class CitationRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
     },
     'truncated-text': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
@@ -552,6 +559,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'alphabet-index': ANGULAR_PRIMITIVE_ROOT,
     repeater: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -589,6 +597,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'link-card': ANGULAR_PRIMITIVE_ROOT,
+    'wheel-picker': ANGULAR_PRIMITIVE_ROOT,
     'save-bar': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1260,6 +1269,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'alphabet-index': REACT_PRIMITIVE_ROOT,
     'save-bar': react('packages/ui-react/src/save-bar/root/SaveBarRoot.tsx', 'SaveBarRoot'),
     repeater: react('packages/ui-react/src/repeater/root/RepeaterRoot.tsx', 'RepeaterRoot'),
     'search-highlight': react(
@@ -1296,6 +1306,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     // The entry re-exports the dom and core functions, so the throw runs when the module loads.
     hotkeys: { file: 'packages/ui-react/src/hotkeys/index.ts', insertAfter: 'top' },
     presence: react('packages/ui-react/src/presence/Presence.tsx', 'Presence'),
+    citation: react('packages/ui-react/src/citation/root/CitationRoot.tsx', 'CitationRoot'),
     popconfirm: react(
       'packages/ui-react/src/popconfirm/trigger/PopconfirmTrigger.tsx',
       'PopconfirmTriggerPart',
@@ -1326,6 +1337,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-dom/src/popups/popoverRuntime.ts',
       insertAfter: DOM_POPOVER_RUNTIME,
     },
+    citation: VUE_PRIMITIVE_ROOT,
     popconfirm: VUE_PRIMITIVE_ROOT,
     'truncated-text': VUE_PRIMITIVE_ROOT,
     spotlight: VUE_PRIMITIVE_ROOT,
@@ -1405,11 +1417,13 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     log: VUE_PRIMITIVE_ROOT,
     'message-thread': VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
+    'wheel-picker': VUE_PRIMITIVE_ROOT,
     'save-bar': VUE_PRIMITIVE_ROOT,
     'reasoning-disclosure': VUE_PRIMITIVE_ROOT,
     'swipe-actions': VUE_PRIMITIVE_ROOT,
     'list-detail': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    'alphabet-index': VUE_PRIMITIVE_ROOT,
     repeater: VUE_PRIMITIVE_ROOT,
     'search-highlight': VUE_PRIMITIVE_ROOT,
     'inline-completion': VUE_PRIMITIVE_ROOT,
@@ -1605,6 +1619,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'alert-dialog': {
       file: 'packages/ui-svelte/src/alert-dialog/parts/AlertDialogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    citation: {
+      file: 'packages/ui-svelte/src/citation/parts/CitationRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'truncated-text': {
@@ -1837,6 +1855,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'alphabet-index': {
+      file: 'packages/ui-svelte/src/alphabet-index/parts/AlphabetIndexRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'search-highlight': {
       file: 'packages/ui-svelte/src/search-highlight/parts/SearchHighlightRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1899,6 +1921,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     log: {
       file: 'packages/ui-svelte/src/log/parts/LogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'wheel-picker': {
+      file: 'packages/ui-svelte/src/wheel-picker/parts/WheelPickerRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'save-bar': {
