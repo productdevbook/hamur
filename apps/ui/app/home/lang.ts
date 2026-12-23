@@ -1,4 +1,4 @@
-/** The languages of the bakery's pages, A to Z by their own names. English has no prefix in its addresses. */
+/** The languages of the translated pages, A to Z by their own names. English has no prefix in its addresses. */
 export const LANGS = [
   { code: 'de', tag: 'de', name: 'Deutsch', english: 'German', locale: 'de_DE' },
   { code: 'en', tag: 'en', name: 'English', english: 'English', locale: 'en_US' },
@@ -19,7 +19,7 @@ export const langOf = (code: Lang) => LANGS.find((lang) => lang.code === code)!
 /** The languages that have a prefix, as the `[lang]` routes list them. */
 export const PREFIXED = LANGS.map(({ code }) => code).filter((code) => code !== 'en')
 
-/** A bakery page's address (`/`, `/blog`, …) in a language. */
+/** A translated page's address (`/`, `/blog`, …) in a language. */
 export const inLang = (lang: Lang, path: string) =>
   lang === 'en' ? path : `/${lang}${path === '/' ? '' : path}`
 

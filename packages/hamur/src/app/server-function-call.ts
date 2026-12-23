@@ -21,7 +21,7 @@ import {
 } from "./function-page.ts"
 import type { FormNavigation } from "./forms.ts"
 import { isSkewAnswer, reloadForSkew } from "./reload.ts"
-import { followHref, hrefRedirect, isRedirect, madeByPage, type RedirectFlags } from "./redirect.ts"
+import { followHref, hrefRedirect, isRedirect, madeByPage, type AnswerFlags } from "./redirect.ts"
 import {
   BATCH_HEADER,
   BRAND,
@@ -104,7 +104,7 @@ const startedNavigations = (): number => getFunctionPage()?.navigations?.() ?? 0
  * only refreshes the page. Where nothing navigates `followHref` throws the redirect, which the caller gets from the call; any
  * other failure is logged.
  */
-function follow(to: string, { document, replace }: RedirectFlags, call: Follow): void {
+function follow(to: string, { document, replace, external }: AnswerFlags, call: Follow): void {
   const { written, navigations, ...how } = call
   if (written) dropCachedData()
   if (startedNavigations() !== navigations) {
@@ -117,6 +117,7 @@ function follow(to: string, { document, replace }: RedirectFlags, call: Follow):
       replace: how.replace === true || replace === true,
       written,
       ...(document ? { document } : {}),
+      ...(external ? { external } : {}),
     }).catch(reportNavigation)
   } catch (error) {
     reportNavigation(error)
@@ -180,7 +181,7 @@ async function answer(
     throw toHamurError(error)
   }
   if (kind === "redirect") {
-    const { redirect: to, ...flags } = parse(await response.text()) as { redirect: string } & RedirectFlags
+    const { redirect: to, ...flags } = parse(await response.text()) as { redirect: string } & AnswerFlags
     const target = hrefRedirect(to, flags)
     if (!hold?.(to)) follow(to, target, call)
     throw target
@@ -387,7 +388,7 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
     }
     const { results, decisions } = parse(await response.text()) as {
       results: Array<
-        { value?: unknown; error?: unknown; redirect?: string; failure?: unknown; status?: number } & RedirectFlags
+        { value?: unknown; error?: unknown; redirect?: string; failure?: unknown; status?: number } & AnswerFlags
       >
       decisions?: AuthzDecisions
     }

@@ -6,7 +6,7 @@
  * `?framework=`: the docs keep it there, and a /ui page (`lib/ui-framework.ts`) remembers it and
  * takes it out of the address.
  */
-import { Link, useMatches, useRoute } from '@hamur/adapter-react'
+import { useMatches, useRoute } from '@hamur/adapter-react'
 import { useEffect, useState } from 'react'
 import { UI_ON, type Area, type UiNavItem } from '../lib/nav'
 
@@ -64,27 +64,4 @@ export function useUiNav(): UiNavItem[] {
     if (nav) return nav
   }
   return []
-}
-
-/** A component page's line to its other half. */
-export function CrossLink({
-  href,
-  fw,
-  label,
-}: {
-  /** The other half's address, without the framework. */
-  href: string
-  fw: string
-  /** The headless component's name (Dialog for Sheet too). */
-  label: string
-}) {
-  const toUi = href.startsWith('/ui/')
-  return (
-    <p data-cross={toUi ? 'ui' : 'docs'}>
-      {toUi ? 'Want it styled?' : `Built on the headless ${label}.`}{' '}
-      <Link to={withFramework(href, fw)}>
-        {toUi ? `Open ${label} in the styled layer` : 'See its API in Docs'}
-      </Link>
-    </p>
-  )
 }

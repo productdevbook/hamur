@@ -45,7 +45,7 @@ export function uiNav(): UiNavItem[] {
   })
   const built = [
     ...items.map(({ name, title }) => entry(name, title)),
-    ...[...Object.keys(POINTERS), ...DOCS_ONLY].map((name) => entry(name)),
+    ...[...Object.keys(POINTERS), ...DOCS_ONLY].map((name) => ({ ...entry(name), pointer: true })),
   ]
   const soon = soonOf(new Set(built.map((item) => item.name))).map((name) => ({
     ...entry(name),

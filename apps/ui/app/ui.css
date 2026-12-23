@@ -41,6 +41,9 @@
   line-height: 0.98;
   overflow-wrap: anywhere;
 }
+.u-wall h1:lang(ja) {
+  word-break: auto-phrase;
+}
 .u-wall h1:focus-visible {
   outline: 0;
 }
@@ -270,14 +273,14 @@ kbd.u-cap {
 [data-wall='grey'] .u-wall .u-cap:not(.u-case *, [data-lit]) {
   --cap-side: var(--line-strong);
 }
-.u-wall .u-btn:not(.u-case *) {
+.u-wall .u-btn:not(.u-case *, .hm-landing *) {
   box-shadow: inset 0 0 0 2px var(--ink);
   color: var(--ink);
 }
-.u-wall .u-btn:not(.u-case *):hover {
+.u-wall .u-btn:not(.u-case *, .hm-landing *):hover {
   background: rgb(255 255 255 / 0.35);
 }
-.u-wall .u-btn[data-variant='primary']:not(.u-case *) {
+.u-wall .u-btn[data-variant='primary']:not(.u-case *, .hm-landing *) {
   background: #fff;
   box-shadow: none;
 }
@@ -327,7 +330,7 @@ kbd.u-cap {
 .u-prose > section > div + div > h3:first-child {
   margin-top: 34px;
 }
-.u-prose > section:not(.u-card) > div > * + * {
+.u-prose > section:not(.u-card) > div:not(.u-cmd, .u-codeblock, .dp-caps) > * + * {
   margin-top: 14px;
 }
 .u-prose :is(p, li, td, dd, figcaption) a:not([class], .cp-mount *, .ui-surface *) {
@@ -823,7 +826,7 @@ kbd.u-cap {
 /* The system draws no background colors: a cap shows its edge, and a lit or a pressed one its
    thicker one. */
 @media (forced-colors: active) {
-  :is(.u-act, .u-btn, .u-copy, .ip-chips button, .ip-field, .u-stage, .cp-stage) {
+  :is(.u-act, .u-btn, .u-copy, .ip-chips button, .ip-field, .cp-stage) {
     border: 1px solid ButtonText;
   }
   .ip-chips [aria-pressed='true'] {
@@ -848,80 +851,15 @@ kbd.u-cap {
   }
 }
 
-/* Pages that still draw their own head, boxes and fields. */
+/* Rows, notes and fields. */
 .u-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.u-mt {
-  margin-top: 16px;
-}
-.u-h3 {
-  font-size: 18px;
-}
-.u-meta {
-  color: var(--muted);
-  font-size: 15px;
-}
 .u-actions {
   flex-wrap: wrap;
   gap: 10px;
-}
-:is(.u-card, .u-box) {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.u-box > li + li {
-  border-top: 1px solid var(--line);
-}
-.u-card .u-tbl :is(th, td),
-.u-box .u-tbl :is(th, td) {
-  padding-left: 16px;
-}
-.u-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-}
-.u-stat {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 16px 18px;
-}
-.u-stat-v {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-.u-stat-v[data-mono] {
-  overflow: hidden;
-  font: 15px/32px var(--font-mono);
-  letter-spacing: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.u-stat-k {
-  color: var(--muted);
-  font-size: 15px;
-}
-.u-defs > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 24px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--line);
-}
-.u-defs > div > :first-child {
-  flex: 0 0 210px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-.u-defs > div > :last-child {
-  flex: 1 1 320px;
 }
 .u-callout {
   display: flex;
@@ -978,10 +916,4 @@ kbd.u-cap {
 .u-input[aria-invalid='true'],
 .u-field:has([aria-invalid='true']) {
   border-color: var(--danger);
-}
-.u-stage {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }

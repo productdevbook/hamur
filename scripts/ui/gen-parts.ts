@@ -349,7 +349,6 @@ const COMPONENTS = [
   'slider',
   'checkbox',
   'checkbox-group',
-  'slider',
   'field',
   'fieldset',
   'form',
@@ -373,16 +372,12 @@ const COMPONENTS = [
   'drawer',
   'drawer-provider',
   'toast',
-  'listbox',
-  'select',
   'combobox',
   'autocomplete',
   'menu',
   'context-menu',
   'menubar',
   'navigation-menu',
-  'combobox',
-  'autocomplete',
   'password-input',
   'password-input-input',
   'search-field',
@@ -527,217 +522,11 @@ const COMPONENTS = [
   'zoomable-view',
 ] as const
 
-/**
- * Ids of `COMPONENTS` a framework's lane has not moved yet: their parts are not generated or
- * checked for that framework. The lane that generates them deletes its entry; an entry whose
- * output already exists fails `--check` as stale.
- */
-/** The components `packages/ui-web/src/<id>/index.ts` defines (BN-554's first wave on). */
-const WEB_COMPONENTS: readonly string[] = [
-  'separator',
-  'button',
-  'toggle',
-  'meter',
-  'progress',
-  'csp-provider',
-  'direction-provider',
-  // BN-555, the popups on the `popup` capability.
-  'popover',
-  'popconfirm',
-  'truncated-text',
-  'tooltip',
-  'tooltip-provider',
-  'preview-card',
-  'dialog',
-  'alert-dialog',
-  'drawer',
-  'drawer-provider',
-  'toast',
-  // BN-557, the lists.
-  'listbox',
-  'select',
-  'combobox',
-  'autocomplete',
-  // BN-557, the menus.
-  'menu',
-  'context-menu',
-  'menubar',
-  'navigation-menu',
-  'spotlight',
-  'spotlight-command',
-  'input',
-  'avatar',
-  'switch',
-  'checkbox',
-  'checkbox-group',
-  'radio',
-  'radio-group',
-  'field',
-  'fieldset',
-  'form',
-  'number-field',
-  'slider',
-  'collapsible',
-  'otp-field',
-  'toggle-group',
-  'toolbar',
-  'tabs',
-  'accordion',
-  'accordion-item',
-  'scroll-area',
-  // BN-704, the rest.
-  'visually-hidden',
-  'skip-nav-link',
-  'presence',
-  'live-announcer',
-  'clipboard',
-  'focus-trap',
-  'composite',
-  'qr-code',
-  'agent-avatar',
-  // BN-704, the navigation lane.
-  'progress-group',
-  'progress-group-item',
-  'meter-group',
-  'meter-group-item',
-  'breadcrumb',
-  'pagination',
-  'segment-group',
-  'segment-group-item',
-  'stepper',
-  'timer',
-  'overflow-list',
-  // BN-704, the rest: the layout lane.
-  'splitter',
-  'floating-panel',
-  'carousel',
-  'marquee',
-  'tour',
-  'media-player',
-  // BN-705, the inputs: the text lane.
-  'password-input',
-  'password-input-input',
-  'search-field',
-  'search-field-input',
-  'masked-input',
-  'currency-input',
-  'phone-input',
-  'textarea-autosize',
-  'editable',
-  // BN-705, the inputs: the color lane.
-  'rating',
-  'rating-display',
-  'angle-slider',
-  'color-swatch',
-  'color-swatch-picker',
-  'color-picker',
-  'color-picker-area',
-  'color-picker-channel-slider',
-  'color-picker-wheel',
-  'color-picker-input',
-  // BN-705, the inputs: the collections lane.
-  'tag-group',
-  'tags-input',
-  'mention-input',
-  'token-field',
-  'signature-pad',
-  'file-upload',
-  'image-cropper',
-  // BN-706, the date components: the fields lane.
-  'date-field',
-  'date-time-field',
-  'time-field',
-  'duration-field',
-  'month-field',
-  'year-field',
-  // BN-706, the date components: the calendars lane.
-  'calendar',
-  'range-calendar',
-  'month-calendar',
-  'month-range-calendar',
-  'year-calendar',
-  'year-range-calendar',
-  'week-calendar',
-  // BN-706, the date components: the pickers lane.
-  'date-picker',
-  'date-range-picker',
-  'month-picker',
-  'month-range-picker',
-  'year-picker',
-  'year-range-picker',
-  'time-picker',
-  'time-range-picker',
-  'week-picker',
-  'scheduler',
-  // BN-707, the lists and trees: the lists lane.
-  'virtualizer',
-  'infinite-scroll',
-  'sortable-list',
-  'grid-list',
-  'emoji-picker',
-  'transfer-list',
-  'transfer-list-list',
-  'data-table',
-  'treegrid',
-  // BN-707, the lists and trees: the trees lane.
-  'tree',
-  'tree-group',
-  'tree-select',
-  'tree-select-group',
-  'cascader',
-  'json-tree-view',
-  'json-tree-view-group',
-  'sidebar',
-  'sidebar-group',
-  'sidebar-menu-item',
-  'lightbox',
-  'calendar-heatmap',
-  'availability-grid',
-  'prompt-input',
-  'prompt-input-input',
-  'image-compare',
-  'bottom-navigation',
-  'bottom-navigation-item',
-  'section-nav',
-  'section-nav-item',
-  'table-of-contents',
-  'table-of-contents-item',
-  'sticky',
-  'header',
-  'header-row',
-  'announcement-banner',
-  'announcement-banner-item',
-  'drill-down-menu',
-  'drill-down-menu-level',
-  'log',
-  'link-card',
-  'wheel-picker',
-  'wheel-picker-column',
-  'loading-overlay',
-  'alphabet-index',
-  'citation',
-  'save-bar',
-  'repeater',
-  'voice-recorder',
-  'search-highlight',
-  'inline-completion',
-  'inline-completion-input',
-  'reasoning-disclosure',
-  'rolling-number',
-  'message-thread',
-  'message-thread-message',
-  'message-thread-branches',
-  'payment-card',
-  'payment-card-number',
-  'payment-card-expiry',
-  'payment-card-cvc',
-  'camera-capture',
-  'stories',
-  'swipe-actions',
-  'animated-image',
-  'list-detail',
-  'zoomable-view',
-]
+const targets = new Set<string>()
+for (const id of [...BUILT_IN, ...COMPONENTS]) {
+  if (targets.has(id)) throw new Error(`gen-parts: duplicate target "${id}"`)
+  targets.add(id)
+}
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
 const WEB_INNER: Record<string, Readonly<Record<string, string>>> = {
@@ -863,12 +652,6 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
     parts: 'hamur-drill-down-menu',
   },
   'section-nav-item': { root: 'hamur-section-nav-item', parts: 'hamur-section-nav' },
-}
-
-const PENDING: Record<string, readonly string[]> = {
-  // M15 (decision 92): the web package's components arrive with BN-554 to BN-558; the ids of
-  // `WEB_COMPONENTS` have theirs.
-  web: COMPONENTS.filter((id) => !WEB_COMPONENTS.includes(id)),
 }
 
 /** A Combobox part that an Autocomplete takes too: it also answers to `hamurAutocomplete<Part>`. */
@@ -11916,7 +11699,10 @@ const OXFMT = JSON.parse(readFileSync(resolve(ROOT, 'scripts/ui/oxfmt.config.jso
 
 /** The files a target's framework output holds, by path from the repository root. */
 export async function generate(id: string, framework: string) {
-  const target = await targetOf(id)
+  return render(id, framework, await targetOf(id))
+}
+
+async function render(id: string, framework: string, target: Target) {
   const output = target.outputs[framework]
   if (!output) throw new Error(`gen-parts: "${id}" has no ${framework} output.`)
   const files = FRAMEWORKS[framework]({
@@ -11952,12 +11738,17 @@ export async function generate(id: string, framework: string) {
 const WEB_MANIFEST = 'packages/ui-web/custom-elements.json'
 
 /** The web package's `custom-elements.json`: the modules of the components it defines. */
-async function webManifest() {
+async function webManifest(manifests: Map<string, string>) {
   const modules: unknown[] = []
-  for (const id of new Set(COMPONENTS)) {
-    if (PENDING.web?.includes(id) || !(await targetOf(id)).outputs.web) continue
-    const { files } = await generate(id, 'web')
-    modules.push(...JSON.parse(files['custom-elements.json']).modules)
+  for (const id of COMPONENTS) {
+    // A single-target invocation still checks or writes the complete package manifest.
+    let json = manifests.get(id)
+    if (json === undefined) {
+      const target = await targetOf(id)
+      if (!target.outputs.web) continue
+      json = (await render(id, 'web', target)).files['custom-elements.json']
+    }
+    modules.push(...JSON.parse(json).modules)
   }
   const manifest = `${JSON.stringify({ schemaVersion: MANIFEST_SCHEMA, modules }, null, 2)}\n`
   return (await format('custom-elements.json', manifest, OXFMT)).code
@@ -11969,7 +11760,12 @@ const onDisk = (dir: string) =>
 
 /** Writes the files of a target's framework output, replacing the folder. */
 export async function write(id: string, framework: string) {
-  const { dir, files } = await generate(id, framework)
+  return writeFiles(await generate(id, framework))
+}
+
+type Output = Awaited<ReturnType<typeof generate>>
+
+function writeFiles({ dir, files }: Output) {
   rmSync(resolve(ROOT, dir), { recursive: true, force: true })
   mkdirSync(resolve(ROOT, dir), { recursive: true })
   for (const [name, content] of Object.entries(files))
@@ -11977,29 +11773,39 @@ export async function write(id: string, framework: string) {
   return { dir, count: Object.keys(files).length }
 }
 
-/** The files on disk that differ from what the descriptors give, or that the generator does not make. */
-export async function stale(ids: string[], frameworks: string[]) {
-  const found: string[] = []
+/** Resolve each target once and keep its generated Web manifest for the package step. */
+async function visitOutputs(
+  ids: string[],
+  frameworks: string[],
+  visit: (output: Output, id: string, framework: string) => void,
+) {
+  const manifests = new Map<string, string>()
   for (const id of ids) {
     const target = await targetOf(id)
     for (const framework of frameworks) {
       if (!target.outputs[framework]) continue
-      if (PENDING[framework]?.includes(id)) {
-        const dir = target.outputs[framework].dir
-        if (existsSync(resolve(ROOT, dir)))
-          found.push(`${dir} (pending for ${framework}: delete its PENDING entry)`)
-        continue
-      }
-      const { dir, files } = await generate(id, framework)
-      for (const [name, content] of Object.entries(files)) {
-        const file = resolve(ROOT, dir, name)
-        if (!existsSync(file) || readFileSync(file, 'utf8') !== content) {
-          found.push(relative(ROOT, file))
-        }
-      }
-      for (const name of onDisk(dir)) if (!(name in files)) found.push(`${dir}/${name}`)
+      const output = await render(id, framework, target)
+      if (framework === 'web') manifests.set(id, output.files['custom-elements.json'])
+      visit(output, id, framework)
     }
   }
+  return manifests
+}
+
+function checkFiles({ dir, files }: Output, found: string[]) {
+  for (const [name, content] of Object.entries(files)) {
+    const file = resolve(ROOT, dir, name)
+    if (!existsSync(file) || readFileSync(file, 'utf8') !== content) {
+      found.push(relative(ROOT, file))
+    }
+  }
+  for (const name of onDisk(dir)) if (!(name in files)) found.push(`${dir}/${name}`)
+}
+
+/** The files on disk that differ from what the descriptors give, or that the generator does not make. */
+export async function stale(ids: string[], frameworks: string[]) {
+  const found: string[] = []
+  await visitOutputs(ids, frameworks, (output) => checkFiles(output, found))
   return found
 }
 
@@ -12022,13 +11828,14 @@ async function main() {
     console.error('usage: bun scripts/ui/gen-parts.ts <id> --framework <name> [--check]')
     process.exit(1)
   }
-  const ids = id ? [id] : [...BUILT_IN, ...COMPONENTS]
+  const ids = id ? [id] : [...targets]
   if (check) {
-    const found = await stale(ids, frameworks)
+    const found: string[] = []
+    const manifests = await visitOutputs(ids, frameworks, (output) => checkFiles(output, found))
     if (
       frameworks.includes('web') &&
       (!existsSync(resolve(ROOT, WEB_MANIFEST)) ||
-        readFileSync(resolve(ROOT, WEB_MANIFEST), 'utf8') !== (await webManifest()))
+        readFileSync(resolve(ROOT, WEB_MANIFEST), 'utf8') !== (await webManifest(manifests)))
     )
       found.push(WEB_MANIFEST)
     if (found.length) {
@@ -12041,15 +11848,12 @@ async function main() {
     console.log('gen-parts: every generated file is current')
     return
   }
-  for (const target of ids) {
-    for (const framework of frameworks) {
-      if (!(await targetOf(target)).outputs[framework]) continue
-      const { dir, count } = await write(target, framework)
-      console.log(`gen-parts: ${framework} ${target}: ${count} files in ${dir}`)
-    }
-  }
+  const manifests = await visitOutputs(ids, frameworks, (output, target, framework) => {
+    const { dir, count } = writeFiles(output)
+    console.log(`gen-parts: ${framework} ${target}: ${count} files in ${dir}`)
+  })
   if (frameworks.includes('web')) {
-    writeFileSync(resolve(ROOT, WEB_MANIFEST), await webManifest())
+    writeFileSync(resolve(ROOT, WEB_MANIFEST), await webManifest(manifests))
     console.log(`gen-parts: web: ${WEB_MANIFEST}`)
   }
 }

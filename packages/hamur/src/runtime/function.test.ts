@@ -248,6 +248,7 @@ test("a returned or thrown redirect() answers 200 x-hamur-fn: redirect with the 
       },
     }),
     away: defineHandler({ handler: () => redirect("https://evil.example/") }),
+    paid: defineHandler({ handler: () => redirect("https://pay.example/", { external: true }) }),
   })
   for (const [id, to] of [
     [ID, "/done"],
@@ -263,6 +264,7 @@ test("a returned or thrown redirect() answers 200 x-hamur-fn: redirect with the 
   const logged = spyOn(console, "error").mockImplementation(() => {})
   restores.push(() => logged.mockRestore())
   expect((await post("away", null)).status).toBe(500)
+  expect(await body(await post("paid", null))).toEqual({ redirect: "https://pay.example/", external: true })
 })
 
 test("a redirect to a { query } location is answered relative, for the page that called to resolve", async () => {

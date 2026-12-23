@@ -61,6 +61,23 @@ test("a delete that could not remove the object file is done by the next one", a
   expect([await readdir(join(base, "objects")), await readdir(join(base, "meta"))]).toEqual([[], []])
 })
 
+test("a failed metadata rename removes both staged files and keeps the previous object", async () => {
+  const base = await tempDir()
+  const blob = fsStore(base)
+  await blob.put("held", "before")
+  const previous = await readdir(join(base, "objects"))
+  const meta = join(base, "meta", "held.json")
+  const contents = await readFile(meta)
+  await rm(meta)
+  await mkdir(meta)
+  await expect(blob.put("held", "after")).rejects.toThrow()
+  expect(await readdir(join(base, "objects"))).toEqual(previous)
+  expect(await readdir(join(base, "tmp"))).toEqual([])
+  await rm(meta, { recursive: true })
+  await Bun.write(meta, contents)
+  expect(await (await blob.get("held"))?.text()).toBe("before")
+})
+
 test("racing puts to one pathname leave exactly the object file the metadata names", async () => {
   const base = await tempDir()
   const blob = fsStore(base)

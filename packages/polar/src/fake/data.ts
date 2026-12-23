@@ -1,0 +1,241 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { dirname } from "node:path"
+import { replaceFile } from "hamur/server/internal"
+import type { PolarInterval } from "../types.ts"
+
+export interface FakeCustomer {
+  id: string
+  createdAt: string
+  /** `null` for a guest. A customer who is deleted keeps it, and another one may have it then. */
+  externalId: string | null
+  email: string
+  name: string | null
+  metadata: Record<string, unknown>
+  deletedAt: string | null
+}
+
+export interface FakeCheckout {
+  id: string
+  secret: string
+  createdAt: string
+  expiresAt: string
+  paid: boolean
+  /** How many more answers call the paid checkout `confirmed`. */
+  confirming: number
+  /** The last try was declined, which the page says. */
+  declined: boolean
+  /** The external IDs of the products it offers; the first is sold. */
+  products: string[]
+  /** Polar's ID of the customer, known at the start or once it is paid. */
+  customer: string | null
+  externalCustomerId: string | null
+  email: string | null
+  name: string | null
+  ip: string | null
+  successUrl: string | null
+  returnUrl: string | null
+  allowTrial: boolean
+  metadata: Record<string, unknown>
+}
+
+export interface FakeSession {
+  id: string
+  token: string
+  createdAt: string
+  expiresAt: string
+  customer: string
+  returnUrl: string | null
+}
+
+export interface FakeSubscription {
+  id: string
+  createdAt: string
+  customer: string
+  product: string
+  interval: PolarInterval
+  checkout: string | null
+  status: "active" | "past_due" | "canceled"
+  periodStart: string
+  periodEnd: string
+  cancelAtPeriodEnd: boolean
+  canceledAt: string | null
+  endsAt: string | null
+  endedAt: string | null
+  pastDueAt: string | null
+  /** What changes with the next period. The fake changes a plan at once, so only a test writes one. */
+  pending?: { product: string | null; fields?: Record<string, unknown> }
+  metadata: Record<string, unknown>
+}
+
+export interface FakeOrder {
+  id: string
+  createdAt: string
+  number: number
+  customer: string
+  product: string
+  subscription: string | null
+  checkout: string | null
+  reason: "purchase" | "subscription_create" | "subscription_cycle" | "subscription_update"
+  paid: boolean
+  /** The price, without the tax on top of it, as is what was refunded of it. */
+  amount: number
+  tax: number
+  refunded: number
+  /** The period it pays for. */
+  period: { start: string; end: string } | null
+  metadata: Record<string, unknown>
+}
+
+/** A benefit that a subscription or an order opened. */
+export interface FakeGrant {
+  id: string
+  createdAt: string
+  customer: string
+  benefit: string
+  source: string
+}
+
+export interface FakeUsage {
+  /** The `external_id` of the event. */
+  id: string | null
+  externalCustomerId: string
+  name: string
+  at: string
+  amount: number
+}
+
+/** What a customer had before their subscription was changed, which the next `reads` of their state still give. */
+export interface FakeStale {
+  customer: string
+  reads: number
+  state: unknown
+}
+
+/** A webhook the app has not taken yet. */
+export interface FakeWebhook {
+  id: string
+  type: string
+  body: string
+}
+
+export interface FakeData {
+  createdAt: string
+  /** The last time the fake gave, in milliseconds. */
+  clock: number
+  customers: FakeCustomer[]
+  checkouts: FakeCheckout[]
+  sessions: FakeSession[]
+  subscriptions: FakeSubscription[]
+  orders: FakeOrder[]
+  grants: FakeGrant[]
+  usage: FakeUsage[]
+  webhooks: FakeWebhook[]
+  /** Webhooks wait until they are released. */
+  held: boolean
+  /** The status every call fails with. */
+  failure: number | null
+  /** For how many answers a payment is `confirmed`, and a state the old one after a change. */
+  lag: { payment: number; state: number }
+  stale: FakeStale[]
+}
+
+/** One change: the data, and a clock that never gives one time twice, so of two states the later one is always known. */
+export interface Change {
+  data: FakeData
+  now(): string
+}
+
+export interface FakeStore {
+  /** Runs `work` on the data, one at a time, and writes what it changed; a `work` that throws changes nothing. */
+  change<T>(work: (change: Change) => T): Promise<T>
+}
+
+export const emptyData = (now: number): FakeData => ({
+  createdAt: new Date(now).toISOString(),
+  clock: 0,
+  customers: [],
+  checkouts: [],
+  sessions: [],
+  subscriptions: [],
+  orders: [],
+  grants: [],
+  usage: [],
+  webhooks: [],
+  held: false,
+  failure: null,
+  lag: { payment: 0, state: 0 },
+  stale: [],
+})
+
+async function textOf(file: string): Promise<string | undefined> {
+  try {
+    return await readFile(file, "utf8")
+  } catch (error) {
+    if ((error as { code?: string }).code === "ENOENT") return undefined
+    throw error
+  }
+}
+
+function dataOf(text: string | undefined, now: number): FakeData {
+  try {
+    return text === undefined ? emptyData(now) : { ...emptyData(now), ...(JSON.parse(text) as FakeData) }
+  } catch {
+    return emptyData(now)
+  }
+}
+
+/** All but the clock, which a call that only reads moves on too. */
+const contentOf = (data: FakeData): string => JSON.stringify({ ...data, clock: 0 })
+
+/** What a process keeps of one file: `hamur dev` loads this module anew at each change, and both instances use the file. */
+export interface Shared {
+  clock: number
+  work: Promise<unknown>
+  sending: Promise<unknown>
+  secret: string
+}
+
+const KEY = Symbol.for("hamur.polar.fake")
+const registry = globalThis as typeof globalThis & { [KEY]?: Map<string, Shared> }
+
+const newSecret = () => `whsec_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))}`
+
+export function sharedOf(file: string): Shared {
+  const files = (registry[KEY] ??= new Map())
+  let shared = files.get(file)
+  if (!shared) {
+    shared = { clock: 0, work: Promise.resolve(), sending: Promise.resolve(), secret: newSecret() }
+    files.set(file, shared)
+  }
+  return shared
+}
+
+export function createStore(file: string, clock: () => number): FakeStore {
+  const shared = sharedOf(file)
+  async function run<T>(work: (change: Change) => T): Promise<T> {
+    const text = await textOf(file)
+    const data = dataOf(text, clock())
+    const read = text === undefined ? undefined : contentOf(data)
+    const result = work({
+      data,
+      now() {
+        shared.clock = data.clock = Math.max(clock(), shared.clock + 1, data.clock + 1)
+        return new Date(data.clock).toISOString()
+      },
+    })
+    if (contentOf(data) === read) return result
+    const next = `${JSON.stringify(data, null, 2)}\n`
+    const temporary = `${file}.${crypto.randomUUID()}.tmp`
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(temporary, next)
+    await replaceFile(temporary, file, next)
+    return result
+  }
+  return {
+    change(work) {
+      const result = shared.work.then(() => run(work))
+      shared.work = result.catch(() => undefined)
+      return result
+    },
+  }
+}

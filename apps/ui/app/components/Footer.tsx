@@ -16,7 +16,7 @@ export function Footer({ t }: { t: Chrome }) {
         ['/components', t.foot.uiDocs],
         [SERVER_URL, t.foot.serverDocs],
         ...(UI_ON ? [['/ui', t.nav.styled] as [string, string]] : []),
-        ['/nuxt', t.foot.integrations],
+        ['/integrations', t.foot.integrations],
         ['/mcp', 'MCP'],
       ],
     ],

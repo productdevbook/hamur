@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, link, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
@@ -159,15 +159,27 @@ test("hamur build leaves no trace of a dev handler in .output", async () => {
   expect(scanned).toBeGreaterThan(0)
 }, 120_000)
 
-test("a watched file outside the app restarts hamur dev; a sibling in its folder does not", async () => {
+test(
+  "a watched file outside the app restarts hamur dev; a sibling in its folder does not",
+  () => outsideSave(false),
+  90_000,
+)
+
+test("a watched file outside the app restarts dev even without an event for its name", () => outsideSave(true), 90_000)
+
+async function outsideSave(alias: boolean) {
   const root = await app()
   const outside = await mkdtemp(join(tmpdir(), "hamur-dev-handlers-outside-"))
   roots.push(outside)
-  await writeFile(join(outside, "watched.txt"), "1")
+  const watched = join(outside, "watched.txt")
+  const save = alias ? join(outside, "alias.txt") : watched
+  await writeFile(watched, "1")
+  // A directory watch sees a write through a hard link under the link's name only.
+  if (alias) await link(watched, save)
   await writeFile(join(outside, "sibling.txt"), "1")
   await Bun.write(
     join(root, "modules/mock.ts"),
-    `import { addWatchFile, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "outside" }, setup() { addWatchFile(${JSON.stringify(join(outside, "watched.txt"))}); } });\n`,
+    `import { addWatchFile, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "outside" }, setup() { addWatchFile(${JSON.stringify(watched)}); } });\n`,
   )
   const port = freePort()
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port), "--host", "127.0.0.1"], {
@@ -194,7 +206,7 @@ test("a watched file outside the app restarts hamur dev; a sibling in its folder
   )
   const restarts = () => output.split("\n").filter((line) => line.includes("changed; restarting"))
   await writeFile(join(outside, "sibling.txt"), "2")
-  await writeFile(join(outside, "watched.txt"), "2")
+  await writeFile(save, "2")
   await until(
     async () => restarts(),
     (lines) => lines.length > 0,
@@ -204,4 +216,4 @@ test("a watched file outside the app restarts hamur dev; a sibling in its folder
   expect(restarts()).toHaveLength(1)
   expect(restarts()[0]).toContain("watched.txt")
   expect(restarts().filter((line) => line.includes("sibling.txt"))).toEqual([])
-}, 90_000)
+}

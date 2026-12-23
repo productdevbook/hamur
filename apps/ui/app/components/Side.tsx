@@ -35,6 +35,11 @@ function Entries({ entries }: { entries: NavEntry[] }) {
             <NavLink to={entry.href}>
               {entry.label}
               {entry.tag && <span className="u-tag">{entry.tag}</span>}
+              {entry.count && (
+                <span className="u-tag" data-count="">
+                  {entry.count}
+                </span>
+              )}
             </NavLink>
           ) : (
             <span>

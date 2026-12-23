@@ -17,6 +17,8 @@ export function Keyboard({
   rows,
   ids,
   label,
+  rest = 'Press Enter to go to the example, or press a key here.',
+  about = `The table under Keyboard says what each key does in ${label}.`,
 }: {
   /** The element with the example in it. */
   stage: RefObject<HTMLElement | null>
@@ -24,6 +26,10 @@ export function Keyboard({
   /** The components on the stage, by their docs id, the page's first. */
   ids: string[]
   label: string
+  /** What it says before the example has focus. */
+  rest?: string
+  /** Where a screen reader finds what the keys do. */
+  about?: string
 }) {
   const board = useRef<HTMLDivElement>(null)
   const [state, setState] = useState(RESTING)
@@ -67,15 +73,9 @@ export function Keyboard({
         <span className="u-keys-count" data-keys-lit={count}>
           {count === 1 ? '1 key answers now' : `${count} keys answer now`}
         </span>
-        <span>
-          {state.said ||
-            (state.focused
-              ? 'Press one of the lit keys.'
-              : 'Press Enter to go to the example, or press a key here.')}
-        </span>
+        <span>{state.said || (state.focused ? 'Press one of the lit keys.' : rest)}</span>
         <span className="sr">
-          The table under Keyboard says what each key does in {label}. Your own keyboard does the
-          same as these buttons once the example has focus.
+          {about} Your own keyboard does the same as these buttons once the example has focus.
         </span>
       </p>
     </div>

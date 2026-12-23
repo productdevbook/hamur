@@ -10,11 +10,12 @@ import {
   type FocusEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react'
 import { drawnKeys, KEYS, keyName } from '../lib/keys'
-import { exampleStyles } from '../lib/examples'
 import { pageOf, type DocPage } from '../lib/pages'
 import { Cap } from './Cap'
+import { useExampleStyles, useNear } from './near'
 import { Example } from './Stage'
 import '../lib/peek.css'
 
@@ -41,6 +42,8 @@ export function usePeek(first: string) {
   const rowOf = (target: EventTarget) =>
     (target as Element).closest<HTMLElement>('a[data-component]')?.dataset.component
   return {
+    /** The row's `data-component`. */
+    id,
     page: pageOf(id)!,
     /** The look opens under its row, not beside the list. */
     inline: narrow && asked,
@@ -89,23 +92,36 @@ const keysOfPage = (page: DocPage) => {
   return drawnKeys([{ chords: [names], does: '', part: '' }])
 }
 
-export function Peek({ page, href }: { page: DocPage; href: string }) {
+export function Peek({
+  page,
+  href,
+  words = { open: `Open ${page.label}`, none: 'It lists no keys of its own.' },
+  children,
+}: {
+  page: DocPage
+  href: string
+  /** The link's text and what a component with no keys says, on a page with words of its own. */
+  words?: { open: string; none: string }
+  /** What stands between the keys and the link. */
+  children?: ReactNode
+}) {
   const keys = keysOfPage(page)
   return (
     <aside className="u-peek" aria-label="Preview" data-peek={page.id}>
-      <Live page={page} />
+      <LiveLook page={page} />
       <h3>{page.label}</h3>
-      {page.blurb && <p>{page.blurb}</p>}
+      {page.blurb && <p lang="en">{page.blurb}</p>}
       <p>
         {keys.length > 0 ? (
           keys.map((key) => <Cap key={key} name={key} />)
         ) : (
-          <span className="u-muted">It lists no keys of its own.</span>
+          <span className="u-muted">{words.none}</span>
         )}
       </p>
+      {children}
       <p>
         <a className="u-btn" data-variant="primary" href={href}>
-          Open {page.label}
+          {words.open}
         </a>
       </p>
     </aside>
@@ -113,37 +129,10 @@ export function Peek({ page, href }: { page: DocPage; href: string }) {
 }
 
 /** The example, once the look is near the window and its stylesheet has loaded. */
-function Live({ page }: { page: DocPage }) {
+export function LiveLook({ page }: { page: DocPage }) {
   const box = useRef<HTMLDivElement>(null)
-  const [near, setNear] = useState(false)
-  const [ready, setReady] = useState('')
-  useEffect(() => {
-    const seen = new IntersectionObserver(
-      (entries) => entries.some((entry) => entry.isIntersecting) && setNear(true),
-      { rootMargin: '200px' },
-    )
-    seen.observe(box.current!)
-    return () => seen.disconnect()
-  }, [])
-  useEffect(() => {
-    if (!near) return
-    let live = true
-    const sheet = document.createElement('link')
-    sheet.rel = 'stylesheet'
-    const show = () => live && setReady(page.id)
-    sheet.onload = show
-    sheet.onerror = show
-    void exampleStyles(page.id).then((url) => {
-      if (!live) return
-      if (!url) return show()
-      sheet.href = url
-      document.head.append(sheet)
-    })
-    return () => {
-      live = false
-      sheet.remove()
-    }
-  }, [near, page.id])
+  const near = useNear(box)
+  const ready = useExampleStyles(near ? page.id : null)
   // An example that focuses itself as it opens would take the reader out of the list.
   const shownAt = useRef(0)
   useEffect(() => {

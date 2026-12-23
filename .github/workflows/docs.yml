@@ -60,7 +60,12 @@ jobs:
           done
           check() {
             path="${1#.}"; path="${path%index.html}"; path="${path%/}"; path="${path:-/}"
-            status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 2 --retry-all-errors "https://server.hamur.dev${path}" || true)
+            # A page that is new in this deploy answers 404 until every edge location has it.
+            for attempt in 1 2 3 4 5 6; do
+              status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 2 --retry-all-errors "https://server.hamur.dev${path}" || true)
+              [ "$status" = 404 ] || break
+              sleep 5
+            done
             case "$status" in
               200) ;;
               3??) echo "::error::${path} answered ${status}, a redirect: pages are linked and served without a trailing slash"; return 1 ;;

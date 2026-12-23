@@ -4,64 +4,62 @@
  * (`packages/ui/docs/installation.ts`), then the theme and a first component from this site's
  * registry, and the `cn` helper every item imports. An app the proof does not create yet (Nuxt,
  * SolidStart) says why and points at the proven app of its framework. The tabs follow the
- * section's framework (its first app), and choosing a tab of another framework changes it.
+ * section's framework (its first app), and choosing a tab of another framework changes it. The app
+ * is in the address (`?app=`), so the page is rendered for each request and not ahead of it.
  */
-import { read, useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead, useRoute, useRouter } from '@hamur/adapter-react'
 import { getUiInstallation } from '#server'
 import { Tabs } from '@hamur/ui-react/tabs'
-import { useState } from 'react'
-import { frameworks } from '../../../../ui-showcase/src/site'
 import type {
   App,
   Command as StepCommand,
   ProvenApp,
   Step,
 } from '../../../../../packages/ui/docs/installation'
-import { Code } from '../../components/Code'
-import { Command } from '../../components/parts'
-import { EmittedFile, UiLayout, UiSection, addCommand } from '../../components/UiLayout'
+import { track } from '../../../../ui-showcase/src/api'
+import { Case, Command, Section, Steps, Wall } from '../../components/parts'
+import { Article } from '../../components/Shell'
+import {
+  EmittedFile,
+  FileBlock,
+  UiLayout,
+  UiPager,
+  addCommand,
+  uiLinks,
+} from '../../components/UiLayout'
 import { named } from '../../lib/live'
 
 /** A command as a person types it (the proof's prompt answers left out). */
 const typed = (command: StepCommand) => [command.cmd, ...command.args].join(' ')
 
-function StepFile({ name, code, lang }: { name: string; code: string; lang: string }) {
-  return (
-    <div className="u-box ui-file">
-      <div className="u-codebar">
-        <span className="u-codename">{name}</span>
-      </div>
-      <Code code={code} lang={lang} />
-    </div>
-  )
-}
-
-function StepBody({ step, fw }: { step: Step; fw: string }) {
+function StepBody({ step, at, fw }: { step: Step; at: number; fw: string }) {
   switch (step.kind) {
     case 'run':
       return (
         <>
           {step.commands.map((command, i) => (
-            <div key={i} className={i > 0 ? 'u-mt' : undefined}>
-              <Command command={typed(command)} />
-            </div>
+            <Command
+              key={i}
+              command={typed(command)}
+              label={`Step ${at} command${step.commands.length > 1 ? ` ${i + 1}` : ''}`}
+            />
           ))}
         </>
       )
     case 'write':
-      return <StepFile name={step.path} code={step.content} lang={step.lang} />
+      return <FileBlock name={step.path} code={step.content} lang={step.lang} />
     case 'json':
       return (
-        <StepFile
+        <FileBlock
           name={step.paths.join(', ')}
           code={JSON.stringify(step.merge, null, 2)}
           lang="typescript"
         />
       )
     case 'replace':
-      return <StepFile name={step.path} code={`${step.to}\n`} lang={step.lang} />
+      return <FileBlock name={step.path} code={`${step.to}\n`} lang={step.lang} />
     case 'adapter':
-      return <Command command={named(`npm install @hamur/ui-${fw}`)} />
+      return <Command command={named(`npm install @hamur/ui-${fw}`)} label={`Step ${at} command`} />
   }
 }
 
@@ -77,25 +75,29 @@ function ProvenSteps({
   const fw = app.framework
   const dir = app.items
   return (
-    <ol className="ui-steps" data-ui-steps={app.id}>
+    <Steps>
       {app.steps.map((step, i) => (
         <li key={i} data-ui-step={step.kind}>
-          <p className="u-p">{step.text}</p>
-          <StepBody step={step} fw={fw} />
+          <p>{step.text}</p>
+          <StepBody step={step} at={i + 1} fw={fw} />
         </li>
       ))}
       <li data-ui-step="add">
-        <p className="u-p">
+        <p>
           Add the theme (<a href="/ui/theming">Theming</a>), then any component (
           <a href="/ui/cli">CLI</a>):
         </p>
-        <Command command={addCommand(fw, `${origin}/r/${dir}/theme-neutral.json`, tools)} />
-        <div className="u-mt">
-          <Command command={addCommand(fw, `${origin}/r/${dir}/dialog.json`, tools)} />
-        </div>
-        <p className="u-note">Dialog pulls Button and the cn helper by their URLs.</p>
+        <Command
+          command={addCommand(fw, `${origin}/r/${dir}/theme-neutral.json`, tools)}
+          label="Theme command"
+        />
+        <Command
+          command={addCommand(fw, `${origin}/r/${dir}/dialog.json`, tools)}
+          label="Dialog command"
+        />
+        <p>Dialog pulls Button and the cn helper by their URLs.</p>
       </li>
-    </ol>
+    </Steps>
   )
 }
 
@@ -104,79 +106,75 @@ export const reads = { page: read(getUiInstallation) }
 export default function UiInstallation() {
   const { origin, apps, tools, utils } = useData(reads).page
   useHead({ title: 'Installation · UI', meta: [{ name: 'robots', content: 'noindex' }] })
-  // The tab the reader picked; it counts only while it belongs to the section's framework, so a
-  // change in the header's menu shows that framework's first app.
-  const [picked, setPicked] = useState<string | null>(null)
+  const { query } = useRoute()
+  const { navigate } = useRouter()
+  const asked = apps.find((a) => a.id === query.app)
   return (
-    <UiLayout
-      section="Getting started"
-      title="Installation"
-      lead="Set up an app the way the registry's proof does, then add the theme and a component."
-      toc={[
-        { id: 'app', label: 'Set up the app' },
-        { id: 'utils', label: 'The cn helper' },
-      ]}
-    >
-      {(fw, setFramework) => {
-        const current =
-          apps.find((a) => a.id === picked && a.framework === fw.id) ??
-          apps.find((a) => a.framework === fw.id && a.proven) ??
-          apps[0]
+    <UiLayout framework={asked?.framework}>
+      {(fw) => {
+        const current = asked ?? apps.find((a) => a.framework === fw.id && a.proven) ?? apps[0]
         const choose = (id: string) => {
           const next = apps.find((a) => a.id === id)
           if (!next) return
-          setPicked(next.id)
-          if (next.framework !== fw.id) setFramework(next.framework)
+          void navigate(`/ui/installation?app=${next.id}`, {
+            replace: true,
+            shallow: true,
+            scroll: false,
+          })
+          if (next.framework !== fw.id) track('framework_switch', { framework: next.framework })
         }
         return (
-          <>
-            <UiSection id="app" title="Set up the app">
-              <p className="u-p">
-                Each proven tab is what <code>packages/ui/scripts/shadcn-proof.ts</code> runs: it
-                creates the app with these commands and files, adds the items with the CLI, then
-                type-checks and builds the app. The proof also answers the tools&apos; prompts,
-                which you answer yourself.
-              </p>
-              <Tabs.Root
-                value={current.id}
-                onValueChange={(v) => choose(String(v))}
-                className="u-card"
-              >
-                <Tabs.List className="u-tabs" aria-label="App">
-                  {apps.map((a: App) => {
-                    const info = frameworks.find((f) => f.id === a.framework)
-                    return (
-                      <Tabs.Tab
-                        key={a.id}
-                        value={a.id}
-                        className="u-tab"
-                        data-framework={a.framework}
-                        data-ui-app={a.id}
-                      >
-                        <span
-                          className="ds-dot"
-                          style={{ background: info?.color }}
-                          aria-hidden="true"
-                        />
-                        {a.label}
-                      </Tabs.Tab>
-                    )
-                  })}
+          <Tabs.Root value={current.id} onValueChange={(v) => choose(String(v))}>
+            <Wall
+              title="Pick your app"
+              lead="The steps change with it. Each proven app is created, filled and built by a script in the repository, with these same commands."
+            >
+              <Case join>
+                <Tabs.List className="ui-caps" aria-label="App">
+                  {apps.map((a: App) => (
+                    <Tabs.Tab
+                      key={a.id}
+                      value={a.id}
+                      className="u-cap"
+                      style={{ width: 'auto' }}
+                      data-lit={a.id === current.id ? '' : undefined}
+                      data-framework={a.framework}
+                      data-ui-app={a.id}
+                    >
+                      {a.label}
+                    </Tabs.Tab>
+                  ))}
                 </Tabs.List>
-                <Tabs.Panel value={current.id} className="ui-pad" data-ui-install={current.id}>
+              </Case>
+            </Wall>
+            <Article
+              toc={[
+                { id: 'app', label: 'Set up the app' },
+                { id: 'utils', label: 'The cn helper' },
+              ]}
+              links={uiLinks('packages/ui/docs/installation.ts')}
+            >
+              <Section id="app" title="Set up the app">
+                <Tabs.Panel value={current.id} data-ui-install={current.id}>
                   {current.proven ? (
-                    <ProvenSteps app={current} origin={origin} tools={tools} />
+                    <>
+                      <p>
+                        The proof, <code>packages/ui/scripts/shadcn-proof.ts</code>, also answers
+                        the tools&apos; prompts, which you answer yourself.
+                      </p>
+                      <ProvenSteps app={current} origin={origin} tools={tools} />
+                    </>
                   ) : (
                     <div data-ui-unproven={current.id}>
-                      <p className="u-p">
+                      <p>
                         <b>Not proven yet.</b> {current.reason}
                       </p>
-                      <p className="u-p">
+                      <p>
                         Until it is, use{' '}
                         <button
                           type="button"
                           className="u-btn"
-                          data-variant="ghost"
+                          data-variant="link"
                           onClick={() => choose(current.instead)}
                         >
                           {apps.find((a) => a.id === current.instead)?.label}
@@ -186,24 +184,28 @@ export default function UiInstallation() {
                     </div>
                   )}
                 </Tabs.Panel>
-              </Tabs.Root>
-            </UiSection>
-            <UiSection id="utils" title="The cn helper">
-              <p className="u-p">
-                Every component joins its classes with <code>cn</code>, which merges Tailwind
-                classes so a <code>class</code> you pass wins over the component&apos;s. The CLI
-                adds it with the first component; by hand it is this file:
-              </p>
-              {utils[fw.id]?.files.map((file) => (
-                <EmittedFile
-                  key={file.target}
-                  fw={fw.id}
-                  target={file.target}
-                  code={file.content}
-                />
-              ))}
-            </UiSection>
-          </>
+              </Section>
+              <Section id="utils" title="The cn helper">
+                <p>
+                  Every component joins its classes with <code>cn</code>, which merges Tailwind
+                  classes so a <code>class</code> you pass wins over the component&apos;s. The CLI
+                  adds it with the first component; by hand it is this file:
+                </p>
+                {utils[fw.id]?.files.map((file) => (
+                  <EmittedFile
+                    key={file.target}
+                    fw={fw.id}
+                    target={file.target}
+                    code={file.content}
+                  />
+                ))}
+              </Section>
+              <UiPager
+                prev={{ href: '/ui', label: 'Introduction' }}
+                next={{ href: '/ui/theming', label: 'Theming' }}
+              />
+            </Article>
+          </Tabs.Root>
         )
       }}
     </UiLayout>

@@ -5,6 +5,8 @@
 import type {} from './ui-gate'
 import { newComponents } from '../../../ui-showcase/src/site'
 import { HANDBOOK, handbookHref } from './handbook'
+import { INTEGRATION_PAGES } from './integration-pages'
+import { installationHref, viteApp } from './integrations'
 import { groups, pages } from './pages'
 import { hrefOf } from './sections'
 
@@ -40,6 +42,8 @@ export interface NavEntry {
   /** An entry with no `href` has no page yet: it shows, but is no link. */
   href?: string
   tag?: string
+  /** How many the page lists. */
+  count?: number
 }
 
 export interface NavGroup {
@@ -56,6 +60,8 @@ export interface UiNavItem {
   group: string
   /** Planned, not built yet: listed without a link. */
   soon?: boolean
+  /** A page of its own that is no item of the registry: Typography, the one on toasts. */
+  pointer?: boolean
 }
 
 export const START: NavEntry[] = [
@@ -65,13 +71,18 @@ export const START: NavEntry[] = [
   { label: 'Compare', href: '/compare' },
 ]
 
-/** Where the components run. */
-export const INTEGRATIONS: NavEntry[] = [
-  { label: 'Nuxt', href: '/nuxt' },
+/** Where the components run: the pages here, then the apps the styled layer has steps for. */
+const integrations = (fw: string): NavEntry[] => [
+  ...INTEGRATION_PAGES.map((page) => ({ label: page.label, href: `${page.path}?framework=${fw}` })),
   ...(typeof __UI_PREVIEW__ !== 'undefined' && __UI_PREVIEW__
     ? [
-        // The styled layer's installation has the steps for Vite, SvelteKit, Angular and SolidStart.
-        { label: 'Vite and others', href: '/ui/installation', tag: 'styled' },
+        {
+          label: 'Vite',
+          href: installationHref(`vite-${viteApp(fw)}`, viteApp(fw)),
+          tag: 'styled',
+        },
+        { label: 'SvelteKit', href: installationHref('sveltekit', 'svelte'), tag: 'styled' },
+        { label: 'Angular', href: installationHref('angular', 'angular'), tag: 'styled' },
       ]
     : []),
 ]
@@ -80,7 +91,7 @@ export const INTEGRATIONS: NavEntry[] = [
 export const STYLED: NavEntry[] = !(typeof __UI_PREVIEW__ !== 'undefined' && __UI_PREVIEW__)
   ? []
   : [
-      { label: 'Introduction', href: '/ui/introduction' },
+      { label: 'Introduction', href: '/ui' },
       { label: 'Installation', href: '/ui/installation' },
       { label: 'Theming', href: '/ui/theming' },
       { label: 'Dark mode', href: '/ui/dark-mode' },
@@ -95,13 +106,9 @@ const guides = HANDBOOK.filter((page) => page.slug !== 'quick-start')
 export const docsNav = (fw: string): NavGroup[] => [
   {
     title: 'Start',
-    entries: START.map((entry) =>
-      entry.href?.startsWith('/handbook/')
-        ? { ...entry, href: `${entry.href}?framework=${fw}` }
-        : entry,
-    ),
+    entries: START.map((entry) => ({ ...entry, href: `${entry.href}?framework=${fw}` })),
   },
-  { title: 'Integrations', entries: INTEGRATIONS },
+  { title: 'Integrations', entries: integrations(fw) },
   {
     title: 'Handbook',
     entries: guides.map((page) => ({ label: page.label, href: handbookHref(fw, page.slug) })),
@@ -123,7 +130,14 @@ export const docsNav = (fw: string): NavGroup[] => [
 ]
 
 export const styledNav = (items: UiNavItem[]): NavGroup[] => [
-  { title: 'Styled layer', entries: STYLED },
+  {
+    title: 'Styled layer',
+    entries: STYLED.map((entry) =>
+      entry.href === '/ui/components'
+        ? { ...entry, count: items.filter((item) => !item.soon && !item.pointer).length }
+        : entry,
+    ),
+  },
   {
     title: 'Components',
     entries: [],

@@ -7,6 +7,7 @@ import { useMemo } from 'react'
 import { useRoute, useRouter } from '@hamur/adapter-react'
 import { newComponents } from '../../../ui-showcase/src/site'
 import { HANDBOOK } from '../lib/handbook'
+import { INTEGRATION_PAGES } from '../lib/integration-pages'
 import { groups, pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import type { UiSearchEntry } from '../lib/ui-code'
@@ -28,10 +29,11 @@ type Group = PickGroup<Item>
  */
 const SITE: Record<string, string> = {
   ...Object.fromEntries(HANDBOOK.map((page) => [page.slug, `/handbook/${page.slug}`])),
+  ...Object.fromEntries(INTEGRATION_PAGES.map((page) => [page.id, page.path])),
+  'docs-home': '/docs',
   changelog: '/changelog',
   benchmarks: '/benchmarks',
   blog: '/blog',
-  nuxt: '/nuxt',
   mcp: '/mcp',
   compare: '/compare',
 }
@@ -64,14 +66,18 @@ const sitePage = (id: string, label: string, group = 'Site'): Item => ({
 })
 const DOCS: Group[] = [
   ...groups.map((g) => ({ value: g.name, items: g.pages.map(docsItem) })),
+  {
+    value: 'Integrations',
+    items: INTEGRATION_PAGES.map((page) => sitePage(page.id, page.label, 'Integrations')),
+  },
   { value: 'Guides', items: HANDBOOK.map((page) => sitePage(page.slug, page.label, 'Guides')) },
   {
     value: 'Site',
     items: [
+      sitePage('docs-home', 'Docs home'),
       sitePage('changelog', 'Changelog'),
       sitePage('benchmarks', 'Benchmarks'),
       sitePage('blog', 'Blog'),
-      sitePage('nuxt', 'Nuxt'),
       sitePage('mcp', 'MCP server'),
       sitePage('compare', 'Compare'),
     ],

@@ -1,12 +1,12 @@
 /** What the docs, Compare, Components and Apply pages read, and the components they have a page for. */
 import { notFound } from 'hamur/app'
 import { defineHandler, std } from 'hamur/server'
-import { components, frameworks } from '../../ui-showcase/src/site'
+import { frameworks } from '../../ui-showcase/src/site'
 import { frameworkOf } from '../app/lib/code-blocks'
-import { isComparable } from '../app/lib/comparable'
-import { loadCompare, type CompareData } from '../app/lib/compare'
-import { loadComponent, loadIndex, loadTestsByComponent, suiteFramework } from '../app/lib/data'
-import { readExample, stylesheetOf } from '../app/lib/examples'
+import type { CompareData, CompareRow } from '../app/lib/compare'
+import { loadCompare, loadCompareIndex } from '../app/lib/compare.server'
+import { loadIndex } from '../app/lib/data'
+import { stylesheetOf } from '../app/lib/examples'
 import { loadPage, redirectOf, type PageData } from '../app/lib/model'
 import { extraEntries, pageOf, pages } from '../app/lib/pages'
 import { uiItems } from '../app/lib/ui-data'
@@ -63,7 +63,10 @@ export const getDocsPage = defineHandler({
   }): Promise<DocsPageData | Redirect> {
     const to = redirectOf(id)
     if (to) return { redirect: to, hash: `#ex-${id}` }
-    const framework = frameworkOf(typeof asked === 'string' ? asked : '', pageOf(id)?.file ?? null).id
+    const framework = frameworkOf(
+      typeof asked === 'string' ? asked : '',
+      pageOf(id)?.file ?? null,
+    ).id
     const [page, styles, html] = await Promise.all([
       loadPage(id),
       stylesheetOf(id),
@@ -78,17 +81,15 @@ export const getDocsPage = defineHandler({
   },
 })
 
-/** The comparable components whose examples are in `../ui-examples`. */
+/** The components with a Compare page and their sizes. */
+export const getCompareIndex = defineHandler({
+  method: 'GET',
+  handler: (): Promise<CompareRow[]> => loadCompareIndex(),
+})
+
 export const listCompareParams = defineHandler({
   method: 'GET',
-  async handler() {
-    const out: { component: string }[] = []
-    for (const page of pages) {
-      if (!page.file || !(await readExample(page.id, 'react', page.file))) continue
-      if (isComparable(await loadComponent(page.id))) out.push({ component: page.id })
-    }
-    return out
-  },
+  handler: async () => (await loadCompareIndex()).map((row) => ({ component: row.id })),
 })
 
 export const getCompare = defineHandler({
@@ -101,33 +102,9 @@ export const getCompare = defineHandler({
   },
 })
 
-/** The components with a Compare page. */
-export const listComparable = defineHandler({
-  method: 'GET',
-  async handler() {
-    const ids: string[] = []
-    for (const c of components) if (isComparable(await loadComponent(c.id))) ids.push(c.id)
-    return ids
-  },
-})
-
 /** Each page's part count, from the generated API. */
 export const getPartCounts = defineHandler({
   method: 'GET',
   handler: async (): Promise<Record<string, number>> =>
     Object.fromEntries((await loadIndex()).map((r) => [r.id, r.parts])),
-})
-
-/** Only what the Apply page shows: the page count and Dialog's tests passing in React. */
-export const getApplyCounts = defineHandler({
-  method: 'GET',
-  async handler(): Promise<{ components: number; dialogReact: number | null }> {
-    const tests = await loadTestsByComponent()
-    let dialogReact: number | null = null
-    for (const [suite, counts] of Object.entries(tests.components.dialog ?? {})) {
-      if (suiteFramework(suite) !== 'react') continue
-      dialogReact = (dialogReact ?? 0) + counts.passed
-    }
-    return { components: pages.length, dialogReact }
-  },
 })

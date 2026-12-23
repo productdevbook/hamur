@@ -9,6 +9,7 @@ import { useShortcuts } from '../lib/shortcuts'
 import { Cap } from './Cap'
 import { Code } from './Code'
 import type { TocItem } from './Rail'
+import { useScrollStop } from './ScrollBox'
 import { useCopyText } from './Toasts'
 
 /**
@@ -74,7 +75,7 @@ export function TocCase({ items }: { items: TocItem[] }) {
     return !!item
   })
   return (
-    <nav ref={board} className="u-case u-toc-case" data-join="" aria-label="On this page">
+    <nav ref={board} className="u-case u-toc-case" data-join="" aria-label="Sections">
       {top.map((item, i) => (
         <a key={item.id} href={`#${item.id}`}>
           <Cap size={44} data-key={i < 9 ? i + 1 : undefined} aria-hidden="true">
@@ -149,9 +150,11 @@ export function CopyButton({
 
 /** One command with its Copy. */
 export function Command({ command, label = 'Command' }: { command: string; label?: string }) {
+  const code = useRef<HTMLElement>(null)
+  useScrollStop(code, label)
   return (
     <div className="u-cmd" data-ui-command="">
-      <code>{command}</code>
+      <code ref={code}>{command}</code>
       <CopyButton text={command} said={`${label} copied`} />
     </div>
   )
@@ -196,7 +199,7 @@ export function CodeBlock({
   )
 }
 
-/** Numbered steps, each a `<li>` with a `u-h3` title. */
+/** Numbered steps, each a `<li>` with a heading. */
 export const Steps = ({ children }: { children: ReactNode }) => (
   <ol className="u-steps">{children}</ol>
 )

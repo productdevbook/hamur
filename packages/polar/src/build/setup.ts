@@ -1,0 +1,80 @@
+import { join } from "node:path"
+import {
+  addServer,
+  addTemplate,
+  addTypeTemplate,
+  createResolver,
+  DiagnosticError,
+  hasModule,
+  useLogger,
+  type HamurContext,
+} from "hamur/kit"
+import type { ResolvedPolarOptions } from "../options.ts"
+import { setupCustomer } from "./customer.ts"
+import { setupMigrations } from "./migrations.ts"
+import { nameTypes } from "./names.ts"
+import { redirectWarnings } from "./pages.ts"
+import { checkBuild, chooseServer, requireSecrets } from "./server.ts"
+import { HAMUR_E7203 } from "../diagnostics/HAMUR_E7203.ts"
+
+const SERVER = "@hamur/polar/server"
+
+/** The module checks, the import guard, the tables, the server door, `#hamur/polar/access`, `#hamur/polar/config` and `#hamur/polar/customer`, the types and the build checks. */
+export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): void {
+  const { dev, preset, app } = hamur.options
+  const testBuild = process.env.HAMUR_TEST_BUILD === "1"
+  const server = chooseServer(options.server, { dev, testBuild })
+  if (dev && server === "sandbox") requireSecrets(options, ["accessToken"])
+  if (!hasModule("@hamur/db")) throw new DiagnosticError(HAMUR_E7203, {})
+  setupCustomer(options.customer, hamur)
+
+  const protection = hamur.options.build.importProtection
+  const client = (protection.client ??= {})
+  ;(client.deny ??= []).push(SERVER)
+
+  setupMigrations(hamur)
+  const { resolve } = createResolver(import.meta.url)
+  const fake = server === "fake"
+  addServer(resolve(fake ? "../server/door-fake.ts" : "../server/door.ts"))
+  addTemplate({
+    filename: "polar/access",
+    server: true,
+    getContents: (_hamur, module) =>
+      `export { polar, webhookSecret } from ${JSON.stringify(module.importPath(resolve(fake ? "../fake/runtime.ts" : "../server/polar.ts")))};\n`,
+  })
+  if (fake)
+    addTemplate({
+      filename: "polar/fake",
+      server: true,
+      getContents: () =>
+        Object.entries({ file: join(hamur.options.buildDir, "polar/fake.json"), baseURL: app.baseURL })
+          .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
+          .join(""),
+    })
+  addTemplate({
+    filename: "polar/config",
+    getContents: () =>
+      Object.entries({
+        server,
+        accessToken: options.accessToken,
+        webhookSecret: options.webhookSecret,
+        products: options.products,
+        meters: options.meters,
+        redirect: options.redirect,
+        baseURL: app.baseURL,
+        siteUrl: hamur.options.site.url ?? (process.env.HAMUR_SITE_URL || null),
+      })
+        .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
+        .join(""),
+  })
+  addTypeTemplate({ filename: "polar.d.ts", getContents: () => nameTypes(options) }, { context: ["app", "server"] })
+
+  hamur.hooks.hook("build:before", () => {
+    if (dev || testBuild) return
+    const siteUrl = hamur.options.site.url ?? (process.env.HAMUR_SITE_URL || undefined)
+    const sandbox = checkBuild(options, server, preset, siteUrl)
+    // `--routes` leaves pages out of the build, so a missing one says nothing
+    const missing = hamur.routeFilter ? [] : redirectWarnings(options.redirect, hamur.routes, app.caseSensitive)
+    for (const warning of [...(sandbox ? [sandbox] : []), ...missing]) useLogger("polar").warn(warning)
+  })
+}

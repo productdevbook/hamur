@@ -1,3 +1,4 @@
+import { fetchStorage } from "../fetch.ts"
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2172 } from "../../../shared/diagnostics/texts/server.ts"
 import { EXPIRES_HEADER } from "../handler.ts"
@@ -34,7 +35,7 @@ export function httpDriver(options: HttpDriverOptions): StorageDriver {
     const sent = new Headers(headers)
     if (init.body) sent.set("content-type", "application/octet-stream")
     if (init.expires !== undefined) sent.set(EXPIRES_HEADER, String(init.expires))
-    const response = await fetch(new URL(path, base), {
+    const response = await fetchStorage(new URL(path, base), {
       method,
       headers: sent,
       redirect: "manual",

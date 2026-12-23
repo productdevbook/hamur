@@ -5,16 +5,8 @@
  * controls: the drawing is a picture to a screen reader.
  */
 import { useRef, type CSSProperties, type PointerEvent } from 'react'
+import type { CapId } from '../lib/caps'
 import '../lib/switch-drawing.css'
-
-export const CAPS = [
-  { id: 'bare', label: 'No cap', text: 'Nothing: the parts have no CSS' },
-  { id: 'mono', label: 'Square', text: 'Your CSS, square' },
-  { id: 'soft', label: 'Round', text: 'Your CSS, round' },
-  { id: 'kit', label: 'Styled layer', text: 'The styled layer' },
-] as const
-
-export type CapId = (typeof CAPS)[number]['id']
 
 /** A cap's corner on the outside and on its top, and its side, top and text colors. */
 const LOOKS: Record<Exclude<CapId, 'bare'>, [number, number, string, string, string]> = {
@@ -43,6 +35,8 @@ export interface SwitchDrawingProps {
   look?: string
   work?: string
   workLine?: string
+  /** The words where the cap would be. */
+  bare?: string
   className?: string
 }
 
@@ -55,6 +49,7 @@ export function SwitchDrawing({
   look = 'Your look',
   work = 'Our work',
   workLine = 'keys, focus, ARIA, state',
+  bare = 'No cap yet',
   className,
 }: SwitchDrawingProps) {
   const drag = useRef<{ y: number; lift: number; scale: number } | null>(null)
@@ -142,7 +137,7 @@ export function SwitchDrawing({
               opacity="0.6"
             />
             <text x="132" y="84" fontSize="34" fontWeight="700" fill="currentColor">
-              No cap yet
+              {bare}
             </text>
           </>
         ) : (

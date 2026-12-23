@@ -1,3 +1,4 @@
+import { fetchStorage } from "../fetch.ts"
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2172, HAMUR_E2173, HAMUR_E2183, HAMUR_E2184 } from "../../../shared/diagnostics/texts/server.ts"
 import { inFlight } from "../../in-flight.ts"
@@ -88,7 +89,7 @@ export function githubDriver(options: GithubDriverOptions, sources: GithubSource
   }
 
   const get = (path: string, accept: string) =>
-    fetch(`${api}${path}`, {
+    fetchStorage(`${api}${path}`, {
       headers: {
         accept,
         "x-github-api-version": API_VERSION,

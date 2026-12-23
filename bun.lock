@@ -1198,6 +1198,18 @@
         "vue",
       ],
     },
+    "packages/polar": {
+      "name": "@hamur/polar",
+      "version": "0.6.0",
+      "peerDependencies": {
+        "@hamur/auth": "workspace:*",
+        "@hamur/db": "workspace:*",
+        "hamur": "workspace:*",
+      },
+      "optionalPeers": [
+        "@hamur/auth",
+      ],
+    },
     "packages/pwa": {
       "name": "@hamur/pwa",
       "version": "0.6.0",
@@ -2461,6 +2473,8 @@
     "@hamur/perf": ["@hamur/perf@workspace:scripts/ui/perf"],
 
     "@hamur/phone-data": ["@hamur/phone-data@workspace:packages/ui-phone-data"],
+
+    "@hamur/polar": ["@hamur/polar@workspace:packages/polar"],
 
     "@hamur/pwa": ["@hamur/pwa@workspace:packages/pwa"],
 
