@@ -88,7 +88,7 @@ const DOOR = (): string =>
   dataTable(
     ["Who asks", "Asks for", "Gets"],
     [
-      ["Nobody", "<code>/admin</code>", `${lamp(302)} to <code>/login?redirect=/admin</code>`],
+      ["Nobody", "<code>/admin</code>", `${lamp(302)} to <code>/login?redirect=%2Fadmin</code>`],
       ["Nobody", "<code>listUsers</code>", `${lamp(401)} Unauthorized`],
       ["A member", "either one", `${lamp(403)} Forbidden`],
       ["An admin", "<code>/admin</code>", `${lamp(200)} the page`],

@@ -83,7 +83,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         name: "requireUser",
         kind: "guard",
         place: "server/index.ts",
-        text: "Put it before a route or a handler. A page request goes to the login page, any other gets 401.",
+        text: "Before a route, a page request goes to the login page and any other gets 401. Before a handler it is always 401.",
         code: '{ route: "/admin/**", handler: requireUser },',
       },
       {
@@ -164,7 +164,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         text: "The s3 driver reads what you leave out from S3_ or AWS_ names.",
       },
     ],
-    hosts: "Every host. Netlify and Vercel need the s3 driver",
+    hosts: "Bun, Node, static files, Cloudflare Workers, Netlify and Vercel. The last two need the s3 driver",
   },
   cms: {
     title: "CMS",
@@ -202,7 +202,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         name: "The CMS tables",
         kind: "tables",
         place: "your database",
-        text: "The module brings its own migrations; hamur db migrate makes the tables.",
+        text: "The module brings its own migrations. hamur db migrate makes the tables; on D1, wrangler does.",
         code: "bunx hamur db migrate --prod",
       },
       {
@@ -220,7 +220,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         code: "hamur cms pull",
       },
     ],
-    hosts: "Every host with a server. A static site runs the admin as a second deployment",
+    hosts: "Bun, Node, Cloudflare Workers, Netlify and Vercel. A static site runs the admin as a second deployment",
     needs: {
       content: "holds the collections",
       db: "holds the text",
@@ -353,7 +353,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         name: "hamur db",
         kind: "command",
         place: "your terminal",
-        text: "Make a migration, see what is waiting, run it.",
+        text: "Make a migration, see what is waiting, run it. On D1, wrangler runs it.",
         code: "hamur db migrate --prod",
       },
       { name: "DATABASE_URL", kind: "env", place: ".env", text: "bun-sql reads it when you name no url." },
@@ -365,7 +365,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         code: 'import { dbStorage } from "@hamur/db/storage"',
       },
     ],
-    hosts: "Every host. Netlify and Vercel need a connection of your own",
+    hosts: "Bun, Node, static files, Cloudflare Workers, Netlify and Vercel. The last two need a connection of your own",
     choice: {
       id: "which",
       title: "Which database do I get?",
@@ -377,7 +377,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         {
           when: "Cloudflare",
           gets: "`Cloudflare D1`",
-          text: "D1 on the binding DB. Your wrangler config needs a d1_databases entry for it.",
+          text: "D1 on the binding DB. Your wrangler config needs a d1_databases entry, or set HAMUR_CF_DB_ID.",
         },
         {
           when: "Netlify",
@@ -726,7 +726,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         code: 'import { sentMail } from "@hamur/mail/test"',
       },
     ],
-    hosts: "Every host. A static site cannot send through smtp",
+    hosts: "Every host through a web API. smtp needs Bun, Node, Cloudflare, Netlify or Vercel",
     also: { notifications: "sends through it" },
   },
   notifications: {
@@ -810,7 +810,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
       },
       { name: "og-image.d.ts", kind: "types", place: ".hamur/types/", text: "The props of each template." },
     ],
-    hosts: "Every host for prerendered pages. PNG at the request on Bun and Cloudflare, SVG elsewhere",
+    hosts: "Every host for prerendered pages. With runtime on: PNG on Bun with Chrome or Cloudflare with a browser binding, SVG on other servers",
     also: { fonts: "to draw with your fonts" },
   },
   pwa: {
@@ -852,7 +852,7 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         text: "Your app.manifest, with the icons in it.",
       },
     ],
-    hosts: "Every host",
+    hosts: "Every host. Push needs a server on Bun, Node or Cloudflare",
   },
   scripts: {
     title: "Scripts",
