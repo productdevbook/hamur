@@ -41,6 +41,9 @@
   line-height: 0.98;
   overflow-wrap: anywhere;
 }
+.u-wall h1:lang(ja) {
+  word-break: auto-phrase;
+}
 .u-wall h1:focus-visible {
   outline: 0;
 }

@@ -611,7 +611,15 @@ body {
   padding-block: 9px;
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1380px) {
+  .ds-main-nav a {
+    padding-inline: 5px;
+  }
+  .ds-search {
+    min-width: 0;
+  }
+}
+@media (max-width: 1279px) {
   .ds-main-nav :is([data-area='changelog'], [data-area='benchmarks'], [data-area='blog']) {
     display: none;
   }
@@ -631,6 +639,14 @@ body {
     grid-template-columns: minmax(0, 740px);
   }
   .ds-toc {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .ds-head {
+    padding: 0 12px;
+  }
+  .ds-head > .ds-ext {
     display: none;
   }
 }
