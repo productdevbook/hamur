@@ -186,6 +186,7 @@ const components = [
   'NumberFieldSteps',
   'Slider',
   'SliderRangeSlider',
+  'SliderRangeSliderHistogram',
   'SliderSteps',
   'SliderMarks',
   'SliderEdgeAlignment',
@@ -479,6 +480,9 @@ const components = [
   'HeaderCompact',
   'HeaderPhone',
   'HeaderSmall',
+  'SectionNav',
+  'SectionNavMore',
+  'SectionNavScroll',
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
@@ -7626,6 +7630,93 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     })
     if (span.some((d) => d > 1.5)) throw new Error(`the indicator is off the thumbs by ${span}`)
     return 'starts at 25 and 45, each thumb steps on its own, the indicator spans them'
+  },
+  async SliderRangeSliderHistogram(page) {
+    await rangeValue(page, 0, '80')
+    await rangeValue(page, 1, '260')
+    const status = page.locator('.host .price-status')
+    const summary = page.locator('.host .price-summary')
+    const said = async () => (await status.textContent())?.trim() ?? ''
+    if ((await said()) !== '') throw new Error(`the status says "${await said()}" before a change`)
+    await textIs(summary, '167 stays from $80 to $260', 'the summary')
+    if ((await page.locator('.host [aria-hidden="true"] .price-bar').count()) !== 50)
+      throw new Error('the bars are not two hidden layers of 25')
+    // A clipped part of an element takes no hit, so hit testing reads the painted edges.
+    const painted = () =>
+      page.evaluate(() => {
+        const layer = document.querySelector('.host .price-bars-selected')!
+        layer.scrollIntoView({ block: 'center' })
+        const box = layer.getBoundingClientRect()
+        const hit = (x: number) =>
+          layer.contains(document.elementFromPoint(x, box.top + box.height - 1))
+        return [...document.querySelectorAll('.host .slider-thumb')].map((thumb) => {
+          const r = thumb.getBoundingClientRect()
+          const centre = r.left + r.width / 2
+          return [hit(centre - 3), hit(centre + 3)]
+        })
+      })
+    const edges = await painted()
+    if (JSON.stringify(edges) !== '[[false,true],[true,false]]')
+      throw new Error(`the colored bars do not end at the thumbs: ${JSON.stringify(edges)}`)
+    // Before the script runs, what is visible says what the slider shows.
+    const plain = await page.context().browser()!.newContext({ javaScriptEnabled: false })
+    try {
+      const served = await plain.newPage()
+      await served.goto(page.url())
+      const style = await served.locator('.price-slider').getAttribute('style')
+      if (
+        (await served.locator('.price-summary').isVisible()) &&
+        !/--slider-range-start: ?16%; ?--slider-range-end: ?52%/.test(style ?? '')
+      )
+        throw new Error(`the server's summary is visible over a slider with the style "${style}"`)
+    } finally {
+      await plain.close()
+    }
+    // While dragging nothing is announced; the release says the count once.
+    const control = page.locator('.host .slider-control')
+    await control.scrollIntoViewIfNeeded()
+    const box = (await control.boundingBox())!
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.52, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.8, y, { steps: 4 })
+    const dragged = Number(
+      await page.locator('.host input[type=range]').nth(1).getAttribute('aria-valuenow'),
+    )
+    if (Math.abs(dragged - 400) > 2) throw new Error(`the drag to 400 gave ${dragged}`)
+    await textIs(summary, `209 stays from $80 to $${dragged}`, 'the summary while dragging')
+    if ((await said()) !== '') throw new Error(`the status says "${await said()}" while dragging`)
+    await page.mouse.up()
+    await textIs(status, `209 stays from $80 to $${dragged}`, 'the status after the release')
+    await page.locator('.host input[type=range]').nth(1).focus()
+    await page.keyboard.press('End')
+    await rangeValue(page, 1, '500')
+    await textIs(status, '221 stays from $80 to $500 or more', 'the status at the open top')
+    // Any amount a field takes is one the thumb holds and steps from.
+    const lowest = page.getByRole('textbox', { name: 'Minimum price' })
+    await lowest.fill('83.4')
+    await lowest.press('Tab')
+    const thumb = page.locator('.host input[type=range]').first()
+    await rangeValue(page, 0, '83')
+    if ((await thumb.inputValue()) !== '83' || (await lowest.inputValue()) !== '$83')
+      throw new Error(
+        `83 in the field is ${await thumb.inputValue()} on the thumb and ${await lowest.inputValue()} in the field`,
+      )
+    await thumb.focus()
+    await page.keyboard.press('ArrowRight')
+    await rangeValue(page, 0, '84')
+    await lowest.fill('80')
+    await lowest.press('Tab')
+    const highest = page.getByRole('textbox', { name: 'Maximum price' })
+    await highest.fill('200')
+    await highest.press('Tab')
+    await rangeValue(page, 1, '200')
+    await textIs(status, '129 stays from $80 to $200', 'the status after the field')
+    // A part of a bar counts the stays in that part.
+    await highest.fill('85')
+    await highest.press('Tab')
+    await textIs(status, '5 stays from $80 to $85', 'the status of a part of a bar')
+    return 'the bars are hidden and colored between the thumb centres; the summary follows a drag and the status says the count of the prices once on release; the fields and the thumbs hold the same amounts'
   },
   async SliderSteps(page) {
     const thumb = page.locator('.host input[type=range]')
@@ -16967,6 +17058,87 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.insertText('+39 06 1234567')
     await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
     return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
+  },
+  async SectionNav(page) {
+    const host = page.locator('.host')
+    const links = host.locator('a.section-nav-link')
+    const bar = host.locator('.section-nav-indicator')
+    const showing = host.locator('.muted')
+    const url = page.url()
+    const barIsUnder = async (index: number, step: string) => {
+      const link = links.nth(index)
+      await until(
+        page,
+        async () => {
+          const [a, b] = await Promise.all([bar.boundingBox(), link.boundingBox()])
+          return !!a && !!b && Math.abs(a.x - b.x) < 1 && Math.abs(a.width - b.width) < 1
+        },
+        true,
+        () => `${step}: the bar is not under link ${index}`,
+      )
+    }
+    await countIs(links, 4, 'the Links')
+    await attributeIs(links.nth(0), 'aria-current', 'page', 'on mount')
+    await barIsUnder(0, 'on mount')
+    await links.nth(1).click()
+    await textIs(showing, 'Showing: Issues', 'a click on Issues')
+    await attributeIs(links.nth(1), 'aria-current', 'page', 'a click on Issues')
+    await attributeIs(links.nth(0), 'aria-current', null, 'a click on Issues')
+    await barIsUnder(1, 'a click on Issues')
+    await links.nth(1).focus()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await textIs(showing, 'Showing: Settings', 'End then Enter')
+    await barIsUnder(3, 'End then Enter')
+    if (page.url() !== url) throw new Error(`a Link navigated the page to ${page.url()}`)
+    return 'Code current with the bar under it; a click on Issues, and End then Enter on Settings, move aria-current and the bar while the page URL stays'
+  },
+  async SectionNavMore(page) {
+    const host = page.locator('.host')
+    const links = host.locator('a.section-nav-link')
+    const showing = host.locator('.muted')
+    const more = host.getByRole('button', { name: 'More items' })
+    const hidden = page.locator('.section-nav-more-link')
+    await countIs(links, 8, 'the Links')
+    await more.click()
+    await hidden.first().waitFor()
+    const before = await hidden.count()
+    if (before < 1) throw new Error('More lists nothing in a narrow frame')
+    await hidden.last().click()
+    await countIs(hidden, 0, 'the popup after a choice')
+    await textIs(showing, 'Showing: Settings', 'Settings chosen from More')
+    await attributeIs(links.nth(7), 'aria-current', 'page', 'Settings chosen from More')
+    await links.nth(7).waitFor({ state: 'visible' })
+    await more.click()
+    await hidden.first().waitFor()
+    return `More lists ${before} sections; choosing Settings closes it, marks Settings, keeps it in the row, and More opens again`
+  },
+  async SectionNavScroll(page) {
+    const host = page.locator('.host')
+    const list = host.locator('.section-nav-strip')
+    const links = host.locator('a.section-nav-link')
+    const inView = async (index: number, step: string) => {
+      const link = links.nth(index)
+      await until(
+        page,
+        async () => {
+          const [a, b] = await Promise.all([list.boundingBox(), link.boundingBox()])
+          return !!a && !!b && b.x >= a.x - 1 && b.x + b.width <= a.x + a.width + 1
+        },
+        true,
+        () => `${step}: link ${index} is out of view`,
+      )
+    }
+    await attributeIs(links.nth(6), 'aria-current', 'page', 'on mount')
+    await inView(6, 'on mount')
+    await attributeIs(list, 'data-overflow-x-start', '', 'on mount')
+    await links.nth(6).focus()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Enter')
+    await inView(0, 'Home then Enter')
+    await attributeIs(list, 'data-overflow-x-start', null, 'at the start')
+    await attributeIs(list, 'data-overflow-x-end', '', 'at the start')
+    return 'Security current and in view on mount with links out of view before it; Home then Enter scrolls to Code and only the end side overflows'
   },
   async BottomNavigation(page) {
     const nav = page.locator('.host .bottom-navigation')

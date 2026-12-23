@@ -8,6 +8,11 @@ import type { Component } from 'svelte'
 import { render } from 'svelte/server'
 import { afterEach } from 'vitest'
 
+// Its docs ask for it: a static Indicator adds a line to the List once it shows, and is measured again.
+const indicatorStyle = document.createElement('style')
+indicatorStyle.textContent = '[data-slot="section-nav-indicator"] { position: absolute }'
+document.head.append(indicatorStyle)
+
 /**
  * Globals a server has no equivalent of. They are removed while the server copy renders, so a
  * part that reads the DOM during a server render throws as it would in Node.

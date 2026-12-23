@@ -480,6 +480,8 @@ const COMPONENTS = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'section-nav',
+  'section-nav-item',
   'sticky',
   'header',
   'header-row',
@@ -655,6 +657,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'section-nav',
+  'section-nav-item',
   'sticky',
   'header',
   'header-row',
@@ -758,6 +762,7 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
     root: 'hamur-bottom-navigation-item',
     parts: 'hamur-bottom-navigation',
   },
+  'section-nav-item': { root: 'hamur-section-nav-item', parts: 'hamur-section-nav' },
 }
 
 const PENDING: Record<string, readonly string[]> = {
@@ -1181,6 +1186,11 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     root: 'Item',
     names: { root: 'Item' },
   },
+  'section-nav': {
+    skip: ['indicator'],
+    exports: ["export { default as Indicator } from '../SectionNavIndicator.svelte'"],
+  },
+  'section-nav-item': { component: 'SectionNav', root: 'Item', names: { root: 'Item' } },
   'progress-group-item': {
     component: 'ProgressGroup',
     root: 'Item',
@@ -5031,6 +5041,23 @@ const ANGULAR_NAMES: Record<
       class: 'BottomNavigationBadge',
       selector: 'hamurBottomNavigationBadge',
       exportAs: 'hamurBottomNavigationBadge',
+    },
+  },
+  'section-nav': {
+    indicator: {
+      hooks: { from: '../sectionNavParts', name: 'injectSectionNavIndicator' },
+    },
+  },
+  'section-nav-item': {
+    root: {
+      class: 'SectionNavItem',
+      selector: 'hamurSectionNavItem',
+      exportAs: 'hamurSectionNavItem',
+    },
+    link: {
+      class: 'SectionNavLink',
+      selector: 'hamurSectionNavLink',
+      exportAs: 'hamurSectionNavLink',
     },
   },
   'progress-group-item': {
@@ -10193,6 +10220,13 @@ const SHARED_MODULES: Record<
     types: 'bottom-navigation',
     dir: 'bottom-navigation/item',
     webModule: 'src/bottom-navigation/index.ts',
+  },
+  'section-nav-item': {
+    module: 'section-nav',
+    tags: 'sectionNavItemTags',
+    types: 'section-nav',
+    dir: 'section-nav/item',
+    webModule: 'src/section-nav/index.ts',
   },
   'header-row': {
     module: 'header',

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { parseStyleText } from '@hamur/ui-core'
 import { loadKernel } from '../../../ui-core/test/primitive/kernel'
 import { mount } from './mount'
 
@@ -131,6 +132,70 @@ describe('sliderPrimitive', () => {
     expect(inputs[0].result.attrs.max).toBe('100')
     const thumb = s.testHost.render(instance, 'thumb', thumbs[0])
     expect(thumb.result.attrs['data-index']).toBe(values[0] === '' ? '-1' : '0')
+  })
+
+  it.each([
+    { name: 'one value', options: { defaultValue: 30 }, start: '0%', end: '30%' },
+    {
+      name: 'a range on its own scale',
+      options: { defaultValue: [260, 80], min: 0, max: 400 },
+      start: '20%',
+      end: '65%',
+    },
+    {
+      name: 'edge alignment, which is not measured for them',
+      options: { defaultValue: [20, 60], thumbAlignment: 'edge' },
+      start: '20%',
+      end: '60%',
+    },
+  ])('puts the range on the root on the server for $name', ({ options, start, end }) => {
+    const root = s.testHost.render(create(options, 'server'), 'root')
+    expect(parseStyleText(root.result.attrs.style ?? '')).toEqual({
+      '--slider-range-start': start,
+      '--slider-range-end': end,
+    })
+  })
+
+  describe('the range on the root', () => {
+    const rangeOf = (element: Element) => {
+      const { style } = element as HTMLElement
+      return [
+        style.getPropertyValue('--slider-range-start'),
+        style.getPropertyValue('--slider-range-end'),
+      ]
+    }
+    const indexed = [
+      { key: 0, index: 0 },
+      { key: 1, index: 1 },
+    ]
+
+    it('follows the keyboard', () => {
+      const { root, thumbs } = dom(create({ defaultValue: [20, 60] }), indexed)
+      expect(rangeOf(root.element)).toEqual(['20%', '60%'])
+      thumbs[0].input.element.dispatchEvent(key('ArrowRight'))
+      expect(rangeOf(root.element)).toEqual(['21%', '60%'])
+      thumbs[1].input.element.dispatchEvent(key('End'))
+      expect(rangeOf(root.element)).toEqual(['21%', '100%'])
+    })
+
+    it('follows a controlled value, not a change the owner drops', () => {
+      const onValueChange = vi.fn()
+      const instance = create({ value: [20, 60], onValueChange })
+      const { root, thumbs } = dom(instance, indexed)
+      thumbs[0].input.element.dispatchEvent(key('ArrowRight'))
+      expect(onValueChange.mock.calls[0][0]).toEqual([21, 60])
+      expect(rangeOf(root.element)).toEqual(['20%', '60%'])
+      instance.update({ value: [30, 90], onValueChange })
+      expect(rangeOf(root.element)).toEqual(['30%', '90%'])
+    })
+
+    it('follows `min` and `max`', () => {
+      const instance = create({ value: [20, 60] })
+      const { root } = dom(instance, indexed)
+      expect(rangeOf(root.element)).toEqual(['20%', '60%'])
+      instance.update({ value: [20, 60], min: 20, max: 100 })
+      expect(rangeOf(root.element)).toEqual(['0%', '50%'])
+    })
   })
 
   it('names the inputs by the Label rendered before them on the server', () => {

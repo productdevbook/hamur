@@ -108,6 +108,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1558,6 +1559,24 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  SectionNav: {
+    covers: ['section-nav'],
+    render: () => (
+      <SectionNav.Root aria-label="Repository">
+        <SectionNav.List>
+          <SectionNav.Item>
+            <SectionNav.Link href="/code" active>
+              Code
+            </SectionNav.Link>
+          </SectionNav.Item>
+          <SectionNav.Item>
+            <SectionNav.Link href="/issues">Issues 12</SectionNav.Link>
+          </SectionNav.Item>
+          <SectionNav.Indicator renderBeforeHydration />
+        </SectionNav.List>
+      </SectionNav.Root>
     ),
   },
   BottomNavigation: {

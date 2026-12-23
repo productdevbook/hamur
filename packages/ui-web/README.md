@@ -136,6 +136,8 @@ what the input would.
   takes the `<input>` you write inside it, with your attributes on it (`aria-label`, `tabindex`).
   `<hamur-slider>` is form-associated with no value of its own, for reset, a disabled fieldset and
   the form owner. A thumb is keyed by its `key` property, else its `index`, else its element.
+  `<hamur-slider>` sets `--slider-range-start` and `--slider-range-end` in its style: the first and
+  the last value as percentages of `min` to `max`, both measured from `min`.
 - **Submit buttons.** A Button wraps your `<button>`, so `type="submit"`, `name` and `value` are
   the button's own: only the pressed one submits its value. A wrapped control's `type` is the one
   attribute your markup keeps over the part's.
@@ -1064,6 +1066,38 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
   --header-static-height: 0px !important;
 }
 ```
+
+## Section Nav
+
+`import '@hamur/ui-web/section-nav'` defines `<hamur-section-nav>` (`role="navigation"`),
+`<hamur-section-nav-list>`, one `<hamur-section-nav-item>` per section around a
+`<hamur-section-nav-link>`, which wraps your `<a>`, and `<hamur-section-nav-indicator>`. Name the Root
+with `aria-label` or `aria-labelledby`.
+
+```html
+<hamur-section-nav aria-label="Repository">
+  <hamur-section-nav-list>
+    <hamur-section-nav-item>
+      <hamur-section-nav-link active><a href="/code">Code</a></hamur-section-nav-link>
+    </hamur-section-nav-item>
+    <hamur-section-nav-item>
+      <hamur-section-nav-link><a href="/issues">Issues</a></hamur-section-nav-link>
+    </hamur-section-nav-item>
+    <hamur-section-nav-indicator></hamur-section-nav-indicator>
+  </hamur-section-nav-list>
+</hamur-section-nav>
+```
+
+`navigation-keys` and `scroll-active-into-view` are attributes of the Root and `active` of a Link. An
+`aria-current` other than `page` written on the `<a>` wins. In server HTML, to place the Indicator
+before the elements upgrade, write the script of `getSectionNavPrehydrationScript`
+(`@hamur/ui-dom`) in a `<script>` directly after the Indicator.
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
 
 ## Loading Overlay
 

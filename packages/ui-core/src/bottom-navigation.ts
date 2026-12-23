@@ -4,6 +4,11 @@
  * warnings. Nothing here reads the DOM.
  */
 
+export {
+  LINK_ROW_KEYS as BOTTOM_NAVIGATION_KEYS,
+  getLinkRowKeyTarget as getBottomNavigationKeyTarget,
+} from './link-row'
+
 import {
   SCROLL_DIRECTION_SHOW_THRESHOLD,
   createScrollDirectionState,
@@ -133,41 +138,6 @@ export function isBottomNavigationKeyboardOpen(
     return true
   }
   return input.largestLayoutHeight - input.layoutHeight > BOTTOM_NAVIGATION_KEYBOARD_THRESHOLD
-}
-
-/** The keys `navigationKeys` handles. */
-export const BOTTOM_NAVIGATION_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End'])
-
-/**
- * The Item a key moves focus to from the Item at `index` (its Link, or its trigger): Right the
- * next and Left the previous, swapped right to left, with no wrap; Home the first, End the last.
- * `null` for another key, focus on no Item, or no move.
- */
-export function getBottomNavigationKeyTarget(
-  key: string,
-  index: number,
-  count: number,
-  rtl: boolean,
-): number | null {
-  if (index < 0 || index >= count) return null
-  let next: number
-  switch (key) {
-    case 'ArrowRight':
-      next = index + (rtl ? -1 : 1)
-      break
-    case 'ArrowLeft':
-      next = index + (rtl ? 1 : -1)
-      break
-    case 'Home':
-      next = 0
-      break
-    case 'End':
-      next = count - 1
-      break
-    default:
-      return null
-  }
-  return next < 0 || next >= count || next === index ? null : next
 }
 
 export const BOTTOM_NAVIGATION_ACTIVE_WARNING =
