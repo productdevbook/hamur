@@ -1,7 +1,7 @@
 import type {} from "hamur"
 import type { Adapter } from "hamur/adapter"
 import { addDevServerHandler, useDevChannel, useHamur, type DevChange, type HamurContext } from "hamur/kit"
-import { devProgramOf, releaseBuildSources, releaseDevProgram, setDevBaseURL } from "./compile.ts"
+import { devProgramOf, releaseDevProgram, setDevBaseURL } from "./compile.ts"
 
 declare module "hamur" {
   interface HamurDevEvents {
@@ -19,7 +19,7 @@ const NO_STORE = { "content-type": "text/javascript", "cache-control": "no-store
 
 /**
  * `modules:done` serves `/@ng/component`; `dev:change` sends the update, or lists the components
- * that read the file as dependents with `hmr` off or Angular as an island library, and else those a template error is shown in; `close` drops the program and what the build parsed.
+ * that read the file as dependents with `hmr` off or Angular as an island library, and else those a template error is shown in; `close` drops the dev program.
  */
 export const angularHooks: NonNullable<Adapter["hooks"]> = {
   "modules:done": () => {
@@ -60,6 +60,5 @@ export const angularHooks: NonNullable<Adapter["hooks"]> = {
   close: () => {
     const { rootDir, buildDir } = useHamur().options
     releaseDevProgram(rootDir, buildDir)
-    releaseBuildSources()
   },
 }
