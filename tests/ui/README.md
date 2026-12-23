@@ -87,6 +87,11 @@ decides runs in the browsers only.
 and Status, one with a Collapsible near the end, and one windowed by a Virtualizer) and its cases in
 `src/log/Log.test.tsx`; jsdom releases it through `following`, and everything that reads a scroll
 position runs in a browser, where `wheelOver` (`browser-commands.mts`) turns the real wheel.
+`message-thread` has its fixtures in `src/message-thread/fixtures.tsx` (a named thread built from the
+rows of its messages, a turn whose replies change with its branch, one paged by InfiniteScroll without
+its Feed and one windowed by a Virtualizer) and its cases in `src/message-thread/MessageThread.test.tsx`;
+following and the scroll pauses are `log`'s, and everything that reads a scroll position runs in a
+browser.
 `link-card` has its fixture in `src/link-card/fixtures.tsx` (a Card of a Root, a Link in a heading and a paragraph
 of surface text, and helpers that dispatch and record clicks, spy on `window.open` and select text) and its cases
 in `src/link-card/LinkCard.test.tsx`; the cases with a real pointer and keyboard run in a browser only.

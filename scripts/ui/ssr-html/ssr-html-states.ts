@@ -88,6 +88,14 @@ const ROVING_STOP =
   'the items register with the roving focus when they bind: the index each one gets and the tab stop are written then, as the five do in their effects after hydrating'
 
 export const expectedLogs: Record<string, ExpectedLog[]> = {
+  'message-thread': [
+    {
+      match: /^hamur-message-thread-viewport: the upgrade wrote style again$/,
+      states: (state) => state.props.following !== false && state.props.defaultFollowing !== false,
+      reason:
+        "a following thread sets `overflow-anchor: none` on its Viewport's inline style when it binds, beside the author's styles, as the five do in their effects after hydrating",
+    },
+  ],
   log: [
     {
       match: /^hamur-log-viewport: the upgrade wrote style again$/,
@@ -119,7 +127,8 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason:
+        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -755,7 +764,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
+        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
     },
   ],
 }
@@ -2689,6 +2698,16 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // A day's heading, two messages of the reader's own, the unread marker and two replies, the first with three branches (`messageThreadTree`).
+  'message-thread': {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'renderBeforeHydration',
+        reason: 'the web elements have no prehydration script: they scroll once they upgrade',
+      },
+    ],
+  },
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
   log: {
     unrendered: [

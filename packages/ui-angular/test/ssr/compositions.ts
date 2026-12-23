@@ -87,6 +87,7 @@ import { JsonTreeView } from '../../src/json-tree-view'
 import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { LoadingOverlay } from '../../src/loading-overlay'
@@ -2363,6 +2364,36 @@ export const compositions: Record<string, Type<unknown>> = {
       </div>
       <button hamurLogJumpToEnd></button>
       <div hamurLogStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'message-thread': root(
+    [MessageThread],
+    `
+    <div hamurMessageThreadRoot locale="en-US" timeZone="UTC">
+      <div hamurMessageThreadViewport aria-label="Conversation" [renderBeforeHydration]="true">
+        <div hamurMessageThreadContent>
+          <h3 hamurMessageThreadDateSeparator [date]="1767605400000"></h3>
+          <article hamurMessageThreadMessage messageId="a" [own]="true">
+            <span hamurMessageThreadAuthor>Ada</span>
+            <time hamurMessageThreadTime [date]="1767605400000"></time>
+            <div hamurMessageThreadBody>Is the report ready?</div>
+          </article>
+          <div hamurMessageThreadUnreadMarker></div>
+          <article hamurMessageThreadMessage messageId="b" [pending]="true">
+            <span hamurMessageThreadAuthor>Grace</span>
+            <time hamurMessageThreadTime [date]="1767605400000"></time>
+            <div hamurMessageThreadBody>Sending</div>
+            <div hamurMessageThreadBranches [defaultBranch]="1" [branchCount]="3">
+              <button hamurMessageThreadBranchPrevious>&lt;</button>
+              <span hamurMessageThreadBranchCount></span>
+              <button hamurMessageThreadBranchNext>&gt;</button>
+            </div>
+          </article>
+        </div>
+      </div>
+      <button hamurMessageThreadJumpToEnd></button>
+      <div hamurMessageThreadStatus></div>
     </div>
     <p>after</p>`,
   ),

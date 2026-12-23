@@ -1,4 +1,5 @@
 import {
+  FOLLOW_PRESS_PAUSE,
   LIVE_ANNOUNCER_CLEAR_DELAY,
   LOG_ANNOUNCE,
   LOG_DEFAULTS,
@@ -26,6 +27,7 @@ import type {
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
+import { mergeInDocumentOrder } from './document-order'
 import { FollowController, scrollToInstantly } from './follow'
 import { Timeout } from './popups/timeout'
 import { getOrCreate } from './root-input'
@@ -104,9 +106,6 @@ const setRef = (ref: ActionsRef, value: LogActions | null) => {
   else if (ref) ref.current = value
 }
 
-const follows = (a: Element, b: Element) =>
-  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-
 const UNREAD_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT'])
 
 /**
@@ -174,11 +173,31 @@ export interface LogApi {
   pauseFollowing(element?: Element | null, duration?: number): void
   /** Pauses the following until the returned function is called. */
   holdFollowing(): () => void
-  /** Writes a message into the Status now, unless `announce` leaves it silent. */
-  announce(text: string): void
+  /**
+   * Keeps `element` where it is on the screen while the content around it changes, with the
+   * following paused, for as long as a press pauses it. A scroll of the reader's moves it.
+   */
+  keepElement(element: Element): void
+  /**
+   * Writes a message into the Status now, unless `announce` leaves it silent; with `append` after
+   * what is still there.
+   */
+  announce(text: string, append?: boolean): void
 }
 
-function createApi(context: Context<any, any>): LogApi {
+/** What a component made of Log gives in place of Log's own. */
+export interface LogExtension {
+  /** The actions `actionsRef` holds, over Log's. */
+  actions?: ((actions: LogActions) => LogActions) | undefined
+  /** A development warning in the component's words. */
+  warning?: ((message: string) => string) | undefined
+}
+
+/** Log's api over a primitive's context that has Log's options and state. */
+export function createLogApi(
+  context: Context<any, any>,
+  { actions: extendActions, warning = (message) => message }: LogExtension = {},
+): LogApi {
   const { instance } = context
   const state = context.state as LogView
   const options = context.options as LogOptions
@@ -229,6 +248,32 @@ function createApi(context: Context<any, any>): LogApi {
   // -------------------------------------------------------------------------------------------
   // The position
 
+  let kept: { element: Element; top: number } | null = null
+  let keptObserver: ResizeObserver | null = null
+  const keptTimeout = new Timeout()
+
+  const topOf = (element: Element) => element.getBoundingClientRect().top
+
+  const letGo = () => {
+    kept = null
+    keptTimeout.clear()
+    keptObserver?.disconnect()
+    keptObserver = null
+  }
+
+  const keepElementPlace = () => {
+    if (!kept || !viewport) return
+    if (!kept.element.isConnected) {
+      letGo()
+      return
+    }
+    const moved = topOf(kept.element) - kept.top
+    if (Math.abs(moved) < 0.5) return
+    scrollToInstantly(viewport, viewport.scrollTop + moved)
+    follow.rest()
+    recordPlace()
+  }
+
   const recordPlace = () => {
     if (!viewport || virtual() || state.following) {
       records = []
@@ -264,8 +309,12 @@ function createApi(context: Context<any, any>): LogApi {
     onRead(_, event) {
       if (!viewport) return
       set('atStart', viewport.scrollTop < 1)
-      if (event) recordPlace()
-      else check()
+      if (event) {
+        if (kept) kept.top = topOf(kept.element)
+        recordPlace()
+      } else {
+        check()
+      }
     },
     onReleasedUpdate: () => keepPlace(true),
     getWriter: () => {
@@ -283,7 +332,9 @@ function createApi(context: Context<any, any>): LogApi {
   const showElement = (element: Element) => {
     if (!viewport) return
     const style = ownerWindow(viewport).getComputedStyle(viewport)
-    const start = Number.parseFloat(style.scrollPaddingTop) || 0
+    const margin = ownerWindow(viewport).getComputedStyle(element).scrollMarginTop
+    const start =
+      (Number.parseFloat(style.scrollPaddingTop) || 0) + (Number.parseFloat(margin) || 0)
     const top = viewport.getBoundingClientRect().top + viewport.clientTop + start
     const rect = element.getBoundingClientRect()
     const target = getFollowElementTarget({
@@ -306,13 +357,7 @@ function createApi(context: Context<any, any>): LogApi {
     const list = (known ?? []).filter((each) => items.has(each) && !fresh.has(each))
     const added = Array.from(fresh).filter((each) => items.has(each))
     fresh.clear()
-    added.sort((a, b) => (follows(a, b) ? -1 : 1))
-    if (added.length === 0) return list
-    if (list.length === 0 || follows(list[list.length - 1], added[0])) return list.concat(added)
-    if (follows(added[added.length - 1], list[0])) return added.concat(list)
-    const all = list.concat(added)
-    all.sort((a, b) => (follows(a, b) ? -1 : 1))
-    return all
+    return mergeInDocumentOrder(list, added)
   }
 
   const identify = (entry: Entry) =>
@@ -341,7 +386,13 @@ function createApi(context: Context<any, any>): LogApi {
     if (next.length === 0 && previous.length > 0) cleared = true
     const refilled = cleared && next.length > 0
     if (refilled) cleared = false
-    if (quiet) return
+    if (quiet) {
+      const gone = [...dropped, ...trimmed, ...replaced.map(([entry]) => entry)]
+      for (const entry of gone) batch.delete(entry)
+      const counted = gone.filter((entry) => arrived.delete(entry)).length
+      if (counted > 0) set('unread', Math.max(0, state.unread - counted))
+      return
+    }
     if (reset || refilled) {
       batch.clear()
       arrived.clear()
@@ -385,6 +436,7 @@ function createApi(context: Context<any, any>): LogApi {
   const flush = () => {
     scheduled = false
     if (attached) readItems()
+    keepElementPlace()
     follow.suspendScrollAnchoring(false)
   }
 
@@ -398,20 +450,20 @@ function createApi(context: Context<any, any>): LogApi {
   // -------------------------------------------------------------------------------------------
   // The announcements
 
-  const write = (messages: readonly string[]) => {
+  const write = (messages: readonly string[], append = false) => {
     if (messages.length === 0) return
     if (!status) {
-      if (process.env.NODE_ENV !== 'production') warn(LOG_STATUS_WARNING)
+      if (process.env.NODE_ENV !== 'production') warn(warning(LOG_STATUS_WARNING))
       return
     }
     const doc = ownerDocument(status)
-    status.replaceChildren(
-      ...messages.map((message) => {
-        const element = doc.createElement('div')
-        element.textContent = message
-        return element
-      }),
-    )
+    const written = messages.map((message) => {
+      const element = doc.createElement('div')
+      element.textContent = message
+      return element
+    })
+    if (append) status.append(...written)
+    else status.replaceChildren(...written)
     emptyTimeout.start(LIVE_ANNOUNCER_CLEAR_DELAY, () => status?.replaceChildren())
   }
 
@@ -508,7 +560,7 @@ function createApi(context: Context<any, any>): LogApi {
       for (const message of warnings) {
         if (checked.has(message)) continue
         checked.add(message)
-        warn(message)
+        warn(warning(message))
       }
     })
   }
@@ -518,7 +570,7 @@ function createApi(context: Context<any, any>): LogApi {
       attached = true
       schedule()
       let ref = options.actionsRef
-      const actions: LogActions = { scrollToEnd }
+      const actions: LogActions = extendActions?.({ scrollToEnd }) ?? { scrollToEnd }
       setRef(ref, actions)
       const stop = instance.watch((tracker) => {
         const view = instance.view(tracker)
@@ -565,6 +617,7 @@ function createApi(context: Context<any, any>): LogApi {
       const stop = watchVirtualizers(element, connect)
       return () => {
         stop()
+        letGo()
         connect([])
         follow.setViewport(null)
         viewport = null
@@ -637,9 +690,24 @@ function createApi(context: Context<any, any>): LogApi {
     },
     pauseFollowing: (element, duration) => follow.pause(element, duration),
     holdFollowing: () => follow.hold(),
-    announce(text) {
+    keepElement(element) {
+      letGo()
+      if (!viewport || !contains(viewport, element)) return
+      kept = { element, top: topOf(element) }
+      keptTimeout.start(FOLLOW_PRESS_PAUSE, letGo)
+      follow.pause(element)
+      const Observer = (ownerWindow(viewport) as typeof globalThis).ResizeObserver
+      if (!content || typeof Observer !== 'function') return
+      // Made after the follow's own observer, so it corrects what that one leaves.
+      keptObserver = new Observer(keepElementPlace)
+      keptObserver.observe(content)
+    },
+    announce(text, append) {
       if (options.announce === 'text' || options.announce === 'count') {
-        write([text].filter((each) => each.trim() !== ''))
+        write(
+          [text].filter((each) => each.trim() !== ''),
+          append,
+        )
       }
     },
   }
@@ -668,7 +736,7 @@ export const logPrimitive = /* @__PURE__ */ definePrimitive({
     }),
   ],
   state: () => ({ unread: 0, atStart: false }),
-  api: (context) => getOrCreate(apis, context.instance, () => createApi(context as never)),
+  api: (context) => getOrCreate(apis, context.instance, () => createLogApi(context as never)),
   slots: (slot) => ({
     root: slot({
       attrs: {

@@ -771,6 +771,12 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
+- **Message Thread.** `<hamur-message-thread>` with `-viewport`, `-content`, `-date-separator`,
+  `-unread-marker`, `-jump-to-end` and `-status`; one `<hamur-message-thread-message>` per message
+  with `<hamur-message-thread-author>`, `-time` and `-body`; and
+  `<hamur-message-thread-branches>` with `<hamur-message-thread-branch-previous>`,
+  `<hamur-message-thread-branch-count>` and `<hamur-message-thread-branch-next>`, where previous and next wrap your `<button>`. `date` and `format` are properties. The
+  elements have no prehydration script.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.

@@ -1036,6 +1036,16 @@ hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
 
+### Message Thread
+
+Not in upstream. `MessageThread` is the array of every part, generated over dom's
+`messageThreadPrimitive`, `messageThreadMessagePrimitive` and `messageThreadBranchesPrimitive`
+(the hooks are `src/message-thread/messageThreadParts.ts`). Put `hamurMessageThread<Part>` on the
+elements of the anatomy: `<article hamurMessageThreadMessage messageId>`,
+`<h3 hamurMessageThreadDateSeparator [date]>`, `<time hamurMessageThreadTime [date]>` and the rest.
+The Root's `actions` give `scrollToEnd()`, `scrollToMessage()` and `scrollToUnread()`.
+`getMessageThreadRows` is exported beside the parts.
+
 ### Log
 
 Not in upstream. `Log` is the array of Root, Viewport, Content, Item, JumpToEnd and Status, generated

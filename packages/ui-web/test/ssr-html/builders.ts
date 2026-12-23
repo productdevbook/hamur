@@ -74,6 +74,7 @@ import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
 import { headerBuilders } from './header'
 import { logBuilders } from './log'
+import { messageThreadBuilders } from './message-thread'
 import { linkCardBuilders } from './link-card'
 import { loadingOverlayBuilders } from './loading-overlay'
 import { phoneInputBuilders } from './phone-input'
@@ -750,6 +751,7 @@ export const builders: Record<string, WebBuilder> = {
   ...bottomNavigationBuilders(),
   ...headerBuilders(),
   ...logBuilders(),
+  ...messageThreadBuilders(),
   ...linkCardBuilders(),
   ...loadingOverlayBuilders(),
   ...phoneInputBuilders(),

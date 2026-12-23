@@ -1056,6 +1056,23 @@
       "issues": []
     },
     {
+      "id": "message-thread",
+      "component": "MessageThread",
+      "parts": 15,
+      "props": 77,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "meter",
       "component": "Meter",
       "parts": 5,

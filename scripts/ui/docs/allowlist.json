@@ -454,6 +454,16 @@
     "web:Separator": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:SubmenuRoot": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it."
   },
+  "message-thread": {
+    "angular:Author:id:extra": "The part is a target of the message's `aria-labelledby` or `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "angular:Time:id:extra": "The part is a target of the message's `aria-labelledby` or `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "web:BranchPrevious": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:BranchNext": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:BranchCount": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:Previous:extra": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:Next:extra": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:Count:extra": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`)."
+  },
   "month-calendar": {
     "angular:MonthGridContent:extra": "Angular templates cannot take a function child, so the month grid's rows come from `<ng-template hamurCalendarMonthGridContent let-grid>` (or the exported `rows` signal).",
     "angular:YearGridContent:extra": "Angular templates cannot take a function child, so the year grid's rows come from `<ng-template hamurCalendarYearGridContent let-grid>` (or the exported `rows` signal).",

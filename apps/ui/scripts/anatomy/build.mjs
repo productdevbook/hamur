@@ -73,6 +73,7 @@ const anatomy = {
   'mention-input': [K.mentionInputCover, K.mentionInputDrawing],
   menu: [K.menuCover, K.menuDrawing],
   menubar: [K.menubarCover, K.menubarDrawing],
+  'message-thread': [K.messageThreadCover, K.messageThreadDrawing],
   meter: [K.meterCover, K.meterDrawing],
   'meter-group': [K.meterGroupCover, K.meterGroupDrawing],
   'month-calendar': [K.monthCalendarCover, K.monthCalendarDrawing],

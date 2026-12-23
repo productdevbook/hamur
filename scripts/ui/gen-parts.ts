@@ -486,6 +486,9 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'message-thread',
+  'message-thread-message',
+  'message-thread-branches',
 ] as const
 
 /**
@@ -661,6 +664,9 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'message-thread',
+  'message-thread-message',
+  'message-thread-branches',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -757,6 +763,14 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
   'bottom-navigation-item': {
     root: 'hamur-bottom-navigation-item',
     parts: 'hamur-bottom-navigation',
+  },
+  'message-thread-message': {
+    root: 'hamur-message-thread-message',
+    parts: 'hamur-message-thread',
+  },
+  'message-thread-branches': {
+    root: 'hamur-message-thread-branches',
+    parts: 'hamur-message-thread-branch',
   },
 }
 
@@ -1175,6 +1189,62 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { LogViewportProps, LogViewportState, LogContentProps, LogContentState, LogItemProps, LogItemState } from '../types'",
       "export type { LogJumpToEndProps, LogJumpToEndState, LogStatusProps, LogStatusState } from '../types'",
     ],
+  },
+  'message-thread': {
+    typedRef: ['jumpToEnd'],
+    skip: ['viewport'],
+    supplied: ['key'],
+    hooks: {
+      dateSeparator: {
+        from: '../messageThreadParts.svelte',
+        name: 'useMessageThreadDateSeparator',
+      },
+    },
+    content: {
+      dateSeparator: {
+        from: '../MessageThreadDateText.svelte',
+        name: 'MessageThreadDateText',
+        props: ['date', 'format'],
+      },
+      unreadMarker: {
+        from: '../MessageThreadUnreadText.svelte',
+        name: 'MessageThreadUnreadText',
+      },
+      jumpToEnd: { from: '../MessageThreadJumpText.svelte', name: 'MessageThreadJumpText' },
+    },
+    exports: [
+      "export { default as Viewport } from '../MessageThreadViewport.svelte'",
+      "export type { MessageThreadRootProps, MessageThreadRootState, MessageThreadRootActions, MessageThreadRootFollowingChangeEventReason, MessageThreadRootFollowingChangeEventDetails } from '../types'",
+      "export type { MessageThreadViewportProps, MessageThreadViewportState, MessageThreadContentProps, MessageThreadContentState, MessageThreadDateSeparatorProps, MessageThreadDateSeparatorState } from '../types'",
+      "export type { MessageThreadUnreadMarkerProps, MessageThreadUnreadMarkerState, MessageThreadJumpToEndProps, MessageThreadJumpToEndState, MessageThreadStatusProps, MessageThreadStatusState } from '../types'",
+    ],
+  },
+  'message-thread-message': {
+    component: 'MessageThread',
+    root: 'Message',
+    names: { root: 'Message' },
+    before: { from: '../messageThreadParts.svelte', name: 'useMessageThreadMessage' },
+    content: {
+      time: {
+        from: '../MessageThreadTimeText.svelte',
+        name: 'MessageThreadTimeText',
+        props: ['date', 'format'],
+      },
+    },
+  },
+  'message-thread-branches': {
+    component: 'MessageThread',
+    root: 'Branches',
+    names: {
+      root: 'Branches',
+      previous: 'BranchPrevious',
+      next: 'BranchNext',
+      count: 'BranchCount',
+    },
+    before: { from: '../messageThreadParts.svelte', name: 'useMessageThreadBranches' },
+    content: {
+      count: { from: '../MessageThreadCountText.svelte', name: 'MessageThreadCountText' },
+    },
   },
   'bottom-navigation-item': {
     component: 'BottomNavigation',
@@ -8012,6 +8082,74 @@ const ANGULAR_NAMES: Record<
       transforms: { nativeButton: defaultTrueBoolean },
     },
   },
+  'message-thread': {
+    root: {
+      injected: { actions: { from: '../messageThreadParts', name: 'injectMessageThreadActions' } },
+      transforms: { defaultFollowing: defaultTrueBoolean, followOwn: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../messageThreadParts', name: 'injectMessageThreadViewport' } },
+    dateSeparator: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadDateSeparator' },
+    },
+    unreadMarker: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadUnreadMarker' },
+    },
+    jumpToEnd: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadJumpToEnd' },
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+  },
+  'message-thread-message': {
+    root: {
+      class: 'MessageThreadMessage',
+      selector: 'hamurMessageThreadMessage',
+      exportAs: 'hamurMessageThreadMessage',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadMessage' },
+      transforms: { groupStart: defaultTrueBoolean, groupEnd: defaultTrueBoolean },
+    },
+    author: {
+      class: 'MessageThreadAuthor',
+      selector: 'hamurMessageThreadAuthor',
+      exportAs: 'hamurMessageThreadAuthor',
+    },
+    time: {
+      class: 'MessageThreadTime',
+      selector: 'hamurMessageThreadTime',
+      exportAs: 'hamurMessageThreadTime',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadTime' },
+    },
+    body: {
+      class: 'MessageThreadBody',
+      selector: 'hamurMessageThreadBody',
+      exportAs: 'hamurMessageThreadBody',
+    },
+  },
+  'message-thread-branches': {
+    root: {
+      class: 'MessageThreadBranches',
+      selector: 'hamurMessageThreadBranches',
+      exportAs: 'hamurMessageThreadBranches',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadBranches' },
+    },
+    previous: {
+      class: 'MessageThreadBranchPrevious',
+      selector: 'hamurMessageThreadBranchPrevious',
+      exportAs: 'hamurMessageThreadBranchPrevious',
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+    next: {
+      class: 'MessageThreadBranchNext',
+      selector: 'hamurMessageThreadBranchNext',
+      exportAs: 'hamurMessageThreadBranchNext',
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+    count: {
+      class: 'MessageThreadBranchCount',
+      selector: 'hamurMessageThreadBranchCount',
+      exportAs: 'hamurMessageThreadBranchCount',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadBranchCount' },
+    },
+  },
   virtualizer: {
     root: {
       class: 'Virtualizer',
@@ -10193,6 +10331,20 @@ const SHARED_MODULES: Record<
     types: 'bottom-navigation',
     dir: 'bottom-navigation/item',
     webModule: 'src/bottom-navigation/index.ts',
+  },
+  'message-thread-message': {
+    module: 'message-thread',
+    tags: 'messageThreadMessageTags',
+    types: 'message-thread',
+    dir: 'message-thread/message',
+    webModule: 'src/message-thread/index.ts',
+  },
+  'message-thread-branches': {
+    module: 'message-thread',
+    tags: 'messageThreadBranchesTags',
+    types: 'message-thread',
+    dir: 'message-thread/branches',
+    webModule: 'src/message-thread/index.ts',
   },
   'header-row': {
     module: 'header',

@@ -106,6 +106,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
@@ -1596,6 +1597,36 @@ export const compositions: Record<string, Composition> = {
         <Log.JumpToEnd />
         <Log.Status />
       </Log.Root>
+    ),
+  },
+  MessageThread: {
+    covers: ['message-thread'],
+    render: () => (
+      <MessageThread.Root locale="en-US" timeZone="UTC">
+        <MessageThread.Viewport aria-label="Conversation" renderBeforeHydration>
+          <MessageThread.Content>
+            <MessageThread.DateSeparator date={Date.UTC(2026, 0, 5, 9, 30)} />
+            <MessageThread.Message messageId="a" own>
+              <MessageThread.Author>Ada</MessageThread.Author>
+              <MessageThread.Time date={Date.UTC(2026, 0, 5, 9, 30)} />
+              <MessageThread.Body>Is the report ready?</MessageThread.Body>
+            </MessageThread.Message>
+            <MessageThread.UnreadMarker />
+            <MessageThread.Message messageId="b" pending>
+              <MessageThread.Author>Grace</MessageThread.Author>
+              <MessageThread.Time date={Date.UTC(2026, 0, 5, 9, 30)} />
+              <MessageThread.Body>Sending</MessageThread.Body>
+              <MessageThread.Branches defaultBranch={1} branchCount={3}>
+                <MessageThread.BranchPrevious>{'<'}</MessageThread.BranchPrevious>
+                <MessageThread.BranchCount />
+                <MessageThread.BranchNext>{'>'}</MessageThread.BranchNext>
+              </MessageThread.Branches>
+            </MessageThread.Message>
+          </MessageThread.Content>
+        </MessageThread.Viewport>
+        <MessageThread.JumpToEnd />
+        <MessageThread.Status />
+      </MessageThread.Root>
     ),
   },
   LinkCard: {

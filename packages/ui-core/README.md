@@ -1089,6 +1089,24 @@ content shrinks. With `reattach` an arrival at the target follows again; a targe
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.
 
+## Message Thread
+
+`message-thread.ts` holds the decisions of Message Thread, a component upstream does not have, made on
+Log: `MESSAGE_THREAD_DEFAULTS`, the texts (`DEFAULT_MESSAGE_THREAD_LABELS`: Log's, with `{author}`,
+`{text}`, `{branch}` and `{count}` as placeholders) and the rows of a list of messages.
+`getMessageThreadRows` puts a `date` row before the first message of each day of the `timeZone`, one
+`unread` row before `unreadId`, and says of each message whether it starts and ends a group: the same
+author, no more than `groupGap` after the message before, on the same day, with no unread row between.
+Row keys are `message-<id>`, `date-<YYYY-MM-DD>` and `unread`. `getMessageThreadDate` and
+`getMessageThreadTime` write a date with its `datetime` ("Today" and "Yesterday" when `now` is known and
+the app gives no `format`; `now: null` is the server and the first client render, in `en-US` and UTC
+unless `locale` and `timeZone` are given). The rest: the arrow keys, Home and End
+(`getMessageThreadKeyTarget`, no wrap), the branches (`clampMessageThreadBranch`,
+`getMessageThreadBranchCount`, `isMessageThreadTailReplaced`: whether a change of the list is another
+branch's replies in place of the ones after a message) and the development warnings (a repeated
+`messageId`, a message with no name, an announced one with no Body, and Log's in the thread's words).
+`test/message-thread.test.ts` covers them.
+
 ## Link Card
 
 `link-card.ts` holds the decisions of Link Card, a surface that follows its link:

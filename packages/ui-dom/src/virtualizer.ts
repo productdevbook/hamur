@@ -454,6 +454,7 @@ export class VirtualizerController {
         this.follower = follower
       },
       subscribeKeys: (listener) => addTo(this.keysListeners, listener),
+      getKeys: () => this.model?.keys ?? [],
       getRowElement: (key) => this.elementOfKey.get(key) ?? null,
       getRowKey: (element) => {
         let node: Element | null = element

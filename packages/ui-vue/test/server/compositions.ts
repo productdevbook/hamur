@@ -110,6 +110,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
@@ -1084,6 +1085,42 @@ export const compositions: Composition[] = [
         h(Log.JumpToEnd),
         h(Log.Status),
       ]),
+  },
+  {
+    name: 'MessageThread',
+    render: () => {
+      const date = Date.UTC(2026, 0, 5, 9, 30)
+      const message = (props: { messageId: string }, author: string, body: string) =>
+        h(MessageThread.Message, props, () => [
+          h(MessageThread.Author, null, () => author),
+          h(MessageThread.Time, { date }),
+          h(MessageThread.Body, null, () => body),
+        ])
+      return h(MessageThread.Root, { locale: 'en-US', timeZone: 'UTC' }, () => [
+        h(
+          MessageThread.Viewport,
+          { 'aria-label': 'Conversation', renderBeforeHydration: true },
+          () =>
+            h(MessageThread.Content, null, () => [
+              h(MessageThread.DateSeparator, { date }),
+              message({ messageId: 'a' }, 'Ada', 'Is the report ready?'),
+              h(MessageThread.UnreadMarker),
+              h(MessageThread.Message, { messageId: 'b', pending: true }, () => [
+                h(MessageThread.Author, null, () => 'Grace'),
+                h(MessageThread.Time, { date }),
+                h(MessageThread.Body, null, () => 'Sending'),
+                h(MessageThread.Branches, { defaultBranch: 1, branchCount: 3 }, () => [
+                  h(MessageThread.BranchPrevious, null, () => '<'),
+                  h(MessageThread.BranchCount),
+                  h(MessageThread.BranchNext, null, () => '>'),
+                ]),
+              ]),
+            ]),
+        ),
+        h(MessageThread.JumpToEnd),
+        h(MessageThread.Status),
+      ])
+    },
   },
   {
     name: 'LinkCard',

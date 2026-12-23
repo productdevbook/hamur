@@ -5936,6 +5936,49 @@ const unsorted: ComponentInfo[] = [
     keys: [['Enter Space', 'On a group, opens or closes it']],
   },
   {
+    id: 'message-thread',
+    label: 'Message Thread',
+    group: 'Layout',
+    blurb: 'A conversation with days, an unread marker and replies that stream in.',
+    more: 'It opens at the first unread message, follows the end while the reader is there and announces each new message by its author.',
+    parts: [
+      'Root',
+      'Viewport',
+      'Content',
+      'DateSeparator',
+      'UnreadMarker',
+      'Message',
+      'Author',
+      'Time',
+      'Body',
+      'JumpToEnd',
+      'Status',
+    ],
+    keys: [
+      ['↑ ↓', 'On a message, move to the previous or next one'],
+      ['Home End', 'On a message, move to the first or last one'],
+      ['Enter', 'Sends the message and follows the end'],
+    ],
+  },
+  {
+    id: 'message-thread-branches',
+    label: 'Message Thread Branches',
+    group: 'Layout',
+    blurb: 'A reply with alternatives to step through and a button that writes another.',
+    more: 'A switch counts nothing as new, says which reply is shown and keeps the pressed button in place.',
+    parts: ['Root', 'Message', 'Branches', 'BranchPrevious', 'BranchCount', 'BranchNext'],
+    keys: [['Enter Space', 'On the pager, shows the reply before or after']],
+  },
+  {
+    id: 'message-thread-history',
+    label: 'Message Thread History',
+    group: 'Layout',
+    blurb: 'Older messages loaded as the reader reaches the start, and a jump to one of them.',
+    more: 'InfiniteScroll wraps the thread without its Feed; the lines in view stay where they are.',
+    parts: ['Root', 'Viewport', 'Content', 'DateSeparator', 'Message', 'JumpToEnd', 'Status'],
+    keys: [['Enter Space', 'On the buttons, loads older messages or shows the pinned one']],
+  },
+  {
     id: 'virtualizer',
     label: 'Virtualizer',
     group: 'Layout',
@@ -6697,6 +6740,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'message-thread',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6750,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

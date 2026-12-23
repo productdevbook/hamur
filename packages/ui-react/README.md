@@ -817,3 +817,16 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Message Thread
+
+`import { MessageThread } from '@hamur/ui-react/message-thread'`: a conversation over Log. `Root`,
+`Viewport` (name it with `aria-label`), `Content` and `Status` hold it; each message is a `Message`
+with an `Author`, a `Time` and a `Body`; `DateSeparator` and `UnreadMarker` sit between messages;
+`Branches` with `BranchPrevious`, `BranchCount` and `BranchNext` step through a message's
+alternative replies; `JumpToEnd` returns to the end.
+
+`getMessageThreadRows(messages, { getId, getAuthor, getDate, timeZone, unreadId, groupGap })` gives
+the rows to render, with their keys. Pass `locale` and `timeZone` to the Root with server rendering.
+The Root's `actionsRef` gives `scrollToEnd()`, `scrollToMessage(id, { focus })` and
+`scrollToUnread()`. Only a Body is announced; `data-log-ignore` leaves an element out.

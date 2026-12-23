@@ -9449,6 +9449,9 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+  ])
+}
+
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
@@ -9504,6 +9507,9 @@ export function logCover() {
     ...[110, 80, 120, 66].flatMap((length, k) => [bar(x0 + 10, 20 + 14 * k, length, 4)]),
     rect(x0 + 38, 70, 64, 15, 7.5, 'part tintp'),
     bar(x0 + 54, 77.5, 32, 3.5, 'bar dk'),
+  ])
+}
+
 // ════ Link Card ══════════════════════════════════════════════════════════════════════════════
 // Root a card whose whole surface follows the Link in its title; the text stays selectable and
 // the button in its footer is its own target
@@ -9597,5 +9603,74 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+// ════ Message Thread ═════════════════════════════════════════════════════════════════════════
+// The Viewport of a conversation: a day heading, a message with its author, time and body, the
+// UnreadMarker, a reply with its Branches, and JumpToEnd and the Status after it
+export function messageThreadDrawing() {
+  const x0 = 70,
+    w = 270,
+    x1 = x0 + w
+  return frame({
+    name: 'Message Thread',
+    total: 8,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-following'],
+      ['Viewport', 'role log · scroller'],
+      ['DateSeparator', 'h3'],
+      ['Message', 'article · tab stop'],
+      ['UnreadMarker', 'opens here'],
+      ['Branches', 'role group'],
+      ['JumpToEnd', 'button · data-count'],
+      ['Status', 'polite, hidden'],
+    ],
+    body: [
+      rect(x0 - 10, 30, w + 20, 262, 8, 'thin dashed'),
+      rect(x0, 46, w, 206, 8, 'part'),
+      bar(x0 + 105, 60, 60, 4),
+      rect(x0 + 8, 72, 190, 48, 5, 'part'),
+      bar(x0 + 18, 84, 40, 4, 'bar dk'),
+      bar(x0 + 66, 84, 26, 3),
+      bar(x0 + 18, 104, 150, 5),
+      rect(x0 + 8, 134, w - 16, 1, 0, 'thin'),
+      bar(x0 + 105, 143, 60, 3),
+      rect(x0 + 8, 154, 220, 76, 5, 'part'),
+      bar(x0 + 18, 166, 40, 4, 'bar dk'),
+      bar(x0 + 18, 186, 180, 5),
+      rect(x0 + 18, 200, 80, 20, 4, 'thin'),
+      text(x0 + 40, 213, '‹ 2 / 3 ›', 'dim start', 7),
+      rect(x0 + 80, 236, 110, 26, 13, 'part tintp'),
+      bar(x0 + 105, 249, 60, 5, 'bar dk'),
+      rect(x0, 268, w, 18, 4, 'thin dashed'),
+      text(x0 - 10, 22, 'data-unread', 'dim start', 6.5),
+      text(x0, 304, 'aria-live="off" · tabindex 0', 'dim start', 6.5),
+    ],
+    bals: [
+      [1, x1 + 10, 34, 40],
+      [2, x1, 50, 68],
+      [3, x0 + 170, 60, 96],
+      [4, x0 + 198, 90, 124],
+      [5, x1 - 8, 134, 152],
+      [6, x0 + 98, 210, 180],
+      [7, x0 + 190, 249, 208],
+      [8, x1, 277, 236],
+    ],
+  })
+}
+export function messageThreadCover() {
+  const x0 = 70,
+    w = 140
+  return cover('Message Thread', [
+    rect(x0, 8, w, 84, 6, 'part'),
+    bar(x0 + 50, 18, 40, 3),
+    rect(x0 + 8, 26, 90, 18, 4, 'part'),
+    bar(x0 + 16, 35, 66, 4),
+    rect(x0 + 8, 50, w - 16, 1, 0, 'thin'),
+    rect(x0 + 42, 58, 90, 18, 4, 'part tintp'),
+    bar(x0 + 50, 67, 60, 4, 'bar dk'),
+    bar(x0 + 10, 84, 30, 3),
   ])
 }

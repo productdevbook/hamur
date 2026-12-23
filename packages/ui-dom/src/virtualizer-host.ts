@@ -45,6 +45,8 @@ export interface VirtualizerHandle {
   setFollower(follower: VirtualizerFollower | null): void
   /** Calls `listener` with the keys before and after, a microtask after the collection changed. */
   subscribeKeys(listener: VirtualizerKeysListener): () => void
+  /** The keys of the rows, in order, mounted or not. */
+  getKeys(): readonly string[]
   /** The mounted element of the row with this key. */
   getRowElement(key: string): Element | null
   /** The key of the mounted row `element` is or is in. */

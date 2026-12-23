@@ -390,6 +390,7 @@ const PROPS: Record<string, Record<string, unknown>> = {
   toast: { inPlace: true },
   // JumpToEnd is rendered only while released.
   log: { defaultFollowing: false },
+  'message-thread': { defaultFollowing: false },
 }
 
 const FRAMEWORKS: Record<string, string> = {

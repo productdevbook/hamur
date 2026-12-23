@@ -303,6 +303,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'phone-input': /^(PhoneInput|phone-input\.)/,
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
   log: /^(Log|log\.)/,
+  'message-thread': /^(MessageThread|message-thread\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
@@ -513,6 +514,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     log: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'message-thread': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1244,6 +1249,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
     log: VUE_PRIMITIVE_ROOT,
+    'message-thread': VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
@@ -1660,6 +1666,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     log: {
       file: 'packages/ui-svelte/src/log/parts/LogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'message-thread': {
+      file: 'packages/ui-svelte/src/message-thread/parts/MessageThreadRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'link-card': {
