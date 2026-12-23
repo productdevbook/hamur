@@ -288,3 +288,23 @@ describe('Slider: the idioms of the Slider before the primitive', () => {
     expect(root.hasAttribute('data-disabled')).toBe(true)
   })
 })
+
+describe('Slider.Root CSS variables', () => {
+  it('carries the range beside an author style and follows a controlled value', () => {
+    const [value, setValue] = createSignal([20, 60])
+    const { container } = render(() => (
+      <Slider.Root data-testid="root" value={value()} style={{ color: 'red' }} />
+    ))
+    flush()
+    const root = byTestId(container, 'root') as HTMLElement
+    const range = () => [
+      root.style.getPropertyValue('--slider-range-start'),
+      root.style.getPropertyValue('--slider-range-end'),
+      root.style.color,
+    ]
+    expect(range()).toEqual(['20%', '60%', 'red'])
+    setValue([30, 90])
+    flush()
+    expect(range()).toEqual(['30%', '90%', 'red'])
+  })
+})

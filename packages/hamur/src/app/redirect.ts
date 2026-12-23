@@ -133,7 +133,7 @@ export interface HamurRewrite {
   readonly [REWRITE]: true
 }
 
-/** Return or throw it from a route middleware, a `load` or a request step; a string that is not an app path throws here. */
+/** Return or throw it from a route middleware, a request step or a function of `app/` that a read the page waits for calls; a handler that answers it fails. A string that is not an app path throws here. */
 export function rewrite<T extends string = string>(
   to: CheckedTarget<T, false> | Exclude<RouteLocation, QueryLocation>,
   options?: { status?: number },
@@ -361,9 +361,9 @@ export function navigateTo(
 }
 
 /**
- * `router.refresh(key)` for code outside a component (a module's client plugin): re-runs the loads of the page
- * on screen that depend on `key` and refreshes the async-data entries of `key`; without `key` it is `router.refresh()`.
- * Before the page is on screen, it drops the data asked for so far when it has no `key`. Does nothing on the server.
+ * `router.refresh(key)` for code outside a component (a module's client plugin): refreshes the
+ * async-data entries of `key`; without `key` it is `router.refresh()`.
+ * Before the page is on screen, it drops the values asked for so far when it has no `key`. Does nothing on the server.
  */
 export function refreshData(key?: string | readonly string[]): Promise<void> {
   const navigator = navigateTarget?.navigator

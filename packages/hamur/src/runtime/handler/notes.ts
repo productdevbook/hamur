@@ -4,7 +4,7 @@ import type { RouteRule } from "../../config/types.ts"
 import { ask } from "../../server/answer-mask.ts"
 import type { ForwardedCookies } from "../../server/cookie.ts"
 import { eventInternals, type HamurEvent } from "../../server/event.ts"
-import type { StaticWindow } from "./loaders.ts"
+import type { StaticWindow } from "./static-window.ts"
 
 export interface PageAsk {
   context?: Record<string, unknown>
@@ -12,7 +12,7 @@ export interface PageAsk {
   error?: { value: unknown }
 }
 
-/** What the steps of a request leave for each other; a cache fork and the view of a detached load have their own. */
+/** What the steps of a request leave for each other; a cache fork has its own. */
 export interface RequestNotes {
   /** `renderPage` made the request: the context to merge and the payload the render built. */
   pageAsk?: PageAsk | undefined

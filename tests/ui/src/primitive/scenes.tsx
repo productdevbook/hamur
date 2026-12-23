@@ -34,7 +34,16 @@ import { OTPField } from '@base-ui/react/otp-field'
 import { Popover } from '@base-ui/react/popover'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Tooltip } from '@base-ui/react/tooltip'
+import { TruncatedText } from '@base-ui/react/truncated-text'
 import * as React from 'react'
+import {
+  Camera,
+  firstFrame as cameraFrame,
+  installCamera,
+  press as pressCamera,
+  restoreCameras,
+  takePhoto,
+} from '../camera-capture/fixtures'
 import { builders } from '../ssr-html/builders'
 
 type UserEvent = {
@@ -255,6 +264,43 @@ const suggestionScenes = (Field: any, write: (text: string) => Promise<void>): S
 ]
 
 export const scenes: Record<string, Scene[]> = {
+  'camera-capture': [
+    {
+      parts: ['ErrorMessage'],
+      setup: () => {
+        installCamera({ auto: 'refuse' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+      },
+    },
+    {
+      parts: ['Video', 'CaptureTrigger', 'StopTrigger', 'DeviceSelect'],
+      setup: () => {
+        installCamera({ auto: 'grant' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+      },
+    },
+    {
+      parts: ['Preview', 'RetakeTrigger', 'ConfirmTrigger'],
+      setup: () => {
+        installCamera({ auto: 'grant' })
+        return restoreCameras
+      },
+      tree: () => <Camera />,
+      act: async () => {
+        await pressCamera('start')
+        await cameraFrame()
+        await takePhoto()
+      },
+    },
+  ],
   'loading-overlay': [{ parts: ['Overlay'], props: { keepMounted: true } }],
   spotlight: [
     {
@@ -432,6 +478,26 @@ export const scenes: Record<string, Scene[]> = {
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
+      ),
+    },
+  ],
+  'truncated-text': [
+    {
+      parts: ['Portal', 'Positioner', 'Popup', 'Arrow'],
+      browser: true,
+      tree: () => (
+        <div style={{ width: 60 }}>
+          <TruncatedText.Root open>
+            <TruncatedText.Text>A text far too long for its box</TruncatedText.Text>
+            <TruncatedText.Portal>
+              <TruncatedText.Positioner>
+                <TruncatedText.Popup>
+                  <TruncatedText.Arrow />
+                </TruncatedText.Popup>
+              </TruncatedText.Positioner>
+            </TruncatedText.Portal>
+          </TruncatedText.Root>
+        </div>
       ),
     },
   ],
@@ -885,6 +951,7 @@ export const scenes: Record<string, Scene[]> = {
   'date-field': [{ parts: ['Clear'], props: { clear: true } }],
   'date-time-field': [{ parts: ['Clear'], props: { clear: true } }],
   'time-field': [{ parts: ['Clear'], props: { clear: true } }],
+  'duration-field': [{ parts: ['Clear'], props: { clear: true } }],
   'month-field': [{ parts: ['Clear'], props: { clear: true } }],
   'year-field': [{ parts: ['Clear'], props: { clear: true } }],
   'infinite-scroll': [

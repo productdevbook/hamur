@@ -119,12 +119,7 @@ Each object of `jsonLd` becomes one `<script type="application/ld+json">`. Objec
 
 ## Head from the route
 
-`head` in a load file gets the load context and the data of `load`, and returns a head input. `seo` in it becomes meta tags.
-
-- It runs on the server after the loads, and in the browser at hydration and after each navigation, with no request of its own.
-- On static output it gets the data of the payload file.
-- A `head` that throws is a load error of its route.
-- A page or layout file that exports `head` fails the build ([HAMUR_E1028](/errors/HAMUR_E1028)).
+A title or a tag from the page's data is a `useHead` or `useSeoMeta` in the component, with the values of `useData(reads)`: see [Use the data of the page](/head#use-the-data-of-the-page). A page or layout file that exports `head` fails the build ([HAMUR_E1028](/errors/HAMUR_E1028)).
 
 `meta.head` of a page is for tags that need no data. A page that the server does not render (`ssr: false`) has them in its shell too, when `head` is a literal; see [Single-page app pages](/rendering-modes#single-page-app-pages).
 

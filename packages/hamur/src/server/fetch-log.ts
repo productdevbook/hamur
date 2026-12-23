@@ -39,7 +39,7 @@ export function noteSentRequest(call: FetchCall, request: Request): void {
 }
 
 /** True for a request whose call writes a fetch record. */
-export const hasFetchRecord = (request: Request): boolean => logged.has(request)
+export const hasFetchRecord = (request: Request | undefined): boolean => request !== undefined && logged.has(request)
 
 export const sentRequestOf = (call: FetchCall): Request | undefined => sent.get(call)
 

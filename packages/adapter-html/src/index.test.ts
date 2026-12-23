@@ -19,6 +19,7 @@ import type { HtmlProps } from "./context.ts"
 import {
   navigateTo,
   Await,
+  read,
   DefaultErrorPage,
   Navigate,
   defineLink,
@@ -45,14 +46,7 @@ import {
 import { setResponseStatus, useResolvedPath, useResponseHeader } from "./index.ts"
 import { callOnce, clearState, useAsyncDataEntry, useState } from "./index.ts"
 import { useHeadSafe, useServerHead, useServerSeoMeta } from "./index.ts"
-import {
-  createUseAsyncData,
-  createUseFetch,
-  useLazyAsyncData,
-  useLazyFetch,
-  useMatches,
-  useRouteData,
-} from "./index.ts"
+import { createUseAsyncData, createUseFetch, useLazyAsyncData, useLazyFetch, useMatches } from "./index.ts"
 import { ClientOnly, DevOnly } from "./index.ts"
 import { Outlet, useLayoutSegment, useLayoutSegments, useMarkdownPage, useOutletContext } from "./index.ts"
 import { asyncDataKey, fetchKey } from "hamur/adapter"
@@ -648,7 +642,7 @@ describe("useAction", () => {
     expect(plain.state).toBe("saved a")
   })
 
-  test("run calls the function, refreshes the route's loaders, tells subscribers, and the next render keeps the state", async () => {
+  test("run calls the function, refreshes the route's data, tells subscribers, and the next render keeps the state", async () => {
     const calls: string[] = []
     const navigator = {
       get: () => ({ state: "idle" }) as NavigationState,
@@ -1139,7 +1133,7 @@ describe("useAsyncData", () => {
 })
 
 describe("useFetch in the browser", () => {
-  test("a paint with another key aborts the pending run of the last one; execute fetches an immediate: false entry; two keys settling apart are fetched once each; a draft page painted again with other load data runs no handler, and shows what is put into an entry that never ran", async () => {
+  test("a paint with another key aborts the pending run of the last one; execute fetches an immediate: false entry; two keys settling apart are fetched once each; a draft page painted again with other data runs no handler, and shows what is put into an entry that never ran", async () => {
     const run = Bun.spawn(["bun", join(import.meta.dir, "test/async-client.ts")], { stdout: "pipe", stderr: "pipe" })
     const [out, err, code] = await Promise.all([
       new Response(run.stdout).text(),
@@ -1575,19 +1569,21 @@ describe("ErrorBoundary around an inner level", () => {
     expect(called).toBe(0)
   })
 
-  test("a page rendered through children reads its own data and Outlet", async () => {
+  test("a page rendered through children reads its own data and that of its layout", async () => {
     const Layout = ({ children }: HtmlProps) => `<div>${children}</div>`
-    const Page = () => `<p>${JSON.stringify(useData())}</p>`
+    const above = { user: read(() => "") }
+    const own = { post: read(() => "") }
+    const Page = () => `<p>${String(useData(own).post)} ${String(useData(above).user)}</p>`
     const { body } = await render(
       context(
         [
-          { id: "layout", component: Layout },
-          { id: "page", component: Page },
+          { id: "layout", component: Layout, reads: { user: { code: true } } },
+          { id: "page", component: Page, reads: { post: { code: true } } },
         ],
-        { payload: { data: { page: 1, layout: 2 } } },
+        { payload: { reads: { layout: { user: "ada" }, page: { post: "hi" } } } },
       ),
     )
-    expect(body).toBe("<div><p>1</p></div>")
+    expect(body).toBe("<div><p>hi ada</p></div>")
   })
 })
 
@@ -1998,20 +1994,16 @@ describe("createUseFetch, lazy variants and pending", () => {
   })
 })
 
-describe("useRouteData and useMatches", () => {
+describe("useMatches", () => {
   const matched = [
     { name: "parent", path: "/p", meta: {} },
     { name: "child", path: "/p/:id", meta: {} },
   ]
-  const data = { parent: { title: "Parent" }, child: { title: "Child" }, other: { title: "Other" } }
+  const reads = { parent: { title: "Parent" }, child: { title: "Child" }, other: { title: "Other" } }
   const show = async (component: () => string, overrides: Partial<RenderContext> = {}) =>
     String((await render(context([{ id: "layout:default", component }], overrides))).body)
   const layout = () => {
     const matches = useMatches()
-    const other = useRouteData("other" as never)
-    const nope = useRouteData("nope" as never)
-    const child = useRouteData("child" as never) as { title: string }
-    const own = useData()
     const titles = matches.map((entry) => entry.data?.title).join(",")
     const params = matches
       .map((entry) =>
@@ -2020,20 +2012,20 @@ describe("useRouteData and useMatches", () => {
           .join("&"),
       )
       .join(";")
-    return `<p>${titles}|${String(other)}|${String(nope)}|${child.title}|${JSON.stringify(own)}|${params}</p>`
+    return `<p>${titles}|${params}</p>`
   }
 
-  test("a layout shows the titles of the matched routes, the data of a route in the chain, nothing for a route that is not matched, and its own useData stays scoped", async () => {
-    const body = await show(layout, { route: route({ matched, params: { id: "7" } }), payload: { data } })
-    expect(body).toBe("<p>Parent,Child|undefined|undefined|Child|null|;id=7</p>")
+  test("a layout shows the reads of the matched routes and nothing of a route that is not matched", async () => {
+    const body = await show(layout, { route: route({ matched, params: { id: "7" } }), payload: { reads } })
+    expect(body).toBe("<p>Parent,Child|;id=7</p>")
   })
 
-  test("a matched route without data has data undefined and keeps its params", async () => {
+  test("a matched route without reads has data undefined and keeps its params", async () => {
     const body = await show(layout, {
       route: route({ matched, params: { id: "1" } }),
-      payload: { data: { child: { title: "Child" } } },
+      payload: { reads: { child: { title: "Child" } } },
     })
-    expect(body).toBe("<p>,Child|undefined|undefined|Child|null|;id=1</p>")
+    expect(body).toBe("<p>,Child|;id=1</p>")
   })
 })
 
@@ -2174,7 +2166,7 @@ describe("useRoute status, error and renderMode", () => {
     )
   }
 
-  test("a loader's status, the page's render mode and no error on an ordinary page", async () => {
+  test("a read's status, the page's render mode and no error on an ordinary page", async () => {
     expect(await show({ serverRendered: true, status: 203 })).toBe("<p>203|ssr|none</p>")
     expect(await show({ serverRendered: true })).toBe("<p>200|ssr|none</p>")
   })

@@ -3,9 +3,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
-import { isLoadFile } from "../scan/page-modules.ts"
 import { middlewareFileCheck } from "./functions.ts"
-import { removeBuildExports } from "./load-exports.ts"
 import { realPath } from "./paths.ts"
 import { removeServerHead } from "./server-head.ts"
 import {
@@ -321,12 +319,6 @@ export interface CallSiteScope {
   serverHead?: string
 }
 
-function withoutServerParts(contents: string, scope: CallSiteScope, path: string, jsx: boolean): string {
-  const head =
-    scope.serverHead === undefined ? contents : (removeServerHead(contents, scope.serverHead, jsx) ?? contents)
-  return scope.target === "client" && isLoadFile(path) ? (removeBuildExports(head, jsx) ?? head) : head
-}
-
 function scopeDirs(scope: CallSiteScope): string[] {
   return [...new Set(scope.rootDirs.flatMap((dir) => [dir, realPath(dir)]))].map((dir) => `${dir}${sep}`)
 }
@@ -398,7 +390,7 @@ export function callSiteStep(scope: CallSiteScope): ChainStep {
     transform(code, { path, loader }) {
       const jsx = loader !== "ts"
       if (!inScope(path)) return rewritePackageMiddleware(code, path, jsx)
-      const head = withoutServerParts(code, scope, path, jsx)
+      const head = scope.serverHead === undefined ? code : (removeServerHead(code, scope.serverHead, jsx) ?? code)
       return rewriteCallSites(head, scope.target, jsx, () => shownPath(scope.rootDirs[0]!, path)) ?? head
     },
   }

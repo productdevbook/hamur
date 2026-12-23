@@ -763,8 +763,9 @@ export function getMaskedInputEdit(options: MaskedInputEditOptions): MaskedInput
 }
 
 export interface MaskedInputFallbackOptions {
-  previousText: string
   text: string
+  /** The caret the browser left in `text`. */
+  caret: number
   typed: boolean
   parts: readonly MaskedInputPart[]
   normalizeValue?: ((text: string) => string) | undefined
@@ -778,31 +779,14 @@ export interface MaskedInputFallback {
 }
 
 export function getMaskedInputFallback(options: MaskedInputFallbackOptions): MaskedInputFallback {
-  const { previousText, text, parts, normalizeValue } = options
+  const { text, parts, normalizeValue } = options
   const normalized = normalizeValue ? normalizeValue(text) : text
   const conformed = conformChars(Array.from(normalized), parts, 0)
   const value = conformed.chars.join('')
   const formatted = formatMaskedInputValue(value, parts)
   let caret = formatted.text.length
   if (options.typed && normalized === text) {
-    let prefix = 0
-    while (
-      prefix < previousText.length &&
-      prefix < text.length &&
-      previousText[prefix] === text[prefix]
-    ) {
-      prefix += 1
-    }
-    let suffix = 0
-    while (
-      suffix < previousText.length - prefix &&
-      suffix < text.length - prefix &&
-      previousText[previousText.length - 1 - suffix] === text[text.length - 1 - suffix]
-    ) {
-      suffix += 1
-    }
-    const editEnd = text.length - suffix
-    const codePoints = Array.from(text.slice(0, editEnd)).length
+    const codePoints = Array.from(text.slice(0, options.caret)).length
     const filled = codePoints === 0 ? 0 : (conformed.filled[codePoints - 1] ?? 0)
     caret =
       filled === 0 ? 0 : formatted.slotOffsets[filled - 1] + conformed.chars[filled - 1].length

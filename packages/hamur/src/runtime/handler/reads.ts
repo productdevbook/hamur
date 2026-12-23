@@ -1,17 +1,35 @@
+import { watchSlowRead } from "../../app/dev-warn.ts"
 import { createError } from "../../app/error.ts"
-import type { LoaderOutcome } from "../../app/loader.ts"
 import type { ReadContext, Reads } from "../../app/read.ts"
 import { isRedirect, isRewrite, type HamurRedirect, type HamurRewrite } from "../../app/redirect.ts"
 import type { LazyRoute, LayoutMap } from "../../app/routes.ts"
 import { endRun, startRun, withinPageRead } from "../../server/context.ts"
 import { eventInternals, type HamurEvent } from "../../server/event.ts"
 import { guardReadHeaders } from "../../server/read-headers.ts"
+import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../../shared/diagnostics/client/HAMUR_E3084.ts"
 import { missingParam, readInput, type ReadPlace, type ReadRecord } from "../../shared/page-reads.ts"
 import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
-import { guardLazyRead, guardStatic, type LoadersContext } from "./loaders.ts"
+import type { Logger } from "../../log/logger.ts"
+import type { RequestStore } from "../../server/context.ts"
+import type { AsyncContext } from "../../server/telemetry/trace.ts"
+import { guardLazyRead, guardStatic } from "./static-window.ts"
+import type { tracedRead } from "./tracing.ts"
+
+/** What running a page's reads takes of the handler; it keeps the static reads already warned of. */
+export interface ReadsContext {
+  dev: boolean
+  readonly requestContext: AsyncContext<RequestStore> | undefined
+  log: { hamur: Pick<Logger, "warn"> }
+  warnedStatic: Set<string>
+  /** Dev only: told of each read that ended. */
+  devReads: ((run: ReadRun) => void) | undefined
+  /** What a function of `app/` a page reads gets beside its input. */
+  readContext: (event: HamurEvent) => ReadContext
+  tracedRead: typeof tracedRead
+}
 
 /** A page or a layout whose reads the server runs. */
 export interface ReadOwner {
@@ -103,6 +121,31 @@ export const pickReads = (
     calls: Object.fromEntries(Object.entries(owner.calls).filter(([name]) => picks(owner, name, owner.reads[name]!))),
   }))
 
+/** The names of the reads of `owners` a page waits for. */
+const holdingNames = (owners: ReadOwner[]): string[] =>
+  owners.flatMap(({ calls, reads }) => Object.keys(calls).filter((name) => !reads[name]!.lazy))
+
+/** With `server.serverTiming`: how long one document waits for its reads, those of its slots too. */
+export function createReadClock() {
+  let start: number | undefined
+  let end = 0
+  return {
+    async wait<T>(owners: ReadOwner[], work: () => Promise<T>): Promise<T> {
+      if (!holdingNames(owners).length) return work()
+      start ??= performance.now()
+      try {
+        return await work()
+      } finally {
+        end = performance.now()
+      }
+    },
+    /** The `read` entry, once each `wait` ended; none for a document that waited for no read. */
+    add(event: HamurEvent, owners: ReadOwner[]): void {
+      if (start !== undefined) addServerTiming(event, "read", end - start, holdingNames(owners).join(","))
+    },
+  }
+}
+
 /** Dev only: starts the clock of a read, and reports it once its run ended. */
 function watchRead(report: (run: ReadRun) => void, level: string, name: string, input: unknown) {
   const start = performance.now()
@@ -119,7 +162,7 @@ function watchRead(report: (run: ReadRun) => void, level: string, name: string, 
  * What a read writes on the event goes through `guardReadHeaders`. `lost` is a URL no page matches.
  */
 export async function readsOf(
-  context: LoadersContext,
+  context: ReadsContext,
   event: HamurEvent,
   owners: ReadOwner[],
   place: ReadPlace & { path: string; lost?: boolean },
@@ -147,11 +190,13 @@ export async function readsOf(
     const cache = pending || memoized() ? "hit" : "miss"
     if (!pending) {
       const init = record.h === undefined ? context.readContext(event) : { event }
-      pending = owner.calls[name]!().then((fn) => {
-        const call = () => (fn as InProcess)(input, init)
-        if (memoized()) return call()
-        return context.tracedRead(event, { name, owner: owner.name, handler: (fn as InProcess).label }, call)
-      })
+      pending = watchSlowRead(name, owner.name, place.path, () =>
+        owner.calls[name]!().then((fn) => {
+          const call = () => (fn as InProcess)(input, init)
+          if (memoized()) return call()
+          return context.tracedRead(event, { name, owner: owner.name, handler: (fn as InProcess).label }, call)
+        }),
+      )
       runs.set(key, pending)
     }
     watch?.(cache, pending)
@@ -204,19 +249,4 @@ export async function readsOf(
       return { name, type: "reads", data }
     }),
   )
-}
-
-/** Outcomes of one chain level by level, the load of a level before its reads; the data of a load whose level a read ends is dropped. */
-export function byLevel(
-  names: string[],
-  loads: LoaderOutcome[],
-  reads: ReadOutcome[],
-): Array<LoaderOutcome | ReadOutcome> {
-  if (!reads.length) return loads
-  return names.flatMap((name) => {
-    const load = loads.find((outcome) => outcome.name === name)
-    const read = reads.find((outcome) => outcome.name === name)
-    if (!read || !load) return read ? [read] : load ? [load] : []
-    return load.type === "data" && read.type !== "reads" ? [read] : [load, read]
-  })
 }

@@ -1,5 +1,4 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
-import type { Loader, LoaderContext } from "../../app/loader.ts"
 import type { LazyRoute } from "../../app/routes.ts"
 import type { Logger, LogRecord, LogSink } from "../../log/index.ts"
 import { createAppHandler, type AppHandlerOptions } from "../../runtime/handler.ts"
@@ -7,8 +6,7 @@ import { createEvent, useLogger, type HamurEvent } from "../event.ts"
 import { eventHandler } from "../handler.ts"
 import type { HamurServer } from "../plugin.ts"
 import { rawRoutes, rootPlugins } from "../../../../../tests/utils/route.ts"
-
-const typedLoad = <T>(load: Loader<T>) => load
+import { readsOf } from "../../../../../tests/utils/server-reads.ts"
 
 const ENV = "HAMUR_REQUEST_LOG"
 const saved = process.env[ENV]
@@ -28,7 +26,7 @@ const blog: LazyRoute = {
   path: "/blog/:slug",
   children: [],
   component: async () => ({ default: "blog" }),
-  loader: async () => ({ load: typedLoad((ctx: LoaderContext) => (ctx.event.log.info("loader ran"), {})) }),
+  ...readsOf({ post: (_input, { event }) => (event.log.info("read ran"), {}) }),
 }
 
 function make(options: Partial<AppHandlerOptions> = {}) {
@@ -70,7 +68,7 @@ function make(options: Partial<AppHandlerOptions> = {}) {
   }
 }
 
-test("GET /blog/a?token=x logs one record with the route, the duration and the request id; the loader's record carries the same id", async () => {
+test("GET /blog/a?token=x logs one record with the route, the duration and the request id; the read's record carries the same id", async () => {
   const { get, records, requests } = make()
   const response = await get("/blog/a?token=x")
   const [record] = requests()
@@ -86,8 +84,8 @@ test("GET /blog/a?token=x logs one record with the route, the duration and the r
   })
   expect(record!.msg).toBe(`GET /blog/a 200 ${record!.fields!.duration}ms`)
   expect(record!.bindings).toEqual({ reqId: response.headers.get("x-request-id"), name: "hamur" })
-  const loader = records.find((entry) => entry.msg === "loader ran")!
-  expect(loader.bindings).toEqual({ reqId: response.headers.get("x-request-id") })
+  const read = records.find((entry) => entry.msg === "read ran")!
+  expect(read.bindings).toEqual({ reqId: response.headers.get("x-request-id") })
 })
 
 test("query: true logs the query with redacted values", async () => {

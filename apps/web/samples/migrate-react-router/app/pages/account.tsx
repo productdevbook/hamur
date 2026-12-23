@@ -1,6 +1,9 @@
-import { useData } from "@hamur/adapter-react"
+import { read, useData } from "@hamur/adapter-react"
+import { getViewer } from "#server"
+
+export const reads = { viewer: read(getViewer) }
 
 export default function Account() {
-  const { user } = useData<{ user: string }>()
-  return <h1>{user}</h1>
+  const { viewer } = useData(reads)
+  return <h1>{viewer.user}</h1>
 }

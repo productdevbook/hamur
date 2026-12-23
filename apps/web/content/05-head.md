@@ -22,9 +22,9 @@ The tags are in the HTML the server sends, and they change when the visitor goes
 
 ## Use the data of the page
 
-Export `head` next to `load`, in the page's `.load.ts` file. It gets the data that `load` returned:
+`useHead` and `useSeoMeta` take the values of the page's [reads](/data). `jsonLd` holds the structured data:
 
-@include samples/seo/blog-post.load.ts
+@include samples/react/head-from-data.tsx
 
 ## Add an icon
 

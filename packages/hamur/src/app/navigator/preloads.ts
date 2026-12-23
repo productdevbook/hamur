@@ -2,7 +2,7 @@ import type { ResolvedRoute } from "../../adapter/types.ts"
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../../shared/render-keys.ts"
 import type { DataResult } from "../data.ts"
 import type { PrefetchResult } from "../prefetch.ts"
-import type { LazyRoute, PageModule, TableMatch } from "../routes.ts"
+import type { LazyRoute } from "../routes.ts"
 import type { BaseFunctions } from "./host.ts"
 import type { NavigatorState } from "./state.ts"
 import type { NavigatorOptions } from "./types.ts"
@@ -10,28 +10,17 @@ import type { NavigatorOptions } from "./types.ts"
 /** What the render and island preloads and the prefetch links of a navigation or a page prefetch read of `createNavigator`'s closure. */
 export interface PreloadsContext extends Pick<
   BaseFunctions,
-  | "logClient"
-  | "appGlobal"
-  | "chunkPrefix"
-  | "cspNonce"
-  | "linkTakesNonce"
-  | "runtimeConfigOf"
-  | "chainHeads"
-  | "createRouteContextValues"
-  | "resolveSearch"
-  | "toResolvedRoute"
+  "logClient" | "appGlobal" | "chunkPrefix" | "cspNonce" | "linkTakesNonce"
 > {
   readonly app: NavigatorOptions["app"]
   readonly appId: string
   readonly dom: boolean
   readonly cssURL: NavigatorOptions["cssURL"]
   readonly subresource: NavigatorOptions["subresource"]
-  readonly prefetchedMark: string
   readonly state: NavigatorState
   noop(): void
   layoutOf(route: ResolvedRoute): string | undefined
   appPathname(url: URL): string
-  loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   stylesheet(url: string): Element | undefined
 }
 
@@ -42,22 +31,15 @@ export function createPreloads(context: PreloadsContext) {
     dom,
     cssURL,
     subresource,
-    prefetchedMark,
     noop,
     layoutOf,
     appPathname,
-    loadModules,
     stylesheet,
     logClient,
     appGlobal,
     chunkPrefix,
     cspNonce,
     linkTakesNonce,
-    runtimeConfigOf,
-    chainHeads,
-    createRouteContextValues,
-    resolveSearch,
-    toResolvedRoute,
     state,
   } = context
 
@@ -164,57 +146,6 @@ export function createPreloads(context: PreloadsContext) {
     }
   }
 
-  /** The `link rel="preload"` of the `head` exports of the loads a prefetch ran, added to the document as `rel="prefetch"`; the next head sync removes them. */
-  async function forwardPreloads(
-    url: URL,
-    match: TableMatch,
-    loaders: Parameters<typeof chainHeads>[0],
-    data: Record<string, unknown>,
-  ): Promise<void> {
-    const ran = loaders.filter((record) => Object.hasOwn(data, record.name))
-    if (!ran.some((record) => record.hasLoader && record.sharedLoader)) return
-    const modules = await loadModules(match.chain, false)
-    const route = await resolveSearch(toResolvedRoute(url, match, modules), modules)
-    const heads = await chainHeads(ran, data, {
-      params: route.params,
-      query: route.query,
-      search: route.search,
-      url,
-      route,
-      setHeaders: noop,
-      runtimeConfig: runtimeConfigOf(app) as never,
-      signal: new AbortController().signal,
-      context: createRouteContextValues("prefetching"),
-    })
-    for (const link of heads.flatMap((input) => input.link ?? [])) {
-      const href = link.href
-      if (
-        !href ||
-        !String(link.rel ?? "")
-          .toLowerCase()
-          .split(/\s+/)
-          .includes("preload")
-      )
-        continue
-      if (
-        Array.from(document.querySelectorAll('link[rel="prefetch"]')).some(
-          (found) => found.getAttribute("href") === href,
-        )
-      )
-        continue
-      const el = document.createElement("link")
-      el.rel = "prefetch"
-      el.href = href
-      if (link.as) el.as = link.as
-      if (link.type) el.type = String(link.type)
-      if (link.crossorigin !== undefined) el.crossOrigin = String(link.crossorigin)
-      el.setAttribute(prefetchedMark, "")
-      const nonce = linkTakesNonce(el.rel, el.as) ? cspNonce() : undefined
-      if (nonce) el.nonce = nonce
-      document.head.append(el)
-    }
-  }
-
   return {
     preloadRender,
     preloadIslands,
@@ -222,6 +153,5 @@ export function createPreloads(context: PreloadsContext) {
     prefetchDocument,
     announcePrefetch,
     prefetchStyles,
-    forwardPreloads,
   }
 }

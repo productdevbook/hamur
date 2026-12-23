@@ -1,0 +1,421 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/duration-field/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-duration-field",
+          "attributes": [
+            {
+              "name": "min",
+              "fieldName": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The shortest valid duration."
+            },
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The longest valid duration. It bounds the first segment, which otherwise ends at 999."
+            },
+            {
+              "name": "largest-unit",
+              "fieldName": "largestUnit",
+              "type": {
+                "text": "\"days\" | \"hours\" | \"minutes\" | \"seconds\""
+              },
+              "default": "\"hours\"",
+              "description": "The unit of the first segment. Values are written with it as their largest unit."
+            },
+            {
+              "name": "granularity",
+              "fieldName": "granularity",
+              "type": {
+                "text": "\"hour\" | \"minute\" | \"second\" | \"millisecond\""
+              },
+              "description": "The finest segment shown: the minute, or finer when `step` needs it."
+            },
+            {
+              "name": "step",
+              "fieldName": "step",
+              "type": {
+                "text": "number"
+              },
+              "description": "How far an arrow key moves, in seconds: a whole number of one segment's unit, within it."
+            },
+            {
+              "name": "unit-display",
+              "fieldName": "unitDisplay",
+              "type": {
+                "text": "\"short\" | \"narrow\" | \"none\""
+              },
+              "default": "\"short\"",
+              "description": "How the unit words are written; `none` separates the numbers with the time separator."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the segment order, literals, digits and day periods."
+            },
+            {
+              "name": "auto-advance",
+              "fieldName": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether focus moves to the next segment when the typed number is complete."
+            },
+            {
+              "name": "segment-role",
+              "fieldName": "segmentRole",
+              "type": {
+                "text": "\"spinbutton\" | \"textbox\""
+              },
+              "default": "\"spinbutton\"",
+              "description": "The role of the segments."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must fill in the field before submitting a form."
+            },
+            {
+              "name": "invalid",
+              "fieldName": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the field is invalid. The segments get `aria-invalid`."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The duration as an ISO 8601 string such as `PT1H30M`, `null` for none."
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The shortest valid duration.",
+              "attribute": "min",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The longest valid duration. It bounds the first segment, which otherwise ends at 999.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "largestUnit",
+              "type": {
+                "text": "\"days\" | \"hours\" | \"minutes\" | \"seconds\""
+              },
+              "default": "\"hours\"",
+              "description": "The unit of the first segment. Values are written with it as their largest unit.",
+              "attribute": "largest-unit",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "granularity",
+              "type": {
+                "text": "\"hour\" | \"minute\" | \"second\" | \"millisecond\""
+              },
+              "description": "The finest segment shown: the minute, or finer when `step` needs it.",
+              "attribute": "granularity",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "number"
+              },
+              "description": "How far an arrow key moves, in seconds: a whole number of one segment's unit, within it.",
+              "attribute": "step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "unitDisplay",
+              "type": {
+                "text": "\"short\" | \"narrow\" | \"none\""
+              },
+              "default": "\"short\"",
+              "description": "How the unit words are written; `none` separates the numbers with the time separator.",
+              "attribute": "unit-display",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the segment order, literals, digits and day periods.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether focus moves to the next segment when the typed number is complete.",
+              "attribute": "auto-advance",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "segmentRole",
+              "type": {
+                "text": "\"spinbutton\" | \"textbox\""
+              },
+              "default": "\"spinbutton\"",
+              "description": "The role of the segments.",
+              "attribute": "segment-role",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the field adds: the segment names, the empty text, the Clear label."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must fill in the field before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the field is invalid. The segments get `aria-invalid`.",
+              "attribute": "invalid",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.",
+              "attribute": "form",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-duration-field-input",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Segment",
+          "tagName": "hamur-duration-field-segment",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "segment",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The segment to render, one of the `segments` the `Input` gives its children."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Clear",
+          "tagName": "hamur-duration-field-clear",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ValueText",
+          "tagName": "hamur-duration-field-value-text",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-duration-field",
+          "declaration": {
+            "name": "Root",
+            "module": "src/duration-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-duration-field-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/duration-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-duration-field-segment",
+          "declaration": {
+            "name": "Segment",
+            "module": "src/duration-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-duration-field-clear",
+          "declaration": {
+            "name": "Clear",
+            "module": "src/duration-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-duration-field-value-text",
+          "declaration": {
+            "name": "ValueText",
+            "module": "src/duration-field/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

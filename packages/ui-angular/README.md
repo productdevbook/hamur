@@ -1,6 +1,6 @@
 # @hamur/ui-angular
 
-Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Treegrid, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
+Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, DurationField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Treegrid, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
 
 This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
@@ -382,6 +382,14 @@ HeaderCell and Day write their default text (month name, short weekday, day numb
 template gives them no content. A Day whose date another visible month shows is taken out of the
 document with `useHostPresence`, which leaves a comment in its place, as React renders nothing
 there. A Heading's `id` is `<root id>-heading-<offset>`, which names the grid of that offset.
+
+### DurationField
+
+Not in upstream. `DurationField` is the array of Root, Input, Segment and Clear over dom's
+`durationFieldPrimitive`: the Root is generated (`bun scripts/ui/gen-parts.ts duration-field
+--framework angular`) and the other parts are DateField's, selected by `hamurDurationFieldInput`,
+`hamurDurationFieldSegment` and `hamurDurationFieldClear`. The value is an ISO 8601 duration string,
+the hidden input is `type="text"` and there is no `incompleteChange`.
 
 ### DateField, TimeField, DateTimeField, MonthField and YearField
 
@@ -1025,6 +1033,15 @@ angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root pass
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
 
+### Payment Card
+
+Not in upstream. `PaymentCard` is the array of Root, Number, Expiry, Cvc and Brand, generated over
+dom's `paymentCardPrimitive` and one primitive for each input (`bun scripts/ui/gen-parts.ts
+payment-card --framework angular`, and `payment-card-number`, `payment-card-expiry`,
+`payment-card-cvc`). The anatomy: `<div hamurPaymentCardRoot>`, `<input hamurPaymentCardNumber>`,
+`<input hamurPaymentCardExpiry>`, `<input hamurPaymentCardCvc>` and `<span hamurPaymentCardBrand>`.
+Outputs: `brandChange`, and `valueChange`, `valueComplete` and `valueInvalid` on each input.
+
 ### Bottom Navigation
 
 Not in upstream. `BottomNavigation` is the array of Root, List, Item, Link, Icon, Label and Badge,
@@ -1036,6 +1053,29 @@ hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
 
+### Message Thread
+
+Not in upstream. `MessageThread` is the array of every part, generated over dom's
+`messageThreadPrimitive`, `messageThreadMessagePrimitive` and `messageThreadBranchesPrimitive`
+(the hooks are `src/message-thread/messageThreadParts.ts`). Put `hamurMessageThread<Part>` on the
+elements of the anatomy: `<article hamurMessageThreadMessage messageId>`,
+`<h3 hamurMessageThreadDateSeparator [date]>`, `<time hamurMessageThreadTime [date]>` and the rest.
+The Root's `actions` give `scrollToEnd()`, `scrollToMessage()` and `scrollToUnread()`.
+`getMessageThreadRows` is exported beside the parts.
+
+### Drill-down Menu
+
+Not in upstream. `DrillDownMenu` is the array of Root, Viewport, Level, Back, Title, List, Item, Link
+and Trigger, generated over dom's `drillDownMenuPrimitive` and `drillDownMenuLevelPrimitive` (`bun
+scripts/ui/gen-parts.ts drill-down-menu --framework angular`, and `drill-down-menu-level` for the
+Level's parts); a Level is given the Root's instance (`src/drill-down-menu/drillDownMenuParts.ts`).
+Put the attributes on the elements of the anatomy: `<nav hamurDrillDownMenuRoot aria-label>`,
+`<div hamurDrillDownMenuViewport>`, `<div hamurDrillDownMenuLevel value>`, and inside it a
+`<button hamurDrillDownMenuBack>`, an `<h2 hamurDrillDownMenuTitle>`, a `<ul hamurDrillDownMenuList>`
+of `<li hamurDrillDownMenuItem>`, each with an `<a hamurDrillDownMenuLink [active]>` or a
+`<button hamurDrillDownMenuTrigger value>`. The Root emits `pathChange` (`{ path, details }`) and
+`pathChangeComplete` (the path).
+
 ### Log
 
 Not in upstream. `Log` is the array of Root, Viewport, Content, Item, JumpToEnd and Status, generated
@@ -1044,6 +1084,16 @@ over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`
 `<div hamurLogViewport aria-label>`, `<div hamurLogContent>`, `<div hamurLogItem>`,
 `<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
 also reachable through `#log="hamurLogRoot"`.
+
+### List Detail
+
+Not in upstream. `ListDetail` is the array of Root, List, Item, Detail, Title, Back and Empty, generated over
+dom's `listDetailPrimitive` (`bun scripts/ui/gen-parts.ts list-detail --framework angular`). Put the
+attributes on the elements of the anatomy: `<div hamurListDetailRoot>`, a `nav` or `div` with
+`hamurListDetailList`, `<button hamurListDetailItem value="a">` (or an `a` with `[nativeButton]="false"`), a
+`section` with `hamurListDetailDetail`, `<h2 hamurListDetailTitle>` and `<button hamurListDetailBack>`. The
+Root has `value` and `defaultValue` inputs and `valueChange` and `stackedChange` outputs. Keep the Empty
+element inside the Detail.
 
 ### Link Card
 
@@ -2767,6 +2817,24 @@ element, on dom's `presencePrimitive`; its file is generated (`bun scripts/ui/ge
   binding that is `watching`, `bindSlot` adds a `write`-phase `afterRenderEffect` on the part's evaluation
   that calls `unbind.update` with a new object (a change of props keeps the props effect's call).
 
+### Truncated Text
+
+Not in upstream. `TruncatedText` is the array of Root, Text, Portal, Positioner, Popup and Arrow,
+generated over dom's `truncatedTextPrimitive` (`bun scripts/ui/gen-parts.ts truncated-text
+--framework angular`), with the hooks in `src/truncated-text/truncatedTextParts.ts`. An empty Text
+shows its `text` input, which `truncate="middle"` needs; an empty Popup shows the whole string.
+
+```html
+<ng-container hamurTruncatedTextRoot truncate="middle">
+  <span hamurTruncatedTextText [text]="path"></span>
+  <ng-template hamurTruncatedTextPortal>
+    <div hamurTruncatedTextPositioner>
+      <div hamurTruncatedTextPopup></div>
+    </div>
+  </ng-template>
+</ng-container>
+```
+
 ### Popconfirm
 
 Not in upstream: decision 87 in `docs/design/log/popconfirm.md` and
@@ -3158,6 +3226,23 @@ Every popup part renders on `src/internals/primitive-popup.ts`, so `src/internal
 
 The Positioner hook, the anchored Viewport host, the "within a Positioner" check and `providePopupPositioner` are in `src/internals/primitive-popup-anchored.ts` (`anchoredKit`); the generated parts of a primitive with a `positioner` slot (and `primitive-api.ts`, by the primitive's slots) pass the kit as the fifth argument of `injectPopupPart`. Dialog, AlertDialog, Drawer, FloatingPanel and Spotlight's root pass none and ship none of it (BN-584, batch 64).
 
+## Announcement Banner
+
+`AnnouncementBanner` from `@hamur/ui-angular/announcement-banner` is the array of `AnnouncementBannerRoot` (`hamurAnnouncementBannerRoot`), `Region`, `Status`, `Item` and `Close`.
+
+```html
+<div hamurAnnouncementBannerRoot [items]="items">
+  <div hamurAnnouncementBannerStatus></div>
+  <section hamurAnnouncementBannerRegion>
+    <div hamurAnnouncementBannerItem value="release">
+      Version 4 is out. <button hamurAnnouncementBannerClose>x</button>
+    </div>
+  </section>
+</div>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. `(dismissedChange)` emits `{ dismissed, details }`.
+
 ## Sticky
 
 `Sticky` from `@hamur/ui-angular/sticky` is an attribute directive, `hamurSticky`, on the element to pin
@@ -3202,6 +3287,28 @@ in the app's stylesheet:
 ```
 
 In a shadow root the style is also added there.
+
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-angular/table-of-contents'`: the array of Root, List, Item and Link; the Root has the inputs `value`, `defaultValue`, `focusTarget` and `labels` and the output `valueChange`.
+
+```html
+<nav hamurTableOfContentsRoot>
+  <ul hamurTableOfContentsList>
+    <li hamurTableOfContentsItem>
+      <a hamurTableOfContentsLink href="#install">Install</a>
+      <ul hamurTableOfContentsList>
+        <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#options">Options</a></li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
 
 ## Header
 
@@ -3252,6 +3359,35 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-angular/section-nav' // imports: [SectionNav]
+```
+
+```html
+<nav hamurSectionNavRoot aria-label="Repository">
+  <ul hamurSectionNavList>
+    <li hamurSectionNavItem><a hamurSectionNavLink href="/code" [active]="true">Code</a></li>
+    <li hamurSectionNavItem><a hamurSectionNavLink href="/issues">Issues</a></li>
+    <li hamurSectionNavIndicator [renderBeforeHydration]="true"></li>
+  </ul>
+</nav>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
+
 ## Loading Overlay
 
 `LoadingOverlay` from `@hamur/ui-angular/loading-overlay` is the array of `LoadingOverlayRoot`
@@ -3275,5 +3411,201 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Rolling Number
+
+`RollingNumber` from `@hamur/ui-angular/rolling-number` is a component on your element
+(`<span hamurRollingNumber [value]="total"></span>`) that renders its own content.
+
+The digits that differ roll when `value` changes, up when it grows and down when it shrinks
+(`trend`); `[animated]="false"` or reduced motion swaps them at once. A visually hidden copy holds the
+newest value as text for screen readers and copying; the drawn digits are `aria-hidden`. `announce`
+says a new value once it has been still for `announceDelay` (1000 ms). `format` takes
+`Intl.NumberFormat` options. A server-rendered app passes `locale`, else the number is formatted in
+`en-US` until the page has hydrated. A formatted text with bidi controls or right-to-left letters
+is drawn as one text and does not roll.
+
+The component moves nothing by itself; the app's CSS does. This rolls the digits:
+
+```css
+[data-slot='rolling-number'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot='rolling-number-glyph'] {
+  transition:
+    translate 300ms,
+    opacity 300ms;
+}
+[data-slot='rolling-number-glyph']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+[data-direction='up'] [data-starting-style] {
+  translate: 0 1em;
+}
+[data-direction='up'] [data-ending-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-starting-style] {
+  translate: 0 -1em;
+}
+[data-direction='down'] [data-ending-style] {
+  translate: 0 1em;
+}
+```
+
+## Camera Capture
+
+`CameraCapture` from `@hamur/ui-angular/camera-capture` is the array of the ten directives.
+
+```html
+<div hamurCameraCaptureRoot (capture)="upload($event.value)">
+  <video hamurCameraCaptureVideo></video>
+  <img hamurCameraCapturePreview />
+  <div hamurCameraCaptureErrorMessage></div>
+  <button hamurCameraCaptureStartTrigger>Start camera</button>
+  <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+  <button hamurCameraCaptureRetakeTrigger>Retake</button>
+  <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+  <button hamurCameraCaptureStopTrigger>Stop</button>
+  <select hamurCameraCaptureDeviceSelect></select>
+</div>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`Stories` from `@hamur/ui-angular/stories` is the array of `StoriesRoot`, `StoriesProgress`,
+`StoriesProgressSegment`, `StoriesAutoplayControl`, `StoriesMuteButton`, `StoriesViewport`,
+`StoriesItem`, `StoriesPrevious` and `StoriesNext`, attributes such as `<div hamurStoriesRoot>`. The
+Root has the outputs `valueChange`, `playingChange`, `mutedChange`, `itemSeen` (`{ value, details }`,
+where `value` is the index), `complete` and `startReached`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`SwipeActions` from `@hamur/ui-angular/swipe-actions` is the array of the five directives
+(`hamurSwipeActionsRoot`, `hamurSwipeActionsContent`, `hamurSwipeActionsActions`,
+`hamurSwipeActionsAction`, `hamurSwipeActionsTrigger`), with the outputs `openSideChange` and
+`openSideChangeComplete` and `actions.open(side)` on the exported Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+### Animated Image
+
+Not in upstream. `AnimatedImage` is the array of Root, PlayControl, Picture, Source, Image and
+Still, generated over dom's `animatedImagePrimitive`. A directive cannot wrap its element, so with
+`stillSrc` the template writes the `<picture>` and its `<source>`; the Source leaves the DOM once
+the image plays. Bind `src` (`[src]`): a static attribute makes the browser fetch the animation
+before the directive runs.
+
+```html
+<div hamurAnimatedImageRoot (playingChange)="onPlayingChange($event)">
+  <button hamurAnimatedImagePlayControl></button>
+  <picture hamurAnimatedImagePicture>
+    <source hamurAnimatedImageSource stillSrc="cat.png" />
+    <img hamurAnimatedImageImage alt="A cat" [src]="'cat.gif'" stillSrc="cat.png" />
+  </picture>
+</div>
+```
+
+Without `stillSrc`, write the `<img hamurAnimatedImageImage>` and after it a
+`<canvas hamurAnimatedImageStill>`.
+
+## Zoomable View
+
+`ZoomableView` from `@hamur/ui-angular/zoomable-view` is the array of `ZoomableViewRoot`
+(`hamurZoomableViewRoot`), `ZoomableViewViewport`, `ZoomableViewContent`, `ZoomableViewZoomIn`,
+`ZoomableViewZoomOut`, `ZoomableViewReset`, `ZoomableViewPan` (with a `direction`) and
+`ZoomableViewValue`, with the outputs `zoomChange` and `panChange`. For a picture, write
+`<img hamurZoomableViewContent />`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

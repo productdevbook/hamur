@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
-import { fireEvent as domFireEvent } from '@testing-library/dom'
 import { ContextMenu } from '../../src/context-menu'
 import { flush, isJSDOM, render, screen } from './helpers'
 
@@ -10,8 +9,18 @@ const tick = async (ms: number) => {
   await flush()
 }
 
-const touch = (target: Element, clientX: number, clientY: number, identifier = 0) =>
-  new Touch({ identifier, target, clientX, clientY })
+const pointer = (type: string, target: Element, clientX: number, clientY: number) =>
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX,
+      clientY,
+    }),
+  )
 
 function Menu(props: { root?: Record<string, any>; popup?: Record<string, any> } = {}) {
   return h(ContextMenu.Root, props.root ?? null, () => [
@@ -44,9 +53,12 @@ describe('<ContextMenu.Trigger />', () => {
       await render(() => Menu())
 
       const trigger = screen.getByTestId('trigger')
-      domFireEvent.touchStart(trigger, { touches: [touch(trigger, 100, 100)] })
+      pointer('pointerdown', trigger, 100, 100)
+      await flush()
+      expect(trigger.getAttribute('data-pressing')).toBe('')
 
       await tick(500)
+      expect(trigger.hasAttribute('data-pressing')).toBe(false)
 
       expect(screen.queryByRole('menu')).not.toBe(null)
     })
@@ -55,8 +67,8 @@ describe('<ContextMenu.Trigger />', () => {
       await render(() => Menu())
 
       const trigger = screen.getByTestId('trigger')
-      domFireEvent.touchStart(trigger, { touches: [touch(trigger, 100, 100)] })
-      domFireEvent.touchMove(trigger, { touches: [touch(trigger, 105, 105)] })
+      pointer('pointerdown', trigger, 100, 100)
+      pointer('pointermove', trigger, 105, 105)
 
       await tick(500)
 

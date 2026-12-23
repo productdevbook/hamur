@@ -113,15 +113,15 @@ Hamur ships no language-service plugin. TypeScript 7, which the react, preact, s
 
 @include samples/react/admin-page.tsx
 
-- An export of an `x.load.ts` that Hamur does not read, such as `laod`, is the warning [HAMUR_W1242](/errors/HAMUR_W1242) with a suggestion, printed by `hamur dev`, `hamur build` and `hamur typegen`.
+- The input of a read is typed from its handler, and a `param()` that names no param of the path is the error [HAMUR_E1500](/errors/HAMUR_E1500), printed by `hamur dev` and `hamur build`.
 
 ## The VS Code extension
 
 The Hamur extension, id `hamur.hamur-vscode`, is its own project in the repository `productdevbook/hamur-vscode`. It has no dependency and runs the `hamur` of your app. It gives you:
 
-- A **Hamur routes** view built from `.hamur/routes.json`: pages by path, then server routes; each node opens its file, and a page lists its loader, layout and middleware.
-- The command **Hamur: Go to Load / Page**, which moves between a page and its `x.load.ts`.
-- Snippets `hhandler`, `hmeta` and `hload`.
+- A **Hamur routes** view built from `.hamur/routes.json`: pages by path, then server routes; each node opens its file, and a page lists its reads, layout and middleware.
+- The command **Hamur: Go to Handler / Page**, which moves between a page and the handlers its `reads` name.
+- Snippets `hhandler`, `hmeta` and `hreads`.
 - `hamur typegen` after a file under `app/pages/`, `app/layouts/` or `server/` changes, from the app's own `node_modules/.bin/hamur`. It does not run while `.hamur/dev.lock` names a live server, in an untrusted workspace, or when `hamur` is not installed.
 - The dev MCP endpoint, offered to the editor's agent while the dev lock is live.
 

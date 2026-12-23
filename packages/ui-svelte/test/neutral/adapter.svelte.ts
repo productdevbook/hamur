@@ -465,6 +465,8 @@ const adapter: NodeAdapter = {
         out.class = value
       } else if (name === 'htmlFor') {
         out.for = value
+      } else if (name === 'srcSet') {
+        out.srcset = value
       } else if (name === 'ref') {
         if (value === null || value === undefined) {
           continue

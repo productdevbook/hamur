@@ -53,7 +53,6 @@ export type StoreNavigation = Pick<NavigationState, "state" | "pending" | "to" |
 export interface HamurQwikStore {
   tree: StoreEntry[]
   route: RouteValue
-  data: Record<string, unknown>
   /** `payload.reads`: the values of `useData(reads)` by the id of the level. */
   reads: Record<string, unknown> | undefined
   navigation: StoreNavigation
@@ -173,13 +172,12 @@ function entryValue(
   }
 }
 
-/** The store's tree, route and data for a render or an update; `navigation` is written by its own event, `links` by the links. */
+/** The store's tree, route and reads for a render or an update; `navigation` is written by its own event, `links` by the links. */
 export function storeValue(ctx: StoreSource): Omit<HamurQwikStore, "navigation" | "links"> {
-  const { data = {}, reads } = ctx.payload as { data?: Record<string, unknown>; reads?: Record<string, unknown> }
+  const { reads } = ctx.payload as { reads?: Record<string, unknown> }
   return {
     tree: treeValue(ctx.tree, ctx).components,
     route: routeOf(ctx),
-    data,
     reads,
     baseURL: ctx.baseURL ?? "/",
     link: plainKeys<LinkDefaults>(ctx.app?.config?.link),

@@ -120,20 +120,20 @@ GET /lost {accept: text/html}
     404 Not Found
     the default security headers
     content-type: text/html; charset=utf-8
-    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="lost", total;dur=<ms>
+    server-timing: mw;dur=<ms>, read;dur=<ms>;desc="lost", total;dur=<ms>
     vary: accept
     body: 574 bytes, sha256 c024caec99b64c67
-    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error loader: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
     500 Internal Server Error
     the default security headers
     content-type: text/html; charset=utf-8
-    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="broken", total;dur=<ms>
+    server-timing: mw;dur=<ms>, read;dur=<ms>;desc="broken", total;dur=<ms>
     vary: accept
     x-request-id: <uuid>
     body: 596 bytes, sha256 8c9556276ebd1a75
-    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+    calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /hello.txt
     200
@@ -199,7 +199,7 @@ GET /users/7 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="user", render;dur=<ms>, total;dur=<ms>
-    body: 1294 bytes, sha256 1bdd4876f5e1e9d8
-    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    server-timing: mw;dur=<ms>, read;dur=<ms>;desc="user", render;dur=<ms>, total;dur=<ms>
+    body: 1264 bytes, sha256 8e99e4166ee4966d
+    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 

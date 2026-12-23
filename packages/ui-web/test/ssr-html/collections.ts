@@ -102,6 +102,7 @@ function tagGroup(): WebBuilder {
     tags,
     nameOf: names,
     authored: named(target),
+    rootOptions: tagGroupOptions,
     properties: ({ tagDisabled: _, empty, ...props }) => ({
       [names('root')]: authoredOf(target, tagGroupOptions(props)).properties,
       ...Object.fromEntries(

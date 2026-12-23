@@ -25,7 +25,6 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import {
   canSwipeFromScrollEdgeOnMove,
-  clearSelectionWithin,
   createDrawerTouchScrollState,
   getPopupSwipeSize,
   hasScrollableContentOnAxis,
@@ -33,7 +32,6 @@ import {
   isEventOnRangeInput,
   isSwipeIgnoredForTouch,
   isSwipeIgnoredTarget,
-  shouldIgnoreSwipeForTextSelection,
   shouldYieldTouchMove,
   updateTouchScrollPosition,
 } from './drawer-touch'
@@ -47,6 +45,7 @@ import type {
   SwipeDismissProgressDetails,
   SwipeDismissState,
 } from './swipe-dismiss'
+import { clearSelectionWithin, shouldIgnoreSwipeForTextSelection } from './swipe-selection'
 
 const SWIPE_MOVEMENT_X = '--drawer-swipe-movement-x'
 const SWIPE_MOVEMENT_Y = '--drawer-swipe-movement-y'

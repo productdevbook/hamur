@@ -50,16 +50,14 @@ export const loadWelcome = defineHandler({
 })
 `
 
-const PAGE = `import { useData } from "@hamur/adapter-html"
+const PAGE = `import { loadWelcome } from "#server"
+import { read, useData } from "@hamur/adapter-html"
+
+export const reads = { welcome: read(loadWelcome) }
 
 export default function Welcome(): string {
-  return \`<main>\${useData<{ sent: string }>().sent}</main>\`
+  return \`<main>\${useData(reads).welcome.sent}</main>\`
 }
-`
-
-const PAGE_LOAD = `import { loadWelcome } from "#server"
-
-export const load = () => loadWelcome()
 `
 
 const BUILT = `import { fetch, setup } from "hamur/test"
@@ -132,7 +130,6 @@ function appRoot(): Promise<string> {
       "server/index.ts": `export { later, loadWelcome, send } from "./send.ts"\n`,
       "app/pages/index.ts": `export default () => "<main>home</main>"\n`,
       "app/pages/welcome.ts": PAGE,
-      "app/pages/welcome.load.ts": PAGE_LOAD,
       "test/built.test.ts": BUILT,
       "test/source.test.ts": SOURCE,
     }
