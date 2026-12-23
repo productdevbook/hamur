@@ -6,31 +6,6 @@ A menu that appears at the pointer on right click or long press. Use it as a sho
 
 The platform alone is enough when the actions are the browser's own, such as opening a link in a new tab, saving an image or copying text: leave the element as it is, and the browser shows its menu on right click and, on touch, on long press. Use ContextMenu for actions of your app.
 
-## Pattern
-
-Menu, opened from a context menu gesture
-
-## Keyboard
-
-| Keys        | Does                                                           | Part  | Test                                                                                                                |
-| ----------- | -------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
-| `Shift+Tab` | Closes the menu and returns focus to the area it was opened on | Popup | `src/context-menu/root/ContextMenuRoot.test.tsx` "returns focus to the focused surface when closing with Shift+Tab" |
-
-## Accessibility
-
-| Part           | Sets                                                | So that                                           |
-| -------------- | --------------------------------------------------- | ------------------------------------------------- |
-| Popup          | `role="menu"`                                       | the popup is announced as a menu                  |
-| Item           | `role="menuitem"`                                   | each action is read as a menu item                |
-| CheckboxItem   | `role="menuitemcheckbox"`, `aria-checked`           | a setting is read with its on or off state        |
-| RadioItem      | `role="menuitemradio"`, `aria-checked`              | the chosen option of a set is read                |
-| Group          | `role="group"`, `aria-labelledby` to its GroupLabel | related items are read under their label          |
-| SubmenuTrigger | `aria-controls` to the submenu                      | a screen reader knows the item opens another menu |
-| Separator      | `role="separator"`                                  | groups are divided for screen readers too         |
-| Arrow          | `aria-hidden="true"`                                | the decorative arrow is not read                  |
-
-## Touch and pen
-
 A finger or a pen held on Trigger for 500 ms opens the menu where it went down. A mouse does not long press: it has the right click.
 
 - The press is dropped when the pointer moves more than 10 px, the page or an ancestor scrolls, a second pointer goes down, `Escape` is pressed, the browser cancels the pointer, the window loses focus or the page is hidden.
@@ -59,6 +34,29 @@ Trigger turns off the iOS callout. Turn text selection off where the pointer is 
 ```
 
 A hold is invisible and nothing announces it, so keep a visible way to the same actions, such as a [Menu](menu) button. How the long press behaves with VoiceOver and TalkBack, and on iOS Safari and Android Chrome devices, has not been checked by hand.
+
+## Pattern
+
+Menu, opened from a context menu gesture
+
+## Keyboard
+
+| Keys        | Does                                                           | Part  | Test                                                                                                                |
+| ----------- | -------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
+| `Shift+Tab` | Closes the menu and returns focus to the area it was opened on | Popup | `src/context-menu/root/ContextMenuRoot.test.tsx` "returns focus to the focused surface when closing with Shift+Tab" |
+
+## Accessibility
+
+| Part           | Sets                                                | So that                                           |
+| -------------- | --------------------------------------------------- | ------------------------------------------------- |
+| Popup          | `role="menu"`                                       | the popup is announced as a menu                  |
+| Item           | `role="menuitem"`                                   | each action is read as a menu item                |
+| CheckboxItem   | `role="menuitemcheckbox"`, `aria-checked`           | a setting is read with its on or off state        |
+| RadioItem      | `role="menuitemradio"`, `aria-checked`              | the chosen option of a set is read                |
+| Group          | `role="group"`, `aria-labelledby` to its GroupLabel | related items are read under their label          |
+| SubmenuTrigger | `aria-controls` to the submenu                      | a screen reader knows the item opens another menu |
+| Separator      | `role="separator"`                                  | groups are divided for screen readers too         |
+| Arrow          | `aria-hidden="true"`                                | the decorative arrow is not read                  |
 
 ## Focus order
 
