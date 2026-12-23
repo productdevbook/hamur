@@ -1,4 +1,3 @@
-import { _getDomContainer, _waitUntilRendered } from "@qwik.dev/core/internal"
 import { appGlobal } from "hamur/adapter"
 import type { ClientContext } from "hamur/adapter"
 
@@ -9,10 +8,6 @@ export const setClientContext = (ctx: ClientContext): void => {
   current = ctx
   first.resolve()
 }
-
-/** Resolves once Qwik has written what it is rendering in the app at `root` to the page. */
-export const rendered = (root: Element): Promise<void> =>
-  _waitUntilRendered(_getDomContainer(root.querySelector("hamur-app") ?? root))
 
 /** The app context of the page once its client started, else `undefined`. */
 export const startedClientContext = (): ClientContext | undefined => current

@@ -31,8 +31,9 @@ import type {
   ReadContext,
   Reads,
 } from "hamur/app"
-import { clientContext, rendered, startedClientContext } from "./client-context.ts"
+import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_ERROR, HAMUR_LEVEL, HAMUR_STATE, type SharedValue } from "./context.ts"
+import { rendered } from "./rendered.ts"
 import { type Context, NO_PATH, appOf, contextOf } from "./routing.tsx"
 import { useStarted } from "./started.tsx"
 import { routeAt, treeAt } from "./store.ts"

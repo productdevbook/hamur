@@ -11,9 +11,9 @@ import {
 import { isServer } from "@qwik.dev/core/build"
 import type { ClientContext, RenderContext } from "hamur/adapter"
 import { rootCatch } from "./boundary.tsx"
-import { rendered } from "./client-context.ts"
 import { HAMUR_QWIK, HAMUR_ROUTER, HAMUR_STATE } from "./context.ts"
 import { Level } from "./outlet.tsx"
+import { rendered } from "./rendered.ts"
 import { isScriptFree } from "./script-free.ts"
 import { routerValue } from "./router-api.tsx"
 import {
