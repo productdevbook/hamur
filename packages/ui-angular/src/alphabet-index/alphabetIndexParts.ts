@@ -1,7 +1,8 @@
-import { ElementRef, inject } from '@angular/core'
+import { ElementRef, inject, untracked } from '@angular/core'
 import { alphabetIndexPrimitive } from '@hamur/ui-dom/alphabet-index'
 import type { AlphabetIndexView } from '@hamur/ui-dom/alphabet-index'
 import { useContent } from '../internals/content'
+import { useDisabledGuard } from '../internals/disabledGuard'
 import { injectModel } from '../internals/instanceModel'
 import { useObservedAttribute } from '../internals/labelableHooks'
 import { injectRoot } from '../internals/primitive'
@@ -19,6 +20,17 @@ export function injectAlphabetIndexList(_owner?: object): PartHooks {
       'aria-labelledby': labelledBy() ?? authored['aria-labelledby'],
     }),
   }
+}
+
+/** An empty letter can have the focus, and a press on it starts a tap or a scrub of the List. */
+export function injectAlphabetIndexItem(owner: { disabled(): boolean }): PartHooks {
+  useDisabledGuard(
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    () => untracked(owner.disabled),
+    () => true,
+    { passKeys: true, passPress: true },
+  )
+  return {}
 }
 
 /** The Bubble says the letter under the pointer unless the template gave it content. */

@@ -27,6 +27,10 @@ export function createSections(
       },
     },
   })
+  // A browser's own does not write the `scrollTop` above.
+  scroller.scrollTo = (options?: ScrollToOptions | number) => {
+    size.top = Number((options as ScrollToOptions).top)
+  }
   if (!page) scroller.getBoundingClientRect = () => rect(place, size.height)
 
   const flow = { ...tops }
@@ -58,7 +62,13 @@ export function createSections(
     remove() {
       for (const heading of Object.values(headings)) heading.remove()
       if (!page) scroller.remove()
-      for (const name of ['clientHeight', 'offsetHeight', 'scrollHeight', 'scrollTop']) {
+      for (const name of [
+        'clientHeight',
+        'offsetHeight',
+        'scrollHeight',
+        'scrollTop',
+        'scrollTo',
+      ]) {
         delete (scroller as unknown as Record<string, unknown>)[name]
       }
       scroller.removeAttribute('style')

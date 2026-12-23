@@ -2,6 +2,7 @@ import { alphabetIndexPrimitive, alphabetIndexTags } from '@hamur/ui-dom/alphabe
 import type { AlphabetIndexView } from '@hamur/ui-dom/alphabet-index'
 import { defineParts } from '../internals/primitive'
 import type { Elements } from '../internals/primitive'
+import { authorLabels } from '../internals/labels'
 import { fallbackText } from '../internals/text'
 
 const parts: Elements<typeof alphabetIndexPrimitive, typeof alphabetIndexTags> = defineParts(
@@ -9,6 +10,7 @@ const parts: Elements<typeof alphabetIndexPrimitive, typeof alphabetIndexTags> =
   alphabetIndexTags,
   {
     parts: {
+      list: { options: authorLabels },
       bubble: fallbackText((view) => (view.state as AlphabetIndexView).bubble?.value ?? null),
     },
   },

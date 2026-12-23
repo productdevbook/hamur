@@ -43,6 +43,11 @@ const press = (target: EventTarget, name: string, init: KeyboardEventInit = {}) 
   return event
 }
 
+const clickOf = (pointerId?: number) =>
+  pointerId === undefined
+    ? new MouseEvent('click', { bubbles: true, detail: 1 })
+    : new PointerEvent('click', { bubbles: true, detail: 1, pointerId, pointerType: 'mouse' })
+
 describe('alphabetIndexPrimitive', () => {
   let s: Awaited<ReturnType<typeof loadAlphabetIndex>>
   let layout: ReturnType<typeof createSections>
@@ -81,6 +86,7 @@ describe('alphabetIndexPrimitive', () => {
       tops = TOPS,
       disabled = letters.filter((letter) => !(letter in tops)),
       listProps = {},
+      textOf = (value: string) => value,
     } = {},
   ) => {
     const instance = s.kernel.createInstance(s.alphabetIndexPrimitive, {
@@ -112,6 +118,7 @@ describe('alphabetIndexPrimitive', () => {
     const list = part(instance, 'list', { tag: 'div', props: listProps, container: () => root })
       .element as HTMLElement
     list.getBoundingClientRect = () => ({ top: STRIP_TOP, height: 200 }) as DOMRect
+    Object.defineProperty(list, 'offsetHeight', { value: 200 })
     const items: Record<string, HTMLElement> = {}
     letters.forEach((value, index) => {
       const { element } = part(instance, 'item', {
@@ -119,7 +126,7 @@ describe('alphabetIndexPrimitive', () => {
         props: { value, disabled: disabled.includes(value) },
         container: () => list,
       })
-      element.textContent = value
+      element.textContent = textOf(value)
       element.getBoundingClientRect = () => ({ top: STRIP_TOP + index * 20, height: 20 }) as DOMRect
       items[value] = element
     })
@@ -188,6 +195,30 @@ describe('alphabetIndexPrimitive', () => {
       expect(layout.size.top).toBe(700)
     })
 
+    it('reads again when a Section grows above the reader', async () => {
+      const { root, items } = await setup()
+      layout.scrollTo(700)
+      expect(activeLetters(items)).toEqual(['C'])
+      let height = 3000
+      Object.defineProperty(root, 'offsetHeight', { get: () => height })
+      layout.scrollTo(0)
+      layout.scrollTo(700)
+      expect(activeLetters(items)).toEqual(['C'])
+      height = 3500
+      layout.size.content = 3500
+      for (const letter of ['C', 'D', 'F']) layout.flow[letter] += 500
+      layout.scroller.className = 'grown'
+      await settle()
+      expect(activeLetters(items)).toEqual(['A'])
+    })
+
+    it('is the first in the page of two Sections side by side, whichever was bound first', async () => {
+      const { root, items, addSection } = await setup()
+      root.prepend(addSection('E', 700).element)
+      layout.scrollTo(700)
+      expect(activeLetters(items)).toEqual(['E'])
+    })
+
     it('reads a Section that is added, and forgets one that is removed', async () => {
       const { items, addSection } = await setup()
       layout.scrollTo(1000)
@@ -215,20 +246,32 @@ describe('alphabetIndexPrimitive', () => {
     })
 
     it('starts on the default letter, else the first enabled one, before anything is bound', () => {
-      const evaluate = (options: Record<string, unknown>) => {
+      const evaluate = (options: Record<string, unknown>, disabled = ['A']) => {
         const instance = s.kernel.createInstance(s.alphabetIndexPrimitive, {
           host: s.testHost.host(),
           options,
         })
         return LETTERS.filter((value) => {
-          const props = { value, disabled: value === 'A' }
+          const props = { value, disabled: disabled.includes(value) }
           const { attrs } = instance.part('item', props as never).evaluate(props as never)
           return attrs.tabindex === '0'
         })
       }
       expect(evaluate({ defaultValue: 'C' })).toEqual(['C'])
       expect(evaluate({})).toEqual(['B'])
+      expect(evaluate({ defaultValue: 'C' }, ['C', 'D'])).toEqual(['E'])
     })
+
+    it.each([
+      { name: 'empty', value: 'B' },
+      { name: 'not rendered', value: 'Z' },
+    ])(
+      'is the first enabled Item once bound when the active letter is $name',
+      async ({ value }) => {
+        const { items } = await setup({ value })
+        expect(stops(items)).toEqual(['A'])
+      },
+    )
   })
 
   describe('keys', () => {
@@ -264,6 +307,29 @@ describe('alphabetIndexPrimitive', () => {
       press(items['А'], 'ж')
       await settle()
       expect(document.activeElement).toBe(items['Ж'])
+    })
+
+    it('moves to a typed letter whose Item has spaces around its text', async () => {
+      const { items } = await setup({}, { textOf: (value) => ` ${value} ` })
+      items.A.focus()
+      press(items.A, 'd')
+      await settle()
+      expect(document.activeElement).toBe(items.D)
+    })
+
+    it('moves to each letter typed quickly after another, and to one of two characters', async () => {
+      const letters = ['A', 'C', 'Ch', 'D']
+      const { items } = await setup({}, { letters, tops: { A: 0, C: 700, Ch: 1200, D: 1600 } })
+      const type = async (letter: string, key: string) => {
+        press(items[letter], key)
+        await settle()
+        return document.activeElement!.textContent
+      }
+      items.A.focus()
+      expect(await type('A', 'c')).toBe('C')
+      expect(await type('C', 'h')).toBe('Ch')
+      expect(await type('Ch', 'd')).toBe('D')
+      expect(await type('D', 'a')).toBe('A')
     })
 
     it('jumps with Space and moves the focus to the Section, which gives its tabindex back', async () => {
@@ -352,6 +418,51 @@ describe('alphabetIndexPrimitive', () => {
       expect(activeLetters(items)).toEqual(['C'])
     })
 
+    it.each([{ pointerId: 1 }, { pointerId: undefined }])(
+      'does nothing for the click of a press that Escape ended (pointerId: $pointerId)',
+      async ({ pointerId }) => {
+        const { items, sections } = await setup()
+        pointer('pointerdown', items.C, { clientY: middleOf('C') })
+        press(document.body, 'Escape')
+        pointer('pointerup', items.C, { clientY: middleOf('C') })
+        items.C.dispatchEvent(clickOf(pointerId))
+        expect(layout.size.top).toBe(0)
+        items.C.click()
+        expect(layout.size.top).toBe(700)
+        expect(document.activeElement).toBe(sections.C)
+      },
+    )
+
+    it('still jumps by key and assistive technology after a press with no click', async () => {
+      const { items } = await setup()
+      const cancel = () => {
+        pointer('pointerdown', items.C, { clientY: middleOf('C') })
+        press(document.body, 'Escape')
+      }
+      cancel()
+      items.D.focus()
+      press(items.D, ' ')
+      expect(changes.at(-1)).toEqual(['D', 'keyboard'])
+      cancel()
+      items.F.click()
+      expect(changes.at(-1)).toEqual(['F', 'item-press'])
+    })
+
+    it('does nothing for the click of a second pointer, nor for the first one again', async () => {
+      const { items } = await setup()
+      pointer('pointerdown', items.C, { clientY: middleOf('C') })
+      const second = { clientY: middleOf('D'), pointerId: 2 }
+      pointer('pointerdown', items.D, second)
+      pointer('pointerup', items.D, second)
+      items.D.dispatchEvent(clickOf(2))
+      expect(layout.size.top).toBe(0)
+      pointer('pointerup', items.C, { clientY: middleOf('C') })
+      expect(layout.size.top).toBe(700)
+      layout.size.top = 10
+      items.C.dispatchEvent(clickOf(1))
+      expect(layout.size.top).toBe(10)
+    })
+
     it('ignores another button and another pointer', async () => {
       const { items, bubble } = await setup()
       pointer('pointerdown', items.C, { clientY: middleOf('C'), button: 2 })
@@ -432,15 +543,29 @@ describe('alphabetIndexPrimitive', () => {
       expect(list.getAttribute('data-scrubbing')).toBe('')
     })
 
-    it('ends where it is when the capture of the List is lost, not the capture of an Item', async () => {
+    it('gives the capture of the pointer back on Escape', async () => {
       const { items, list } = await setup()
+      let captured: number | null = null
+      list.setPointerCapture = (id) => void (captured = id)
+      list.hasPointerCapture = (id) => captured === id
+      list.releasePointerCapture = () => void (captured = null)
+      pointer('pointerdown', items.A, { clientY: middleOf('A') })
+      pointer('pointermove', document, { clientY: middleOf('C') })
+      expect(captured).toBe(1)
+      press(document.body, 'Escape')
+      expect(captured).toBe(null)
+    })
+
+    it('goes back when the capture of the List is lost, not the capture of an Item', async () => {
+      const { items, list } = await setup()
+      layout.scrollTo(20)
       pointer('pointerdown', items.A, { clientY: middleOf('A') })
       pointer('pointermove', document, { clientY: middleOf('C') })
       pointer('lostpointercapture', items.A)
       expect(list.getAttribute('data-scrubbing')).toBe('')
       pointer('lostpointercapture', list)
       expect(list.hasAttribute('data-scrubbing')).toBe(false)
-      expect(layout.size.top).toBe(700)
+      expect(layout.size.top).toBe(20)
     })
 
     it('ends when the List unmounts', async () => {
@@ -493,6 +618,14 @@ describe('alphabetIndexPrimitive', () => {
       root.append(wrappers.F)
       await settle()
       expect(document.activeElement).toBe(wrappers.F)
+
+      items.D.focus()
+      items.D.click()
+      items.A.focus()
+      wrappers.D = document.createElement('div')
+      root.append(wrappers.D)
+      await settle()
+      expect(document.activeElement).toBe(items.A)
 
       pointer('pointerdown', items.A, { clientY: middleOf('A') })
       pointer('pointermove', document, { clientY: middleOf('D') })

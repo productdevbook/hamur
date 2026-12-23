@@ -19,6 +19,8 @@ The Root's `value` is the active section. It follows the scroll of the nearest s
 
 For windowed rows, put a [Virtualizer](virtualizer) with grouped `items` inside the Root, whose `getGroupKey` returns the letter, and leave the Sections out.
 
+
+
 ## Pattern
 
 The WAI-ARIA `toolbar` of buttons, vertical, with a roving tab stop

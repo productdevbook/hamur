@@ -164,18 +164,21 @@ describe.skipIf(typeof document === 'undefined')('AlphabetIndex in a browser', (
     expect(document.activeElement).toBe(document.body)
   })
 
-  it('jumps to a virtualized group that was never mounted, its header under the padding', async () => {
-    const scroller = box(
-      'height:300px;width:300px;overflow:auto;scroll-padding-top:30px;position:relative',
-    )
-    const { root, items, changes } = render(scroller, { sections: false })
+  /** A strip beside a grouped Virtualizer that draws as a keyed renderer does. */
+  const renderVirtual = async (
+    scroller: HTMLElement,
+    { sizes = LETTERS.map(() => 20), before = 0, after = 0 } = {},
+  ) => {
+    const { root, ...rendered } = render(scroller, { sections: false })
+    if (before) box(`height:${before}px`, root)
     const element = box('', root)
+    if (after) box(`height:${after}px`, root)
     const spacer = box('position:relative', element)
     const layer = box('position:absolute;inset:0 0 auto', spacer)
-    const perGroup = 20
+    const total = sizes.reduce((sum, size) => sum + size, 0)
     const params = {
-      collection: Array.from({ length: LETTERS.length * perGroup }, (_, index) => index),
-      groupSizes: LETTERS.map(() => perGroup),
+      collection: Array.from({ length: total }, (_, index) => index),
+      groupSizes: sizes,
       getGroupKey: (group: number) => LETTERS[group],
       layout: 'list',
       orientation: 'vertical',
@@ -184,7 +187,7 @@ describe.skipIf(typeof document === 'undefined')('AlphabetIndex in a browser', (
       estimatedColumnWidth: 120,
       activeItem: null,
       keepMounted: [],
-      setSize: LETTERS.length * perGroup,
+      setSize: total,
       itemAria: 'set',
       anchor: 'start',
       scrollElement: null,
@@ -260,11 +263,19 @@ describe.skipIf(typeof document === 'undefined')('AlphabetIndex in a browser', (
     controller.mount(element)
     controller.sync()
     await settle()
-    expect(changes).toEqual([['A', 'scroll']])
     const header = (letter: string) => drawn.get(controller.getHeaderKey(LETTERS.indexOf(letter)))
     const distance = (letter: string) =>
       header(letter)!.element.getBoundingClientRect().top - scroller.getBoundingClientRect().top
 
+    return { ...rendered, header, distance }
+  }
+
+  it('jumps to a virtualized group that was never mounted, its header under the padding', async () => {
+    const scroller = box(
+      'height:300px;width:300px;overflow:auto;scroll-padding-top:30px;position:relative',
+    )
+    const { items, changes, header, distance } = await renderVirtual(scroller)
+    expect(changes).toEqual([['A', 'scroll']])
     expect(header('H')).toBe(undefined)
     await browser.userEvent.click(items.H)
     await settle()
@@ -289,5 +300,58 @@ describe.skipIf(typeof document === 'undefined')('AlphabetIndex in a browser', (
     await settle()
     expect(distance('K')).toBeCloseTo(30, 0)
     expect(changes.at(-1)).toEqual(['K', 'scrub'])
+  })
+
+  it('lands under the padding also at the ends of a virtualized list with content around it', async () => {
+    const scroller = box(
+      'height:300px;width:300px;overflow:auto;scroll-padding-top:60px;position:relative',
+    )
+    const { items, distance } = await renderVirtual(scroller, {
+      sizes: LETTERS.map((_, index) => (index === LETTERS.length - 1 ? 1 : 20)),
+      before: 200,
+      after: 600,
+    })
+    await browser.userEvent.click(items.L)
+    await settle()
+    expect(distance('L')).toBeCloseTo(60, 0)
+    expect(active(items)).toEqual(['L'])
+    await browser.userEvent.click(items.A)
+    await settle()
+    expect(distance('A')).toBeCloseTo(60, 0)
+    expect(active(items)).toEqual(['A'])
+  })
+
+  it('keeps the focus on a virtualized group that is scrolled away', async () => {
+    const scroller = box('height:300px;width:300px;overflow:auto;position:relative')
+    const { items, header } = await renderVirtual(scroller)
+    items.C.focus()
+    await browser.userEvent.keyboard('{Enter}')
+    await settle()
+    const group = header('C')!.element.parentElement
+    expect(document.activeElement).toBe(group)
+    scroller.scrollTop += 3000
+    await settle()
+    expect(header('C')).toBe(undefined)
+    expect(document.activeElement).toBe(group)
+  })
+
+  it('does nothing for the click after a press that Escape ended', async () => {
+    const scroller = box('height:300px;overflow:auto')
+    const { items, list } = render(scroller)
+    await settle()
+    const clicks: Event[] = []
+    list.addEventListener('click', (event) => clicks.push(event))
+    const escape = () =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+    document.addEventListener('pointerdown', escape, { once: true })
+    await browser.userEvent.click(items.C)
+    await settle()
+    expect(clicks).toHaveLength(1)
+    expect(scroller.scrollTop).toBe(0)
+    await browser.userEvent.click(items.C)
+    await settle()
+    expect(scroller.scrollTop).toBe(800)
   })
 })

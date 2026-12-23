@@ -12,6 +12,10 @@
       "min": 134546,
       "gzip": 39065
     },
+    "alphabet-index": {
+      "min": 88426,
+      "gzip": 27163
+    },
     "angle-slider": {
       "min": 80929,
       "gzip": 25987
@@ -201,8 +205,8 @@
       "gzip": 17058
     },
     "json-tree-view": {
-      "min": 226762,
-      "gzip": 64403
+      "min": 233825,
+      "gzip": 65613
     },
     "lightbox": {
       "min": 184985,
@@ -433,8 +437,8 @@
       "gzip": 20639
     },
     "table-of-contents": {
-      "min": 55758,
-      "gzip": 18241
+      "min": 56569,
+      "gzip": 18488
     },
     "tabs": {
       "min": 95685,
@@ -525,8 +529,8 @@
       "gzip": 2091
     },
     "virtualizer": {
-      "min": 87514,
-      "gzip": 26102
+      "min": 92085,
+      "gzip": 27423
     },
     "visually-hidden": {
       "min": 30690,
@@ -577,6 +581,10 @@
     "alert-dialog": {
       "min": 141019,
       "gzip": 41212
+    },
+    "alphabet-index": {
+      "min": 91108,
+      "gzip": 28032
     },
     "angle-slider": {
       "min": 83371,
@@ -767,8 +775,8 @@
       "gzip": 17485
     },
     "json-tree-view": {
-      "min": 237284,
-      "gzip": 67602
+      "min": 244303,
+      "gzip": 68795
     },
     "lightbox": {
       "min": 192907,
@@ -995,8 +1003,8 @@
       "gzip": 20979
     },
     "table-of-contents": {
-      "min": 56460,
-      "gzip": 18589
+      "min": 57270,
+      "gzip": 18843
     },
     "tabs": {
       "min": 95757,
@@ -1087,8 +1095,8 @@
       "gzip": 2108
     },
     "virtualizer": {
-      "min": 89707,
-      "gzip": 27062
+      "min": 94280,
+      "gzip": 28332
     },
     "visually-hidden": {
       "min": 30690,
@@ -1139,6 +1147,10 @@
     "alert-dialog": {
       "min": 144971,
       "gzip": 41062
+    },
+    "alphabet-index": {
+      "min": 94580,
+      "gzip": 28155
     },
     "angle-slider": {
       "min": 88309,
@@ -1329,8 +1341,8 @@
       "gzip": 17720
     },
     "json-tree-view": {
-      "min": 233557,
-      "gzip": 63995
+      "min": 240661,
+      "gzip": 65232
     },
     "lightbox": {
       "min": 203060,
@@ -1557,8 +1569,8 @@
       "gzip": 21520
     },
     "table-of-contents": {
-      "min": 61182,
-      "gzip": 19193
+      "min": 62027,
+      "gzip": 19434
     },
     "tabs": {
       "min": 99568,
@@ -1649,8 +1661,8 @@
       "gzip": 3491
     },
     "virtualizer": {
-      "min": 98452,
-      "gzip": 28461
+      "min": 103015,
+      "gzip": 29768
     },
     "visually-hidden": {
       "min": 33781,
@@ -1701,6 +1713,10 @@
     "alert-dialog": {
       "min": 158801,
       "gzip": 44255
+    },
+    "alphabet-index": {
+      "min": 102462,
+      "gzip": 30365
     },
     "angle-slider": {
       "min": 102544,
@@ -1891,8 +1907,8 @@
       "gzip": 20570
     },
     "json-tree-view": {
-      "min": 276694,
-      "gzip": 75784
+      "min": 283875,
+      "gzip": 76971
     },
     "lightbox": {
       "min": 223887,
@@ -2119,8 +2135,8 @@
       "gzip": 24354
     },
     "table-of-contents": {
-      "min": 66302,
-      "gzip": 20783
+      "min": 67184,
+      "gzip": 21036
     },
     "tabs": {
       "min": 108350,
@@ -2215,8 +2231,8 @@
       "gzip": 4887
     },
     "virtualizer": {
-      "min": 109760,
-      "gzip": 32412
+      "min": 116620,
+      "gzip": 34022
     },
     "visually-hidden": {
       "min": 38152,
@@ -2267,6 +2283,10 @@
     "alert-dialog": {
       "min": 140863,
       "gzip": 40902
+    },
+    "alphabet-index": {
+      "min": 91084,
+      "gzip": 27803
     },
     "angle-slider": {
       "min": 79212,
@@ -2457,8 +2477,8 @@
       "gzip": 16712
     },
     "json-tree-view": {
-      "min": 233059,
-      "gzip": 66169
+      "min": 240190,
+      "gzip": 67384
     },
     "lightbox": {
       "min": 192509,
@@ -2685,8 +2705,8 @@
       "gzip": 20219
     },
     "table-of-contents": {
-      "min": 58108,
-      "gzip": 18873
+      "min": 59030,
+      "gzip": 19152
     },
     "tabs": {
       "min": 95487,
@@ -2781,8 +2801,8 @@
       "gzip": 3470
     },
     "virtualizer": {
-      "min": 91750,
-      "gzip": 27355
+      "min": 96438,
+      "gzip": 28657
     },
     "visually-hidden": {
       "min": 32336,
@@ -2833,6 +2853,10 @@
     "alert-dialog": {
       "min": 142065,
       "gzip": 40805
+    },
+    "alphabet-index": {
+      "min": 96336,
+      "gzip": 29050
     },
     "angle-slider": {
       "min": 90318,
@@ -3023,8 +3047,8 @@
       "gzip": 19646
     },
     "json-tree-view": {
-      "min": 231540,
-      "gzip": 65842
+      "min": 239225,
+      "gzip": 67234
     },
     "lightbox": {
       "min": 195256,
@@ -3251,8 +3275,8 @@
       "gzip": 23240
     },
     "table-of-contents": {
-      "min": 64798,
-      "gzip": 20500
+      "min": 65639,
+      "gzip": 20732
     },
     "tabs": {
       "min": 96231,
@@ -3331,8 +3355,8 @@
       "gzip": 57452
     },
     "virtualizer": {
-      "min": 98727,
-      "gzip": 29324
+      "min": 103729,
+      "gzip": 30768
     },
     "visually-hidden": {
       "min": 38505,

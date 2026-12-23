@@ -21,6 +21,7 @@ const groups = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => ({
       <div
         hamurVirtualizer
         class="alphabet-index-scroller"
+        style="height: 498px"
         role="region"
         aria-label="1,040 contacts"
         tabindex="0"

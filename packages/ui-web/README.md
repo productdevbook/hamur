@@ -784,7 +784,6 @@ what the input would.
   `<button>`, and `<hamur-alphabet-index-bubble>`, which shows the letter under the pointer while it has no
   content. `actionsRef` and `labels` are properties.
 
-
 - **Truncated Text.** `<hamur-truncated-text>` around `<hamur-truncated-text-text>`, whose string is
   its content or its `text` attribute, and the portal, positioner, popup and arrow of a Tooltip. An
   empty popup shows the whole string.

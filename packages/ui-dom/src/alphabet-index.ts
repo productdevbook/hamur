@@ -20,7 +20,7 @@ import type {
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
-import { ownerDocument } from '@hamur/ui-utils/owner'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { trackActiveSection } from './active-section'
@@ -84,8 +84,11 @@ export interface AlphabetIndexView {
   readonly bubble: { readonly value: string; readonly center: number } | null
   readonly disabledIndices: number[] | undefined
   readonly tabStop: Keyed<unknown>
-  /** The Item that holds the tab stop until the List is bound: the first enabled one rendered. */
-  readonly initial: { stop: string | undefined }
+  /**
+   * The Item that holds the tab stop until the List is bound: the first enabled one rendered from the
+   * active letter on.
+   */
+  readonly initial: { stop: string | undefined; isReached: boolean }
 }
 
 interface AlphabetIndexItemProps {
@@ -125,8 +128,8 @@ interface AlphabetIndexRuntime {
   tracker: ActiveSectionTracker<AlphabetIndexChangeReason> | undefined
   handles: readonly VirtualizerHandle[]
   press: AlphabetIndexPress | undefined
-  /** The click that follows a press was already acted on. */
-  isPressHandled: boolean
+  /** The pointers that went down on the List, whose clicks are not acted on. */
+  readonly pressed: Set<number>
   /** The pointer events before the next click came from assistive technology. */
   isPressVirtual: boolean
   /** The next click is a key's. */
@@ -154,7 +157,7 @@ function runtimeOf(instance: AnyInstance) {
       tracker: undefined,
       handles: [],
       press: undefined,
-      isPressHandled: false,
+      pressed: new Set(),
       isPressVirtual: false,
       isKeyPress: false,
       isItemFocused: false,
@@ -188,12 +191,18 @@ function createApi(
     })
   }
 
+  /** In the order of the page: a renderer can bind them in another. */
+  const getSections = () =>
+    Array.from(sections).sort(([a], [b]) =>
+      a.compareDocumentPosition(b) & ownerWindow(a).Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    )
+
   const getTargets = () => {
     const targets = new Map<string, ActiveSectionTarget>()
     const add = (target: ActiveSectionTarget) => {
       if (!targets.has(target.id)) targets.set(target.id, target)
     }
-    for (const [element, id] of sections) add({ id, element })
+    for (const [element, id] of getSections()) add({ id, element })
     for (const handle of runtime.handles) {
       const scroller = handle.getScrollElement()
       for (const { key: id, offset } of handle.readGroups()) {
@@ -214,7 +223,7 @@ function createApi(
   }
 
   const getSectionElement = (value: string) => {
-    for (const [element, id] of sections) if (id === value) return element as HTMLElement
+    for (const [element, id] of getSections()) if (id === value) return element as HTMLElement
     for (const handle of runtime.handles) {
       const element = handle.getGroupElement(value)
       if (element) return element
@@ -227,14 +236,26 @@ function createApi(
     const focused = activeElement(doc)
     let frames = 0
     const focus = () => {
+      if (activeElement(doc) !== focused) return
       const element = getSectionElement(value)
       if (element) focusWithTabIndex(element)
-      else if (frames < FOCUS_FRAMES && activeElement(doc) === focused) {
+      else if (frames < FOCUS_FRAMES) {
         frames += 1
         focusFrame.request(focus)
       }
     }
     focus()
+  }
+
+  /** Whether the click is of a pointer that went down on the List: its release was acted on. */
+  const takePress = (event: MouseEvent) => {
+    const { pressed } = runtime
+    const { pointerId } = event as Partial<PointerEvent>
+    if (pointerId !== undefined) return pressed.delete(pointerId)
+    // A browser whose `click` is a `MouseEvent` does not tell whose it is.
+    const isPressed = pressed.size > 0
+    pressed.clear()
+    return isPressed
   }
 
   const jump = (
@@ -267,7 +288,8 @@ function createApi(
 
   return {
     attachRoot(element) {
-      const tracker = trackActiveSection<AlphabetIndexChangeReason>(element, {
+      const tracker = trackActiveSection<AlphabetIndexChangeReason>(element as HTMLElement, {
+        ownsTargets: true,
         getTargets,
         onChange(value, { reason, event, trigger }) {
           if (value === state.value) return
@@ -360,12 +382,14 @@ function createApi(
     },
 
     startPress(event, list) {
-      if (runtime.press || event.button !== 0 || event.isPrimary === false) return
+      if (event.button !== 0) return
+      const { tracker, pressed } = runtime
       runtime.isKeyPress = false
-      runtime.isPressHandled = false
       runtime.isPressVirtual = isVirtualPointerEvent(event)
-      const { tracker } = runtime
-      if (runtime.isPressVirtual || !tracker) return
+      if (runtime.isPressVirtual) return
+      if (!runtime.press) pressed.clear()
+      pressed.add(event.pointerId)
+      if (runtime.press || event.isPrimary === false || !tracker) return
 
       const findItem = ({ clientY }: PointerEvent) => {
         const items = getItems()
@@ -401,6 +425,7 @@ function createApi(
         isScrubbing: false,
         end() {
           for (const stop of stops.splice(0)) stop()
+          if (list.hasPointerCapture?.(press.pointerId)) list.releasePointerCapture(press.pointerId)
           runtime.press = undefined
           set('scrubbed', null)
         },
@@ -441,7 +466,6 @@ function createApi(
           'pointerup',
           batched<PointerEvent>((up) => {
             if (!isOwn(up)) return
-            runtime.isPressHandled = true
             press.end()
             if (press.isScrubbing) return
             const item = getItems().find((each) => each.value === press.value)
@@ -460,7 +484,7 @@ function createApi(
           'lostpointercapture',
           batched<PointerEvent>((lost) => {
             // The capture a touch gives its Item is lost too, and tells it through the List.
-            if (isOwn(lost) && getTarget(lost) === list) press.end()
+            if (isOwn(lost) && getTarget(lost) === list) cancel(lost)
           }),
         ),
         addEventListener(
@@ -491,11 +515,9 @@ function createApi(
     pressItem(event, element, { value, disabled }) {
       const isKey = runtime.isKeyPress
       const isVirtual = isKey || runtime.isPressVirtual || isVirtualClick(event)
-      const isHandled = runtime.isPressHandled
       runtime.isKeyPress = false
       runtime.isPressVirtual = false
-      runtime.isPressHandled = false
-      if (disabled || (isHandled && !isVirtual)) return
+      if (disabled || (!isVirtual && takePress(event))) return
       const reason = isKey ? REASONS.keyboard : REASONS.itemPress
       if (jump(value, reason, event, element) && isVirtual) focusSection(value, element)
     },
@@ -524,12 +546,13 @@ const itemInput: Behavior = {
   },
 }
 
-/** The first enabled Item holds the tab stop, or the active one, until the List has its own. */
+/** One Item of `initial` holds the tab stop until the List has its own. */
 function isTabStop(state: AlphabetIndexView, { value, disabled }: AlphabetIndexItemProps): boolean {
-  if (!state.tabStop.is(undefined)) return state.tabStop.is(value)
-  if (state.value !== null) return state.value === value
-  if (!disabled) state.initial.stop ??= value
-  return state.initial.stop === value
+  const { tabStop, initial } = state
+  if (!tabStop.is(undefined)) return tabStop.is(value)
+  if (state.value === null || state.value === value) initial.isReached = true
+  if (initial.isReached && !disabled) initial.stop ??= value
+  return initial.stop === value
 }
 
 const viewOf = (state: unknown) => state as AlphabetIndexView
@@ -558,6 +581,7 @@ export const alphabetIndexPrimitive = /* @__PURE__ */ definePrimitive({
         loopFocus: false,
         enableHomeAndEndKeys: true,
         typeahead: true,
+        restartsTypeahead: true,
         disabledIndices: state.disabledIndices,
         onMapChange: () => runtimeOf(instance).syncItems?.(),
       }),
@@ -587,7 +611,7 @@ export const alphabetIndexPrimitive = /* @__PURE__ */ definePrimitive({
     scrubbed: null as string | null,
     bubble: null as AlphabetIndexView['bubble'],
     disabledIndices: undefined as number[] | undefined,
-    initial: { stop: undefined } as AlphabetIndexView['initial'],
+    initial: { stop: undefined, isReached: false } as AlphabetIndexView['initial'],
   }),
   api: (context) => createApi(context as never),
   slots: (slot) => ({

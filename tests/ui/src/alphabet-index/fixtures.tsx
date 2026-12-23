@@ -46,7 +46,7 @@ export function Contacts(props: ContactsProps) {
             key={value}
             value={value}
             data-testid={`section-${value}`}
-            style={{ height: `${SECTION}px`, overflow: 'clip' }}
+            style={{ display: 'block', height: `${SECTION}px`, overflow: 'clip' }}
             {...props.sectionProps}
           >
             <h2 style={{ margin: 0 }}>{value}</h2>
@@ -87,21 +87,22 @@ export interface Group {
   items: string[]
 }
 
-export const GROUPS: Group[] = Array.from({ length: 12 }, (_, index) => {
-  const letter = String.fromCharCode(65 + index)
-  return {
-    letter,
-    items: Array.from({ length: GROUP_SIZE }, (_, at) => `${letter} name ${at + 1}`),
-  }
+const group = (letter: string): Group => ({
+  letter,
+  items: Array.from({ length: GROUP_SIZE }, (_, at) => `${letter} name ${at + 1}`),
 })
 
+export const GROUPS = Array.from('ABCDEFGHIJKL', group)
+export const OTHER_GROUPS = Array.from('MNOPQRSTUVWX', group)
+
 /** A grouped Virtualizer that scrolls itself, in place of the Sections. */
-export function Virtual(props: { rootProps?: Record<string, any> }) {
+export function Virtual(props: { rootProps?: Record<string, any>; groups?: Group[] }) {
+  const { groups = GROUPS } = props
   return (
     <AlphabetIndex.Root data-testid="root" {...props.rootProps}>
       <Virtualizer
         data-testid="virtualizer"
-        items={GROUPS}
+        items={groups}
         getGroupKey={(group: Group) => group.letter}
         itemHeight={30}
         estimatedGroupHeaderHeight={40}
@@ -122,7 +123,7 @@ export function Virtual(props: { rootProps?: Record<string, any> }) {
         data-testid="list"
         style={{ position: 'fixed', top: '10px', right: 0, width: '24px', touchAction: 'none' }}
       >
-        {GROUPS.map(({ letter }) => (
+        {groups.map(({ letter }) => (
           <AlphabetIndex.Item
             key={letter}
             value={letter}
@@ -208,7 +209,8 @@ export function useLayout() {
         }
         if (id === 'list') return rect(10, this.children.length * ROW)
         if (id.startsWith('item-')) {
-          return rect(10 + Array.from(this.parentElement!.children).indexOf(this) * ROW, ROW)
+          const items = Array.from(byTestId('list').querySelectorAll('[data-testid^="item-"]'))
+          return rect(10 + items.indexOf(this) * ROW, ROW)
         }
         return rect(0, 0)
       })
@@ -265,6 +267,14 @@ export const move = (clientY: number, init?: PointerEventInit) =>
   pointer('pointermove', document, clientY, init)
 export const up = (clientY: number, init?: PointerEventInit) =>
   pointer('pointerup', document, clientY, init)
+
+export async function mouseDown(value: string) {
+  const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+  await act(async () => {
+    item(value).dispatchEvent(event)
+  })
+  return event
+}
 
 /** A press and release on a letter, with the click the browser sends after them. */
 export async function tap(value: string) {

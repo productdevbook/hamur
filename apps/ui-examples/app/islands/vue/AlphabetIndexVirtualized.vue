@@ -16,6 +16,7 @@ const getGroupKey = (group: unknown) => (group as (typeof groups)[number]).lette
   <AlphabetIndex.Root class="alphabet-index-frame" v-bind="play('Root')">
     <Virtualizer
       class="alphabet-index-scroller"
+      style="height: 498px"
       role="region"
       aria-label="1,040 contacts"
       tabindex="0"

@@ -7,6 +7,7 @@ import {
   CENTER,
   Contacts,
   GROUPS,
+  OTHER_GROUPS,
   Virtual,
   activeLetters,
   bubble,
@@ -18,6 +19,7 @@ import {
   item,
   list,
   middle,
+  mouseDown,
   move,
   pointer,
   ported,
@@ -247,6 +249,15 @@ describe.skipIf(!ported)('<AlphabetIndex />', () => {
       expect(item('Ж')).toHaveFocus()
     })
 
+    it('moves to each letter typed quickly after another', async () => {
+      const { user } = await renderContacts()
+      await focus(item('A'))
+
+      await user.keyboard('cd')
+
+      expect(item('D')).toHaveFocus()
+    })
+
     it.each([
       { name: 'Enter', keys: '{Enter}' },
       { name: 'Space', keys: ' ' },
@@ -275,6 +286,8 @@ describe.skipIf(!ported)('<AlphabetIndex />', () => {
 
       expect(scroller().scrollTop).toBe(0)
       expect(item('C')).toHaveFocus()
+      await user.keyboard('{ArrowDown}')
+      expect(item('D')).toHaveFocus()
     })
   })
 
@@ -285,11 +298,7 @@ describe.skipIf(!ported)('<AlphabetIndex />', () => {
 
       await down('C')
       expect(scroller().scrollTop).toBe(0)
-      let notPrevented = true
-      await act(async () => {
-        notPrevented = fireEvent.mouseDown(item('C'))
-      })
-      expect(notPrevented).toBe(false)
+      expect((await mouseDown('C')).defaultPrevented).toBe(true)
       await up(middle('C'))
 
       expect(scroller().scrollTop).toBe(400)
@@ -308,6 +317,37 @@ describe.skipIf(!ported)('<AlphabetIndex />', () => {
       })
 
       expect(scroller().scrollTop).toBe(10)
+    })
+
+    it('does nothing for the click of a press that Escape ended', async () => {
+      await renderContacts()
+
+      await down('C')
+      await escape()
+      await up(middle('C'))
+      await act(async () => {
+        fireEvent.click(item('C'), { detail: 1 })
+      })
+      expect(scroller().scrollTop).toBe(0)
+
+      await tap('C')
+      expect(scroller().scrollTop).toBe(400)
+    })
+
+    it('does nothing for the press of a second pointer', async () => {
+      await renderContacts()
+      const second = { pointerId: 2, pointerType: 'touch' }
+
+      await down('C')
+      await down('D', second)
+      await up(middle('D'), second)
+      await act(async () => {
+        fireEvent.click(item('D'), { detail: 1 })
+      })
+      expect(scroller().scrollTop).toBe(0)
+
+      await up(middle('C'))
+      expect(scroller().scrollTop).toBe(400)
     })
 
     it('moves focus for a click that had no pointer, as assistive technology sends', async () => {
@@ -330,6 +370,7 @@ describe.skipIf(!ported)('<AlphabetIndex />', () => {
 
       await tap(pressed)
 
+      expect((await mouseDown(pressed)).defaultPrevented).toBe(true)
       expect(activeLetters()).toEqual([reached])
     })
 
@@ -338,7 +379,7 @@ describe.skipIf(!ported)('<AlphabetIndex />', () => {
 
       await down('C', { button: 2 })
 
-      expect(bubble()).toBe(null)
+      expect(root()).not.toHaveAttribute('data-scrubbing')
     })
   })
 
@@ -530,6 +571,32 @@ describe.skipIf(!ported)('<AlphabetIndex />', () => {
 
       expect(document.activeElement).toContainElement(byTestId('header-E'))
       expect(document.activeElement).toHaveAttribute('role', 'group')
+    })
+
+    it('keeps focus on the group once it is scrolled away', async () => {
+      const { user } = await renderContacts(<Virtual />)
+      await focus(item('C'))
+      await user.keyboard('{Enter}')
+      await settle()
+      const group = document.activeElement
+      expect(group).toContainElement(byTestId('header-C'))
+
+      await scrollTo(6400, virtualizer())
+
+      expect(byTestId('header-K')).toBeVisible()
+      expect(group).toHaveFocus()
+    })
+
+    it('jumps to groups that take the place of others of the same sizes', async () => {
+      const { setProps } = await renderContacts(<Virtual />)
+
+      await setProps({ groups: OTHER_GROUPS })
+      await settle()
+      expect(activeLetters(OTHER_GROUPS.map((each) => each.letter))).toEqual(['M'])
+      await tap('T')
+      await settle()
+
+      expect(distance('T')).toBeCloseTo(0, 0)
     })
 
     it('reaches every letter in a scrub and follows the scroll afterwards', async () => {

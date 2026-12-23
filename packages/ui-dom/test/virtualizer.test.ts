@@ -811,6 +811,39 @@ describe('VirtualizerController', () => {
       expect(controller.handle.getGroupElement('A')).toBe(null)
     })
 
+    it('knows the groups by their new keys when only the keys change', async () => {
+      const { controller, element, params, mount } = grouped()
+      mount()
+      const listener = vi.fn()
+      controller.handle.subscribeKeys(listener)
+      params.getGroupKey = (group) => `${keys[group]}2`
+      controller.sync()
+      await Promise.resolve()
+      expect(listener).toHaveBeenCalledTimes(1)
+      expect(controller.handle.readGroups()[5].key).toBe('F2')
+      expect(controller.handle.scrollToGroup('F')).toBe(false)
+      expect(controller.handle.scrollToGroup('F2')).toBe(true)
+      expect(element.scrollTop).toBe(5 * 11 * 32)
+    })
+
+    it('keeps a focused wrapper mounted after a scroll away, until the focus leaves', async () => {
+      const { controller, element, mount, scrollTo } = grouped()
+      mount()
+      const wrapper = document.createElement('div')
+      wrapper.tabIndex = -1
+      element.append(wrapper)
+      const key = controller.getHeaderKey(0)
+      controller.bindGroup(key, wrapper)
+      const isKept = () =>
+        controller.getRenderSnapshot().sections.some((section) => section.key === key)
+      wrapper.focus()
+      await scrollTo(9 * 11 * 32)
+      expect(isKept()).toBe(true)
+      wrapper.blur()
+      await Promise.resolve()
+      expect(isKept()).toBe(false)
+    })
+
     it('goes back to what was at the start, also after the rows before it grew', async () => {
       const { controller, element, rows, mount, scrollTo } = grouped()
       mount()

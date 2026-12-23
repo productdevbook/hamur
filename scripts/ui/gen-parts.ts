@@ -4578,6 +4578,7 @@ const ANGULAR_NAMES: Record<
   },
   'alphabet-index': {
     root: { types: { value: 'string | null', defaultValue: 'string | null' } },
+    item: { hooks: { from: '../alphabetIndexParts', name: 'injectAlphabetIndexItem' } },
     list: { hooks: { from: '../alphabetIndexParts', name: 'injectAlphabetIndexList' } },
     bubble: { hooks: { from: '../alphabetIndexParts', name: 'injectAlphabetIndexBubble' } },
   },

@@ -945,38 +945,19 @@ Items' Links, or the first tabbable element of an Item without one, right to lef
 computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
 covers it.
 
-## Active section
-
-`trackActiveSection(owner, { getTargets, onChange, onPinSettled })` from `active-section` tells which of
-the targets the reader is at, by core's rules, in the nearest scroll container of the first target in the
-page. It reads at each `scroll`, and in a frame after a resize of the container or its children, a
-change of the container's `style` or `class`, which is how Sticky's padding changes, or `refreshSoon()`.
-Content that is not rendered is left out. `pin(id, change, held)` holds the target of a jump until the
-next scroll after it; without `held` only if the scroll ends where a jump to it does, since the back button
-and a reload restore a scroll position after the fragment changed. The wheel, a touch, a scrolling key or a
-press on the scrollbar releases it at once. `test/active-section.test.ts` covers it.
-
-It scrolls only when asked. `jump(id, change)` puts a target under the `scroll-padding` and its
-`scroll-margin` at once, by the container's own position, so nothing around it scrolls, and pins it.
-`save()` returns a function that puts the position and the pin back. A target that can be out of the page (a
-virtualized group) gives its `offset` and its own `scrollTo`. `test/active-section-jump.test.ts` covers them.
-
-`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
-`scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles
-after the 100ms too. `test/scroll-settled.test.ts` covers it.
-
 ## Alphabet Index
 
 `alphabet-index` exports `alphabetIndexPrimitive` (Root, Section, List, Item, Bubble), its tags,
 `alphabetIndexDocs`, `alphabetIndexSamples` and `alphabetIndexTree`. The List is a vertical toolbar with one
 tab stop: the active letter's Item until an Item had the focus, then the last focused one; on the server
-the default letter's, else the first enabled one. The arrows, Home, End and typeahead move only the focus
-and skip `disabled` letters, which stay `aria-disabled`. The Root follows the Sections bound in it, or
+the default letter's, else the next enabled one. The arrows, Home, End and typeahead move only the focus
+and skip `disabled` letters, which stay `aria-disabled`; a key that continues no match starts a new one. The Root follows the Sections bound in it, or
 the groups of a `Virtualizer` inside it, whose group keys are then the letters.
 
 Every jump is the tracker's `jump`. A tap jumps when the pointer is released; once the pointer reaches
 another letter each one jumps live, found by the pointer's height alone, and Escape or a `pointercancel`
-puts the scroll position back. Neither moves focus. Enter, Space and a click with no pointer behind it, which
+puts the scroll position back, as does the loss of the List's pointer capture. Neither moves focus. The click
+of a pointer that went down on the List is never acted on, since its release was. Enter, Space and a click with no pointer behind it, which
 is how assistive technology presses, focus the Section too, or the group once it is drawn. The List needs
 `touch-action: none` in the app's CSS for a touch to scrub. The Bubble is present while a pointer is down,
 with `--alphabet-index-item-center` for its place; a renderer without children for it shows the `value` of
@@ -1217,12 +1198,17 @@ page. It reads at each `scroll`, and in a frame after a resize of the container 
 change of the container's `style` or `class`, which is how Sticky's padding changes, an element or an
 `id` that comes or goes anywhere in the document, or `refreshSoon()`. Content that is not rendered is
 left out. A target its own mark pushed back, in a list above the sections in one flow, stays current until
-the reader scrolls the other way. `pin(id, change, held)` holds the target of a jump until the next scroll
+the reader scrolls the other way; `ownsTargets` turns that off for an owner that holds the targets. `pin(id, change, held)` holds the target of a jump until the next scroll
 after it; without `held` only if the scroll ends where a jump to it does, since the back button and a reload
 restore a scroll position after the fragment changed. One that is not in the page yet is awaited. The wheel,
 a touch, a scrolling key or a press on the scrollbar releases it at once; a wheel or a touch over a nested
-scroll container takes `held` away, since it can end the jump. It never scrolls. A `scroll` with 300
+scroll container takes `held` away, since it can end the jump. A `scroll` with 300
 headings takes about half a millisecond, so nothing is cached. `test/active-section.test.ts` covers it.
+
+It scrolls only when asked. `jump(id, change)` puts a target under the `scroll-padding` and its
+`scroll-margin` at once, by the container's own position, so nothing around it scrolls, and pins it.
+`save()` returns a function that puts the position and the pin back. A target that can be out of the page (a
+virtualized group) gives its `offset` and its own `scrollTo`. `test/active-section-jump.test.ts` covers them.
 
 `watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
 `scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles

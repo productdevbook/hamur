@@ -142,6 +142,12 @@ describe('renderFragment', () => {
     expect(await server.renderFragment(html, [])).toBe(html)
   })
 
+  it('keeps a template beside another, and what comes after them', async () => {
+    const html =
+      '<ul><template data-a><li>A<template><b></b></template></li></template><template><li>B</li></template><li>C</li></ul>'
+    expect(await server.renderFragment(html, [])).toBe(html)
+  })
+
   it.each([
     { name: 'a data URL', value: 'url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)' },
     {

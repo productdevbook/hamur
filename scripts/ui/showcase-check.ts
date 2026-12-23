@@ -501,6 +501,10 @@ const components = [
   'DrillDownMenu',
   'DrillDownMenuDrawer',
   'DrillDownMenuResponsive',
+  'AlphabetIndex',
+  'AlphabetIndexSticky',
+  'AlphabetIndexVirtualized',
+  'AlphabetIndexGreek',
   'Log',
   'LogChat',
   'LogSearch',
@@ -4156,6 +4160,27 @@ const zoomOf = (image: Scope) =>
   image.evaluate((node) =>
     Number((node as HTMLElement).style.getPropertyValue('--lightbox-zoom') || 1),
   )
+const letter = (page: Page, name: string) =>
+  page.locator('.host .alphabet-index-list').getByRole('button', { name, exact: true })
+
+/** Presses a letter: it is the only marked one, and its first name ends up `below` px into the scroller. */
+async function jumpsTo(page: Page, name: string, first: string, below: number) {
+  await letter(page, name).click()
+  await attributeIs(letter(page, name), 'aria-current', 'true', `a press on ${name}`)
+  await countIs(page.locator('.host .alphabet-index-item[aria-current]'), 1, 'the marked letters')
+  const row = page.locator('.host').getByText(first, { exact: true })
+  const scroller = page.locator('.host .alphabet-index-scroller')
+  await until(
+    page,
+    async () => {
+      const [a, b] = await Promise.all([row.boundingBox(), scroller.boundingBox()])
+      return !!a && !!b && Math.abs(a.y - b.y - below) <= 1
+    },
+    true,
+    () => `a press on ${name}: ${first} is not ${below}px below the start of the scroller`,
+  )
+}
+
 const interactions: Record<string, (page: Page) => Promise<string>> = {
   async Switch(page) {
     const root = page.locator('.host [role=switch]').first()
@@ -17177,6 +17202,49 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.insertText('+39 06 1234567')
     await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
     return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
+  },
+  async AlphabetIndex(page) {
+    const bubble = page.locator('.host .alphabet-index-bubble')
+    await attributeIs(letter(page, 'A'), 'aria-current', 'true', 'on mount')
+    await attributeIs(letter(page, 'Q'), 'aria-disabled', 'true', 'on mount')
+    await scrollFrame(page.locator('.host .alphabet-index-scroller'), 10000)
+    await attributeIs(letter(page, 'Z'), 'aria-current', 'true', 'at the end')
+    await jumpsTo(page, 'K', 'Katherine Kaya', 32)
+    await letter(page, 'P').focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await attributeIs(letter(page, 'R'), 'aria-current', 'true', 'ArrowDown past Q, then Enter')
+    await letter(page, 'C').hover()
+    await page.mouse.down()
+    await textIs(bubble, 'C', 'a pointer down on C')
+    await letter(page, 'F').hover()
+    await textIs(bubble, 'F', 'a slide to F')
+    await attributeIs(letter(page, 'F'), 'aria-current', 'true', 'a slide to F')
+    await page.mouse.up()
+    await bubble.waitFor({ state: 'hidden', timeout: 3000 })
+    return 'the letter follows the scroll, a press lands on its names, ArrowDown skips the empty Q, and a slide shows the Bubble and jumps'
+  },
+  async AlphabetIndexSticky(page) {
+    await jumpsTo(page, 'D', 'Dakar', 72)
+    return 'a press lands below the sticky bar'
+  },
+  async AlphabetIndexVirtualized(page) {
+    await jumpsTo(page, 'M', 'M. Alex 1', 32)
+    await jumpsTo(page, 'C', 'C. Alex 1', 32)
+    return 'a press lands on a group that was not rendered, in both directions'
+  },
+  async AlphabetIndexGreek(page) {
+    await attributeIs(
+      page.locator('.host .alphabet-index-list'),
+      'aria-label',
+      'Αλφαβητικό ευρετήριο',
+      'on mount',
+    )
+    await jumpsTo(page, 'Μ', 'Μαρία', 32)
+    await letter(page, 'Α').focus()
+    await letter(page, 'Α').dispatchEvent('keydown', { key: 'κ' })
+    await attributeIs(letter(page, 'Κ'), 'tabindex', '0', 'typing κ')
+    return 'the strip is named in Greek, and a press and typing find the Greek letters'
   },
   async SectionNav(page) {
     const host = page.locator('.host')

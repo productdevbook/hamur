@@ -121,6 +121,21 @@ describe('trackActiveSection', () => {
       expect(changes.at(-1)).toEqual(['three', 'back'])
     })
 
+    it('reads in place of the target of an earlier jump that left the page', () => {
+      track()
+      tracker.jump('three', { reason: 'press' })
+      const restore = tracker.save()
+      tracker.jump('one', { reason: 'press' })
+      const all = targets
+      targets = all.filter(({ id }) => id !== 'three')
+      restore({ reason: 'back' })
+      expect(changes.at(-1)).toEqual(['two', 'back'])
+      layout.scrollTo(0)
+      targets = all
+      tracker.refresh()
+      expect(changes.at(-1)).toEqual(['one', 'scroll'])
+    })
+
     it('lets the caller write the position', () => {
       track()
       const write = vi.fn(() => {

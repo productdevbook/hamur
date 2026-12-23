@@ -389,7 +389,8 @@ export class VirtualizerController {
     entry: number
     options: VirtualizerScrollToIndexOptions
     passes: number
-    instant?: boolean
+    /** A jump to the header of a group: at once, and as far as the scroller goes. */
+    isGroup?: boolean
   } | null = null
   private pendingScroll: { index: number; options: VirtualizerScrollToIndexOptions } | null = null
   private endTrigger = createEdgeTrigger(0)
@@ -607,7 +608,7 @@ export class VirtualizerController {
     const entry = this.model?.keyToEntry.get(HEADER_PREFIX + key)
     const { enabled, orientation } = this.getParams()
     if (entry === undefined || !this.mounted || !enabled || orientation !== 'vertical') return false
-    this.reconcile = { entry, options: { align: 'start', paddingStart }, passes: 0, instant: true }
+    this.reconcile = { entry, options: { align: 'start', paddingStart }, passes: 0, isGroup: true }
     this.stepReconcile()
     this.publish()
     return true
@@ -925,6 +926,7 @@ export class VirtualizerController {
       params.itemSize ?? '',
       typeof params.estimatedItemSize === 'number' ? params.estimatedItemSize : 'fn',
       typeof params.estimatedGroupHeaderSize === 'number' ? params.estimatedGroupHeaderSize : '',
+      params.groupSizes?.map((_, group) => this.getHeaderKey(group)).join() ?? '',
       params.columnCount ?? '',
       typeof params.columnWidth === 'number' ? params.columnWidth : '',
       typeof params.estimatedColumnWidth === 'number' ? params.estimatedColumnWidth : '',
@@ -1407,6 +1409,7 @@ export class VirtualizerController {
   }
 
   private findRowKey(target: Element | null) {
+    for (const [key, wrapper] of this.groupElements) if (wrapper === target) return key
     let node: Element | null = target
     while (node && node !== this.element) {
       const key = this.keyOfElement.get(node)
@@ -1750,18 +1753,22 @@ export class VirtualizerController {
       return
     }
     const { entry, options } = reconcile
-    const target = getAlignedOffset(
-      { offset: this.ledger.offsetOf(entry), size: this.ledger.sizeOf(entry) },
-      options.align ?? 'auto',
-      this.viewport,
-      options.paddingStart ?? this.scrollPaddingStart,
-      options.paddingEnd ?? this.scrollPaddingEnd,
-      this.offset,
-      this.totalSize(),
-    )
+    const offset = this.ledger.offsetOf(entry)
+    const paddingStart = options.paddingStart ?? this.scrollPaddingStart
+    const target = reconcile.isGroup
+      ? Math.max(-this.listOffset, offset - paddingStart)
+      : getAlignedOffset(
+          { offset, size: this.ledger.sizeOf(entry) },
+          options.align ?? 'auto',
+          this.viewport,
+          paddingStart,
+          options.paddingEnd ?? this.scrollPaddingEnd,
+          this.offset,
+          this.totalSize(),
+        )
     if (Math.abs(target - this.offset) >= 1) {
       reconcile.passes += 1
-      this.writeScroll(target, reconcile.instant)
+      this.writeScroll(target, reconcile.isGroup)
       this.lastWrite = this.offset
     }
     const measured = this.ledger.isMeasured(entry)

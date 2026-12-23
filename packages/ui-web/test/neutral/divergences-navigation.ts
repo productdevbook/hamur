@@ -123,6 +123,7 @@ const customElementRef = [
   '<SectionNav /> > markup > gives the List and the Items no aria attribute and no role',
   '<LinkCard /> > markup > renders a div and an a',
   '<TableOfContents /> > markup > renders a nav, a ul, an li and an a with the href',
+  '<AlphabetIndex /> > markup > renders divs, and buttons that do not submit',
   '<BottomNavigation /> > markup > renders a nav, a ul, an li and an a',
   '<BottomNavigation /> > markup > gives the List and the Items no aria attribute of their own',
   '<Breadcrumb.Ellipsis /> > renders a span hidden from assistive technology with … by default',
@@ -160,8 +161,9 @@ const customElementRef = [
   '<Timer /> > units and format > speaks "0 seconds" at zero',
 ]
 
-/** The test renders its entries or its text from a children function (`noChildrenFunction` in `divergences.ts`): `Breadcrumb.Collection`, `Pagination.Collection` (the Pagination fixture's default), `OverflowList.HiddenItems`, a `Value` or `ItemValue` function child, and an OverflowList Indicator whose trigger is a function of its state (the Row fixture's), without which the Indicator has no size to keep room for. The entries are the author's markup. */
+/** The test renders its entries or its text from a children function (`noChildrenFunction` in `divergences.ts`): the rows of a `Virtualizer` in AlphabetIndex, `Breadcrumb.Collection`, `Pagination.Collection` (the Pagination fixture's default), `OverflowList.HiddenItems`, a `Value` or `ItemValue` function child, and an OverflowList Indicator whose trigger is a function of its state (the Row fixture's), without which the Indicator has no size to keep room for. The entries are the author's markup. */
 const noChildrenFunction = [
+  '<AlphabetIndex /> > with a grouped Virtualizer > ',
   '<Breadcrumb.Collection /> > collapse > collapses 5 levels, maxItems 2, 0 before and 1 af…',
   '<Breadcrumb.Collection /> > collapse > collapses 5 levels, maxItems 4, 1 before and 2 af…',
   '<Breadcrumb.Collection /> > collapse > collapses 7 levels, maxItems 3, the default 1 bef…',
@@ -320,6 +322,7 @@ const serverRendering = [
   '<LinkCard /> > server rendering > ',
   '<BottomNavigation /> > server rendering > ',
   '<TableOfContents /> > server rendering > ',
+  '<AlphabetIndex /> > server rendering > ',
   'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
   'Sidebar > stored collapsedTo and controlled values > applies the stored state before hydration, and hydration keeps it',
   'Sidebar > server rendering > renders the wide layout with the width and no dialog',
@@ -364,6 +367,7 @@ const noStateCallback = [
   '<SectionNav /> > markup > hands the Item and the Link their active state and the List and the Indicator theirs',
   '<LinkCard /> > markup > hands the Root its linked state',
   '<TableOfContents /> > markup > hands className the value of the Root and the active state of the Item and the Link',
+  '<AlphabetIndex /> > markup > hands each part its state',
   '<BottomNavigation /> > markup > hands the Root its collapsed and keyboardOpen state and the Link its active state',
   '<MeterGroup /> > state > passes an empty Indicator empty in its state',
   '<MeterGroup /> > state > passes each part its state in className',
@@ -382,6 +386,7 @@ const partOwnsRole = [
 /** A controlled key has no controlled mode (`noControlledMode` in `divergences.ts`): a `value` or `pageSize` the author does not write back still changes, and a Sidebar's `open` or `width` is its own state, which its `storageKey` stores. */
 const noControlledMode = [
   '<TableOfContents /> > prop: value > keeps the value it is given, and asks for the other one',
+  '<AlphabetIndex /> > the active section > keeps a controlled value until it changes, and never scrolls for it',
   '<DrillDownMenu /> > prop: path > stays where the app holds it when a Trigger is pressed',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while open is controlled',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while width is controlled',
@@ -392,8 +397,9 @@ const noControlledMode = [
 /** `disabled` is the root's option attribute (`disabledIsOption` in `divergences.ts`): jest-dom's `toBeDisabled` reads a custom element's `disabled` attribute as disabling the fields inside it. */
 const disabledIsOption = ['<Stepper /> > disabled > Root disabled leaves the fields alone']
 
-/** An absent part keeps its element, `hidden` (`absentPartKeepsElement` in `divergences.ts`): a Stepper Panel with `keepMounted={false}` is in the document. */
+/** An absent part keeps its element, `hidden` (`absentPartKeepsElement` in `divergences.ts`): a Stepper Panel with `keepMounted={false}` and an AlphabetIndex Bubble with no pointer down are in the document. */
 const absentPartKeepsElement = [
+  '<AlphabetIndex /> > <AlphabetIndex.Bubble /> > is there only while a pointer is down, hidden from assistive technology',
   '<Stepper /> > panels > renders only the current Panel with keepMounted={false}',
   "<Stepper /> > roles and ARIA, 'tabs' > sets aria-controls to the mounted Panel only",
 ]

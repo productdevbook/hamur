@@ -15,6 +15,7 @@ export default function AlphabetIndexVirtualizedExample() {
     <AlphabetIndex.Root className="alphabet-index-frame" {...play('Root')}>
       <Virtualizer<string>
         className="alphabet-index-scroller"
+        style={{ height: 498 }}
         role="region"
         aria-label="1,040 contacts"
         tabIndex={0}

@@ -210,6 +210,15 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'the Indicator measures the active Link once it binds, which the five do in their effects after hydrating',
     },
   ],
+  'alphabet-index': [
+    {
+      match:
+        /^(hamur-alphabet-index-section|button): the upgrade wrote (tabindex|aria-current|data-active) again$/,
+      states: (state) => state.props.value === 'C',
+      reason:
+        "a web `value` is the first value only, so the frame after binding marks the Section at the top, A, where the five keep the app's",
+    },
+  ],
   'loading-overlay': [
     {
       match: /^hamur-loading-overlay-overlay: the upgrade wrote hidden again$/,

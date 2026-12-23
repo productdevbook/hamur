@@ -1055,20 +1055,6 @@ pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`, which is `getLink
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
-## Active section
-
-`active-section.ts` holds the rules of a list that marks the section the reader is in, for the
-components that have one. `getActiveSectionPosition` is the scroll position a jump to a target ends at,
-and `getActiveSection` picks the current target at a scroll position as CSS Overflow 5 does for scroll
-markers: the last one reached, a next one early once its own is over half a scrollport behind, and the
-targets too near an end of the range to be reached spread over the last eighth of a scrollport. Chrome's
-`:target-current` differs in two places: it takes the nearer target where the next is within half a
-scrollport, and the last where nothing scrolls. The pin holds the target of a jump:
-`createActiveSectionPin`, `settleActiveSectionPin` once the scroll is quiet and
-`scrollActiveSectionPin`, which releases it at the next scroll that is not scroll anchoring.
-`resolveScrollInset` reads a computed `scroll-padding` or `scroll-margin`.
-`test/active-section.test.ts` covers them.
-
 ## Alphabet Index
 
 `alphabet-index.ts` holds the rest of Alphabet Index, a component upstream does not have:

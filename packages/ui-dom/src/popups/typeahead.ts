@@ -17,6 +17,8 @@ export interface TypeaheadParams {
   onMatch: ((index: number, event: any) => void) | undefined
   onTyping: ((isTyping: boolean) => void) | undefined
   resetMs: number
+  /** Whether a character that does not go on with the typed text is matched on its own. */
+  restarts?: boolean | undefined
 }
 
 /** Matches items as the user types, often used in tandem with list navigation. */
@@ -148,7 +150,11 @@ export class Typeahead {
     const prevIndex = isNewSession ? (selectedIndex ?? activeIndex ?? -1) : this.prevIndex
     const startIndex = (prevIndex ?? 0) + 1
 
-    const index = getMatchingIndex(listContent, this.string, startIndex)
+    let index = getMatchingIndex(listContent, this.string, startIndex)
+    if (index === -1 && this.getParams().restarts) {
+      this.string = event.key
+      index = getMatchingIndex(listContent, this.string, startIndex)
+    }
 
     if (index !== -1) {
       onMatch?.(index, event)

@@ -985,6 +985,9 @@ class ServerDocument {
 function parseFragment(html: string, document: ServerDocument) {
   const stack: (ServerElement | ServerFragment)[] = [document.fragment]
   const top = () => stack[stack.length - 1]!
+  // Only a template is on the stack as a fragment, its content.
+  const openName = (node: ServerElement | ServerFragment) =>
+    node instanceof ServerFragment ? 'template' : node.localName
   const tag =
     /<(\/?)([a-zA-Z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>/y
   const attribute = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
@@ -1024,7 +1027,7 @@ function parseFragment(html: string, document: ServerDocument) {
     const localName = name!.toLowerCase()
     if (closing) {
       let index = stack.length - 1
-      while (index > 0 && (stack[index] as ServerElement).localName !== localName) index -= 1
+      while (index > 0 && openName(stack[index]!) !== localName) index -= 1
       if (index > 0) stack.length = index
       continue
     }

@@ -9,7 +9,11 @@ import type {
 import { alphabetIndexPrimitive as PRIMITIVE } from '@hamur/ui-dom/alphabet-index'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
-import { injectAlphabetIndexList, injectAlphabetIndexBubble } from '../alphabetIndexParts'
+import {
+  injectAlphabetIndexItem,
+  injectAlphabetIndexList,
+  injectAlphabetIndexBubble,
+} from '../alphabetIndexParts'
 
 type Options = OptionsOf<PrimitiveOptions<typeof PRIMITIVE>>
 
@@ -38,7 +42,7 @@ enabled letter. */
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
   readonly className = input<ClassNameInput<AlphabetIndexItemState>>(undefined)
   readonly styleFn = input<StyleInput<AlphabetIndexItemState>>(undefined)
-  protected readonly part = injectPart(PRIMITIVE, 'item', this)
+  protected readonly part = injectPart(PRIMITIVE, 'item', this, injectAlphabetIndexItem(this))
   readonly state = this.part.state
 }
 

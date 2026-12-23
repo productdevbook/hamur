@@ -11,6 +11,7 @@ import {
   slotPropNames,
 } from './builders'
 import type { WebBuilder } from './builders'
+import { shown } from './lists'
 import '../../src/alphabet-index/index'
 
 const ROOT = alphabetIndexPrimitive as unknown as Primitive
@@ -23,7 +24,10 @@ function alphabetIndex(): WebBuilder {
   return {
     tags,
     nameOf: names,
-    authored: [...optionNames(ROOT), ...slotPropNames(ROOT)],
+    // A label is the author's attribute, which the part also writes: the five's form keeps it.
+    authored: [...optionNames(ROOT), ...slotPropNames(ROOT)].filter(
+      (name) => !name.startsWith('aria-label'),
+    ),
     properties: (props) => ({ [names('root')]: authoredOf(ROOT, props).properties }),
     markup(props) {
       const instance = serverInstance(ROOT, props)
@@ -41,7 +45,7 @@ function alphabetIndex(): WebBuilder {
               at('item', { value: 'B', disabled: true }, 'B') +
               at('item', { value: 'C' }, 'C'),
           ) +
-          at('bubble', {}),
+          shown(instance, at)('bubble', {}),
         authoredOf(ROOT, props).attributes,
       )
       instance.destroy()
