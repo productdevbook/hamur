@@ -28,7 +28,7 @@ import type { HookChain } from "./index.ts"
 import type { NavigatorHost } from "./host.ts"
 
 export { redirectHold, statusNote } from "../reads.ts"
-export { startEarly, startReads } from "../start-reads.ts"
+export { readUnread, startEarly, startReads } from "../start-reads.ts"
 
 /** What the reads of the navigator take of its closure. */
 export type NavigatorReadsContext = Pick<

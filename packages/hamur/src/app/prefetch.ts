@@ -127,7 +127,7 @@ export function createDataCache({
 export const HELD_PAYLOADS = 100
 
 export interface HeldPayloads {
-  /** The held answer of `url`, else `fetch()`'s, held once it is `data`. */
+  /** The held answer of `url`, else `fetch()`'s, held once it is `data` with every part read. */
   read(url: string, fetch: () => Promise<DataResult>): Promise<DataResult>
   has(url: string): boolean
   /** Whether the held answer of `url` already resolved to data. */
@@ -152,7 +152,7 @@ export function createHeldPayloads({ max = HELD_PAYLOADS }: { max?: number } = {
       const drop = () => {
         if (entries.get(url) === answer) entries.delete(url)
       }
-      answer.then((result) => (result.type === "data" ? resolved.add(answer) : drop()), drop)
+      answer.then((result) => (result.type === "data" && !result.unread ? resolved.add(answer) : drop()), drop)
       while (entries.size > max) entries.delete(entries.keys().next().value!)
       return answer
     },

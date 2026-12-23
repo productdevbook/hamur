@@ -182,8 +182,6 @@ export const listCustomers = defineHandler({ method: "GET", handler: () => (glob
 }
 const loadPages = {
   "app/pages/index.ts": pages["app/pages/index.ts"],
-  "app/pages/open/[slug].ts": `export default () => "<h1>open</h1>";`,
-  "app/pages/open/[slug].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.shared });`,
   "app/pages/admin/[customer].ts": `export default () => "<h1>customer</h1>";`,
   "app/pages/admin/[customer].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.rows });
 export const entries = () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer }));`,
@@ -219,7 +217,7 @@ describe("what a build writes of a page under an access rule", () => {
         parse(await Bun.file(join(dir, page, "_payload.json")).text()) as {
           data: Record<string, unknown>
           reads: Record<string, unknown>
-          parts?: Record<string, string>
+          parts?: Record<string, Record<string, string>>
         },
       html: (page: string) => Bun.file(join(dir, page, "index.html")).text(),
     }
@@ -280,14 +278,14 @@ describe("what a build writes of a page under an access rule", () => {
     seed(["a"])
     const rules = { "/admin/**": { basicAuth, prerender: true } }
     const shared = await outputOf(
-      (await built(loadPages, config("bun", rules, { prerender: { routes: ["/open/a", "/open/b"] } }))).root,
+      (await built(pages, config("bun", rules, { prerender: { routes: ["/open/a", "/open/b"] } }))).root,
     )
     expect(shared.parts).toHaveLength(1)
     for (const page of ["open/a", "open/b"]) expect((await shared.payload(page)).parts).toBeDefined()
     expect((await shared.payload("admin/a")).parts).toBeUndefined()
     expect(await shared.html("admin/a")).toContain(rows)
     const alone = await outputOf(
-      (await built(loadPages, config("bun", rules, { prerender: { routes: ["/open/a"] } }))).root,
+      (await built(pages, config("bun", rules, { prerender: { routes: ["/open/a"] } }))).root,
     )
     expect(alone.parts).toEqual([])
   }, 120_000)
@@ -295,10 +293,10 @@ describe("what a build writes of a page under an access rule", () => {
   test("under a rule for the whole site the part is written, and with app.cdnURL it is not", async () => {
     seed(["a", "b"])
     const rules = { "/**": { basicAuth }, "/admin/**": { prerender: true } }
-    const { root } = await built(loadPages, config("bun", rules))
+    const { root } = await built(pages, config("bun", rules))
     expect((await outputOf(root)).parts).toHaveLength(1)
     const cdn = config("bun", rules, { app: { cdnURL: "https://cdn.example.com/" } })
-    expect((await outputOf((await built(loadPages, cdn)).root)).parts).toEqual([])
+    expect((await outputOf((await built(pages, cdn)).root)).parts).toEqual([])
   }, 120_000)
 })
 
