@@ -10,6 +10,9 @@ import { Combobox } from '../src/combobox'
 import { CurrencyInput } from '../src/currency-input'
 import { MaskedInput } from '../src/masked-input'
 import { OTPField } from '../src/otp-field'
+import { Field } from '../src/field'
+import { Form } from '../src/form'
+import { SaveBar } from '../src/save-bar'
 import { ReasoningDisclosure } from '../src/reasoning-disclosure'
 import { PaymentCard } from '../src/payment-card'
 import { Select } from '../src/select'
@@ -311,6 +314,40 @@ describe('server rendering and hydration', () => {
       expect(changes.map((change) => change.value)).toEqual(['1234'])
       expect(changes.map((change) => change.details.reason)).toEqual(['input-change'])
       expect(hidden.value).toBe('1234')
+    } finally {
+      hydrated.destroy()
+    }
+  })
+
+  // On the input Angular hydrates (the neutral layer renders a new one when hydrating).
+  it('shows a Save Bar for a text typed before hydration', async () => {
+    @Component({
+      selector: 'app-root',
+      imports: [Field, Form, SaveBar],
+      template: `
+        <form hamurForm id="profile">
+          <div hamurFieldRoot name="name">
+            <input hamurFieldControl defaultValue="Ada" data-testid="name" />
+          </div>
+        </form>
+        <ng-container hamurSaveBarRoot [forms]="['profile']">
+          <div hamurSaveBarBar data-testid="bar"></div>
+          <div hamurSaveBarStatus></div>
+        </ng-container>
+      `,
+    })
+    class Root {}
+    const { html } = await serverRender(Root)
+    const input = () => document.querySelector('[data-testid="name"]') as HTMLInputElement
+    const bar = () => document.querySelector('[data-testid="bar"]')!
+    const hydrated = await hydrate(Root, html, () => {
+      input().value = 'Typed'
+    })
+    try {
+      await vi.waitFor(() => expect(bar().hasAttribute('data-dirty')).toBe(true))
+      input().value = 'Ada'
+      input().dispatchEvent(new Event('input', { bubbles: true }))
+      await vi.waitFor(() => expect(bar().hasAttribute('data-dirty')).toBe(false))
     } finally {
       hydrated.destroy()
     }

@@ -88,6 +88,14 @@ const ROVING_STOP =
   'the items register with the roving focus when they bind: the index each one gets and the tab stop are written then, as the five do in their effects after hydrating'
 
 export const expectedLogs: Record<string, ExpectedLog[]> = {
+  'availability-grid': [
+    {
+      match: /^hamur-availability-grid-grid-header: the upgrade wrote style again$/,
+      states: (state) => state.props.readOnly !== true && state.props.disabled !== true,
+      reason:
+        "the parser moves the parts written inside the `<table>` out before it, so the Grid takes its GridHeader for the table and writes its gesture style beside the header's own `display: contents`; a page writes the `<table>` empty",
+    },
+  ],
   'message-thread': [
     {
       match: /^hamur-message-thread-viewport: the upgrade wrote style again$/,
@@ -154,6 +162,19 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: () => true,
       reason:
         'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+  ],
+  'save-bar': [
+    {
+      match: /^hamur-save-bar-bar: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+    {
+      match: /^hamur-save-bar-bar: the upgrade wrote (inert|data-hidden) again$/,
+      states: (state) => state.props.dirty === true,
+      reason: 'the Bar is shown once it binds, as the five show it in their effects after hydrating',
     },
   ],
   header: [
@@ -245,6 +266,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: (state) => state.props.keepMounted === true && !state.props.loading,
       reason:
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
+    },
+  ],
+  repeater: [
+    {
+      match: /^hamur-repeater-instructions: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason: 'the hidden Instructions write the `hidden` the server wrote again when they bind',
     },
   ],
   stories: [
@@ -495,6 +523,20 @@ const NO_HIDDEN_INPUT: KnownDivergence = {
 }
 
 export const knownDivergences: Record<string, KnownDivergence[]> = {
+  repeater: [
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason:
+        'the Instructions take their generated id when they bind; the server template has none, so an author who points at them writes the id',
+    },
+    {
+      framework: 'web',
+      attribute: 'aria-describedby',
+      reason:
+        "`renderAttributes` evaluates one part: a Handle's reference to the generated id of the Instructions is written by the element when it upgrades (the README's server references)",
+    },
+  ],
   'section-nav': [
     {
       framework: 'angular',
@@ -773,6 +815,26 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         'A button is named by its text: where the server cannot read the children it renders, the SeekButton with text writes the default name (`labels.seekForward` with the amount), which the primitive drops once the element is bound and its text is read',
     },
   ],
+  'voice-recorder': [
+    {
+      framework: 'svelte',
+      attribute: 'aria-label',
+      reason:
+        'A button is named by its text: where the server cannot read the children it renders, the Cancel with text writes the default name (`labels.cancel`), which the primitive drops once the element is bound and its text is read',
+    },
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason: "the root's id is generated when it upgrades; the server template has none",
+    },
+    ...['audio', 'div'].map((extra) => ({
+      framework: 'web' as const,
+      extra,
+      attribute: 'hidden',
+      reason:
+        "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Audio without a recording and no Error without an error",
+    })),
+  ],
   'camera-capture': [
     {
       framework: 'svelte',
@@ -829,6 +891,16 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       reason:
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM drops the vendor `-webkit-user-select` and `-webkit-touch-callout` and writes `top`, `right`, `bottom` and `left` as `inset: 0`, where the other frameworks keep the strings the primitive gives",
     },
+  ],
+  'availability-grid': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM drops the vendor `-webkit-user-select` and `-webkit-touch-callout` and writes `top`, `right`, `bottom` and `left` as `inset: 0`, where the other frameworks keep the strings the primitive gives",
+    },
+    GENERATED_CONTROL_ID,
+    NO_HIDDEN_INPUT,
   ],
   'meter-group': [
     {
@@ -1563,6 +1635,18 @@ expectedLogs['search-field'] = [
     states: () => true,
     reason:
       'the Clear of a filled field starts its enter transition when it binds, as the five do in their effects after hydrating',
+  },
+]
+knownDivergences['search-highlight'] = [
+  ...(knownDivergences['search-highlight'] ?? []),
+  { framework: 'web', attribute: 'id', reason: WEB_TEXT_REFS },
+]
+expectedLogs['search-highlight'] = [
+  {
+    match: /^button: the upgrade wrote (?:aria|data)-disabled again$/,
+    states: (state) => Boolean(state.props.query ?? state.props.defaultQuery),
+    reason:
+      'the Content is searched once it binds, so Previous and Next lose the disabled state of a search with no matches, as the five do in their effects after hydrating',
   },
 ]
 for (const id of [
@@ -2696,6 +2780,8 @@ export const residues: Record<string, Residue> = {
   'skip-nav-link': {},
   // The text of `stickyTree`, on either edge, with no target or with a `revealTarget` of `null`.
   sticky: {},
+  // The Bar with its text, Discard and Save, and the Status beside it (`saveBarTree`).
+  'save-bar': {},
   // The three Rows of `headerTree`.
   header: {},
   // Install with Options below it, and Usage (`tableOfContentsTree`).
@@ -2989,6 +3075,10 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Rows with a Handle, MoveButtons and a Remove, then Add and Undo (`repeaterTree`).
+  repeater: {},
+  // Three hours of seven days with the header rows, ActiveCell and a Legend of five (`availabilityGridTree`).
+  'availability-grid': {},
   // A day's heading, two messages of the reader's own, the unread marker and two replies, the first with three branches (`messageThreadTree`).
   'message-thread': {
     unrendered: [
@@ -3043,6 +3133,15 @@ export const residues: Record<string, Residue> = {
   'list-detail': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
+  // Field and Root with every part (`voiceRecorderTree`).
+  'voice-recorder': {
+    skip: {
+      value: 'a recording holds a `File`, which a server state cannot carry: the take is client-only',
+    },
+    unrendered: [WEB_NO_FIELD],
+  },
+  // A Search with its Input, the Count, Previous, Next, the Content and the status region (`searchHighlightTree`).
+  'search-highlight': {},
   // The parts the Root renders (`rollingNumberTree`): a currency, so a text stands before the run.
   'rolling-number': {
     fixed: { locale: 'en-US', format: { style: 'currency', currency: 'USD' } },

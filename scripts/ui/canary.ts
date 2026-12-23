@@ -257,6 +257,7 @@ const TEST_FILES: Record<string, RegExp> = {
   cascader: /^(Cascader|cascader\.)/,
   'image-cropper': /^(ImageCropper|image-cropper\.)/,
   'signature-pad': /^(SignaturePad|signaturePad\.)/,
+  'voice-recorder': /^(VoiceRecorder|voice-recorder\.)/,
   composite: /^(Composite|composite\.)/,
   'focus-trap': /^(FocusTrap|focusTrap\.)/,
   'meter-group': /^(MeterGroup|meter-group\.)/,
@@ -301,6 +302,7 @@ const TEST_FILES: Record<string, RegExp> = {
   sidebar: /^(Sidebar|sidebar\.)/,
   lightbox: /^(Lightbox|lightbox\.)/,
   'calendar-heatmap': /^(CalendarHeatmap|calendar-heatmap\.)/,
+  'availability-grid': /^(AvailabilityGrid|availability-grid\.)/,
   'prompt-input': /^(PromptInput|prompt-input\.)/,
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
@@ -313,6 +315,7 @@ const TEST_FILES: Record<string, RegExp> = {
   log: /^(Log|log\.)/,
   'message-thread': /^(MessageThread|message-thread\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
+  'save-bar': /^(SaveBar|save-bar\.)/,
   'inline-completion': /^(InlineCompletion|inline-completion\.)/,
   'reasoning-disclosure': /^(ReasoningDisclosure|reasoning-disclosure\.)/,
   'list-detail': /^(ListDetail|list-detail\.)/,
@@ -324,6 +327,8 @@ const TEST_FILES: Record<string, RegExp> = {
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
+  repeater: /^(Repeater|repeater\.)/,
+  'search-highlight': /^(SearchHighlight|search-highlight\.)/,
   'rolling-number': /^(RollingNumber|rolling-number\.)/,
   'camera-capture': /^(CameraCapture|camera-capture\.)/,
   stories: /^(Stories|stories\.)/,
@@ -526,6 +531,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'search-highlight': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'rolling-number': ANGULAR_PRIMITIVE_ROOT,
     'camera-capture': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
@@ -540,6 +549,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'loading-overlay': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    repeater: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -576,6 +589,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'link-card': ANGULAR_PRIMITIVE_ROOT,
+    'save-bar': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'inline-completion': ANGULAR_PRIMITIVE_ROOT,
     'reasoning-disclosure': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
@@ -617,6 +634,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/cascader-idioms.test.ts'],
     },
     'image-cropper': ANGULAR_PRIMITIVE_ROOT,
+    'voice-recorder': ANGULAR_PRIMITIVE_ROOT,
+    'availability-grid': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'signature-pad': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1136,6 +1158,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'tag-group': react('packages/ui-react/src/tag-group/root/TagGroupRoot.tsx', 'TagGroupRoot'),
     editable: react('packages/ui-react/src/editable/root/EditableRoot.tsx', 'EditableRoot'),
     cascader: react('packages/ui-react/src/cascader/root/CascaderRoot.tsx', 'CascaderRoot'),
+    'availability-grid': react(
+      'packages/ui-react/src/availability-grid/root/AvailabilityGridRoot.tsx',
+      'AvailabilityGridRoot',
+    ),
     'signature-pad': react(
       'packages/ui-react/src/signature-pad/root/SignaturePadRoot.tsx',
       'SignaturePadRoot',
@@ -1234,6 +1260,12 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'save-bar': react('packages/ui-react/src/save-bar/root/SaveBarRoot.tsx', 'SaveBarRoot'),
+    repeater: react('packages/ui-react/src/repeater/root/RepeaterRoot.tsx', 'RepeaterRoot'),
+    'search-highlight': react(
+      'packages/ui-react/src/search-highlight/search/SearchHighlightSearch.tsx',
+      'Boundary',
+    ),
     'inline-completion': react(
       'packages/ui-react/src/inline-completion/input/InlineCompletionInput.tsx',
       'InlineCompletionInput',
@@ -1373,10 +1405,13 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     log: VUE_PRIMITIVE_ROOT,
     'message-thread': VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
+    'save-bar': VUE_PRIMITIVE_ROOT,
     'reasoning-disclosure': VUE_PRIMITIVE_ROOT,
     'swipe-actions': VUE_PRIMITIVE_ROOT,
     'list-detail': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    repeater: VUE_PRIMITIVE_ROOT,
+    'search-highlight': VUE_PRIMITIVE_ROOT,
     'inline-completion': VUE_PRIMITIVE_ROOT,
     'rolling-number': VUE_PRIMITIVE_ROOT,
     'camera-capture': VUE_PRIMITIVE_ROOT,
@@ -1397,6 +1432,8 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'image-cropper': VUE_PRIMITIVE_ROOT,
     'signature-pad': VUE_PRIMITIVE_ROOT,
+    'voice-recorder': VUE_PRIMITIVE_ROOT,
+    'availability-grid': VUE_PRIMITIVE_ROOT,
     composite: VUE_PRIMITIVE_ROOT,
     'focus-trap': VUE_PRIMITIVE_ROOT,
     'angle-slider': VUE_PRIMITIVE_ROOT,
@@ -1800,6 +1837,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'search-highlight': {
+      file: 'packages/ui-svelte/src/search-highlight/parts/SearchHighlightRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'inline-completion': {
       file: 'packages/ui-svelte/src/inline-completion/parts/InlineCompletionRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1828,6 +1869,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/loading-overlay/parts/LoadingOverlayRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    repeater: {
+      file: 'packages/ui-svelte/src/repeater/parts/RepeaterRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'animated-image': {
       file: 'packages/ui-svelte/src/animated-image/parts/AnimatedImageRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1854,6 +1899,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     log: {
       file: 'packages/ui-svelte/src/log/parts/LogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'save-bar': {
+      file: 'packages/ui-svelte/src/save-bar/parts/SaveBarRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'message-thread': {
@@ -1911,6 +1960,14 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'focus-trap': {
       file: 'packages/ui-svelte/src/focus-trap/parts/FocusTrapRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'voice-recorder': {
+      file: 'packages/ui-svelte/src/voice-recorder/parts/VoiceRecorderRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'availability-grid': {
+      file: 'packages/ui-svelte/src/availability-grid/parts/AvailabilityGridRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'signature-pad': {

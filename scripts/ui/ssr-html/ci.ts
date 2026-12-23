@@ -9,6 +9,7 @@ export const components = [
   'announcement-banner',
   'animated-image',
   'avatar',
+  'availability-grid',
   'bottom-navigation',
   'breadcrumb',
   'button',
@@ -77,9 +78,12 @@ export const components = [
   'radio-group',
   'rating',
   'rating-display',
+  'save-bar',
+  'repeater',
   'scroll-area',
   'section-nav',
   'search-field',
+  'search-highlight',
   'separator',
   'signature-pad',
   'skip-nav-link',
@@ -103,6 +107,7 @@ export const components = [
   'treegrid',
   'truncated-text',
   'visually-hidden',
+  'voice-recorder',
   'zoomable-view',
 ]
 

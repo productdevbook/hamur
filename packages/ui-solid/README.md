@@ -377,12 +377,16 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - TimePicker and TimeRangePicker (new, not in upstream): `createPickerRoot(timePickerPrimitive | timeRangePickerPrimitive)` over DatePicker's and DateRangePicker's parts, the Control or Inputs a TimeField, and the time picker's own `List`, `Columns`, `Column`, `ColumnLabel` and `Option` (`src/time-picker/TimePickerParts.tsx`). `List` and `Column` read their view through `useSelect` and render an `Option` per time, or call a function child with `{ options, empty }`; `Columns` renders a `Column` per segment of the field when it has no children.
 - Sidebar (new, not in upstream; spec: the decision of the sidebar research note): `createParts` over dom's `sidebarPrimitive`, `sidebarGroupPrimitive` and `sidebarMenuItemPrimitive` (`src/sidebar/SidebarParts.tsx`). The Root's capability renders the local-storage prehydration script after its children while hydrating, with the `CSPProvider`'s nonce; a Group and a MenuItem make their instance with the sidebar's.
 - Lightbox (new, not in upstream; spec: the decision of the lightbox research note): `popupParts` over dom's `lightboxPrimitive` (`src/lightbox/index.parts.tsx`). The Viewport renders its function child `(item, index)` once per index the primitive keeps rendered; the Value renders "2 of 5" when it has no children.
+- Availability Grid (new, not in upstream): `createParts` over dom's `availabilityGridPrimitive` (`src/availability-grid/`). The Grid calls its function child with the layout and ActiveCell with the slot shown; DayHeader and TimeHeader render their children in a `<button>`, and the Root renders the hidden input and the status region after its children.
 - Calendar Heatmap (new, not in upstream; spec: the decision of the calendar heatmap research note): `createParts` over dom's `calendarHeatmapPrimitive` (`src/calendar-heatmap/index.parts.tsx`). The Grid calls its function child with the layout and ActiveDay with the day it shows; a MonthHeader, WeekdayHeader and LegendItem without children render their default text.
 - Prompt Input (new, not in upstream; spec: the decision of the prompt input research note): `createParts` over dom's `promptInputPrimitive` and `promptInputInputPrimitive` (`src/prompt-input/`). The Root renders the status region after its children, the Input the key description after the textarea, and the Submit drops an authored `type`.
 - Inline Completion (new, not in upstream): `createParts` over dom's `inlineCompletionPrimitive` and `inlineCompletionInputPrimitive` (`src/inline-completion/`). The Root renders the status region after its children, the Input the key description after the field, and a `PromptInput.Input` inside the Root takes its suggestions.
 - Image Compare (new, not in upstream; spec: the decision of the image compare research note): `createParts` over dom's `imageComparePrimitive` with the text direction as an extra option (`src/image-compare/`). The Handle renders its `<input type="range">` after its children and moves its `aria-*` names, `getAriaValueText`, `inputRef` and `tabIndex` onto it.
+- Voice Recorder (new, not in upstream; spec: the neutral suite `tests/ui/src/voice-recorder/`): `createParts` over dom's `voiceRecorderPrimitive` with the Time's texts and the Waveform's bars rendered by the adapter (`src/voice-recorder/`).
+
 - Payment Card (new, not in upstream; spec: the neutral suite `tests/ui/src/payment-card/`): `createParts` over dom's `paymentCardPrimitive` (Root, Brand) and one primitive for each of Number, Expiry and Cvc, each its Field's control (`src/payment-card/`).
 - Bottom Navigation (new, not in upstream; spec: the neutral suite `tests/ui/src/bottom-navigation/`): `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance) (`src/bottom-navigation/`). Nothing is added in the adapter: the Item finds its Root through the DOM, and the arrow keys read the computed direction.
+- Search Highlight (new, not in upstream): `createParts` over dom's `searchHighlightPrimitive` (`src/search-highlight/`). Search renders `SearchField.Root` over the query, and the Root hides the Field, Form and Fieldset around it.
 - Loading Overlay (new, not in upstream): `createParts` over dom's `loadingOverlayPrimitive` (`src/loading-overlay/`). The Root renders the status region after its children.
 - Header (new, not in upstream): `createParts` over dom's `headerPrimitive` (Root) and `headerRowPrimitive` (Row: each its own instance) (`src/header/`). The Root renders `HEADER_CSS` before its element; the Root finds its Rows through the DOM.
 - Drill-down Menu (new, not in upstream): `createParts` over dom's `drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level, Back, Title, List, Item, Link, Trigger: each Level its own instance, given the Root's) (`src/drill-down-menu/`).
@@ -543,6 +547,56 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`import { Repeater } from '@hamur/ui-solid/repeater'`: `Repeater.Root`, `.List`, `.Item`, `.Add`,
+`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's children are a function of the item and
+its row; both follow the row when its item is replaced.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-solid/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
@@ -602,6 +656,13 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Save Bar
+
+`import { SaveBar } from '@hamur/ui-solid/save-bar'`: `SaveBar.Root`, `.Bar`, `.Status`, `.Save` and
+`.Discard`. The Root renders no element; give it the forms to track in `forms`. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`. `actionsRef` gives `save`, `discard`, `check`, `commit` and `isDirty`.
 
 ## Reasoning Disclosure
 

@@ -60,6 +60,10 @@ two shared groups through `src/neutral/calendarUnitSuite.tsx`. `time-picker` and
 `src/lightbox/Lightbox.test.tsx`. `calendar-heatmap` has its fixture in
 `src/calendar-heatmap/fixtures.tsx` (March 2026 from the Grid's layout, a Legend of five levels and
 the ActiveDay) and its cases in `src/calendar-heatmap/CalendarHeatmap.test.tsx`.
+`availability-grid` has its fixture in `src/availability-grid/fixtures.tsx` (Monday to Wednesday,
+09:00 to 12:00, a Legend of five and the ActiveCell, with stubbed cell rects in jsdom for pointer
+drags) and its cases in `src/availability-grid/AvailabilityGrid.test.tsx`.
+
 `inline-completion` has its fixture in `src/inline-completion/fixtures.tsx` (a Root with an Input, a Ghost and an
 Accept, a `suggestionAction` the test settles, and helpers that edit the value, press a key, move the caret and
 compose) and its cases in `src/inline-completion/InlineCompletion.test.tsx`; the undo and layout cases run in the
@@ -79,6 +83,10 @@ Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger an
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
 the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
 `src/bottom-navigation/BottomNavigation.test.tsx`.
+`repeater` has its fixture in `src/repeater/fixtures.tsx` (a list of three rows, each with a Handle, a
+Fieldset with a required Field, both MoveButtons and Remove, then Add and Undo; variants with radios, a
+nested Repeater, a controlled value and a Form) and its cases in `src/repeater/Repeater.test.tsx`.
+
 `swipe-actions` has its fixtures in `src/swipe-actions/fixtures.tsx` (a Row with Pin at the start, Archive and Delete
 at the end and a link, an input and the Trigger in its Content; a page with a button before and after; pointer
 helpers for a slow drag; in jsdom the widths are the fixtures') and its cases in
@@ -142,6 +150,11 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`search-highlight` has its fixtures in `src/search-highlight/fixtures.tsx` (a Root with a Search, Count,
+Previous, Next and a Content; folds, a windowed list by hand and one of a Virtualizer, a scroller, and a
+stand-in for the Highlight API, which jsdom lacks) and its cases in
+`src/search-highlight/SearchHighlight.test.tsx`; scrolling runs in the browsers only.
+
 `reasoning-disclosure` has its fixtures in `src/reasoning-disclosure/fixtures.tsx` (a block of a Trigger
 with a Time, a Panel with a Viewport of fixed-height lines and a Status, one inside a Log, a fake
 clock of the timers, the frames, `Date` and `performance.now`, and helpers that press, focus, select
@@ -166,6 +179,11 @@ Clear) and its cases in `src/duration-field/DurationField.test.tsx`; the segment
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,
 click and read the hidden input) and its cases in `src/phone-input/PhoneInput.test.tsx`.
+`save-bar` has its fixture in `src/save-bar/fixtures.tsx` (a profile and a billing Form before a bar, one case
+of each form control, and helpers to type, press and hand the save shortcut) and its cases in
+`src/save-bar/SaveBar.test.tsx`; `src/save-bar/SaveBarBaseline.test.tsx` holds what a save and a reset
+leave in the controls of a watched Form.
+
 `rolling-number` has its fixture in `src/rolling-number/fixtures.tsx` (a Root in a wrapper, readers of its
 slots and glyphs, a log of an element's texts and an animation the test ends) and its cases in
 `src/rolling-number/RollingNumber.test.tsx`; the transition, baseline, order, box and copy cases run in the
@@ -192,6 +210,11 @@ race the browser themselves (each entry names its race; jsdom still runs them).
 A test that lists an element's attributes exactly reads them through `renderedAttributeNames`
 (`src/neutral/hydration.ts`), which leaves out the hydration keys a server renderer adds (Solid's
 `_hk`, `data-hk`).
+
+`voice-recorder` has its fixture in `src/voice-recorder/fixtures.tsx`: a fake microphone, `MediaRecorder` and
+`AudioContext` installed by `installMedia()`, the clock the recorder reads moved by `advance()`, and the recorder
+alone, in a Field and Form, a Dialog, a Media Player and a Prompt Input. Its tests are in
+`src/voice-recorder/VoiceRecorder.test.tsx`.
 
 `src/primitive/DataSlot.test.tsx` checks the `data-slot` of each part (decision 90) in the five
 frameworks. A part the default tree of `src/ssr-html/builders.tsx` renders is read there (`UNSHOWN`

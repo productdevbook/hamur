@@ -59,6 +59,7 @@ import {
 import { warn } from '@hamur/ui-utils/warn'
 import { INTERACTIVE_SELECTOR } from './interactive'
 import { FormReset } from './form-reset'
+import { writeInputFiles } from './input-files'
 import { Timeout } from './popups/timeout'
 import { linkFileUpload } from './file-upload-link'
 import type { FieldLike } from './primitive/fieldControl'
@@ -328,19 +329,8 @@ export class FileUploadController {
     if (!input || (this.written !== null && areFileUploadFilesEqual(this.written, value))) {
       return
     }
-    const View = ownerWindow(input) as Window & typeof globalThis
-    if (typeof View.DataTransfer !== 'function') {
-      return
-    }
-    try {
-      const transfer = new View.DataTransfer()
-      for (const file of value) {
-        transfer.items.add(file)
-      }
-      input.files = transfer.files
+    if (writeInputFiles(input, value)) {
       this.written = value
-    } catch {
-      // A browser without a constructible DataTransfer keeps the picker's own list.
     }
   }
 

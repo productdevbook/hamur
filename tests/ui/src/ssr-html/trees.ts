@@ -70,12 +70,14 @@ import { ratingTree } from '../../../../packages/ui-dom/src/rating'
 import { ratingDisplayTree } from '../../../../packages/ui-dom/src/rating-display'
 import { scrollAreaTree } from '../../../../packages/ui-dom/src/scroll-area'
 import { searchFieldTree } from '../../../../packages/ui-dom/src/search-field'
+import { searchHighlightTree } from '../../../../packages/ui-dom/src/search-highlight'
 import { segmentGroupTree } from '../../../../packages/ui-dom/src/segment-group'
 import { selectTree } from '../../../../packages/ui-dom/src/select'
 import { signaturePadTree } from '../../../../packages/ui-dom/src/signature-pad'
 import { skipNavLinkTree } from '../../../../packages/ui-dom/src/skip-nav-link'
 import { sliderTree } from '../../../../packages/ui-dom/src/slider'
 import { sortableListTree } from '../../../../packages/ui-dom/src/sortable-list'
+import { repeaterTree } from '../../../../packages/ui-dom/src/repeater'
 import { splitterTree } from '../../../../packages/ui-dom/src/splitter'
 import { spotlightTree } from '../../../../packages/ui-dom/src/spotlight'
 import { stepperTree } from '../../../../packages/ui-dom/src/stepper'
@@ -113,14 +115,17 @@ import { lightboxTree } from '../../../../packages/ui-dom/src/lightbox'
 import { calendarHeatmapTree } from '../../../../packages/ui-dom/src/calendar-heatmap'
 import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
+import { availabilityGridTree } from '../../../../packages/ui-dom/src/availability-grid'
 import { swipeActionsTree } from '../../../../packages/ui-dom/src/swipe-actions'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
+import { voiceRecorderTree } from '../../../../packages/ui-dom/src/voice-recorder'
 import { inlineCompletionTree } from '../../../../packages/ui-dom/src/inline-completion'
 import { sectionNavTree } from '../../../../packages/ui-dom/src/section-nav'
 import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-overlay'
 import { rollingNumberTree } from '../../../../packages/ui-dom/src/rolling-number'
 import { zoomableViewTree } from '../../../../packages/ui-dom/src/zoomable-view'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
+import { saveBarTree } from '../../../../packages/ui-dom/src/save-bar'
 import { tableOfContentsTree } from '../../../../packages/ui-dom/src/table-of-contents'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { announcementBannerTree } from '../../../../packages/ui-dom/src/announcement-banner'
@@ -219,6 +224,7 @@ export const trees: Record<string, PartTree> = {
   'rating-display': ratingDisplayTree,
   'scroll-area': scrollAreaTree,
   'search-field': searchFieldTree,
+  'search-highlight': searchHighlightTree,
   'segment-group': segmentGroupTree,
   select: selectTree,
   separator: separatorTree,
@@ -226,6 +232,7 @@ export const trees: Record<string, PartTree> = {
   'skip-nav-link': skipNavLinkTree,
   slider: sliderTree,
   'sortable-list': sortableListTree,
+  repeater: repeaterTree,
   splitter: splitterTree,
   spotlight: spotlightTree,
   stepper: stepperTree,
@@ -253,11 +260,14 @@ export const trees: Record<string, PartTree> = {
   'calendar-heatmap': calendarHeatmapTree,
   'prompt-input': promptInputTree,
   'image-compare': imageCompareTree,
+  'availability-grid': availabilityGridTree,
   'bottom-navigation': bottomNavigationTree,
+  'voice-recorder': voiceRecorderTree,
   'inline-completion': inlineCompletionTree,
   'swipe-actions': swipeActionsTree,
   'section-nav': sectionNavTree,
   sticky: stickyTree,
+  'save-bar': saveBarTree,
   'table-of-contents': tableOfContentsTree,
   header: headerTree,
   'announcement-banner': announcementBannerTree,

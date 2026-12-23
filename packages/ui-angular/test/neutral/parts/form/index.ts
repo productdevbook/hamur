@@ -6,4 +6,5 @@ export const Form = {
   directive: FormRoot,
   tag: 'form',
   outputs: { onFormSubmit: ['formSubmit', (event) => [event.values, event.details]] },
+  onlyGiven: ['onFormSubmit'],
 } satisfies PartDef

@@ -6,7 +6,7 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
-Ported (142): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream), DrillDownMenu (not upstream), Section Nav (not upstream), TableOfContents (not upstream), TruncatedText (not upstream), ListDetail (not upstream), ZoomableView (not upstream), AnnouncementBanner (not upstream), CameraCapture (not upstream), PaymentCard (not upstream), MessageThread (not upstream), Rolling Number (not upstream), Reasoning Disclosure (not upstream), Inline Completion (not upstream), DurationField (not upstream).
+Ported (146): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream), DrillDownMenu (not upstream), Section Nav (not upstream), TableOfContents (not upstream), TruncatedText (not upstream), ListDetail (not upstream), ZoomableView (not upstream), AnnouncementBanner (not upstream), CameraCapture (not upstream), PaymentCard (not upstream), MessageThread (not upstream), Rolling Number (not upstream), Reasoning Disclosure (not upstream), Inline Completion (not upstream), Search Highlight (not upstream), Availability Grid (not upstream), VoiceRecorder (not upstream), DurationField (not upstream).
 
 ## Install
 
@@ -76,10 +76,12 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Sidebar } from '@hamur/ui-vue/sidebar'`                                    | not upstream: the 23 parts of the sidebar research note's decision; the Root renders the local-storage prehydration script while hydrating                                                                                                                                                                                                                         |
 | `import { Lightbox } from '@hamur/ui-vue/lightbox'`                                  | not upstream: the 20 parts of the lightbox research note's decision; the Viewport's `item` slot (`{ item, index }`) renders once per index it keeps rendered                                                                                                                                                                                                       |
 | `import { CalendarHeatmap } from '@hamur/ui-vue/calendar-heatmap'`                   | not upstream: the 14 parts of the calendar heatmap research note's decision; the Grid's default slot gets the layout and ActiveDay's the day it shows                                                                                                                                                                                                              |
+| `import { AvailabilityGrid } from '@hamur/ui-vue/availability-grid'`                 | not upstream: the 12 parts; the Grid's default slot gets the layout and ActiveCell's the slot shown                                                                                                                                                                                                                                                                |
 | `import { PromptInput } from '@hamur/ui-vue/prompt-input'`                           | not upstream: Root, Input and Submit of the prompt input research note's decision; the Root renders the status region last and the Input the key description after the textarea                                                                                                                                                                                    |
 | `import { InlineCompletion } from '@hamur/ui-vue/inline-completion'`                 | not upstream: Root, Input, Ghost and Accept; the Root renders the status region last and the Input the key description after the field. A `PromptInput.Input` inside the Root takes its suggestions                                                                                                                                                                |
 | `import { ImageCompare } from '@hamur/ui-vue/image-compare'`                         | not upstream: Root, Before, After, Divider and Handle of the image compare research note's decision; the Handle renders its range input after its children                                                                                                                                                                                                         |
 | `import { BottomNavigation } from '@hamur/ui-vue/bottom-navigation'`                 | not upstream: Root, List, Item, Link, Icon, Label and Badge; the neutral suite `tests/ui/src/bottom-navigation/` is the spec; the Item is an instance of its own, and the Link's `active` is the app's current destination                                                                                                                                         |
+| `import { VoiceRecorder } from '@hamur/ui-vue/voice-recorder'`                       | not upstream: Root, Trigger, Pause, Cancel, Time, Waveform, Audio, Error and Status; `v-model:value` holds the recording                                                                                                                                                                                                                                           |
 | `import { PaymentCard } from '@hamur/ui-vue/payment-card'`                           | not upstream: Root, Number, Expiry, Cvc and Brand; the neutral suite `tests/ui/src/payment-card/` is the spec                                                                                                                                                                                                                                                      |
 | `import { CameraCapture } from '@hamur/ui-vue/camera-capture'`                       | not upstream: Root, Video, Preview, the five Triggers, DeviceSelect and ErrorMessage; the Root renders the status region last                                                                                                                                                                                                                                      |
 | `import { AnnouncementBanner } from '@hamur/ui-vue/announcement-banner'`             | not upstream: Root, Region, Item, Close and Status                                                                                                                                                                                                                                                                                                                 |
@@ -142,6 +144,8 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Sticky } from '@hamur/ui-vue/sticky'`                                      | not upstream: `Sticky`                                                                                                                                                                                                                                                                                                                                             |
 | `import { Header } from '@hamur/ui-vue/header'`                                      | not upstream: Root and Row                                                                                                                                                                                                                                                                                                                                         |
 | `import { LoadingOverlay } from '@hamur/ui-vue/loading-overlay'`                     | not upstream: Root, Content and Overlay                                                                                                                                                                                                                                                                                                                            |
+| `import { Repeater } from '@hamur/ui-vue/repeater'`                                  | not upstream: Root, List, Item, Add, Remove, Handle, MoveButton and Undo                                                                                                                                                                                                                                                                                           |
+| `import { SearchHighlight } from '@hamur/ui-vue/search-highlight'`                   | not upstream: Root, Search, Content, Count, Previous and Next                                                                                                                                                                                                                                                                                                      |
 | `import { RollingNumber } from '@hamur/ui-vue/rolling-number'`                       | not upstream: `RollingNumber`                                                                                                                                                                                                                                                                                                                                      |
 | `import { Stories } from '@hamur/ui-vue/stories'`                                    | not upstream: Root, Progress, ProgressSegment, AutoplayControl, MuteButton, Viewport, Item, Previous and Next                                                                                                                                                                                                                                                      |
 | `import { ZoomableView } from '@hamur/ui-vue/zoomable-view'`                         | not upstream: Root, Viewport, Content, ZoomIn, ZoomOut, Reset, Pan and Value                                                                                                                                                                                                                                                                                       |
@@ -743,6 +747,56 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`import { Repeater } from '@hamur/ui-vue/repeater'`: `Repeater.Root`, `.List`, `.Item`, `.Add`,
+`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's `#item="{ item, row, index }"` slot renders a
+row, and the value is `v-model:value`.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-vue/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
@@ -800,6 +854,14 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Save Bar
+
+`import { SaveBar } from '@hamur/ui-vue/save-bar'`: `SaveBar.Root`, `.Bar`, `.Status`, `.Save` and
+`.Discard`. The Root renders no element; give it the forms to track in `forms`. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`. `actionsRef`, and a template ref of the Root, give `save`, `discard`, `check`,
+`commit` and `isDirty`.
 
 ## Reasoning Disclosure
 

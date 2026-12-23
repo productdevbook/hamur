@@ -10,6 +10,7 @@ import { FileUpload } from '@base-ui/react/file-upload'
 import { ImageCropper } from '@base-ui/react/image-cropper'
 import { Lightbox } from '@base-ui/react/lightbox'
 import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
+import { AvailabilityGrid } from '@base-ui/react/availability-grid'
 import { MediaPlayer } from '@base-ui/react/media-player'
 import { ScrollArea } from '@base-ui/react/scroll-area'
 import { Treegrid } from '@base-ui/react/treegrid'
@@ -102,6 +103,15 @@ export interface Scene {
   tree?: () => React.ReactElement
   setup?: () => () => void
   act?: (context: { user: UserEvent }) => Promise<void>
+}
+
+/** A browser that cannot record, as jsdom is one. */
+function noMediaRecorder() {
+  const original = window.MediaRecorder
+  Object.assign(window, { MediaRecorder: undefined })
+  return () => {
+    Object.assign(window, { MediaRecorder: original })
+  }
 }
 
 /** `window.Image` as a test double that loads every source (the Avatar and ImageCropper use it). */
@@ -834,6 +844,19 @@ export const scenes: Record<string, Scene[]> = {
     },
   ],
   clipboard: [{ parts: ['Label'], props: { label: true } }],
+  'voice-recorder': [
+    {
+      parts: ['Audio'],
+      props: {
+        defaultValue: {
+          file: new File(['voice'], 'voice.webm', { type: 'audio/webm' }),
+          duration: 1,
+          peaks: [0.5],
+        },
+      },
+    },
+    { parts: ['Error'], setup: noMediaRecorder },
+  ],
   'qr-code': [{ parts: ['DownloadTrigger', 'Overlay'], props: { overlay: true, download: true } }],
   'meter-group': [{ parts: ['Label'], props: { label: true } }],
   'progress-group': [{ parts: ['Label'], props: { label: true } }],
@@ -865,6 +888,18 @@ export const scenes: Record<string, Scene[]> = {
             </Lightbox.Popup>
           </Lightbox.Portal>
         </Lightbox.Root>
+      ),
+    },
+  ],
+  'availability-grid': [
+    {
+      parts: ['Caption'],
+      tree: () => (
+        <AvailabilityGrid.Root>
+          <AvailabilityGrid.Grid>
+            <AvailabilityGrid.Caption>Office hours</AvailabilityGrid.Caption>
+          </AvailabilityGrid.Grid>
+        </AvailabilityGrid.Root>
       ),
     },
   ],

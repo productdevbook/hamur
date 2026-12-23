@@ -59,6 +59,7 @@ import { Scheduler } from '@base-ui/react/scheduler'
 import { ScrollArea } from '@base-ui/react/scroll-area'
 import { SegmentGroup } from '@base-ui/react/segment-group'
 import { SearchField } from '@base-ui/react/search-field'
+import * as SearchHighlightModule from '@base-ui/react/search-highlight'
 import { Select } from '@base-ui/react/select'
 import { Separator } from '@base-ui/react/separator'
 import { Slider } from '@base-ui/react/slider'
@@ -70,7 +71,9 @@ import { Lightbox } from '@base-ui/react/lightbox'
 import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
+import { AvailabilityGrid } from '@base-ui/react/availability-grid'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
+import { VoiceRecorder } from '@base-ui/react/voice-recorder'
 import { InlineCompletion } from '@base-ui/react/inline-completion'
 import { SwipeActions } from '@base-ui/react/swipe-actions'
 import { SectionNav } from '@base-ui/react/section-nav'
@@ -78,6 +81,7 @@ import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { RollingNumber } from '@base-ui/react/rolling-number'
 import { ZoomableView } from '@base-ui/react/zoomable-view'
 import { Sticky } from '@base-ui/react/sticky'
+import { SaveBar } from '@base-ui/react/save-bar'
 import { TableOfContents } from '@base-ui/react/table-of-contents'
 import { Header } from '@base-ui/react/header'
 import { AnnouncementBanner } from '@base-ui/react/announcement-banner'
@@ -124,6 +128,7 @@ import { ColorSwatchPicker } from '@base-ui/react/color-swatch-picker'
 import { SignaturePad } from '@base-ui/react/signature-pad'
 import { Virtualizer } from '@base-ui/react/virtualizer'
 import { SortableList } from '@base-ui/react/sortable-list'
+import { Repeater } from '@base-ui/react/repeater'
 import { TransferList } from '@base-ui/react/transfer-list'
 import { DataTable } from '@base-ui/react/data-table'
 import { Treegrid } from '@base-ui/react/treegrid'
@@ -411,6 +416,7 @@ const components: Record<string, unknown> = {
   ScrollArea,
   SegmentGroup,
   SearchField,
+  SearchHighlight: (SearchHighlightModule as Record<string, any>).SearchHighlight,
   Select,
   Separator,
   DirectionProbe,
@@ -449,6 +455,7 @@ const components: Record<string, unknown> = {
   SignaturePad,
   Virtualizer,
   SortableList,
+  Repeater,
   TransferList,
   DataTable,
   Treegrid,
@@ -479,10 +486,13 @@ const components: Record<string, unknown> = {
   PromptInput,
   ImageCompare,
   PhoneInput,
+  AvailabilityGrid,
   TruncatedText,
   BottomNavigation,
+  VoiceRecorder,
   ListDetail,
   Sticky,
+  SaveBar,
   TableOfContents,
   Header,
   AnnouncementBanner,

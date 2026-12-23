@@ -121,6 +121,24 @@
       "issues": []
     },
     {
+      "id": "availability-grid",
+      "component": "AvailabilityGrid",
+      "parts": 12,
+      "props": 63,
+      "ported": [
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [
+        "vue"
+      ],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "avatar",
       "component": "Avatar",
       "parts": 3,
@@ -1110,7 +1128,7 @@
       "id": "media-player",
       "component": "MediaPlayer",
       "parts": 22,
-      "props": 149,
+      "props": 150,
       "ported": [
         "vue",
         "svelte",
@@ -1685,10 +1703,44 @@
       "issues": []
     },
     {
+      "id": "repeater",
+      "component": "Repeater",
+      "parts": 8,
+      "props": 50,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "rolling-number",
       "component": "RollingNumber",
       "parts": 1,
       "props": 10,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "save-bar",
+      "component": "SaveBar",
+      "parts": 5,
+      "props": 24,
       "ported": [
         "vue",
         "svelte",
@@ -1740,6 +1792,23 @@
       "component": "SearchField",
       "parts": 4,
       "props": 31,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "search-highlight",
+      "component": "SearchHighlight",
+      "parts": 6,
+      "props": 44,
       "ported": [
         "vue",
         "svelte",
@@ -2403,6 +2472,23 @@
       "component": "VisuallyHidden",
       "parts": 1,
       "props": 3,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
+      "id": "voice-recorder",
+      "component": "VoiceRecorder",
+      "parts": 9,
+      "props": 56,
       "ported": [
         "vue",
         "svelte",

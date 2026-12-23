@@ -573,6 +573,25 @@ index, over `getListMoveToIndex`, or `null`); the `canMove` walks (`getSortableL
 `SORTABLE_LIST_INTERACTIVE_SELECTOR`; the parts' ARIA builders, the state attribute mappings and the
 warning texts. The defaults are in `spec/sortable-list.ts`.
 
+## Repeater
+
+`repeater.ts` holds Repeater, the rows of a form that the user adds, removes and moves. The value has
+one item for each row and gives it its key (`getRepeaterKey`: `getItemKey`, else the item when it is a
+string or a number, else its `id`); what is typed stays in the row's fields. `getRepeaterRows` is what
+the List renders: `{ key, item, index, removed, name(field) }`, the same objects while they are the
+same, with the removed row in the place it had and no names. `getRepeaterName` joins the names
+(`lines.0.price`) and composes for a Repeater inside a row. `addRepeaterItem`, `removeRepeaterItem`,
+`isRepeaterAtMin` and `isRepeaterAtMax` are the changes and their limits, `RepeaterRemoval` the row that
+can be brought back (`isRepeaterRemovalActive`), and `getRepeaterRename` the names of the fields after a
+change of the rows, `null` for those of a row that left. The texts are `DEFAULT_REPEATER_LABELS`, which
+extend Sortable List's, `getRepeaterRemoveLabel`, `getRepeaterLimitText` and
+`getRepeaterAnnouncement`. `test/repeater.test.ts` covers them.
+
+`renameErrors(errors, rename)` (`form-rows.ts`) moves a Form's errors to other names. `trackFormRows(form,
+rows)` tells the Form rendered as an element of rows whose places are in the names of its fields, and
+`moveFormRows(form, change)` runs a change of them: the errors follow their rows, those a pending
+`submitAction` answers with too, without the focus that new errors move. `test/primitive/form-errors.test.ts` covers it.
+
 ## JSON Tree View
 
 `json-tree-view.ts` holds JSON Tree View, a component upstream does not have
@@ -1064,7 +1083,7 @@ message, status, submit-mode and detail types, the texts (`DEFAULT_PROMPT_INPUT_
 `mod-enter` on a coarse pointer), `getPromptInputKeyAction` (send, stop, line break or nothing, and
 never while an input method composes), the status from `submitAction`, the Submit's action and
 availability, the history step (`stepPromptInputHistory`, ArrowUp only at the start, ArrowDown only
-at the end, the draft kept) and its announcements, and the warning for a second File Upload.
+at the end, the draft kept) and its announcements.
 `test/prompt-input.test.ts` covers them.
 
 ## Inline Completion
@@ -1105,6 +1124,23 @@ formats, with the slots up to the longest possible length), the E.164 value with
 (`lengthError`, `possible`), paste parsing, the flag and the country names and search through
 `Intl`, and the static helpers `formatPhoneInput`, `parsePhoneInput` and `getPhoneInputCountries`.
 `test/phone-input.test.ts` covers them on thirteen regions of the generated data.
+
+## Availability Grid
+
+`availability-grid.ts` holds the decisions of Availability Grid, a component upstream does not have.
+The value is ranges of minutes per day (`AvailabilityRange`: a weekday or a date, `start` and an
+exclusive `end`); `normalizeAvailabilityRanges`, `addAvailabilityRanges`,
+`removeAvailabilityRanges`, `isSameAvailability` and `getAvailabilityFormValue` work on it without a
+grid. `resolveAvailabilityGridModel` reads the options into days and rows (the same layout object
+while they do not change), the intervals and the responses. Painting is a rectangle of slots
+(`getAvailabilityRectangle`, `getAvailabilityBand`) with a direction (`getAvailabilityPaint`), and
+`paintAvailability` changes only the minutes of its slots, so ranges the grid does not show stay.
+Beside them: the state and attributes of a slot, the key map, the texts, the legend and the
+warnings. No `Date`, clock or time zone is read. `test/availability-grid.test.ts` covers them.
+
+Two modules are shared: `time-of-day.ts` (`parseTimeOfDay`, `toTimeOfDay`, `formatTimeOfDay`, with
+Scheduler) and `heat-level.ts` (the levels of a heat scale and the values each covers, with Calendar
+Heatmap).
 
 ## Bottom Navigation
 
@@ -1252,6 +1288,25 @@ content shrinks. With `reattach` an arrival at the target follows again; a targe
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.
 
+## Voice Recorder
+
+`voice-recorder.ts` holds the decisions of Voice Recorder, a component upstream does not have: the
+types, `VOICE_RECORDER_DEFAULTS`, the state machine of one take (`reduceVoiceRecorder`, from the
+request to the delivered take; `recorded` is `idle` with a value, `getVoiceRecorderStatus`), its
+error (`getVoiceRecorderError`, `getVoiceRecorderRequestError` for what the microphone request
+rejects with, `getVoiceRecorderSupport` for a browser that cannot record), which buttons do nothing
+(`isVoiceRecorderButtonUnavailable`), the clock that leaves out the pauses and what is left of the
+limit and to its warning (`getVoiceRecorderLimit`), the level of a block of samples, the bounded
+peaks of a take of any length (`VoiceRecorderPeaks`), the bars, the slide of a held press
+(`getVoiceRecorderSlide`, mirrored right to left), the first format of a list the browser records,
+the file name by type, and the texts: the labels, names, announcements, errors and times. It never
+reads the DOM or the clock. `test/voice-recorder.test.ts` covers them.
+
+`device-errors.ts` is `DeviceErrorCode`, the errors every component that uses a device shares.
+`hold-or-latch.ts` is what the end of a held press means (`getHoldEndAction`): a release after
+`HOLD_OR_LATCH_DELAY` stops, a sooner one, or one before the capture runs, leaves it on, and each
+component says what an interruption does. `test/hold-or-latch.test.ts` covers it.
+
 ## Reasoning Disclosure
 
 `reasoning-disclosure.ts` holds the decisions of Reasoning Disclosure, a block that opens while output
@@ -1316,6 +1371,20 @@ keeps the overlay and its clock, and while the overlay exits shows it at once; o
 is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingOverlayBlocked`, the
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
+
+## Save Bar
+
+`save-bar.ts` holds the decisions of Save Bar, a component upstream does not have: `SAVE_BAR_DEFAULTS`,
+the texts (`DEFAULT_SAVE_BAR_LABELS`, `getSaveBarLabels`), the comparison of a form's submitted values
+with those it was last saved with (`getSaveBarValues`, by name and in order, a file by its name, size
+and time; `areSaveBarValuesEqual`), `mergeSaveBarValues` for one call over several forms, the state
+(`reduceSaveBar`: `dirty`, `pending` and `failed`, which stays until the next save, discard or change;
+`isSaveBarShown`), what the status region says of a change of it (`getSaveBarStatus`) and the
+development warnings. `test/save-bar.test.ts` covers them.
+
+A Form has one hook for it, `FormFollower` in `form.ts`: `api.follow(follower)` runs `submitAction`
+through the follower, asks it before the focus moves to an invalid field, and asks it whether an
+error stays when its field changes. Without a follower a Form does what it did.
 
 ## Rolling Number
 
@@ -1410,7 +1479,7 @@ the data and value types, `CALENDAR_HEATMAP_DEFAULTS`, the texts (`DEFAULT_CALEN
 `getCalendarHeatmapLabels`, `getCalendarHeatmapDayText`, `getCalendarHeatmapGridLabel`), the
 warnings, the range (`getCalendarHeatmapRange`: the year that ends on `end`, else on `today`), the
 levels (`getCalendarHeatmapStats`, `getDefaultCalendarHeatmapLevel`, `getCalendarHeatmapLevel` with
-`getLevel` rounded and clamped, `getCalendarHeatmapLegend` for the values each level covers),
+`getLevel` rounded and clamped, `getCalendarHeatmapLegend` for the values each level covers, `empty` for one none reaches),
 `resolveCalendarHeatmapModel` over Calendar's model (its key map, selection and status texts), the
 layout (`getCalendarHeatmapLayout`: weeks, months with their span, weekdays and the body's rows in
 either orientation), the tab stop, the cell, header and grid attributes and
@@ -1433,6 +1502,27 @@ empty), the state of the Root, Clear and Icon, the texts (`DEFAULT_SEARCH_FIELD_
 (`none`, `clear-press`, `escape-key`, `form-reset`) and `createSearchFieldSearchDetails`
 (`keyboard`). `SEARCH_FIELD_DEFAULTS` is in `spec/search-field.ts`. `test/search-field.test.ts`
 checks the props, the key action, the Clear's presence, the labels and the details.
+
+## Search Highlight
+
+`search-highlight.ts` holds the decisions of Search Highlight, a component upstream does not have:
+`SEARCH_HIGHLIGHT_DEFAULTS`, the texts (`DEFAULT_SEARCH_HIGHLIGHT_LABELS`,
+`getSearchHighlightCountText` "3/12", `getSearchHighlightResultsText` "12 results",
+`getSearchHighlightAnnouncement` "3 of 12: the text around it"; `results` and `announcement` may be
+functions, an empty text is not announced), whether a query is searched
+(`isSearchHighlightQuery`), the next match (`getSearchHighlightStep`, `-1` past an end without
+`loop`), the one that stays current when the content changes (`getSearchHighlightNearest`) and the
+rendered match that stands for one of a row's data (`getSearchHighlightOrdinal`). The reasons `query`
+and `content` are in `reasons.ts`. `test/search-highlight.test.ts` covers them.
+
+`text-match.ts` finds a query in any text. `findTextMatches(text, query, options)` returns
+`[start, end]` offsets of the text as given, whatever folding does to its length: case in `locale`
+(`toLowerCase` without one), and accents, but not the marks that make another letter (Indic vowel
+signs, kana voicing). A run of whitespace equals one space, a soft hyphen is passed, matches do not
+overlap, and none ends inside a grapheme. `wholeWord` asks `Intl.Segmenter`, so it knows the words of
+scripts without spaces. No match crosses `TEXT_BREAK`, which dom's text walk puts between blocks.
+`createTextMatcher(options)` gives the same to many queries and texts, and prepares once.
+`getTextMatchContext` is the text around a match in its block. `test/text-match.test.ts` covers both.
 
 ## Tour
 

@@ -321,7 +321,7 @@ ${eager}  const control = ${hook?.name ?? 'useFormControl'}(instance, uid, optio
           ? `  const options = ()${spec.svelte?.anyOptions ? ': any' : ''} => ({ ${values.join(', ')} })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
-  ${provider.name}(instance, options)
+  ${provider.name}(instance, options${spec.svelte?.providerRest ? ', () => rest' : ''})
 `
           : `  const instance = usePrimitive(primitive, () => ({ ${values.join(', ')} }), ${bare ? "''" : 'uid'})
   provideInstance(instance)

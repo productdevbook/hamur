@@ -99,9 +99,12 @@ import { Separator } from '../../src/separator'
 import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
+import { SaveBar } from '../../src/save-bar'
 import { Header } from '../../src/header'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Repeater } from '../../src/repeater'
+import { SearchHighlight } from '../../src/search-highlight'
 import { RollingNumber } from '../../src/rolling-number'
 import { Stories } from '../../src/stories'
 import { ZoomableView } from '../../src/zoomable-view'
@@ -114,6 +117,7 @@ import { Switch } from '../../src/switch'
 import { Tabs } from '../../src/tabs'
 import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
+import { VoiceRecorder } from '../../src/voice-recorder'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { InlineCompletion } from '../../src/inline-completion'
@@ -154,6 +158,8 @@ import { VisuallyHidden } from '../../src/visually-hidden'
 import { WeekCalendar } from '../../src/week-calendar'
 import type { WeekCalendarGridData } from '../../src/week-calendar'
 import type { CalendarHeatmapLayout } from '../../src/calendar-heatmap'
+import { AvailabilityGrid } from '../../src/availability-grid'
+import type { AvailabilityGridLayout } from '@hamur/ui-core'
 import { WeekPicker } from '../../src/week-picker'
 
 export interface Composition {
@@ -343,6 +349,47 @@ const dialog = (open: boolean) => () =>
       ]),
     ]),
   ])
+
+const availabilityGrid = () =>
+  h(
+    AvailabilityGrid.Root,
+    {
+      minTime: '09:00',
+      maxTime: '12:00',
+      slotDuration: 60,
+      days: [1, 2],
+      defaultValue: [{ day: 1, start: '09:00', end: '11:00' }],
+      name: 'times',
+    },
+    () => [
+      h(AvailabilityGrid.Grid, null, {
+        default: (layout: AvailabilityGridLayout) => [
+          h(AvailabilityGrid.GridHeader, null, () =>
+            h(AvailabilityGrid.GridRow, null, () => [
+              h('td'),
+              ...layout.days.map((day) =>
+                h(AvailabilityGrid.DayHeader, { key: day.day, day: day.day }),
+              ),
+            ]),
+          ),
+          h(AvailabilityGrid.GridBody, null, () =>
+            layout.rows.map((row) =>
+              h(AvailabilityGrid.GridRow, { key: row.time }, () => [
+                h(AvailabilityGrid.TimeHeader, { time: row.time }),
+                ...layout.days.map((day) =>
+                  h(AvailabilityGrid.Cell, { key: day.day, day: day.day, time: row.time }),
+                ),
+              ]),
+            ),
+          ),
+        ],
+      }),
+      h(AvailabilityGrid.ActiveCell),
+      h(AvailabilityGrid.Legend, null, () =>
+        [0, 1, 2, 3, 4].map((level) => h(AvailabilityGrid.LegendItem, { key: level, level })),
+      ),
+    ],
+  )
 
 const calendarHeatmap = () =>
   h(
@@ -1029,6 +1076,7 @@ export const compositions: Composition[] = [
       ),
   },
   { name: 'CalendarHeatmap', render: calendarHeatmap },
+  { name: 'AvailabilityGrid', render: availabilityGrid },
   {
     name: 'PromptInput',
     render: () => [
@@ -1122,6 +1170,21 @@ export const compositions: Composition[] = [
           h(PhoneInput.Input, { 'aria-label': 'Phone' }),
         ],
       ),
+    ],
+  },
+  {
+    name: 'VoiceRecorder',
+    render: () => [
+      h(VoiceRecorder.Root, { name: 'message' }, () => [
+        h(VoiceRecorder.Trigger, null, () => 'Record'),
+        h(VoiceRecorder.Pause),
+        h(VoiceRecorder.Cancel),
+        h(VoiceRecorder.Time),
+        h(VoiceRecorder.Waveform),
+        h(VoiceRecorder.Audio),
+        h(VoiceRecorder.Error),
+        h(VoiceRecorder.Status),
+      ]),
     ],
   },
   {
@@ -1281,6 +1344,18 @@ export const compositions: Composition[] = [
         h('h3', [h(LinkCard.Link, { href: '#post' }, () => 'Title')]),
         h('p', 'Text'),
         h('button', { type: 'button' }, 'Save'),
+      ]),
+    ],
+  },
+  {
+    name: 'SearchHighlight',
+    render: () => [
+      h(SearchHighlight.Root, { defaultQuery: 'Saved' }, () => [
+        h(SearchHighlight.Search, null, () => [h(SearchField.Input, { 'aria-label': 'Find' })]),
+        h(SearchHighlight.Count),
+        h(SearchHighlight.Previous, null, () => 'Previous'),
+        h(SearchHighlight.Next, null, () => 'Next'),
+        h(SearchHighlight.Content, null, () => 'Saved addresses'),
       ]),
     ],
   },
@@ -1786,6 +1861,18 @@ export const compositions: Composition[] = [
     ],
   },
   {
+    name: 'SaveBar',
+    render: () =>
+      h(SaveBar.Root, null, () => [
+        h(SaveBar.Bar, null, () => [
+          'Unsaved changes',
+          h(SaveBar.Discard, null, () => 'Discard'),
+          h(SaveBar.Save, null, () => 'Save'),
+        ]),
+        h(SaveBar.Status),
+      ]),
+  },
+  {
     name: 'TableOfContents',
     render: () =>
       h(TableOfContents.Root, { defaultValue: 'options' }, () =>
@@ -1811,6 +1898,22 @@ export const compositions: Composition[] = [
         h(Header.Row, { scrollPolicy: 'static' }, () => 'Free shipping'),
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
+      ]),
+  },
+  {
+    name: 'Repeater',
+    render: () =>
+      h(Repeater.Root, { name: 'lines', defaultValue: ['a', 'b'] }, () => [
+        h(Repeater.List, null, (line: string) =>
+          h(Repeater.Item, { value: line }, () => [
+            h(Repeater.Handle),
+            h('span', null, line),
+            h(Repeater.MoveButton, { to: 'next' }, () => 'Down'),
+            h(Repeater.Remove),
+          ]),
+        ),
+        h(Repeater.Add, null, () => 'Add line'),
+        h(Repeater.Undo, null, () => 'Undo remove'),
       ]),
   },
   {

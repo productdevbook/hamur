@@ -941,8 +941,9 @@ status slots), `promptInputInputPrimitive` (Textarea Autosize's definition with 
 their tags, `promptInputKeyHint` and `promptInputTree`. The controller sends on the form's submit,
 clears the field, runs `submitAction` through decision 210's runner with a signal a stop aborts,
 puts the text and files back when it fails into an untouched field, walks the history and announces
-in the status region. A File Upload inside the Root is found through `file-upload-link`, which
-`file-upload` registers its roots in, so its files are sent and cleared with the text.
+in the status region. The File Uploads and Voice Recorders inside the Root are found through
+`file-upload-link`, which they register their roots in, so the files of all of them are sent and
+cleared with the text, wait for one that is not ready, and go back to the component they came from.
 `test/primitive/prompt-input.test.ts` covers it.
 
 ## Inline Completion
@@ -995,6 +996,28 @@ parts (`comboboxUses`, `comboboxApi`) with the country as the selection and the 
 popup, plus the Root (`root`, a group), the Input (`control`, the Field's control), Value, Flag,
 CallingCode and the hidden inputs of the number and the region. `ComboboxKind.field` lets a kind
 keep the Combobox's Field link off its parts. `test/phone-input.test.ts` covers the controller.
+
+## Availability Grid
+
+`availability-grid` exports `availabilityGridPrimitive`, `availabilityGridTags`,
+`availabilityGridTree`, `availabilityGridSamples` and `AvailabilityGridFieldLink`. The renderer
+renders `dayButton` inside a DayHeader and `timeButton` inside a TimeHeader, and `hiddenInput` and
+`status` as the Root's last children. `AvailabilityGridController` paints: a press previews a
+rectangle in the instance's state and the release commits it once, on the value of that moment; the
+slot is the one nearest to the pointer, so a drag that leaves the grid paints to its edge. A keyboard
+rectangle (Shift and the arrows) paints each step over the value it started from. The preview, the
+tab stop and the focused slot are keyed state, so a drag renders only the slots it changes.
+`getAvailabilityGridData` gives a Grid's layout, `getAvailabilityGridActiveCell` what ActiveCell
+shows, and the `get…Text` helpers the default texts. `test/primitive/availability-grid.test.ts`
+covers it in jsdom and `test/availability-grid-browser.test.ts` with layout.
+
+`hold-drag` exports `HoldDrag`, the gesture of a drag that leaves scrolling to the finger: a mouse
+drags at once, a touch after a hold, and a touch that moves first scrolls. Scheduler, Sortable List
+and Availability Grid use it. `watchTouch(element)` must run while the element is bound, not from the
+press: a browser may settle whether a touch scrolls when it starts.
+
+`drag-auto-scroll` takes an `inset`, how far a sticky header covers an edge, and exports
+`getDragScrollport`, the scroll container and the edges a drag is measured against.
 
 ## Bottom Navigation
 
@@ -1246,6 +1269,29 @@ end is caught up with after that only if what was pressed stays in view (the con
 `scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
 moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
 event yet stays.
+
+## Voice Recorder
+
+`voice-recorder` exports `voiceRecorderPrimitive` (Root, Trigger, Pause, Cancel, Time with its spoken
+and drawn texts, Waveform, Audio, Error, Status and the hidden file `input`), `voiceRecorderTags`,
+`voiceRecorderDocs`, `voiceRecorderTree`, `VoiceRecorderFieldLink` (the Root's Field side) and what a
+renderer renders: `getVoiceRecorderPartTime` (`spoken` and `drawn`), `getVoiceRecorderWaveform` (one
+`rect` per bar) and `getVoiceRecorderErrorText`. `VoiceRecorderController` runs a take: the
+microphone is asked for on a press only, and every way out (a stop, a discard, an error, a form
+reset, `pagehide`, the Root's unbind) stops its tracks, those of a permission that comes late
+included. The recorder runs without a time slice, so a browser that can writes the duration into the
+file. The level is read ten times a second; a browser without an `AudioContext` records with a flat
+waveform. The file is in the input, and the form valid, before `onValueChange` runs, so the callback
+can submit the form; a take in progress makes the input invalid. A controlled value has 100 ms to
+arrive. Inside a Prompt Input the recording is one of its files, by `file-upload-link`, and a failed
+send puts it back with its duration and peaks. The Status is the app's to place: without it nothing is
+announced, which a development warning says. `test/primitive/voice-recorder.test.ts` drives it with a
+fake recorder and `test/voice-recorder-browser.test.ts` with the browser's own.
+
+`hold-or-latch` is `HoldOrLatchController`, the hold of a button that captures sound: a pointer or
+Enter and Space held down, followed on the document, with the click that ends a press swallowed and a
+click with no press behind it left to toggle. `input-files` is `writeInputFiles`, which File Upload and
+Voice Recorder put their files into the form with.
 
 ## Reasoning Disclosure
 
@@ -1526,6 +1572,40 @@ value of a burst after `announceDelay` and is emptied 7 seconds later.
 `test/primitive/rolling-number.test.ts` and, in a browser, `test/rolling-number-browser.test.ts`
 (`VITEST_ENV=all-browsers`) cover it.
 
+## Save Bar
+
+`save-bar` exports `saveBarPrimitive` (Bar, Status, Save and Discard; the Root has no element),
+`saveBarTags`, `saveBarDocs` and `saveBarTree`. It tracks the forms of `forms` (ids or elements) from
+the first bound part on. `form-baseline` keeps what each form was last saved with; the first baseline
+is the native default of a text input that has one, so text typed before is a change. Values are
+compared on `input`, `change`, a reset and a control's change, and once more a task later.
+Save validates every form with changes and focuses the first invalid field of all of them, then makes
+one call of `saveAction`, or `requestSubmit()`s each form and follows its `submitAction`. A form whose
+submit reports nothing back stays dirty until `actionsRef.commit()`. `save()` resolves to `false` when
+a form still has changes, also ones made while the save ran. Discard resets the forms and, once every
+reset is over and none was refused, calls `onDiscard`; what no reset puts back (a file, an option that
+is gone, a field that was added, removed or mounted again) is then taken as it is. The Bar is a bottom layer of `sticky-layers` that covers nothing while it is hidden,
+so a renderer adds `STICKY_CSS` as Sticky does; focus leaves it before it is `inert`, and a focused
+field it covers when it appears, ends a transition or grows is scrolled out. The `beforeunload` listener exists only while there
+are unsaved changes. The Status is rendered beside the Bar, not in it. A renderer passes
+`hydrating: true` while hydrating. `test/primitive/save-bar.test.ts` and, in a browser,
+`test/save-bar-browser.test.ts` cover it.
+
+An app without a Save Bar has none of the following, in bytes or in behavior: only `save-bar` imports
+it, and it finds the Forms, Fields and controls in the instance registry of core (`realm`).
+
+- `form-baseline` puts the saved values back after a reset, two tasks after the event: in the
+  components and native controls that were in the form then and that nothing changed since, never in a
+  controlled value or a file. A control mounted later goes back to the value it was mounted with.
+- `form-controls` reads and writes the controls. A value is put back with an automatic change, which
+  runs no change action; one that still runs is not ended, so the control goes back once it has.
+- `form-owner` is the Form's follower: `validate` without a move of focus, `values`, `applyErrors`,
+  `holdFocus` and `subscribe` to the runs of `submitAction`. A run that succeeded makes the values it
+  sent the baseline of every Field. A reset clears the errors an action returned, not the ones the app
+  gives in `errors`.
+- `heldForms` in `form-reset` names the forms a Save Bar resets, so custom elements leave their own
+  reset to it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and
@@ -1603,6 +1683,53 @@ there is something to clear or with `keepMounted`. `searchFieldInputPrimitive` w
 linked through the internal `root` option, its `input` and `keydown` the controller's, Enter then
 committing the Field's validation through `NativeControl`, and its id registered as the Root's
 `input` slot for the Clear's `aria-controls`.
+
+## Search Highlight
+
+`search-highlight` exports `searchHighlightPrimitive` (Root, Content, Count, Previous, Next, and the
+`status` the Root renders as its last child), `searchHighlightTags`, `searchHighlightDocs`,
+`searchHighlightTree`, `searchHighlightCountText` (the Count's text when the app gives none) and
+`searchHighlightSearch`, the bound options of the Search part, which is Search Field's Root. A
+renderer provides a `createFieldBoundary()` around that Search Field, so the input does not join a
+Field or Form around it; the Content's own fields still do. The Content is searched once the Root and it are bound: the server renders no count.
+
+A change of the query or an option searches again after the Root's commit, and a changed Content once
+per frame (`MutationObserver`: nodes, text, `hidden`, `inert`, `open`, `data-index` and
+`data-search-highlight-ignore`; `refresh()` for a class or a style). The next query reads the same
+text again, and a changed Content only its changed elements. The current match stays by its range or
+text node, else the nearest following one takes its place, in silence. Typing picks the first match in
+view and scrolls only to one that is not. A step opens the folds around its match, calls `onReveal`
+with the element that holds it, and scrolls; an open the owner cancels leaves the match where it is,
+and the next step goes past it. Until then a step on, and Next without `loop`, stays with the folded
+match (the `folded` state). A reader who scrolls while a row or a fold is waited for is not scrolled
+back (`onReaderScroll`). Without the Content the search has no matches and holds none of its nodes. A controlled `index` is shown when the app gives it back.
+
+With a `source` the data is searched, a step to a row that is not rendered calls `scrollToIndex` and
+waits for its `[data-index]`, and only rendered rows are marked. `test/primitive/search-highlight.test.ts`
+covers the state with a stand-in for the Highlight API; `test/search-highlight-browser.test.ts` needs a
+browser (`VITEST_ENV=chromium`).
+
+What it is built on is for other components too:
+
+- `text-walk`: `walkText(root)` reads the rendered text of a region as one string with `TEXT_BREAK`
+  between blocks, with what a find can open and without what is not rendered or `inert`. No match
+  goes across an `inert` or ignored element. A `cache` keeps what was read for the next walk, and
+  `forgetText` drops a changed node from it;
+  `createTextRange` makes a `Range` of two offsets and `getTextOffset` goes back.
+- `highlight-registry`: `createTextHighlight(window, name, priority)` marks ranges in the page's one
+  highlight of that name. Each owner adds and removes only its own, the last mark takes the highlight
+  away, and without the API nothing is marked.
+- `scroll-range`: `scrollRangeIntoView(range, { insetBlock })` through every scroll box around it, at
+  once; `isRangeInView`, `getScrollers`, `getScrollerView` and `onReaderScroll`.
+- `reveal`: `getFolds` and `revealNode` open `hidden="until-found"` (with a `beforematch`) and
+  `<details>` around a node.
+- `bound-root`: a part that is another component's Root. The owner's module exports a `BoundRoot`, the
+  options it fixes; a renderer renders that Root with the part's props and then `getBoundOptions`, or
+  keeps its instance on them with `bindRoot`. The handlers must be the same functions each time, and
+  pass the details on as `shared`, so one cancel stops both.
+- `field-boundary`: `createFieldBoundary(given)` is what a renderer provides in place of its Field,
+  labelable scope, Form and Fieldset for the controls a component renders itself. They register
+  nowhere; `given` names, describes, disables and marks them invalid.
 
 ## Tour
 
@@ -1849,7 +1976,8 @@ Indicator renders; an Item's `bind` registers it with its linked group's control
 `media-player` exports `MediaPlayerController` (constructed with `getParams()`: the settings
 `volume`, `muted`, `playbackRate`, `textTrack` with their `default…` forms and callbacks, the
 transport callbacks, `defaultCurrentTime`, `seekStep`, `volumeStep`, `keyboardShortcuts`,
-`idleTimeout`, `disabled`, `locale` and the merged `labels`). `registerMedia(element)` and
+`idleTimeout`, `disabled`, `locale` and the merged `labels`, and `duration`, which stands in while the
+element reports none, as a recorded file may). `registerMedia(element)` and
 `registerControls(element)` take the parts and return their cleanup; `setStatusElement` gives the
 `LiveStatus` region its element and `handleKeyDown` runs the shortcuts. `mount(root)` adds the `fullscreenchange`,
 `fullscreenerror`, `pointermove` and `pointerdown` listeners and attaches the media listeners on one
@@ -1986,6 +2114,39 @@ status region, one controller per instance made with the state so the server ren
 options; `getSortableListInstructions` gives the instructions' text. `eventAt` moved to
 `event-at.ts` (`tag-list` re-exports it). `test/primitive/sortable-list.test.ts` mounts the parts
 through `bindPart`.
+
+A component that composes the controller passes `checks: false` to give the development warnings itself
+and writes its own messages with `announce(text)`.
+
+## Repeater
+
+`repeater` exports `repeaterPrimitive` (Root, List, Item, Add, Remove, Handle, MoveButton, Undo, the
+instructions, the texts of the two limits and the status region), `repeaterTags`, `repeaterDocs`,
+`repeaterTree`, `selectRepeaterRows(state, options)`, `isRepeaterItemRemoved`,
+`getRepeaterInstructions` and `RepeaterController`, which moves rows with a `SortableListController`.
+
+A renderer renders one Item for each row of `selectRepeaterRows`, keyed by `row.key`, passes the Item's
+item to Handle, MoveButton and Remove as `item` with `inItem`, renders the instructions, the limit
+texts and the status last in the Root, and calls `api.afterRender()` after every commit of the rows.
+`parentDisabled` is the disabled state of a Fieldset around it. Inside a removed Item it provides a
+disabled Fieldset, so the fields there leave the Form.
+
+A press of Add focuses the first control of the new row and a press of Remove that of the next row;
+the component's own buttons are passed over, and a row without a field takes the focus itself. The
+status says a removal `REPEATER_STATUS_DELAY` after it, once the focus has been read. A removed row
+stays in the page, `hidden`, `inert`, without names and with its controls disabled, until an undo, the
+next change of the rows, a submit or a reset; a controlled value may answer a removal or an undo
+later, and the focus and the message wait for it. When rows change their names, the Form's errors follow them, also those of a submit that was pending, and a checked radio that the
+browser unchecks while two rows share a name is checked again.
+
+`focus-after-removal` exports `focusAfterRemoval({ entries, index, add, container, skip })`, for any
+component that removes entries: the first control of the entry at `index` or after it, else of the
+one before, else `add`, else `container`; it returns what has focus. `skip` refuses a control, such as
+the button that removes. `hold-controls` exports `holdControls(element)`, which disables the form
+controls inside an element, those added later too, and returns the release.
+
+`test/primitive/repeater.test.ts`, `test/focus-after-removal.test.ts` and `test/hold-controls.test.ts`
+run in jsdom; `test/repeater-browser.test.ts` needs a browser (`VITEST_ENV=chromium`).
 
 ## JSON Tree View
 

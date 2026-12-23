@@ -1015,6 +1015,16 @@ hooks are `src/calendar-heatmap/calendarHeatmapParts.ts`). `hamurCalendarHeatmap
 for the `@for` of its rows, and ActiveDay `day`; a MonthHeader, WeekdayHeader, LegendItem and
 ActiveDay without content show their default text.
 
+### Availability Grid
+
+Not in upstream. `AvailabilityGrid` is the array of its 12 parts, generated over dom's
+`availabilityGridPrimitive` (`bun scripts/ui/gen-parts.ts availability-grid --framework angular`; the
+hooks are `src/availability-grid/availabilityGridParts.ts`). `hamurAvailabilityGridRoot` emits
+`valueChange` and appends the hidden input and the status region. The Grid exports `layout`
+(`#grid="hamurAvailabilityGridGrid"`) for the `@for` of its rows, and ActiveCell `cell`. A DayHeader
+and a TimeHeader put their content in a `<button>`; without content they, a LegendItem and
+ActiveCell show their default text.
+
 ### Prompt Input
 
 Not in upstream. `InlineCompletion` is the array of Root, Input, Ghost and Accept
@@ -1038,6 +1048,15 @@ over dom's `imageComparePrimitive` (`bun scripts/ui/gen-parts.ts image-compare -
 angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root passes the text
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
+
+### Voice Recorder
+
+Not in upstream. `VoiceRecorder` is the array of Root, Trigger, Pause, Cancel, Time, Waveform,
+Audio, Error and Status, generated over dom's `voiceRecorderPrimitive` (`bun scripts/ui/gen-parts.ts
+voice-recorder --framework angular`), with the hooks in `src/voice-recorder/voiceRecorderParts.ts`.
+The Root has `valueChange`, `statusChange` and `error` outputs. Play a take with `<audio
+hamurVoiceRecorderAudio hamurMediaPlayerMedia>` and give the Media
+Player the take's duration with `[fallbackDuration]`.
 
 ### Payment Card
 
@@ -2281,6 +2300,8 @@ The Time ignores the content of its `<time>` host: it replaces it with its own t
   `volumeChange` (`{ volume, details }`), `mutedChange`, `playbackRateChange`, `textTrackChange`,
   `textTracksChange`, `playingChange`, `currentTimeChange`, `fullscreenChange`,
   `pictureInPictureChange`, `durationChange`; `playError` and `error` emit `{ error, details }`.
+  The `duration` option is the `fallbackDuration` input, because beside `durationChange` an input
+  named `duration` would accept `[(duration)]`, which would set it to that event object.
   `error` is also the name of a DOM event; media `error` events do not bubble to the Root.
 - `actionsRef` is an input (`{ current: null }`) that receives the actions.
 - `MediaPlayerSeek` and `MediaPlayerVolume` subclass `SliderRoot` and provide Slider's primitive
@@ -3365,6 +3386,86 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`Repeater` from `@hamur/ui-angular/repeater` is the array of `RepeaterRoot`, `RepeaterList`,
+`RepeaterItem`, `RepeaterAdd`, `RepeaterRemove`, `RepeaterHandle`, `RepeaterMoveButton` and
+`RepeaterUndo`. A directive cannot render its children from a function: render an Item for each entry
+of the List's `rows()` signal, tracked by `row.key`.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+```html
+<div hamurRepeaterRoot name="lines" [defaultValue]="lines" [createItem]="newLine">
+  <ul hamurRepeaterList #list="hamurRepeaterList">
+    @for (row of list.rows(); track row.key) {
+    <li hamurRepeaterItem [value]="row.item">
+      <input [name]="row.name('title') ?? ''" [value]="row.item.title" />
+      <button hamurRepeaterRemove>Remove</button>
+    </li>
+    }
+  </ul>
+  <button hamurRepeaterAdd>Add line</button>
+  <button hamurRepeaterUndo>Undo remove</button>
+</div>
+```
+
+## Search Highlight
+
+`SearchHighlight` from `@hamur/ui-angular/search-highlight` is the array of `SearchHighlightRoot`
+(`hamurSearchHighlightRoot`), `SearchHighlightSearch` (`hamurSearchHighlightSearch`, a Search Field
+whose value is the query: put the Search Field's input, icon and clear inside), `SearchHighlightContent`,
+`SearchHighlightCount`, `SearchHighlightPrevious` and `SearchHighlightNext`. Put the last two on a
+`<button>`.
+
+```html
+<div hamurSearchHighlightRoot>
+  <div hamurSearchHighlightSearch>
+    <input hamurSearchFieldInput aria-label="Find" />
+  </div>
+  <div hamurSearchHighlightCount></div>
+  <button hamurSearchHighlightPrevious>Previous</button>
+  <button hamurSearchHighlightNext>Next</button>
+  <div hamurSearchHighlightContent>...</div>
+</div>
+```
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
@@ -3419,6 +3520,15 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Save Bar
+
+`SaveBar` from `@hamur/ui-angular/save-bar` is the array of `SaveBarRoot` (`hamurSaveBarRoot`, on an
+`ng-container`), `SaveBarBar`, `SaveBarStatus`, `SaveBarSave` and `SaveBarDiscard`, with the outputs
+`discard` (the event details) and `dirtyChange` (`{ dirty, details }`); `onActionError` is an
+input. `#bar="hamurSaveBarRoot"` gives `bar.actions`, as `actionsRef` does. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`.
 
 ## Reasoning Disclosure
 

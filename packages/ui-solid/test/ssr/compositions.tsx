@@ -9,6 +9,7 @@ import { Breadcrumb } from '../../src/breadcrumb'
 import { Sidebar } from '../../src/sidebar'
 import { Lightbox } from '../../src/lightbox'
 import { CalendarHeatmap } from '../../src/calendar-heatmap'
+import { AvailabilityGrid } from '../../src/availability-grid'
 import { Button } from '../../src/button'
 import { Calendar } from '../../src/calendar'
 import { Carousel } from '../../src/carousel'
@@ -92,8 +93,10 @@ import { Select } from '../../src/select'
 import { Separator } from '../../src/separator'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
+import { SaveBar } from '../../src/save-bar'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Repeater } from '../../src/repeater'
 import { RollingNumber } from '../../src/rolling-number'
 import { Stories } from '../../src/stories'
 import { ZoomableView } from '../../src/zoomable-view'
@@ -111,12 +114,14 @@ import { Stepper } from '../../src/stepper'
 import { Switch } from '../../src/switch'
 import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
+import { VoiceRecorder } from '../../src/voice-recorder'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { InlineCompletion } from '../../src/inline-completion'
 import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SearchHighlight } from '../../src/search-highlight'
 import { PaymentCard } from '../../src/payment-card'
 import { CameraCapture } from '../../src/camera-capture'
 import { AnnouncementBanner } from '../../src/announcement-banner'
@@ -1623,6 +1628,35 @@ export const compositions: Record<string, Composition> = {
       </>
     ),
   },
+  VoiceRecorder: {
+    covers: ['voice-recorder'],
+    render: () => (
+      <VoiceRecorder.Root name="message">
+        <VoiceRecorder.Trigger>Record</VoiceRecorder.Trigger>
+        <VoiceRecorder.Pause />
+        <VoiceRecorder.Cancel />
+        <VoiceRecorder.Time />
+        <VoiceRecorder.Waveform />
+        <VoiceRecorder.Audio />
+        <VoiceRecorder.Error />
+        <VoiceRecorder.Status />
+      </VoiceRecorder.Root>
+    ),
+  },
+  SearchHighlight: {
+    covers: ['search-highlight'],
+    render: () => (
+      <SearchHighlight.Root defaultQuery="Saved">
+        <SearchHighlight.Search>
+          <SearchField.Input aria-label="Find" />
+        </SearchHighlight.Search>
+        <SearchHighlight.Count />
+        <SearchHighlight.Previous>Previous</SearchHighlight.Previous>
+        <SearchHighlight.Next>Next</SearchHighlight.Next>
+        <SearchHighlight.Content>Saved addresses</SearchHighlight.Content>
+      </SearchHighlight.Root>
+    ),
+  },
   PaymentCard: {
     covers: ['payment-card'],
     render: () => (
@@ -2216,6 +2250,19 @@ export const compositions: Record<string, Composition> = {
       </>
     ),
   },
+  SaveBar: {
+    covers: ['save-bar'],
+    render: () => (
+      <SaveBar.Root>
+        <SaveBar.Bar>
+          Unsaved changes
+          <SaveBar.Discard>Discard</SaveBar.Discard>
+          <SaveBar.Save>Save</SaveBar.Save>
+        </SaveBar.Bar>
+        <SaveBar.Status />
+      </SaveBar.Root>
+    ),
+  },
   Header: {
     covers: ['header'],
     render: () => (
@@ -2226,6 +2273,25 @@ export const compositions: Record<string, Composition> = {
         </Header.Row>
         <Header.Row scrollPolicy="hide">Departments</Header.Row>
       </Header.Root>
+    ),
+  },
+  Repeater: {
+    covers: ['repeater'],
+    render: () => (
+      <Repeater.Root name="lines" defaultValue={['a', 'b']}>
+        <Repeater.List>
+          {(line: string, row: { key: string | number }) => (
+            <Repeater.Item value={line}>
+              <Repeater.Handle />
+              <span>{row.key}</span>
+              <Repeater.MoveButton to="next">Down</Repeater.MoveButton>
+              <Repeater.Remove />
+            </Repeater.Item>
+          )}
+        </Repeater.List>
+        <Repeater.Add>Add line</Repeater.Add>
+        <Repeater.Undo>Undo remove</Repeater.Undo>
+      </Repeater.Root>
     ),
   },
   Stories: {
@@ -2502,6 +2568,52 @@ export const compositions: Record<string, Composition> = {
           </Lightbox.Popup>
         </Lightbox.Portal>
       </Lightbox.Root>
+    ),
+  },
+  AvailabilityGrid: {
+    covers: ['availability-grid'],
+    render: () => (
+      <AvailabilityGrid.Root
+        minTime="09:00"
+        maxTime="12:00"
+        slotDuration={60}
+        days={[1, 2]}
+        defaultValue={[{ day: 1, start: '09:00', end: '11:00' }]}
+        name="times"
+      >
+        <AvailabilityGrid.Grid>
+          {(layout) => (
+            <>
+              <AvailabilityGrid.GridHeader>
+                <AvailabilityGrid.GridRow>
+                  <td />
+                  <For each={layout.days}>
+                    {(day) => <AvailabilityGrid.DayHeader day={day.day} />}
+                  </For>
+                </AvailabilityGrid.GridRow>
+              </AvailabilityGrid.GridHeader>
+              <AvailabilityGrid.GridBody>
+                <For each={layout.rows}>
+                  {(row) => (
+                    <AvailabilityGrid.GridRow>
+                      <AvailabilityGrid.TimeHeader time={row.time} />
+                      <For each={layout.days}>
+                        {(day) => <AvailabilityGrid.Cell day={day.day} time={row.time} />}
+                      </For>
+                    </AvailabilityGrid.GridRow>
+                  )}
+                </For>
+              </AvailabilityGrid.GridBody>
+            </>
+          )}
+        </AvailabilityGrid.Grid>
+        <AvailabilityGrid.ActiveCell />
+        <AvailabilityGrid.Legend>
+          <For each={[0, 1, 2, 3, 4]}>
+            {(level) => <AvailabilityGrid.LegendItem level={level} />}
+          </For>
+        </AvailabilityGrid.Legend>
+      </AvailabilityGrid.Root>
     ),
   },
   CalendarHeatmap: {

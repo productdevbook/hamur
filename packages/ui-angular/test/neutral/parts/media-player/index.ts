@@ -36,6 +36,7 @@ export const MediaPlayer = {
     kind: 'part',
     directive: MediaPlayerRoot,
     tag: 'div',
+    rename: { duration: 'fallbackDuration' },
     outputs: {
       onVolumeChange: ['volumeChange', (event) => [event.volume, event.details]],
       onMutedChange: ['mutedChange', (event) => [event.muted, event.details]],

@@ -284,6 +284,10 @@ const components = [
   'SortableListLocked',
   'SortableListControlled',
   'SortableListForm',
+  'Repeater',
+  'RepeaterForm',
+  'RepeaterInvoice',
+  'RepeaterNested',
   'InfiniteScroll',
   'InfiniteScrollManual',
   'InfiniteScrollStart',
@@ -475,6 +479,10 @@ const components = [
   'AnnouncementBannerOutage',
   'AnnouncementBannerArrival',
   'BottomNavigation',
+  'AvailabilityGrid',
+  'AvailabilityGridPoll',
+  'AvailabilityGridActions',
+  'AvailabilityGridForm',
   'Sticky',
   'StickyStacked',
   'StickySidebar',
@@ -500,6 +508,13 @@ const components = [
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
+  'VoiceRecorder',
+  'VoiceRecorderHold',
+  'VoiceRecorderForm',
+  'VoiceRecorderPromptInput',
+  'SearchHighlight',
+  'SearchHighlightFolded',
+  'SearchHighlightVirtualized',
   'RollingNumber',
   'RollingNumberFormat',
   'RollingNumberLive',
@@ -534,6 +549,9 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'SaveBar',
+  'SaveBarAction',
+  'SaveBarLeave',
   'SwipeActions',
   'SwipeActionsGridList',
   'SwipeActionsControlled',
@@ -1037,6 +1055,42 @@ const segmentValuesAre = (page: Page, want: string[], step: string, field = 0) =
     want,
     (got) =>
       `${step}: the segments read ${got.map((t) => t || '_').join(' ')}, expected ${want.join(' ')}`,
+  )
+const repeaterInput = (page: Page, name: string) => page.locator(`.host input[name="${name}"]`)
+const repeaterButton = (page: Page, text: string) =>
+  page.locator('.host button:visible').filter({ hasText: new RegExp(`^\\s*${text}\\s*$`) })
+/** Waits until the shown rows of a Repeater have fields of these names, in order. */
+const repeaterNamesAre = (page: Page, want: string[], step: string) =>
+  until(
+    page,
+    () =>
+      page
+        .locator('.host .repeater input:visible')
+        .evaluateAll((nodes) =>
+          (nodes as unknown as SegmentNode[]).map((el) => el.getAttribute('name') ?? ''),
+        ),
+    want,
+    (got) => `${step}: the fields are named ${got.join(', ')}, expected ${want.join(', ')}`,
+  )
+const repeaterValueIs = (page: Page, name: string, want: string, step: string) =>
+  until(
+    page,
+    () => repeaterInput(page, name).inputValue(),
+    want,
+    (got) => `${step}: ${name} is "${got}", expected "${want}"`,
+  )
+const repeaterFocusIs = (page: Page, name: string, step: string) =>
+  until(
+    page,
+    () =>
+      page.evaluate(
+        () =>
+          (
+            globalThis as unknown as { document: { activeElement: SegmentNode | null } }
+          ).document.activeElement?.getAttribute('name') ?? '',
+      ),
+    name,
+    (got) => `${step}: the focus is on "${got}", expected ${name}`,
   )
 /** The hidden native input of the nth field (inside its root, or the root's next input). */
 const hiddenInput = (page: Page, field = 0) =>
@@ -4140,6 +4194,62 @@ const loadingOverlayOf = (page: Page) => {
     note: page.locator('.host .loading-overlay-note').last(),
   }
 }
+const voiceRecorderOf = (page: Page) => {
+  const root = page.locator('.host .voice-recorder')
+  const button = (name: string) => root.getByRole('button', { name, exact: true })
+  const statusIs = (want: string, step: string) => attributeIs(root, 'data-status', want, step)
+  const trigger = button('Record voice message')
+  const clockIs = (want: string, step: string) =>
+    textIs(root.locator('.voice-recorder-bar .voice-recorder-time [aria-hidden=true]'), want, step)
+  return {
+    root,
+    button,
+    trigger,
+    statusIs,
+    clockIs,
+    // A repeated announcement ends with a word joiner.
+    says: (want: string, step: string) =>
+      until(
+        page,
+        async () =>
+          (await root.locator('[data-slot=voice-recorder-status]').textContent())?.replace(
+            '\u2060',
+            '',
+          ),
+        want,
+        (got) => `${step}: the status says "${got}", expected "${want}"`,
+      ),
+    async record() {
+      await statusIs('idle', 'before a recording')
+      await trigger.click()
+      await statusIs('recording', 'a press')
+      await clockIs('0:01', 'a second of recording')
+      await trigger.click()
+      await statusIs('recorded', 'a second press')
+    },
+  }
+}
+const findBoxOf = (page: Page) => {
+  const root = page.locator('.host .find-box')
+  return {
+    root,
+    input: root.locator('.find-input'),
+    count: root.locator('.find-count'),
+    previous: root.locator('.find-step').first(),
+    next: root.locator('.find-step').last(),
+    /** Waits until the current mark is in an element that reads `want`. */
+    currentIs: (want: string, step: string) =>
+      until(
+        page,
+        () =>
+          page.evaluate<string | undefined>(
+            "[...(CSS.highlights.get('search-highlight-current') ?? [])][0]?.startContainer.parentElement.textContent.trim()",
+          ),
+        want,
+        (got) => `${step}: the current mark is in "${got}", expected "${want}"`,
+      ),
+  }
+}
 const rollingNumberIs = (page: Page, root: Locator, text: string) =>
   until(
     page,
@@ -4266,6 +4376,9 @@ async function sidebarDrawer(
   if (!(await trigger.evaluate((el) => el === el.ownerDocument.activeElement)))
     throw new Error('Escape did not return focus to the Trigger')
 }
+/** An AvailabilityGrid's slot. */
+const availabilityCell = (page: Page) => (day: number | string, time: string) =>
+  page.locator(`.host [role=gridcell][data-day="${day}"][data-time="${time}"]`)
 /** A CalendarHeatmap's day cell, padding included. */
 const heatmapCell = (page: Page, date: string) =>
   page.locator(`.host [role=grid] [role=gridcell][data-date="${date}"]`)
@@ -9875,6 +9988,100 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await submit.click()
     await textIs(output, sortableFormEntries(criteria).join('&'), 'Save after Reset')
     return 'named by the Field label; Save submits priorities once per item in the shown order, two Alt+ArrowUp put Support second and the entries follow, Reset brings the first order back'
+  },
+  async Repeater(page) {
+    const names = ['contacts.0.name', 'contacts.0.email', 'contacts.1.name', 'contacts.1.email']
+    await repeaterNamesAre(page, names, 'on mount')
+    await repeaterInput(page, names[0]).fill('Ada')
+    await repeaterInput(page, names[2]).fill('Grace')
+    await repeaterButton(page, 'Add contact').click()
+    await repeaterNamesAre(page, [...names, 'contacts.2.name', 'contacts.2.email'], 'Add')
+    await repeaterFocusIs(page, 'contacts.2.name', 'Add')
+    await repeaterButton(page, 'Remove').first().click()
+    await repeaterNamesAre(page, names, 'Remove')
+    await repeaterFocusIs(page, 'contacts.0.name', 'Remove')
+    await repeaterValueIs(page, 'contacts.0.name', 'Grace', 'Remove')
+    await repeaterButton(page, 'Undo remove').click()
+    await repeaterFocusIs(page, 'contacts.0.name', 'Undo')
+    await repeaterValueIs(page, 'contacts.0.name', 'Ada', 'Undo')
+    await repeaterValueIs(page, 'contacts.1.name', 'Grace', 'Undo')
+    await page.getByRole('button', { name: 'Reorder item 1' }).focus()
+    await page.keyboard.press('Alt+ArrowDown')
+    await repeaterValueIs(page, 'contacts.1.name', 'Ada', 'Alt+ArrowDown')
+    return 'Add focuses the name of the new contact, Remove focuses the next one and takes the fields out, Undo brings Ada back with the focus, Alt+ArrowDown on a Handle moves Ada to contacts.1'
+  },
+  async RepeaterForm(page) {
+    const save = page.locator('.host button[type=submit]')
+    const output = page.locator('.host .repeater-output')
+    const error = (row: number) =>
+      page.locator('.host .repeater-item:not([hidden])').nth(row).locator('.error')
+    await repeaterButton(page, 'Add phone').click()
+    await repeaterFocusIs(page, 'phones.1.number', 'Add')
+    await repeaterInput(page, 'phones.0.number').fill('5550100')
+    await repeaterInput(page, 'phones.1.number').fill('12')
+    await save.click()
+    await textIs(error(1), 'Enter at least 7 digits.', 'Save')
+    await repeaterFocusIs(page, 'phones.1.number', 'Save')
+    await repeaterButton(page, 'Remove').first().click()
+    await repeaterNamesAre(page, ['phones.0.number', 'phones.0.kind'], 'Remove')
+    await textIs(error(0), 'Enter at least 7 digits.', 'Remove')
+    await repeaterInput(page, 'phones.0.number').fill('5550199')
+    await save.click()
+    await textIs(output, 'phones.0.number=5550199&phones.0.kind=mobile', 'Save again')
+    await page.locator('.host button[type=reset]').click()
+    await until(
+      page,
+      () => output.isVisible(),
+      false,
+      () => 'Reset: the output stayed',
+    )
+    await repeaterValueIs(page, 'phones.0.number', '', 'Reset')
+    return 'a short second number shows its error and takes the focus, the error follows its row to phones.0 when the first is removed, Save then submits that row only, Reset clears it'
+  },
+  async RepeaterInvoice(page) {
+    const count = page.locator('.host .repeater-count')
+    const add = repeaterButton(page, 'Add line')
+    await repeaterInput(page, 'lines.0.price').fill('10')
+    await page.getByRole('button', { name: 'Move item 1 down' }).click()
+    await repeaterValueIs(page, 'lines.1.item', 'Design', 'Move item 1 down')
+    await repeaterValueIs(page, 'lines.1.price', '10', 'Move item 1 down')
+    await attributeIs(
+      page.getByRole('button', { name: 'Move item 2 down' }),
+      'aria-disabled',
+      'true',
+      'the last row',
+    )
+    for (const total of [3, 4, 5]) {
+      await add.click()
+      await textIs(count, `${total} of 5 lines, at least 1`, 'Add')
+      await repeaterFocusIs(page, `lines.${total - 1}.item`, 'Add')
+    }
+    await attributeIs(add, 'aria-disabled', 'true', 'at 5 lines')
+    for (const total of [4, 3, 2, 1]) {
+      await page.getByRole('button', { name: 'Remove item 1' }).click()
+      await textIs(count, `${total} of 5 lines, at least 1`, 'Remove')
+    }
+    await attributeIs(
+      page.getByRole('button', { name: 'Remove item 1' }),
+      'aria-disabled',
+      'true',
+      'at 1 line',
+    )
+    return 'Down moves Design with its price to lines.1, Add focuses each new line and stops at 5, Remove stops at 1, the count of the app follows'
+  },
+  async RepeaterNested(page) {
+    await repeaterNamesAre(page, ['teams.0.name', 'teams.0.members.0.name'], 'on mount')
+    await repeaterButton(page, 'Add member').click()
+    await repeaterFocusIs(page, 'teams.0.members.1.name', 'Add member')
+    await repeaterButton(page, 'Add team').click()
+    await repeaterFocusIs(page, 'teams.1.name', 'Add team')
+    await repeaterInput(page, 'teams.1.members.0.name').fill('Lin')
+    await repeaterButton(page, 'Remove team').first().click()
+    await repeaterNamesAre(page, ['teams.0.name', 'teams.0.members.0.name'], 'Remove team')
+    await repeaterValueIs(page, 'teams.0.members.0.name', 'Lin', 'Remove team')
+    await repeaterButton(page, 'Undo team').click()
+    await repeaterValueIs(page, 'teams.1.members.0.name', 'Lin', 'Undo team')
+    return 'Add member focuses teams.0.members.1, Add team focuses teams.1, removing the first team names Lin teams.0.members.0 and Undo names Lin teams.1.members.0 again'
   },
   async JsonTreeView(page) {
     const tree = page.locator('.host [role=tree]')
@@ -17428,6 +17635,67 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
     return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
   },
+  async AvailabilityGrid(page) {
+    const host = page.locator('.host')
+    const cell = availabilityCell(page)
+    const total = host.locator('.availability-stack > .muted')
+    await textIs(total, '13 hours a week', 'on mount')
+    await attributeIs(cell(1, '09:00'), 'aria-selected', 'true', 'on mount')
+    await attributeIs(cell(2, '09:00'), 'aria-selected', 'false', 'on mount')
+    await cell(2, '09:00').hover()
+    await page.mouse.down()
+    await cell(2, '09:30').hover()
+    await attributeIs(cell(2, '09:30'), 'data-preview', 'add', 'during a drag')
+    await textIs(total, '13 hours a week', 'during a drag')
+    await page.mouse.up()
+    await textIs(total, '14 hours a week', 'after the release')
+    await cell(2, '09:00').focus()
+    await page.keyboard.press('Delete')
+    await textIs(total, '13.5 hours a week', 'Delete')
+    return 'thirteen hours painted; a drag previews two slots and adds an hour on release, and Delete takes half of it back'
+  },
+  async AvailabilityGridPoll(page) {
+    const host = page.locator('.host')
+    const cell = availabilityCell(page)
+    await attributeIs(cell('2026-03-12', '16:00'), 'data-level', '3', 'on mount')
+    await attributeIs(cell('2026-03-12', '09:00'), 'data-level', '0', 'on mount')
+    await attributeIs(cell('2026-03-12', '16:00'), 'aria-selected', null, 'on mount')
+    await attributeIs(cell('2026-03-12', '16:00'), 'aria-description', 'Ben, Dee, Eve', 'on mount')
+    await cell('2026-03-12', '16:00').hover()
+    const active = (await host.locator('.availability-active').textContent()) ?? ''
+    if (!active.includes('3 of 5 available')) throw new Error(`the ActiveCell says "${active}"`)
+    if ((await host.locator('.availability-level').count()) !== 5)
+      throw new Error('the Legend does not have five levels')
+    return 'three of five free on Thursday at 16:00, named and shown in the ActiveCell, with five legend levels'
+  },
+  async AvailabilityGridActions(page) {
+    const host = page.locator('.host')
+    const cell = availabilityCell(page)
+    await attributeIs(cell(1, '12:00'), 'aria-disabled', 'true', 'lunch')
+    await host.getByRole('button', { name: 'Copy Monday to the week' }).click()
+    await attributeIs(cell(5, '09:00'), 'aria-selected', 'true', 'after Copy Monday')
+    await host.getByRole('button', { name: 'Erase' }).click()
+    await cell(5, '09:00').click()
+    await attributeIs(cell(5, '09:00'), 'aria-selected', 'false', 'a click with Erase')
+    await cell(5, '09:00').click()
+    await attributeIs(cell(5, '09:00'), 'aria-selected', 'false', 'a second click with Erase')
+    await host.getByRole('button', { name: 'Clear' }).click()
+    await attributeIs(cell(1, '09:00'), 'aria-selected', 'false', 'after Clear')
+    return 'lunch cannot be painted; Copy Monday fills Friday, Erase only removes, and Clear empties the grid'
+  },
+  async AvailabilityGridForm(page) {
+    const host = page.locator('.host')
+    const cell = availabilityCell(page)
+    const send = host.getByRole('button', { name: 'Send' })
+    await send.click()
+    await host.getByText('Paint at least one time.').waitFor()
+    await cell(1, '09:00').click()
+    await send.click()
+    await textIs(host.locator('.output'), '[{"day":1,"start":"09:00","end":"10:00"}]', 'after Send')
+    await host.getByRole('button', { name: 'Reset' }).click()
+    await attributeIs(cell(1, '09:00'), 'aria-selected', 'false', 'after Reset')
+    return 'an empty Send shows the error; one slot is sent as JSON and Reset empties it'
+  },
   async PaymentCard(page) {
     const { number, expiry, cvc, brand, error } = cardParts(page)
     await inputValueIs(number, '', 'on mount')
@@ -18005,6 +18273,82 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (page.url() !== url) throw new Error(`the page left for ${page.url()}`)
     return 'a press on the surface runs the router handler of the Link and the page stays'
   },
+  async SaveBar(page) {
+    const host = page.locator('.host')
+    const bar = host.locator('.save-bar')
+    const inputs = host.locator('.save-bar-forms input')
+    const status = host.locator('[data-slot=save-bar-status]')
+    await attributeIs(bar, 'data-hidden', '', 'on mount')
+    await inputs.nth(0).fill('Grace Hopper')
+    await attributeIs(bar, 'data-hidden', null, 'after an edit')
+    await inputs.nth(0).fill('Ada Lovelace')
+    await attributeIs(bar, 'data-hidden', '', 'with the first value typed back')
+    await inputs.nth(0).fill('Grace Hopper')
+    await inputs.nth(2).fill('Paris')
+    await bar.getByRole('button', { name: 'Discard' }).click()
+    await attributeIs(bar, 'data-hidden', '', 'after Discard')
+    await inputValueIs(inputs.nth(0), 'Ada Lovelace', 'after Discard')
+    await inputValueIs(inputs.nth(2), 'London', 'after Discard')
+    await inputs.nth(0).fill('Grace Hopper')
+    await inputs.nth(2).fill('Paris')
+    await bar.getByRole('button', { name: 'Save' }).click()
+    await attributeIs(bar, 'data-pending', '', 'after Save')
+    await textIs(status, 'Changes saved', 'after both saves')
+    await attributeIs(bar, 'data-hidden', '', 'after both saves')
+    await inputs.nth(2).fill('Rome')
+    await bar.getByRole('button', { name: 'Discard' }).click()
+    await inputValueIs(inputs.nth(2), 'Paris', 'after a Discard that follows a save')
+    return 'an edit shows the bar and typing the value back hides it; Discard puts both forms back, Save saves both and says so, and a later Discard returns to the saved value'
+  },
+  async SaveBarAction(page) {
+    const host = page.locator('.host')
+    const bar = host.locator('.save-bar')
+    const inputs = host.locator('.save-bar-forms input')
+    const save = bar.getByRole('button', { name: 'Save' })
+    await inputs.nth(1).fill('admin')
+    await save.click()
+    await host.locator('.error', { hasText: 'This address is taken.' }).waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => inputs.nth(1).evaluate((el) => el === document.activeElement),
+      true,
+      () => 'the field with the error is not focused',
+    )
+    await attributeIs(bar, 'data-hidden', null, 'after the error')
+    await inputs.nth(1).fill('bakery')
+    await save.click()
+    await textIs(
+      host.locator('.save-bar-log'),
+      '{"shop":"Corner Bakery","slug":"bakery"}',
+      'after the second save',
+    )
+    await attributeIs(bar, 'data-hidden', '', 'after the second save')
+    return 'a returned error shows on its field, which gets focus, and keeps the bar; the next Save sends both forms'
+  },
+  async SaveBarLeave(page) {
+    const host = page.locator('.host')
+    const input = host.locator('.save-bar-forms input')
+    const view = (name: string) => host.getByRole('link', { name })
+    const dialog = page.getByRole('alertdialog')
+    await view('Plan').click()
+    await attributeIs(view('Plan'), 'aria-current', 'page', 'with no changes')
+    await view('Account').click()
+    await input.fill('Grace')
+    await view('Plan').click()
+    await dialog.getByRole('button', { name: 'Stay' }).click()
+    await attributeIs(view('Account'), 'aria-current', 'page', 'after Stay')
+    await inputValueIs(input, 'Grace', 'after Stay')
+    await view('Plan').click()
+    await dialog.getByRole('button', { name: 'Save and leave' }).click()
+    await attributeIs(view('Plan'), 'aria-current', 'page', 'after Save and leave')
+    await view('Account').click()
+    await input.fill('Alan')
+    await view('Plan').click()
+    await dialog.getByRole('button', { name: 'Discard and leave' }).click()
+    await attributeIs(view('Plan'), 'aria-current', 'page', 'after Discard and leave')
+    await attributeIs(host.locator('.save-bar'), 'data-hidden', '', 'after Discard and leave')
+    return 'without changes a view opens at once; with them Stay keeps the edit, Save and leave and Discard and leave open the other view'
+  },
   async SwipeActions(page) {
     const host = page.locator('.host')
     const rows = host.locator('.swipe-actions')
@@ -18302,6 +18646,121 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(rows.nth(1), 'data-hidden', null, 'a scroll up')
     return 'in a view taller than the media query the header hides and returns'
   },
+  async VoiceRecorder(page) {
+    const { root, button, trigger, statusIs, clockIs, says } = voiceRecorderOf(page)
+    const player = root.locator('.voice-recorder-player')
+    await statusIs('idle', 'on mount')
+    await attributeIs(root, 'aria-label', 'Voice message', 'on mount')
+    await attributeIs(button('Pause recording'), 'aria-disabled', 'true', 'on mount')
+    await player.waitFor({ state: 'hidden' })
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await statusIs('recording', 'Enter')
+    await attributeIs(trigger, 'aria-pressed', 'true', 'Enter')
+    await clockIs('0:01', 'a second of recording')
+    await button('Pause recording').click()
+    await statusIs('paused', 'Pause')
+    await says('Paused', 'Pause')
+    await button('Resume recording').click()
+    await statusIs('recording', 'Resume')
+    await says('Recording resumed', 'Resume')
+    await button('Discard recording').click()
+    await statusIs('idle', 'Discard')
+    await says('Recording discarded', 'Discard')
+    await focusIs(trigger, true, 'Discard')
+    await page.keyboard.press('Enter')
+    await clockIs('0:01', 'a second recording')
+    // Clear of the second: the file's own length differs from the clock by some milliseconds.
+    await page.waitForTimeout(500)
+    await page.keyboard.press('Escape')
+    await statusIs('recorded', 'Escape')
+    await player.waitFor()
+    await mediaTimeIs(player, 'duration', '0:01', 'the recording')
+    await player.getByRole('button', { name: 'Play', exact: true }).click()
+    await until(
+      page,
+      () => player.locator('audio').evaluate((el) => (el as unknown as MediaNode).currentTime > 0),
+      true,
+      () => 'the recording does not play',
+    )
+    await button('Discard recording').click()
+    await statusIs('idle', 'Discard of the recording')
+    await player.waitFor({ state: 'hidden' })
+    return 'Enter records with a running clock; Pause, Resume and Discard; Escape stops and keeps the recording, which the Media Player plays with its length; Discard removes both'
+  },
+  async VoiceRecorderHold(page) {
+    const { root, trigger, statusIs, clockIs, says } = voiceRecorderOf(page)
+    const player = root.locator('.voice-recorder-player')
+    await clockIs('2:00', 'on mount')
+    await trigger.scrollIntoViewIfNeeded()
+    const box = (await trigger.boundingBox())!
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    const hold = async () => {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await statusIs('recording', 'a hold')
+      await attributeIs(root, 'data-holding', '', 'a hold')
+      await clockIs('1:59', 'a second of holding')
+    }
+    await hold()
+    await page.mouse.up()
+    await statusIs('recorded', 'the release')
+    await player.waitFor()
+    await root.getByRole('button', { name: 'Discard recording', exact: true }).click()
+    await statusIs('idle', 'Discard')
+    await player.waitFor({ state: 'hidden' })
+    await hold()
+    await page.mouse.move(x - 200, y, { steps: 8 })
+    await attributeIs(root, 'data-cancel-armed', '', 'a slide back')
+    await page.mouse.up()
+    await statusIs('idle', 'the release after a slide back')
+    await says('Recording discarded', 'the release after a slide back')
+    await page.mouse.click(x, y)
+    await statusIs('recording', 'a short press')
+    await attributeIs(root, 'data-holding', null, 'a short press')
+    await clockIs('1:59', 'a second after a short press')
+    await page.mouse.click(x, y)
+    await statusIs('recorded', 'the next press')
+    return 'the clock counts down from 2:00 while the button is held and the release keeps the recording; a slide back arms the discard, which the release does; a short press stays on until the next'
+  },
+  async VoiceRecorderForm(page) {
+    const { statusIs, record } = voiceRecorderOf(page)
+    const host = page.locator('.host')
+    const missing = host.getByText('Record a message before you send.')
+    const output = host.locator('.voice-recorder-output')
+    const send = host.getByRole('button', { name: 'Send', exact: true })
+    await missing.waitFor({ state: 'hidden' })
+    await send.click()
+    await missing.waitFor()
+    await output.waitFor({ state: 'hidden' })
+    await record()
+    await send.click()
+    await output.waitFor()
+    const sent = (await output.textContent())?.trim() ?? ''
+    if (!/^message=\S+ \([1-9]\d* bytes, audio\/\S+\)$/.test(sent))
+      throw new Error(`the form sent "${sent}"`)
+    await missing.waitFor({ state: 'hidden' })
+    await host.getByRole('button', { name: 'Reset', exact: true }).click()
+    await statusIs('idle', 'Reset')
+    await output.waitFor({ state: 'hidden' })
+    return 'Send without a recording shows the message of the Field; a recording is sent as an audio file under message; Reset discards it'
+  },
+  async VoiceRecorderPromptInput(page) {
+    const { statusIs, record } = voiceRecorderOf(page)
+    const sent = page.locator('.host p.muted').last()
+    await textIs(sent, 'Nothing sent yet', 'on mount')
+    await record()
+    await page.locator('.host').getByRole('textbox', { name: 'Message' }).fill('Listen')
+    await page.locator('.host').getByRole('button', { name: 'Send', exact: true }).click()
+    await until(
+      page,
+      async () => /^Sent: Listen with [^,\s]+$/.test((await sent.textContent())?.trim() ?? ''),
+      true,
+      () => 'the message was not sent with one file',
+    )
+    await statusIs('idle', 'Send')
+    return 'a recording is sent as the one file of the message, and the recorder is empty after it'
+  },
   async RollingNumber(page) {
     const total = page.locator('.host .rolling-number-large')
     await rollingNumberIs(page, total, '$50.00')
@@ -18418,6 +18877,63 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(note, 'Imported 120 contacts.', 'a whole import')
     await focusIs(start, true, 'a whole import')
     return 'Tab goes from the blocked region to Cancel, which ends the import and returns focus to its button; a second import moves the progress bar and finishes'
+  },
+  async SearchHighlight(page) {
+    const { root, input, count, previous, next, currentIs } = findBoxOf(page)
+    await textIs(count, '', 'on mount')
+    await attributeIs(next, 'aria-disabled', 'true', 'on mount')
+    await input.fill('turn')
+    await textIs(count, '1/2', 'typing turn')
+    await currentIs('Turn off the oven, brush out the deck and leave its door ajar.', 'typing turn')
+    await next.click()
+    await textIs(count, '2/2', 'Next')
+    await currentIs('Feed the starter, date the jar and return it to the cold room.', 'Next')
+    await previous.click()
+    await textIs(count, '1/2', 'Previous')
+    await input.press('Enter')
+    await textIs(count, '2/2', 'Enter in the field')
+    await root.locator('.find-option').click()
+    await textIs(count, '1/1', 'Match case')
+    await currentIs('Feed the starter, date the jar and return it to the cold room.', 'Match case')
+    await input.fill('flour')
+    await textIs(count, 'No results', 'typing flour with Match case')
+    await root.locator('.find-option').click()
+    await textIs(count, '1/1', 'Match case off')
+    await root.locator('.find-clear').click()
+    await textIs(count, '', 'the Clear')
+    return 'typing marks the matches and counts them, Next, Previous and Enter move the current one, Match case leaves the one in that case, and the Clear ends the search'
+  },
+  async SearchHighlightFolded(page) {
+    const { root, input, count, next, currentIs } = findBoxOf(page)
+    const trigger = root.locator('.find-fold button')
+    const details = root.locator('details')
+    await attributeIs(trigger, 'aria-expanded', 'false', 'on mount')
+    await input.fill('rye')
+    await textIs(count, '1/3', 'typing rye')
+    await attributeIs(trigger, 'aria-expanded', 'false', 'typing rye')
+    await next.click()
+    await textIs(count, '2/3', 'Next')
+    await attributeIs(trigger, 'aria-expanded', 'true', 'Next')
+    await currentIs('Order a whole rye loaf by noon and collect it the next day.', 'Next')
+    await attributeIs(details, 'open', null, 'Next')
+    await next.click()
+    await textIs(count, '3/3', 'a second Next')
+    await attributeIs(details, 'open', '', 'a second Next')
+    return 'the folded text is counted; a step to it opens the Collapsible, then the details'
+  },
+  async SearchHighlightVirtualized(page) {
+    const { root, input, count, previous, next, currentIs } = findBoxOf(page)
+    await root.locator('.find-row').first().waitFor()
+    await input.fill('500')
+    await textIs(count, '1/30', 'typing 500')
+    await previous.click()
+    await textIs(count, '30/30', 'Previous from the first')
+    await currentIs('9970 GET /assets/app.js 500', 'Previous from the first')
+    await root.locator('.find-row', { hasText: '9970 GET' }).waitFor()
+    await next.click()
+    await textIs(count, '1/30', 'Next from the last')
+    await currentIs('500 GET /api/projects 200', 'Next from the last')
+    return 'the matches of all 10,000 rows are counted; a step scrolls to a row that was not rendered and marks it there'
   },
   async CameraCapture(page) {
     const { button, statusIs, take } = cameraOf(page)
@@ -20686,6 +21202,8 @@ const INTERACTIVE = 'button, input, select, textarea, a[href], [role=button], [t
  * Clear is the same: its Input renders the segments in the browser.
  */
 const CLIENT_ROWS = new Set([
+  'html/AvailabilityGrid',
+  'html/AvailabilityGridPoll',
   'html/CalendarHeatmap',
   'html/CalendarHeatmapRange',
   'html/DurationFieldUnits',
@@ -20900,7 +21418,7 @@ const jobs = Math.max(
     Math.min(4, Math.floor(availableParallelism() / 2)),
 )
 
-// The Camera Capture examples get Chromium's own test picture, with no prompt.
+// The Camera Capture and Voice Recorder examples get Chromium's own test picture and tone, with no prompt.
 const browser = await chromium.launch({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 })

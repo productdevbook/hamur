@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; `rolling-number`; `reasoning-disclosure`; `inline-completion`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `availability-grid`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `voice-recorder`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; `rolling-number`; `reasoning-disclosure`; `inline-completion`; `search-highlight`; `repeater`; `save-bar`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -768,6 +768,14 @@ what the input would.
   `getLevel`, `getAriaValueText` and `labels` are properties; `valuechange` and `highlightchange`
   report the changes. A LegendItem's `level` is its key. A Caption cannot be written inside the
   `<table>` in HTML (the parser moves it out), so `labels.grid` names the grid.
+- **Availability Grid.** `<hamur-availability-grid>` and its parts. A Grid wrapping an empty
+  `<table>` renders its own header and body from the layout; a `-day-header` takes `day` and a
+  `-time-header` `time`, and each puts what you wrote in its `<th>` in a `<button>`. `value`,
+  `days`, `responses`, `labels`, `isSlotUnavailable` and `getLevel` are properties; `valuechange`
+  reports the changes. Form-associated: the form gets the free times under the Root's `name`. A
+  Caption cannot be written inside the `<table>` in HTML (the parser moves it out), so
+  `labels.grid` names the grid.
+
 - **Inline Completion.** `<hamur-inline-completion>` wraps `<hamur-inline-completion-input>` (a
   `<textarea>` or `<input>`), or a `<hamur-prompt-input-input>`, then
   `<hamur-inline-completion-ghost>` and `<hamur-inline-completion-accept>` (a `<button>`). The Input
@@ -807,6 +815,12 @@ what the input would.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.
+- **Voice Recorder.** `<hamur-voice-recorder>` around its `-trigger`, `-pause`, `-cancel` (each
+  wraps your `<button>`), `-time`, `-waveform` (wraps your `<svg>`), `-audio` (wraps your
+  `<audio>`), `-error` and `-status`. It adds its file input itself. The recording is the `value` property; one
+  set before the element connects is the default, which a form reset restores. To play a take in a Media
+  Player, put `<hamur-media-player-media>` with your `<audio>` inside `-audio`.
+
 - **Payment Card.** `<hamur-payment-card>` around `<hamur-payment-card-number>`, `-expiry` and
   `-cvc`, each wrapping your `<input>` and submitting its digits under its `name`, and
   `<hamur-payment-card-brand>`. `brandchange` reports the brand (`detail: { value, details }`), as does
@@ -1149,6 +1163,78 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`import '@hamur/ui-web/repeater'` defines `<hamur-repeater>` and its `-list`, `-item`, `-add`,
+`-remove`, `-handle`, `-move-button` and `-undo`.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+A `<template>` in the List is rendered once per row. A `data-field="price"` element in it is named
+after the row, each row element has the item as its `value`, and the bubbling `rowrender` event
+(`{ row, element }`) is where the app writes the item into the row. Without a template the rows are
+the ones you write.
+
+```html
+<hamur-repeater name="lines">
+  <hamur-repeater-list>
+    <template>
+      <hamur-repeater-item>
+        <input data-field="title" />
+        <hamur-repeater-remove><button>Remove</button></hamur-repeater-remove>
+      </hamur-repeater-item>
+    </template>
+  </hamur-repeater-list>
+  <hamur-repeater-add><button>Add line</button></hamur-repeater-add>
+  <hamur-repeater-undo><button>Undo remove</button></hamur-repeater-undo>
+</hamur-repeater>
+```
+
+## Search Highlight
+
+`import '@hamur/ui-web/search-highlight'` defines `<hamur-search-highlight>`,
+`<hamur-search-highlight-search>` (a Search Field whose value is the query: put
+`<hamur-search-field-input>`, `-icon` and `-clear` inside), `<hamur-search-highlight-content>`,
+`<hamur-search-highlight-count>`, `<hamur-search-highlight-previous>` and
+`<hamur-search-highlight-next>` (each around your `<button>`). `querychange`, `indexchange` and
+`countchange` report the changes.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 `import '@hamur/ui-web/section-nav'` defines `<hamur-section-nav>` (`role="navigation"`),
@@ -1217,6 +1303,15 @@ The component writes no layout style, so the app positions the two:
   display: none;
 }
 ```
+
+## Save Bar
+
+`SaveBar` from `@hamur/ui-web/save-bar`: `<hamur-save-bar>` around a `<hamur-save-bar-bar>` and,
+beside it, an empty `<hamur-save-bar-status>`; `<hamur-save-bar-save>` and
+`<hamur-save-bar-discard>` wrap your `<button>`. Set `forms`, `saveAction`, `onDiscard`,
+`onActionError`, `labels`, `hotkey` and `actionsRef` (before the element connects) as properties.
+`dirtychange` is dispatched with `{ value, details }`. Position the Bar in your CSS and hide it with
+`[data-hidden]`.
 
 ## Rolling Number
 

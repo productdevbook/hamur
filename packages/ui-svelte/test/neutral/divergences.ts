@@ -525,6 +525,12 @@ export const logDivergences = [
   '<Log /> > the place while released, overflow-anchor none > keeps ',
 ]
 
+export const searchHighlightDivergences = [
+  // The same unkeyed `{#each}`: with a line added above, the match's text node shows another line.
+  // `search-highlight-idioms.svelte.test.ts` checks this case with a keyed one.
+  '<SearchHighlight /> > on a clock > changing content > keeps the current match when text comes before and after it',
+]
+
 export const messageThreadDivergences = [
   // The same unkeyed `{#each}`: a message that goes or comes before another creates that one's
   // element again, without its focus. `message-thread-idioms.svelte.test.ts` has a keyed one.
@@ -568,6 +574,7 @@ export const knownDivergences = [
   ...decision91TopLayer,
   ...infiniteScrollDivergences,
   ...logDivergences,
+  ...searchHighlightDivergences,
   ...messageThreadDivergences,
   ...compositeDivergences,
   ...splitterDivergences,

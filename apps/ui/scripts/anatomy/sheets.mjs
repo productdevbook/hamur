@@ -9386,6 +9386,67 @@ export function bottomNavigationCover() {
   ])
 }
 
+export function voiceRecorderDrawing() {
+  const x0 = 60,
+    x1 = 420,
+    top = 110,
+    h = 64,
+    cy = top + h / 2,
+    bars = [8, 14, 26, 34, 20, 30, 40, 24, 16, 28, 36, 18, 10, 22],
+    wx = 192
+  return frame({
+    name: 'Voice Recorder',
+    total: 7,
+    scale: 1.5,
+    rowH: 20,
+    parts: [
+      ['Root', 'div · group'],
+      ['Trigger', 'button · aria-pressed'],
+      ['Pause', 'button'],
+      ['Cancel', 'button'],
+      ['Waveform', 'svg · aria-hidden'],
+      ['Time', 'span · role timer'],
+      ['Status', 'live region'],
+    ],
+    body: [
+      rect(x0, top, x1 - x0, h, 8, 'part'),
+      rect(x0 + 12, top + 8, 40, 48, 6, 'part tintp'),
+      circle(x0 + 32, cy, 9, 'part fw'),
+      rect(x0 + 60, top + 8, 32, 48, 6, 'part'),
+      bar(x0 + 70, cy, 4, 18),
+      bar(x0 + 78, cy, 4, 18),
+      rect(x0 + 98, top + 8, 28, 48, 6, 'part'),
+      icon(XMARK, x0 + 112, cy, 18, 'tick ink'),
+      rect(wx - 2, top + 8, 164, 48, 3, 'thin dashed'),
+      ...bars.map((size, index) => bar(wx + 4 + index * 11.5, cy, 5, size)),
+      text(x1 - 30, cy + 4, '0:07', 'dim'),
+      rect(x0 + 60, top + h + 18, 130, 24, 4, 'thin dashed'),
+      text(x0 + 68, top + h + 34, 'Recording stopped', 'dim start'),
+      text(x0, top - 24, '--voice-recorder-level', 'dim start'),
+      text(x0, top - 10, '[data-status] · [data-holding]', 'dim start'),
+    ],
+    bals: [
+      [1, x1, top + 4, 70],
+      [2, x0 + 32, top + 8, 92],
+      [3, x0 + 76, top + h - 8, 198],
+      [4, x0 + 112, top + h - 8, 220],
+      [5, wx + 150, top + h - 10, 176],
+      [6, x1 - 16, cy, 140],
+      [7, x0 + 190, top + h + 30, 252],
+    ],
+  })
+}
+export function voiceRecorderCover() {
+  const bars = [6, 12, 22, 30, 18, 26, 34, 20, 14, 24, 10]
+  return cover('Voice Recorder', [
+    rect(40, 30, 200, 40, 8, 'part'),
+    rect(46, 36, 28, 28, 6, 'part tintp'),
+    circle(60, 50, 6, 'part fw'),
+    ...bars.map((size, index) => bar(86 + index * 10, 50, 4, size)),
+    text(218, 54, '0:07', 'dim'),
+  ])
+}
+
 // ════ Stories ════════════════════════════════════════════════════════════════════════════════
 // A 9:16 Root with the segments of Progress at its top, the AutoplayControl under them, the
 // current Item filling the Viewport and the two zones over it
@@ -9542,6 +9603,58 @@ export function stickyCover() {
     bar(172, 35, 26, 3),
     bar(80, 56, 110, 3),
     bar(80, 68, 84, 3),
+  ])
+}
+
+// ════ SaveBar ════════════════════════════════════════════════════════════════════════════════
+// A scroll frame with a form, and the Bar at its bottom edge holding a message, Discard and Save;
+// the Status sits beside the Bar, visually hidden
+export function saveBarDrawing() {
+  const x0 = 130,
+    w = 240,
+    top = 76
+  return frame({
+    name: 'Save Bar',
+    total: 4,
+    scale: 1,
+    parts: [
+      ['Save', 'button · aria-disabled'],
+      ['Discard', 'button · reset()'],
+      ['Bar', 'region · inert'],
+      ['Status', 'role status'],
+    ],
+    body: [
+      rect(x0, top, w, 190, 4, 'thin'),
+      ...[0, 1, 2].flatMap((k) => [
+        bar(x0 + 14, top + 22 + k * 40, 50, 4),
+        rect(x0 + 14, top + 30 + k * 40, w - 28, 20, 4, 'ink'),
+      ]),
+      rect(x0, top + 146, w, 44, 0, 'part'),
+      bar(x0 + 14, top + 168, 80, 4),
+      rect(x0 + 122, top + 156, 50, 24, 4, 'ink'),
+      rect(x0 + 180, top + 156, 50, 24, 4, 'part fw'),
+      rect(x0, top + 204, w, 16, 3, 'thin dashed'),
+      text(x0, top - 28, '--sticky-offset', 'dim start'),
+      text(x0, top - 14, '[data-dirty] · [data-hidden]', 'dim start'),
+      dimV(x0 - 22, top + 146, top + 190, x0 - 4, '44'),
+    ],
+    bals: [
+      [1, x0 + 230, top + 168, top + 120],
+      [2, x0 + 160, top + 156, top + 92],
+      [3, x0 + w, top + 184],
+      [4, x0 + w, top + 212],
+    ],
+  })
+}
+export function saveBarCover() {
+  return cover('Save Bar', [
+    rect(70, 10, 140, 80, 4, 'thin'),
+    rect(80, 22, 120, 12, 3, 'ink'),
+    rect(80, 42, 120, 12, 3, 'ink'),
+    rect(70, 66, 140, 24, 0, 'part'),
+    bar(80, 78, 40, 3),
+    rect(140, 71, 28, 14, 3, 'ink'),
+    rect(172, 71, 30, 14, 3, 'part fw'),
   ])
 }
 
@@ -9939,6 +10052,224 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+// ════ Repeater ═══════════════════════════════════════════════════════════════════════════════
+// Root round the List of two rows, each an Item with its Handle, two fields, the MoveButtons and
+// Remove; Add and Undo under the list
+export function repeaterDrawing() {
+  const x0 = 70,
+    w = 270,
+    x1 = x0 + w,
+    top = 56,
+    h = 58,
+    rh = 66,
+    ly = (i) => top + rh * i,
+    bottom = top + rh * 2 - 8,
+    by = bottom + 16
+  const row = (k) => [
+    rect(x0, ly(k), w, h, 6, 'part'),
+    rect(x0 + 8, ly(k) + 20, 16, 18, 4, 'thin'),
+    ...[0, 1].flatMap((i) => [
+      bar(x0 + 34 + i * 84, ly(k) + 14, 30, 4),
+      rect(x0 + 34 + i * 84, ly(k) + 24, 76, 20, 4, 'thin'),
+    ]),
+    rect(x1 - 62, ly(k) + 8, 22, 16, 3, 'thin'),
+    rect(x1 - 36, ly(k) + 8, 22, 16, 3, 'thin'),
+    rect(x1 - 62, ly(k) + 32, 48, 18, 4, 'part fw'),
+  ]
+  return frame({
+    name: 'Repeater',
+    total: 7,
+    scale: 1,
+    parts: [
+      ['Root', 'div · status region'],
+      ['List', 'ul · role list'],
+      ['Item', 'li · role listitem'],
+      ['Handle', 'button · aria-pressed'],
+      ['MoveButton', 'to previous or next'],
+      ['Remove', 'button'],
+      ['Add, Undo', 'button'],
+    ],
+    body: [
+      rect(x0 - 10, top - 18, w + 20, by + 26 - top + 24, 8, 'thin dashed'),
+      rect(x0 - 4, top - 6, w + 8, bottom - top + 12, 6, 'thin dashed'),
+      ...row(0),
+      ...row(1),
+      rect(x0, by, 64, 22, 4, 'part fw'),
+      rect(x0 + 72, by, 64, 22, 4, 'thin'),
+      text(x0, top - 24, 'name="lines" · lines.0.price', 'dim start', 6.5),
+      text(x1 + 10, by + 40, '[data-removed] · [data-at-max]', 'dim end', 6.5),
+    ],
+    bals: [
+      [1, x1 + 10, top - 14, 40],
+      [2, x1 + 4, top - 3, 72],
+      [3, x1, ly(1) + 6, 104],
+      [4, x0 + 16, ly(0) + 29, 136],
+      [5, x1 - 25, ly(0) + 16, 168],
+      [6, x1 - 38, ly(1) + 41, 196],
+      [7, x0 + 104, by + 11, 224],
+    ],
+  })
+}
+export function repeaterCover() {
+  const x0 = 70,
+    w = 140,
+    h = 24
+  return cover('Repeater', [
+    ...[0, 1].flatMap((k) => [
+      rect(x0, 8 + k * 30, w, h, 5, 'part'),
+      bar(x0 + 10, 20 + k * 30, 40, 4),
+      bar(x0 + 60, 20 + k * 30, 40, 4),
+      rect(x0 + w - 24, 13 + k * 30, 16, 14, 3, 'thin'),
+    ]),
+    rect(x0, 70, 46, 18, 4, 'part fw'),
+  ])
+}
+
+// ════ Availability Grid ══════════════════════════════════════════════════════════════════════
+// Root around the Grid: a Caption, a header row of DayHeaders, rows of a TimeHeader and Cells with a
+// painted rectangle, then the ActiveCell text and a Legend of five levels
+export function availabilityGridDrawing() {
+  const x0 = 84,
+    top = 64,
+    side = 52,
+    cw = 58,
+    ch = 24,
+    days = 5,
+    rows = 6,
+    x1 = x0 + side + cw * days,
+    by = top + 24,
+    bottom = by + ch * rows
+  const heads = [...Array(days).keys()].map((d) => bar(x0 + side + cw * d + 17, top + 12, 24, 4))
+  const times = [...Array(rows).keys()].map((r) => bar(x0 + 14, by + ch * r + 12, 24, 4))
+  const slots = [...Array(days * rows).keys()].map((i) => {
+    const d = i % days,
+      r = Math.floor(i / days)
+    const painted = d >= 1 && d <= 2 && r >= 1 && r <= 3
+    return rect(
+      x0 + side + cw * d + 2,
+      by + ch * r + 2,
+      cw - 4,
+      ch - 4,
+      3,
+      painted ? 'part tintp' : 'thin dashed',
+    )
+  })
+  return frame({
+    name: 'Availability Grid',
+    total: 12,
+    scale: 1,
+    rowH: 13,
+    parts: [
+      ['Root', 'div · form'],
+      ['Caption', 'names the grid'],
+      ['Grid', 'table · grid'],
+      ['GridHeader', 'thead'],
+      ['GridBody', 'tbody'],
+      ['GridRow', 'tr'],
+      ['DayHeader', 'th · button'],
+      ['TimeHeader', 'th · button'],
+      ['Cell', 'td · gridcell'],
+      ['ActiveCell', 'aria-hidden'],
+      ['Legend', 'div'],
+      ['LegendItem', 'data-level'],
+    ],
+    body: [
+      rect(x0 - 8, 30, x1 - x0 + 16, bottom + 56 - 30, 8, 'thin dashed'),
+      bar(x0, 46, 96, 5),
+      rect(x0, top, x1 - x0, bottom - top, 4, 'part'),
+      line(x0, by, x1, by),
+      ...heads,
+      ...times,
+      ...slots,
+      bar(x0, bottom + 32, 120, 4),
+      ...[0, 1, 2, 3, 4].map((k) => rect(x1 - 92 + k * 19, bottom + 25, 14, 14, 3, 'part')),
+    ],
+    bals: [
+      [x1 + 8, 34],
+      [x0 + 96, 46],
+      [x1, top + 2],
+      [x0 + side + cw * 4 + 4, top + 6],
+      [x1 - 6, by + ch * 1 + 4],
+      [x1 - 8, by + ch * 2 + 12],
+      [x0 + side + cw * 4 + 41, top + 12],
+      [x0 + 26, by + ch * 3 + 12],
+      [x0 + side + cw * 3 - 6, by + ch * 3 + 14],
+      [x0 + 120, bottom + 32],
+      [x1 - 92, bottom + 25],
+      [x1 - 2, bottom + 32],
+    ].map(([x, y], i) => [i + 1, x, y, 28 + i * 23]),
+  })
+}
+export function availabilityGridCover() {
+  const x0 = 80,
+    top = 18,
+    cw = 24,
+    ch = 14
+  return cover(
+    'Availability Grid',
+    [...Array(20).keys()].map((i) => {
+      const d = i % 5,
+        r = Math.floor(i / 5)
+      const painted = d >= 1 && d <= 3 && r >= 1 && r <= 2
+      return rect(x0 + cw * d + 1, top + ch * r + 4, cw - 2, ch - 2, 2, painted ? 'part tintp' : 'ink')
+    }),
+  )
+}
+
+export function searchHighlightDrawing() {
+  const x0 = 60,
+    w = 340,
+    top = 112
+  return frame({
+    name: 'Search Highlight',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-searching'],
+      ['Search', 'Search Field Root'],
+      ['Count', 'div · aria-hidden'],
+      ['Previous', 'button'],
+      ['Next', 'button'],
+      ['Content', 'div · ::highlight()'],
+    ],
+    body: [
+      rect(x0, 40, 190, 30, 6, 'part'),
+      bar(x0 + 14, 55, 60, 6),
+      text(x0 + 228, 59, '2/3', 'val'),
+      rect(x0 + 270, 42, 28, 26, 5, 'part'),
+      rect(x0 + 306, 42, 28, 26, 5, 'part'),
+      rect(x0, top, w, 150, 6, 'part'),
+      bar(x0 + 16, top + 26, 200, 6),
+      rect(x0 + 96, top + 20, 44, 12, 2, 'part tintp'),
+      bar(x0 + 16, top + 56, 260, 6),
+      bar(x0 + 16, top + 86, 170, 6),
+      rect(x0 + 40, top + 78, 44, 16, 2, 'part fw'),
+      bar(x0 + 16, top + 116, 230, 6),
+      rect(x0 + 150, top + 110, 44, 12, 2, 'part tintp'),
+      text(x0, 24, '[data-searching] · [data-no-results]', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w, 30],
+      [2, x0 + 190, 48],
+      [3, x0 + 228, 68],
+      [4, x0 + 284, 68],
+      [5, x0 + 320, 68],
+      [6, x0 + w, top + 40],
+    ],
+  })
+}
+export function searchHighlightCover() {
+  return cover('Search Highlight', [
+    rect(52, 12, 176, 76, 6, 'part'),
+    bar(66, 28, 130, 4),
+    rect(94, 22, 30, 12, 2, 'part tintp'),
+    bar(66, 50, 148, 4),
+    rect(130, 44, 30, 12, 2, 'part fw'),
+    bar(66, 72, 112, 4),
+    rect(72, 66, 30, 12, 2, 'part tintp'),
   ])
 }
 

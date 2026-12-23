@@ -422,6 +422,12 @@ const header = [
   '<Header /> > server rendering and hydration > ',
 ]
 
+/** Save Bar: no `render`, no `className` of its state and no `renderToString`; the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const saveBar = [
+  '<SaveBar /> > parts > renders another element through render and hands className its state',
+  '<SaveBar /> > server rendering and hydration > ',
+]
+
 /** AnnouncementBanner: the Region is its own element, a part has no `className` function of its state, a controlled key's attribute is its value from then on, an attribute cannot say `storageKey={null}`, and there is no `renderToString`; the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const announcementBanner = [
   '<AnnouncementBanner /> > markup > renders a section for the Region and a native button for the Close',
@@ -470,6 +476,7 @@ export const layoutDivergences: string[] = [
   ...animatedImage,
   ...header,
   ...loadingOverlay,
+  ...saveBar,
   ...zoomableView,
   ...sticky,
   ...noRender,

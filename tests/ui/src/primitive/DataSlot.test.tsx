@@ -197,6 +197,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Link: 'drill-down-menu-level-link',
     Trigger: 'drill-down-menu-level-trigger',
   },
+  'search-highlight': {
+    Search: 'search-field',
+  },
   'section-nav': {
     Link: 'section-nav-item-link',
   },
@@ -278,6 +281,7 @@ const SHARED: Record<string, Record<string, string>> = {
 const UNSHOWN: Record<string, string[]> = {
   popover: ['Viewport'],
   avatar: ['Fallback', 'Image'],
+  repeater: ['Undo'],
   progress: ['Label'],
   meter: ['Label'],
   checkbox: ['Indicator'],
@@ -419,7 +423,10 @@ const UNSHOWN: Record<string, string[]> = {
   spotlight: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
+  'availability-grid': ['Caption'],
   'loading-overlay': ['Overlay'],
+  // jsdom cannot record, so there the Error is shown.
+  'voice-recorder': isJSDOM ? ['Audio'] : ['Audio', 'Error'],
   'camera-capture': [
     'CaptureTrigger',
     'ConfirmTrigger',
@@ -447,6 +454,7 @@ const PROPS: Record<string, Record<string, unknown>> = {
   },
   // JumpToEnd is rendered only while released.
   log: { defaultFollowing: false },
+  repeater: { defaultValue: ['a'] },
   'message-thread': { defaultFollowing: false },
 }
 
@@ -524,6 +532,9 @@ it.for(COMPONENTS.map((id) => ({ id })))(
  * leave out, and each one is in a scene's `parts` or here.
  */
 const UNREACHED: Record<string, Record<string, string>> = {
+  repeater: {
+    Undo: 'rendered only after a row is removed',
+  },
   'phone-input': {
     Group: 'the list is flat: the countries are not grouped',
     GroupLabel: 'the list is flat: the countries are not grouped',

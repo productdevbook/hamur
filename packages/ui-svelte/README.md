@@ -930,6 +930,12 @@ while hydrating.
 (`LightboxViewport.svelte`) renders its `item` snippet `(item, index)` once per index it keeps
 rendered, and the Value (`LightboxValueContent.svelte`) renders "2 of 5" when it has no children.
 
+`availability-grid` is not in upstream. Its 12 parts are generated over dom's
+`availabilityGridPrimitive` (`bun scripts/ui/gen-parts.ts availability-grid --framework svelte`); the
+hooks are `src/availability-grid/availabilityGridParts.svelte.ts`. The Grid's `children` snippet gets
+the layout and ActiveCell's the slot shown; DayHeader and TimeHeader render their content in a
+`<button>`.
+
 `calendar-heatmap` is not in upstream. Its 14 parts are generated over dom's
 `calendarHeatmapPrimitive` (`bun scripts/ui/gen-parts.ts calendar-heatmap --framework svelte`); the
 Grid renders its `children` snippet with the layout, ActiveDay with the day it shows, and a
@@ -960,6 +966,10 @@ over dom's `phoneInputPrimitive` (`bun scripts/ui/gen-parts.ts phone-input --fra
 with the hooks in `src/phone-input/phoneInputParts.svelte.ts`: the Root is a popup root with its own
 group element (`rootRest`) and renders the hidden inputs after its children
 (`PhoneInputRootContent.svelte`); the picker's parts are the Combobox's.
+
+`voice-recorder` is not in upstream; the neutral suite `tests/ui/src/voice-recorder/` is its spec. Its
+parts are generated over dom's `voiceRecorderPrimitive` (`bun scripts/ui/gen-parts.ts voice-recorder
+--framework svelte`), with the hooks in `src/voice-recorder/voiceRecorderParts.svelte.ts`.
 
 `payment-card` is not in upstream; the neutral suite `tests/ui/src/payment-card/` is its spec. Its parts are
 generated over dom's `paymentCardPrimitive` (Root, Brand) and one primitive for each of Number,
@@ -1395,6 +1405,58 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`import { Repeater } from '@hamur/ui-svelte/repeater'`: `Repeater.Root`, `.List`, `.Item`, `.Add`,
+`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's `children` snippet gets the item and its
+row (`bun scripts/ui/gen-parts.ts repeater --framework svelte`).
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-svelte/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+The parts other than `Search` are generated over dom's `searchHighlightPrimitive` (`bun scripts/ui/gen-parts.ts search-highlight --framework svelte`). `Count` takes a `children` snippet of its state.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
@@ -1453,6 +1515,16 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Save Bar
+
+`import { SaveBar } from '@hamur/ui-svelte/save-bar'`: `SaveBar.Root`, `.Bar`, `.Status`, `.Save` and
+`.Discard`. The Root renders no element; give it the forms to track in `forms`. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`. `actionsRef` gives `save`, `discard`, `check`, `commit` and `isDirty`.
+
+Its parts are generated over dom's `saveBarPrimitive` (`bun scripts/ui/gen-parts.ts save-bar
+--framework svelte`); the Bar is written by hand, for `STICKY_CSS` before it.
 
 ## Reasoning Disclosure
 

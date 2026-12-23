@@ -1,7 +1,7 @@
 /**
- * The divergences of TagGroup, TagsInput, MentionInput, TokenField, SignaturePad, FileUpload and ImageCropper
- * (BN-705, the collections lane), by the reasons of `divergences.ts`. A name is a fragment of the
- * full test name.
+ * The divergences of TagGroup, TagsInput, MentionInput, TokenField, SignaturePad, FileUpload,
+ * ImageCropper (BN-705, the collections lane) and VoiceRecorder, by the reasons of
+ * `divergences.ts`. A name is a fragment of the full test name.
  */
 
 /** The adapter has no `renderToString` of a tree (`serverRendering`); the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
@@ -12,9 +12,10 @@ const serverRendering = [
   '<TokenField /> > server rendering > ',
   '<SignaturePad /> > server rendering > ',
   '<ImageCropper.Root /> > server rendering > ',
+  '<VoiceRecorder /> > server rendering > ',
 ]
 
-/** An absent part keeps its element, `hidden` (`absentPartKeepsElement`): TagGroup's Empty while there are tags, TagsInput's TagEditInput while its tag is not being edited and Clear while there is nothing to clear, an ImageCropper's Handles with `fixedArea` and its Area while the image failed, a Field's Error before the FileUpload or the TokenField is validated. */
+/** An absent part keeps its element, `hidden` (`absentPartKeepsElement`): TagGroup's Empty while there are tags, TagsInput's TagEditInput while its tag is not being edited and Clear while there is nothing to clear, an ImageCropper's Handles with `fixedArea` and its Area while the image failed, a Field's Error before the FileUpload or the TokenField is validated, a VoiceRecorder's Audio without a recording and its Error without an error. */
 const absentPartKeepsElement = [
   '<TagGroup /> > roles and ARIA > renders no Empty part while there are tags',
   '<TagsInput /> > between the Input and the tags > Enter on a tag does nothing when not editable',
@@ -28,15 +29,24 @@ const absentPartKeepsElement = [
   '<TokenField /> > form > shows the Field error for a required empty field on submit',
   '<ImageCropper.Handle /> > fixedArea > renders no Handle',
   '<ImageCropper.Image /> > loading status > reports error, sets data-error, renders no Area and says so in the Status',
+  '<VoiceRecorder /> > the parts > renders a named group, three named buttons and a timer, idle',
+  '<VoiceRecorder /> > a take > drops a take under `minDuration` with no error',
+  '<VoiceRecorder /> > discarding > discards a recording with Cancel and revokes its URL',
+  '<VoiceRecorder /> > discarding > drops the take when `onValueChange` cancels it',
+  '<VoiceRecorder /> > errors > shows not-allowed for a NotAllowedError, and clears it on the next start',
+  '<VoiceRecorder /> > errors > shows not-found for a NotFoundError, and clears it on the next start',
+  '<VoiceRecorder /> > errors > shows in-use for a NotReadableError, and clears it on the next start',
+  '<VoiceRecorder /> > the value > follows a controlled `value`',
 ]
 
-/** A part has no `render` prop (`noRender`): the TagsInput Input rendered as an Autocomplete's input, a single-line MentionInput (`render={<input />}`), the ImageCropper Root rendered as another element. */
+/** A part has no `render` prop (`noRender`): the TagsInput Input rendered as an Autocomplete's input, a single-line MentionInput (`render={<input />}`), the ImageCropper Root rendered as another element, a MediaPlayer's Media rendered as a VoiceRecorder's Audio. */
 const noRender = [
   '<TagsInput /> > composition with Autocomplete > ',
   '<MentionInput /> > form and field > submits a single-line form on Enter while closed',
   '<MentionInput /> > form and field > submits the text under its name',
   '<MentionInput /> > semantics > makes a single-line input a combobox with aria-expanded false, then true',
   '<ImageCropper.Root /> > markup > renders the Root as the element render gives',
+  '<VoiceRecorder /> > the value > gives the recording’s duration to a Media Player that plays its Audio',
 ]
 
 /** A controlled key's attribute is its value from then on (`noControlledMode`): a `value` the app does not write back still changes, and a MentionInput's controlled text moves the caret as its own. */
@@ -44,6 +54,7 @@ const noControlledMode = [
   '<TagGroup /> > selection > follows a controlled value',
   '<TagsInput /> > reasons and details > follows a controlled inputValue',
   '<MentionInput /> > value > keeps the caret when a controlled change leaves the text before it unchanged',
+  '<VoiceRecorder /> > the value > stays idle when a controlled value does not take the take',
 ]
 
 /** The test renders the items from a children function (`<MentionInput.List>{(item) => ...}`, `<FileUpload.List>{(file) => ...}`): a web MentionInput's items are the author's markup and a FileUpload List renders its `<template>` for each file, so the list renders none (`noChildrenFunction`). */
@@ -308,7 +319,7 @@ const noHiddenInput = [
   'ImageCropper in Field and Form > hidden input > takes the name of Field.Root',
 ]
 
-/** The element is the part's custom element, not an element of the slot's tag (`customElementRef`): the tests read `tagName` (`DIV`, `SPAN`, `UL`). */
+/** The element is the part's custom element, not an element of the slot's tag (`customElementRef`): the tests read `tagName` (`DIV`, `SPAN`, `UL`), and a VoiceRecorder's file input is inside its `<hamur-voice-recorder-input>`. */
 const customElementRef = [
   '<SignaturePad /> > roles and names > hides the Strokes svg and the Guide from the accessibility tree, both inside the Control',
   '<SignaturePad /> > roles and names > renders the Root as a div with no role and the Control as a focusable div with role="application" and the role description "signature pad"',
@@ -325,6 +336,7 @@ const customElementRef = [
   '<ImageCropper.Handle /> > accessibility tree > hides the top-right Handle with no role and no tabindex',
   '<ImageCropper.Root /> > markup > renders a div with role group named by labels.root',
   '<ImageCropper.Viewport /> > markup > is a div with position relative and overflow hidden, and no role',
+  '<VoiceRecorder /> > the parts > has a file input as the Root’s last child, out of the tab order',
 ]
 
 /** A part outside its root waits for one instead of warning (`partWaitsForRoot`). */

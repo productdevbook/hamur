@@ -66,6 +66,8 @@ export interface PartsSpec {
         content?: Record<string, { from: string; name: string; props?: string[] }>
         exports?: string[]
         rtl?: boolean
+        /** The hook of a root with no element also gets `() => rest`. */
+        providerRest?: boolean
         sync?: boolean
         hidden?: string[]
         /** The public component name when it is not the primitive's name in Pascal case (`OTPField`). */
@@ -478,6 +480,7 @@ const COMPONENTS = [
   'sidebar-menu-item',
   'lightbox',
   'calendar-heatmap',
+  'availability-grid',
   'prompt-input',
   'prompt-input-input',
   'image-compare',
@@ -497,6 +500,10 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'save-bar',
+  'repeater',
+  'voice-recorder',
+  'search-highlight',
   'inline-completion',
   'inline-completion-input',
   'reasoning-disclosure',
@@ -681,6 +688,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'sidebar-menu-item',
   'lightbox',
   'calendar-heatmap',
+  'availability-grid',
   'prompt-input',
   'prompt-input-input',
   'image-compare',
@@ -700,6 +708,10 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'save-bar',
+  'repeater',
+  'voice-recorder',
+  'search-highlight',
   'inline-completion',
   'inline-completion-input',
   'reasoning-disclosure',
@@ -747,6 +759,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'mention-input': ['hiddenInput'],
   'token-field': ['hiddenInput'],
   'signature-pad': ['hiddenInput'],
+  'availability-grid': ['hiddenInput'],
   'emoji-picker': ['input'],
   'image-cropper': ['hiddenInput'],
   'date-field': ['hiddenInput'],
@@ -774,6 +787,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
  * binds: the HTML parser moves a custom element out of a `<table>`.
  */
 const WEB_NATIVE: Record<string, readonly string[]> = {
+  'availability-grid': ['dayButton', 'timeButton'],
   'rolling-number': ['value', 'display', 'number', 'text', 'digit', 'glyph', 'status'],
   'animated-image': ['picture', 'source'],
   virtualizer: ['padding'],
@@ -1020,6 +1034,13 @@ const pickerRoot = (skip: string[]) => ({
 const PICKER_OWN = ['preset', 'control', 'hiddenInput', 'separator', 'clear']
 /** A time picker's own parts: written by hand, as they render their options. */
 const TIME_PICKER_OWN = ['list', 'option', 'columns', 'column', 'columnLabel']
+/** The hooks of AvailabilityGrid's parts (`availability-grid/availabilityGridParts.svelte.ts`). */
+const AVAILABILITY_GRID_PARTS = '../availabilityGridParts.svelte'
+const AVAILABILITY_GRID_HEADER_BUTTON = {
+  from: '../AvailabilityGridHeaderButton.svelte',
+  name: 'AvailabilityGridHeaderButton',
+}
+
 /** The hooks of CalendarHeatmap's parts (`calendar-heatmap/calendarHeatmapParts.svelte.ts`). */
 const CALENDAR_HEATMAP_PARTS = '../calendarHeatmapParts.svelte'
 /** The default text of a MonthHeader, a WeekdayHeader and a LegendItem. */
@@ -1129,6 +1150,40 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     },
     exports: [
       "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
+    ],
+  },
+  'save-bar': {
+    typedRef: ['status', 'save', 'discard'],
+    skip: ['bar'],
+    before: { from: '../saveBarParts.svelte', name: 'useSaveBarRootOptions', rest: true },
+    hooks: { root: { from: '../saveBarParts.svelte', name: 'useSaveBarRoot' } },
+    providerRest: true,
+    exports: [
+      "export { default as Bar } from '../SaveBarBar.svelte'",
+      "export type { SaveBarRootProps, SaveBarBarProps, SaveBarBarState, SaveBarStatusProps, SaveBarStatusState, SaveBarSaveProps, SaveBarSaveState, SaveBarDiscardProps, SaveBarDiscardState } from '../types'",
+      "export type { SaveBarRootActions, SaveBarRootChangeEventReason, SaveBarRootSaveResult, SaveBarRootSaveEventDetails, SaveBarRootActionEventDetails, SaveBarRootDirtyChangeEventDetails } from '../types'",
+    ],
+  },
+  'search-highlight': {
+    typedRef: true,
+    skip: ['status'],
+    hooks: {
+      previous: { from: '../searchHighlightParts.svelte', name: 'useSearchHighlightStep' },
+      next: { from: '../searchHighlightParts.svelte', name: 'useSearchHighlightStep' },
+    },
+    content: {
+      root: {
+        from: '../SearchHighlightRootContent.svelte',
+        name: 'SearchHighlightRootContent',
+      },
+      count: {
+        from: '../SearchHighlightCountContent.svelte',
+        name: 'SearchHighlightCountContent',
+      },
+    },
+    exports: [
+      "export { default as Search } from '../SearchHighlightSearch.svelte'",
+      "export type { SearchHighlightRootProps, SearchHighlightRootState, SearchHighlightRootActions, SearchHighlightRootQueryChangeEventDetails, SearchHighlightRootIndexChangeEventDetails, SearchHighlightRootCountChangeEventDetails, SearchHighlightSearchProps, SearchHighlightSearchState, SearchHighlightContentProps, SearchHighlightContentState, SearchHighlightCountProps, SearchHighlightCountState, SearchHighlightPreviousProps, SearchHighlightPreviousState, SearchHighlightNextProps, SearchHighlightNextState, SearchHighlightLabels, SearchHighlightSource } from '../types'",
     ],
   },
   'rolling-number': {
@@ -1278,6 +1333,39 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       root: { from: '../SidebarRootContent.svelte', name: 'SidebarRootContent' },
     },
   },
+  'availability-grid': {
+    skip: ['dayButton', 'timeButton', 'hiddenInput', 'status'],
+    before: { from: AVAILABILITY_GRID_PARTS, name: 'useAvailabilityGridRootOptions' },
+    hooks: {
+      root: { from: AVAILABILITY_GRID_PARTS, name: 'useAvailabilityGridRoot' },
+      ...Object.fromEntries(
+        ['gridHeader', 'gridBody', 'gridRow', 'dayHeader', 'timeHeader', 'cell', 'legendItem'].map(
+          (slot) => [slot, { from: AVAILABILITY_GRID_PARTS, name: 'useAvailabilityGridKeyed' }],
+        ),
+      ),
+    },
+    content: {
+      root: {
+        from: '../AvailabilityGridRootContent.svelte',
+        name: 'AvailabilityGridRootContent',
+      },
+      grid: {
+        from: '../AvailabilityGridGridContent.svelte',
+        name: 'AvailabilityGridGridContent',
+      },
+      dayHeader: { ...AVAILABILITY_GRID_HEADER_BUTTON, props: ['day'] },
+      timeHeader: { ...AVAILABILITY_GRID_HEADER_BUTTON, props: ['time'] },
+      activeCell: {
+        from: '../AvailabilityGridActiveCellContent.svelte',
+        name: 'AvailabilityGridActiveCellContent',
+      },
+      legendItem: {
+        from: '../AvailabilityGridLegendText.svelte',
+        name: 'AvailabilityGridLegendText',
+        props: ['level'],
+      },
+    },
+  },
   'calendar-heatmap': {
     skip: ['status'],
     before: { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapRootOptions' },
@@ -1417,6 +1505,30 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { LogRootProps, LogRootState, LogRootActions, LogRootFollowingChangeEventReason, LogRootFollowingChangeEventDetails } from '../types'",
       "export type { LogViewportProps, LogViewportState, LogContentProps, LogContentState, LogItemProps, LogItemState } from '../types'",
       "export type { LogJumpToEndProps, LogJumpToEndState, LogStatusProps, LogStatusState } from '../types'",
+    ],
+  },
+  repeater: {
+    generics: 'Item',
+    anyOptions: true,
+    typedRef: true,
+    typedRoot: true,
+    skip: ['instructions', 'atMin', 'atMax', 'status'],
+    before: { from: '../repeaterParts.svelte', name: 'useRepeaterRootOptions' },
+    hooks: {
+      root: { from: '../repeaterParts.svelte', name: 'useRepeaterRoot' },
+      item: { from: '../repeaterParts.svelte', name: 'useRepeaterItem' },
+      remove: { from: '../repeaterParts.svelte', name: 'useRepeaterItemPart' },
+      handle: { from: '../repeaterParts.svelte', name: 'useRepeaterItemPart' },
+      moveButton: { from: '../repeaterParts.svelte', name: 'useRepeaterItemPart' },
+    },
+    content: {
+      root: { from: '../RepeaterRootContent.svelte', name: 'RepeaterRootContent' },
+      list: { from: '../RepeaterListContent.svelte', name: 'RepeaterListContent' },
+    },
+    exports: [
+      "export type { RepeaterRootProps, RepeaterRootState, RepeaterRootActions, RepeaterRootLabels, RepeaterRootChangeEventReason, RepeaterRootChangeEventCustomProperties, RepeaterRootChangeEventDetails } from '../types'",
+      "export type { RepeaterListProps, RepeaterListState, RepeaterItemProps, RepeaterItemState, RepeaterAddProps, RepeaterAddState, RepeaterUndoProps, RepeaterUndoState } from '../types'",
+      "export type { RepeaterRemoveProps, RepeaterRemoveState, RepeaterHandleProps, RepeaterHandleState, RepeaterMoveButtonProps, RepeaterMoveButtonState } from '../types'",
     ],
   },
   'message-thread': {
@@ -2623,6 +2735,32 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       root: { from: '../SignaturePadRootContent.svelte', name: 'SignaturePadRootContent' },
       control: { from: '../SignaturePadControlContent.svelte', name: 'SignaturePadControlContent' },
       strokes: { from: '../SignaturePadStrokesContent.svelte', name: 'SignaturePadStrokesContent' },
+    },
+  },
+  'voice-recorder': {
+    typedRef: true,
+    typedRoot: true,
+    refTypes: { waveform: 'SVGElement' },
+    hidden: ['timeSpoken', 'timeDrawn'],
+    skip: ['input'],
+    hooks: {
+      root: { from: '../voiceRecorderParts.svelte', name: 'useVoiceRecorderRoot' },
+      trigger: { from: '../voiceRecorderParts.svelte', name: 'useVoiceRecorderButton' },
+      pause: { from: '../voiceRecorderParts.svelte', name: 'useVoiceRecorderButton' },
+      cancel: { from: '../voiceRecorderParts.svelte', name: 'useVoiceRecorderButton' },
+    },
+    content: {
+      root: { from: '../VoiceRecorderRootContent.svelte', name: 'VoiceRecorderRootContent' },
+      time: {
+        from: '../VoiceRecorderTimeContent.svelte',
+        name: 'VoiceRecorderTimeContent',
+        props: ['type'],
+      },
+      waveform: {
+        from: '../VoiceRecorderWaveformContent.svelte',
+        name: 'VoiceRecorderWaveformContent',
+      },
+      error: { from: '../VoiceRecorderErrorContent.svelte', name: 'VoiceRecorderErrorContent' },
     },
   },
   'color-picker': {
@@ -4402,8 +4540,15 @@ const WEEK_PREDICATES = {
 }
 
 const ngHeatmapHook = (name: string) => ({ from: '../calendarHeatmapParts', name })
+const ngAvailabilityHook = (name: string) => ({ from: '../availabilityGridParts', name })
 const TOUR_PARTS = '../tourParts'
 const MEDIA_PLAYER_PARTS = '../mediaPlayerParts'
+const VOICE_RECORDER_PARTS = '../voiceRecorderParts'
+const voiceRecorderButton = (name: string) => ({
+  hooks: { from: VOICE_RECORDER_PARTS, name },
+  inputs: ARIA_NAME_INPUTS,
+  transforms: { nativeButton: defaultTrueBoolean, focusableWhenDisabled: defaultTrueBoolean },
+})
 const SPOTLIGHT_PARTS = '../spotlightParts'
 const SPOTLIGHT_COMBOBOX = '../../combobox/comboboxParts'
 const mediaPlayerNumber = (name: string) => ({
@@ -4945,6 +5090,31 @@ const ANGULAR_NAMES: Record<
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
   },
+  'save-bar': {
+    root: {
+      hooks: { from: '../saveBarParts', name: 'injectSaveBarRoot' },
+      exportAs: 'hamurSaveBarRoot',
+      injected: { actions: { from: '../saveBarParts', name: 'injectSaveBarActions' } },
+      transforms: { guard: defaultTrueBoolean },
+      payloads: { onDirtyChange: 'dirty' },
+      types: { onDiscard: "import('@hamur/ui-core').SaveBarActionEventDetails" },
+      inputs: {
+        onActionError: {
+          type: "((error: unknown, details: import('@hamur/ui-core').SaveBarSaveEventDetails) => void) | undefined",
+          initial: 'undefined',
+          doc: 'Called when `saveAction` throws or rejects. Without it the error is reported to the page.',
+        },
+        actionsRef: {
+          type: "RefInput<import('@hamur/ui-core').SaveBarActions>",
+          initial: 'undefined',
+          doc: 'A ref to imperative actions: `save`, `discard`, `check`, `commit` and `isDirty`.',
+        },
+      },
+    },
+    bar: { hooks: { from: '../saveBarParts', name: 'injectSaveBarBar' } },
+    save: { transforms: { nativeButton: defaultTrueBoolean } },
+    discard: { transforms: { nativeButton: defaultTrueBoolean } },
+  },
   'animated-image': {
     root: {
       transforms: {
@@ -4983,6 +5153,26 @@ const ANGULAR_NAMES: Record<
       hooks: { from: '../loadingOverlayParts', name: 'injectLoadingOverlayRoot' },
       afterContent: { from: '../loadingOverlayParts', name: 'appendLoadingOverlayStatus' },
     },
+    status: { skip: true },
+  },
+  'search-highlight': {
+    root: {
+      hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightRoot' },
+      types: { onReveal: '{ value: Element }' },
+      afterContent: { from: '../searchHighlightParts', name: 'appendSearchHighlightStatus' },
+    },
+    count: {
+      hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightCount' },
+      inputs: {
+        children: {
+          type: "((state: import('@hamur/ui-core').SearchHighlightState) => unknown) | undefined",
+          initial: 'undefined',
+          doc: 'A function of the state whose result is the text. In a template, read `state()` instead.',
+        },
+      },
+    },
+    previous: { hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightStep' } },
+    next: { hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightStep' } },
     status: { skip: true },
   },
   header: {
@@ -5418,6 +5608,82 @@ const ANGULAR_NAMES: Record<
         },
       },
     },
+  },
+  'availability-grid': {
+    root: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridRoot'),
+      afterContent: ngAvailabilityHook('appendAvailabilityGridTail'),
+      types: {
+        value: `readonly ${coreType('AvailabilityRange')}[]`,
+        defaultValue: `readonly ${coreType('AvailabilityRange')}[]`,
+        days: `readonly ${coreType('AvailabilityDay')}[] | undefined`,
+        responses: `readonly ${coreType('AvailabilityResponse')}[] | undefined`,
+        labels: `Partial<${coreType('AvailabilityGridLabels')}> | undefined`,
+      },
+      inputs: {
+        isSlotUnavailable: {
+          type: `((day: ${coreType('AvailabilityDay')}, time: string) => boolean) | undefined`,
+          initial: 'undefined',
+          doc: 'Whether the slot of a day that starts at a time cannot be painted.',
+        },
+        getLevel: {
+          type: `((count: number, scale: { max: number; levels: number }) => number) | undefined`,
+          initial: 'undefined',
+          doc: 'Maps how many are free to a level, replacing the linear mapping.',
+        },
+      },
+    },
+    grid: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridGrid'),
+      injected: {
+        layout: {
+          ...ngAvailabilityHook('injectAvailabilityGridLayout'),
+          owner: true,
+          doc: 'The layout of the grid: `days` and `rows`.',
+        },
+      },
+      inputs: {
+        children: {
+          type: `((layout: ${coreType('AvailabilityGridLayout')}) => unknown) | undefined`,
+          initial: 'undefined',
+          doc: "A function of the layout whose result is rendered as the grid's content (the children function of the other adapters). In a template, use the directive's `layout` signal instead.",
+        },
+      },
+    },
+    gridHeader: { hooks: ngAvailabilityHook('injectAvailabilityGridKeyed') },
+    gridBody: { hooks: ngAvailabilityHook('injectAvailabilityGridKeyed') },
+    gridRow: { hooks: ngAvailabilityHook('injectAvailabilityGridKeyed') },
+    dayHeader: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridDayHeader'),
+      afterContent: ngAvailabilityHook('appendAvailabilityGridHeaderButton'),
+    },
+    timeHeader: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridTimeHeader'),
+      afterContent: ngAvailabilityHook('appendAvailabilityGridHeaderButton'),
+    },
+    cell: { hooks: ngAvailabilityHook('injectAvailabilityGridKeyed') },
+    legendItem: { hooks: ngAvailabilityHook('injectAvailabilityGridLegendItem') },
+    activeCell: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridActiveCell'),
+      injected: {
+        cell: {
+          ...ngAvailabilityHook('injectAvailabilityGridActiveCellData'),
+          owner: true,
+          doc: 'The slot shown, or `null` while no slot is hovered or focused.',
+        },
+      },
+      inputs: {
+        children: {
+          type: `((cell: ${coreType('AvailabilityActiveCell')} | null) => unknown) | undefined`,
+          initial: 'undefined',
+          doc: "A function of the slot whose result is the content (the children function of the other adapters). In a template, use the directive's `cell` signal instead.",
+        },
+      },
+    },
+    dayButton: { skip: true },
+    timeButton: { skip: true },
+    hiddenInput: { skip: true },
+    status: { skip: true },
   },
   'calendar-heatmap': {
     root: {
@@ -9359,6 +9625,63 @@ const ANGULAR_NAMES: Record<
     instructions: { skip: true },
     status: { skip: true },
   },
+  repeater: {
+    root: {
+      generics: 'Item = any',
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterRoot' },
+      outputs: { valueChange: "import('../index').RepeaterValueChangeEvent<Item>" },
+      afterContent: { from: '../repeaterParts', name: 'appendRepeaterChildren' },
+      members: { isDisabled: 'disabled' },
+      types: { value: 'readonly Item[]', defaultValue: 'readonly Item[]' },
+      injected: { actions: { from: '../repeaterParts', name: 'injectRepeaterActions' } },
+      inputs: {
+        createItem: {
+          type: '(() => Item) | undefined',
+          initial: 'undefined',
+          doc: 'Returns the item of a new row, with a key no other item has.',
+        },
+        getItemKey: {
+          type: '((item: Item) => string | number) | undefined',
+          initial: 'undefined',
+          doc: 'Returns the key of an item, which must not change while its row is edited.',
+        },
+        itemToStringLabel: {
+          type: '((item: Item, index: number) => string) | undefined',
+          initial: 'undefined',
+          doc: 'Converts an item to the text its row is called.',
+        },
+        canMove: {
+          type: "import('@hamur/ui-core').RepeaterCanMove<Item> | undefined",
+          initial: 'undefined',
+          doc: 'Whether a row may be moved to a place.',
+        },
+      },
+    },
+    list: {
+      injected: { rows: { from: '../repeaterParts', name: 'injectRepeaterRows' } },
+    },
+    item: {
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterItem' },
+      providers: [{ from: '../repeaterParts', name: 'provideRepeaterItem' }],
+      types: { value: 'any' },
+    },
+    remove: {
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterItemPart' },
+      inputs: ARIA_NAME_INPUTS,
+    },
+    handle: {
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterItemPart' },
+      inputs: ARIA_NAME_INPUTS,
+    },
+    moveButton: {
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterItemPart' },
+      inputs: ARIA_NAME_INPUTS,
+    },
+    instructions: { skip: true },
+    atMin: { skip: true },
+    atMax: { skip: true },
+    status: { skip: true },
+  },
   'grid-list': {
     root: {
       hooks: { from: '../gridListParts', name: 'injectGridListRoot' },
@@ -10001,7 +10324,21 @@ const ANGULAR_NAMES: Record<
     root: {
       hooks: { from: MEDIA_PLAYER_PARTS, name: 'injectMediaPlayerRoot' },
       afterContent: { from: MEDIA_PLAYER_PARTS, name: 'appendMediaPlayerStatus' },
-      inputs: ARIA_NAME_INPUTS,
+      // An input named `duration` beside `durationChange` would let `[(duration)]` compile and get its event object.
+      skipOptions: ['duration'],
+      inputs: {
+        ...ARIA_NAME_INPUTS,
+        fallbackDuration: {
+          type: 'number | undefined',
+          initial: 'undefined',
+          doc: 'The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it. Called `duration` in the other frameworks.',
+          transform: {
+            from: '../../internals/defaultInputs',
+            name: 'optionalNumber',
+            input: 'unknown',
+          },
+        },
+      },
       types: { textTrack: 'string | null', defaultTextTrack: 'string | null' },
       payloads: {
         onVolumeChange: 'volume',
@@ -10086,6 +10423,45 @@ const ANGULAR_NAMES: Record<
     timeDrawn: { skip: true },
     error: { hooks: { from: MEDIA_PLAYER_PARTS, name: 'injectMediaPlayerError' } },
     status: { skip: true },
+  },
+  'voice-recorder': {
+    root: {
+      hooks: { from: VOICE_RECORDER_PARTS, name: 'injectVoiceRecorderRoot' },
+      afterContent: { from: VOICE_RECORDER_PARTS, name: 'appendVoiceRecorderInput' },
+      types: {
+        value: "import('@hamur/ui-core').VoiceRecording | null",
+        defaultValue: "import('@hamur/ui-core').VoiceRecording | null",
+      },
+      transforms: {
+        cancelDistance: optionalNumberTransform,
+        lockDistance: optionalNumberTransform,
+        minDuration: optionalNumberTransform,
+        maxDuration: optionalNumberTransform,
+        warningTime: optionalNumberTransform,
+        bitsPerSecond: optionalNumberTransform,
+        bars: optionalNumberTransform,
+      },
+    },
+    trigger: voiceRecorderButton('injectVoiceRecorderButton'),
+    pause: voiceRecorderButton('injectVoiceRecorderButton'),
+    cancel: voiceRecorderButton('injectVoiceRecorderButton'),
+    time: {
+      hooks: { from: VOICE_RECORDER_PARTS, name: 'injectVoiceRecorderTime' },
+      afterContent: { from: VOICE_RECORDER_PARTS, name: 'appendVoiceRecorderTime' },
+      transforms: {
+        type: {
+          from: VOICE_RECORDER_PARTS,
+          name: 'toTimeType',
+          input: 'unknown',
+          type: "import('@hamur/ui-core').VoiceRecorderTimeType",
+        },
+      },
+    },
+    timeSpoken: { skip: true },
+    timeDrawn: { skip: true },
+    waveform: { hooks: { from: VOICE_RECORDER_PARTS, name: 'injectVoiceRecorderWaveform' } },
+    error: { hooks: { from: VOICE_RECORDER_PARTS, name: 'injectVoiceRecorderError' } },
+    input: { skip: true },
   },
   spotlight: {
     root: {

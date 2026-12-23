@@ -421,8 +421,3 @@ export function getPromptInputHistoryAnnouncement(
     ? resolved.historyDraft
     : resolved.historyEntry(position.index, position.count)
 }
-
-export const PROMPT_INPUT_SECOND_FILE_UPLOAD_WARNING =
-  'PromptInput: a second `FileUpload.Root` is rendered inside `PromptInput.Root`. ' +
-  'Only the first one is part of the message, so the files of the other are not sent or cleared. ' +
-  'Render one `FileUpload.Root` inside the Root.'

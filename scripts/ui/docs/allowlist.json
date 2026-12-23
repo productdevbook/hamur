@@ -38,6 +38,11 @@
     "angular:Root": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header.",
     "angular:Header:extra": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header."
   },
+  "save-bar": {
+    "angular:Root:onActionError:missing": "An input, not an output: without a callback the error is reported to the page, and an output cannot say whether a template listens to it.",
+    "angular:Root:onActionError:extra": "An input, not an output: without a callback the error is reported to the page, and an output cannot say whether a template listens to it.",
+    "web:Root:actionsRef:missing": "A property the element reads as it connects; the manifest declares the primitive's options only."
+  },
   "bottom-navigation": {
     "angular:Badge:id:extra": "The Badge is a target of the Link's `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
     "angular:Label:id:extra": "The Label is a target of the Link's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread."
@@ -415,6 +420,8 @@
     "web:Control:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "media-player": {
+    "angular:Root:duration:missing": "Root's `duration` is the `fallbackDuration` input in Angular: beside the `durationChange` output, an input named `duration` would accept `[(duration)]`, which would set it to that event object.",
+    "angular:Root:fallbackDuration:extra": "Angular's name for Root's `duration`, because `[(duration)]` would bind to the `durationChange` output's event object.",
     "angular:Seek:defaultValue:extra": "The Angular Seek subclasses `SliderRoot` (log/media-player.md, As built: Angular) and an Angular subclass cannot remove an inherited input. `defaultValue` has no effect: `createSource()` always gives Slider a value, so the default is never read.",
     "angular:Seek:form:extra": "Row 24 of docs/design/log/media-player.md: Seek takes no `form`. The Angular part subclasses SliderRoot, and Angular cannot remove an inherited input; its `createSource()` returns `undefined` for `form`, so the input is inert (log/media-player.md, As built: Angular).",
     "angular:Seek:format:extra": "Row 24 of docs/design/log/media-player.md: Seek takes no `format`. The Angular part subclasses SliderRoot, and Angular cannot remove an inherited input; its `createSource()` returns `undefined` for `format`, so the input is inert (log/media-player.md, As built: Angular).",
@@ -750,6 +757,28 @@
     "vue:Root:ariaLabel:extra": "The primitive's internal `aria-label` prop: the Root has no life to read it from the attributes, so the capability declares it as a prop; `aria-label` reaches it as an attribute always did.",
     "vue:Root:ariaLabelledby:extra": "The primitive's internal `aria-labelledby` prop: the Root has no life to read it from the attributes, so the capability declares it as a prop; `aria-labelledby` reaches it as an attribute always did."
   },
+  "repeater": {
+    "solid:Add:aria-label:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:Add:aria-labelledby:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:Remove:aria-label:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "angular:Remove:aria-label:extra": "The Angular directive takes the two ARIA naming attributes as inputs to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:Remove:aria-labelledby:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "angular:Remove:aria-labelledby:extra": "The Angular directive takes the two ARIA naming attributes as inputs to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:Handle:aria-label:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "angular:Handle:aria-label:extra": "The Angular directive takes the two ARIA naming attributes as inputs to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:Handle:aria-labelledby:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "angular:Handle:aria-labelledby:extra": "The Angular directive takes the two ARIA naming attributes as inputs to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:MoveButton:aria-label:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "angular:MoveButton:aria-label:extra": "The Angular directive takes the two ARIA naming attributes as inputs to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:MoveButton:aria-labelledby:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "angular:MoveButton:aria-labelledby:extra": "The Angular directive takes the two ARIA naming attributes as inputs to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:Undo:aria-label:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "solid:Undo:aria-labelledby:extra": "The Solid part declares the two ARIA naming attributes to hand them to the primitive, which reads them; React takes them from the element's own attributes.",
+    "web:Instructions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:AtMin:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:AtMax:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "scheduler": {
     "angular:GridContent:extra": "Angular templates cannot take a function child, so the Grid's model comes from `<ng-template hamurSchedulerGridContent let-grid>` (or the Grid's `children` input and `data()` signal), as Calendar's GridContent (docs/design/log/scheduler.md, As built: Angular).",
     "angular:AgendaContent:extra": "Angular templates cannot take a function child, so the Agenda's model comes from `<ng-template hamurSchedulerAgendaContent let-agenda>` (or the Agenda's `children` input and `data()` signal) (docs/design/log/scheduler.md, As built: Angular).",
@@ -765,6 +794,15 @@
     "angular:Input:spellCheck:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
     "angular:Input:dirName:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
     "angular:Root:onSearch:missing": "`onSearch` is a function input in Angular, not a `search` output: whether it is given decides what Enter does, which an output cannot tell, and an output named `search` would also receive the native `search` event a `type=\"search\"` input bubbles (log/search-field.md, As built: Angular)."
+  },
+  "search-highlight": {
+    "vue:Search:disabled:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "vue:Search:readOnly:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "vue:Search:loading:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "vue:Search:labels:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "vue:Search:render:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "web:Search": "The web element of Search is a Search Field Root under its own element name, so this component's generated manifest declares no element for it.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "sidebar": {
     "web:GroupLabel": "The element exists (`hamur-sidebar-group-label`); this data names a part of the `group/` folder by its slot alone (`Label`), or the folder and the slot when that name is taken, so it reads it under another name.",
@@ -1485,6 +1523,10 @@
     "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
     "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
+  "availability-grid": {
+    "angular:Caption:id:extra": "The Caption is a target of the Grid's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "calendar-heatmap": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
@@ -1518,6 +1560,17 @@
     "svelte:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` names `disabled` and takes any other attribute through its index signature, so `nativeButton` is accepted but not declared.",
     "solid:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` declares the part props only and hands every prop to the Combobox Trigger, which takes `nativeButton`.",
     "angular:Collection:extra": "Angular templates cannot take a function child, so the filtered regions come from `<ng-template hamurPhoneInputCollection let-region>`, as in the Combobox."
+  },
+  "voice-recorder": {
+    "angular:Trigger:aria-label:extra": "The Angular Trigger takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Trigger:aria-labelledby:extra": "The Angular Trigger takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Pause:aria-label:extra": "The Angular Pause takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Pause:aria-labelledby:extra": "The Angular Pause takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Cancel:aria-label:extra": "The Angular Cancel takes `aria-label` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "angular:Cancel:aria-labelledby:extra": "The Angular Cancel takes `aria-labelledby` as an input and hands it to the primitive, which names the button; the other adapters read it from the props they spread.",
+    "web:TimeSpoken:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:TimeDrawn:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:Input:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "inline-completion": {
     "angular:Root:onAccept:missing": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",

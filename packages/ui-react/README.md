@@ -476,7 +476,10 @@ own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are t
 `src/phone-input/`. `payment-card` (not upstream; spec: the neutral suite in `tests/ui/src/payment-card/`) is
 `createParts` over dom's `paymentCardPrimitive` (Root, Brand) and, for the Number, Expiry and Cvc,
 `paymentCardNumberPrimitive`, `paymentCardExpiryPrimitive` and `paymentCardCvcPrimitive`, each
-its Field's control (`src/payment-card/`). `bottom-navigation` (not upstream; spec: the neutral suite in
+its Field's control (`src/payment-card/`).
+`voice-recorder` (not upstream; spec: the neutral suite in `tests/ui/src/voice-recorder/`) is
+`createParts` over dom's `voiceRecorderPrimitive`; the Time's texts and the Waveform's bars are
+rendered by the adapter (`src/voice-recorder/`). `bottom-navigation` (not upstream; spec: the neutral suite in
 `tests/ui/src/bottom-navigation/`) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance)
 (`src/bottom-navigation/`). `header` (not upstream) is `createParts` over dom's `headerPrimitive` (Root) and
@@ -491,7 +494,13 @@ the React handlers inside it. `loading-overlay` (not upstream) is `createParts` 
 `drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level and its parts:
 each Level its own instance, given the Root's) (`src/drill-down-menu/`). `list-detail` (not
 upstream) is `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty)
-(`src/list-detail/`). Nothing else here differs from upstream's exports.
+(`src/list-detail/`). `search-highlight` (not
+upstream) is `createParts` over dom's `searchHighlightPrimitive` (`src/search-highlight/`), with Search rendering
+`SearchField.Root` over the query and hiding the Field, Form and Fieldset around it. `availability-grid`
+(not upstream) is `createParts` over dom's `availabilityGridPrimitive` (`src/availability-grid/`): each header renders
+its button, the Grid's children may be a function of the days and rows, and the Root ends with the hidden input and
+the status region.
+Nothing else here differs from upstream's exports.
 
 ## Color Mode
 
@@ -859,6 +868,56 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`import { Repeater } from '@hamur/ui-react/repeater'`: `Repeater.Root`, `.List`, `.Item`, `.Add`,
+`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's children are a function of the item and
+its row.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-react/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset has no effect on
+the search, and still has its own fields in the Content. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Section Nav
 
 Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
@@ -918,6 +977,13 @@ The component writes no layout style, so the app positions the two:
   background: rgb(255 255 255 / 70%);
 }
 ```
+
+## Save Bar
+
+`import { SaveBar } from '@hamur/ui-react/save-bar'`: `SaveBar.Root`, `.Bar`, `.Status`, `.Save` and
+`.Discard`. The Root renders no element; give it the forms to track in `forms`. Render the Status
+beside the Bar, never inside it, and give it no content. Position the Bar in your CSS and hide it
+with `[data-hidden]`. `actionsRef` gives `save`, `discard`, `check`, `commit` and `isDirty`.
 
 ## Reasoning Disclosure
 

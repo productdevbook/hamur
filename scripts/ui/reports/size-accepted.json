@@ -885,9 +885,9 @@
     "to": 30310
   },
   "next-react/sortable-list": {
-    "decision": "210",
-    "from": 29722,
-    "to": 31542
+    "decision": "807",
+    "from": 31542,
+    "to": 31920
   },
   "next-react/splitter": {
     "decision": "257",
@@ -1100,9 +1100,9 @@
     "to": 64372
   },
   "vue/editable": {
-    "decision": "210",
-    "from": 25395,
-    "to": 26833
+    "decision": "786",
+    "from": 26833,
+    "to": 27126
   },
   "vue/field": {
     "decision": "183",
@@ -1145,9 +1145,9 @@
     "to": 42029
   },
   "vue/infinite-scroll": {
-    "decision": "183",
-    "from": 14609,
-    "to": 23664
+    "decision": "786",
+    "from": 23273,
+    "to": 23531
   },
   "vue/json-tree-view": {
     "decision": "183",
@@ -1330,9 +1330,9 @@
     "to": 30773
   },
   "vue/sortable-list": {
-    "decision": "210",
-    "from": 31777,
-    "to": 33489
+    "decision": "807",
+    "from": 33489,
+    "to": 33880
   },
   "vue/splitter": {
     "decision": "257",
@@ -2555,9 +2555,9 @@
     "to": 29755
   },
   "solid/sortable-list": {
-    "decision": "210",
-    "from": 30402,
-    "to": 32127
+    "decision": "807",
+    "from": 32127,
+    "to": 32582
   },
   "solid/splitter": {
     "decision": "257",
@@ -3065,9 +3065,9 @@
     "to": 31643
   },
   "web/sortable-list": {
-    "decision": "210",
-    "from": 37325,
-    "to": 39013
+    "decision": "807",
+    "from": 39013,
+    "to": 39405
   },
   "web/tags-input": {
     "decision": "210",
@@ -3080,9 +3080,9 @@
     "to": 16074
   },
   "vue/bottom-navigation": {
-    "decision": "220",
-    "from": 16300,
-    "to": 16639
+    "decision": "786",
+    "from": 16639,
+    "to": 16851
   },
   "svelte/bottom-navigation": {
     "decision": "220",
@@ -3248,5 +3248,20 @@
     "decision": "801",
     "from": 27139,
     "to": 27591
+  },
+  "vue/loading-overlay": {
+    "decision": "786",
+    "from": 15628,
+    "to": 15854
+  },
+  "web/loading-overlay": {
+    "decision": "786",
+    "from": 17046,
+    "to": 17222
+  },
+  "web/search-field": {
+    "decision": "804",
+    "from": 24855,
+    "to": 25132
   }
 }
