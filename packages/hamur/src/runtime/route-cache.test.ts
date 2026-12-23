@@ -29,7 +29,8 @@ import type { HamurEvent } from "../server/event.ts"
 import { allowedPaths, requireFileAccess } from "../server/file-access.ts"
 import { useDraftMode } from "../server/draft-mode.ts"
 import { createFetch } from "../server/fetch.ts"
-import { eventHandler } from "../server/handler.ts"
+import { eventHandler, runHandler } from "../server/handler.ts"
+import { markStreamBody } from "../server/telemetry/trace.ts"
 import { createEventStream } from "../server/stream.ts"
 import { fsDriver } from "../server/storage/drivers/fs.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
@@ -129,6 +130,68 @@ test("a blocking stale page refresh waits for the response, even with warm tag k
   } finally {
     setSystemTime()
   }
+})
+
+test("an expired caller starts the reserved refresh without waiting for an unread stale stream", async () => {
+  mountStorage("cache", memoryDriver())
+  const tag = "reserved:stream"
+  let fills = 0
+  const cached = cachedHandler(() => ({ n: ++fills }), { maxAge: 60, tags: [tag] })
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([{ name: "item", path: "/api/item", handler: async () => ({ default: cached }) }]),
+  })
+  const waits: Promise<unknown>[] = []
+  const get = () =>
+    handler.fetch(new Request("http://localhost/api/item"), { waitUntil: (promise) => void waits.push(promise) })
+  expect(await (await get()).json()).toEqual({ n: 1 })
+  await revalidateTag(tag, { mode: "stale" })
+  handler.hooks.hook("beforeResponse", (_event, response) => void markStreamBody(response))
+  const slow = await get()
+  try {
+    expect(await (await get()).json()).toEqual({ n: 1 })
+    await Bun.sleep(5)
+    expect(fills).toBe(1)
+    await revalidateTag(tag, { mode: "expire" })
+    const fresh = await Promise.all([get(), get()])
+    for (const response of fresh) expect(await response.json()).toEqual({ n: 2 })
+    expect(slow.bodyUsed).toBe(false)
+  } finally {
+    await slow.body?.cancel()
+    await Promise.all(waits)
+  }
+  expect(await (await get()).json()).toEqual({ n: 2 })
+  expect(fills).toBe(2)
+})
+
+test("a handler can expire and await its own reserved refresh before returning", async () => {
+  mountStorage("cache", memoryDriver())
+  const tag = "reserved:direct"
+  let fills = 0
+  const cached = cachedHandler(() => ({ n: ++fills }), { maxAge: 60, tags: [tag] })
+  const twice = eventHandler(async (event) => {
+    const read = async () => (await runHandler(cached, event)).json()
+    const first = await read()
+    await revalidateTag(tag, { mode: "stale" })
+    const stale = await read()
+    await revalidateTag(tag, { mode: "expire" })
+    return [first, stale, await read()]
+  })
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([{ name: "twice", path: "/api/twice", handler: async () => ({ default: twice }) }]),
+  })
+  const waits: Promise<unknown>[] = []
+  const response = await handler.fetch(new Request("http://localhost/api/twice"), {
+    waitUntil: (promise) => void waits.push(promise),
+  })
+  expect(await response.json()).toEqual([{ n: 1 }, { n: 1 }, { n: 2 }])
+  await Promise.all(waits)
+  expect(fills).toBe(2)
 })
 
 test("a GET server route under swr runs once; a cookie and cache: false run each time", async () => {

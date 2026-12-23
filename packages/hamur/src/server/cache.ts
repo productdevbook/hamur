@@ -1212,6 +1212,7 @@ export function createCache<T>(
     key: string
     /** Only a fill other callers can join has a key in its owner's map. */
     flight?: string
+    start?: () => void
     call: Promise<Answered<T> | typeof SKIPPED>
     fill: CacheFill
     detached: boolean
@@ -1600,7 +1601,10 @@ export function createCache<T>(
     alone = false,
   ): Promise<Answered<T> | typeof SKIPPED> {
     const running = alone ? undefined : runs?.get(flight)
-    if (running) return running.call
+    if (running) {
+      if (waited) running.start?.()
+      return running.call
+    }
     const fill: CacheFill = {
       tags: new Map<string, TagVersions | undefined>(known.map((tag) => [tag, undefined])),
       start: sequence,
@@ -1611,7 +1615,6 @@ export function createCache<T>(
     pending?.add(key)
     const started = observed
     const run = { key, runs, fill, detached: [...expiring].some((match) => match(key)) } as Run
-    liveFills.add(fill)
     const { maxResolveTime } = s
     const deadline = maxResolveTime === undefined ? undefined : new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -1733,6 +1736,9 @@ export function createCache<T>(
       }
     }
     const launch = () => {
+      // Only a revalidation during the actual fill can make its result obsolete.
+      fill.start = sequence
+      liveFills.add(fill)
       const expired =
         deadline &&
         new Promise<never>((_, reject) => {
@@ -1745,9 +1751,15 @@ export function createCache<T>(
       const result = work()
       return expired ? Promise.race([result, expired]) : result
     }
-    // Reserve the flight now, but start neither the render nor its timeout before handing off the stale answer.
+    // A caller that needs the value must never wait for another response (or its own) to finish.
     const sent = !waited && kind === "handlers" && event && answerSent(event)
-    run.call = (sent ? sent.then(launch) : launch())
+    const ready =
+      sent &&
+      new Promise<void>((start) => {
+        run.start = start
+        void sent.then(start)
+      })
+    run.call = (ready ? ready.then(launch) : launch())
       .then(
         (answered) => {
           retryAt.delete(flight)
