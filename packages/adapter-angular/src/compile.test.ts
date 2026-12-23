@@ -221,6 +221,14 @@ test("a source package is compiled with the options of its own tsconfig.json and
   expect(fields).not.toMatch(FIELD("text"))
 }, 120_000)
 
+test("a linked component without a package tsconfig keeps the app's emit", async () => {
+  const root = realpathSync(await appWithPackage())
+  await rm(join(root, "../fields/tsconfig.json"))
+  const fields = await emitted(compileStep(context(root)), join(root, "../fields/src/Fields.ts"))
+  expect(fields).toContain("ɵɵdefineComponent")
+  expect(fields).toMatch(FIELD("text"))
+}, 120_000)
+
 test("a package that lists @angular/core only in devDependencies fails the client build with HAMUR_E4612", async () => {
   const root = await appWithPackage({
     name: "fields-package",
