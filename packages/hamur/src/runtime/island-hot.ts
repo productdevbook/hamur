@@ -3,7 +3,7 @@ import { logClient } from "../app/client-log.ts"
 import { LIBRARY_CHUNKS } from "../app/island-keys.ts"
 import { islandFailed, noteIslandCall } from "../app/island-run.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
 import { editedSinceLoad } from "./client-bundle.ts"
 import { bounded } from "./islands.ts"
 

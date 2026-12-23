@@ -9,7 +9,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react"
-import { LazyPartContext, NeverHydratedContext } from "./context.ts"
+import { LazyPartContext, NeverHydratedContext } from "./contexts.ts"
 import { HYDRATE_ELEMENT, documentReady, hydrateOnAttribute, replayInteraction, whenTriggered } from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 

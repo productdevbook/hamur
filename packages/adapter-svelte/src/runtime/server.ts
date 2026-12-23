@@ -3,7 +3,10 @@ import { publicError } from "hamur/adapter"
 import { isRedirect } from "hamur/app"
 import { renderInPasses, setAdapterInstance } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
-import { PENDING_ISLANDS_KEY, appSource, installKeepAlive, islandSource } from "../context.ts"
+import { appSource, installKeepAlive } from "../context.ts"
+import { PENDING_ISLANDS_KEY } from "../contexts.ts"
+import { islandSource } from "../island-source.ts"
+import IslandRoot from "../IslandRoot.svelte"
 import * as keptOutlet from "../KeptOutlet.svelte"
 import { islandsSettled, renderSettled } from "../island-html.ts"
 import { rememberOriginal, serializeError } from "../boundary-error.ts"
@@ -52,7 +55,7 @@ export async function renderComponent(
   await Promise.resolve()
   await lazyModules()
   const { body: html, head } = await renderSettled(async (pending) =>
-    renderSvelte(Root, {
+    renderSvelte(IslandRoot, {
       props: { source: islandSource(component, props, ctx), idPrefix: `${ctx.idPrefix}-` },
       context: new Map([[PENDING_ISLANDS_KEY, pending]]),
       idPrefix: ctx.idPrefix,

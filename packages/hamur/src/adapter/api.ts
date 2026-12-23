@@ -141,10 +141,10 @@ export interface SearchUpdate {
 
 export type GetCachedDataCause = "initial" | "refresh:hook" | "refresh:manual" | "watch"
 
-/** A value other than `undefined` is used as the data and the handler does not run. */
+/** A value other than `undefined` is used as the data and the handler does not run. `app` has no `head`, which an island page loads only for `useHead`. */
 export type GetCachedData<T = unknown> = (
   key: string,
-  app: AppContext,
+  app: Omit<AppContext, "head">,
   ctx: { cause: GetCachedDataCause },
 ) => T | undefined
 

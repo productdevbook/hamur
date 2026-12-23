@@ -11,8 +11,8 @@
     unmount,
   } from "svelte"
   import { replayInteraction, whenTriggered } from "hamur/adapter"
-  import { APP_KEY, IDS_KEY, nextId } from "./context.ts"
-  import type { AppState, Ids } from "./context.ts"
+  import { APP_KEY, IDS_KEY, nextId } from "./contexts.ts"
+  import type { AppState, Ids } from "./contexts.ts"
   import type { Source } from "./store.ts"
   import type { Lazy } from "./lazy-hydration.ts"
 

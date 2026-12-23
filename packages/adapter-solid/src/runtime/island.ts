@@ -4,8 +4,8 @@ import { hydrate, render } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
 import { reportIslandError } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
-import { Root, islandState } from "../context.ts"
-import type { AppState, IslandSlot } from "../context.ts"
+import type { AppState } from "../contexts.ts"
+import { IslandRoot, islandState, type IslandSlot } from "../island-state.ts"
 import { trustTemplates } from "./trusted.ts"
 
 const disposers = new WeakMap<Element, () => void>()
@@ -24,7 +24,7 @@ const root = (el: Element, component: unknown, props: Record<string, unknown>, c
         return undefined
       },
       get children() {
-        return createComponent(Root, { state })
+        return createComponent(IslandRoot, { state })
       },
     })
 }

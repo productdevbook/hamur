@@ -1,6 +1,6 @@
 import { defineAsyncComponent, defineComponent, h, onBeforeUnmount, onMounted, provide, shallowRef } from "vue"
 import type { Component, PropType } from "vue"
-import { NeverHydratedKey } from "./context.ts"
+import { NeverHydratedKey } from "./keys.ts"
 import { HYDRATE_ELEMENT, documentReady, hydrateOnAttribute, replayInteraction, whenTriggered } from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 

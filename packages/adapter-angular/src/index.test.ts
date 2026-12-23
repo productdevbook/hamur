@@ -14,7 +14,7 @@ import type {
 } from "hamur/adapter"
 import { createError, isHamurError, isRedirect, withBase } from "hamur/app"
 import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
-import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/island-target.ts"
 import { setNavigationHookTarget } from "../../hamur/src/app/navigation.ts"
 import { beginIslandPage, markIsland, renderedIslands } from "../../hamur/src/app/island.ts"
 import { beginServerIslands } from "../../hamur/src/app/server-island.ts"

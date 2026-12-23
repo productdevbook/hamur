@@ -47,7 +47,7 @@ const BASE = ["package.json", "src/build/{paths,source-condition}.ts", "src/log/
 
 const CONFIG = [
   ...BASE,
-  "src/app/{client-log,error,view-transition-option}.ts",
+  "src/app/{client-log,error,error-store,view-transition-option}.ts",
   "src/cli/modules.ts",
   "src/config/*.ts",
   "src/markdown/highlight/themes.ts",
@@ -96,7 +96,7 @@ const ALLOWED: Record<string, string[]> = {
   "kit/index.ts": [
     ...CONFIG,
     "src/adapter/{load,types}.ts",
-    "src/app/{action,form,island,island-keys,island-link}.ts",
+    "src/app/{action,form,island,island-keys,island-link,parts}.ts",
     "src/build/{analyze,app-key,asset-name,door,env,functions,gzip-sizes,image-size,import-hooks,imports,layers,report,session-driver,source-scan,treemap}.ts",
     "src/dev/{bindings,protocol}.ts",
     "src/hooks/index.ts",

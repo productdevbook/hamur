@@ -39,6 +39,7 @@ test("a prerendered island page's payload names the build's URL of each chunk it
       "#hamur-chunk/island-directives/visible",
       "#hamur-chunk/chunk-graph",
       "#hamur-chunk/island-app",
+      "#hamur-chunk/island-waiting",
       "#hamur-chunk/swap",
     ].sort(),
   )

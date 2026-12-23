@@ -23,7 +23,7 @@ import {
   whenTriggered,
 } from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
-import { AppContext, NeverHydratedContext } from "./context.ts"
+import { AppContext, NeverHydratedContext } from "./contexts.ts"
 
 type Props = Record<string, any>
 type Module<P extends Props> = { default: Component<P> }

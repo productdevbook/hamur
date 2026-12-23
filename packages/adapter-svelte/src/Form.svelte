@@ -7,9 +7,10 @@
     createFormStatus,
     formAttributes,
     functionFormAction,
+    routerFrom,
     runFunctionForm,
   } from "hamur/adapter"
-  import { APP_KEY, FORM_STATUS_KEY, detachedHref, type AppState } from "./context.ts"
+  import { APP_KEY, FORM_STATUS_KEY, detachedHref, type AppState } from "./contexts.ts"
   import { track, type Source } from "./store.ts"
 
   interface Props extends Omit<HTMLFormAttributes, "action" | "method" | "enctype" | "children"> {
@@ -81,7 +82,7 @@
                 action as never,
                 input,
                 formData,
-                () => source.get().router.refresh(),
+                () => routerFrom(source.get().router).refresh(),
                 status,
                 { refresh, instance },
               ),

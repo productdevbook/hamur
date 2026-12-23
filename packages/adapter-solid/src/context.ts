@@ -1,7 +1,7 @@
+import type { Accessor, Component } from "solid-js"
 import {
   Errored,
   createComponent,
-  createContext,
   createEffect,
   createMemo,
   createSignal,
@@ -11,139 +11,36 @@ import {
   untrack,
   useContext,
 } from "solid-js"
-import type { Accessor, Component } from "solid-js"
-import { Dynamic, dynamic, isServer, type JSX } from "@solidjs/web"
-import type { AppContext as HamurApp, ClearErrorOptions, ErrorPageProps, Head, HamurRedirect } from "hamur/app"
-import type {
-  ClientContext,
-  FormStatusStore,
-  IslandContext,
-  KeptUnit,
-  NavigationState,
-  RenderContext,
-  RenderEntry,
-  RenderTree,
-  ResolvedRoute,
-  RouteValue,
-  RouterApi,
-} from "hamur/adapter"
-import { createError, isRedirect, isHamurError, withBase } from "hamur/app"
+import type { JSX } from "@solidjs/web"
+import { Dynamic, dynamic, isServer } from "@solidjs/web"
+import type { ClearErrorOptions, ErrorPageProps } from "hamur/app"
+import { createError } from "hamur/app"
+import type { ClientContext, KeptUnit, RenderContext, RenderEntry, RouterApi, RouterSource } from "hamur/adapter"
 import {
   DiagnosticError,
   createRouterApi,
   noteOutlet,
-  publicError,
   routeBoundary,
-  type RouterSource,
-  requireApp,
+  activation,
+  detach,
+  setHidden,
 } from "hamur/adapter"
-import { pathTarget, routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
-import type { RouteLocation } from "hamur/app"
-import { activation, detach, setHidden, type Activation } from "hamur/adapter"
-import type { TeleportSink } from "./runtime/portal.ts"
 import { HAMUR_E4302 } from "./diagnostics/HAMUR_E4302.ts"
-import { HAMUR_E4303 } from "./diagnostics/HAMUR_E4303.ts"
+import type { AppState } from "./contexts.ts"
+import {
+  AppContext,
+  LevelContext,
+  OutletValueContext,
+  ActivationContext,
+  ErrorScope,
+  routeValue,
+  rootState,
+} from "./contexts.ts"
+import { redirectOf, originalOf, markRethrown, isRethrown } from "./errors.ts"
 
-const SlotElement = dynamic(() => SLOT_ELEMENT, { static: true }) as Component<Record<string, unknown>>
-
-const PUBLIC_FIELDS = new Set(["name", "message", "status", "data", "fatal"])
-
-/** A thrown value that is not an `Error` may reach a boundary as the `cause` of one, so a redirect is read back from it. */
-export function redirectOf(error: unknown): HamurRedirect | undefined {
-  if (isRedirect(error)) return error
-  const cause = error instanceof Error ? error.cause : undefined
-  return isRedirect(cause) ? cause : undefined
-}
-
-/**
- * What the server render's `onError` returns for a failure Solid handles: the masked error, as a copy with
- * only its public fields, because Solid writes every own property into the hydration script, and Bun adds `stack`,
- * `sourceURL`, `line` and `column`. A boundary's fallback receives this copy, never the error.
- */
-export function serializableError(app: HamurApp, error: unknown): unknown {
-  const redirect = redirectOf(error)
-  if (redirect) return redirect
-  const masked = publicError(app, error)
-  const own = isRethrown(error)
-  const original = originals.get(error as object) ?? error
-  if (!isHamurError(masked)) return own ? markRethrown(masked) : masked
-  const copy = createError({ status: masked.status, message: masked.message, data: masked.data, fatal: masked.fatal })
-  for (const key of Object.getOwnPropertyNames(copy))
-    if (!PUBLIC_FIELDS.has(key)) delete (copy as unknown as Record<string, unknown>)[key]
-  if (typeof original === "object" && original !== null) originals.set(copy, original)
-  return own ? markRethrown(copy) : copy
-}
-
-/** The error a serializable copy stands for, which the `error` hook and the request log see. */
-const originals = new WeakMap<object, unknown>()
-
-export function originalOf(error: unknown): unknown {
-  return typeof error === "object" && error !== null ? (originals.get(error) ?? error) : error
-}
-
-const rethrown = new WeakSet<object>()
-
-/** Marks an error a route boundary's own render threw: no route boundary above may catch it. */
-function markRethrown<T>(error: T): T {
-  if (typeof error === "object" && error !== null) rethrown.add(error)
-  return error
-}
-
-function isRethrown(error: unknown): boolean {
-  return typeof error === "object" && error !== null && rethrown.has(error)
-}
-
-export interface NavigationSource {
-  get(): NavigationState
-  /** The same state without counting as a read of `pending`; a test double may leave it out. */
-  peek?(): NavigationState
-  subscribe(listener: () => void): () => void
-}
-
-export interface AppState {
-  route: RouteValue
-  router: RouterApi
-  baseURL: string
-  href: RenderContext["href"]
-  components: RenderTree["components"]
-  /** `payload.reads`: the values of `useData(reads)` by the id of the level. */
-  reads: Record<string, unknown> | undefined
-  handlerState?: unknown
-  tree: RenderTree
-  /** The whole tree of the page, also in a kept page and in a slot. */
-  page: RenderTree
-  head: Head
-  navigation: NavigationSource
-  app: HamurApp
-  context: RenderContext | ClientContext
-  /** Server: where `Portal` writes; absent in an island's root. */
-  teleports?: TeleportSink
-}
-
-export interface Level {
-  state: Accessor<AppState>
-  index: number
-  /** The id of the boundary that caught a throw of this level's render. */
-  boundary?: string
-}
-
-export const AppContext = createContext<Accessor<AppState> | null>(null)
-/** The `href` of the `Link` whose children render, read by `useLinkStatus()`. */
-export const LinkHrefContext = createContext<Accessor<string> | null>(null)
-export const FormStatusContext = createContext<FormStatusStore | null>(null)
-
-export function detachedHref(to: string | RouteLocation): string {
-  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4302, { name: `Link to the route "${name}"` }))
-  return withBase(path, "/")
-}
-export const LevelContext = createContext<Level | null>(null)
-export const OutletValueContext = createContext<Accessor<unknown> | null>(null)
-/** `true` below a `"never"` lazy component on the server, so its async data stays out of the payload. */
-export const NeverHydratedContext = createContext(false)
-export const ActivationContext = createContext<Activation | null>(null)
-
-/** The error of the route boundary the component renders in, read by `useError()`. */
-export const ErrorScope = createContext<ErrorPageProps | null>(null)
+export * from "./contexts.ts"
+export { originalOf, redirectOf, serializableError } from "./errors.ts"
+export { islandState } from "./island-state.ts"
 
 export function routerOf(
   navigator: unknown,
@@ -153,69 +50,13 @@ export function routerOf(
   return createRouterApi({ ...page, navigator, baseURL })
 }
 
-const idle: NavigationState = { state: "idle", pending: false }
-
-export function navigationOf(navigator: unknown): NavigationSource {
-  const source = navigator as Partial<NavigationSource> | undefined
-  return {
-    get: () => source?.get?.() ?? idle,
-    subscribe: (listener) => source?.subscribe?.(listener) ?? (() => {}),
-  }
-}
-
-export function routeValue(
-  ctx: Pick<RenderContext, "route"> & Partial<Pick<RenderContext, "app" | "payload" | "tree">>,
-): RouteValue {
-  const { route } = ctx
-  return {
-    path: route.path,
-    fullPath: route.fullPath,
-    params: route.params,
-    query: route.query,
-    search: route.search,
-    hash: route.hash,
-    name: route.name,
-    meta: route.meta,
-    matched: route.matched,
-    groups: route.groups ?? [],
-    ...routeStateOf(ctx),
-  } as RouteValue
-}
-
 export function appState(
   ctx: Pick<RenderContext | ClientContext, "route" | "tree" | "payload" | "app" | "head" | "href"> & {
     navigator?: unknown
     baseURL?: string
   },
 ): AppState {
-  const { reads } = ctx.payload as { reads?: Record<string, unknown> }
-  return {
-    route: routeValue(ctx),
-    router: routerOf(ctx.navigator, ctx.baseURL, ctx),
-    baseURL: ctx.baseURL ?? "/",
-    href: ctx.href,
-    components: ctx.tree.components,
-    reads,
-    handlerState: (ctx.payload as { handlerState?: unknown }).handlerState,
-    tree: ctx.tree,
-    page: ctx.tree,
-    head: ctx.head,
-    navigation: navigationOf(ctx.navigator),
-    app: ctx.app,
-    context: ctx as RenderContext | ClientContext,
-  }
-}
-
-export function errorOf(state: AppState): ErrorPageProps | undefined {
-  const stored = state.app.error?.get()
-  if (stored) return stored
-  return state.route.error
-}
-
-export function useAppState(name: string): Accessor<AppState> {
-  const state = useContext(AppContext)
-  if (!state) requireApp(name, HAMUR_E4302)
-  return state
+  return { ...rootState(ctx, routerOf(ctx.navigator, ctx.baseURL, ctx)), head: ctx.head }
 }
 
 function Level(props: { state: Accessor<AppState>; index: number }) {
@@ -252,6 +93,7 @@ function Level(props: { state: Accessor<AppState>; index: number }) {
 }
 
 export type Props = { state: Accessor<AppState>; index: number }
+
 type EntryOf = () => RenderEntry | undefined
 
 /** What a route boundary renders, in the same nesting whether it came from a catch or from the tree. */
@@ -352,70 +194,6 @@ function Shown(props: Props, entry: EntryOf) {
   })
 }
 
-const ISLAND_ENTRY = "island"
-
-/** The app state of an island's own root: one entry; a `Link` takes a path, as no route table ships. */
-/**
- * The island's children: the server writes their HTML; in the browser the slot element has no children, which keeps
- * the nodes the server wrote while hydrating, and the same HTML is written only into one Solid creates anew.
- */
-function slotElement(uid: string, html: string, kept?: IslandSlot): JSX.Element {
-  if (isServer) return createComponent(SlotElement, { uid, innerHTML: html })
-  const fill = (node: Element) => {
-    if (kept) kept.node = node
-    if (html && !node.hasChildNodes()) setServerHTML(node, html)
-  }
-  return createComponent(SlotElement, { uid, ref: fill })
-}
-
-/** The slot element an island root last made and the node it rendered, which an update reuses only while that node is still in the document. */
-export interface IslandSlot {
-  element?: JSX.Element
-  node?: Element
-}
-
-export function islandState(
-  component: unknown,
-  props: Record<string, unknown>,
-  ctx: {
-    app: HamurApp
-    route: ResolvedRoute
-    baseURL: string
-    href?(path: string): string
-    idPrefix: string
-    slots?: { default?: string }
-    navigator?: IslandContext["navigator"]
-  },
-  kept: IslandSlot = {},
-  update = false,
-): AppState {
-  const href = (to: string | RouteLocation) => {
-    const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4303, { name }))
-    return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
-  }
-  const slot = ctx.slots?.default
-  const entryProps =
-    slot === undefined
-      ? props
-      : Object.defineProperty({ ...props }, "children", {
-          enumerable: true,
-          get: () =>
-            update && kept.element !== undefined && kept.node?.isConnected
-              ? kept.element
-              : (kept.element = slotElement(`s${ctx.idPrefix}`, slot, kept)),
-        })
-  return appState({
-    app: ctx.app,
-    head: ctx.app.head,
-    route: ctx.route,
-    baseURL: ctx.baseURL,
-    navigator: ctx.navigator,
-    href,
-    tree: { components: [{ id: ISLAND_ENTRY, component, props: entryProps }] },
-    payload: {},
-  })
-}
-
 /** What holds the kept units beside the entry at `index`: the entry above it, or the tree for its first entry. */
 function holderOf(state: AppState, index: number): { kept?: KeptUnit[] } | undefined {
   if (index > 0) return state.components[index - 1]
@@ -476,6 +254,7 @@ function Plain(props: Props): JSX.Element {
 }
 
 const isDev = (import.meta as { dev?: boolean }).dev === true
+
 const warnedSlots = new Set<string>()
 
 export function Outlet(props: { context?: unknown; name?: string } = {}): unknown {

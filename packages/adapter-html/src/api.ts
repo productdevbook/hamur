@@ -160,6 +160,7 @@ import { devHydration } from "./runtime/hydration.ts"
 import {
   callHandler,
   defaultGetCachedData,
+  askCached,
   keepCached,
   refreshCached,
   requestOf,
@@ -1462,7 +1463,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
   const entry: AsyncDataEntry<T> = store.fetch<T, R>(
     key,
     handler,
-    again ? settings : { ...settings, cached: getCachedData(key, app, { cause: "initial" }) },
+    again ? settings : { ...settings, cached: askCached(app, key, getCachedData, "initial") },
   )
   if (isServer) {
     if (entry.status === "pending") markWaiting(store)

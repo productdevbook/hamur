@@ -3,7 +3,8 @@ import { join } from "node:path"
 import { EXPECTED_SCENARIOS } from "../../../../tests/utils/transition-scenarios.ts"
 import { createRenderer, h } from "vue"
 import { createError, type AppContext } from "hamur/app"
-import { islandErrorHandler, rootErrorHandler } from "./client.ts"
+import { rootErrorHandler } from "./client.ts"
+import { islandErrorHandler } from "./island-errors.ts"
 
 interface Node {
   tag?: string

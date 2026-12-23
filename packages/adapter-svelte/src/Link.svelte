@@ -13,6 +13,7 @@
     linkState,
     relativeTarget,
     resolveLinkTarget,
+    routerFrom,
     searchTarget,
     setLinkState,
     type CheckedTarget,
@@ -22,7 +23,7 @@
     type PrefetchOn,
     warnRemovedLinkProps,
   } from "hamur/adapter"
-  import { APP_KEY, LEVEL_KEY, LINK_KEY, detachedHref, peekNavigation, type AppState, type Level } from "./context.ts"
+  import { APP_KEY, LEVEL_KEY, LINK_KEY, detachedHref, peekNavigation, type AppState, type Level } from "./contexts.ts"
   import { track, type Source } from "./store.ts"
 
   interface Props extends Omit<HTMLAnchorAttributes, "href" | "children">, HamurLinkProps {
@@ -192,7 +193,7 @@
         scroll: scroll === false ? false : undefined,
         keepFocus,
       },
-      router: app?.router ?? null,
+      router: app ? routerFrom(app.router) : null,
     })
   })
   const plain = $derived(children as Snippet | undefined)

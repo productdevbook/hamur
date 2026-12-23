@@ -1,7 +1,8 @@
 import { createElement, use, useContext, useDeferredValue, type ComponentType, type ReactNode } from "react"
+import { asyncDataOf } from "hamur/adapter"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
-import { AppContextContext } from "./context.ts"
+import { AppContextContext } from "./contexts.ts"
 import { renderAgainAfter } from "./lazy-hydration.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
@@ -23,7 +24,7 @@ export function MarkdownRenderer({ value, components: given, raw }: MarkdownRend
     ;({ components, loading } = documentComponents(app, shown, files, given))
   }
   if (loading) {
-    if (app) renderAgainAfter(app.asyncData, loading)
+    if (app) renderAgainAfter(asyncDataOf(app), loading)
     use(loading)
   }
   return createElement(MarkdownTree, { value: shown, components, raw })

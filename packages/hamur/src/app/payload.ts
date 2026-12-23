@@ -8,7 +8,7 @@ import {
   type PayloadReducer,
   type PayloadReviver,
   type PayloadTypes,
-} from "../shared/serialize.ts"
+} from "../shared/payload-types.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3047 } from "../shared/diagnostics/client/HAMUR_E3047.ts"

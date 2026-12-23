@@ -1,7 +1,7 @@
 import { defineComponent, h, inject, onServerPrefetch, shallowRef, type Component, type PropType } from "vue"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
-import { AppKey, DocumentWaitsKey } from "./context.ts"
+import { AppKey, DocumentWaitsKey } from "./keys.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
 export interface MarkdownRendererProps extends Omit<MarkdownTreeProps, "components"> {

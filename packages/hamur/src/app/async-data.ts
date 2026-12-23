@@ -3,9 +3,10 @@ import { functionInputHash } from "../shared/function-hash.ts"
 import { isNetworkError, offlineRetryOf } from "./online.ts"
 import { logClient } from "./client-log.ts"
 import { watchSlow } from "./dev-warn.ts"
+import { providePart } from "./parts.ts"
 import { asPageCall, isRedirect, type HamurRedirect } from "./redirect.ts"
 import { isLiveQuery, type LiveQuery } from "./live-query.ts"
-import type { ClientRuntimeConfig } from "./app.ts"
+import type { AppContext, ClientRuntimeConfig } from "./app.ts"
 import type { ReadContext } from "./read.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3007 } from "../shared/diagnostics/client/HAMUR_W3007.ts"
@@ -791,6 +792,11 @@ export function createAsyncData({
   }
   return store
 }
+
+providePart("asyncData", createAsyncData)
+
+/** The async data of `app`, for a module that reads no other part of it: an island page makes it with this module. */
+export const asyncDataOf = (app: AppContext): AsyncData => app.asyncData
 
 /** `$fn:<handler id>:<functionInputHash(input)>`. */
 export function asyncDataKey(fn: Pick<HandlerReference, "id">, input?: unknown): string {
