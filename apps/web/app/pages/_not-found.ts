@@ -2,7 +2,6 @@ import { useHead } from "@hamur/adapter-html"
 import { link } from "../../lib/nav.ts"
 import { object } from "../../lib/objects.ts"
 import request from "../components/request.ts?script"
-import "../styles/docs.css"
 
 export const meta = { hydrate: "islands" }
 
