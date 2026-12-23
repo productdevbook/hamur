@@ -307,12 +307,6 @@ export const components: Record<string, string[]> = {
     'DrawerViewport',
     'DrawerVirtualKeyboardProvider',
   ],
-  'duration-field': [
-    'DurationFieldClear',
-    'DurationFieldInput',
-    'DurationFieldRoot',
-    'DurationFieldSegment',
-  ],
   'drill-down-menu': [
     'DrillDownMenuBack',
     'DrillDownMenuItem',
@@ -323,6 +317,12 @@ export const components: Record<string, string[]> = {
     'DrillDownMenuTitle',
     'DrillDownMenuTrigger',
     'DrillDownMenuViewport',
+  ],
+  'duration-field': [
+    'DurationFieldClear',
+    'DurationFieldInput',
+    'DurationFieldRoot',
+    'DurationFieldSegment',
   ],
   editable: [
     'EditableCancelTrigger',
