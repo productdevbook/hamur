@@ -4,7 +4,7 @@ import { expandOptional, MalformedPathError, parsePattern } from "../../router/i
 import { acceptsHtml } from "../../server/handler.ts"
 import { sameShape, type LazyServerRoute, type ServerPathMatch, type ServerRouter } from "../../server/routes.ts"
 import type { PathShape } from "../../shared/route-rules.ts"
-import { slashForm, stripBase, type TrailingSlash } from "../../shared/url.ts"
+import { redirectedForm, stripBase, type TrailingSlash } from "../../shared/url.ts"
 import type { EntryPlans } from "./plan.ts"
 
 const ANY = "*"
@@ -229,14 +229,7 @@ export function createFinder({
   const lowerCasedOf = (page: TableMatch | undefined) => page?.canonical && `${base}${page.canonical}`
 
   const slashedOf = (path: string): string | undefined => {
-    if (trailingSlash === "redirect") {
-      const below = stripBase(path, baseURL)
-      if (below === undefined || below.length < 2 || !below.endsWith("/")) return undefined
-      const canonical = path.slice(0, -1)
-      return pageAt(canonical).value ? canonical : undefined
-    }
-    if (trailingSlash !== "always") return undefined
-    const slashed = slashForm(path, baseURL)
+    const slashed = redirectedForm(path, baseURL, trailingSlash)
     return slashed !== undefined && pageAt(slashed).value ? slashed : undefined
   }
 

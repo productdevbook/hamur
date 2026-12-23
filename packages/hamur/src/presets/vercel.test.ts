@@ -20,6 +20,7 @@ import { setAppRouteRules } from "../server/route-rules.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import { resolveCsp, SECURITY_HEADERS } from "../config/defaults.ts"
 import type { HamurContext } from "../build/context.ts"
+import type { PrerenderedPage } from "../build/prerender.ts"
 import type { RouteRule } from "../config/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -2004,6 +2005,35 @@ test("a same-origin rewrite is a CDN route that checks the files under app.baseU
   based.options.app.baseURL = "/app/"
   const routes = vercelRoutes(based) as Array<Record<string, unknown>>
   expect(routes.filter((route) => route.check).map((route) => route.dest)).toEqual(["/app/", "/app/$1"])
+})
+
+test("app.trailingSlash gives the prerendered pages their form before the files, in as few routes as their length allows", () => {
+  const routesOf = (trailingSlash: string, pages: PrerenderedPage[], baseURL = "/", files = false) => {
+    const context = ruleContext({})
+    Object.assign(context.options.app, { trailingSlash, baseURL })
+    const routes = vercelRoutes(context, new Map(), files, pages) as Array<Record<string, any>>
+    return routes
+      .slice(
+        0,
+        routes.findIndex((route) => route.handle === "filesystem"),
+      )
+      .filter((route) => route.status)
+  }
+  const page = (path: string, file = `${path.slice(1)}/index.html`) => ({ path, status: 200, file })
+  const pages = [page("/", "index.html"), page("/about"), page("/v1.0"), page("/feed.xml", "feed.xml")]
+  for (const files of [false, true])
+    expect(routesOf("redirect", pages, "/", files)).toEqual([
+      { src: String.raw`^(/about|/v1\.0)/$`, caseSensitive: true, status: 308, headers: { location: "$1" } },
+    ])
+  expect(routesOf("always", pages, "/app/")).toEqual([
+    { src: "^/app(/about)$", caseSensitive: true, status: 308, headers: { location: "/app$1/" } },
+  ])
+  expect(routesOf("ignore", pages)).toEqual([])
+  const many = Array.from({ length: 500 }, (_, index) => page(`/page-${index}`))
+  const routes = routesOf("redirect", many)
+  expect(routes.length).toBeGreaterThan(1)
+  expect(routes.every(({ src }) => src.length <= 4096)).toBe(true)
+  for (const { path } of many) expect(routes.filter(({ src }) => new RegExp(src).test(`${path}/`))).toHaveLength(1)
 })
 
 test("CDN routes keep the function's order: redirects, then rewrites, then proxies, each most specific first", () => {

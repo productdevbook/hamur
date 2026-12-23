@@ -191,7 +191,7 @@ Return a `Response` to end the request early:
 A `CONNECT`, `TRACE` or `TRACK` request is answered `501 Not Implemented` as plain text before all of this: no hook, public file, route rule, middleware, log line or metric sees it. The host of the [`node-middleware`](/deploy/presets/node-middleware) preset gets it through `next()` instead, and a platform or a CDN in front may refuse it first with an answer of its own.
 
 1. The `request` server hook.
-2. Static files from `public/` and the client assets.
+2. Static files from `public/` and the client assets, and the files of prerendered pages, whose address is first redirected to the form `app.trailingSlash` asks for.
 3. The CORS preflight for a `cors` rule, the origin check, then the [redirects file](/route-rules#the-redirects-file), rules that `redirect`, the reroute file, and rules that `rewrite` or `proxy`.
 4. The `middleware` list of `defineServer`, outermost entry first: each module's list, each layer's from low priority to high, then the app's.
 5. The [OpenAPI document](/server#validated-routes-and-openapi) and the [GraphQL endpoint](/graphql), when they are on.

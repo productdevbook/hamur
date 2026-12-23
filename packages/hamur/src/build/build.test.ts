@@ -91,6 +91,36 @@ test("the build publishes no dotfile of public/ except below .well-known/, and w
   }
 })
 
+test("app.trailingSlash redirects the address of a prerendered page in the built server", async () => {
+  app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "home";`,
+      "app/pages/about.ts": `export default () => "about";`,
+      "app/pages/late.ts": `export default () => "late";`,
+      "public/docs/index.html": "docs",
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", app: { trailingSlash: "redirect" }, prerender: { routes: ["/about"] } }));`,
+  )
+  await linkPackages(app.root)
+  await build(await createContext({ rootDir: app.root }))
+  const { default: server } = (await import(join(app.root, ".output/server/index.mjs"))) as {
+    default: { fetch(request: Request): Promise<Response> }
+  }
+  const answers = await Promise.all(
+    ["/about", "/about/?a=1", "/late/", "/docs", "/docs/"].map(async (path) => {
+      const answer = await server.fetch(new Request(`http://localhost${path}`))
+      return [answer.status, answer.headers.get("location")]
+    }),
+  )
+  expect(answers).toEqual([
+    [200, null],
+    [308, "/about?a=1"],
+    [308, "/late"],
+    [200, null],
+    [200, null],
+  ])
+})
+
 test("a rule a module adds in server:extend is on the built route's answer and in getRouteRules", async () => {
   app = await createApp(
     {

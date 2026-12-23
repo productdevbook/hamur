@@ -25,6 +25,14 @@ export function slashForm(pathname: string, baseURL: string): string | undefined
   return `${pathname}/`
 }
 
+/** The other form of `pathname` where `app.trailingSlash` answers it with a redirect; undefined for a path in the right form. */
+export function redirectedForm(pathname: string, baseURL: string, trailingSlash: TrailingSlash): string | undefined {
+  if (trailingSlash === "always") return slashForm(pathname, baseURL)
+  if (trailingSlash !== "redirect") return undefined
+  const below = stripBase(pathname, baseURL)
+  return below !== undefined && below.length > 1 && below.endsWith("/") ? pathname.slice(0, -1) : undefined
+}
+
 import { codedError, type HamurError } from "../app/error.ts"
 import { HAMUR_E3015 } from "./diagnostics/client/HAMUR_E3015.ts"
 import { fill } from "./diagnostics/row.ts"

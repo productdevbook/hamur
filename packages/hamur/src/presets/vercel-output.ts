@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { cp, mkdir, rm } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
+import type { PrerenderedPage } from "../build/prerender.ts"
 import { scheduledTaskTable, platformQueue } from "../build/tasks.ts"
 import { assetsPath } from "../build/asset-name.ts"
 import { buildLogger } from "../log/index.ts"
@@ -22,13 +23,15 @@ import {
   type RouteRule,
   type RuleEntry,
 } from "../shared/route-rules.ts"
-import { assertWildcardHost, locationValue, redirectTarget, rewriteTarget } from "../shared/url.ts"
+import { assertWildcardHost, locationValue, redirectedForm, redirectTarget, rewriteTarget } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { headerGuard, PLAIN_PATH, splitCacheHeaders } from "./guard-patterns.ts"
 import { reportGuardedIsr } from "./isr-access.ts"
 import { vercelIsrRoutes, writeVercelIsr } from "./vercel-isr.ts"
 import { buildTarget, cdnRules, type TargetKind } from "./cdn-rules.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
+import { pageFiles } from "./public-assets.ts"
+import type { PresetContext } from "./types.ts"
 
 /** The consumer group of the queue trigger, `_hamur/vercel/queue` encoded as `@vercel/build-utils`' `sanitizeConsumerName` writes it into a processed trigger, which a prebuilt output must carry itself. */
 export const VERCEL_QUEUE_CONSUMER = "__hamur_Svercel_Squeue"
@@ -338,6 +341,7 @@ export function vercelRoutes(
   hamur: HamurContext,
   branches: Map<string, string[]> = new Map(),
   files = false,
+  pages: readonly PrerenderedPage[] = [],
 ): unknown[] {
   const { baseURL, caseSensitive } = hamur.options.app
   const rules = routeRuleKeys(hamur.routeRules)
@@ -375,7 +379,7 @@ export function vercelRoutes(
       headers: { "cache-control": "no-store" },
       continue: true,
     })
-  routes.push({ handle: "filesystem" })
+  routes.push(...slashRoutes(hamur, pages), { handle: "filesystem" })
   if (files) routes.push(...vercelTargetRoutes(hamur, ["rewrite", "proxy"]))
   else {
     routes.push(...vercelTargetRoutes(hamur, ["redirect", "rewrite", "proxy"]))
@@ -399,6 +403,38 @@ export function vercelRoutes(
       },
     )
   return caseSensitive ? routes.map((route) => ("src" in route ? { ...route, caseSensitive } : route)) : routes
+}
+
+/** Vercel refuses a route whose `src` is longer. */
+const SRC_MAX = 4096
+
+/** The redirects before the files that give the address of a prerendered page the form `app.trailingSlash` asks for: a file answers with and without the slash. A page an access rule covers is no file here, so the function redirects it. */
+function slashRoutes(hamur: HamurContext, pages: readonly PrerenderedPage[]): object[] {
+  const { baseURL, trailingSlash } = hamur.options.app
+  if (trailingSlash !== "redirect" && trailingSlash !== "always") return []
+  const always = trailingSlash === "always"
+  const guarded = new Set(guardedPaths(hamur))
+  const files = pageFiles(pages)
+  const base = baseURL.replace(/\/+$/, "")
+  const route = (paths: string) => ({
+    src: `^${escapeRegex(base)}(${paths})${always ? "" : "/"}$`,
+    status: 308,
+    headers: { location: `${locationValue(base)}$1${always ? "/" : ""}` },
+  })
+  const routes: object[] = []
+  let paths = ""
+  for (const { path, file } of pages) {
+    if (path === "/" || !files.has(file) || guarded.has(file)) continue
+    if (redirectedForm(always ? path : `${path}/`, "/", trailingSlash) === undefined) continue
+    const source = escapeRegex(path)
+    if (paths && route(`${paths}|${source}`).src.length > SRC_MAX) {
+      routes.push(route(paths))
+      paths = ""
+    }
+    paths += paths ? `|${source}` : source
+  }
+  if (paths) routes.push(route(paths))
+  return routes
 }
 
 /** What `vercel-static` writes after the header routes and before the files: each unconditional `redirect` rule as a route, most specific first, `**` in `to` as `$1`; a `rewrite` no route carries is named in a warning. */
@@ -497,7 +533,7 @@ export function vercelCrons(hamur: HamurContext): Array<{ path: string; schedule
 }
 
 /** Build Output API v3 under `.vercel/output/`: `config.json`, `static/`, the Node function `__hamur.func`, a prerender function per `isr` pattern and, with `tasks.queue`, the private queue consumer `_hamur/vercel/queue.func`. */
-export async function finalizeVercel(hamur: HamurContext): Promise<void> {
+export async function finalizeVercel(hamur: PresetContext): Promise<void> {
   await rateLimitInMemory(hamur, "vercel")
   warnPlatformLimits(hamur, "vercel")
   const out = join(hamur.options.rootDir, ".vercel/output")
@@ -574,7 +610,7 @@ export async function finalizeVercel(hamur: HamurContext): Promise<void> {
   const { images } = hamur.options.vercel.config
   const platform = {
     version: 3,
-    routes: vercelRoutes(hamur, branches),
+    routes: vercelRoutes(hamur, branches, false, hamur.prerendered),
     ...(crons.length ? { crons } : {}),
     ...(images && Object.keys(images).length ? { images } : {}),
   }

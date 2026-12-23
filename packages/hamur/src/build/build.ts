@@ -7,7 +7,7 @@ import { PROBE_FILE } from "../dev/watch.ts"
 import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
 import { warnOutputLimit } from "../presets/output-limit.ts"
-import { writePublicAssets } from "../presets/public-assets.ts"
+import { pageFiles, writePublicAssets } from "../presets/public-assets.ts"
 import { withholdGuardedFiles, withholdsGuardedFiles } from "../presets/access-rules.ts"
 import { rewriteHTMLProblems } from "./rewrite-html.ts"
 import { getPreset, hasEdgeRule, outputLimitOf, presetSource, runtimeName, type Preset } from "../presets/index.ts"
@@ -529,10 +529,11 @@ async function runSteps(
         args,
       )
     }
-    if (withholdsGuardedFiles(preset)) await trace.step("output/guarded", () => withholdGuardedFiles(hamur, preset))
+    if (withholdsGuardedFiles(preset))
+      await trace.step("output/guarded", () => withholdGuardedFiles(hamur, preset, pageFiles(prerendered.pages)))
     if (preset.serveStatic)
       await trace.step("output/public-assets", () =>
-        writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json")),
+        writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json"), pageFiles(prerendered.pages)),
       )
     const finalize = preset.finalize
     if (finalize)
