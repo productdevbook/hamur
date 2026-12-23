@@ -112,7 +112,7 @@ export const registryFiles = (baseUrl: string) => built(baseUrl).files
 export const uiItems = (): UiItem[] =>
   buildableEntries()
     .filter((entry) => entry.type === 'registry:ui' && entry.ready.length > 0)
-    .map((entry) => ({ name: entry.name, title: entry.title, ready: [...entry.ready] }))
+    .map(({ name, title, ready, version }) => ({ name, title, ready: [...ready], version }))
 
 /**
  * Where an item's source is in the repository, per framework: its file under `packages/ui/<fw>/`,

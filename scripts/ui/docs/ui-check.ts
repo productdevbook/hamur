@@ -9,7 +9,7 @@
  *   runtime rendered it;
  * - the Dialog preview opens (`data-open`, the theme's popover background) and Escape closes it;
  * - the framework chosen in the header's menu is kept across in-app navigation and a reload;
- * - the Manual tab shows each file of the item's registry JSON, as the JSON has it;
+ * - the By hand tab shows each file of the item's registry JSON, as the JSON has it;
  * - `/ui/components/typography` is a page of class examples, listed by `/ui/components` and the sidebar;
  * - the search (⌘K) lists the `/ui` pages beside the docs pages, each result marked Docs or UI, and Enter
  *   on one opens it (BN-369);
@@ -19,8 +19,8 @@
  *   reason, and a tab of another framework switches the framework (BN-317);
  * - `/ui/theming` lists every token `packages/ui/tokens/base.css` maps and its radius scale;
  *   `/ui/dark-mode` shows its `dark` variant; `/ui/cli` shows each framework's add command and the
- *   registry's address patterns; the sidebar's Getting started lists every guide page.
- * - `/ui/themes` (BN-318): a preset chosen with its Select restyles the previews, an edited token
+ *   registry's address patterns; the sidebar lists every guide page.
+ * - `/ui/themes` (BN-318): a preset chosen with its key restyles the previews, an edited token
  *   reaches a preview's computed style (a portalled Dialog, the chart and dark mode too), and the
  *   exported CSS and command are the preset's with the edits.
  * - `/ui/create`: the theme in the address colors the previews and a portalled menu and draws their
@@ -33,13 +33,15 @@
  * Exits 1 on a failure. Starts no server and leaves no browser open.
  */
 import { chromium, type Locator, type Page } from '@playwright/test'
-import { apps, CREATE_VITE, SHADCN, SHADCN_SVELTE_PKG } from '../../../packages/ui/docs/installation.ts'
+import {
+  apps,
+  CREATE_VITE,
+  SHADCN,
+  SHADCN_SVELTE_PKG,
+} from '../../../packages/ui/docs/installation.ts'
 import { registry, frameworks } from '../../../packages/ui/registry.ts'
 import { soonOf } from '../../../apps/ui/app/lib/ui-plan.ts'
-import {
-  baseTokens,
-  registryLayout,
-} from '../../../apps/ui/app/lib/ui-registry.server.ts'
+import { baseTokens, registryLayout } from '../../../apps/ui/app/lib/ui-registry.server.ts'
 
 const args = process.argv.slice(2)
 const arg = (name: string) => {
@@ -101,12 +103,12 @@ const texts = (locator: Locator) =>
   )
 
 /**
- * Opens the Installation's Manual tab and waits for its panel's code. On a cold server a click can
+ * Opens the Installation's By hand tab and waits for its panel's code. On a cold server a click can
  * land before hydration (the prerendered tab does nothing) or before Vite's reload for newly
  * optimized dependencies, so it clicks again until the code shows, for up to 30 seconds.
  */
-async function openManual(page: Page) {
-  const tab = page.getByRole('tab', { name: 'Manual' })
+async function openByHand(page: Page) {
+  const tab = page.getByRole('tab', { name: 'By hand' })
   const code = page.locator('[data-ui-manual] [data-ui-file] pre', { hasText: /\S/ }).first()
   const end = Date.now() + 30_000
   while (Date.now() < end) {
@@ -188,9 +190,27 @@ try {
 
   // Typography: a page of class examples, no registry item.
   const typography = await page.goto(at('/ui/components/typography'))
-  check(typography?.status() === 200, '/ui/components/typography is served', `status ${typography?.status()}`)
+  check(
+    typography?.status() === 200,
+    '/ui/components/typography is served',
+    `status ${typography?.status()}`,
+  )
   const samples = await attrs(page.locator('[data-ui-typography]'), 'data-ui-typography')
-  const wantSamples = ['h1', 'h2', 'h3', 'h4', 'p', 'blockquote', 'inline-code', 'lead', 'large', 'small', 'muted', 'list', 'table']
+  const wantSamples = [
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'p',
+    'blockquote',
+    'inline-code',
+    'lead',
+    'large',
+    'small',
+    'muted',
+    'list',
+    'table',
+  ]
   check(
     wantSamples.every((id) => samples.includes(id)),
     '/ui/components/typography shows its class examples',
@@ -198,9 +218,15 @@ try {
   )
   const styled = await page
     .locator('[data-ui-typography="h1"] h1')
-    .evaluate((el) => Number.parseFloat((globalThis as unknown as PageGlobals).getComputedStyle(el).fontSize))
+    .evaluate((el) =>
+      Number.parseFloat((globalThis as unknown as PageGlobals).getComputedStyle(el).fontSize),
+    )
     .catch(() => 0)
-  check(styled >= 32, '/ui/components/typography: the h1 example is styled by its classes', `${styled}px`)
+  check(
+    styled >= 32,
+    '/ui/components/typography: the h1 example is styled by its classes',
+    `${styled}px`,
+  )
   check(
     (await page.locator('.ds-side a[href="/ui/components/typography"]').count()) > 0,
     'the UI sidebar links /ui/components/typography',
@@ -218,8 +244,15 @@ try {
   )
   const unlinked = uiItems.map((e) => e.name).filter((n) => !landing.includes(n))
   check(unlinked.length === 0, `/ui links all ${uiItems.length} items`, unlinked.join(', '))
+  // The prerendered key does nothing until hydration, so it is pressed until the step changes.
+  const kit = page.locator('[data-ui-landing-step="kit"]')
+  for (let i = 0; i < 20 && (await kit.count()) === 0; i++) {
+    await page.locator('[data-ui-landing-key="kit"]').click()
+    await kit.waitFor({ timeout: 1_000 }).catch(() => {})
+  }
   await page
-    .locator('[data-ui-landing-stage] .u-rendered', { hasText: 'mounted in' })
+    .locator('[data-ui-landing-demo] .cp-mount [data-slot]')
+    .first()
     .waitFor({ timeout: 30_000 })
     .catch(() => {})
   const demos = await Promise.all(
@@ -288,16 +321,16 @@ try {
       .catch(() => false)
     check(closed, `${fw}: Escape closes the Dialog preview`)
 
-    // The Manual tab shows the emitted files.
+    // The By hand tab shows the emitted files.
     await page.goto(at(`/ui/components/dialog`))
-    await openManual(page)
+    await openByHand(page)
     const { body } = await json(`/r/${fw}/dialog.json`)
     for (const file of body?.files ?? []) {
       const box = page.locator(`[data-ui-file="${file.target}"] pre`)
       const shown = await settledText(box, named(file.content), 5_000)
       check(
         shown.trim() === named(file.content).trim(),
-        `${fw}: Manual shows ${file.target} as /r/${fw}/dialog.json has it`,
+        `${fw}: By hand shows ${file.target} as /r/${fw}/dialog.json has it`,
         `${shown.length} characters shown, ${file.content.length} in the JSON`,
       )
     }
@@ -306,10 +339,10 @@ try {
   // The framework menu is remembered across navigation and a reload.
   await choose('react')
   await page.goto(at(`/ui/components/button`))
-  await page.locator('.ds-rail [aria-label^="Framework:"]').click()
+  await page.locator('.ds-head [aria-label^="Framework:"]').click()
   await page.getByRole('menuitemradio', { name: 'Svelte' }).click()
   await main(page).getByText('Rendered by Svelte').waitFor({ timeout: 15_000 })
-  await page.locator('.ds-side a[href="/ui/components"]').click()
+  await page.locator('.ds-side a[href="/ui/components"]').first().click()
   await page.locator('a[data-ui-item="dialog"]').click()
   await page.waitForURL('**/ui/components/dialog')
   const after = await page.locator('[data-ui-framework]').getAttribute('data-ui-framework')
@@ -434,7 +467,8 @@ try {
     await page.goto(at('/ui/cli'))
     // The prerendered page is React's until hydration reads the stored framework.
     await page.locator(`[data-ui-framework="${fw}"]`).waitFor({ timeout: 15_000 })
-    const shown = (await page.locator('[data-ui-command] code').first().textContent()) ?? ''
+    const shown =
+      (await page.locator('[data-section-id="add"] [data-ui-command] code').textContent()) ?? ''
     const cli = fw === 'svelte' ? SHADCN_SVELTE_PKG : SHADCN
     const dir = fw === 'svelte' ? 'shadcn-svelte' : fw
     check(
@@ -451,10 +485,10 @@ try {
     patterns.join(', '),
   )
 
-  // The sidebar's Getting started group lists every guide page.
+  // The sidebar lists every guide page.
   const side = await attrs(page.locator('.ds-side a[href^="/ui"]'), 'href')
   const guides = [
-    '/ui/introduction',
+    '/ui',
     '/ui/installation',
     '/ui/theming',
     '/ui/dark-mode',
@@ -512,7 +546,11 @@ async function checkSearch(page: Page) {
   )
   await input.fill('dialog')
   for (let i = 0; i < 8; i++) {
-    if ((await popup.locator('[data-highlighted]').getAttribute('data-href')) === '/ui/components/dialog') break
+    if (
+      (await popup.locator('[data-highlighted]').getAttribute('data-href')) ===
+      '/ui/components/dialog'
+    )
+      break
     await page.keyboard.press('ArrowDown')
   }
   await page.keyboard.press('Enter')
@@ -531,7 +569,7 @@ async function checkSearch(page: Page) {
 }
 
 /**
- * `/ui/themes` (BN-318): a preset chosen with the page's Select restyles the previews, an edited
+ * `/ui/themes` (BN-318): a preset chosen with its key restyles the previews, an edited
  * token reaches a preview's computed style (portalled popups and dark mode too), and the exported
  * CSS block and command are the chosen preset's with the edits.
  */
@@ -569,16 +607,17 @@ async function checkThemes(page: Page) {
     page.evaluate(async (sel) => {
       const w = globalThis as unknown as PageGlobals
       // The styled parts have `transition: all`: let a change settle.
-      await Promise.all(w.document.getAnimations().map((a: { finished: unknown }) => a.finished))
+      await Promise.allSettled(
+        w.document.getAnimations().map((a: { finished: unknown }) => a.finished),
+      )
       await new Promise((done) => setTimeout(done, 250))
       const el = w.document.querySelector(sel)
       return el ? (w.getComputedStyle(el).backgroundColor as string) : ''
     }, selector)
   const primary = '[data-ui-theme-preview] [data-ui-theme-primary]'
 
-  // The preset, chosen with the page's own Select.
-  await page.locator('[data-ui-theme-preset]').click()
-  await page.getByRole('option', { name: 'Stone' }).click()
+  // The preset, chosen with its key.
+  await page.locator('[data-ui-theme-preset="stone"]').click()
   await page.locator('[data-ui-themes="stone"]').waitFor({ timeout: 5_000 })
   const stone = (
     await json<{ cssVars: { light: Record<string, string>; dark: Record<string, string> } }>(
@@ -638,12 +677,12 @@ async function checkThemes(page: Page) {
     '/ui/themes: a value that is no colour is marked invalid',
   )
 
-  // The radius, with the page's Slider (0.625rem, one step of 0.125rem up).
+  // The radius, with the page's slider (0.625rem, one step of 0.125rem up).
   await page.locator('[data-ui-theme-radius] input[type=range]').focus()
   await page.keyboard.press('ArrowRight')
   light.radius = '0.75rem'
 
-  // Dark: the mode tab switches the site's theme; the edit lands in `.dark`.
+  // Dark: the mode's key switches the site's theme; the edit lands in `.dark`.
   await page.locator('[data-ui-theme-mode="dark"]').click()
   await page.locator('[data-ui-theme-tokens="dark"]').waitFor({ timeout: 5_000 })
   const theme = await page.evaluate(
@@ -689,7 +728,10 @@ async function checkCreate(page: Page) {
   })
   await page.goto(`${at('/ui/create')}?c=${CREATED}`)
   const root = page.locator('[data-ui-create]')
-  await page.locator('[data-ui-create-preview] [data-slot=card]').first().waitFor({ timeout: 15_000 })
+  await page
+    .locator('[data-ui-create-preview] [data-slot=card]')
+    .first()
+    .waitFor({ timeout: 15_000 })
   check(
     (await root.getAttribute('data-ui-create')) === CREATED,
     '/ui/create opens the theme in the address',
@@ -749,17 +791,16 @@ async function checkCreate(page: Page) {
     '/ui/create: Shuffle writes the new theme to the address',
     page.url(),
   )
-  await page.locator('.uc-side').getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.locator('.uc-keys').getByRole('button', { name: 'Undo', exact: true }).click()
   check(
     (await root.getAttribute('data-ui-create')) === CREATED,
     '/ui/create: Undo brings the theme back',
   )
 
-  await page.getByRole('button', { name: 'Get the code' }).click()
-  const dialog = page.getByRole('dialog')
-  const lines = () => texts(dialog.locator('.uc-line code'))
-  await dialog.getByRole('button', { name: 'Database' }).click()
-  await dialog.getByLabel('Project name').fill('My Shop')
+  const take = page.locator('[data-ui-create-take]')
+  const lines = () => texts(take.locator('[role=tabpanel] .uc-line code'))
+  await take.getByRole('button', { name: 'Database' }).click()
+  await take.getByLabel('Project name').fill('My Shop')
   const [create] = await lines()
   check(
     create ===
@@ -767,7 +808,7 @@ async function checkCreate(page: Page) {
     '/ui/create: one command creates a Hamur app with the modules and the theme',
     create,
   )
-  await dialog.getByRole('button', { name: /^Vite/ }).click()
+  await take.getByRole('button', { name: /^Vite/ }).click()
   const [start, command] = await lines()
   check(
     start === `bunx ${CREATE_VITE} my-shop --template react-ts` &&
@@ -775,15 +816,14 @@ async function checkCreate(page: Page) {
     "/ui/create: with another tool, its command and the theme's item",
     `${start} | ${command}`,
   )
-  await dialog.getByRole('button', { name: 'Vue', exact: true }).click()
-  await dialog.getByRole('button', { name: /^Hamur/ }).click()
+  await take.getByRole('button', { name: 'Vue', exact: true }).click()
+  await take.getByRole('button', { name: /^Hamur/ }).click()
   check(
     (await lines())[2]?.includes('/hamur-vue/button.json') === true,
     '/ui/create: a Hamur app takes its own Vue items',
     (await lines()).join(' | '),
   )
-  await dialog.getByRole('button', { name: 'React', exact: true }).click()
-  await page.keyboard.press('Escape')
+  await take.getByRole('button', { name: 'React', exact: true }).click()
 
   for (const name of ['App', 'Parts', 'Screens']) {
     await page.getByRole('button', { name, exact: true }).click()

@@ -1,202 +1,310 @@
-/* `/compare/:component` (BN-335, `Compare.dc.html`): its own parts; the rest is ui.css. */
-.cx-head {
-  margin-bottom: 20px;
-}
-.cx-titlerow {
+/* Compare (prefix `cx-`): the list, and a component's page with its five frames. */
+.cx-case,
+.cx-case > div {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.cx-case {
+  justify-content: space-between;
+  gap: 12px 32px;
+}
+.cx-case p {
+  margin-right: 6px;
+  font-weight: 600;
+}
+.cx-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 430px);
+  gap: 44px;
+  padding: 26px var(--pad) 90px;
+}
+.cx-list > div {
+  min-width: 0;
+}
+.cx-filter {
+  display: flex;
+  align-items: center;
   gap: 12px;
+  max-width: 420px;
+  height: 52px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  background: var(--subtle);
 }
-/* The picker's popup: the search's (`.ds-pick`), narrower. */
-.cx-pop {
-  width: 260px;
-  max-height: min(420px, var(--available-height, 420px));
+.cx-filter:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
-/* Live: the bar, then the five tiles. */
-.cx-bar,
-.cx-codebar {
-  gap: 12px;
-  padding: 0 12px 0 16px;
-}
-.cx-bar {
-  flex-wrap: wrap;
-  min-height: 48px;
-  border-bottom: 1px solid var(--line);
-}
-.cx-bar-title {
-  margin: 0;
-  font: 600 14px var(--font-sans);
-}
-.cx-sync {
-  gap: 10px;
-  padding: 6px 4px;
-  font: 500 13px var(--font-sans);
-  cursor: pointer;
-}
-.cx-switch {
-  position: relative;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 20px;
+.cx-filter input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
   padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: var(--line-strong);
-  transition: background 0.15s;
+  background: none;
+  font-size: 18px;
+  outline: 0;
 }
-.cx-switch[data-checked] {
-  background: var(--fg);
+.cx-filter input::placeholder {
+  color: var(--muted);
 }
-.cx-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--bg);
-  transition: transform 0.15s;
+.cx-filter + p {
+  margin: 14px 0 4px;
 }
-.cx-switch[data-checked] .cx-thumb {
-  transform: translateX(14px);
-}
-/* Tiles of 170px or more; the panel clips their right and bottom edges however they wrap. */
-.cx-tiles {
-  position: relative;
+.cx-list li > a {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  margin: 0 -1px -1px 0;
+  grid-template-columns: 200px minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0;
+  text-decoration: none;
+}
+.cx-list li > a > .u-cap {
+  width: 100%;
+  margin: 0;
+  font-size: 14px;
+}
+.cx-list li > a:hover > .u-cap {
+  --cap: var(--wall);
+  --cap-side: color-mix(in srgb, var(--wall) 68%, #17181c);
+  --cap-leg: var(--ink);
+}
+.cx-list li > a > :last-child,
+.cx-five dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.cx-bar {
+  height: 14px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--subtle);
+}
+.cx-bar::before {
+  content: '';
+  display: block;
+  width: var(--share);
+  height: 100%;
+  border-radius: 4px;
+  background: var(--muted);
+  transition: width 0.25s;
+}
+[data-current] > .cx-bar::before {
+  background: var(--wall);
+}
+.cx-list li > .u-peek {
+  padding: 10px 0 36px;
+}
+.cx-five {
+  display: grid;
+  gap: 5px;
+  margin-top: 16px;
+  font-size: 15px;
+}
+.cx-five > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.cx-five > [data-current] {
+  font-weight: 700;
+}
+.cx-five dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 78px;
+  align-items: center;
+  gap: 10px;
+}
+.cx-five dd::before {
+  content: '';
+  width: var(--share);
+  height: 20px;
+  border: solid var(--cap-side);
+  border-width: 1px 2px 4px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: var(--cap);
+}
+.cx-five [data-current] dd::before {
+  border-color: color-mix(in srgb, var(--wall) 68%, #17181c);
+  background: var(--wall);
+}
+
+/* A component's page. */
+.cx-together {
+  cursor: pointer;
+}
+.cx-together input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.cx-pop {
+  position: static;
+  width: 280px;
+  max-height: min(420px, var(--available-height, 420px));
+}
+.cx-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
 }
 .cx-tile {
   min-width: 0;
+}
+.cx-tile > div:first-child {
   display: flex;
-  flex-direction: column;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
 }
-.cx-th {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line-soft);
+.cx-tile h2 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
 }
-.cx-th h3 {
-  margin: 0;
-  font: 600 13px var(--font-sans);
+/* A popup that is fixed to the window (a dialog, its backdrop) is fixed to its frame here. */
+.cx-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(230px, 100svh - 552px, 380px);
+  padding: 10px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--demo-text);
+  font: 16px/1.45 var(--demo-font);
+  contain: layout paint;
+  container-type: inline-size;
 }
-.cx-dot {
-  width: 7px;
-  height: 7px;
+.cx-tiles[data-beside] .cx-stage {
+  align-items: start;
+  padding-top: 44px;
 }
-.u-tbl .cx-dot {
-  display: inline-block;
-  margin-right: 7px;
-  vertical-align: 1px;
+.cx-stage > .cp-mount {
+  max-width: 100%;
 }
-.cx-event {
-  font: 11px/17px var(--font-mono);
+.cx-stage > .cp-mount * {
+  max-width: 100%;
 }
-.cx-ver {
-  margin-left: auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.cx-stage [data-cmp-popup] {
+  max-width: calc(100cqi - 12px);
+}
+.cx-stage .dialog {
+  width: calc(100% - 20px);
+  padding: 16px;
+}
+.cx-stage .dialog-title {
+  font-size: 19px;
+}
+.cx-stage .actions {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.cx-stage .actions .button {
+  padding-inline: 12px;
+}
+.cx-tile > p {
+  min-height: 80px;
+  padding: 8px 2px 12px;
+  font-size: 14.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.cx-tile [data-ev-name] {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+}
+.cx-tile > p:not([data-mono]) [data-ev-name] {
+  font: inherit;
+}
+.cx-tile > [data-kind='event'] [data-ev-args] {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+}
+.cx-head .u-keys {
+  border-radius: var(--radius-case) var(--radius-case) 0 0;
+}
+.cx-body {
+  padding-block: 56px 90px;
+}
+.cx-code .u-code pre {
+  max-height: 460px;
+  overflow: auto;
+}
+.cx-tbl code {
   white-space: nowrap;
 }
-.cx-stage {
-  height: 210px;
-  overflow: hidden;
-  /* Fixed popups (a dialog, its backdrop) sit inside the tile. */
-  contain: paint;
-}
-.cx-hostbox,
-.cx-loading {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  justify-content: center;
-  padding: 12px;
-}
-.cx-host {
-  max-width: 100%;
-  color: var(--demo-text);
-}
-/* The examples' dialog fits its tile. */
-.cx-stage .dialog {
-  width: calc(100% - 24px);
-  max-width: 420px;
-  padding: 14px;
-}
-.cx-loading,
-.cx-tilenote {
-  font: 12px/18px var(--font-sans);
-  color: var(--muted);
-  text-align: center;
-}
-.cx-tilenote {
-  margin: 0;
-  padding: 8px 12px;
-  border-top: 1px solid var(--line-soft);
-  text-align: left;
-}
-.cx-tilenote code {
-  font-family: var(--font-mono);
-}
-.cx-event {
-  box-sizing: border-box;
-  min-height: 34px;
-  margin: auto 0 0;
-  padding: 10px 12px;
-  border-top: 1px solid var(--line-soft);
-  color: var(--fg2);
-  word-break: break-all;
-}
-.cx-event[data-empty] {
-  color: var(--muted);
-}
-/* Tables: the rendered popup, Measured, the spellings. */
-.cx-val {
-  color: var(--fg2);
-}
-.cx-differs .cx-val {
-  color: var(--fg);
+.cx-tbl [data-differs] code {
   text-decoration: underline wavy;
   text-underline-offset: 4px;
 }
-.cx-none,
-.cx-kind {
-  color: var(--muted);
+
+@media (max-width: 1120px) {
+  .cx-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cx-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cx-stage {
+    height: 250px;
+  }
+  .cx-tile > p {
+    min-height: 0;
+  }
 }
-.cx-ok {
-  color: var(--fg);
-  font-weight: 500;
+@media (max-width: 720px) {
+  .cx-case .u-cap {
+    --u: 46px !important;
+  }
+  .cx-list li > a {
+    grid-template-columns: 132px minmax(0, 1fr) 74px;
+    gap: 10px;
+  }
+  .cx-list li > a > .u-cap {
+    font-size: 13px;
+  }
+  .cx-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
-.cx-prop {
-  font: 13px var(--font-mono);
-}
-.cx-kind {
-  margin-left: 8px;
-  font: 12px var(--font-sans);
-}
-.cx-nowrap {
-  white-space: nowrap;
-}
-/* The code: the framework tabs, the file name, Copy, the file. */
-.cx-codebar {
-  height: 49px;
-  box-shadow: inset 0 -1px var(--line);
-}
-.cx-codebar .u-tabs {
-  flex: 1 1 auto;
-  min-width: 0;
-  align-self: stretch;
-  height: auto;
-  padding: 0;
-}
-.cx-file {
-  flex: 0 0 auto;
-  font: 12px var(--font-mono);
-  color: var(--muted);
-}
-@media (max-width: 819.98px) {
-  .cx-file {
-    display: none;
+/* A short window: the title beside the frames, so the keys stay in view. */
+@media (max-height: 720px) and (min-width: 1121px) {
+  .cx-head .u-wall {
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr);
+    gap: 0 28px;
+  }
+  .cx-head .u-wall-head {
+    grid-row: span 2;
+  }
+  .cx-head .u-wall-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cx-head h1 {
+    font-size: 46px;
+  }
+  .cx-head .u-lead {
+    font-size: 17px;
+  }
+  .cx-tiles {
+    margin-top: 0;
+  }
+  .cx-stage {
+    height: clamp(230px, 100svh - var(--head) - 270px, 380px);
+  }
+  .cx-head .u-keys {
+    padding-block: 10px;
+  }
+  .cx-head .u-keys .u-cap {
+    --u: 42px !important;
   }
 }

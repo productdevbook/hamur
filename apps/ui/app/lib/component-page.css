@@ -1,66 +1,39 @@
-/* `/docs/:component` (Main3 board, prefix `cp-`): its own parts; the rest is ui.css. */
-.cp-h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
-  margin: 20px 0 6px;
-  font: 600 16px/24px var(--font-sans);
-  scroll-margin-top: 16px;
+/* A component's page (prefix `cp-`): the stage and its bar, the examples, the status, the API. */
+.cp-preview {
+  margin-top: clamp(12px, 2.2svh, 20px);
 }
-.cp-part .cp-h3 {
-  margin-bottom: 4px;
+.cp-screen {
+  position: relative;
 }
-.cp-part:first-of-type .cp-h3 {
-  margin-top: 16px;
-}
-.cp-h3-code {
-  font-size: 12px;
-}
-.cp-page .u-p code,
-.cp-ic,
-.cp-desc code,
-.cp-focus code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--raise);
-  color: var(--fg);
-  font: 13px var(--font-mono);
-}
-.cp-muted,
-.cp-ty,
-.cp-page [data-none] {
-  color: var(--muted);
-}
-.cp-page [data-none] {
-  font: 13px var(--font-sans);
-  white-space: normal;
-}
-.cp-headlinks {
-  flex-wrap: wrap;
-  color: var(--fg2);
-}
-.ds .cp-headlinks a {
-  color: inherit;
-  text-decoration-thickness: 1px;
-}
-/* The preview and each example: the stage, then the code bar. */
 .cp-stage {
+  position: relative;
   box-sizing: border-box;
+  display: grid;
+  place-items: center;
   gap: 14px;
-  padding: 20px 16px;
-  font-family: var(--demo-font);
+  background: var(--bg);
   color: var(--demo-text);
+  font: 16px/1.45 var(--demo-font);
 }
+/* The containing block of a popup that opens on the stage (lib/stage.ts). */
 .cp-stage-main {
-  min-height: 320px;
-  padding-bottom: 48px;
+  contain: layout paint;
+  min-height: clamp(250px, 100svh - 424px, 520px);
+  padding: 28px 28px 66px;
+  border-radius: 14px 14px 0 0;
 }
-.cp-stage-example {
-  min-height: 220px;
+.cp-stage-main[data-top] {
+  align-items: start;
+  padding-top: 40px;
 }
-.cp-mount,
-.cp-host {
+.cp-stage-main:has(> .cp-stage-note) {
+  min-height: 160px;
+  padding-bottom: 28px;
+}
+.cp-stage:focus-visible {
+  outline-offset: -3px;
+}
+.cp-mount {
   max-width: 100%;
   min-width: 0;
 }
@@ -68,69 +41,109 @@
   display: none;
 }
 .cp-stage-note {
-  margin: 0;
   max-width: 420px;
-  text-align: center;
-  font: 14px/21px var(--font-sans);
+  margin: 0;
   color: var(--muted);
+  text-align: center;
+}
+.cp-status {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font: 15px/1.35 var(--font-sans);
+}
+.cp-status b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.u-rendered {
+  margin: 0;
 }
 .cp-readout,
 .cp-chip {
-  font: 12px var(--font-mono);
-  color: var(--muted2);
+  color: var(--fg);
+  font: 14px/1.35 var(--font-mono);
 }
-.cp-readout {
+.cp-readout b[data-changed] {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--wall);
+  color: var(--ink);
+}
+.cp-event {
+  margin-left: auto;
+}
+.cp-option {
   position: absolute;
-  right: 14px;
-  bottom: 12px;
+  right: 16px;
+  top: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
 }
-.cp-chip {
-  padding: 4px 8px;
+.cp-option input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--fg);
+}
+/* The examples in the site's shape. */
+:is(.cp-mount, .cp-stage, body) > .dialog,
+.cp-stage .dialog {
+  border-radius: 14px;
+}
+.cp-stage-main .dialog {
+  top: calc(50% - 24px);
+  max-width: calc(100% - 28px);
+  max-height: calc(100% - 76px);
+  overflow: auto;
+}
+:root :is(.menu, .popover, .select-popup) {
+  border-radius: 12px;
+}
+:root :is(.menu-item, .select-item) {
+  border-radius: 8px;
+}
+.cp-mount .button {
+  border-radius: 10px;
+}
+html[data-keys] :is(.cp-stage, [data-hamur-portal]) :focus {
+  outline: 3px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+@media (min-width: 721px) {
+  .cp-stage-main > .cp-mount {
+    zoom: var(--zoom, 1);
+  }
+}
+
+/* An example, and its code: 148px until Show code. */
+.cp-example {
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--fg2);
+  border-radius: var(--radius);
 }
-.cp-codebar {
+.cp-stage-example {
+  min-height: 220px;
+  padding: 24px 20px;
+}
+.cp-example-code {
   border-top: 1px solid var(--line);
   background: var(--code);
 }
-.cp-codehead {
-  gap: 4px;
-  padding: 6px 8px 6px 12px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.cp-filetabs {
-  position: relative;
-  gap: 4px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.cp-filetab {
-  flex: 0 0 auto;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  font: 12px var(--font-mono);
-  color: var(--muted2);
-}
-.cp-filetab:hover,
-.cp-filetab:is([data-active], [data-current]) {
-  color: var(--fg);
-}
-.cp-filetab:is([data-active], [data-current]) {
-  background: var(--raise);
-}
-.cp-filetab[data-current] {
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-.cp-filetabs .u-tabs-indicator {
-  height: 2px;
-  background: var(--accent);
-}
-/* An example's code, 148px until Show code. */
 .cp-clamp {
   position: relative;
 }
@@ -146,190 +159,67 @@
   pointer-events: none;
 }
 .cp-clamp-foot {
+  display: flex;
   justify-content: center;
   padding: 6px;
-  border-top: 1px solid var(--line-soft);
 }
-/* Status: the stats, who worked on it, and the two disclosures. */
-.cp-stats {
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-}
+
+/* Status. */
 .cp-people {
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  padding: 12px 12px 12px 18px;
-  border-top: 1px solid var(--line-soft);
-}
-.cp-avatars {
   display: flex;
-}
-.cp-avatar {
-  width: 26px;
-  height: 26px;
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--fg);
-  color: var(--bg);
-  font-size: 10px;
-  font-weight: 600;
-  box-shadow: 0 0 0 2px var(--bg);
+  gap: 16px;
 }
-.cp-avatar + .cp-avatar {
-  margin-left: -6px;
-}
-.cp-avatar-more {
-  background: var(--raise);
-  color: var(--fg2);
-}
-.cp-avatar-sm {
-  width: 18px;
-  height: 18px;
-  font-size: 8px;
-  box-shadow: none;
-  vertical-align: middle;
-}
-.cp-people-text {
+.cp-people-caps {
   display: flex;
-  flex-direction: column;
-  font: 13px/18px var(--font-sans);
 }
-.ds .cp-people-text a {
-  font-weight: 500;
-  text-underline-offset: 3px;
+.cp-people .u-cap {
+  margin: 0 2px 0 0;
+  box-shadow: none;
 }
-.cp-disclose {
-  display: contents;
+.cp-people p {
+  font-size: 15.5px;
+  line-height: 1.5;
 }
-.cp-disclose-panel {
-  order: 10;
-  flex: 0 0 100%;
-  min-width: 0;
-  margin: 2px -12px -12px -18px;
-  border-top: 1px solid var(--line-soft);
+.cp-commits li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: baseline;
+  gap: 14px;
+  padding: 5px 0;
+  font-size: 15px;
 }
-.cp-pm-v {
-  transition: opacity 120ms;
-}
-.cp-disclose-btn[data-panel-open] .cp-pm-v {
-  opacity: 0;
-}
-.cp-compare .u-note {
-  margin: 0;
-  padding: 10px 18px 14px;
-  border-top: 1px solid var(--line-soft);
-  font-size: 12px;
-  line-height: 18px;
+.cp-commits time {
+  color: var(--muted);
 }
 .cp-fwname {
   display: inline-flex;
-  gap: 7px;
+  align-items: center;
+  gap: 9px;
 }
-/* Recent commits, grouped by date. */
-.cp-commits {
-  padding: 16px 18px 18px;
-}
-.cp-commit-group {
-  position: relative;
-  padding: 0 0 14px 16px;
-}
-.cp-commit-group::before {
-  content: '';
-  position: absolute;
-  inset: 18px auto 0 7px;
-  width: 1px;
-  background: var(--line-strong);
-}
-.cp-commit-date {
-  position: relative;
-  gap: 12px;
-  height: 20px;
-  margin: 0 0 10px -16px;
-  font: 13px var(--font-sans);
+.cp-page .u-tbl [data-none] {
   color: var(--muted);
+  font-weight: 400;
 }
-.cp-commit-date svg {
-  background: var(--bg);
-  color: var(--muted2);
+
+/* The API and the keyboard. */
+.cp-part > summary h3 {
+  font-size: 19px;
 }
-.cp-commit {
-  gap: 16px;
-  padding: 12px 14px;
-  background: var(--bg);
+.cp-part > summary h3 code {
+  margin-left: 6px;
+  font-weight: 400;
 }
-.cp-commit-title {
-  margin: 0;
-  font: 500 14px/20px var(--font-sans);
-}
-.cp-scope {
-  display: inline-flex;
-  gap: 5px;
-  height: 20px;
-  margin-right: 6px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--raise);
-  font: 500 11px var(--font-mono);
-  color: var(--fg2);
-  vertical-align: 1px;
-}
-.cp-scope .ds-dot {
-  width: 6px;
-  height: 6px;
-}
-.cp-commit-meta {
-  margin: 6px 0 0;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.cp-commit-meta b {
-  font-weight: 500;
-  color: var(--fg);
-}
-.cp-sha {
-  flex: 0 0 auto;
-  gap: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.ds .cp-sha a {
-  height: 28px;
-  padding: 0 10px;
-  font: 12px var(--font-mono);
-  text-decoration: none;
-  text-underline-offset: 3px;
-}
-.ds .cp-sha a:hover {
-  text-decoration: underline;
-}
-.cp-sha button {
-  width: 30px;
-  height: 28px;
-  justify-content: center;
-  border: 0;
-  border-left: 1px solid var(--line-strong);
-  background: var(--bg);
-  color: var(--muted);
-}
-.cp-sha button:hover {
-  background: var(--raise);
-  color: var(--fg);
-}
-.ds .cp-all-commits {
-  margin-left: 28px;
-  font-size: 13px;
-  color: var(--fg2);
-}
-/* Tables: API reference, keyboard and accessibility. */
-.cp-page .u-box + .u-box {
-  margin-top: 12px;
+.cp-part > summary > .u-muted {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 400;
 }
 .cp-ty {
   overflow-wrap: anywhere;
+}
+.cp-page td > .cp-ty {
+  font: 13.5px/1.5 var(--font-mono);
 }
 .cp-w34 {
   width: 34%;
@@ -340,47 +230,36 @@
 .cp-desc {
   display: block;
   margin-top: 4px;
-  font: 13px/19px var(--font-sans);
   color: var(--muted);
+  font: 14px/1.45 var(--font-sans);
 }
 .cp-badge {
   margin-left: 8px;
-  padding: 1px 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  font-size: 11px;
   color: var(--muted);
-  vertical-align: 1px;
+  font-size: 14px;
+  font-weight: 400;
 }
 .cp-keys {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 4px 10px;
 }
-.cp-chord {
-  display: inline-flex;
-  gap: 3px;
+
+.cp-other > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 2px 16px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
 }
-.cp-kbd {
-  min-width: 14px;
-  padding: 1px 6px;
-  border: 1px solid var(--line-strong);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: var(--bg);
-  font: 12px/18px var(--font-mono);
-  text-align: center;
-  color: var(--fg);
+.cp-other dt {
+  font-weight: 600;
 }
-.cp-focus {
-  margin: 0;
-  padding-left: 22px;
-  font: 15px/24px var(--font-sans);
-  color: var(--muted);
+.u-prose .cp-other a {
+  text-underline-offset: 3px;
 }
-.cp-focus li + li {
-  margin-top: 6px;
-}
+
+/* The toasts. */
 .cp-toasts {
   position: fixed;
   right: 16px;
@@ -390,42 +269,97 @@
   flex-direction: column;
   gap: 8px;
   max-width: calc(100vw - 32px);
-  font-family: var(--font-sans);
 }
 .cp-toast {
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
-  box-shadow: var(--shadow-pop);
+  padding: 11px 16px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow-pop);
   transition:
-    opacity 150ms,
-    transform 150ms;
+    opacity 0.15s,
+    transform 0.15s;
 }
-.cp-toast[data-starting-style],
-.cp-toast[data-ending-style] {
+.cp-toast:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
   transform: translateY(6px);
 }
 .cp-toast-title {
   margin: 0;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
 }
-@media (max-width: 819.98px) {
-  .cp-stage {
-    padding: 16px;
+
+/* A short window: the title beside the stage, so the keys stay in view. */
+@media (max-height: 720px) and (min-width: 1121px) {
+  .cp-head .u-wall {
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr);
+    align-items: end;
+    gap: 28px;
+  }
+  .cp-head .u-wall-head {
+    align-self: start;
+    padding-bottom: 20px;
+  }
+  .cp-head .u-wall-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cp-head h1 {
+    font-size: 46px;
+  }
+  .cp-head .u-lead {
+    font-size: 17px;
+  }
+  .cp-preview {
+    margin-top: 0;
   }
   .cp-stage-main {
-    padding-bottom: 72px;
+    min-height: calc(100svh - var(--head) - 158px);
   }
-  .cp-readout {
-    left: 14px;
-    right: auto;
-    bottom: 36px;
+  .cp-preview .u-cap {
+    --u: 42px !important;
   }
-  .cp-commit {
-    flex-wrap: wrap;
+  .cp-preview .u-keys {
+    padding-block: 10px;
+  }
+}
+@media (max-width: 720px) {
+  .cp-preview {
+    margin-inline: calc(var(--pad) * -1);
+  }
+  .cp-stage-main {
+    min-height: 340px;
+    padding: 14px 14px 100px;
+    border-radius: 0;
+  }
+  .cp-status {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .cp-event {
+    width: 100%;
+    margin-left: 0;
+  }
+  .cp-head .u-wall-title {
+    display: contents;
+  }
+  .cp-head .u-wall-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cp-head .u-acts {
+    order: 3;
+    margin-top: 12px;
+  }
+  .cp-commits li {
+    grid-template-columns: auto 1fr;
+  }
+  .cp-other > div {
+    grid-template-columns: 1fr;
   }
 }

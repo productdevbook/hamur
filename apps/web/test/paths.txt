@@ -1314,6 +1314,7 @@
 /errors/HAMUR_E4103
 /errors/HAMUR_E4104
 /errors/HAMUR_E4105
+/errors/HAMUR_E4106
 /errors/HAMUR_E4201
 /errors/HAMUR_E4202
 /errors/HAMUR_E4203

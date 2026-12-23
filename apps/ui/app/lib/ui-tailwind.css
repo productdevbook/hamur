@@ -1,5 +1,5 @@
 /*
- * The /ui previews' stylesheet (10 · Docs): Tailwind CSS v4 with the styled layer's theme from
+ * The /ui previews' stylesheet (the site): Tailwind CSS v4 with the styled layer's theme from
  * `packages/ui/tokens`, compiled for the class strings of `packages/ui` and the previews. Fitted
  * into the site by `ui-vite.ts` after Tailwind: the tokens become `--ui-*`, `.dark` the site's dark
  * theme, and the base layer reaches only the styled parts and `.ui-surface`. No preflight: the
@@ -20,10 +20,26 @@
   --radius-xl: var(--create-radius-xl, calc(var(--radius) * 1.4));
   --shadow-2xs: var(--create-shadow-2xs, 0 1px rgb(0 0 0 / 0.05));
   --shadow-xs: var(--create-shadow-xs, 0 1px 2px 0 rgb(0 0 0 / 0.05));
-  --shadow-sm: var(--create-shadow-sm, 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1));
-  --shadow-md: var(--create-shadow-md, 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1));
-  --shadow-lg: var(--create-shadow-lg, 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1));
-  --shadow-xl: var(--create-shadow-xl, 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1));
+  --shadow-sm: var(
+    --create-shadow-sm,
+    0 1px 3px 0 rgb(0 0 0 / 0.1),
+    0 1px 2px -1px rgb(0 0 0 / 0.1)
+  );
+  --shadow-md: var(
+    --create-shadow-md,
+    0 4px 6px -1px rgb(0 0 0 / 0.1),
+    0 2px 4px -2px rgb(0 0 0 / 0.1)
+  );
+  --shadow-lg: var(
+    --create-shadow-lg,
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1)
+  );
+  --shadow-xl: var(
+    --create-shadow-xl,
+    0 20px 25px -5px rgb(0 0 0 / 0.1),
+    0 8px 10px -6px rgb(0 0 0 / 0.1)
+  );
 }
 
 @source '../../../../packages/ui/styles';

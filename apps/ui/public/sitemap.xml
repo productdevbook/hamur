@@ -11,6 +11,7 @@
   <url><loc>https://hamur.dev/ja</loc></url>
   <url><loc>https://hamur.dev/zh</loc></url>
   <url><loc>https://hamur.dev/components</loc></url>
+  <url><loc>https://hamur.dev/docs</loc></url>
   <url><loc>https://hamur.dev/apply</loc></url>
   <url><loc>https://hamur.dev/privacy</loc></url>
   <url><loc>https://hamur.dev/brand</loc></url>
@@ -23,6 +24,9 @@
   <url><loc>https://hamur.dev/handbook/composition</loc></url>
   <url><loc>https://hamur.dev/handbook/forms</loc></url>
   <url><loc>https://hamur.dev/handbook/typescript</loc></url>
+  <url><loc>https://hamur.dev/integrations</loc></url>
+  <url><loc>https://hamur.dev/integrations/hamur-server</loc></url>
+  <url><loc>https://hamur.dev/integrations/nuxt</loc></url>
   <url><loc>https://hamur.dev/docs/accordion</loc></url>
   <url><loc>https://hamur.dev/docs/agent-avatar</loc></url>
   <url><loc>https://hamur.dev/docs/alert-dialog</loc></url>

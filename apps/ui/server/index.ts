@@ -25,15 +25,15 @@ export {
   listPostParams,
 } from './home.ts'
 export {
-  getApplyCounts,
   getCompare,
+  getCompareIndex,
   getDocsPage,
   getPartCounts,
-  listComparable,
   listCompareParams,
   listDocsParams,
 } from './docs.ts'
 export { getGuide, listGuideParams } from './handbook.ts'
+export { getDocsStart, getHamurServer, getIntegrations, getNuxt } from './integrations.ts'
 export {
   getUiCli,
   getUiCreate,

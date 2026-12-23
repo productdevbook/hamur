@@ -126,7 +126,7 @@ Give the element the same name on both pages. A name that is not a CSS identifie
 
 The server waits for the data in every library, as the table in [Data details](/api-reference/data-details#server-rendering) says, so it is in the first HTML.
 
-In Vue the server waits without an `await`. An `await` at the top of `<script setup>` makes the component async, and Vue needs a `Suspense` above it. Hamur puts one around every page, so a page and the components below it may await. `app.vue`, a layout and the components they render have none: wrap such a component in `<Suspense>`, or Vue warns `setup function returned a promise, but no <Suspense> boundary was found` and renders nothing for it.
+In Vue the server waits without an `await`. Write `const { data } = await useFetch(url)` when the setup itself reads the value, as in `if (!data.value) throw createError(404)`: the code after it runs once the call has its data or its `error`. In the browser a lazy call does not wait. An `await` at the top of `<script setup>` makes the component async, and Vue needs a `Suspense` above it. Hamur puts one around every page, so a page and the components below it may await. `app.vue`, a layout and the components they render have none: wrap such a component in `<Suspense>`, or Vue warns `setup function returned a promise, but no <Suspense> boundary was found` and renders nothing for it.
 
 @include samples/vue/layout-suspense.vue
 
