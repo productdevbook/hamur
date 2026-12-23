@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, type PropType } from "vue"
 import { enhance, type FormSubmitArgs, type RouteLocation } from "hamur/app"
-import { assertFormMethod, createFormStatus, formAttributes, functionFormAction, runFunctionForm } from "hamur/adapter"
-import { AppKey, FormStatusKey, HrefKey, RouteKey, RouterKey, detachedHref } from "../context.ts"
+import {
+  assertFormMethod,
+  createFormStatus,
+  formAttributes,
+  functionFormAction,
+  runFunctionForm,
+  routerFrom,
+  wholeApp,
+} from "hamur/adapter"
+import { AppKey, FormStatusKey, HrefKey, RouteKey, RouterKey, detachedHref } from "../keys.ts"
 
 defineOptions({ inheritAttrs: false })
 
@@ -41,8 +49,9 @@ const target = computed(() => {
 })
 const status = createFormStatus()
 provide(FormStatusKey, status)
-const app = inject(AppKey, null)
-const router = inject(RouterKey, null)
+const app = wholeApp(inject(AppKey, null))
+const heldRouter = inject(RouterKey, null)
+const router = heldRouter && routerFrom(heldRouter)
 let stop: (() => void) | undefined
 onMounted(() => {
   stop = enhance(element.value!, {

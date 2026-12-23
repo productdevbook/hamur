@@ -1,9 +1,15 @@
 import { defineComponent, h, inject, onBeforeUnmount, onMounted, onUpdated, shallowRef, useId } from "vue"
 import type { Component } from "vue"
-import { fetchServerComponent, serverComponentAttributes, serverComponentProps, takeServerHTML } from "hamur/adapter"
+import {
+  fetchServerComponent,
+  serverComponentAttributes,
+  serverComponentProps,
+  takeServerHTML,
+  wholeApp,
+} from "hamur/adapter"
 import type { ServerComponentView } from "hamur/adapter"
 import type { HeadEntry } from "hamur/app"
-import { AppKey } from "../context.ts"
+import { AppKey } from "../keys.ts"
 
 /** The client side of a server-only component: the server HTML, never hydrated; a new props text fetches it anew. */
 export function serverComponent(name: string): Component {
@@ -11,7 +17,7 @@ export function serverComponent(name: string): Component {
     name: `${name}.server`,
     inheritAttrs: false,
     setup(_, { attrs, slots }) {
-      const app = inject(AppKey)!
+      const app = wholeApp(inject(AppKey)!)
       const uid = useId()
       const textOf = () => serverComponentProps(name, { ...attrs }, slots.default !== undefined)
       const initial = takeServerHTML(app, uid, name)

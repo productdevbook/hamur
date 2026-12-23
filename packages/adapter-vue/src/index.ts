@@ -52,6 +52,8 @@ import {
   resolveCallOptions,
   requireApp,
   DiagnosticError,
+  routerFrom,
+  wholeApp,
 } from "hamur/adapter"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
 import { whenAppReady } from "hamur/adapter"
@@ -198,7 +200,7 @@ import {
   RouterKey,
   StateKey,
   detachedHref,
-} from "./context.ts"
+} from "./keys.ts"
 import { $fetch } from "hamur/app"
 import type { FetchOptions } from "hamur/app"
 import { deepToValue, hasReactive } from "./async-data.ts"
@@ -315,8 +317,13 @@ export function useMarkdownPage(): ComputedRef<RenderEntry["markdownPage"]> {
   return page
 }
 
+function heldRouter(): RouterApi | null {
+  const held = inject(RouterKey, null)
+  return held && routerFrom(held)
+}
+
 export function useRouter(): RouterApi {
-  const router = inject(RouterKey, null)
+  const router = heldRouter()
   if (!router) requireApp("useRouter", HAMUR_E4104)
   return router
 }
@@ -355,7 +362,7 @@ export function useMatches(): ComputedRef<MatchedRoute[]> {
 }
 
 export function useApp(): AppContext {
-  const app = inject(AppKey, null)
+  const app = wholeApp(inject(AppKey, null))
   if (!app) requireApp("useApp", HAMUR_E4104)
   return app
 }
@@ -718,8 +725,8 @@ export function useLink<T extends string = string>(
   const baseURL = inject(BaseURLKey, "/")
   const resolve = inject(HrefKey, detachedHref)
   const route = inject(RouteKey, null)
-  const app = inject(AppKey, null)
-  const router = inject(RouterKey, null)
+  const app = wholeApp(inject(AppKey, null))
+  const router = heldRouter()
   const navigation = inject(NavigationKey, null)
   return computed(() => {
     const given = toValue(options) ?? {}
@@ -849,7 +856,7 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
   set: SetSearch
 } {
   const route = inject(RouteKey, null)
-  const router = inject(RouterKey, null)
+  const router = heldRouter()
   if (!route || !router) requireApp("useSearch", HAMUR_E4104)
   const value = computed<S | RouteValue["search"]>((previous) => {
     const next = select ? select(route.search) : route.search
@@ -918,7 +925,7 @@ export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
   const submitted = inject(SubmittedKey, null)
   const version = shallowRef(0)
   const form = createForm(fn, {
-    app: inject(AppKey, null),
+    app: wholeApp(inject(AppKey, null)),
     submitted: () => submitted?.value ?? {},
     track: () => void version.value,
   })
@@ -942,7 +949,7 @@ export function useAction<I, O>(
   const router = useRouter()
   const { handlerState } = inject(SubmittedKey, null)?.value ?? {}
   const { instance } = options
-  const app = inject(AppKey, null)
+  const app = wholeApp(inject(AppKey, null))
   const runner = createActionRunner(fn, {
     app,
     instance,
@@ -962,7 +969,7 @@ export function useOptimistic<T, A = PendingRun>(
   value: MaybeRefOrGetter<T>,
   reduce: (current: T, pending: A[]) => T,
 ): ComputedRef<T> {
-  const source = optimisticSource(inject(AppKey, null))
+  const source = optimisticSource(wholeApp(inject(AppKey, null)))
   const pending = shallowRef(source.get())
   onScopeDispose(source.subscribe(() => (pending.value = source.get())))
   return computed(() =>
@@ -1006,7 +1013,7 @@ type MaybeRefOrGetterDeep<T> = MaybeRefOrGetter<
 const headValue = <T>(input: MaybeRefOrGetterDeep<T>) => deepToValue(input, true) as T
 
 export function useHead(input: MaybeRefOrGetterDeep<HeadInput>): void {
-  const head = inject(HeadKey, null)
+  const head = inject(HeadKey, null) ?? wholeApp(inject(AppKey, null))?.head
   if (!head) requireApp("useHead", HAMUR_E4104)
   const entry = head.push(headValue<HeadInput>(input))
   if (hasReactive(input)) inject(HeadPatchesKey, null)?.push(() => entry.patch(headValue<HeadInput>(input)))
@@ -1084,7 +1091,7 @@ export const BodyAttrs = headAttrsComponent<Record<string, string>>("BodyAttrs",
 
 export function useServerHead(input: MaybeRefOrGetterDeep<ServerHeadInput>): void {
   if (typeof document !== "undefined") return
-  const head = inject(HeadKey, null)
+  const head = inject(HeadKey, null) ?? wholeApp(inject(AppKey, null))?.head
   if (!head) requireApp("useServerHead", HAMUR_E4104)
   const entry = head.push(headValue<ServerHeadInput>(input), { server: true })
   if (hasReactive(input)) inject(HeadPatchesKey, null)?.push(() => entry.patch(headValue<ServerHeadInput>(input)))
@@ -1132,7 +1139,7 @@ export function useCookie<T = string>(
   name: string,
   options: Omit<UseCookieOptions<T>, "app"> & UseCookieWatchOptions = {},
 ): Ref<T | undefined> {
-  const app = hasInjectionContext() ? inject(AppKey, null) : null
+  const app = hasInjectionContext() ? wholeApp(inject(AppKey, null)) : null
   if (!app && typeof document === "undefined") throw new DiagnosticError(HAMUR_E4106, { name })
   const { watch: mode = true, ...rest } = options
   const cookie = cookieOf<T>(name, { ...rest, ...(app ? { app } : {}) })
@@ -1290,7 +1297,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
   options: UseAsyncDataOptions<T, R, K, D>,
   release?: (key: string) => void,
 ): AsyncDataCall<PickFrom<T, K>, D> {
-  const app = inject(AppKey, null)
+  const app = wholeApp(inject(AppKey, null))
   if (!app) requireApp("useAsyncData", HAMUR_E4104)
   const store = app.asyncData
   const never = inject(NeverHydratedKey, false)

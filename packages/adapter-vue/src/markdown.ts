@@ -1,7 +1,8 @@
 import { defineComponent, h, inject, onServerPrefetch, shallowRef, type Component, type PropType } from "vue"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
-import { AppKey, DocumentWaitsKey } from "./context.ts"
+import { wholeApp } from "hamur/adapter"
+import { AppKey, DocumentWaitsKey } from "./keys.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
 export interface MarkdownRendererProps extends Omit<MarkdownTreeProps, "components"> {
@@ -20,7 +21,7 @@ export const MarkdownRenderer = defineComponent({
     raw: { type: Function as PropType<(html: string) => string>, default: undefined },
   },
   setup(props) {
-    const app = inject(AppKey, undefined)
+    const app = wholeApp(inject(AppKey, undefined))
     const waits = inject(DocumentWaitsKey, undefined)
     const read = () => documentComponents(app, props.value, files, props.components)
     // Vue starts a new useId() prefix below a component with this hook, so the browser needs it too.

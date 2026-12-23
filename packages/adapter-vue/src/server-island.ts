@@ -1,7 +1,7 @@
 import { defineComponent, h, inject, useId } from "vue"
 import type { PropType } from "vue"
-import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
-import { AppKey } from "./context.ts"
+import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps, wholeApp } from "hamur/adapter"
+import { AppKey } from "./keys.ts"
 import { HAMUR_E4104 } from "./diagnostics/HAMUR_E4104.ts"
 
 const isServer = typeof document === "undefined"
@@ -23,7 +23,7 @@ export const ServerIsland = defineComponent({
     props: { type: Object as PropType<ServerIslandProps["props"]>, default: undefined },
   },
   setup(props, { slots }) {
-    const app = inject(AppKey, null)
+    const app = wholeApp(inject(AppKey, null))
     if (!app) throw new DiagnosticError(HAMUR_E4104, { name: "ServerIsland" })
     const id = useId()
     if (isServer)

@@ -29,17 +29,10 @@ import {
   type Navigation,
   type PrefetchOn,
   warnRemovedLinkProps,
+  routerFrom,
+  wholeApp,
 } from "hamur/adapter"
-import {
-  AppKey,
-  BaseURLKey,
-  HrefKey,
-  LinkHrefKey,
-  NavigationKey,
-  RouteKey,
-  RouterKey,
-  detachedHref,
-} from "../context.ts"
+import { AppKey, BaseURLKey, HrefKey, LinkHrefKey, NavigationKey, RouteKey, RouterKey, detachedHref } from "../keys.ts"
 
 defineOptions({ inheritAttrs: false })
 
@@ -75,7 +68,7 @@ const props = defineProps({
 })
 warnRemovedLinkProps(props)
 const baseURL = inject(BaseURLKey, "/")
-const app = inject(AppKey, null)
+const app = wholeApp(inject(AppKey, null))
 const resolvedDefaults = computed(() => linkDefaultsOf(app, props.defaults))
 const linkClasses = computed(() => ({
   active: props.activeClass ?? resolvedDefaults.value.activeClass,
@@ -143,7 +136,8 @@ function marked() {
   return Object.assign(bound, rel === undefined ? {} : { rel }, written)
 }
 
-const router = inject(RouterKey, null)
+const heldRouter = inject(RouterKey, null)
+const router = heldRouter && routerFrom(heldRouter)
 const navigation = inject(NavigationKey, null)
 const linkSlot = computed(() =>
   createLinkSlot({
