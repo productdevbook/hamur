@@ -575,8 +575,11 @@ touched state through `api.fieldScope()`. Parts read the clamped, sorted values 
 `getSliderViewValues(state, options)`; `getSliderThumbIndex` and `getSliderValueText` serve a
 renderer's Thumb and Value. The Label's `id` and the input's `aria-labelledby` come from
 `src/own-label.ts`: an input rendered after its Label is named by it in the server HTML, while the
-root, which renders first, is named once the Label has mounted. Tests:
-`test/primitive/slider.test.ts`.
+root, which renders first, is named once the Label has mounted. The root's style is
+`--slider-range-start` and `--slider-range-end` (`getSliderRootStyle`): the first and the last value
+as percentages of `min` to `max`, both measured from `min`, so what is drawn over the same scale
+can show the range from CSS. They are places on the value scale, not of the thumbs, so they need no
+measurement with any `thumbAlignment`. Tests: `test/primitive/slider.test.ts`.
 
 ## Field primitive
 
@@ -2319,6 +2322,8 @@ propagation in its popup, as Popover's and Select's runtimes do (BN-622). Tests:
 
 The context-menu area is `createContextMenuRuntime` (`src/popups/contextMenu.ts`): the root's
 context (refs and anchor), `contextMenuRuntimePreset` and the right-click and long-press trigger.
+The area has `data-pressing` while a touch or pen press is pending. The menu ignores outside presses
+while the press that opened it is down and for 500 ms after.
 `contextMenuPrimitive` passes it to `createMenuRuntime(kernel, createContextMenuRuntime)`;
 `menuPrimitive` passes nothing, so a Menu's build has none of it (BN-584, batch 76).
 
@@ -2344,6 +2349,20 @@ gives an item the query hides the text of its children, re-filtering it when the
 A screen reader's press (a virtual `mousedown`) that opens a menu focuses its first item when the
 positioner binds, in the open's own task, where the focus manager would a microtask later.
 `portalOwner.ts` has `outsideGuardAttributes()`, a portal's outside focus guard's attributes.
+
+`long-press.ts` has `LongPressController`, which only this package uses and `index.ts` does not export: one
+action after a touch, a pen or, when `pointerTypes` names it, a mouse stays down for `delay` (500 ms).
+Before that a move past `moveTolerance` (10 px), a scroll of an ancestor, a second pointer, Escape, a
+`pointercancel`, a window that loses focus and a hidden page end the press, and `onPressEnd` gets the
+`reason`, whether it was `held` and whether the pointer was released `inside` the element. The innermost
+controller takes the press. The platform's own `contextmenu` is the long press when it comes first and
+does nothing when it comes after, or after a move, a scroll, a second pointer or Escape ended the press;
+after a `pointercancel` alone it is a new request. The `click` that follows a hold is swallowed, one
+without a press (`detail` 0) is not. Both are matched by `pointerType`, up to 500 ms after the pointer
+went up, so a keyboard or a mouse keeps its own. `trackPointerDown` with `ignoresContextMenu` tells
+a press its content kept. The document has its listeners from the `pointerdown` on, a non-passive `touchmove`
+among them that stops the scroll after a hold. `test/long-press.test.ts` and, with real touches in
+Chromium, `test/long-press-browser.test.ts` cover it.
 
 ## Menubar primitive
 

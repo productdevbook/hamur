@@ -5431,6 +5431,10 @@
           "description": "Present when the corresponding context menu is open."
         },
         {
+          "name": "data-pressing",
+          "description": "Present while a touch or pen press is held on the area and the menu has not opened yet."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -5555,5 +5559,18 @@
       "tracked": null
     }
   ],
-  "upstream": []
+  "upstream": [
+    {
+      "id": "react:Trigger:data-pressing:extra",
+      "message": "Trigger dataAttributes `data-pressing` is not in react",
+      "allowed": "The area has `data-pressing` while a touch or pen press is pending, from the long press on Pointer Events. Upstream has no such attribute.",
+      "tracked": null
+    },
+    {
+      "id": "types.md:Trigger:data-pressing:extra",
+      "message": "Trigger data attribute `data-pressing` is not in types.md",
+      "allowed": "The area has `data-pressing` while a touch or pen press is pending, from the long press on Pointer Events. Upstream has no such attribute.",
+      "tracked": null
+    }
+  ]
 }

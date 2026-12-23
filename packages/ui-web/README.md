@@ -136,6 +136,8 @@ what the input would.
   takes the `<input>` you write inside it, with your attributes on it (`aria-label`, `tabindex`).
   `<hamur-slider>` is form-associated with no value of its own, for reset, a disabled fieldset and
   the form owner. A thumb is keyed by its `key` property, else its `index`, else its element.
+  `<hamur-slider>` sets `--slider-range-start` and `--slider-range-end` in its style: the first and
+  the last value as percentages of `min` to `max`, both measured from `min`.
 - **Submit buttons.** A Button wraps your `<button>`, so `type="submit"`, `name` and `value` are
   the button's own: only the pressed one submits its value. A wrapped control's `type` is the one
   attribute your markup keeps over the part's.
