@@ -1,0 +1,35 @@
+{
+  "name": "@hamur/polar",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./middleware": "./src/middleware.ts",
+    "./test": "./src/test.ts",
+    "./cli": "./src/cli.ts",
+    "./devtools": "./src/devtools.ts",
+    "./diagnostics": "./src/diagnostics.ts"
+  },
+  "hamur": {
+    "stability": {
+      "./devtools": "internal",
+      "./diagnostics": "internal"
+    }
+  },
+  "peerDependencies": {
+    "@hamur/auth": "workspace:*",
+    "@hamur/db": "workspace:*",
+    "hamur": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@hamur/auth": {
+      "optional": true
+    }
+  }
+}

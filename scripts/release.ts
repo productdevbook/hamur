@@ -19,7 +19,7 @@ import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
 import { scriptBlocks } from "../packages/hamur/src/build/source-scan.ts"
-import { packageDirs, readPackageJson, relativePath } from "./lib/source.ts"
+import { readPackageJson, relativePath, releasedDirs } from "./lib/source.ts"
 import { tierOf, type StabilityManifest, type Tier } from "./lib/stability.ts"
 import { apiChanges, describeChanges, labelOf, type ApiChange } from "./api-changes.ts"
 import { readRows } from "./check-diagnostics.ts"
@@ -172,7 +172,7 @@ const nameOf = (dir: string): string => (readPackageJson(dir) as Json).name
 
 /** The names of the packages a release publishes that an app may depend on. */
 const firstPartyNames = (root: string): string[] =>
-  packageDirs(root)
+  releasedDirs(root)
     .map(nameOf)
     .filter(isFrameworkPackage)
     .sort((a, b) => (a === "hamur" ? -1 : b === "hamur" ? 1 : a.localeCompare(b)))
@@ -223,7 +223,7 @@ const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies", "peerDependencie
  */
 export function moveExamples(root: string, version: string): string[] {
   const firstParty = new Set(firstPartyNames(root))
-  const workspaces = new Set(packageDirs(root).map(nameOf))
+  const workspaces = new Set(releasedDirs(root).map(nameOf))
   const moved = (name: string, range: string): string | undefined =>
     firstParty.has(name) && !range.startsWith("workspace:") ? version : undefined
   const written: string[] = []
@@ -1146,7 +1146,7 @@ export async function release(options: ReleaseOptions): Promise<string[]> {
   if (!options.skipGit) await checkGit(root)
   if (!options.skipChecks) await run(["bun", "run", "check"], root)
 
-  const all = packageDirs(root)
+  const all = releasedDirs(root)
   const dirs = all
     .filter((dir) => !options.only || options.only.includes(basename(dir)))
     .filter((dir) => !preview || !NOT_PREVIEWED.has(nameOf(dir)))
@@ -1401,7 +1401,7 @@ async function changelogStep(options: ReleaseOptions, changes: ReadonlyMap<strin
 export async function releaseTag(root: string, tag: string, docs?: string): Promise<string[]> {
   const core = readPackageJson(join(root, "packages/hamur")) as Json
   if (tag !== `v${core.version}`) fail(`The tag is ${tag} and hamur is ${core.version} in packages/hamur/package.json`)
-  const all = packageDirs(root)
+  const all = releasedDirs(root)
   for (const dir of all) {
     const { name, version } = readPackageJson(dir) as Json
     if (version !== core.version)

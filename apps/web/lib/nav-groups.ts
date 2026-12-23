@@ -471,6 +471,7 @@ export const SECTIONS: Section[] = [
           "/api-reference/mail": "@hamur/mail",
           "/api-reference/notifications": "@hamur/notifications",
           "/api-reference/cms": "@hamur/cms",
+          "/api-reference/polar": "@hamur/polar",
         },
       },
       {

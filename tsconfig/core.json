@@ -54,10 +54,13 @@
       "@hamur/cms/html": ["../packages/cms/src/adapters/html.ts"],
       "@hamur/cms/client": ["../packages/cms/src/client/index.ts"],
       "@hamur/ui-web/*": ["../packages/cms/admin/elements.d.ts"],
+      "@hamur/polar": ["../packages/polar/src/index.ts"],
+      "@hamur/polar/server": ["../packages/polar/src/server/index.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
     }
   },
   "include": [
+    "../packages/polar/src",
     "../packages/mail/src",
     "../packages/notifications/src",
     "../packages/cms/src",

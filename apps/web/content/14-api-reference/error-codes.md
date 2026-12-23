@@ -2233,3 +2233,32 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7142](/errors/HAMUR_E7142) | A database per site needs the url of the Postgres connection |  |
 | [HAMUR_E7143](/errors/HAMUR_E7143) | The database of a site cannot be used |  |
 | [HAMUR_E7144](/errors/HAMUR_E7144) | cms.search.collections names a collection that not everyone reads |  |
+
+## @hamur/polar (7201 – 7300)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E7201](/errors/HAMUR_E7201) | A polar option has an invalid value |  |
+| [HAMUR_E7202](/errors/HAMUR_E7202) | A Polar secret is written into the config |  |
+| [HAMUR_E7203](/errors/HAMUR_E7203) | @hamur/polar is used without a database |  |
+| [HAMUR_E7204](/errors/HAMUR_E7204) | @hamur/polar has no source for the customer |  |
+| [HAMUR_E7205](/errors/HAMUR_E7205) | The file of polar.customer cannot be used |  |
+| [HAMUR_E7206](/errors/HAMUR_E7206) | @hamur/polar is used on the static preset |  |
+| [HAMUR_E7207](/errors/HAMUR_E7207) | @hamur/polar is used without site.url |  |
+| [HAMUR_E7208](/errors/HAMUR_E7208) | A build uses the fake Polar |  |
+| [HAMUR_E7209](/errors/HAMUR_E7209) | hamur dev uses the real Polar |  |
+| [HAMUR_W7210](/errors/HAMUR_W7210) | A build uses Polar's sandbox |  |
+| [HAMUR_E7211](/errors/HAMUR_E7211) | A Polar variable is not set |  |
+| [HAMUR_E7212](/errors/HAMUR_E7212) | A name that is not in the polar options | retired |
+| [HAMUR_E7213](/errors/HAMUR_E7213) | A Polar address is not a path of the app |  |
+| [HAMUR_E7214](/errors/HAMUR_E7214) | Polar refuses the access token |  |
+| [HAMUR_E7215](/errors/HAMUR_E7215) | The Polar access token lacks a scope |  |
+| [HAMUR_E7216](/errors/HAMUR_E7216) | Polar has removed the API version |  |
+| [HAMUR_E7217](/errors/HAMUR_E7217) | Polar does not have a product on sale |  |
+| [HAMUR_E7218](/errors/HAMUR_E7218) | Polar did not answer |  |
+| [HAMUR_W7219](/errors/HAMUR_W7219) | A Polar webhook is refused | retired |
+| [HAMUR_W7220](/errors/HAMUR_W7220) | The Polar webhook endpoint has another API version | retired |
+| [HAMUR_W7221](/errors/HAMUR_W7221) | A paid Polar order opened nothing | retired |
+| [HAMUR_W7222](/errors/HAMUR_W7222) | A deleted account has paid | retired |
+| [HAMUR_W7223](/errors/HAMUR_W7223) | Polar refuses a usage row | retired |
+| [HAMUR_W7224](/errors/HAMUR_W7224) | A polar.redirect path has no page |  |

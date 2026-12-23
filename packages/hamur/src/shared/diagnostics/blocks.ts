@@ -29,6 +29,7 @@ export const PACKAGE_BLOCKS: Readonly<Record<string, number>> = {
   fumadocs: 6901,
   tailwind: 7001,
   cms: 7101,
+  polar: 7201,
 }
 
 export function packageOf(code: string): string | undefined {
