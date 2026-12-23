@@ -57,8 +57,10 @@ export interface DocumentAssets {
   /** The CSS of the components the page's documents took from files, marked `data-hamur-component` and linked after the first `layoutCss` of `routeCss`, the root's and the layout's; one that is also another's keeps its place. */
   componentCss?: string[]
   layoutCss?: number
-  /** Each stylesheet of `islandCss` whose rules other stylesheets hold too, and their URLs (`Manifest.islands.held`). */
+  /** Each stylesheet of `islandCss` whose rules other stylesheets hold too, and their URLs (`Manifest.islands.held`); only for an island page, as a hydrated one drops its stylesheet at a navigation and may keep the island. */
   held?: ReadonlyArray<{ css: string; by: string[] }>
+  /** A stylesheet of both `islandCss` and `routeCss` is marked `data-hamur-component`, so no navigation removes it. */
+  keepIslandCss?: boolean
 }
 
 const nonceAttr = (nonce: string | undefined) => (nonce ? ` nonce="${escapeHtml(nonce)}"` : "")
@@ -97,7 +99,17 @@ const linkedIslandCss = ({ css, islandCss = [], routeCss = [], held = [] }: Omit
 }
 
 export function assetTags(
-  { entry, js, css, islandCss, routeCss = [], componentCss = [], layoutCss = 0, held = [] }: DocumentAssets,
+  {
+    entry,
+    js,
+    css,
+    islandCss = [],
+    routeCss = [],
+    componentCss = [],
+    layoutCss = 0,
+    held = [],
+    keepIslandCss = false,
+  }: DocumentAssets,
   nonce?: string,
   bare = false,
   subresources: Subresources = {},
@@ -110,7 +122,8 @@ export function assetTags(
     const holds = held.flatMap((sheet) => (sheet.by.includes(url) ? sheet.css : []))
     // An island made in the browser looks here before it links its stylesheet.
     const own = holds.length ? `${mark} data-hamur-holds="${escapeHtml(holds.join(" "))}"` : mark
-    const extra = componentCss.includes(url) ? `${own} data-hamur-component` : own
+    const kept = componentCss.includes(url) || (keepIslandCss && mark !== "" && islandCss.includes(url))
+    const extra = kept ? `${own} data-hamur-component` : own
     const text = subresources.inline?.[url]
     return text === undefined
       ? link("stylesheet", url, extra)
