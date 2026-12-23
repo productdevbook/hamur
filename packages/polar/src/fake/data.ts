@@ -143,6 +143,8 @@ export interface FakeData {
   grants: FakeGrant[]
   usage: FakeUsage[]
   webhooks: FakeWebhook[]
+  /** The last webhooks the app took, the newest last. */
+  sent: FakeWebhook[]
   /** Webhooks wait until they are released. */
   held: boolean
   /** The status every call fails with. */
@@ -175,6 +177,7 @@ export const emptyData = (now: number): FakeData => ({
   grants: [],
   usage: [],
   webhooks: [],
+  sent: [],
   held: false,
   failure: null,
   lag: { payment: 0, state: 0 },

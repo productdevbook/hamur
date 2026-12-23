@@ -12,6 +12,7 @@ import { createAccess } from "../src/server/access.ts"
 import { createCheckout } from "../src/server/checkout.ts"
 import { readCopy } from "../src/server/copy.ts"
 import { createEvents } from "../src/server/events.ts"
+import type { HeardWebhook } from "../src/server/heard.ts"
 import { createOrders } from "../src/server/orders.ts"
 import { createPortal } from "../src/server/portal.ts"
 import { createProducts } from "../src/server/products.ts"
@@ -118,6 +119,7 @@ export async function fakeApp({
   const afterwards: Array<() => Promise<void>> = []
   const told: Array<{ name: keyof PolarEvents; payload: unknown }> = []
   const logs: LogRecord[] = []
+  const heard: HeardWebhook[] = []
 
   const fake = createFake({
     file,
@@ -244,6 +246,7 @@ export async function fakeApp({
     products,
     orders,
     now: () => state.now,
+    heard: (answered) => void heard.unshift(answered),
   })
 
   /** Waits for the webhooks that follow a call of the API, and for what the app does after its answers. */
@@ -257,6 +260,8 @@ export async function fakeApp({
     file,
     state,
     webhooks,
+    /** What the devtools hear of the webhooks, the newest first. */
+    heard,
     settle,
     events,
     orders,

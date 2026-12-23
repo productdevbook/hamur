@@ -216,6 +216,21 @@ export async function checkFrom(db: Database, server: PolarServer, id: string, a
   ])
 }
 
+/** The customers whose state is stored, the latest first; of those who are deleted, or are about to be, there is none. */
+export async function recentCopies(
+  db: Database,
+  server: PolarServer,
+  limit: number,
+): Promise<Array<{ id: string; polarId: string | null; state: CustomerState }>> {
+  const rows = await db.sql<
+    StateRow & { id: string }
+  >`select id, polar_id, state, as_of from polar_customers where server = ${server} and as_of is not null and deleted_at is null and delete_at is null order by as_of desc limit ${limit}`
+  return rows.flatMap((row) => {
+    const state = parsed(row)
+    return state ? [{ id: row.id, polarId: row.polar_id ?? null, state }] : []
+  })
+}
+
 /** What `server` last said the customer has. A customer who is deleted, or is about to be, has nothing. */
 export async function readCopy(db: Database, server: PolarServer, id: string): Promise<CustomerCopy> {
   const row = await db.first<

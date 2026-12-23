@@ -12,6 +12,9 @@ export interface DeliveryOptions {
 
 const encoder = new TextEncoder()
 
+/** How many webhooks are kept to be sent again. */
+const MOST_SENT = 50
+
 /** The `webhook-signature` of Standard Webhooks, with the key that `secret` holds after `whsec_`. */
 async function signatureOf(secret: string, signed: string): Promise<string> {
   const bytes = Uint8Array.from(atob(secret.slice("whsec_".length)), (char) => char.charCodeAt(0))
@@ -22,7 +25,8 @@ async function signatureOf(secret: string, signed: string): Promise<string> {
 
 /** Sends webhooks one after another, over all runs; one that the app does not take waits for the next run. */
 export function createDelivery({ store, shared, post, log, now }: DeliveryOptions) {
-  async function send({ id, type, body }: FakeWebhook): Promise<void> {
+  async function send(webhook: FakeWebhook): Promise<void> {
+    const { id, type, body } = webhook
     const timestamp = String(Math.floor(now() / 1000))
     const headers = {
       "content-type": "application/json",
@@ -36,6 +40,7 @@ export function createDelivery({ store, shared, post, log, now }: DeliveryOption
       if (status >= 200 && status < 300) {
         await store.change(({ data }) => {
           data.webhooks = data.webhooks.filter((waiting) => waiting.id !== id)
+          data.sent = [...data.sent.filter((sent) => sent.id !== id), webhook].slice(-MOST_SENT)
         })
         return
       }

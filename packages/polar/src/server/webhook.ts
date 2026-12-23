@@ -5,6 +5,7 @@ import { POLAR_VERSION } from "../polar-fields.ts"
 import type { PolarServer } from "../types.ts"
 import { customersOf } from "./copy.ts"
 import type { Events } from "./events.ts"
+import type { HeardWebhook } from "./heard.ts"
 import { orderOf, type Orders } from "./orders.ts"
 import type { Products } from "./products.ts"
 import { signingKeys, webhookProblem } from "./signature.ts"
@@ -24,6 +25,8 @@ export interface WebhookOptions {
   products: Pick<Products, "store" | "refresh">
   orders: Orders
   now(): number
+  /** Hears of each webhook that was answered, for the devtools. */
+  heard?(webhook: HeardWebhook): void
 }
 
 const MAX_BODY = 1024 * 1024
@@ -53,6 +56,7 @@ export function createWebhook({
   products,
   orders,
   now,
+  heard,
 }: WebhookOptions): (event: HamurEvent) => Promise<Response> {
   const said = new Map<string, number>()
   /** Runs `say` at most once a minute for each `about`: anyone can send a request that is refused. */
@@ -143,15 +147,26 @@ export function createWebhook({
       return empty(503)
     }
     const { headers } = event.request
+    const at = new Date(now()).toISOString()
+    const id = word(headers.get("webhook-id"))
     const body = (await readBodyBytes(event, { maxBodySize: MAX_BODY })) ?? new Uint8Array()
     const reason = await webhookProblem(headers, body, keys, now())
     if (reason !== undefined) {
       rarely("refused", () => log.warn(diagnostic(HAMUR_W7219, { reason })))
+      heard?.({ id, type: "unknown", at, status: 403, did: `refused: ${reason}` })
       return empty(403)
     }
     const payload = payloadOf(body)
-    const done = await handle(payload, log)
-    log.info(`webhook ${word(payload.type)} ${word(headers.get("webhook-id"))}: ${done}`)
+    const type = word(payload.type)
+    let done: string
+    try {
+      done = await handle(payload, log)
+    } catch (error) {
+      heard?.({ id, type, at, status: 500, did: "failed, the log says why" })
+      throw error
+    }
+    log.info(`webhook ${type} ${id}: ${done}`)
+    heard?.({ id, type, at, status: 202, did: done })
     return empty(202)
   }
 }

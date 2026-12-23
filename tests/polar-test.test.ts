@@ -377,6 +377,22 @@ import { expect, test } from "bun:test"
 
 setup({ rootDir: import.meta.dir + "/..", dev: true })
 
+test("the devtools reach the fake past the app's own guard, and take JSON alone", async () => {
+  await fakePolar.reset()
+  await fakePolar.pay("u1", "pro-monthly")
+  const api = "/_hamur/devtools/api/polar/"
+  const read = async () => (await fetch(api + "overview")).json()
+  const { customers } = await read()
+  expect(customers).toMatchObject([{ id: "u1", access: ["pro"] }])
+  const body = JSON.stringify({ action: "failPayment", id: customers[0].subscriptions[0].id })
+  expect((await fetch(api + "act", { method: "POST", body })).status).toBe(415)
+  const done = await fetch(api + "act", { method: "POST", body, headers: { "content-type": "application/json" } })
+  expect(done.status).toBe(200)
+  const after = await read()
+  expect(after.customers).toMatchObject([{ id: "u1", access: [] }])
+  expect(after.webhooks[0]).toMatchObject({ type: "customer.state_changed", status: 202, did: "stored" })
+})
+
 test("a purchase in hamur dev comes back to the server that was asked, not to site.url", async () => {
   await fakePolar.reset()
   const headers = { "x-user": "u1" }

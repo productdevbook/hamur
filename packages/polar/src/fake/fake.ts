@@ -6,6 +6,7 @@ import { createCatalog, type CatalogOptions } from "./catalog.ts"
 import { createControl } from "./control.ts"
 import { createStore, sharedOf } from "./data.ts"
 import { createPages } from "./pages.ts"
+import { createTab } from "./tab.ts"
 import { createDelivery } from "./webhooks.ts"
 
 export interface FakeOptions extends CatalogOptions {
@@ -40,6 +41,7 @@ export function createFake({ file, baseURL, origin, post, after, log, now, produ
   return {
     secret: () => shared.secret,
     control: createControl({ store, catalog, actions, delivery }),
+    tab: createTab({ store, actions, delivery }),
 
     /** Polar's answer to a call of its API; the webhooks of a change follow it, as Polar's do. */
     async answer(request: Request): Promise<Response | undefined> {

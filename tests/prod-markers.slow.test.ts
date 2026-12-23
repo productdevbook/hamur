@@ -1172,6 +1172,8 @@ describe("the fake Polar", () => {
     "/_hamur/polar/fake",
     "releaseWebhooks",
   ]
+  /** The registry of the Polar tab and a text of its routes, which only `hamur dev` has. */
+  const DEVTOOLS_MARKERS = ["hamur.polar.heard", "devtools data route of @hamur/polar"]
   const KEY = Buffer.from(new Uint8Array(32).fill(7)).toString("base64url")
 
   async function polarApp(testBuild: boolean): Promise<string> {
@@ -1230,19 +1232,20 @@ export const orders = defineHandler({ route: "/orders", method: "GET", raw: true
     return root
   }
 
-  /** The markers that some file of the output holds. */
-  async function found(root: string): Promise<string[]> {
+  /** The `markers` that some file of the output holds. */
+  async function found(root: string, markers = FAKE_MARKERS): Promise<string[]> {
     const output = join(root, ".output")
     const files = [...new Glob("**/*").scanSync({ cwd: output, absolute: true, dot: true })]
     expect(files.length).toBeGreaterThan(0)
     const texts = await Promise.all(files.map((file) => readFile(file, "utf8")))
-    return FAKE_MARKERS.filter((marker) => texts.some((text) => text.includes(marker)))
+    return markers.filter((marker) => texts.some((text) => text.includes(marker)))
   }
 
   test("is whole in a test build, so its markers are the right ones", async () => {
     const root = await polarApp(true)
     try {
       expect(await found(root)).toEqual(FAKE_MARKERS)
+      expect(await found(root, DEVTOOLS_MARKERS)).toEqual([])
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -1252,6 +1255,7 @@ export const orders = defineHandler({ route: "/orders", method: "GET", raw: true
     const root = await polarApp(false)
     try {
       expect(await found(root)).toEqual([])
+      expect(await found(root, DEVTOOLS_MARKERS)).toEqual([])
       const server = await serveOutput(root, "bun", {
         HAMUR_KEY: KEY,
         HAMUR_TEST_BUILD: "1",
@@ -1271,6 +1275,7 @@ export const orders = defineHandler({ route: "/orders", method: "GET", raw: true
             await response.body?.cancel()
             expect({ path, status: response.status }).toEqual({ path, status: 404 })
           }
+        expect((await fetch(`${server.origin}/_hamur/devtools/api/polar/overview`)).status).toBe(404)
         expect(await (await fetch(`${server.origin}/access`)).json()).toEqual({ access: false })
         const orders = await fetch(`${server.origin}/orders`, { headers })
         await orders.body?.cancel()

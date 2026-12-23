@@ -19,6 +19,7 @@ import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { claimCheckout, readCheckout, recordCheckout } from "./checkouts.ts"
 import { readCopy } from "./copy.ts"
 import { createEvents } from "./events.ts"
+import type { HeardWebhook } from "./heard.ts"
 import { createOrders } from "./orders.ts"
 import { readState } from "./read-state.ts"
 import { createProducts, type ProductsOptions } from "./products.ts"
@@ -501,7 +502,8 @@ describe("the answer", () => {
   })
 
   test("is 403 to what no secret signed, with one warning a minute", async () => {
-    const answered = webhook()
+    const heard: HeardWebhook[] = []
+    const answered = webhook({ heard: (answer) => void heard.push(answer) })
     const forged = await signedWebhook(paid(1, "pro"), now)
     forged.body = String(forged.body).replace("pro", "all")
     expect((await answered(forged)).status).toBe(403)
@@ -513,6 +515,11 @@ describe("the answer", () => {
     expect((await answered(forged)).status).toBe(403)
     expect(warnings("HAMUR_W7219")).toHaveLength(2)
     expect(warnings("HAMUR_W7219")[1]).toContain("refused a webhook: it is 412 s old")
+    expect(heard.map(({ type, status, did }) => [type, status, did])).toEqual([
+      ["unknown", 403, "refused: no secret of polar.webhookSecret signed it"],
+      ["unknown", 403, expect.stringContaining("refused: ")],
+      ["unknown", 403, "refused: it is 412 s old"],
+    ])
     expect(await rows()).toEqual([])
   })
 

@@ -4,20 +4,20 @@ import { useDatabase } from "@hamur/db/server"
 import { defineMiddleware } from "hamur/server"
 import { readState } from "./read-state.ts"
 import { events, orders, products } from "./runtime.ts"
-import { createWebhook } from "./webhook.ts"
-
-const answer = createWebhook({
-  server: polar.server,
-  secret: webhookSecret,
-  database: () => useDatabase(),
-  read: (id) => readState(polar, id),
-  store: events.store,
-  products,
-  orders,
-  now: () => Date.now(),
-})
+import { createWebhook, type WebhookOptions } from "./webhook.ts"
 
 /** The address Polar sends its webhooks to. It runs before the app's own steps, whose guards would turn Polar away. */
-export const webhookStep = defineMiddleware(({ event, next }) =>
-  event.request.method === "POST" ? answer(event) : next(),
-)
+export function createWebhookStep(heard?: WebhookOptions["heard"]) {
+  const answer = createWebhook({
+    server: polar.server,
+    secret: webhookSecret,
+    database: () => useDatabase(),
+    read: (id) => readState(polar, id),
+    store: events.store,
+    products,
+    orders,
+    now: () => Date.now(),
+    ...(heard ? { heard } : {}),
+  })
+  return defineMiddleware(({ event, next }) => (event.request.method === "POST" ? answer(event) : next()))
+}

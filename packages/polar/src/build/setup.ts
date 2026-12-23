@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import {
   addAppEvents,
+  addDevtoolsTab,
   addServer,
   addTask,
   addTemplate,
@@ -21,6 +22,9 @@ import { checkBuild, chooseServer, requireSecrets, siteUrlOf } from "./server.ts
 import { HAMUR_E7203 } from "../diagnostics/HAMUR_E7203.ts"
 
 const SERVER = "@hamur/polar/server"
+
+const POLAR_ICON =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5" fill="currentColor" fill-opacity="0.16"></rect><path d="M3 10h18M7 14.5h3"></path></svg>'
 
 const SYNC = "polar:sync"
 const EVERY_5_MINUTES = "*/5 * * * *"
@@ -53,7 +57,14 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
   addAppEvents(resolve("../events.ts"))
   setupSync(resolve("../server/sync-task.ts"), hamur)
   const fake = server === "fake"
-  addServer(resolve(fake ? "../server/door-fake.ts" : "../server/door.ts"))
+  addServer(resolve(`../server/door${fake ? "-fake" : ""}${dev ? "-dev" : ""}.ts`))
+  if (dev)
+    addDevtoolsTab({
+      name: "polar",
+      title: "Polar",
+      icon: POLAR_ICON,
+      view: { type: "module", entry: resolve("../devtools.ts") },
+    })
   addTemplate({
     filename: "polar/access",
     server: true,
