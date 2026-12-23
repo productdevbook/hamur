@@ -408,25 +408,6 @@
           }
         },
         {
-          "name": "announce",
-          "type": "unknown",
-          "default": null,
-          "required": false,
-          "description": "Whether the popup is a short note that is read out when a press on the trigger opens it.\nFocus stays on the trigger, the popup has the `note` role instead of `dialog`, and its text is\nannounced to screen readers. Only for text: use a plain popup when the popup has links,\nbuttons or fields.",
-          "kind": "prop",
-          "frameworks": {
-            "react": {
-              "name": "announce",
-              "via": "prop"
-            },
-            "vue": null,
-            "svelte": null,
-            "angular": null,
-            "solid": null,
-            "web": null
-          }
-        },
-        {
           "name": "children",
           "type": "React.ReactNode | PayloadChildRenderFunction<CitationSource[]>",
           "default": null,
@@ -4312,36 +4293,6 @@
   ],
   "otherExports": [],
   "parity": [
-    {
-      "id": "vue:Root:announce:missing",
-      "message": "vue Root lacks `announce` (expected `announce`)",
-      "allowed": null,
-      "tracked": null
-    },
-    {
-      "id": "svelte:Root:announce:missing",
-      "message": "svelte Root lacks `announce` (expected `announce`)",
-      "allowed": null,
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:announce:missing",
-      "message": "angular Root lacks `announce` (expected `announce`)",
-      "allowed": null,
-      "tracked": null
-    },
-    {
-      "id": "solid:Root:announce:missing",
-      "message": "solid Root lacks `announce` (expected `announce`)",
-      "allowed": null,
-      "tracked": null
-    },
-    {
-      "id": "web:Root:announce:missing",
-      "message": "web Root lacks `announce`",
-      "allowed": null,
-      "tracked": null
-    },
     {
       "id": "web:Root:renderer:extra",
       "message": "web Root declares `renderer`, which React does not",

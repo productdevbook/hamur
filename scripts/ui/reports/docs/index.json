@@ -346,7 +346,7 @@
       "id": "citation",
       "component": "Citation",
       "parts": 18,
-      "props": 96,
+      "props": 95,
       "ported": [
         "vue",
         "svelte",
@@ -355,7 +355,7 @@
       ],
       "notPorted": [],
       "web": true,
-      "openParity": 5,
+      "openParity": 0,
       "openUpstream": 0,
       "issues": []
     },
