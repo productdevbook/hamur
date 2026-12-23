@@ -127,6 +127,39 @@ export async function storeState(
   throw createError({ status: 500, message: "The copy of a customer kept changing while it was written" })
 }
 
+/** A customer whose state is due to be read. */
+export interface DueCustomer {
+  id: string
+  /** `check_at` as the database gave it, which the one who takes it compares. */
+  read: Date | string
+}
+
+/** The customers that are due, the longest first. A URL cannot name the IDs `.` and `..`, so Polar cannot be asked about them. */
+export const dueCustomers = async (
+  db: Database,
+  server: PolarServer,
+  at: Date,
+  limit: number,
+): Promise<DueCustomer[]> => {
+  const rows = await db.sql<{
+    id: string
+    check_at: Date | string
+  }>`select id, check_at from polar_customers where server = ${server} and check_at <= ${at} and delete_at is null and deleted_at is null and id not in ('.', '..') order by check_at limit ${limit}`
+  return rows.map(({ id, check_at }) => ({ id, read: check_at }))
+}
+
+/** Takes the read of a customer, who is due again at `until` if nothing is stored by then; `false` when another call has it. */
+export async function takeCustomer(
+  db: Database,
+  server: PolarServer,
+  { id, read }: DueCustomer,
+  until: Date,
+): Promise<boolean> {
+  const { changes } =
+    await db.run`update polar_customers set check_at = ${until} where server = ${server} and id = ${id} and check_at = ${read}`
+  return changes > 0
+}
+
 /** Has the customer read from Polar again at `at`, or sooner if that was due. */
 export async function checkBy(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
   await db.batch([

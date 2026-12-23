@@ -138,7 +138,6 @@ export const DIAGNOSTICS = {
       "order {order} of {product} is paid and Polar has granted none of its benefits ({benefits}); attach them to the product in Polar",
     cause: "The product has no such benefits in Polar, though `polar.products` lists them.",
     fix: "Attach the benefits to the product in Polar, which then grants them to those who bought it.",
-    retired: true,
   },
   HAMUR_W7222: {
     title: "A deleted account has paid",

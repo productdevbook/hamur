@@ -1,0 +1,345 @@
+import { afterEach, beforeEach, expect, test } from "bun:test"
+import { onEachDatabase } from "../../test/databases.ts"
+import { fakeApp, type FakeApp } from "../../test/fake-app.ts"
+import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
+import { readState } from "./read-state.ts"
+import type { PolarDeps } from "./request.ts"
+
+const DAY = 24 * 60
+const MONTH_END = Date.parse("2027-02-10T10:00:00Z")
+
+onEachDatabase("hamur_polar_sync", (db) => {
+  let app: FakeApp
+
+  beforeEach(async () => {
+    for (const table of ["customers", "products", "checkouts", "events", "sync"])
+      await db().exec(`delete from polar_${table}`)
+    app = await fakeApp({ db: db() })
+    await app.sync(0)
+    app.synced.length = 0
+  })
+  afterEach(() => app.close())
+
+  /** Does at Polar what no webhook tells of. */
+  async function unheard(work: () => Promise<unknown>): Promise<void> {
+    await app.act("holdWebhooks")
+    await work()
+    await app.act("releaseWebhooks", { drop: true })
+    await app.settle()
+  }
+
+  const act = async (...step: [string, ...unknown[]]) => {
+    await app.act(...step)
+    await app.settle()
+  }
+
+  /** Runs the task each `step` minutes for `minutes`. */
+  async function runFor(minutes: number, step = 5): Promise<void> {
+    for (let left = minutes; left > 0; left -= step) await app.sync(step)
+  }
+
+  const lines = () =>
+    app.told.map(({ name, payload }) => {
+      const { customer, benefit, product, reason } = payload as Record<string, unknown>
+      return [name.slice("polar.".length), customer, benefit ?? product, reason]
+        .filter((part) => part != null)
+        .join(" ")
+    })
+  const warnings = () => app.logs.filter(({ msg }) => msg.includes("HAMUR_W7221")).map(({ msg }) => msg)
+
+  /** Opens a checkout for u1 and pays it on its page. */
+  async function buy(product: string): Promise<void> {
+    await app.checkout.startCheckout(app.visit("u1"), product as never)
+    const row = await db().first<{
+      checkout_id: string
+    }>`select checkout_id from polar_checkouts where product = ${product}`
+    await app.page("checkout", row!.checkout_id, { action: "pay", email: "u1@buyer.test" })
+  }
+
+  test("a renewal is seen and told within about an hour of the end of the period", async () => {
+    await act("pay", "u1", "pro-monthly")
+    app.state.now = MONTH_END - DAY * 60_000
+    await app.sync(0)
+    app.state.now = MONTH_END
+    await unheard(() => app.act("renew", "u1"))
+    await runFor(65)
+    expect((await app.copy())!.subscriptions[0]!.periodEnd).toStartWith("2027-03-10T10:00:00")
+    expect(lines()).toEqual([
+      "order.paid u1 pro-monthly subscription_create",
+      "access.granted u1 pro",
+      "order.paid u1 pro-monthly subscription_cycle",
+    ])
+  })
+
+  test("the end of a cancelled subscription is seen within about an hour", async () => {
+    await act("pay", "u1", "pro-monthly")
+    await act("cancel", "u1")
+    app.state.now = MONTH_END - DAY * 60_000
+    await app.sync(0)
+    app.state.now = MONTH_END
+    await unheard(() => app.act("renew", "u1"))
+    expect(await app.benefits()).toEqual(["pro"])
+    await runFor(65)
+    expect(await app.benefits()).toEqual([])
+    expect(lines().at(-1)).toBe("access.revoked u1 pro")
+  })
+
+  test("a subscription that is revoked at once is seen within a day", async () => {
+    await act("pay", "u1", "pro-monthly")
+    await unheard(() => app.act("cancel", "u1", { now: true }))
+    await runFor(23 * 60, 60)
+    expect(await app.benefits()).toEqual(["pro"])
+    await runFor(65)
+    expect(await app.benefits()).toEqual([])
+  })
+
+  test("a renewal that failed and is paid 20 days later opens again within a day", async () => {
+    await act("pay", "u1", "pro-monthly")
+    app.state.now = MONTH_END
+    await act("failPayment", "u1")
+    expect(await app.benefits()).toEqual([])
+    await runFor(20 * DAY, DAY / 2)
+    await unheard(() => app.act("renew", "u1"))
+    await runFor(DAY, 60)
+    expect(await app.benefits()).toEqual(["pro"])
+    expect(lines().at(-1)).toBe("access.granted u1 pro")
+  })
+
+  test("a buyer who closed the browser gets in within about 20 minutes, also when the checkout is known as paid", async () => {
+    for (const isKnown of [false, true]) {
+      await unheard(() => buy(isKnown ? "handbook" : "pro-monthly"))
+      if (isKnown)
+        await db().run`update polar_checkouts set paid_at = ${new Date(app.state.now)} where product = ${"handbook"}`
+      await runFor(10)
+      app.synced.length = 0
+      await runFor(10)
+      expect(await app.benefits()).toEqual(isKnown ? ["handbook", "pro"] : ["pro"])
+      await runFor(15)
+      if (!isKnown) expect(app.synced).toEqual(["GET state u1"])
+      await runFor(60)
+    }
+    expect(lines().filter((line) => line.startsWith("order.paid"))).toEqual([
+      "order.paid u1 pro-monthly subscription_create",
+      "order.paid u1 handbook purchase",
+    ])
+    expect(warnings()).toEqual([])
+  })
+
+  test("a paid order no webhook told of is told once, within an hour, and its buyer is read", async () => {
+    await unheard(async () => {
+      await app.act("pay", "u1", "handbook")
+      await app.act("refund", "u1", "handbook", { amount: 300 })
+      await app.act("pay", "u2", "pro-monthly")
+    })
+    await runFor(60)
+    await runFor(2 * DAY, 60)
+    expect(lines().toSorted()).toEqual([
+      "access.granted u1 handbook",
+      "access.granted u2 pro",
+      "order.paid u1 handbook purchase",
+      "order.paid u2 pro-monthly subscription_create",
+      "order.refunded u1 handbook",
+    ])
+  })
+
+  test("orders from before the first run are not told", async () => {
+    await db().run`delete from polar_sync`
+    await unheard(() => app.act("pay", "u1", "handbook"))
+    await app.sync(DAY)
+    await runFor(DAY, 60)
+    expect(lines()).toEqual([])
+  })
+
+  test("more orders than one run reads are all told once, over several runs", async () => {
+    await unheard(() => app.act("pay", "u1", "handbook"))
+    const data = await Bun.file(app.file).json()
+    const [first] = data.orders
+    for (let index = 1; index <= 1_050; index++)
+      data.orders.push({
+        ...first,
+        id: crypto.randomUUID(),
+        createdAt: new Date(Date.parse(first.createdAt) + index * 1_000).toISOString(),
+      })
+    await Bun.write(app.file, JSON.stringify(data))
+    app.state.now += 60 * 60_000
+    await app.sync(0)
+    const paid = () => app.told.filter(({ name }) => name === "polar.order.paid")
+    expect(paid()).toHaveLength(1_000)
+    await app.sync()
+    expect(paid()).toHaveLength(1_051)
+    expect(app.synced.filter((call) => call === "GET /v1/orders/")).toHaveLength(11)
+  }, 60_000)
+
+  /** Rows of customers Polar does not know, each due a second after the one before. */
+  async function due(count: number): Promise<void> {
+    for (let index = 0; index < count; index++)
+      await db()
+        .run`insert into polar_customers (server, id, check_at) values ('fake', ${`c${String(index).padStart(3, "0")}`}, ${new Date(app.state.now - 1_000_000 + index * 1_000)})`
+  }
+  const statesRead = () =>
+    app.synced.filter((call) => call.startsWith("GET state ")).map((call) => call.slice("GET state ".length))
+
+  test("a run reads at most 100 states, those due the longest, and a customer who never had one", async () => {
+    await due(130)
+    await app.sync()
+    expect(statesRead()).toEqual(Array.from({ length: 100 }, (_, index) => `c${String(index).padStart(3, "0")}`))
+    await app.sync()
+    expect(new Set(statesRead()).size).toBe(130)
+    await app.sync()
+    expect(statesRead()).toHaveLength(130)
+  })
+
+  test("two runs at once read a customer once", async () => {
+    await due(40)
+    app.state.now += 5 * 60_000
+    await Promise.all([app.sync(0), app.sync(0), app.sync(0)])
+    expect(statesRead().toSorted()).toEqual(
+      Array.from({ length: 40 }, (_, index) => `c${String(index).padStart(3, "0")}`),
+    )
+  })
+
+  test("a customer who is about to be deleted, and an ID no address can hold, are not read", async () => {
+    await due(3)
+    await db().run`update polar_customers set delete_at = ${new Date(app.state.now)} where id = ${"c000"}`
+    await db().run`update polar_customers set id = ${".."} where id = ${"c001"}`
+    await app.sync()
+    expect(statesRead()).toEqual(["c002"])
+  })
+
+  const answered =
+    (status: number, body: unknown, headers: Record<string, string> = { "polar-version": "2027-01" }) =>
+    async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { ...headers, date: new Date(app.state.now).toUTCString() },
+      })
+  const answers: Array<[string, PolarDeps["fetch"], number]> = [
+    ["401", answered(401, { error: "invalid_token" }), 1],
+    ["403", answered(403, { error: "HostedPortalUnavailable" }), 3],
+    ["429", answered(429, { error: "RateLimitExceeded" }), 1],
+    ["500", answered(500, {}), 1],
+    ["503", answered(503, {}), 1],
+    ["a 404 without the pinned version", answered(404, { error: "ResourceNotFound" }, {}), 1],
+    ["a 404 of another kind", answered(404, { error: "NotFound" }), 3],
+    ["a lost connection", () => Promise.reject(new Error("closed")), 1],
+  ]
+
+  test.each(answers)(
+    "%s changes no state, and only what one customer is refused lets a run go on",
+    async (_, fetch, read) => {
+      setEnvValues({ POLAR_ACCESS_TOKEN: "polar_oat_s3cret" })
+      try {
+        for (const id of ["u1", "u2", "u3"]) await act("pay", id, "handbook")
+        const rows = () => db().sql`select id, polar_id, state, as_of from polar_customers order by id`
+        const before = await rows()
+        const deps = { fetch, sleep: async () => {}, timeout: () => new AbortController().signal, now: () => 0 }
+        app.state.answerState = (id) =>
+          readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, id, deps)
+        await db().run`update polar_customers set check_at = ${new Date(app.state.now)}`
+        app.synced.length = 0
+        await app.sync(5).catch(() => {})
+        expect(statesRead()).toHaveLength(read)
+        expect(await rows()).toEqual(before)
+        app.state.answerState = undefined
+        await runFor(65)
+        expect(new Set(statesRead())).toEqual(new Set(["u1", "u2", "u3"]))
+      } finally {
+        setEnvValues({})
+      }
+    },
+  )
+
+  test("while Polar answers 429 a run asks once and still tells the events that are due", async () => {
+    app.state.listener = () => Promise.reject(new Error("down"))
+    await act("pay", "u1", "handbook")
+    app.state.listener = undefined
+    expect(lines()).toEqual([])
+    await due(5)
+    await app.act("fail", 429)
+    await app.sync()
+    expect(app.synced).toHaveLength(1)
+    expect(lines().toSorted()).toEqual(["access.granted u1 handbook", "order.paid u1 handbook purchase"])
+    await app.act("fail", null)
+    await app.sync()
+    expect(app.synced.length).toBeGreaterThan(5)
+  })
+
+  /** Polar never grants anything, for a product without its benefits. */
+  const ungranted = async (id: string) => {
+    const { polarId, state } = await app.readAt(id)
+    return { polarId, state: { ...state, benefits: [] }, asOf: new Date(app.state.now) }
+  }
+
+  test("a paid order that opened nothing is warned of once", async () => {
+    app.state.answerState = ungranted
+    await unheard(() => buy("pro-monthly"))
+    await runFor(65)
+    await runFor(3 * DAY, 60)
+    const { order } = app.told[0]!.payload as { order: string }
+    expect(warnings()).toEqual([
+      expect.stringContaining(
+        `order ${order} of "pro-monthly" is paid and Polar has granted none of its benefits (pro); attach them to the product in Polar`,
+      ),
+    ])
+  })
+
+  test("one whose subscription is over by then, or that was given back, is not", async () => {
+    app.state.answerState = ungranted
+    await unheard(async () => {
+      await buy("pro-monthly")
+      await app.act("cancel", "u1", { now: true })
+      await buy("handbook")
+      await app.act("refund", "u1", "handbook")
+    })
+    await runFor(DAY, 30)
+    expect(warnings()).toEqual([])
+  })
+
+  test("a benefit that is gone is told when it has been for 2 minutes, and not when it is back before", async () => {
+    await app.close()
+    app = await fakeApp({ db: db(), settle: 120_000 })
+    await act("pay", "u1", "pro-monthly")
+    await act("failPayment", "u1")
+    app.state.now += 30_000
+    await act("renew", "u1")
+    await runFor(15)
+    const PAID = [
+      "order.paid u1 pro-monthly subscription_create",
+      "access.granted u1 pro",
+      "order.paid u1 pro-monthly subscription_cycle",
+    ]
+    expect(lines()).toEqual(PAID)
+    await act("cancel", "u1", { now: true })
+    expect([await app.benefits(), lines()]).toEqual([[], PAID])
+    await app.sync()
+    expect(lines()).toEqual([...PAID, "access.revoked u1 pro"])
+  })
+
+  test("the rows of told events and of deleted customers go after 100 days, and the products are read each day", async () => {
+    await act("pay", "u1", "handbook")
+    await act("pay", "u2", "handbook")
+    await db().run`update polar_customers set deleted_at = ${new Date(app.state.now)} where id = ${"u2"}`
+    await db().run`update polar_products set title = ${"old"}`
+    const left = async () => {
+      const customers = await db().sql<{ id: string }>`select id from polar_customers order by id`
+      const [events] = await db().sql<{ n: number }>`select count(*) as n from polar_events`
+      return [customers.map(({ id }) => id), Number(events!.n)]
+    }
+    await app.sync(99 * DAY)
+    expect(await left()).toEqual([["u1", "u2"], 4])
+    const titles = await db().sql<{ title: string }>`select title from polar_products`
+    expect(titles.map(({ title }) => title)).not.toContain("old")
+    await app.sync(2 * DAY)
+    expect(await left()).toEqual([["u1"], 0])
+  })
+})
+
+test("a run that has to end asks nothing more", async () => {
+  const app = await fakeApp()
+  try {
+    await app.sync(5, AbortSignal.abort())
+    expect(app.synced).toEqual([])
+  } finally {
+    await app.close()
+  }
+})

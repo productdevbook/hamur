@@ -2,7 +2,7 @@ import type { Database } from "@hamur/db"
 import type { ProductName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
-import { checkoutById, markPaid, markRefunded } from "./checkouts.ts"
+import { checkoutById, markPaid, markRefunded, noteOrder } from "./checkouts.ts"
 import type { NewEvent } from "./event-rows.ts"
 import type { Events } from "./events.ts"
 import { customerPath } from "./read-state.ts"
@@ -43,7 +43,11 @@ export interface OrdersOptions {
   /** The external ID of the product with Polar's ID. */
   externalIdOf(polarId: string): Promise<string | null>
   events: Pick<Events, "write">
+  now(): number
 }
+
+/** How long Polar has to grant what an order paid for. */
+const GRANTED_BY = 10 * 60_000
 
 export type Orders = ReturnType<typeof createOrders>
 
@@ -79,7 +83,7 @@ export const orderOf = (data: unknown): PolarOrder | undefined =>
   })
 
 /** What an order changes: the checkout it came from, and the events the app is told. */
-export function createOrders({ server, names, database, call, externalIdOf, events }: OrdersOptions) {
+export function createOrders({ server, names, database, call, externalIdOf, events, now }: OrdersOptions) {
   /** The buyer by the app's ID. Polar still names a deleted customer by it when a new one has it, and the order is not the new one's. */
   async function buyerOf({ id, externalId, deleted }: PolarOrder["customer"]): Promise<string | null> {
     if (deleted || externalId === null) return null
@@ -133,7 +137,7 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     return news
   }
 
-  async function markCheckout({ checkout, full, paid, createdAt, customer }: PolarOrder): Promise<string> {
+  async function markCheckout({ id, checkout, full, paid, createdAt, customer }: PolarOrder): Promise<string> {
     if (checkout === null) return "nothing to do"
     if (full) {
       await markRefunded(database(), server, checkout)
@@ -143,6 +147,7 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     if (!row || !paid) return "nothing to do"
     if (customer.externalId !== row.customer) return "not stored, the order is another customer's than the checkout"
     await markPaid(database(), server, checkout, new Date(createdAt))
+    await noteOrder(database(), server, checkout, id, new Date(now() + GRANTED_BY))
     return "stored"
   }
 

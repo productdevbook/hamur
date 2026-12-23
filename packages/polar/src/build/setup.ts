@@ -2,11 +2,13 @@ import { join } from "node:path"
 import {
   addAppEvents,
   addServer,
+  addTask,
   addTemplate,
   addTypeTemplate,
   createResolver,
   DiagnosticError,
   hasModule,
+  runsScheduledTasks,
   useLogger,
   type HamurContext,
 } from "hamur/kit"
@@ -20,7 +22,20 @@ import { HAMUR_E7203 } from "../diagnostics/HAMUR_E7203.ts"
 
 const SERVER = "@hamur/polar/server"
 
-/** The module checks, the import guard, the tables, the server door, `#hamur/polar/access`, `#hamur/polar/config` and `#hamur/polar/customer`, the types and the build checks. */
+const SYNC = "polar:sync"
+const EVERY_5_MINUTES = "*/5 * * * *"
+
+/** Adds the task that puts lost webhooks right, and its schedule beside the app's own tasks of that expression. */
+function setupSync(file: string, hamur: HamurContext): void {
+  addTask({ name: SYNC, file })
+  if (!runsScheduledTasks(hamur.options.preset)) return
+  const scheduled = hamur.options.scheduledTasks
+  const own = scheduled[EVERY_5_MINUTES] ?? []
+  const tasks = Array.isArray(own) ? own : [own]
+  hamur.options.scheduledTasks = { ...scheduled, [EVERY_5_MINUTES]: [...tasks, SYNC] }
+}
+
+/** The module checks, the import guard, the tables, the server door, the events, `polar:sync`, `#hamur/polar/access`, `#hamur/polar/config` and `#hamur/polar/customer`, the types and the build checks. */
 export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): void {
   const { dev, preset, app } = hamur.options
   const testBuild = process.env.HAMUR_TEST_BUILD === "1"
@@ -36,6 +51,7 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
   setupMigrations(hamur)
   const { resolve } = createResolver(import.meta.url)
   addAppEvents(resolve("../events.ts"))
+  setupSync(resolve("../server/sync-task.ts"), hamur)
   const fake = server === "fake"
   addServer(resolve(fake ? "../server/door-fake.ts" : "../server/door.ts"))
   addTemplate({

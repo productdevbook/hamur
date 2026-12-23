@@ -14,6 +14,7 @@ import { createProducts } from "./products.ts"
 import { readState } from "./read-state.ts"
 import { callPolar, type PolarCall } from "./request.ts"
 import { createShop } from "./shop.ts"
+import { createSync } from "./sync.ts"
 import { HAMUR_E7207 } from "../diagnostics/HAMUR_E7207.ts"
 
 /** Never the `Host` of a request to a built server, which whoever sends it chooses; `hamur dev` has no other address. */
@@ -55,6 +56,8 @@ export const access = createAccess({ ...shared, customerFile, sessionUser })
 export const products = createProducts({ ...shared, call })
 
 export const orders = createOrders({ ...shared, call, externalIdOf: products.externalIdOf, events })
+
+export const sync = createSync({ ...shared, call, events, orders, products })
 
 const shop = createShop({
   ...shared,

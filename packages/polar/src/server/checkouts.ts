@@ -27,6 +27,21 @@ export interface ReturningCheckout {
   back: string
 }
 
+/** A checkout to look at again. */
+export interface DueCheckout {
+  id: string
+  customer: string
+  product: string
+  /** Polar's ID of the order that paid it, once an order said so. */
+  order: string | undefined
+  checkAt: Date
+  /** `check_at` as the database gave it, which the one who takes it compares. */
+  read: Date | string
+}
+
+/** From the end of the claim: a checkout is made within a minute, and is looked at 15 minutes after its start. */
+const PAID_BY = 14 * 60_000
+
 /** The time of a row that nobody holds. */
 const FREE = new Date(0)
 
@@ -64,7 +79,7 @@ export async function claimCheckout(
     db.dialect === "mysql"
       ? db.run`insert into polar_checkouts (server, customer_id, product, to_path, back_path, expires_at) values (${server}, ${customer}, ${product}, ${to}, ${back}, ${FREE}) on duplicate key update product = values(product)`
       : db.run`insert into polar_checkouts (server, customer_id, product, to_path, back_path, expires_at) values (${server}, ${customer}, ${product}, ${to}, ${back}, ${FREE}) on conflict do nothing`
-  const claim = db.run`update polar_checkouts set checkout_id = null, url = null, to_path = ${to}, back_path = ${back}, expires_at = ${until}, paid_at = null where server = ${server} and customer_id = ${customer} and product = ${product} and expires_at = ${before?.read ?? FREE}`
+  const claim = db.run`update polar_checkouts set checkout_id = null, url = null, to_path = ${to}, back_path = ${back}, expires_at = ${until}, paid_at = null, order_id = null, check_at = null where server = ${server} and customer_id = ${customer} and product = ${product} and expires_at = ${before?.read ?? FREE}`
   const written = await db.batch([...(before ? [] : [add]), claim])
   return written.at(-1)!.changes > 0
 }
@@ -77,7 +92,7 @@ export async function recordCheckout(
   { id, url, expiresAt }: { id: string; url: string; expiresAt: Date },
 ): Promise<boolean> {
   const { changes } =
-    await db.run`update polar_checkouts set checkout_id = ${id}, url = ${url}, expires_at = ${expiresAt} where server = ${server} and customer_id = ${customer} and product = ${product} and url is null and expires_at = ${until}`
+    await db.run`update polar_checkouts set checkout_id = ${id}, url = ${url}, expires_at = ${expiresAt}, check_at = ${new Date(until.getTime() + PAID_BY)} where server = ${server} and customer_id = ${customer} and product = ${product} and url is null and expires_at = ${until}`
   return changes > 0
 }
 
@@ -109,9 +124,45 @@ export async function markPaid(db: Database, server: PolarServer, checkoutId: st
   await db.run`update polar_checkouts set paid_at = ${at} where server = ${server} and checkout_id = ${checkoutId} and paid_at is null and url is not null`
 }
 
+/** Writes down the first order that paid the checkout, and when its benefits have to be there. */
+export async function noteOrder(
+  db: Database,
+  server: PolarServer,
+  checkoutId: string,
+  order: string,
+  checkAt: Date,
+): Promise<void> {
+  await db.run`update polar_checkouts set order_id = ${order}, check_at = ${checkAt} where server = ${server} and checkout_id = ${checkoutId} and order_id is null and url is not null`
+}
+
+export async function dueCheckouts(db: Database, server: PolarServer, at: Date, limit: number): Promise<DueCheckout[]> {
+  const rows = await db.sql<{
+    checkout_id: string
+    customer_id: string
+    product: string
+    order_id: string | null
+    check_at: Date | string
+  }>`select checkout_id, customer_id, product, order_id, check_at from polar_checkouts where server = ${server} and check_at <= ${at} order by check_at limit ${limit}`
+  return rows.map((row) => ({
+    id: row.checkout_id,
+    customer: row.customer_id,
+    product: row.product,
+    order: row.order_id ?? undefined,
+    checkAt: new Date(row.check_at),
+    read: row.check_at,
+  }))
+}
+
+/** Takes the look at a checkout, which is then done; `false` when another call has it. */
+export async function takeCheck(db: Database, server: PolarServer, { id, read }: DueCheckout): Promise<boolean> {
+  const { changes } =
+    await db.run`update polar_checkouts set check_at = null where server = ${server} and checkout_id = ${id} and check_at = ${read}`
+  return changes > 0
+}
+
 /** Frees the row of a checkout whose whole payment was given back. Its ID stays, for the way back and for a webhook that comes late. */
 export async function markRefunded(db: Database, server: PolarServer, checkoutId: string): Promise<void> {
-  await db.run`update polar_checkouts set url = null, paid_at = null, expires_at = ${FREE} where server = ${server} and checkout_id = ${checkoutId}`
+  await db.run`update polar_checkouts set url = null, paid_at = null, order_id = null, check_at = null, expires_at = ${FREE} where server = ${server} and checkout_id = ${checkoutId}`
 }
 
 /** The products whose checkout the customer paid after `since`. */

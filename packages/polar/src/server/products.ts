@@ -36,6 +36,8 @@ export interface Products {
   store(data: unknown, asOf: Date): Promise<boolean>
   /** Reads a product from Polar and stores it. */
   refresh(polarId: string): Promise<void>
+  /** Reads the products of the config from Polar, and those the copy has on sale that Polar no longer lists. */
+  refreshAll(): Promise<void>
 }
 
 interface Row {
@@ -102,9 +104,10 @@ export function createProducts({ server, names, database, call, now }: ProductsO
     return new Map(rows.map((row) => [row.external_id!, row]))
   }
 
-  /** Asks Polar for the products `missing`, all in one request. */
-  async function fill(missing: string[]): Promise<void> {
+  /** Asks Polar for the products `missing`, all in one request; Polar's IDs of those it has. */
+  async function fill(missing: string[]): Promise<Set<string>> {
     const path = "/v1/products/"
+    const found = new Set<string>()
     for (let from = 0; from < missing.length; from += LONGEST_PAGE) {
       const query = {
         external_id: missing.slice(from, from + LONGEST_PAGE),
@@ -119,8 +122,10 @@ export function createProducts({ server, names, database, call, now }: ProductsO
       for (const row of rows) {
         if (!row) throw unavailable(`answered GET ${path} without a list of products`, {})
         await write(row, asOf)
+        found.add(row.polar_id)
       }
     }
+    return found
   }
 
   async function read(polarId: string): Promise<Row | undefined> {
@@ -136,9 +141,10 @@ export function createProducts({ server, names, database, call, now }: ProductsO
     return row
   }
 
+  const listed = Object.keys(names.products)
+
   return {
     async getProducts() {
-      const listed = Object.keys(names.products)
       let rows = await onSale()
       const missing = listed.filter((name) => !rows.has(name))
       if (missing.length) {
@@ -170,6 +176,15 @@ export function createProducts({ server, names, database, call, now }: ProductsO
 
     async refresh(polarId) {
       await read(polarId)
+    },
+
+    async refreshAll() {
+      const held = await onSale()
+      const found = await fill(listed)
+      for (const name of listed) {
+        const row = held.get(name)
+        if (row && !found.has(row.polar_id)) await read(row.polar_id)
+      }
     },
   }
 }

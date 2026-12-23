@@ -2258,7 +2258,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7218](/errors/HAMUR_E7218) | Polar did not answer |  |
 | [HAMUR_W7219](/errors/HAMUR_W7219) | A Polar webhook is refused |  |
 | [HAMUR_W7220](/errors/HAMUR_W7220) | The Polar webhook endpoint has another API version |  |
-| [HAMUR_W7221](/errors/HAMUR_W7221) | A paid Polar order opened nothing | retired |
+| [HAMUR_W7221](/errors/HAMUR_W7221) | A paid Polar order opened nothing |  |
 | [HAMUR_W7222](/errors/HAMUR_W7222) | A deleted account has paid | retired |
 | [HAMUR_W7223](/errors/HAMUR_W7223) | Polar refuses a usage row | retired |
 | [HAMUR_W7224](/errors/HAMUR_W7224) | A polar.redirect path has no page |  |

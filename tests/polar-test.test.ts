@@ -85,7 +85,7 @@ export const buy = defineHandler({
 const SERVER = `import { createError, defineMiddleware, defineServer } from "hamur/server"
 
 export { billing, buy, buyPro, buyYearly, goYearly, manage, prices, pro } from "./billing.ts"
-export { toldEvents } from "./told.ts"
+export { runSync, toldEvents } from "./told.ts"
 
 export default defineServer({
   middleware: [
@@ -100,9 +100,19 @@ export default defineServer({
 })
 `
 
-const TOLD = `import { defineHandler } from "hamur/server"
+const TOLD = `import { defineHandler, runTask } from "hamur/server"
 
 export const told = []
+
+export const runSync = defineHandler({
+  route: "/sync",
+  method: "POST",
+  raw: true,
+  handler: async () => {
+    await runTask("polar:sync")
+    return { done: true }
+  },
+})
 
 export const toldEvents = defineHandler({ route: "/told", method: "GET", raw: true, handler: () => told })
 `
@@ -177,6 +187,24 @@ test("listeners hear of the payment and of the access", async () => {
       paidAt: expect.any(String),
     },
     { event: "polar.access.granted", customer: "u9", benefit: "handbook" },
+  ])
+})
+
+test("polar:sync finds a payment no webhook told of", async () => {
+  await fakePolar.holdWebhooks()
+  await fakePolar.pay("u10", "pro-monthly")
+  await fakePolar.releaseWebhooks({ drop: true })
+  expect((await askAs("u10", "/pro")).status).toBe(403)
+  expect((await ask("/sync", { method: "POST" })).status).toBe(200)
+  expect((await askAs("u10", "/pro")).status).toBe(200)
+  const all = (await (await ask("/told")).json()) as Array<Record<string, unknown>>
+  for (let left = 100; left > 0 && all.filter(({ customer }) => customer === "u10").length < 2; left--) {
+    await Bun.sleep(50)
+    all.splice(0, all.length, ...((await (await ask("/told")).json()) as typeof all))
+  }
+  expect(all.filter(({ customer }) => customer === "u10").map(({ event }) => event)).toEqual([
+    "polar.order.paid",
+    "polar.access.granted",
   ])
 })
 

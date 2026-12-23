@@ -44,10 +44,14 @@ create table polar_checkouts (
   back_path text not null,
   expires_at timestamptz not null,
   paid_at timestamptz,
+  order_id text,
+  check_at timestamptz,
   primary key (server, customer_id, product)
 );
 
 create index polar_checkouts_checkout on polar_checkouts (server, checkout_id);
+
+create index polar_checkouts_check on polar_checkouts (server, check_at);
 
 create table polar_events (
   server text not null check (server in ('production', 'sandbox', 'fake')),
@@ -71,4 +75,13 @@ create table polar_usage (
   claimed_until timestamptz,
   error text,
   primary key (server, id)
+);
+
+create table polar_sync (
+  server text not null check (server in ('production', 'sandbox', 'fake')),
+  name text not null,
+  due_at timestamptz not null,
+  since timestamptz not null,
+  seen_to timestamptz,
+  primary key (server, name)
 );
