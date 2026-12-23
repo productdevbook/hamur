@@ -900,9 +900,9 @@
     "to": 32727
   },
   "next-react/tabs": {
-    "decision": "210",
-    "from": 28095,
-    "to": 29561
+    "decision": "782",
+    "from": 29845,
+    "to": 30153
   },
   "next-react/tag-group": {
     "decision": "183",
@@ -955,9 +955,9 @@
     "to": 43813
   },
   "next-react/virtualizer": {
-    "decision": "923",
-    "from": 26102,
-    "to": 27423
+    "decision": "782",
+    "from": 26162,
+    "to": 27483
   },
   "next-react/visually-hidden": {
     "decision": "183",
@@ -1305,9 +1305,9 @@
     "to": 23083
   },
   "vue/segment-group": {
-    "decision": "210",
-    "from": 37703,
-    "to": 38976
+    "decision": "782",
+    "from": 39238,
+    "to": 39647
   },
   "vue/select": {
     "decision": "210",
@@ -1400,9 +1400,9 @@
     "to": 44760
   },
   "vue/virtualizer": {
-    "decision": "923",
-    "from": 27062,
-    "to": 28332
+    "decision": "782",
+    "from": 27116,
+    "to": 28386
   },
   "vue/visually-hidden": {
     "decision": "183",
@@ -1845,9 +1845,9 @@
     "to": 44477
   },
   "svelte/virtualizer": {
-    "decision": "923",
-    "from": 28461,
-    "to": 29768
+    "decision": "782",
+    "from": 28518,
+    "to": 29825
   },
   "svelte/visually-hidden": {
     "decision": "183",
@@ -1955,9 +1955,9 @@
     "to": 129767
   },
   "angular/date-range-picker": {
-    "decision": "183",
-    "from": 102488,
-    "to": 131206
+    "decision": "782",
+    "from": 129775,
+    "to": 131108
   },
   "angular/date-time-field": {
     "decision": "817",
@@ -2045,9 +2045,9 @@
     "to": 41934
   },
   "angular/month-picker": {
-    "decision": "183",
-    "from": 100934,
-    "to": 130495
+    "decision": "782",
+    "from": 129057,
+    "to": 130363
   },
   "angular/month-range-picker": {
     "decision": "183",
@@ -2135,9 +2135,9 @@
     "to": 24713
   },
   "angular/tabs": {
-    "decision": "257",
-    "from": 31727,
-    "to": 32398
+    "decision": "782",
+    "from": 32430,
+    "to": 32779
   },
   "angular/textarea-autosize": {
     "decision": "257",
@@ -2530,9 +2530,9 @@
     "to": 21355
   },
   "solid/segment-group": {
-    "decision": "210",
-    "from": 37080,
-    "to": 38350
+    "decision": "782",
+    "from": 38627,
+    "to": 39030
   },
   "solid/select": {
     "decision": "210",
@@ -2625,9 +2625,9 @@
     "to": 43415
   },
   "solid/virtualizer": {
-    "decision": "923",
-    "from": 27355,
-    "to": 28657
+    "decision": "782",
+    "from": 27465,
+    "to": 28767
   },
   "solid/visually-hidden": {
     "decision": "183",
@@ -3105,9 +3105,9 @@
     "to": 18087
   },
   "web/virtualizer": {
-    "decision": "923",
-    "from": 29324,
-    "to": 30768
+    "decision": "782",
+    "from": 29395,
+    "to": 30839
   },
   "next-react/loading-overlay": {
     "decision": "780",
@@ -3328,5 +3328,10 @@
     "decision": "803",
     "from": 67428,
     "to": 68937
+  },
+  "angular/loading-overlay": {
+    "decision": "782",
+    "from": 17924,
+    "to": 18108
   }
 }

@@ -442,7 +442,7 @@
     },
     "tabs": {
       "min": 95685,
-      "gzip": 29845
+      "gzip": 30153
     },
     "tag-group": {
       "min": 109260,
@@ -1032,7 +1032,7 @@
     },
     "segment-group": {
       "min": 129824,
-      "gzip": 39238
+      "gzip": 39647
     },
     "select": {
       "min": 288890,
@@ -2064,7 +2064,7 @@
     },
     "date-range-picker": {
       "min": 497197,
-      "gzip": 129775
+      "gzip": 131108
     },
     "date-time-field": {
       "min": 144005,
@@ -2168,7 +2168,7 @@
     },
     "loading-overlay": {
       "min": 56267,
-      "gzip": 17924
+      "gzip": 18108
     },
     "log": {
       "min": 79561,
@@ -2216,7 +2216,7 @@
     },
     "month-picker": {
       "min": 491267,
-      "gzip": 129057
+      "gzip": 130363
     },
     "month-range-calendar": {
       "min": 192961,
@@ -2380,7 +2380,7 @@
     },
     "tabs": {
       "min": 108350,
-      "gzip": 32430
+      "gzip": 32779
     },
     "tag-group": {
       "min": 128321,
@@ -2974,7 +2974,7 @@
     },
     "segment-group": {
       "min": 127098,
-      "gzip": 38627
+      "gzip": 39030
     },
     "select": {
       "min": 272871,
