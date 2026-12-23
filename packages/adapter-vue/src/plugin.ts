@@ -9,7 +9,7 @@ import { HAMUR_E4101 } from "./diagnostics/HAMUR_E4101.ts"
 import { HAMUR_E4102 } from "./diagnostics/HAMUR_E4102.ts"
 import { HAMUR_E4103 } from "./diagnostics/HAMUR_E4103.ts"
 import { compileComponent, scopeIdOf, STYLE_NAMESPACE } from "./compile.ts"
-import { createCompiler } from "hamur/adapter/internal"
+import { createCompiler, devServerComponents, ServerComponents } from "hamur/adapter/internal"
 
 export { devOnlyTags, dropDevOnlyChildren, locateRootElement } from "./compile.ts"
 
@@ -187,19 +187,10 @@ export function vueFeatureFlags(): AdapterTransform {
   }
 }
 
-interface ServerComponent {
-  source: string
-  contents: string
-  loader: "ts" | "js"
-}
-
-// Bound the source and generated text held between the first server bundle and the trim.
-const MAX_SERVER_CHARS = 160 * 1024 * 1024
-
 export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
   const blocks = new Map<string, { style: SFCStyleBlock; scopeId: string; moduleId: string; first?: string }>()
   const ssr = ctx.target === "server"
-  const cache = ssr && !ctx.dev && !ctx.styleMarks ? { files: new Map<string, ServerComponent>(), chars: 0 } : undefined
+  const cache = ssr && !ctx.styleMarks ? (ctx.dev ? devServerComponents(ctx) : new ServerComponents()) : undefined
   const appModule = ctx.dev ? appModuleId(ctx.rootDir, ctx.buildDir) : () => undefined
   return {
     name: `hamur-vue-${ctx.target}`,
@@ -217,8 +208,6 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
       const compile = createCompiler(build, ctx, new URL("./compile-worker.ts", import.meta.url), compileComponent)
       build.onLoad({ filter: /\.vue$/, namespace: "file" }, async ({ path }) => {
         const source = await Bun.file(path).text()
-        const previous = cache?.files.get(path)
-        if (previous?.source === source) return { contents: previous.contents, loader: previous.loader }
         const hot = ctx.hmr && !ssr
         const input = {
           path,
@@ -229,6 +218,9 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
           located: appModule(path),
           imports: !ssr || !!ctx.styleMarks,
         }
+        // The path fixes the scope id. Custom elements are off, and cached server passes have no HMR or style imports.
+        const entry = cache?.lookup(path, source, JSON.stringify(["vue", input.dev, input.located]))
+        if (entry?.output) return entry.output
         let compiled: ReturnType<typeof compileComponent>
         try {
           compiled = await compile(input)
@@ -276,17 +268,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         }
         parts.push("export default _sfc_main;")
         const contents = parts.join("\n") + inline
-        // Styles can run a preprocessor or depend on other files. Only reuse self-contained compiles.
-        if (
-          cache &&
-          !previous &&
-          reusable &&
-          !deps?.length &&
-          cache.chars + source.length + contents.length <= MAX_SERVER_CHARS
-        ) {
-          cache.files.set(path, { source, contents, loader })
-          cache.chars += source.length + contents.length
-        }
+        if (reusable && !deps?.length) entry?.save({ contents, loader })
         return { contents, loader }
       })
 
