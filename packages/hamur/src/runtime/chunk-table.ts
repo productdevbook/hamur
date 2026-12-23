@@ -1,7 +1,7 @@
 /**
  * What the page's islands that wait for a directive import, which the document does not preload: `of` gives, by the chunk key of an
- * island, a library's entry or the islands' app, the positions in `keys` of its static closure, dependencies first. The import map
- * names each of `keys`.
+ * island, a library's entry or the islands' app, the positions in `keys` of its static closure, dependencies first. Each of
+ * `keys` is one the import map names, or the URL of a file that it does not.
  */
 export interface WaitingChunks {
   keys: string[]

@@ -61,6 +61,13 @@ test("each waiting chunk's imports are linked at once, a file two of them import
   expect(added).toHaveLength(3)
 })
 
+test("a file the import map does not name is linked by the URL the page gives", () => {
+  const added = page()
+  setChunkTable(undefined, { keys: ["dom", "/_hamur/small.js"], of: { "islands/react/Cart": [0, 1] } })
+  preloadWaiting("#hamur-chunk/islands/react/Cart")
+  expect(added.map(({ href }) => href)).toEqual(["/_hamur/dom.js", "/_hamur/small.js"])
+})
+
 test("a link has the nonce, the integrity and the crossorigin of the document's own", () => {
   const added = page([], "abc")
   setChunkTable(undefined, { ...waiting, crossOrigin: "anonymous" })

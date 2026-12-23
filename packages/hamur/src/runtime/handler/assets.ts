@@ -245,6 +245,15 @@ export function chunkTable(
   return Object.keys(table).length ? table : undefined
 }
 
+const mappedURLs = new WeakMap<Manifest, ReadonlySet<string>>()
+
+/** The URLs the import map gives. */
+function mappedOf(manifest: Manifest): ReadonlySet<string> {
+  let urls = mappedURLs.get(manifest)
+  if (!urls) mappedURLs.set(manifest, (urls = new Set(Object.values(manifest.importMap ?? {}))))
+  return urls
+}
+
 /**
  * The `waiting` member of a page's payload: what each of `lazy`, the chunk keys that wait for a directive, imports statically beyond
  * `loaded`, the files the page's start loads; on an island page also the islands' app, when one of their libraries reads it, and the
@@ -262,6 +271,7 @@ export function waitingOf(
   const positions = positionsOf(chunks)
   const loading = new Set(chunks.loads)
   const held = new Set(loaded)
+  const mapped = mappedOf(manifest)
   const at = new Map<string, number>()
   const of: Record<string, number[]> = {}
   const loads: Record<string, string[]> = {}
@@ -276,8 +286,9 @@ export function waitingOf(
       if (!name || held.has(url)) continue
       if (loading.has(position!)) parts.push(name)
       if (url === file) continue
-      if (!at.has(name)) at.set(name, at.size)
-      own.push(at.get(name)!)
+      const named = mapped.has(url) ? name : url
+      if (!at.has(named)) at.set(named, at.size)
+      own.push(at.get(named)!)
     }
     if (own.length) of[key] = own
     if (parts.length) loads[key] = parts

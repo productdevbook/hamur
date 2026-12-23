@@ -312,6 +312,7 @@ const waitingManifest: Manifest = {
     imports: [[4], [4], [], [4], [2], [4]],
     loads: [1],
   },
+  importMap: { ...manifest.importMap, "#shop-chunk/deep0001": "/_hamur/deep.js" },
 }
 const waits = ["islands/vue/Card", "island-libraries/vue"]
 
@@ -321,6 +322,13 @@ test("an island page tells what its waiting islands, their library and the islan
     of: { "islands/vue/Card": [0, 1], "island-libraries/vue": [0, 1], "island-app": [0, 1] },
     loads: { "islands/vue/Card": ["islands/vue/Card"] },
   })
+})
+
+test("a file the import map leaves out is told by its URL", () => {
+  expect(waitingOf({ ...waitingManifest, importMap: manifest.importMap }, waits, [], true)!.keys).toEqual([
+    "/_hamur/deep.js",
+    "shared01",
+  ])
 })
 
 test("a hydrated page leaves out the islands' app, and every page what its start loads", () => {

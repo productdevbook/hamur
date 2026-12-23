@@ -36,8 +36,8 @@ export function preloadWaiting(specifier: string): readonly string[] {
     // The browser empties the parsed attribute and keeps `.nonce`.
     const nonce = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce
     for (const at of of[key]!) {
-      const url = imports[`${prefix}${keys[at]}`]
-      if (url === undefined || linked.has(url)) continue
+      const url = imports[`${prefix}${keys[at]}`] ?? keys[at]!
+      if (linked.has(url)) continue
       linked.add(url)
       const link = document.createElement("link")
       link.rel = "modulepreload"
