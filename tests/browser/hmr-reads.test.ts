@@ -57,16 +57,46 @@ export const secondProbe = defineHandler({ method: "GET", route: "/api/second-pr
         })
         await page.goto("/probe")
         expect(await page.heading()).toBe("First")
+        // The next document gets its HTML and checks its bundle before Bun subscribes it.
+        // Hold just the subscription across the body edit so the page really misses that update.
+        await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: `
+          if (!sessionStorage.held) {
+            sessionStorage.held = "1"
+            const send = WebSocket.prototype.send
+            WebSocket.prototype.send = function(message) {
+              if (/^s[a-zA-Z]*h/.test(message)) {
+                window.subscribe = () => send.call(this, message)
+                return
+              }
+              return send.call(this, message)
+            }
+          }
+        `,
+        })
         await editFileAtomically(server.root, file, (text) => text.replaceAll("firstProbe", "secondProbe"))
         await page.waitForPage("Second", "/probe")
+        await page.waitFor(
+          () => page.evaluate("typeof window.subscribe"),
+          (type) => type === "function",
+          "the held subscription",
+        )
+        await page.waitForQuiet()
         expect(await page.evaluate("sessionStorage.overlay || ''")).toBe("")
         expect(page.console.map((entry) => entry.text).join("\n")).not.toContain("HAMUR_E3082")
         expect(server.output()).not.toContain("HAMUR_E3082")
 
+        const before = server.output().length
         // A body edit still runs, and a real mismatch with the published tree must still be diagnosed.
         await editFileAtomically(server.root, file, (text) =>
           text.replace("data.row.text", "data.row.text.toUpperCase()"),
         )
+        await page.waitFor(
+          async () => server.output().slice(before),
+          (text) => text.includes("server rebuilt"),
+          "the body edit to finish without a subscriber",
+        )
+        await page.evaluate("window.subscribe()")
         await page.waitForPage("SECOND", "/probe")
         await editFileAtomically(server.root, file, (text) =>
           text.replace("useData(reads)", "useData({ other: reads.row })"),

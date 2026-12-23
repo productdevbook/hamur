@@ -7,6 +7,7 @@ import { moduleLabel } from "../../kit/module.ts"
 import { packageDir, versionWarnings } from "../../build/peers.ts"
 import { loadConfig } from "../../config/load.ts"
 import { layerName } from "../../config/layers.ts"
+import { lockfileIn } from "../lockfile.ts"
 import { defineCommand } from "../types.ts"
 
 async function adapterVersion(rootDir: string, framework: string): Promise<string | null> {
@@ -68,14 +69,6 @@ export function hideHome(text: string): string {
   return text.replace(new RegExp(escaped + "(?=[/\\\\\\s\"'),:;`]|$)", "g"), "~")
 }
 
-const LOCKFILES: Array<[file: string, manager: string]> = [
-  ["bun.lock", "bun"],
-  ["bun.lockb", "bun"],
-  ["pnpm-lock.yaml", "pnpm"],
-  ["yarn.lock", "yarn"],
-  ["package-lock.json", "npm"],
-]
-
 /** The nearest directory from `rootDir` upwards that holds a lockfile names the package manager. */
 export async function packageManager(rootDir: string): Promise<string> {
   const found = await detectPackageManager(rootDir)
@@ -84,8 +77,8 @@ export async function packageManager(rootDir: string): Promise<string> {
 
 async function detectPackageManager(rootDir: string): Promise<{ name: string; lockfile: string | null }> {
   for (let dir = rootDir; ; dir = dirname(dir)) {
-    for (const [file, manager] of LOCKFILES)
-      if (await Bun.file(join(dir, file)).exists()) return { name: manager, lockfile: file }
+    const found = await lockfileIn(dir)
+    if (found) return found
     if (dirname(dir) === dir) return { name: "unknown", lockfile: null }
   }
 }

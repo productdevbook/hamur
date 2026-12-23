@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { compressPublic } from "./compress.ts"
-import { contentETag, publicAssets, writePublicAssets } from "./public-assets.ts"
+import { contentETag, pageFiles, publicAssets, writePublicAssets } from "./public-assets.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -36,6 +36,20 @@ test("each file lists its size and a strong ETag of its size and SHA-256", async
   expect(table["_hamur/app-1.js"]!.etag).toBe(`"e-${sha("console.log(1)")}"`)
   expect(table["robots.txt"]!.etag.startsWith("W/")).toBe(false)
   expect(contentETag(new TextEncoder().encode("User-agent: *\n"))).toBe(table["robots.txt"]!.etag)
+})
+
+test("the HTML of a prerendered page is marked, a file of public/ and a page's other file are not", async () => {
+  const dir = await tree({ "about/index.html": "about", "docs/index.html": "docs", "feed.xml": "feed" })
+  const pages = pageFiles([
+    { path: "/about", status: 200, file: "about/index.html" },
+    { path: "/feed.xml", status: 200, file: "feed.xml" },
+  ])
+  const { files: table } = await publicAssets(dir, pages)
+  expect(Object.entries(table).map(([path, asset]) => [path, asset.page])).toEqual([
+    ["about/index.html", true],
+    ["docs/index.html", undefined],
+    ["feed.xml", undefined],
+  ])
 })
 
 test("keys are sorted", async () => {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import type { ImageMeta } from "hamur"
 import type { StandardSchemaV1 } from "hamur/server"
 import { image } from "../image.ts"
 import type { CollectionDefinition } from "../types.ts"
@@ -86,4 +87,45 @@ test("an entry with an image is read again when the index is reused", async () =
   await rm(join(root, ".hamur", "images"), { recursive: true })
   await collectionEntries("blog", blog, ctx())
   expect((await readdir(join(root, ".hamur", "images"))).length).toBe(1)
+})
+
+/** An object schema that runs its fields as Zod 4 does: a trait it checks, then `_zod.run` over a payload. */
+const zodObject = (shape: Record<string, ReturnType<typeof image>>): StandardSchemaV1 => ({
+  "~standard": {
+    version: 1,
+    vendor: "zod",
+    async validate(value) {
+      const output: Record<string, unknown> = {}
+      const issues: StandardSchemaV1.Issue[] = []
+      for (const [key, { _zod }] of Object.entries(shape)) {
+        if (!_zod.traits.has("$ZodType")) throw new Error(`Invalid element at key "${key}": expected a Zod schema`)
+        const payload = { value: (value as Record<string, unknown>)[key], issues: [] as StandardSchemaV1.Issue[] }
+        const result = await _zod.run(payload, { async: true })
+        issues.push(...result.issues.map((issue: StandardSchemaV1.Issue) => ({ ...issue, path: [key] })))
+        output[key] = result.value
+      }
+      return issues.length ? { issues } : { value: output }
+    },
+  },
+})
+
+test("image() is an element of a Zod 4 object", async () => {
+  const schema = zodObject({ cover: image() })
+  const zod: CollectionDefinition = { type: "page", source: "blog/*.md", schema }
+  await files({ "content/blog/x.md": "---\ncover: ./a.png\n---\n\nText.\n", "content/blog/a.png": png(800, 600) })
+  const [entry] = await collectionEntries("blog", zod, ctx())
+  expect(entry).toMatchObject({ cover: { width: 800, height: 600, format: "png" } })
+  await files({ "content/blog/x.md": "---\ncover: ./b.png\n---\n\nText.\n" })
+  await expect(collectionEntries("blog", zod, ctx())).rejects.toThrow("content/blog/x.md: cover: ./b.png not found")
+})
+
+test("the output of image() is the src of an Img", () => {
+  const cover: StandardSchemaV1.InferOutput<ReturnType<typeof image>> = {
+    src: "/a.png",
+    width: 1,
+    height: 1,
+    format: "png",
+  }
+  const meta: ImageMeta = cover
+  expect(meta.format).toBe("png")
 })

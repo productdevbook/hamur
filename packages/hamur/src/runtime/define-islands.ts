@@ -10,7 +10,7 @@ import { nameNavigateTo } from "../app/island-navigate.ts"
 import { islandFailed, islandRun, noteIslandCall, noteIslandFailing, resetIslandRun } from "../app/island-run.ts"
 import { createPathHref } from "../app/location.ts"
 import { navigateToHref } from "../app/redirect.ts"
-import { chunkPrefix } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix } from "../shared/app-id.ts"
 import { parse } from "../shared/serialize.ts"
 import { contextWithoutApp, frozen, hydrateElement, type LoadIsland, type SharedIslandContext } from "./islands.ts"
 import { cssURL, importChunk } from "./preload.ts"
@@ -56,6 +56,59 @@ function linkStyles(key: string): Promise<void> {
 /** The attributes of a server's island element that an element the page made in its place takes with its nodes. */
 const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
 
+/** What runs the elements of `defineIslands`, called as they enter and leave the document and as their attributes change. */
+interface MadeIslands {
+  connected(el: Element): void
+  /** `props` or `component` was written. */
+  changed(el: Element, name: string, before: string | null, after: string | null): void
+  disconnected(el: Element): void
+}
+
+const OBSERVED = ["props", "component"]
+
+/** Runs the elements islands make on an island page, whose runtime defined `<hamur-island>` for the server's (`i<n>`) and gives those without a `uid` nothing. */
+function watchMade(islands: MadeIslands): void {
+  const made = new WeakSet<Element>()
+  const isMade = (el: Element) => made.has(el) || (el.localName === ISLAND_ELEMENT && !el.hasAttribute("uid"))
+  const madeIn = (node: Node) =>
+    "querySelectorAll" in node
+      ? [node as Element, ...(node as Element).querySelectorAll(ISLAND_ELEMENT)].filter(isMade)
+      : []
+  new MutationObserver((records) => {
+    const moved = new Set<Element>()
+    const written = new Map<Element, Map<string, string | null>>()
+    for (const { type, target, addedNodes, removedNodes, attributeName, oldValue } of records) {
+      if (type === "childList")
+        for (const node of [...addedNodes, ...removedNodes]) for (const el of madeIn(node)) moved.add(el)
+      if (type !== "attributes" || !isMade(target as Element)) continue
+      const names = written.get(target as Element) ?? new Map<string, string | null>()
+      if (!names.has(attributeName!)) names.set(attributeName!, oldValue)
+      written.set(target as Element, names)
+    }
+    for (const el of moved) {
+      // One seen for the first time starts with the attributes it has now.
+      if (!made.has(el)) written.delete(el)
+      made.add(el)
+      if (el.isConnected) islands.connected(el)
+      else islands.disconnected(el)
+    }
+    for (const [el, names] of written)
+      for (const [name, before] of names) islands.changed(el, name, before, el.getAttribute(name))
+  }).observe(document, {
+    childList: true,
+    subtree: true,
+    attributeFilter: OBSERVED,
+    attributeOldValue: true,
+  })
+  for (const el of [...document.querySelectorAll(ISLAND_ELEMENT)].filter(isMade)) {
+    made.add(el)
+    islands.connected(el)
+  }
+}
+
+/** The pages whose made islands `watchMade` runs, by their `_islands` context. */
+const watched = new WeakSet<object>()
+
 /**
  * The islands runtime of a fully hydrated page: defines `<hamur-island>` as `startIslands` does, with the page's `app` as every
  * island's app and its route, frozen, as the island starts. An element without `uid` gets `c<n>`; a change of its `props`
@@ -64,12 +117,16 @@ const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
  * as does `ctx.navigator`.
  * An element the page makes empty, on the route the server rendered, takes the nodes and `uid` of a `server` element of the same
  * island and props that left the document before any adapter took its nodes, and hydrates them.
+ * On an island page, whose runtime defined the element, it runs only the elements an island made in the browser, with the page's shared context.
  */
 export function defineIslands(
   { app, appLibraries, baseURL = "/", trailingSlash, server = [] }: DefineIslandsOptions,
   load: LoadIsland = (specifier) => importChunk(specifier) as Promise<{ default?: unknown }>,
 ): void {
-  if (customElements.get(ISLAND_ELEMENT)) return
+  const pageContext = (globalThis as Record<string, unknown>)[appGlobal("_islands")] as
+    (() => SharedIslandContext | Promise<SharedIslandContext>) | undefined
+  if (pageContext ? watched.has(pageContext) : customElements.get(ISLAND_ELEMENT)) return
+  if (pageContext) watched.add(pageContext)
   nameNavigateTo()
   const base = `${baseURL.replace(/\/+$/, "")}/`
   const href = createPathHref(base, trailingSlash)
@@ -86,7 +143,13 @@ export function defineIslands(
     return islandHost() ? Object.assign(context, { navigator }) : context
   }
   const contextOf = (library: string) => () =>
-    typeof app === "function" ? app().then((shared) => contextWith(library, shared)) : contextWith(library, app)
+    pageContext
+      ? Promise.resolve(pageContext()).then((shared) =>
+          !appLibraries || appLibraries.includes(library) ? shared : contextWithoutApp(library, shared.route, base),
+        )
+      : typeof app === "function"
+        ? app().then((shared) => contextWith(library, shared))
+        : contextWith(library, app)
   const report = (el: Element, error: unknown, stale?: () => boolean): void => {
     if (typeof app !== "function") return reportIslandError(app, el, error, { render: true })
     noteIslandFailing(el)
@@ -167,60 +230,72 @@ export function defineIslands(
     started.delete(el)
     start(el)
   }
-  class HamurIsland extends HTMLElement {
-    static observedAttributes = ["props", "component"]
-    connectedCallback(): void {
-      if (started.has(this) || !this.hasAttribute("component")) return
-      if (!this.hasAttribute("ssr")) adopt(this)
-      if (!this.hasAttribute("uid")) this.setAttribute("uid", `c${uids++}`)
-      start(this)
-    }
-    attributeChangedCallback(name: string, before: string | null, after: string | null): void {
+  const islands: MadeIslands = {
+    connected(el) {
+      if (started.has(el) || !el.hasAttribute("component")) return
+      if (!el.hasAttribute("ssr")) adopt(el)
+      if (!el.hasAttribute("uid")) el.setAttribute("uid", `c${uids++}`)
+      start(el)
+    },
+    changed(el, name, before, after) {
       // A host may write the attributes after the element is in the document: it starts once its writes in this task are done.
       if (name === "component") {
         if (after === null || before === after) return
-        if (before === null || !started.has(this))
-          return void queueMicrotask(() => this.isConnected && this.connectedCallback())
+        if (before === null || !started.has(el))
+          return void queueMicrotask(() => el.isConnected && islands.connected(el))
         // The host writes `library` and `props` after `component`, so the new island starts once they are written.
-        if (!changing.has(this)) queueMicrotask(() => replace(this))
-        return void changing.add(this)
+        if (!changing.has(el)) queueMicrotask(() => replace(el))
+        return void changing.add(el)
       }
-      const running = started.get(this)
+      const running = started.get(el)
       if (before === after || !running) return
-      const generation = generations.get(this)
+      const generation = generations.get(el)
       void running.then(async () => {
-        const entry = loadedEntries.get(this.getAttribute("library") ?? "")
-        if (changing.has(this) || generations.get(this) !== generation) return
-        if (!entry || !this.isConnected || islandFailed(this)) return
+        const entry = loadedEntries.get(el.getAttribute("library") ?? "")
+        if (changing.has(el) || generations.get(el) !== generation) return
+        if (!entry || !el.isConnected || islandFailed(el)) return
         const props = parse(after ?? "{}") as Record<string, unknown>
         if (entry.updateIsland) {
-          noteIslandCall(this, "update")
+          noteIslandCall(el, "update")
           try {
-            await entry.updateIsland(this, props)
+            await entry.updateIsland(el, props)
           } catch (error) {
-            report(this, error)
+            report(el, error)
           }
           return
         }
         // A failed mount gives back the nodes from before this one.
-        noteIslandCall(this, "update")
-        entry.unmountIsland(this)
-        this.removeAttribute("ssr")
-        started.delete(this)
-        start(this)
+        noteIslandCall(el, "update")
+        entry.unmountIsland(el)
+        el.removeAttribute("ssr")
+        started.delete(el)
+        start(el)
       })
-    }
-    disconnectedCallback(): void {
-      const entry = loadedEntries.get(this.getAttribute("library") ?? "")
+    },
+    disconnected(el) {
+      const entry = loadedEntries.get(el.getAttribute("library") ?? "")
       if (!entry) return
       queueMicrotask(() => {
-        if (this.isConnected) return
-        started.delete(this)
-        if (!taken.has(this)) return
-        entry.unmountIsland(this)
+        if (el.isConnected) return
+        started.delete(el)
+        if (!taken.has(el)) return
+        entry.unmountIsland(el)
         // Put back, as inside a failed island's nodes, it holds no server HTML and mounts anew.
-        this.removeAttribute("ssr")
+        el.removeAttribute("ssr")
       })
+    },
+  }
+  if (pageContext) return watchMade(islands)
+  class HamurIsland extends HTMLElement {
+    static observedAttributes = OBSERVED
+    connectedCallback(): void {
+      islands.connected(this)
+    }
+    attributeChangedCallback(name: string, before: string | null, after: string | null): void {
+      islands.changed(this, name, before, after)
+    }
+    disconnectedCallback(): void {
+      islands.disconnected(this)
     }
   }
   customElements.define(ISLAND_ELEMENT, HamurIsland)

@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build as buildOutput } from "./build.ts"
 import { buildClient } from "./client.ts"
-import { addQueryImporter, queryDependents, queryInputs } from "./query.ts"
+import { addQueryImporter, limitSubBuilds, queryDependents, queryInputs } from "./query.ts"
 import { createContext } from "./context.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -49,6 +49,26 @@ const bundles = async (root: string) => [
   await texts(join(root, ".output/public"), /\.js$/),
   await texts(join(root, ".output/server"), /\.mjs$/),
 ]
+
+test("query sub-builds share the processor slots and a failed build releases its slot", async () => {
+  const started: number[] = []
+  const first = Promise.withResolvers<void>()
+  const second = Promise.withResolvers<void>()
+  const run = limitSubBuilds(2, async (id: number) => {
+    started.push(id)
+    if (id === 1) await first.promise
+    if (id === 2) await second.promise
+    return id
+  })
+  const results = [1, 2, 3, 4].map(run)
+  expect(started).toEqual([1, 2])
+  first.reject(new Error("broken stylesheet"))
+  await expect(results[0]!).rejects.toThrow("broken stylesheet")
+  expect(await results[3]).toBe(4)
+  expect(started).toEqual([1, 2, 3, 4])
+  second.resolve()
+  expect(await results[1]).toBe(2)
+})
 
 test("?raw is the file's text in the client and server bundles", async () => {
   const { app, hamur } = await queryApp(`import raw from "../a.svg?raw";\nexport default () => raw;`)

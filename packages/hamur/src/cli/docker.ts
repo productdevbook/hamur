@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { getPreset } from "../presets/index.ts"
+import { lockfileIn } from "./lockfile.ts"
 import { CliError } from "./types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -19,6 +20,8 @@ export interface DockerOptions {
   http3?: boolean
   /** `server.https` is set: the server serves TLS whatever the container's environment says. */
   https?: boolean
+  /** The lockfile beside `package.json`; Bun installs from another package manager's too. */
+  lockfile?: string
 }
 
 /** The server serves TLS from `server.https`, or from `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` in the container; the check follows the first. */
@@ -43,10 +46,13 @@ export const probe = (runtime: DockerRuntime, https = false) =>
   ])
 
 /** `http3` adds the UDP port beside the TCP one; only the bun runtime reads `server.http3`. */
-export function dockerfile(runtime: DockerRuntime, { http3 = false, https = false }: DockerOptions = {}): string {
+export function dockerfile(
+  runtime: DockerRuntime,
+  { http3 = false, https = false, lockfile = "bun.lock" }: DockerOptions = {},
+): string {
   return `FROM oven/bun:1.5 AS build
 WORKDIR /app
-COPY package.json bun.lock* ./
+COPY package.json ${lockfile}* ./
 RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run hamur build --preset ${runtime}
@@ -79,8 +85,9 @@ export async function writeDockerFiles(
   out: (line: string) => void,
   options: DockerOptions = {},
 ): Promise<void> {
+  const lockfile = (await lockfileIn(root))?.lockfile
   for (const [name, content] of [
-    ["Dockerfile", dockerfile(runtime, options)],
+    ["Dockerfile", dockerfile(runtime, { ...options, ...(lockfile ? { lockfile } : {}) })],
     [".dockerignore", DOCKERIGNORE],
   ] as const) {
     const file = Bun.file(join(root, name))

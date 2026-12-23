@@ -118,7 +118,6 @@ describe("find", () => {
       kind: "not allowed",
       allow: "GET, HEAD",
       allowWithOptions: "GET, HEAD, OPTIONS",
-      negotiates: false,
     })
     expect(find("/blog/other", "GET").entry.page).toBeUndefined()
   })
@@ -127,7 +126,7 @@ describe("find", () => {
     const find = finder()
     expect(find("/feed", "GET").terminal).toMatchObject({ kind: "handler", negotiates: true })
     expect(find("/feed", "HEAD").terminal).toMatchObject({ kind: "handler", negotiates: true })
-    expect(find("/feed", "PUT").terminal).toMatchObject({ kind: "not allowed", negotiates: false })
+    expect(find("/feed", "PUT").terminal).toMatchObject({ kind: "not allowed" })
     expect(find("/feed", "OPTIONS").terminal).toEqual({ kind: "options", allow: "GET, HEAD, OPTIONS" })
   })
 
@@ -200,6 +199,54 @@ describe("the stages answer from the entry", () => {
     const refused = await get("/api/item", { method: "POST" })
     expect(refused.status).toBe(405)
     expect(refused.headers.get("allow")).toBe("GET, HEAD")
+  })
+})
+
+describe("a handler that takes no GET at a page's path leaves GET and HEAD to the page", () => {
+  const posting = (list: LazyRoute[], ...paths: string[]) => {
+    const handler = createAppHandler({
+      routes: list,
+      adapter: { render: async (ctx) => ({ body: `<p>${ctx.route.name}</p>` }) },
+      rootId: "r",
+      errorPage: "E",
+      serverRoutes: rawRoutes(paths.map((path) => handled(`save ${path}`, "POST", path, () => ({ saved: true })))),
+      writeLine: () => {},
+    })
+    return (path: string, init?: RequestInit) => handler.fetch(new Request(`http://localhost${path}`, init))
+  }
+  const anything = { headers: { accept: "*/*" } }
+
+  test.each([
+    ["its own path", [page("feed", "/feed")], "/feed", "/feed"],
+    ["a path of its params", [page("post", "/blog/:slug")], "/blog/new", "/blog/new"],
+    ["a wider handler path", [page("new-post", "/blog/new")], "/blog/:slug", "/blog/new"],
+  ] as Array<[string, LazyRoute[], string, string]>)("%s", async (_name, list, pattern, path) => {
+    const get = posting(list, pattern)
+    for (const init of [html, anything, json, undefined]) {
+      const answer = await get(path, init)
+      expect([answer.status, answer.headers.get("vary")?.includes("accept") ?? false]).toEqual([200, false])
+      expect(await answer.text()).toContain(`<p>${list[0]!.name}</p>`)
+    }
+    expect((await get(path, { method: "HEAD" })).status).toBe(200)
+    expect(await (await get(path, { method: "POST" })).json()).toEqual({ saved: true })
+    const refused = await get(path, { method: "PUT" })
+    expect([refused.status, refused.headers.get("allow")]).toEqual([405, "GET, HEAD, POST"])
+    const asked = await get(path, { method: "OPTIONS" })
+    expect([asked.status, asked.headers.get("allow")]).toEqual([204, "GET, HEAD, OPTIONS, POST"])
+  })
+
+  test("a catch-all page has no path of its own, so the 405 of a handler below it stays", async () => {
+    const get = posting([page("rest", "/**:path")], "/api/save")
+    const refused = await get("/api/save", html)
+    expect([refused.status, refused.headers.get("allow")]).toEqual([405, "POST"])
+  })
+
+  test("a page whose param matcher takes the value answers; the 405 stays for a value it refuses", async () => {
+    setParamMatchers({ known: { file: "app/params/known.ts", match: (value) => value === "one" } })
+    const get = posting([{ ...page("item", "/items/:id"), matchers: { id: "known" } }], "/items/:id")
+    expect((await get("/items/one", anything)).status).toBe(200)
+    const refused = await get("/items/two", anything)
+    expect([refused.status, refused.headers.get("allow")]).toEqual([405, "POST"])
   })
 })
 

@@ -798,7 +798,14 @@ export function everyRouteRule(rules: RouteRuleTable = {}): Array<[string, Route
 export function fillRewrite(to: string, rest: string, params: Record<string, string> = {}): string {
   const target = rewriteTarget(to)
   if (!keepsQuery(target)) return target
-  return rewriteTarget(fillTarget(target, rest, params, "app"))
+  return rewriteTarget(fillTarget(bareTarget(target, rest), rest, params, "app"))
+}
+
+/** A redirect or rewrite target for a path its rule's `**` matched nothing of: the `/` before the `**` goes with it, so `/m` under `/m/**` goes to `/films`. */
+export function bareTarget(to: string, rest: string): string {
+  if (rest !== "") return to
+  const bare = to.replace(/^([^*]*)\/\*\*/, "$1")
+  return /^(?:[?#]|$)/.test(bare) ? `/${bare}` : bare
 }
 
 const VARIABLE = /\*\*|([/=]):([A-Za-z_][A-Za-z0-9_]*)/g
@@ -896,7 +903,8 @@ export function ruleTarget(
   if (key === "rewrite") return fillRewrite(to, rest, params)
   assertWildcardHost(to, key === "redirect" ? "Redirect" : "Proxy")
   const absolute = SCHEME.test(to) || PROTOCOL_RELATIVE.test(to)
-  const target = fillTarget(to, rest, params, key === "proxy" || absolute ? "upstream" : "app")
+  const written = key === "redirect" ? bareTarget(to, rest) : to
+  const target = fillTarget(written, rest, params, key === "proxy" || absolute ? "upstream" : "app")
   if (key === "redirect") return redirectTarget(target)
   // a relative proxy target is a path on the request's origin; only the config may name another host
   if (!absolute && PROTOCOL_RELATIVE.test(target)) throw createError({ status: 400 })

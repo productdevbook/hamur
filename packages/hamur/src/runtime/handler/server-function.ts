@@ -43,6 +43,7 @@ import {
   markReadyBody,
   markSerializedJson,
   toResponse,
+  withWrittenHeaders,
   type EventHandler,
 } from "../../server/handler.ts"
 import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../../server/deadline.ts"
@@ -195,7 +196,7 @@ export function callFunction(
   )
 }
 
-/** A `Response`, stream or file answers for itself, at the endpoint and on a form post. */
+/** A `Response`, stream or file answers for itself, at the endpoint and on a form post; `init` holds the headers the handler wrote on its event. */
 export function directAnswer(
   context: ServerFunctionContext,
   event: HamurEvent,
@@ -206,13 +207,14 @@ export function directAnswer(
 ): Response | undefined {
   const { dev } = context
   if (value instanceof Response) {
+    const answer = withWrittenHeaders(value, init)
     try {
-      value.headers.set("x-hamur-fn", "response")
-      return value
+      answer.headers.set("x-hamur-fn", "response")
+      return answer
     } catch {}
-    const headers = new Headers(value.headers)
+    const headers = new Headers(answer.headers)
     headers.set("x-hamur-fn", "response")
-    return new Response(value.body, { status: value.status, statusText: value.statusText, headers })
+    return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers })
   }
   if (isStreamResult(value)) {
     const taint = taintCheck(event, dev)

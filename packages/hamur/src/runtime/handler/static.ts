@@ -16,7 +16,7 @@ import {
   staticCandidates,
   type StaticOptions,
 } from "../../shared/static.ts"
-import { stripBase } from "../../shared/url.ts"
+import { locationHeaders, redirectedForm, redirectTarget, stripBase, type TrailingSlash } from "../../shared/url.ts"
 import { withCorsHeaders, withStepHeaders } from "./response.ts"
 
 const HTML = /^text\/html/i
@@ -35,6 +35,7 @@ export interface StaticContext {
   guardedFiles: Pick<StaticOptions, "read" | "assetsPath" | "table"> | undefined
   assetsBinding: boolean
   forTenant: (event: HamurEvent) => boolean
+  trailingSlash: TrailingSlash
 }
 
 /**
@@ -48,7 +49,7 @@ export function fileNames({
   baseURL,
   builtBaseURL,
   builtAssets,
-}: Omit<StaticContext, "table" | "baseMoved" | "forTenant">): (path: string) => boolean {
+}: Omit<StaticContext, "table" | "baseMoved" | "forTenant" | "trailingSlash">): (path: string) => boolean {
   const readers = [files, guardedFiles].filter((reader) => reader !== undefined)
   if (assetsBinding || readers.some(({ table }) => table === undefined)) return () => true
   const names = new Set(readers.flatMap(({ table = {} }) => publicNames(table)))
@@ -71,10 +72,28 @@ export async function staticStep(
   pass: boolean,
   guarded = false,
 ): Promise<Response | undefined> {
-  const answer = await fileAnswer(context, request, event, url, guarded)
+  const answer =
+    (pass ? undefined : slashAnswer(context, request, event, url)) ??
+    (await fileAnswer(context, request, event, url, guarded))
   if (!answer) return undefined
   if (pass) return withStepHeaders(answer, event)
   return withRuleCors(answer, event, rule)
+}
+
+/**
+ * The redirect to the form `app.trailingSlash` gives the address of a prerendered page, whose file would answer both. A request whose
+ * page renders on demand gets it from the step of the pages.
+ */
+function slashAnswer(context: StaticContext, request: RequestInput, event: HamurEvent, url: URL): Response | undefined {
+  const { baseURL, trailingSlash, files, guardedFiles, baseMoved } = context
+  const to = redirectedForm(url.pathname, baseURL, trailingSlash)
+  if (to === undefined || (request.method !== "GET" && request.method !== "HEAD")) return undefined
+  const names = staticCandidates(stripBase(url.pathname, baseURL)!)
+  const found = [guardedFiles?.table, files?.table].flatMap((table) =>
+    names.flatMap((name) => (table && Object.hasOwn(table, name) ? table[name]! : [])),
+  )[0]
+  if (!found?.page || baseMoved || skipsCaches(event) || context.forTenant(event)) return undefined
+  return new Response(null, { status: 308, headers: locationHeaders(redirectTarget(`${to}${url.search}`)) })
 }
 
 /** A file's answer with the headers of the rule's `cors`. */

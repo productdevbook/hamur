@@ -73,6 +73,7 @@ interface GuardedEntry {
   mtimeMs: number
   etag?: string
   encodings?: string[]
+  page?: true
   body?: string
 }
 
@@ -141,7 +142,11 @@ async function replaceLinks(publicDir: string, dir = publicDir): Promise<void> {
  * platform serves, and so does a directory it was the last file of. On a node target it moves to `.output/server/guarded/`; on a browser target its bytes go into the table. The
  * table is written on every run, empty when nothing is guarded, beside the vercel edge bundle too when there is one.
  */
-export async function withholdGuardedFiles(hamur: HamurContext, preset: Pick<Preset, "name">): Promise<void> {
+export async function withholdGuardedFiles(
+  hamur: HamurContext,
+  preset: Pick<Preset, "name">,
+  pages: ReadonlySet<string> = new Set(),
+): Promise<void> {
   const { outputDir } = hamur.options
   const publicDir = join(outputDir, "public")
   const serverDir = join(outputDir, "server")
@@ -182,6 +187,7 @@ export async function withholdGuardedFiles(hamur: HamurContext, preset: Pick<Pre
           mtimeMs,
           etag: contentETag(bytes),
           encodings: VARIANTS.filter(([, suffix]) => guarded.has(`${file}${suffix}`)).map(([coding]) => coding),
+          ...(pages.has(path) ? { page: true as const } : {}),
         }
     const body = browser || edge ? Buffer.from(bytes).toString("base64") : undefined
     table[path] = browser ? { ...entry, body } : entry

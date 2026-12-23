@@ -351,7 +351,7 @@
   ],
   "packages/hamur/src/runtime/early-import.ts": [
     {
-      "message": "`[hamur] The chunk graph ${graph} did not load: ${reason instanceof Error ? reason.message : reason}`",
+      "message": "`[hamur] The chunk graph ${url} did not load: ${reason instanceof Error ? reason.message : reason}`",
       "reason": "protocol"
     },
     {
