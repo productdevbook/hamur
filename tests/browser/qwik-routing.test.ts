@@ -449,4 +449,43 @@ browserDescribe("qwik · routing", () => {
     expect(await page.path()).toBe("/about")
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "useAction runs a handler from a page that had no client: pending, then its value, its fail() or its error",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/check")
+      await page.waitForLines(["State: first - -", "Action: idle", "Form: idle"])
+      await page.click("Good")
+      await page.waitForLines(["Action: running", "Form: running"])
+      await page.waitForLines(["State: good - -", "Action: idle", "Form: idle", "Heard: saved good,"])
+      await page.click("Short")
+      await page.waitForLines(["State: good 422 -", "Action: idle"])
+      await page.click("Break")
+      await page.waitForLines(["State: good - 503", "Action: idle", "Heard: saved good, error 503,"])
+      await page.click("Reset")
+      await page.waitForLines(["State: first - -"])
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems((entry) => /status of (422|503)/.test(entry.text))).toEqual([])
+    },
+  )
+
+  browserTest(
+    "a posted form shows its issue and value from useForm, and the page keeps them once its client starts",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/check")
+      await page.evaluate(`document.querySelector("#check-note").value = "a"`)
+      await page.click("Send")
+      await page.waitFor(
+        async () => page.documents.length,
+        (count) => count === 2,
+        "the document request of the post",
+      )
+      await page.waitForLines(["State: first 422 -", "Note: Too short"])
+      await page.click("Good")
+      await page.waitForLines(["State: good - -", "Action: idle"], ["Note: Too short"])
+      expect(page.problems((entry) => entry.text.includes("status of 422"))).toEqual([])
+    },
+  )
 })

@@ -16,6 +16,19 @@ import uiExamples from '../ui-examples/hamur.config.ts'
  */
 const ANALYTICS_SCRIPT = `if(['hamur.dev','ui.productdevbook.com'].includes(location.hostname)){var s=document.createElement('script');s.defer=true;s.src='https://app.useyuva.com/yuva-analytics.js';s.dataset.key='yuva_ak_LgxVPSh1Cf5YtBjvQDSgBtZ9';s.setAttribute('data-outbound','');document.head.appendChild(s)}`
 
+/** The reader's own fonts for the scripts Onest does not have (tokens.css): no provider is asked. */
+const SYSTEM_FONTS = [
+  'Hiragino Sans',
+  'Yu Gothic',
+  'Noto Sans CJK JP',
+  'Apple SD Gothic Neo',
+  'Malgun Gothic',
+  'Noto Sans CJK KR',
+  'PingFang SC',
+  'Microsoft YaHei',
+  'Noto Sans CJK SC',
+]
+
 export default defineConfig(() => ({
   framework: 'react',
   preset: 'cloudflare',

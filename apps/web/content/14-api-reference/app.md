@@ -89,7 +89,7 @@ interface HandlerFormOptions {
 interface HandlerFormInstance<I, O> {
   readonly fields: FieldsOf<I>
   readonly pending: boolean
-  readonly result: O | undefined
+  readonly result: WithoutRedirect<O> | undefined // O without the redirect() of its handler
 }
 interface HandlerForm<I, O> extends HandlerFormInstance<I, O> {
   for(key: string | number): HandlerFormInstance<I, O>
@@ -102,26 +102,25 @@ interface HandlerForm<I, O> extends HandlerFormInstance<I, O> {
 
 ```ts
 interface Field {
-  as(type: string, value?: string): FieldAttributes
+  as<T extends string>(type: T, value?: string): FieldAttributes<T>
   issues(): FormIssue[] // issues whose path equals this field's path
   allIssues(): FormIssue[] // issues at or below it
   value(): unknown
   set(value: unknown): void
 }
-interface FieldAttributes {
+type FieldAttributes<T extends string = string> = {
   name: string
-  type?: string
   value?: string
   checked?: boolean
   defaultValue?: string
   defaultChecked?: boolean
   "aria-invalid"?: "true"
-}
+} & (string extends T ? { type?: string } : T extends "select" | "textarea" ? {} : { type: T })
 type Fields = Field & { [name: string]: Fields }
 type FormIssue = { path: Array<string | number>; message: string }
 ```
 
-`as(type, value?)` returns a plain object that spreads in JSX, Vue `v-bind`, Svelte `{...}` and html string attributes. With `uncontrolled: true` (what React's `useForm` sets, because React reads `value` without `onChange` as a read-only field) the value of a text-like field is `defaultValue` and `checked` is `defaultChecked`. `name` is `nameOf(path, kind)`; `type` is left out for `select` and `textarea`; `value` is the field's value for text-like types and for `select` and `textarea`, the given `value` for `checkbox`, `radio`, `submit`, `button`, `reset` and `image`, and none for `file` and `password`; `checked` is set for `checkbox` and `radio`: `true` for a boolean checkbox without `value` whose value is `true`, else whether the value (or an array value) holds `value`; `"aria-invalid": "true"` is set when `issues()` is not empty. A field's value is what `set()` wrote, else the `values` of the instance's last failure (`ValidationFailure`), else `undefined`. The names `as`, `issues`, `allIssues`, `value` and `set` are the helpers, so a schema field with one of those names cannot be reached through `fields`.
+`as(type, value?)` returns a plain object that spreads in JSX, Vue `v-bind`, Svelte `{...}` and html string attributes. With `uncontrolled: true` (what React's `useForm` sets, because React reads `value` without `onChange` as a read-only field) the value of a text-like field is `defaultValue` and `checked` is `defaultChecked`. `name` is `nameOf(path, kind)`; `type` is left out for `select` and `textarea`, and its type is the literal given to `as()`, which Preact's types of an `<input>` need; `value` is the field's value for text-like types and for `select` and `textarea`, the given `value` for `checkbox`, `radio`, `submit`, `button`, `reset` and `image`, and none for `file` and `password`; `checked` is set for `checkbox` and `radio`: `true` for a boolean checkbox without `value` whose value is `true`, else whether the value (or an array value) holds `value`; `"aria-invalid": "true"` is set when `issues()` is not empty. A field's value is what `set()` wrote, else the `values` of the instance's last failure (`ValidationFailure`), else `undefined`. The names `as`, `issues`, `allIssues`, `value` and `set` are the helpers, so a schema field with one of those names cannot be reached through `fields`.
 
 ### `nameOf`, `FieldKind`
 

@@ -1,6 +1,6 @@
 import type { PolarInterval } from "../types.ts"
 import { POLAR_VERSION } from "../polar-fields.ts"
-import type { Bodies } from "./bodies.ts"
+import { refundedTax, type Bodies } from "./bodies.ts"
 import { ORGANIZATION, PRICE, type Catalog, type CatalogProduct } from "./catalog.ts"
 import type { Change, FakeCheckout, FakeCustomer, FakeOrder, FakeSession, FakeSubscription } from "./data.ts"
 
@@ -260,7 +260,17 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
 
     /** `revoke` closes what the order opened; without it a refund takes no benefit away. */
     refund(change: Change, row: FakeOrder, amount: number, revoke: boolean): void {
+      const taxBefore = refundedTax(row)
       row.refunded += amount
+      change.data.refunds.push({
+        id: crypto.randomUUID(),
+        createdAt: change.now(),
+        status: "succeeded",
+        order: row.id,
+        amount,
+        tax: refundedTax(row) - taxBefore,
+        revoke,
+      })
       sendOrder(change, "order.refunded", row)
       if (!revoke) return
       grant(change, row.customer, row.id, [])

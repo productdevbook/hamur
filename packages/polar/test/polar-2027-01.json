@@ -349,6 +349,25 @@
     "first_user_event_at": "time|null",
     "avatar_url": "string|null"
   },
+  "Refund": {
+    "created_at": "time",
+    "modified_at": "time|null",
+    "id": "uuid",
+    "metadata": "MetadataOutputType",
+    "status": "RefundStatus",
+    "reason": "RefundReason",
+    "amount": "integer",
+    "tax_amount": "integer",
+    "currency": "string",
+    "organization_id": "uuid",
+    "order_id": "uuid",
+    "subscription_id": "uuid|null",
+    "customer_id": "uuid",
+    "revoke_benefits": "boolean",
+    "dispute": "null"
+  },
+  "RefundStatus": "\"pending\"|\"succeeded\"|\"failed\"|\"canceled\"",
+  "RefundReason": "\"duplicate\"|\"fraudulent\"|\"customer_request\"|\"service_disruption\"|\"satisfaction_guarantee\"|\"dispute_prevention\"|\"tax_refund\"|\"vat_reverse_charge_correction\"|\"other\"",
   "OrderProduct": {
     "metadata": "MetadataOutputType",
     "id": "uuid",

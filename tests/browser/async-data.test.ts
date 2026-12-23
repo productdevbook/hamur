@@ -62,6 +62,28 @@ browserDescribe("component data", () => {
       )
     }
 
+    if (pageFile(library, "calls") && library !== "react") {
+      browserTest("useFetch shows pending before an answer that is there at once", target, async (page) => {
+        await page.goto("/about")
+        await page.evaluate(`(() => {
+          const { fetch } = window
+          window.fetch = Object.assign(
+            (input, init) =>
+              String(input?.url ?? input).includes("/api/count")
+                ? Promise.resolve(Response.json({ calls: 7 }))
+                : fetch(input, init),
+            fetch,
+          )
+        })()`)
+        await recordStatuses(page)
+        await page.click("Calls")
+        await page.waitForText("Calls: 7")
+        await page.waitForText("Status: success")
+        expect(await statuses(page)).toEqual(["pending", "success"])
+        expect(page.problems()).toEqual([])
+      })
+    }
+
     if (!pageFile(library, "calls") || library === "html") return
 
     browserTest(

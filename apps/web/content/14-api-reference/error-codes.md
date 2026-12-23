@@ -1409,6 +1409,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E4103](/errors/HAMUR_E4103) | A Vue `<style src>` file is not found |  |
 | [HAMUR_E4104](/errors/HAMUR_E4104) | A Vue hook or component of Hamur is used outside a Hamur app |  |
 | [HAMUR_E4105](/errors/HAMUR_E4105) | A Vue Link to a named route is rendered in an island |  |
+| [HAMUR_E4106](/errors/HAMUR_E4106) | useCookie of the Vue adapter runs outside a component on the server |  |
 
 ## @hamur/adapter-svelte (4201 – 4300)
 
@@ -2258,8 +2259,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7218](/errors/HAMUR_E7218) | Polar did not answer |  |
 | [HAMUR_W7219](/errors/HAMUR_W7219) | A Polar webhook is refused |  |
 | [HAMUR_W7220](/errors/HAMUR_W7220) | The Polar webhook endpoint has another API version |  |
-| [HAMUR_W7221](/errors/HAMUR_W7221) | A paid Polar order opened nothing | retired |
+| [HAMUR_W7221](/errors/HAMUR_W7221) | A paid Polar order opened nothing |  |
 | [HAMUR_W7222](/errors/HAMUR_W7222) | A deleted account has paid | retired |
 | [HAMUR_W7223](/errors/HAMUR_W7223) | Polar refuses a usage row | retired |
 | [HAMUR_W7224](/errors/HAMUR_W7224) | A polar.redirect path has no page |  |
 | [HAMUR_E7225](/errors/HAMUR_E7225) | fakePolar has no app |  |
+| [HAMUR_E7226](/errors/HAMUR_E7226) | A Polar product is archived |  |
+| [HAMUR_E7227](/errors/HAMUR_E7227) | A Polar product is not a subscription |  |
