@@ -446,6 +446,15 @@ export const components: Record<string, string[]> = {
     'LightboxZoomOut',
   ],
   'link-card': ['LinkCardLink', 'LinkCardRoot'],
+  'list-detail': [
+    'ListDetailBack',
+    'ListDetailDetail',
+    'ListDetailEmpty',
+    'ListDetailItem',
+    'ListDetailList',
+    'ListDetailRoot',
+    'ListDetailTitle',
+  ],
   listbox: [
     'ListboxEmpty',
     'ListboxGroup',

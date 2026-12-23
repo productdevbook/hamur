@@ -110,6 +110,7 @@ import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
+import { ListDetail } from '../../src/list-detail'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1596,6 +1597,24 @@ export const compositions: Record<string, Composition> = {
         <Log.JumpToEnd />
         <Log.Status />
       </Log.Root>
+    ),
+  },
+  ListDetail: {
+    covers: ['list-detail'],
+    render: () => (
+      <ListDetail.Root defaultValue="a">
+        <ListDetail.List>
+          <ListDetail.Item value="a">First</ListDetail.Item>
+          <ListDetail.Item value="b" disabled>
+            Second
+          </ListDetail.Item>
+        </ListDetail.List>
+        <ListDetail.Detail>
+          <ListDetail.Back>Back</ListDetail.Back>
+          <ListDetail.Title>Subject</ListDetail.Title>
+          <ListDetail.Empty>Nothing open</ListDetail.Empty>
+        </ListDetail.Detail>
+      </ListDetail.Root>
     ),
   },
   LinkCard: {

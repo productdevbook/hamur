@@ -75,6 +75,7 @@ import { bottomNavigationBuilders } from './bottom-navigation'
 import { headerBuilders } from './header'
 import { logBuilders } from './log'
 import { linkCardBuilders } from './link-card'
+import { listDetailBuilders } from './list-detail'
 import { loadingOverlayBuilders } from './loading-overlay'
 import { phoneInputBuilders } from './phone-input'
 import { treegridBuilders } from './treegrid'
@@ -751,6 +752,7 @@ export const builders: Record<string, WebBuilder> = {
   ...headerBuilders(),
   ...logBuilders(),
   ...linkCardBuilders(),
+  ...listDetailBuilders(),
   ...loadingOverlayBuilders(),
   ...phoneInputBuilders(),
   ...treegridBuilders(),

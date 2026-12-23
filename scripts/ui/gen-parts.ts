@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'list-detail',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'list-detail',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -962,6 +964,7 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'list-detail': { typedRef: true },
   'loading-overlay': {
     typedRef: true,
     skip: ['status'],

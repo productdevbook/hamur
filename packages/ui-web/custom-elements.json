@@ -64131,6 +64131,265 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/list-detail/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-list-detail",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The default of `value`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The open item, `null` with none. Stacked, it decides the pane that is shown. Use when\ncontrolled, with the id of the route for a URL per item."
+            },
+            {
+              "kind": "field",
+              "name": "onStackedChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when your CSS starts or stops showing one pane at a time, and after\nmounting stacked."
+            },
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Determines the element to focus when a stacked detail is shown: the Title by default, else\nthe Detail. `false` leaves the focus to you."
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Determines the element to focus when the list is shown again: the Item that was open by\ndefault, else the last focused element of the List, else the List. Use it for a deleted item or a\nvirtualized list. `false` leaves the focus to you."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-list-detail-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-list-detail-item",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The item the press opens."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the item ignores user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is a link."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The item the press opens.",
+              "attribute": "value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the item ignores user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is a link.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Detail",
+          "tagName": "hamur-list-detail-detail",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Title",
+          "tagName": "hamur-list-detail-title",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Back",
+          "tagName": "hamur-list-detail-back",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is a link."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is a link.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-list-detail-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail",
+          "declaration": {
+            "name": "Root",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-detail",
+          "declaration": {
+            "name": "Detail",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-title",
+          "declaration": {
+            "name": "Title",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-back",
+          "declaration": {
+            "name": "Back",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/list-detail/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

@@ -114,6 +114,7 @@ import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
+import { ListDetail } from '../../src/list-detail'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -1094,6 +1095,28 @@ export const compositions: Composition[] = [
         h('button', { type: 'button' }, 'Save'),
       ]),
     ],
+  },
+  {
+    name: 'ListDetail',
+    render: () =>
+      h(ListDetail.Root, { defaultValue: 'a' }, () => [
+        h(ListDetail.List, null, () => [
+          h(ListDetail.Item, { value: 'a' }, () => 'First'),
+          h(ListDetail.Item, { value: 'b', disabled: true }, () => 'Second'),
+        ]),
+        h(ListDetail.Detail, null, () => [
+          h(ListDetail.Back, null, () => 'Back'),
+          h(ListDetail.Title, null, () => 'Subject'),
+        ]),
+      ]),
+  },
+  {
+    name: 'ListDetail (empty)',
+    render: () =>
+      h(ListDetail.Root, null, () => [
+        h(ListDetail.List, null, () => [h(ListDetail.Item, { value: 'a' }, () => 'First')]),
+        h(ListDetail.Detail, null, () => [h(ListDetail.Empty, null, () => 'Nothing open')]),
+      ]),
   },
   { name: 'Lightbox', render: lightbox(false) },
   { name: 'Lightbox (open)', render: lightbox(true) },

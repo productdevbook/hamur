@@ -52,11 +52,11 @@ let aliasProps = false
 function typeOf(key: string, descriptor: OptionDescriptor, slot: string | undefined) {
   switch (descriptor.kind) {
     case 'boolean':
-    case 'string':
     case 'number':
       return descriptor.kind
     case 'enum':
       return (descriptor.values ?? []).map((value) => JSON.stringify(value)).join(' | ')
+    case 'string':
     case 'id':
       return (descriptor as { nullable?: boolean }).nullable ? 'string | null' : 'string'
     default:

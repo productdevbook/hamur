@@ -96,6 +96,11 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`list-detail` has its fixtures in `src/list-detail/fixtures.tsx` (a Root of a List of three Items and a
+Detail with Back, a Title, a field and Empty, in a box whose width a container query reads; rows of
+the app's own, a URL per item over the History API, and a Splitter between the panes) and its cases
+in `src/list-detail/ListDetail.test.tsx`; jsdom has no layout, so a stand-in paints the panes from
+`data-view`, and the tab order, the scroll and the Splitter sizes run in a browser only.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

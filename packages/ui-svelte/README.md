@@ -953,6 +953,9 @@ bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-na
 --framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
 `LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
 
+`list-detail` is not in upstream. Its parts are generated over dom's `listDetailPrimitive` (Root, List, Item, Detail,
+Title, Back, Empty): `bun scripts/ui/gen-parts.ts list-detail --framework svelte`, with no hooks. `value` is bindable.
+
 `link-card` is not in upstream. Its parts are generated over dom's `linkCardPrimitive` (Root, Link): `bun
 scripts/ui/gen-parts.ts link-card --framework svelte`. The Root adds delegated `onclick` and `onauxclick`
 (`src/link-card/linkCardParts.svelte.ts`), so a press is read after the handlers inside the card.

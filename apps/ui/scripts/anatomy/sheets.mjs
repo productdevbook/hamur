@@ -9599,3 +9599,68 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ List Detail ════════════════════════════════════════════════════════════════════════════
+// Root the pair side by side: the List with its Items, the second one open, and the Detail with
+// Back, Title and Empty
+export function listDetailDrawing() {
+  const x0 = 84,
+    w = 336,
+    x1 = x0 + w,
+    top = 80,
+    h = 160,
+    split = x0 + 120,
+    iy = (k) => top + 14 + k * 36
+  return frame({
+    name: 'List Detail',
+    total: 7,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-view'],
+      ['List', 'div'],
+      ['Item', 'button · aria-current'],
+      ['Detail', 'div · aria-labelledby'],
+      ['Back', 'button · hidden when wide'],
+      ['Title', 'h2 · focus target'],
+      ['Empty', 'div · while null'],
+    ],
+    body: [
+      rect(x0, top, w, h, 6, 'part'),
+      rect(x0 + 8, top + 8, 104, h - 16, 4, 'thin dashed'),
+      ...[0, 1, 2].flatMap((k) => [
+        rect(x0 + 14, iy(k), 92, 28, 3, k === 1 ? 'part tintp' : 'ink'),
+        bar(x0 + 22, iy(k) + 8, 44, 4),
+        bar(x0 + 22, iy(k) + 17, 68, 3),
+      ]),
+      rect(split, top + 8, x1 - split - 8, h - 16, 4, 'thin dashed'),
+      rect(split + 12, top + 18, 44, 18, 3, 'thin dashed'),
+      bar(split + 12, top + 50, 110, 8),
+      bar(split + 12, top + 72, 168, 4),
+      bar(split + 12, top + 86, 140, 4),
+      rect(split + 12, top + 106, 180, 34, 3, 'thin dashed'),
+      text(x0, top - 14, '[data-view] · [data-stacked]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + 4],
+      [2, x0 + 108, top + h - 14],
+      [3, x0 + 106, iy(1) + 14],
+      [4, x1 - 8, top + h - 14],
+      [5, split + 56, top + 24],
+      [6, split + 122, top + 54],
+      [7, split + 192, top + 122],
+    ],
+  })
+}
+export function listDetailCover() {
+  return cover('List Detail', [
+    rect(50, 16, 180, 68, 6, 'part'),
+    bar(62, 28, 40, 4),
+    rect(58, 40, 52, 14, 3, 'part tintp'),
+    bar(62, 64, 36, 4),
+    path('M118 16V84', 'thin'),
+    bar(132, 32, 56, 6),
+    bar(132, 50, 84, 4),
+    bar(132, 62, 66, 4),
+  ])
+}

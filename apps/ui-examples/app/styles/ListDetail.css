@@ -1,0 +1,191 @@
+/* ListDetail: the component places nothing. This CSS lays the panes side by side and, in a narrow box,
+   shows the one data-view names; the component reads what is painted. */
+.list-detail-box {
+  container-type: inline-size;
+  width: 640px;
+  min-width: 260px;
+  max-width: 100%;
+  overflow: hidden;
+  resize: horizontal;
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.list-detail {
+  display: flex;
+  height: 320px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.list-detail-list {
+  display: block;
+  box-sizing: border-box;
+  flex: 0 0 220px;
+  height: 100%;
+  overflow: auto;
+  border-inline-end: 1px solid var(--demo-border);
+}
+.list-detail-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list-detail-link {
+  text-decoration: none;
+}
+.list-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-block-end: 1px solid var(--demo-border);
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.list-detail-item:hover,
+.list-detail-item[data-selected] {
+  background: var(--demo-hover);
+}
+.list-detail-item:focus-visible,
+.list-detail-back:focus-visible,
+.list-detail-title:focus-visible,
+.list-detail-detail:focus-visible,
+.list-detail-list:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.list-detail-sender {
+  font-weight: 600;
+}
+.list-detail-subject {
+  color: var(--demo-muted);
+  font-size: 13px;
+}
+.list-detail-detail {
+  display: block;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+}
+.list-detail-title {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.list-detail-body {
+  margin: 0;
+  line-height: 1.5;
+}
+.list-detail-empty {
+  margin: 0;
+  color: var(--demo-muted);
+}
+.list-detail-empty:not([hidden]) {
+  display: block;
+}
+.list-detail-detail[data-empty] .list-detail-title,
+.list-detail-detail[data-empty] .list-detail-body {
+  display: none;
+}
+/* Both panes show in a wide box, so Back is hidden from the first paint. */
+.list-detail-back {
+  display: none;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--demo-border-strong);
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.list-detail-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.list-detail-path {
+  flex: 1 1 auto;
+  color: var(--demo-muted);
+  font-family: var(--demo-mono);
+  font-size: 13px;
+}
+.list-detail-splitter {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+.list-detail-list-panel,
+.list-detail-detail-panel {
+  display: block;
+  overflow: hidden;
+}
+.list-detail-separator {
+  position: relative;
+  flex: 0 0 1px;
+  background: var(--demo-border-strong);
+  outline: 0;
+  cursor: col-resize;
+}
+.list-detail-separator::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 -4px;
+}
+.list-detail-separator:hover,
+.list-detail-separator[data-dragging] {
+  background: var(--demo-muted);
+}
+.list-detail-separator:focus-visible {
+  background: var(--demo-ring);
+}
+@container (max-width: 30rem) {
+  .list-detail[data-view='list'] :is(.list-detail-detail, .list-detail-detail-panel),
+  .list-detail[data-view='detail'] :is(.list-detail-list, .list-detail-list-panel),
+  .list-detail .list-detail-separator {
+    display: none;
+  }
+  .list-detail .list-detail-list {
+    flex: 1 1 0;
+    border: 0;
+  }
+  .list-detail :is(.list-detail-list-panel, .list-detail-detail-panel) {
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .list-detail-back:not([hidden]) {
+    display: inline-flex;
+  }
+}
+/* Only the pane that comes in moves: a pane that left while painted would sit beside it. */
+@media (prefers-reduced-motion: no-preference) {
+  .list-detail[data-stacked] :is(.list-detail-list, .list-detail-detail) {
+    transition:
+      opacity 0.15s,
+      translate 0.15s;
+  }
+  @starting-style {
+    .list-detail[data-stacked][data-activation-direction='forward'] .list-detail-detail {
+      opacity: 0;
+      translate: 1rem;
+    }
+    .list-detail[data-stacked][data-activation-direction='backward'] .list-detail-list {
+      opacity: 0;
+      translate: -1rem;
+    }
+  }
+}

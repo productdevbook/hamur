@@ -6662,6 +6662,33 @@ const unsorted: ComponentInfo[] = [
     keys: [['Tab', 'Moves on as through any content']],
   },
   {
+    id: 'list-detail',
+    label: 'List Detail',
+    group: 'Layout',
+    blurb: 'A list and the item picked from it, side by side or one at a time.',
+    more: 'Your CSS decides the layout; focus follows the pane that is shown and returns to the item.',
+    parts: ['Root', 'List', 'Item', 'Detail', 'Title', 'Back', 'Empty'],
+    keys: [['Enter Space', 'Opens an item, or goes back']],
+  },
+  {
+    id: 'list-detail-router',
+    label: 'List Detail Router',
+    group: 'Layout',
+    blurb: 'An address per item.',
+    more: 'Items and Back are links; a press adds an entry and a deep link is replaced on Back.',
+    parts: ['Root', 'List', 'Item', 'Detail', 'Title', 'Back', 'Empty'],
+    keys: [['Enter', 'Follows an item or Back']],
+  },
+  {
+    id: 'list-detail-splitter',
+    label: 'List Detail Splitter',
+    group: 'Layout',
+    blurb: 'A resize line between the panes.',
+    more: 'A Splitter keeps its sizes while a narrow box shows one pane.',
+    parts: ['Root', 'List', 'Item', 'Detail', 'Title', 'Back', 'Empty'],
+    keys: [['← →', 'Resizes the panes from the separator']],
+  },
+  {
     id: 'loading-overlay',
     label: 'Loading Overlay',
     group: 'Feedback',
@@ -6697,6 +6724,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'list-detail',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6734,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

@@ -886,6 +886,23 @@
       "issues": []
     },
     {
+      "id": "list-detail",
+      "component": "ListDetail",
+      "parts": 7,
+      "props": 31,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "listbox",
       "component": "Listbox",
       "parts": 8,
