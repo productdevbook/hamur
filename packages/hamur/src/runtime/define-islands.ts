@@ -11,9 +11,10 @@ import { islandFailed, islandRun, noteIslandCall, noteIslandFailing, resetIsland
 import { createPathHref } from "../app/location.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { appGlobal, chunkPrefix } from "../shared/app-id.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
 import { contextWithoutApp, frozen, hydrateElement, type LoadIsland, type SharedIslandContext } from "./islands.ts"
-import { cssURL, importChunk } from "./preload.ts"
+import { cssURL, importChunk, readParts } from "./preload.ts"
+import { preloadWaiting } from "./waiting-chunks.ts"
 
 export interface DefineIslandsOptions {
   /**
@@ -122,7 +123,10 @@ const watched = new WeakSet<object>()
  */
 export function defineIslands(
   { app, appLibraries, baseURL = "/", trailingSlash, server = [] }: DefineIslandsOptions,
-  load: LoadIsland = (specifier) => importChunk(specifier) as Promise<{ default?: unknown }>,
+  load: LoadIsland = (specifier) => {
+    readParts(preloadWaiting(specifier))
+    return importChunk(specifier) as Promise<{ default?: unknown }>
+  },
 ): void {
   const pageContext = (globalThis as Record<string, unknown>)[appGlobal("_islands")] as
     (() => SharedIslandContext | Promise<SharedIslandContext>) | undefined

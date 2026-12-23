@@ -45,6 +45,8 @@ test("the data of a keyed injectAsyncData has the type of its function with ever
     is<Sale[] | undefined>()(api.injectAsyncData<Sale[]>("argument", list).value())
     is<Sale[]>()(api.injectAsyncData<Sale[]>("argument", list, { default: () => [] }).value())
     is<Sale[] | never[]>()(api.injectLazyAsyncData("lazy", list, { default: () => [] }).value())
+    // @ts-expect-error the app of getCachedData has no head
+    api.injectAsyncData("cached", one, { getCachedData: (_, app) => void app.head })
     // @ts-expect-error the cached value is not what the function returns
     api.injectAsyncData("cached", one, { getCachedData: () => "text" })
   }

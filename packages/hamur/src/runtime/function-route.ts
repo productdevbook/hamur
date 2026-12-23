@@ -7,7 +7,7 @@ import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
 import { toRecord } from "../shared/entries.ts"
 import { whenReady, type MaybePromise } from "../shared/ready.ts"
-import type { TaintCheck } from "../shared/serialize.ts"
+import type { TaintCheck } from "../shared/stringify.ts"
 
 const JSON_TYPE = "application/json"
 

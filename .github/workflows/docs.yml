@@ -60,6 +60,8 @@ jobs:
           done
           check() {
             path="${1#.}"; path="${path%index.html}"; path="${path%/}"; path="${path:-/}"
+            # The page of a moved address is for hosts without redirects.
+            want=200; grep -qs "^${path} " _redirects && want=308
             # A page that is new in this deploy answers 404 until every edge location has it.
             for attempt in 1 2 3 4 5 6; do
               status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 2 --retry-all-errors "https://server.hamur.dev${path}" || true)
@@ -67,7 +69,7 @@ jobs:
               sleep 5
             done
             case "$status" in
-              200) ;;
+              "$want") ;;
               3??) echo "::error::${path} answered ${status}, a redirect: pages are linked and served without a trailing slash"; return 1 ;;
               *) echo "::error::${path} answered ${status}"; return 1 ;;
             esac

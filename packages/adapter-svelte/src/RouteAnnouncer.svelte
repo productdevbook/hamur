@@ -7,14 +7,15 @@
     type RouteAnnouncerPoliteness,
   } from "hamur/adapter"
   import { onMount } from "svelte"
-  import { useApp, useRouteAnnouncer } from "./index.ts"
+  import { useRouteAnnouncer } from "./hooks/announcer.ts"
+  import { useHeldApp } from "./hooks/held-app.ts"
 
   let {
     politeness,
     class: className,
     style,
   }: { politeness?: RouteAnnouncerPoliteness; class?: string; style?: string } = $props()
-  const store = createRouteAnnouncer(useApp())
+  const store = createRouteAnnouncer(useHeldApp())
   const announcer = useRouteAnnouncer()
   const key = {}
   let tick = $state(0)

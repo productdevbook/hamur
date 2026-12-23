@@ -1,6 +1,6 @@
 import { createError } from "../app/error.ts"
 import { deferredEntries, isHeld, markHeld, markSettled, settledOf, type Settled } from "../shared/deferred.ts"
-import { formatPath } from "../shared/serialize.ts"
+import { formatPath } from "../shared/stringify.ts"
 
 export const DEFERRED_TIMEOUT_MESSAGE = "Deferred value timed out"
 

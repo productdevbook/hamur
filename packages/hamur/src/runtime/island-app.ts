@@ -1,30 +1,22 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
-import { createAppContext, normalizeRuntimeApp, type AppContext } from "../app/app.ts"
-import { mergeDecisions } from "../app/authz.ts"
-import { callAppError, reportClientError } from "../app/client-error.ts"
-import {
-  documentErrorOf,
-  documentErrorStore,
-  setErrorStore,
-  toHamurError,
-  toPageError,
-  type ClearErrorOptions,
-} from "../app/error.ts"
-import { setFetchBaseURL } from "../app/fetch.ts"
-import { createHead, takePageScripts, type Head, type HeadDocument } from "../app/head.ts"
-import { pageScriptHost } from "../app/page-script-host.ts"
-import { dependsOnOf, pluginNameOf, pluginsRan, runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
-import { createPathHref, locationHref, type RouteLocation } from "../app/location.ts"
-import type { NavigateOptions } from "../app/navigator/index.ts"
-import { setRouteBase } from "../app/route-paths.ts"
+import type { AppContext } from "../app/app.ts"
+import { createAppBase, lazyPart, normalizeRuntimeApp, withRuntimeConfig } from "../app/app-context.ts"
+import { keepDecisions } from "../app/authz-answers.ts"
+import { documentErrorOf, documentErrorStore, setErrorStore } from "../app/error-store.ts"
+import type { ClearErrorOptions } from "../app/error.ts"
+import type { HeadDocument } from "../app/head.ts"
 import { nameNavigateTo } from "../app/island-navigate.ts"
-import { islandPageConfig, islandSwap } from "../app/island-page.ts"
-import { inMiddleware, isRedirect, navigateTo, onPage, setIslandTarget, startTarget } from "../app/redirect.ts"
+import { islandPageConfig } from "../app/island-page.ts"
+import { setIslandTarget } from "../app/island-target.ts"
+import { setFetchBaseURL, setRouteBase } from "../app/page-base.ts"
+import { partOf } from "../app/parts.ts"
+import { createPathHref } from "../app/path-href.ts"
+import { pluginsRan } from "../app/plugins-ran.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
+import type { PageScriptTag } from "../app/page-scripts.ts"
 import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
-import { parse } from "../shared/serialize.ts"
-import { appTarget } from "../shared/url.ts"
+import { parse } from "../shared/parse.ts"
 import { islandRoute, type IslandPayload, type SharedIslandContext } from "./islands.ts"
 
 /**
@@ -52,29 +44,28 @@ export function islandContext(
   setRouteBase(baseURL)
   const payload = (text ? parse(text) : {}) as IslandPayload
   const { authz, ...modulePayload } = payload.modules ?? {}
-  if (authz) mergeDecisions(authz, sent)
-  const head = createHead({ ...(document ? { document } : {}), baseURL })
+  if (authz) keepDecisions(authz, sent)
   const { routeAnnouncer } = islandPageConfig
-  if (document) startPageScriptsOf(head)
-  const app = createAppContext({
+  const app = createAppBase({
     state: createState(payload.state),
     config: {
       ...(payload.config ?? { public: {} }),
       runtimeApp: normalizeRuntimeApp({ baseURL, ...(buildAssetsDir ? { buildAssetsDir } : {}) }),
       ...(routeAnnouncer !== undefined ? { routeAnnouncer } : {}),
     },
-    head,
     modulePayload,
+  })
+  lazyPart(app, "asyncData", () => withRuntimeConfig(partOf("asyncData")(), app))
+  lazyPart(app, "head", () => {
+    const { create, scripts } = partOf("head")
+    const head = create({ ...(document ? { document } : {}), baseURL })
+    if (document) startPageScriptsOf((applied) => scripts(head, applied))
+    return head
   })
   if (payload.error) {
     app.error = documentErrorStore(payload.error, leaveError)
-    // `showError` still throws here, as there is no error page to show in place.
-    setErrorStore({
-      ...app.error,
-      show: (error) => {
-        throw toHamurError(error)
-      },
-    })
+    // Without `show`: `showError` still throws here, as there is no error page to show in place.
+    setErrorStore({ clear: leaveError })
   }
   if (linkPlugins.length) {
     linkWatch.set(app, (to) => warnUnresolvedLink(app, to))
@@ -83,43 +74,24 @@ export function islandContext(
   const base = `${baseURL.replace(/\/+$/, "")}/`
   const href = createPathHref(base, trailingSlash)
   nameNavigateTo()
-  setIslandTarget({
-    navigator: { navigate: navigateWith(false), replace: navigateWith(true) },
-    href: (to) => href(typeof to === "string" ? to : locationHref([], to)),
-    get origin() {
-      return location.href
-    },
-  })
+  setIslandTarget(href)
   return { app, route: islandRoute(payload), baseURL: base, href }
 }
 
-/** A navigation of an island page: a swap once the swap module runs and takes the URL, else a document load. */
-const navigateWith =
-  (replace: boolean) =>
-  (to: string | RouteLocation, { external = false, document }: NavigateOptions = {}) => {
-    const target = typeof to === "string" ? to : onPage(locationHref([], to), new URL(location.href))
-    const url = new URL(appTarget(target, external), location.href)
-    const swapped = document ? undefined : islandSwap?.(url, replace)
-    if (swapped) return swapped
-    if (replace) location.replace(url.href)
-    else location.assign(url.href)
-    return Promise.resolve(undefined)
-  }
-
 /** `clearError` of an island error page, which has no navigator: `redirect`, or this URL again, loads as a document. */
 async function leaveError({ redirect }: ClearErrorOptions = {}): Promise<void> {
-  if (redirect) await navigateTo(redirect, { document: true })
+  if (redirect) await (await import("../app/redirect.ts")).navigateTo(redirect, { document: true })
   // `replace` of a URL with a fragment only scrolls.
   else if (location.href.includes("#")) location.reload()
   else location.replace(location.href)
 }
 
 /** Starts the page scripts the islands name; a swap starts those of the islands it kept again. */
-function startPageScriptsOf(head: Head): void {
+function startPageScriptsOf(take: (applied: () => void) => () => PageScriptTag[]): void {
   let following = false
-  const listed = takePageScripts(head, () => {
-    void import("../app/page-scripts.ts")
-      .then(({ pageScriptsOf }) => {
+  const listed = take(() => {
+    void Promise.all([import("../app/page-scripts.ts"), import("../app/page-script-host.ts")])
+      .then(([{ pageScriptsOf }, { pageScriptHost }]) => {
         const scripts = pageScriptsOf(globalThis.document, pageScriptHost)
         if (!following) scripts.follow(listed)
         following = true
@@ -162,7 +134,7 @@ export function swappedIslandContext(
   sent?: number,
 ): SharedIslandContext {
   const { authz, ...modulePayload } = payload.modules ?? {}
-  if (authz) mergeDecisions(authz, sent)
+  if (authz) keepDecisions(authz, sent)
   for (const [key, value] of Object.entries(payload.state ?? {}))
     if (!shared.app.state.has(key)) shared.app.state.set(key, value)
   // A swap only brings in a page that answered 2xx, never an error page.
@@ -177,68 +149,9 @@ export function swappedIslandContext(
   return { ...shared, route: islandRoute(payload) }
 }
 
-/**
- * Runs the island plugins `files` names on the islands' app, each once per app, with each plugin a loaded one names in
- * `dependsOn`; every other record is passed without `load`, as a plugin of the other side is. `app:created` is called with the
- * first plugins that run on the app only. A plugin that throws is `app:error` with source `plugin`, and the islands still hydrate;
- * one that redirects replaces the document.
- */
-export async function runIslandPlugins(
-  plugins: AppPluginRecord[],
-  app: AppContext,
-  files: readonly string[],
-): Promise<void> {
-  try {
-    const before = pluginsRan(app)
-    const done = new Set(before.flatMap(({ file }) => (file ? [file] : [])))
-    const runnable = plugins.filter((record) => record.load && record.file && !done.has(record.file))
-    const chosen = new Map<AppPluginRecord, unknown>()
-    const named = new Map<AppPluginRecord, string>()
-    const add = async (records: AppPluginRecord[]) => {
-      const loaded = await Promise.all(records.map((record) => record.load!()))
-      records.forEach((record, index) => {
-        chosen.set(record, loaded[index]!.default)
-        named.set(record, pluginNameOf(record, loaded[index]!.default))
-      })
-    }
-    await add(runnable.filter((record) => files.includes(record.file!)))
-    let scanned = false
-    for (;;) {
-      const have = new Set([...named.values(), ...before.map(({ name }) => name)])
-      const wanted = new Set([...chosen.values()].flatMap(dependsOnOf).filter((name) => !have.has(name)))
-      if (!wanted.size) break
-      const left = runnable.filter((record) => !chosen.has(record))
-      const byRecord = left.filter((record) => wanted.has(record.name))
-      if (byRecord.length) await add(byRecord)
-      else if (scanned || !left.length) break
-      else {
-        scanned = true
-        const loaded = await Promise.all(left.map((record) => record.load!()))
-        const found = left.filter((record, index) => wanted.has(pluginNameOf(record, loaded[index]!.default)))
-        if (!found.length) break
-        await add(found)
-      }
-    }
-    if (!chosen.size) return
-    const kept = plugins.map((record) =>
-      chosen.has(record)
-        ? record
-        : { name: before.find(({ file }) => file !== undefined && file === record.file)?.name ?? record.name },
-    )
-    // A plugin's `navigateTo` throws its redirect, as in the client entry of a full page.
-    await inMiddleware(() => runAppPlugins(kept, app, before.length === 0))
-  } catch (raw) {
-    let error = raw
-    if (isRedirect(raw))
-      try {
-        const { href } = location
-        return location.replace(startTarget(raw, [], app.config.runtimeApp?.baseURL ?? "/", new URL(href)))
-      } catch (refused) {
-        error = refused
-      }
-    callAppError(app, toPageError(error), "plugin")
-  }
-}
+/** `runIslandPlugins` of `island-plugins.ts`, which a page that lists no plugin does not load. */
+export const runIslandPlugins: typeof import("./island-plugins.ts").runIslandPlugins = (...args) =>
+  import("./island-plugins.ts").then((module) => module.runIslandPlugins(...args))
 
 /** `app:mounted` once the plugins ran, and a swap's `page:start` and `page:finish`; a hook that throws is a client error, never the islands'. */
 export function callIslandHook(
@@ -248,5 +161,7 @@ export function callIslandHook(
 ): Promise<void> {
   const called =
     name === "app:mounted" ? app.hooks.callHook(name, app) : app.hooks.callHook(name, route, { action: "push" })
-  return called.catch((error: unknown) => reportClientError(app, error, { render: false }))
+  return called.catch(async (error: unknown) =>
+    (await import("../app/client-error.ts")).reportClientError(app, error, { render: false }),
+  )
 }

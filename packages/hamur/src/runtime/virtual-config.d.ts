@@ -5,4 +5,5 @@ declare module "#hamur/config" {
 
 declare module "#hamur/chunk-graph" {
   export function importChunk(specifier: string, from?: string): Promise<unknown>
+  export function readParts(keys: readonly string[]): void
 }

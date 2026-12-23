@@ -1,5 +1,8 @@
 import { rewriteTarget, stripBase } from "./url.ts"
 import { DiagnosticError } from "./diagnostic-link.ts"
+import { setRerouteOutput } from "./reroute-output.ts"
+
+export { rerouteOrigin } from "./reroute-output.ts"
 import { HAMUR_E2469 } from "./diagnostics/server/HAMUR_E2469.ts"
 
 export type RerouteResult = string | URL | void | null | undefined
@@ -15,6 +18,7 @@ let current: Reroute | undefined
 /** Called by `#hamur/reroute` with the module of `app/reroute.ts`. */
 export function setReroute(reroute: Reroute | undefined): void {
   current = reroute
+  setRerouteOutput(reroute?.output && rerouteOutput)
 }
 
 export function getReroute(): Reroute | undefined {
@@ -61,10 +65,4 @@ export function rerouteOutput(href: string, baseURL: string, origin: string): st
   const path = reroutePath(output(new URL(`${below}${search}`, origin)), origin, "/", "output")
   if (path === undefined) return href
   return `${baseURL.replace(/\/+$/, "")}${rewriteTarget(path)}${hash}`
-}
-
-/** The origin `output` sees when its caller names none: the page's on the client, a stand-in elsewhere. A server render names its request's. */
-export function rerouteOrigin(): string {
-  const origin = (globalThis as { location?: { origin?: string } }).location?.origin
-  return origin && origin !== "null" ? origin : "http://localhost"
 }

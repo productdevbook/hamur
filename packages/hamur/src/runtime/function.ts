@@ -53,7 +53,8 @@ import { isPrerender, recordFunctionCall, sharedPrerenderRun } from "../shared/p
 import { BOUNDED_INPUT_TYPES, decodeSendContext } from "./function-input.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
 import { whenReady, type MaybePromise } from "../shared/ready.ts"
-import { parse, stringify } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
+import { stringify } from "../shared/stringify.ts"
 import { cacheHooks, keyAllow } from "../server/cache-key.ts"
 import type { HandlerMeta } from "../server/handler.ts"
 import {

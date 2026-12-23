@@ -18,6 +18,7 @@ import {
   startPoll,
   subscribeOnline,
   whenAppReady,
+  wholeApp,
 } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
 import {
@@ -48,7 +49,7 @@ const appOf = (name: string): AppContext => required(HAMUR_APP, name)
 
 export function injectApp(): AppContext {
   assertInInjectionContext(injectApp)
-  return appOf("injectApp")
+  return wholeApp(appOf("injectApp"))
 }
 
 export function injectRuntimeConfig(): ClientRuntimeConfig {
@@ -64,7 +65,7 @@ export function injectSiteConfig(): SiteConfig {
 /** A hook of the app, removed when the component is destroyed. */
 export function injectRuntimeHook<K extends keyof AppHooks>(name: K, fn: AppHooks[K]): void {
   assertInInjectionContext(injectRuntimeHook)
-  inject(DestroyRef).onDestroy(appOf("injectRuntimeHook").hooks.hook(name, fn))
+  inject(DestroyRef).onDestroy(wholeApp(appOf("injectRuntimeHook")).hooks.hook(name, fn))
 }
 
 export function injectReportWebVitals(fn: (metric: WebVitalMetric) => void | Promise<void>): void {

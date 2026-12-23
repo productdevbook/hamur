@@ -4,7 +4,7 @@ import type { AppContext } from "../app/app.ts"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import type { HamurEvent } from "../server/event.ts"
 import { payloadTypesOf } from "../app/payload.ts"
-import { stringify, type DeferredWrite, type TaintCheck } from "../shared/serialize.ts"
+import { stringify, type DeferredWrite, type TaintCheck } from "../shared/stringify.ts"
 import { mergeAttributes, type DocumentTemplate } from "../shared/document-template.ts"
 import {
   appGlobal,

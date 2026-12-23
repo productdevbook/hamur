@@ -1,6 +1,7 @@
 import type { EnvEntry } from "../config/env.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
-import { parse, stringify } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
+import { stringify } from "../shared/stringify.ts"
 import { envTagId } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2004 } from "../shared/diagnostics/server/HAMUR_E2004.ts"

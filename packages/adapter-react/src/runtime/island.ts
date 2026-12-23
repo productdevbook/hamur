@@ -2,7 +2,7 @@ import { createElement, useLayoutEffect, type ReactNode } from "react"
 import { createRoot, hydrateRoot, type Root } from "react-dom/client"
 import { reportIslandError } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
-import { islandElement } from "../context.ts"
+import { islandElement } from "../island-element.ts"
 
 const roots = new WeakMap<Element, Root>()
 const sources = new WeakMap<Element, { component: unknown; ctx: IslandContext }>()

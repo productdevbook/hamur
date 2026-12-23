@@ -2,7 +2,7 @@ import { createComponent, createMemo, createSignal, NotReadyError, untrack, useC
 import { isServer, type JSX } from "@solidjs/web"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
-import { AppContext } from "./context.ts"
+import { AppContext } from "./contexts.ts"
 import { renderAgainAfter } from "./island-html.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 

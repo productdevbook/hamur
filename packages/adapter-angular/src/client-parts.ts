@@ -15,7 +15,7 @@ import {
   type ResourceSnapshot,
   type Signal,
 } from "@angular/core"
-import { checkTransitionName, prehydrate, settledOf } from "hamur/adapter"
+import { asyncDataOf, checkTransitionName, prehydrate, settledOf } from "hamur/adapter"
 import { HAMUR_APP, mode, onServer, required } from "./context.ts"
 
 /**
@@ -90,10 +90,10 @@ const errorOf = (reason: unknown): Error => (reason instanceof Error ? reason : 
 export function injectHydrated(): Signal<boolean> {
   assertInInjectionContext(injectHydrated)
   const app = required(HAMUR_APP, "injectHydrated")
-  const hydrated = signal(typeof document !== "undefined" && !onServer() && !app.asyncData.hydrating)
+  const hydrated = signal(typeof document !== "undefined" && !onServer() && !asyncDataOf(app).hydrating)
   const destroy = inject(DestroyRef)
   afterNextRender(() => {
-    hydrated.set(!app.asyncData.hydrating)
+    hydrated.set(!asyncDataOf(app).hydrating)
     destroy.onDestroy(app.hooks.hook("app:mounted", () => hydrated.set(true)))
   })
   return hydrated.asReadonly()

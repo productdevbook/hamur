@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inject, onErrorCaptured, ref, shallowRef, useId } from "vue"
-import { StateKey } from "../context.ts"
+import { StateKey } from "../keys.ts"
 import type { ErrorBoundaryFallbackProps } from "hamur/adapter"
 
 const props = defineProps<{ fallback?: (props: ErrorBoundaryFallbackProps) => unknown }>()

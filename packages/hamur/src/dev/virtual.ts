@@ -71,7 +71,7 @@ const RUNTIME_CHUNK = join(import.meta.dir, "../app/chunk.ts")
 const ADAPTER_DEV = join(import.meta.dir, "../adapter/dev.ts")
 const RUNTIME_ISLANDS = join(import.meta.dir, "../runtime/islands.ts")
 const ISLAND_HOT = join(import.meta.dir, "../runtime/island-hot.ts")
-const SERIALIZE = join(import.meta.dir, "../shared/serialize.ts")
+const PARSE = join(import.meta.dir, "../shared/parse.ts")
 const q = JSON.stringify
 
 /** What the runner stores on a WebSocket it upgraded for the reload channel: the reload number the page was built with. */
@@ -344,7 +344,7 @@ export function createDevVirtual(
       ...(buildsIslandPages(hamur)
         ? [
             `import { startIslands } from ${q(RUNTIME_ISLANDS)};`,
-            `import { parse as parsePayload } from ${q(SERIALIZE)};`,
+            `import { parse as parsePayload } from ${q(PARSE)};`,
             ...islandDocumentsImport(hamur),
             ...islandConfigLines(hamur).imports,
           ]

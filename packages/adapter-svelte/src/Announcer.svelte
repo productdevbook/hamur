@@ -2,9 +2,9 @@
   import { ANNOUNCER_ASSERTIVE_ID, ANNOUNCER_POLITE_ID, createAnnouncer, hideAnnouncer } from "hamur/adapter"
   import { onMount } from "svelte"
   import { createSubscriber } from "svelte/reactivity"
-  import { useApp } from "./index.ts"
+  import { useHeldApp } from "./hooks/held-app.ts"
 
-  const store = createAnnouncer(useApp())
+  const store = createAnnouncer(useHeldApp())
   const subscribe = createSubscriber((update) => store.subscribe(update))
   const regions = $derived.by(() => {
     subscribe()
