@@ -4,7 +4,7 @@
  * (`lib/keys.ts`). The drawn keys are out of the tab order, since the real keys do the same.
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { drawnKeys, watchKeys, type KeyRow, type KeysState } from '../lib/keys'
+import { exampleKeys, watchKeys, type KeyRow, type KeysState } from '../lib/keys'
 import { Cap } from './Cap'
 
 const RESTING: KeysState = { lit: new Set(), focused: false, said: '' }
@@ -33,13 +33,7 @@ export function Keyboard({
 }) {
   const board = useRef<HTMLDivElement>(null)
   const [state, setState] = useState(RESTING)
-  const keys = useMemo(() => {
-    const named = drawnKeys(rows)
-    // What Escape closes, a button opens: the tables leave out that a button takes Enter and Space.
-    return named.includes('Escape') && !named.includes('Enter')
-      ? drawnKeys([...rows, { chords: [['Enter'], ['Space']], does: '', part: '' }])
-      : named
-  }, [rows])
+  const keys = useMemo(() => exampleKeys(rows), [rows])
   const watched = ids.join()
   useEffect(() => {
     if (!stage.current || !board.current || !rows.length) return

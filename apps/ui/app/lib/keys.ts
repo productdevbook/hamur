@@ -59,6 +59,14 @@ export function drawnKeys(rows: KeyRow[]): string[] {
   )
 }
 
+/** The keys under an example. What Escape closes, a button opens: the tables leave out that a button takes Enter and Space. */
+export function exampleKeys(rows: KeyRow[]): string[] {
+  const named = drawnKeys(rows)
+  return named.includes('Escape') && !named.includes('Enter')
+    ? drawnKeys([...rows, { chords: [['Enter'], ['Space']], does: '', part: '' }])
+    : named
+}
+
 const flat = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 /** What an element is by its role, where the example gives its parts no name. */
