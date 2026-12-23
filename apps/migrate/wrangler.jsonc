@@ -1,0 +1,7 @@
+{
+  "name": "hamur-migrate",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "migrate.hamur.dev", "custom_domain": true }],
+}

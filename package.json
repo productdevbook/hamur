@@ -18,6 +18,7 @@
     "tests/fixtures/angular-compile",
     "examples/*",
     "apps/web",
+    "apps/migrate",
     "apps/ui",
     "apps/ui-showcase",
     "apps/ui-examples",

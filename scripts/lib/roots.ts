@@ -29,7 +29,7 @@ export function rootProblems(
   return found
 }
 
-export const TYPEGEN_ROOTS = ["apps/playground", "examples", "packages", "apps/web"] as const
+export const TYPEGEN_ROOTS = ["apps/playground", "examples", "packages", "apps/web", "apps/migrate"] as const
 export const TYPECHECK_ROOTS = ["apps/web", "apps/playground", "examples"] as const
 
 export function exitOnRootProblems(problems: string[]): void {

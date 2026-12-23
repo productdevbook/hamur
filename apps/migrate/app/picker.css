@@ -1,0 +1,136 @@
+/* The caps of the frameworks and the prompt they make (prefix `mv-`). hamur.dev's home page shows
+   them too, so what only this site's case needs is in migrate.css. */
+.mv-caps {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  gap: 3px 4px;
+}
+.mv-cap {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  text-align: left;
+}
+.mv-cap > span {
+  letter-spacing: -0.015em;
+}
+.mv-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+.mv-pane :focus-visible {
+  outline-color: var(--focus);
+}
+.mv-pane pre {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 18px 20px;
+  overflow: auto;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.mv-pane pre:focus-visible {
+  outline-offset: -3px;
+}
+.mv-pane [data-address] {
+  word-break: break-all;
+}
+.mv-pane [data-changed] {
+  background: color-mix(in srgb, var(--wall) 55%, transparent);
+}
+.mv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.mv-bar h2 {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.mv-bar p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.mv-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--subtle);
+}
+.mv-copy {
+  --u: 58px;
+  gap: 12px;
+  min-width: 11.5em;
+  font-size: 18px;
+}
+.mv-copy b {
+  font-size: 14px;
+  opacity: 0.72;
+}
+.mv-foot a,
+.mv-link {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 15.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .mv-bar {
+    padding: 9px 14px 7px;
+  }
+  .mv-bar h2 {
+    font-size: 18px;
+  }
+  .mv-bar p {
+    font-size: 14px;
+  }
+  .mv-pane pre {
+    padding: 10px 14px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .mv-foot {
+    gap: 14px;
+    padding: 7px 10px 9px;
+  }
+  .mv-copy {
+    --u: 50px;
+    min-width: 10em;
+    font-size: 16.5px;
+  }
+  .mv-copy b {
+    display: none;
+  }
+  .mv-foot a,
+  .mv-link {
+    font-size: 15px;
+  }
+}
+/* The address of the text stays in the page's head. */
+@media (max-width: 430px) {
+  .mv-foot [data-text] {
+    display: none;
+  }
+}
