@@ -4111,7 +4111,7 @@ test("a route throw reaches the hook with phase function and the matched pattern
   expect(seen[0]!.ctx.requestId).toBe(response.headers.get("x-request-id")!)
 })
 
-test("a throw of a read is phase function from a handler and phase loader from a function of app/", async () => {
+test("a throw of a read is phase function from a handler and phase read from a function of app/", async () => {
   const boom = new Error("read secret")
   const own: LazyRoute = {
     ...route("own", "/own"),
@@ -4120,7 +4120,7 @@ test("a throw of a read is phase function from a handler and phase loader from a
   }
   for (const [page, phase] of [
     [readRoute("boom", "/boom", { x: throwing(boom) }), "function"],
-    [own, "loader"],
+    [own, "read"],
   ] as const) {
     const { get, seen, html } = reporting({ routes: [page] })
     const answer = await get(page.path, html)

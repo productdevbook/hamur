@@ -1479,13 +1479,19 @@ export function createNavigate(context: NavigateState) {
       if (id === state.counter) setState({ state: "idle" })
       return
     }
-    if (route.meta.instant === true && !pending && !prefetchedData) {
-      const loading = loaders.findLast((entry) => entry.hasLoader)
-      noteBlocked({
-        path: url.pathname,
-        ms: now() - waitStart,
-        file: loading?.loadFile ?? loading?.file ?? match.chain.at(-1)?.file,
-      })
+    if (import.meta.dev !== false && route.meta.instant === true && !pending) {
+      const parts = [mainReads, ...shownRuns.filter((run) => !waits.has(run)).map((run) => run.reads)]
+      const waited = parts.flatMap((part) => part?.wanted.flatMap(({ lazy, run }) => (lazy || !run ? [] : run)) ?? [])
+      const loadsReady = prefetchedData || (waited.length > 0 && sent === undefined)
+      if (!loadsReady || !waited.every((run) => run.ahead)) {
+        const loading = loaders.findLast((entry) => entry.hasLoader)
+        const holding = match.chain.findLast((entry) => Object.values(entry.reads ?? {}).some(({ lazy }) => !lazy))
+        noteBlocked({
+          path: url.pathname,
+          ms: now() - waitStart,
+          file: holding?.file ?? loading?.loadFile ?? loading?.file ?? match.chain.at(-1)?.file,
+        })
+      }
     }
     commitHistory()
     for (const [{ slot }, wait] of waits) state.slotWaits.set(slotKey(match, slot), wait)

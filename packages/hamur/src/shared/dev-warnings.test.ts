@@ -5,6 +5,9 @@ test("the slow message names the kind, the call, the time in seconds and the pat
   expect(slowMessage("loader", "blog-slug", 4000, "/blog/x")).toBe(
     "loader of blog-slug is still running after 4 s (/blog/x)",
   )
+  expect(slowMessage("read", "post of blog-slug", 4000, "/blog/x")).toBe(
+    "read post of blog-slug is still running after 4 s (/blog/x)",
+  )
   expect(slowMessage("middleware", "auth", 1500, "/admin")).toBe(
     "middleware auth is still running after 1.5 s (/admin)",
   )
