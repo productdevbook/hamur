@@ -9,6 +9,7 @@ import { hamurVersion, homeSource } from "./build/home-source.ts"
 import { firstPartySentence } from "./lib/module-list.ts"
 import content from "@hamur/content"
 import fonts from "@hamur/fonts"
+import ogImage from "@hamur/og-image"
 import seo from "@hamur/seo"
 
 const BASE =
@@ -53,16 +54,20 @@ export default defineConfig(() => ({
         : { linkChecker: { failOnError: true }, sitemap: { sources: ["/_sitemap/docs"] } },
     ),
     fonts({
+      // Every family has its file in public/fonts, so no build asks a font host.
+      priority: ["local"],
       families: [
         {
           name: "Inter",
-          src: "public/fonts/inter-latin-opsz.woff2",
+          src: "public/fonts/inter-latin-opsz-700.woff2",
           weights: ["100 900"],
           unicodeRange: LATIN,
         },
-        { name: "Paper Mono", src: "public/fonts/paper-mono.woff2", weights: ["400 600"] },
+        { name: "Paper Mono", src: "public/fonts/paper-mono-600.woff2", weights: ["400 600"] },
       ],
     }),
+    // The module finds a local file as <family>-<weight>, hence these names; the pictures use one weight of each.
+    ogImage({ fonts: ["Inter Latin Opsz:700", "Paper Mono:600"], emoji: false }),
   ],
   site: { url: "https://server.hamur.dev", name: "Hamur" },
   runtimeConfig: {

@@ -1,6 +1,6 @@
 import { useHead } from "@hamur/adapter-html"
 import { useContentPage } from "@hamur/content/html"
-import { articlePage, readArticle } from "../../lib/article.ts"
+import { articlePage, drawingOf, readArticle } from "../../lib/article.ts"
 import type { Article, DocPage, Variant } from "../../lib/article.ts"
 import { deployPage, isPreset, presetPage } from "../../lib/pages/deploy.ts"
 import { errorListPage, errorPage } from "../../lib/pages/errors.ts"
@@ -38,7 +38,8 @@ export default function DocsPage(): string {
   const found = useContentPage("docs")
   if (!found) return ""
   const page = found as unknown as DocPage
-  useSocial(page.title, page.description)
+  // One picture per error code would be hundreds of them.
+  useSocial(page.title, page.description, page.error ? undefined : { path: page.path, drawing: drawingOf(page) })
   const article = readArticle(page)
   if (page.error) return errorPage(page, article)
   if (page.path === "/api-reference/error-codes") {

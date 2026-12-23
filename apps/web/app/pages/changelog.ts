@@ -47,7 +47,7 @@ export default function ChangelogPage(): string {
     meta: [{ name: "description", content: description }],
     script: [tocScript, changeFilter],
   })
-  useSocial("Changelog", description)
+  useSocial("Changelog", description, { path: PATH, drawing: "o-tag" })
   const { releases, earlier } = data
   const versions = toc(
     [

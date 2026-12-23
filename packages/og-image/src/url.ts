@@ -1,5 +1,5 @@
 import { fromBase64Url, sha256Hex, toBase64Url } from "hamur/server/internal"
-import { isSide } from "./options.ts"
+import { isSide } from "./side.ts"
 
 export type ImageExt = "png" | "svg" | "html"
 

@@ -1,4 +1,4 @@
-import { isSide, MAX_SIDE } from "../options.ts"
+import { isSide, MAX_SIDE } from "../side.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E6112 } from "../diagnostics/HAMUR_E6112.ts"
 import { HAMUR_E6113 } from "../diagnostics/HAMUR_E6113.ts"

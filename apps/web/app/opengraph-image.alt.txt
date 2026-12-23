@@ -1,1 +1,0 @@
-Hamur, a full-stack web framework for Bun: write a file, get a page.
