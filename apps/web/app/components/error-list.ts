@@ -8,7 +8,7 @@ interface Code {
   text: string
 }
 
-/** The codes page: one area at a time, or the codes that hold most words of what the reader pasted. */
+/** The codes page: its areas, or the codes that hold most words of what the reader pasted. */
 export default () => {
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const field = find<HTMLInputElement>("[data-error-search]")
@@ -16,10 +16,8 @@ export default () => {
   const matches = find("[data-matches]")
   const list = matches.querySelector("ul")!
   const more = matches.querySelector("button")!
-  const areas = [...document.querySelectorAll<HTMLElement>("[data-area]")]
-  const links = [...document.querySelectorAll<HTMLAnchorElement>(".eside a")]
-  const count = find("[data-error-count]")
-  const all = count.textContent
+  const areas = find("[data-areas]")
+  const count = matches.querySelector("h2")!
   const codes: Code[] = [...document.querySelectorAll<HTMLLIElement>("[data-area] li")].map((item) => ({
     item,
     code: item.querySelector("code")!.textContent!.toLowerCase(),
@@ -44,19 +42,10 @@ export default () => {
 
   const show = () => {
     const value = field.value.trim().toLowerCase()
-    const hash = decodeURIComponent(location.hash.slice(1))
-    const at = Math.max(
-      0,
-      areas.findIndex((area) => area.querySelector("h2")!.id === hash),
-    )
-    areas.forEach((area, index) => (area.hidden = value !== "" || index !== at))
-    links.forEach((link, index) => {
-      if (!value && index === at) link.setAttribute("aria-current", "true")
-      else link.removeAttribute("aria-current")
-    })
+    areas.hidden = value !== ""
     matches.hidden = !value
     document.documentElement.toggleAttribute("data-retired-shown", retired.checked)
-    if (!value) return void (count.textContent = all)
+    if (!value) return
     const found = search(value)
     list.replaceChildren(...found.slice(0, limit).map(({ item }) => item.cloneNode(true)))
     more.hidden = found.length <= limit
@@ -88,21 +77,18 @@ export default () => {
     show()
     list.querySelectorAll("a")[from]?.focus()
   }
-  const onArea = (event: MouseEvent) => {
-    if (!(event.target instanceof Element) || !event.target.closest(".eside a")) return
-    field.value = ""
-    setTimeout(show)
+  /** An address with the id of an area opens it. */
+  const openArea = () => {
+    const area = document.getElementById(decodeURIComponent(location.hash.slice(1)))
+    if (area instanceof HTMLDetailsElement) area.open = true
   }
+  openArea()
   show()
   if (field.value) void loadMessages()
   field.addEventListener("focus", loadMessages)
   field.addEventListener("input", onInput)
   retired.addEventListener("change", show)
   more.addEventListener("click", onMore)
-  document.addEventListener("click", onArea)
-  window.addEventListener("hashchange", show)
-  return () => {
-    document.removeEventListener("click", onArea)
-    window.removeEventListener("hashchange", show)
-  }
+  window.addEventListener("hashchange", openArea)
+  return () => window.removeEventListener("hashchange", openArea)
 }

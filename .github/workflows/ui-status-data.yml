@@ -1,15 +1,17 @@
 name: ui status data
 
-# The numbers of the status card on every docs page that nothing else refreshes, once a week:
+# The numbers on hamur.dev and server.hamur.dev that nothing else refreshes, once a week:
 #
 # - `scripts/ui/reports/tests-by-component.json`: the per-component test counts that the latest `ui verify` run on main
 #   printed in its job logs (`scripts/ui/docs/tests-from-verify.ts`). No suite runs here and no artifact is read.
 # - `scripts/ui/reports/test-run.json`: the tests and the jobs of one such run, written by the same script.
 # - `scripts/ui/reports/perf.json` and `perf.md`: the runtime part (timings and memory of the popups and the Switches)
 #   measured again (`scripts/ui/perf/index.ts runtime report`); the sizes in them stay as committed.
+# - `apps/web/data/ci-run.json`: the jobs and the tests of the latest `check` run on main that ran every job, shown above
+#   the footer of server.hamur.dev (`apps/web/scripts/ci-run.ts`).
 #
 # The commit goes straight to main (main has no branch protection or ruleset). A push made with the workflow's token
-# starts no workflow, so the docs deploy is started here.
+# starts no workflow, so the deploys of both sites are started here.
 
 on:
   schedule:
@@ -51,6 +53,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+      - id: run
+        name: The latest check run
+        continue-on-error: true
+        run: bun apps/web/scripts/ci-run.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
       - id: perf
         name: Runtime measurements
         continue-on-error: true
@@ -58,14 +67,14 @@ jobs:
       - id: commit
         name: Commit to main
         run: |
-          git add scripts/ui/reports/tests-by-component.json scripts/ui/reports/test-run.json scripts/ui/reports/perf.json scripts/ui/reports/perf.md
+          git add scripts/ui/reports/tests-by-component.json scripts/ui/reports/test-run.json scripts/ui/reports/perf.json scripts/ui/reports/perf.md apps/web/data/ci-run.json
           if git diff --cached --quiet; then
             echo "nothing changed"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "chore(ui): refresh test counts and runtime measurements of the docs status card"
+          git commit -q -m "chore: refresh the test counts, runtime measurements and CI run that the sites show"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git pull -q --rebase origin main
           git push origin HEAD:main
@@ -76,16 +85,19 @@ jobs:
       - if: steps.commit.outputs.pushed == 'true'
         name: Deploy the docs
         run: |
-          curl -fsS -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/ui-docs.yml/dispatches" \
-            -d '{"ref":"main"}'
+          for workflow in ui-docs.yml docs.yml; do
+            curl -fsS -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/dispatches" \
+              -d '{"ref":"main"}'
+          done
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: steps.tests.outcome == 'failure' || steps.perf.outcome == 'failure'
+      - if: steps.tests.outcome == 'failure' || steps.run.outcome == 'failure' || steps.perf.outcome == 'failure'
         run: |
-          echo "::error::a step failed: tests $TESTS, perf $PERF"
+          echo "::error::a step failed: tests $TESTS, run $RUN, perf $PERF"
           exit 1
         env:
           TESTS: ${{ steps.tests.outcome }}
+          RUN: ${{ steps.run.outcome }}
           PERF: ${{ steps.perf.outcome }}
