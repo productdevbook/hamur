@@ -28,7 +28,8 @@ function Page() {
 }
 
 async function renderLate(app: object = {}): Promise<string> {
-  promise = new Promise<string>((_, reject) => setTimeout(() => reject(new Error("late kaboom")), 10))
+  const late = Promise.withResolvers<string>()
+  promise = late.promise
   const ctx = {
     url: new URL("http://localhost/"),
     route: { name: "index", path: "/", fullPath: "/", params: {}, query: {}, hash: "", meta: {}, matched: [] },
@@ -39,7 +40,14 @@ async function renderLate(app: object = {}): Promise<string> {
     stream: true,
   } as unknown as RenderContext
   const { body } = await render(ctx)
-  return typeof body === "string" ? body : new Response(body).text()
+  if (typeof body === "string") return body
+  const decoder = new TextDecoder()
+  let html = ""
+  for await (const chunk of body) {
+    html += decoder.decode(chunk, { stream: true })
+    if (html.includes("Loading")) late.reject(new Error("late kaboom"))
+  }
+  return html
 }
 
 const states = (html: string) =>
