@@ -4,10 +4,16 @@ import { Slider } from '@hamur/ui-solid/slider'
 
 const min = 0
 const max = 500
-// Equal slices of `min` to `max`, the last one including `max`.
+// How many stays each equal slice of `min` to `max` has.
 const bins = [3, 5, 8, 12, 17, 22, 26, 24, 21, 18, 15, 13, 11, 9, 8, 7, 6, 5, 4, 3, 3, 2, 2, 1, 4]
 const peak = Math.max(...bins)
 const width = (max - min) / bins.length
+// The price of each stay, spread over its slice.
+const prices = bins.flatMap((size, index) =>
+  Array.from({ length: size }, (_, stay) =>
+    Math.floor(min + width * (index + (stay + 0.5) / size)),
+  ),
+)
 
 const format: Intl.NumberFormatOptions = {
   style: 'currency',
@@ -19,10 +25,7 @@ const price = (value: number) =>
   value === max ? `${money.format(value)} or more` : money.format(value)
 
 function summarize([low, high]: readonly number[]) {
-  const count = bins.reduce((total, size, index) => {
-    const centre = min + width * (index + 0.5)
-    return centre >= low && centre <= high ? total + size : total
-  }, 0)
+  const count = prices.filter((value) => value >= low && value <= high).length
   return `${count} stays from ${money.format(low)} to ${price(high)}`
 }
 
@@ -62,7 +65,6 @@ export default function SliderRangeSliderHistogramExample() {
         onValueCommitted={(next) => commit(next as number[])}
         min={min}
         max={max}
-        step={5}
         largeStep={50}
         locale="en-US"
         format={format}
@@ -102,7 +104,6 @@ export default function SliderRangeSliderHistogramExample() {
               value={range()[fields.indexOf(label)]}
               min={label === 'Minimum' ? min : range()[0]}
               max={label === 'Minimum' ? range()[1] : max}
-              step={5}
               locale="en-US"
               format={format}
               onValueChange={(value) => field(fields.indexOf(label), value)}

@@ -1,9 +1,8 @@
-<div class="price-filter">
+<div class="price-filter" style="visibility: hidden">
   <hamur-slider
     class="slider price-slider"
     min="0"
     max="500"
-    step="5"
     large-step="50"
     locale="en-US"
   >
@@ -85,13 +84,13 @@
     </hamur-slider-control>
   </hamur-slider>
   <div class="price-fields">
-    <hamur-number-field class="price-field" step="5" locale="en-US">
+    <hamur-number-field class="price-field" locale="en-US">
       <span>Minimum</span>
       <hamur-number-field-control>
         <input class="input price-input" aria-label="Minimum price" />
       </hamur-number-field-control>
     </hamur-number-field>
-    <hamur-number-field class="price-field" step="5" locale="en-US">
+    <hamur-number-field class="price-field" locale="en-US">
       <span>Maximum</span>
       <hamur-number-field-control>
         <input class="input price-input" aria-label="Maximum price" />
@@ -117,19 +116,22 @@
 
   const min = 0
   const max = 500
-  // Equal slices of `min` to `max`, the last one including `max`.
+  // How many stays each equal slice of `min` to `max` has.
   const bins = [3, 5, 8, 12, 17, 22, 26, 24, 21, 18, 15, 13, 11, 9, 8, 7, 6, 5, 4, 3, 3, 2, 2, 1, 4]
   const width = (max - min) / bins.length
+  // The price of each stay, spread over its slice.
+  const prices = bins.flatMap((size, index) =>
+    Array.from({ length: size }, (_, stay) =>
+      Math.floor(min + width * (index + (stay + 0.5) / size)),
+    ),
+  )
 
   const format = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }
   const money = new Intl.NumberFormat('en-US', format)
   const price = (value) => (value === max ? `${money.format(value)} or more` : money.format(value))
 
   function summarize([low, high]) {
-    const count = bins.reduce((total, size, index) => {
-      const centre = min + width * (index + 0.5)
-      return centre >= low && centre <= high ? total + size : total
-    }, 0)
+    const count = prices.filter((value) => value >= low && value <= high).length
     return `${count} stays from ${money.format(low)} to ${price(high)}`
   }
 
@@ -174,4 +176,6 @@
     }
   })
   show(range)
+  // The range is a property, so the server draws the slider without it.
+  document.querySelector('.price-filter').style.visibility = ''
 </script>

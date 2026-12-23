@@ -44,8 +44,11 @@ export function RangeSlider(props: RangeSliderProps) {
           }}
         />
       </div>
-      <Slider.Control data-testid="control" style={{ height: `${THUMB_SIZE}px` }}>
-        <Slider.Track data-testid="track" style={{ position: 'relative', height: '4px' }}>
+      <Slider.Control data-testid="control" style={{ display: 'block', height: `${THUMB_SIZE}px` }}>
+        <Slider.Track
+          data-testid="track"
+          style={{ display: 'block', position: 'relative', height: '4px' }}
+        >
           <Slider.Indicator data-testid="indicator" />
           {Array.from({ length: thumbs }, (_, index) => (
             <Slider.Thumb

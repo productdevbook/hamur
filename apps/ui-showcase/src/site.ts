@@ -1268,7 +1268,7 @@ const unsorted: ComponentInfo[] = [
     more: 'CSS colors the bars in range from the Root’s two range variables; a released thumb announces the count.',
     parts: ['Root', 'Label', 'Value', 'Control', 'Track', 'Indicator', 'Thumb'],
     keys: [
-      ['← →', 'Steps the focused thumb by 5'],
+      ['← →', 'Steps the focused thumb by 1'],
       ['PageUp PageDown', 'Steps it by 50'],
     ],
   },
