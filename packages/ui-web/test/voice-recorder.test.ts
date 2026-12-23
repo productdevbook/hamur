@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineVoiceRecorderTakeSuite } from '../../../tests/ui/src/voice-recorder/take'
 import '../src/field/index'
+import '../src/media-player/index'
 import '../src/voice-recorder/index'
 
 const TAKE = {
@@ -47,4 +49,55 @@ describe('VoiceRecorder', () => {
     expect(container.querySelectorAll('rect')).toHaveLength(48)
     expect(container.querySelector<HTMLElement>('hamur-voice-recorder-error')!.hidden).toBe(true)
   })
+
+  it('has the recording set before it connects as the default a form reset restores', async () => {
+    const form = document.createElement('form')
+    form.innerHTML = `<hamur-voice-recorder>
+      <hamur-voice-recorder-cancel><button></button></hamur-voice-recorder-cancel>
+    </hamur-voice-recorder>`
+    const element = form.querySelector('hamur-voice-recorder') as HTMLElement & { value: unknown }
+    element.value = TAKE
+    document.body.append(form)
+    await vi.waitFor(() => expect(element.getAttribute('data-status')).toBe('recorded'))
+    form.querySelector('button')!.click()
+    await vi.waitFor(() => expect(element.getAttribute('data-status')).toBe('idle'))
+    expect(element.value).toBeNull()
+    form.reset()
+    await vi.waitFor(() => expect(element.getAttribute('data-status')).toBe('recorded'))
+    expect(element.value).toBe(TAKE)
+  })
+})
+
+defineVoiceRecorderTakeSuite('Web', {
+  async mount() {
+    const container = document.createElement('div')
+    container.innerHTML = `<hamur-voice-recorder data-testid="root">
+      <hamur-voice-recorder-trigger data-testid="trigger"><button></button></hamur-voice-recorder-trigger>
+      <hamur-voice-recorder-pause data-testid="pause"><button></button></hamur-voice-recorder-pause>
+      <hamur-voice-recorder-cancel data-testid="cancel"><button></button></hamur-voice-recorder-cancel>
+      <div hidden>
+        <hamur-media-player data-testid="player" aria-label="Take">
+          <hamur-voice-recorder-audio>
+            <hamur-media-player-media><audio></audio></hamur-media-player-media>
+          </hamur-voice-recorder-audio>
+          <hamur-media-player-time data-testid="length" type="duration"></hamur-media-player-time>
+        </hamur-media-player>
+      </div>
+      <hamur-voice-recorder-status></hamur-voice-recorder-status>
+    </hamur-voice-recorder>`
+    const player = container.querySelector('hamur-media-player') as HTMLElement & {
+      duration: number
+    }
+    container.querySelector('hamur-voice-recorder')!.addEventListener('valuechange', (event) => {
+      const { value } = (event as CustomEvent<{ value: typeof TAKE | null }>).detail
+      player.parentElement!.hidden = !value
+      if (value) player.duration = value.duration
+    })
+    document.body.append(container)
+    return { container, unmount: () => container.remove() }
+  },
+  async act(change) {
+    change()
+    await new Promise((resolve) => setTimeout(resolve))
+  },
 })

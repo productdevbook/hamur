@@ -1,8 +1,11 @@
-import { flush } from 'solid-js'
+import { createSignal, flush, Show } from 'solid-js'
 import { render } from '@solidjs/testing-library'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { defineVoiceRecorderTakeSuite } from '../../../tests/ui/src/voice-recorder/take'
 import { Field } from '../src/field'
+import { MediaPlayer } from '../src/media-player'
 import { VoiceRecorder } from '../src/voice-recorder'
+import type { VoiceRecording } from '../src/voice-recorder'
 
 const TAKE = {
   file: new File(['a'], 'take.webm', { type: 'audio/webm' }),
@@ -47,4 +50,40 @@ describe('VoiceRecorder', () => {
     expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:take')
     expect(container.querySelector('[data-testid="error"]')).toBeNull()
   })
+})
+
+function Take() {
+  const [value, setValue] = createSignal<VoiceRecording | null>(null)
+  return (
+    <VoiceRecorder.Root data-testid="root" value={value()} onValueChange={setValue}>
+      <VoiceRecorder.Trigger data-testid="trigger" />
+      <VoiceRecorder.Pause data-testid="pause" />
+      <VoiceRecorder.Cancel data-testid="cancel" />
+      <Show when={value()}>
+        {(take) => (
+          <MediaPlayer.Root data-testid="player" aria-label="Take" duration={take().duration}>
+            <MediaPlayer.Media
+              render={(props: Record<string, unknown>) => <VoiceRecorder.Audio {...props} />}
+            />
+            <MediaPlayer.Time data-testid="length" type="duration" />
+          </MediaPlayer.Root>
+        )}
+      </Show>
+      <VoiceRecorder.Status />
+    </VoiceRecorder.Root>
+  )
+}
+
+defineVoiceRecorderTakeSuite('Solid', {
+  async mount() {
+    const { container, unmount } = render(() => <Take />)
+    flush()
+    return { container, unmount }
+  },
+  async act(change) {
+    change()
+    flush()
+    await Promise.resolve()
+    flush()
+  },
 })

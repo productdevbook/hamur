@@ -47,7 +47,7 @@ import type { VoiceRecording } from '@hamur/ui-angular/voice-recorder'
           hamurMediaPlayerRoot
           class="voice-recorder-player"
           aria-label="Your recording"
-          [duration]="value.duration"
+          [fallbackDuration]="value.duration"
         >
           <audio hamurMediaPlayerMedia hamurVoiceRecorderAudio></audio>
           <button hamurMediaPlayerPlayButton class="voice-recorder-button">

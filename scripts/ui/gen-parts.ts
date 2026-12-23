@@ -9049,7 +9049,21 @@ const ANGULAR_NAMES: Record<
     root: {
       hooks: { from: MEDIA_PLAYER_PARTS, name: 'injectMediaPlayerRoot' },
       afterContent: { from: MEDIA_PLAYER_PARTS, name: 'appendMediaPlayerStatus' },
-      inputs: ARIA_NAME_INPUTS,
+      // An input named `duration` beside `durationChange` would let `[(duration)]` compile and get its event object.
+      skipOptions: ['duration'],
+      inputs: {
+        ...ARIA_NAME_INPUTS,
+        fallbackDuration: {
+          type: 'number | undefined',
+          initial: 'undefined',
+          doc: 'The duration in seconds of a media that does not report one, such as a recorded file, which\ncannot be sought without it. Called `duration` in the other frameworks.',
+          transform: {
+            from: '../../internals/defaultInputs',
+            name: 'optionalNumber',
+            input: 'unknown',
+          },
+        },
+      },
       types: { textTrack: 'string | null', defaultTextTrack: 'string | null' },
       payloads: {
         onVolumeChange: 'volume',
@@ -9088,7 +9102,6 @@ const ANGULAR_NAMES: Record<
         seekStep: mediaPlayerNumber('toSeekStep'),
         volumeStep: mediaPlayerNumber('toVolumeStep'),
         idleTimeout: mediaPlayerNumber('toIdleTimeout'),
-        duration: optionalNumberTransform,
         keyboardShortcuts: defaultTrueBoolean,
       },
       injected: { snapshot: { from: MEDIA_PLAYER_PARTS, name: 'injectMediaPlayerSnapshot' } },

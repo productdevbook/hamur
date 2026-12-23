@@ -90,6 +90,7 @@ export function injectMediaPlayerRoot(owner: Owner): PartHooks {
     props: () => ({ 'aria-labelledby': owner.ariaLabelledBy() }),
     options: () => ({
       rtl: direction() === 'rtl',
+      duration: owner.fallbackDuration(),
       onVolumeChange: (volume: number, details: unknown) =>
         owner.volumeChange.emit({ volume, details }),
       onMutedChange: (muted: boolean, details: unknown) =>

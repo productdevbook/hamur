@@ -5,6 +5,8 @@
 export interface FileUploadLink {
   /** The component's root element. */
   readonly element: Element
+  /** The component, when it is not a File Upload: files go back to one of the same kind. */
+  readonly kind?: string
   files(): readonly File[]
   /** Whether files are still being checked, or recorded. */
   pending(): boolean

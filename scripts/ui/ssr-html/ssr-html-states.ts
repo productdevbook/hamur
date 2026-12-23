@@ -650,6 +650,26 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         'A button is named by its text: where the server cannot read the children it renders, the SeekButton with text writes the default name (`labels.seekForward` with the amount), which the primitive drops once the element is bound and its text is read',
     },
   ],
+  'voice-recorder': [
+    {
+      framework: 'svelte',
+      attribute: 'aria-label',
+      reason:
+        'A button is named by its text: where the server cannot read the children it renders, the Cancel with text writes the default name (`labels.cancel`), which the primitive drops once the element is bound and its text is read',
+    },
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason: "the root's id is generated when it upgrades; the server template has none",
+    },
+    ...['audio', 'div'].map((extra) => ({
+      framework: 'web' as const,
+      extra,
+      attribute: 'hidden',
+      reason:
+        "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Audio without a recording and no Error without an error",
+    })),
+  ],
   timer: [
     {
       framework: 'svelte',
@@ -2708,6 +2728,7 @@ export const residues: Record<string, Residue> = {
     skip: {
       value: 'a recording holds a `File`, which a server state cannot carry: the take is client-only',
     },
+    unrendered: [WEB_NO_FIELD],
   },
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {

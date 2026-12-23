@@ -516,6 +516,10 @@
       "min": 30690,
       "gzip": 10725
     },
+    "voice-recorder": {
+      "min": 91440,
+      "gzip": 28688
+    },
     "week-calendar": {
       "min": 132184,
       "gzip": 38740
@@ -1058,6 +1062,10 @@
       "min": 30690,
       "gzip": 10869
     },
+    "voice-recorder": {
+      "min": 98684,
+      "gzip": 31353
+    },
     "week-calendar": {
       "min": 168111,
       "gzip": 46684
@@ -1599,6 +1607,10 @@
     "visually-hidden": {
       "min": 33781,
       "gzip": 11365
+    },
+    "voice-recorder": {
+      "min": 102905,
+      "gzip": 31078
     },
     "week-calendar": {
       "min": 146518,
@@ -2146,6 +2158,10 @@
       "min": 38152,
       "gzip": 12921
     },
+    "voice-recorder": {
+      "min": 133686,
+      "gzip": 37890
+    },
     "week-calendar": {
       "min": 236450,
       "gzip": 60915
@@ -2692,6 +2708,10 @@
       "min": 32336,
       "gzip": 11170
     },
+    "voice-recorder": {
+      "min": 96558,
+      "gzip": 30336
+    },
     "week-calendar": {
       "min": 137932,
       "gzip": 40560
@@ -3221,6 +3241,10 @@
     "visually-hidden": {
       "min": 38505,
       "gzip": 12690
+    },
+    "voice-recorder": {
+      "min": 102765,
+      "gzip": 32076
     },
     "week-calendar": {
       "min": 154536,

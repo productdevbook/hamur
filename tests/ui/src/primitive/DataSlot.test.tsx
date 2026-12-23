@@ -380,7 +380,8 @@ const UNSHOWN: Record<string, string[]> = {
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
   'loading-overlay': ['Overlay'],
-  'voice-recorder': ['Audio'],
+  // jsdom cannot record, so there the Error is shown.
+  'voice-recorder': isJSDOM ? ['Audio'] : ['Audio', 'Error'],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */

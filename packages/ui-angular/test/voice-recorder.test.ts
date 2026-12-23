@@ -1,7 +1,10 @@
-import { Component } from '@angular/core'
+import { Component, signal } from '@angular/core'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { defineVoiceRecorderTakeSuite } from '../../../tests/ui/src/voice-recorder/take'
 import { Field } from '../src/field'
+import { MediaPlayer } from '../src/media-player'
 import { VoiceRecorder } from '../src/voice-recorder'
+import type { VoiceRecording } from '../src/voice-recorder'
 import { flush, render } from './helpers'
 
 const TAKE = {
@@ -51,4 +54,45 @@ describe('VoiceRecorder', () => {
     expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:take')
     expect(container.querySelector('[data-testid="error"]')).toBeNull()
   })
+})
+
+@Component({
+  imports: [MediaPlayer, VoiceRecorder],
+  template: `<div
+    hamurVoiceRecorderRoot
+    data-testid="root"
+    [value]="value()"
+    (valueChange)="value.set($event.value)"
+  >
+    <button hamurVoiceRecorderTrigger data-testid="trigger"></button>
+    <button hamurVoiceRecorderPause data-testid="pause"></button>
+    <button hamurVoiceRecorderCancel data-testid="cancel"></button>
+    @if (value(); as take) {
+      <div
+        hamurMediaPlayerRoot
+        data-testid="player"
+        aria-label="Take"
+        [fallbackDuration]="take.duration"
+      >
+        <audio hamurMediaPlayerMedia hamurVoiceRecorderAudio></audio>
+        <time hamurMediaPlayerTime data-testid="length" type="duration"></time>
+      </div>
+    }
+    <div hamurVoiceRecorderStatus></div>
+  </div>`,
+})
+class Take {
+  readonly value = signal<VoiceRecording | null>(null)
+}
+
+defineVoiceRecorderTakeSuite('Angular', {
+  async mount() {
+    const { container, unmount } = await render(Take)
+    await flush()
+    return { container, unmount }
+  },
+  async act(change) {
+    change()
+    await flush()
+  },
 })

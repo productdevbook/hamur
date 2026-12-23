@@ -563,13 +563,17 @@ export class PromptInputController {
         this.writing = false
       }
     }
-    const links = [...this.fileSources.keys()]
-    sent.sources.forEach(([link, own], index) => {
-      if (own.length === 0) return
-      // A source that was mounted again since takes the place it had.
-      const target = this.fileSources.has(link) ? link : links[index]
-      target?.write(own)
-    })
+    const mounted = new Set(this.fileSources.keys())
+    for (const [link] of sent.sources) mounted.delete(link)
+    for (const [link, own] of sent.sources) {
+      // A source that was mounted again since is a new one of its kind.
+      const target = this.fileSources.has(link)
+        ? link
+        : [...mounted].find((next) => next.kind === link.kind)
+      if (!target) continue
+      mounted.delete(target)
+      if (own.length > 0) target.write(own)
+    }
   }
 
   /** A press of the Submit: a stop while busy; a send is the form's own submission. */

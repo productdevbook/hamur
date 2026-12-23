@@ -30,7 +30,7 @@ import { plain } from '../internals/primitiveForm'
 import { lazy } from '../internals/refs'
 import { injectSlotElement } from '../internals/slotElement'
 import { appendSlotInput, injectSlotInput } from '../internals/slotInput'
-import { markAdded } from '../internals/ssr'
+import { injectSsrState, markAdded } from '../internals/ssr'
 import { useTriggerText } from '../internals/triggerText'
 
 interface Owner {
@@ -95,8 +95,8 @@ const tails = new WeakMap<HTMLElement, () => void>()
 export function injectVoiceRecorderTime(owner: Owner): PartHooks {
   const root = injectRoot(voiceRecorderPrimitive)
   const host = hostOf()
-  const spoken = injectSlotElement(root, 'timeSpoken', 'span')
-  const drawn = injectSlotElement(root, 'timeDrawn', 'span')
+  const spoken = injectSlotElement(root, 'timeSpoken', 'span', host)
+  const drawn = injectSlotElement(root, 'timeDrawn', 'span', host)
   const text = injectModel(root, (state: VoiceRecorderView, options: VoiceRecorderOptions) =>
     getVoiceRecorderPartTime(state, options, owner.type()),
   )
@@ -120,6 +120,7 @@ export function injectVoiceRecorderWaveform(_owner: object): PartHooks {
   // An SVG element keeps the case of its attribute names, which the renderer removes in lower case.
   host.removeAttribute('hamurVoiceRecorderWaveform')
   const renderer = inject(Renderer2)
+  const ssr = injectSsrState()
   const bars = injectModel(root, (state: VoiceRecorderView, options: VoiceRecorderOptions) => {
     void [state.levels, state.value, options.bars, getVoiceRecorderViewStatus(state)]
     return getVoiceRecorderWaveform(state, options)
@@ -132,7 +133,9 @@ export function injectVoiceRecorderWaveform(_owner: object): PartHooks {
       next.forEach((bar, index) => {
         let element = elements[index]
         if (!element) {
-          element = markAdded(renderer.createElement('rect', 'svg') as Element)
+          element = markAdded(
+            ssr.adopt<Element>(host, 'rect') ?? (renderer.createElement('rect', 'svg') as Element),
+          )
           elements.push(element)
         }
         for (const [name, value] of Object.entries(bar)) element.setAttribute(name, String(value))

@@ -138,6 +138,16 @@ describe('HoldOrLatchController', () => {
     expect(key('keyup', ' ', {}, other)).toBe(true)
   })
 
+  it('leaves the next key alone once the window lost the one that was down', () => {
+    button.focus()
+    key('keydown', ' ')
+    button.blur()
+    window.dispatchEvent(new Event('blur'))
+    expect(params.onEnd).toHaveBeenCalledTimes(1)
+    expect(key('keydown', ' ', {}, other)).toBe(true)
+    expect(key('keyup', ' ', {}, other)).toBe(true)
+  })
+
   it('ends a key hold when focus leaves the button, and a composing key starts none', () => {
     key('keydown', 'Enter', { isComposing: true })
     expect(params.onStart).not.toHaveBeenCalled()

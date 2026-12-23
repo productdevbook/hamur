@@ -57,13 +57,13 @@ export const components = [
   'tabs',
   'textarea-autosize',
   'timer',
-  'voice-recorder',
   'toast',
   'toggle',
   'toggle-group',
   'toolbar',
   'treegrid',
   'visually-hidden',
+  'voice-recorder',
 ]
 
 export const ungated = {

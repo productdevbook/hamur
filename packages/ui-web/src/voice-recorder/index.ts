@@ -110,8 +110,10 @@ const parts: Elements<typeof voiceRecorderPrimitive, typeof voiceRecorderTags> =
                 element.append(rect)
                 rects.push(rect)
               }
-              for (const [name, value] of Object.entries(bar))
-                rect.setAttribute(name, String(value))
+              for (const [name, value] of Object.entries(bar)) {
+                const text = String(value)
+                if (rect.getAttribute(name) !== text) rect.setAttribute(name, text)
+              }
             })
           })
           return () => {

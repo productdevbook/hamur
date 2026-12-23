@@ -88,18 +88,25 @@ export class HoldOrLatchController {
     if (event.ctrlKey || event.metaKey || event.altKey || !params.canStart) return
     event.preventDefault()
     const { key } = event
-    this.stopKeyUp = addEventListener(
-      ownerDocument(button),
-      'keyup',
-      (next) => {
-        if (next.key !== key) return
-        // Without this, Space clicks the button as it comes up.
-        next.preventDefault()
-        this.releaseKeyUp()
-        if (this.hold?.key === key) this.end('release', next)
-      },
-      true,
-    )
+    const stops = [
+      addEventListener(
+        ownerDocument(button),
+        'keyup',
+        (next) => {
+          if (next.key !== key) return
+          // Without this, Space clicks the button as it comes up.
+          next.preventDefault()
+          this.releaseKeyUp()
+          if (this.hold?.key === key) this.end('release', next)
+        },
+        true,
+      ),
+      // A key that comes up in another window sends no `keyup` here.
+      addEventListener(ownerWindow(button), 'blur', () => this.releaseKeyUp()),
+    ]
+    this.stopKeyUp = () => {
+      for (const stop of stops) stop()
+    }
     this.begin(
       event,
       button,

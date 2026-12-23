@@ -482,6 +482,10 @@ const components = [
   'LoadingOverlay',
   'LoadingOverlayRefresh',
   'LoadingOverlayProgress',
+  'VoiceRecorder',
+  'VoiceRecorderHold',
+  'VoiceRecorderForm',
+  'VoiceRecorderPromptInput',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -3962,6 +3966,41 @@ const loadingOverlayOf = (page: Page) => {
     overlay: root.locator('.loading-overlay-veil, .loading-overlay-veil-tall'),
     status: root.locator('[role=status]'),
     note: page.locator('.host .loading-overlay-note').last(),
+  }
+}
+const voiceRecorderOf = (page: Page) => {
+  const root = page.locator('.host .voice-recorder')
+  const button = (name: string) => root.getByRole('button', { name, exact: true })
+  const statusIs = (want: string, step: string) => attributeIs(root, 'data-status', want, step)
+  const trigger = button('Record voice message')
+  const clockIs = (want: string, step: string) =>
+    textIs(root.locator('.voice-recorder-bar .voice-recorder-time [aria-hidden=true]'), want, step)
+  return {
+    root,
+    button,
+    trigger,
+    statusIs,
+    clockIs,
+    // A repeated announcement ends with a word joiner.
+    says: (want: string, step: string) =>
+      until(
+        page,
+        async () =>
+          (await root.locator('[data-slot=voice-recorder-status]').textContent())?.replace(
+            '\u2060',
+            '',
+          ),
+        want,
+        (got) => `${step}: the status says "${got}", expected "${want}"`,
+      ),
+    async record() {
+      await statusIs('idle', 'before a recording')
+      await trigger.click()
+      await statusIs('recording', 'a press')
+      await clockIs('0:01', 'a second of recording')
+      await trigger.click()
+      await statusIs('recorded', 'a second press')
+    },
   }
 }
 const headerOf = (page: Page) => ({
@@ -17334,6 +17373,121 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(rows.nth(1), 'data-hidden', null, 'a scroll up')
     return 'in a view taller than the media query the header hides and returns'
   },
+  async VoiceRecorder(page) {
+    const { root, button, trigger, statusIs, clockIs, says } = voiceRecorderOf(page)
+    const player = root.locator('.voice-recorder-player')
+    await statusIs('idle', 'on mount')
+    await attributeIs(root, 'aria-label', 'Voice message', 'on mount')
+    await attributeIs(button('Pause recording'), 'aria-disabled', 'true', 'on mount')
+    await player.waitFor({ state: 'hidden' })
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await statusIs('recording', 'Enter')
+    await attributeIs(trigger, 'aria-pressed', 'true', 'Enter')
+    await clockIs('0:01', 'a second of recording')
+    await button('Pause recording').click()
+    await statusIs('paused', 'Pause')
+    await says('Paused', 'Pause')
+    await button('Resume recording').click()
+    await statusIs('recording', 'Resume')
+    await says('Recording resumed', 'Resume')
+    await button('Discard recording').click()
+    await statusIs('idle', 'Discard')
+    await says('Recording discarded', 'Discard')
+    await focusIs(trigger, true, 'Discard')
+    await page.keyboard.press('Enter')
+    await clockIs('0:01', 'a second recording')
+    // Clear of the second: the file's own length differs from the clock by some milliseconds.
+    await page.waitForTimeout(500)
+    await page.keyboard.press('Escape')
+    await statusIs('recorded', 'Escape')
+    await player.waitFor()
+    await mediaTimeIs(player, 'duration', '0:01', 'the recording')
+    await player.getByRole('button', { name: 'Play', exact: true }).click()
+    await until(
+      page,
+      () => player.locator('audio').evaluate((el) => (el as unknown as MediaNode).currentTime > 0),
+      true,
+      () => 'the recording does not play',
+    )
+    await button('Discard recording').click()
+    await statusIs('idle', 'Discard of the recording')
+    await player.waitFor({ state: 'hidden' })
+    return 'Enter records with a running clock; Pause, Resume and Discard; Escape stops and keeps the recording, which the Media Player plays with its length; Discard removes both'
+  },
+  async VoiceRecorderHold(page) {
+    const { root, trigger, statusIs, clockIs, says } = voiceRecorderOf(page)
+    const player = root.locator('.voice-recorder-player')
+    await clockIs('2:00', 'on mount')
+    await trigger.scrollIntoViewIfNeeded()
+    const box = (await trigger.boundingBox())!
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    const hold = async () => {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await statusIs('recording', 'a hold')
+      await attributeIs(root, 'data-holding', '', 'a hold')
+      await clockIs('1:59', 'a second of holding')
+    }
+    await hold()
+    await page.mouse.up()
+    await statusIs('recorded', 'the release')
+    await player.waitFor()
+    await root.getByRole('button', { name: 'Discard recording', exact: true }).click()
+    await statusIs('idle', 'Discard')
+    await player.waitFor({ state: 'hidden' })
+    await hold()
+    await page.mouse.move(x - 200, y, { steps: 8 })
+    await attributeIs(root, 'data-cancel-armed', '', 'a slide back')
+    await page.mouse.up()
+    await statusIs('idle', 'the release after a slide back')
+    await says('Recording discarded', 'the release after a slide back')
+    await page.mouse.click(x, y)
+    await statusIs('recording', 'a short press')
+    await attributeIs(root, 'data-holding', null, 'a short press')
+    await clockIs('1:59', 'a second after a short press')
+    await page.mouse.click(x, y)
+    await statusIs('recorded', 'the next press')
+    return 'the clock counts down from 2:00 while the button is held and the release keeps the recording; a slide back arms the discard, which the release does; a short press stays on until the next'
+  },
+  async VoiceRecorderForm(page) {
+    const { statusIs, record } = voiceRecorderOf(page)
+    const host = page.locator('.host')
+    const missing = host.getByText('Record a message before you send.')
+    const output = host.locator('.voice-recorder-output')
+    const send = host.getByRole('button', { name: 'Send', exact: true })
+    await missing.waitFor({ state: 'hidden' })
+    await send.click()
+    await missing.waitFor()
+    await output.waitFor({ state: 'hidden' })
+    await record()
+    await send.click()
+    await output.waitFor()
+    const sent = (await output.textContent())?.trim() ?? ''
+    if (!/^message=\S+ \([1-9]\d* bytes, audio\/\S+\)$/.test(sent))
+      throw new Error(`the form sent "${sent}"`)
+    await missing.waitFor({ state: 'hidden' })
+    await host.getByRole('button', { name: 'Reset', exact: true }).click()
+    await statusIs('idle', 'Reset')
+    await output.waitFor({ state: 'hidden' })
+    return 'Send without a recording shows the message of the Field; a recording is sent as an audio file under message; Reset discards it'
+  },
+  async VoiceRecorderPromptInput(page) {
+    const { statusIs, record } = voiceRecorderOf(page)
+    const sent = page.locator('.host p.muted').last()
+    await textIs(sent, 'Nothing sent yet', 'on mount')
+    await record()
+    await page.locator('.host').getByRole('textbox', { name: 'Message' }).fill('Listen')
+    await page.locator('.host').getByRole('button', { name: 'Send', exact: true }).click()
+    await until(
+      page,
+      async () => /^Sent: Listen with [^,\s]+$/.test((await sent.textContent())?.trim() ?? ''),
+      true,
+      () => 'the message was not sent with one file',
+    )
+    await statusIs('idle', 'Send')
+    return 'a recording is sent as the one file of the message, and the recorder is empty after it'
+  },
   async LoadingOverlay(page) {
     const { root, content, overlay, status, note } = loadingOverlayOf(page)
     const name = root.locator('input[name=name]')
@@ -19485,7 +19639,10 @@ const jobs = Math.max(
     Math.min(4, Math.floor(availableParallelism() / 2)),
 )
 
-const browser = await chromium.launch()
+// The Voice Recorder examples get Chromium's own test tone, with no prompt.
+const browser = await chromium.launch({
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+})
 for (const viewport of [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 390, height: 844 },

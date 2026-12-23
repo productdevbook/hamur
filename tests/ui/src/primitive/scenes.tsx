@@ -90,6 +90,15 @@ export interface Scene {
   act?: (context: { user: UserEvent }) => Promise<void>
 }
 
+/** A browser that cannot record, as jsdom is one. */
+function noMediaRecorder() {
+  const original = window.MediaRecorder
+  Object.assign(window, { MediaRecorder: undefined })
+  return () => {
+    Object.assign(window, { MediaRecorder: original })
+  }
+}
+
 /** `window.Image` as a test double that loads every source (the Avatar and ImageCropper use it). */
 function loadingImages() {
   const original = window.Image
@@ -766,6 +775,7 @@ export const scenes: Record<string, Scene[]> = {
         },
       },
     },
+    { parts: ['Error'], setup: noMediaRecorder },
   ],
   'qr-code': [{ parts: ['DownloadTrigger', 'Overlay'], props: { overlay: true, download: true } }],
   'meter-group': [{ parts: ['Label'], props: { label: true } }],

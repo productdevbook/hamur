@@ -385,6 +385,8 @@
     "web:Control:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "media-player": {
+    "angular:Root:duration:missing": "Root's `duration` is the `fallbackDuration` input in Angular: beside the `durationChange` output, an input named `duration` would accept `[(duration)]`, which would set it to that event object.",
+    "angular:Root:fallbackDuration:extra": "Angular's name for Root's `duration`, because `[(duration)]` would bind to the `durationChange` output's event object.",
     "angular:Seek:defaultValue:extra": "The Angular Seek subclasses `SliderRoot` (log/media-player.md, As built: Angular) and an Angular subclass cannot remove an inherited input. `defaultValue` has no effect: `createSource()` always gives Slider a value, so the default is never read.",
     "angular:Seek:form:extra": "Row 24 of docs/design/log/media-player.md: Seek takes no `form`. The Angular part subclasses SliderRoot, and Angular cannot remove an inherited input; its `createSource()` returns `undefined` for `form`, so the input is inert (log/media-player.md, As built: Angular).",
     "angular:Seek:format:extra": "Row 24 of docs/design/log/media-player.md: Seek takes no `format`. The Angular part subclasses SliderRoot, and Angular cannot remove an inherited input; its `createSource()` returns `undefined` for `format`, so the input is inert (log/media-player.md, As built: Angular).",

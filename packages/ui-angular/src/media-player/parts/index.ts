@@ -337,9 +337,6 @@ export class MediaPlayerRoot implements AfterContentInit {
   readonly textTrack = input<string | null | undefined>(undefined)
   /** The track shown once the tracks are known. */
   readonly defaultTextTrack = input<string | null | undefined>(undefined)
-  /** The duration in seconds of a media that does not report one, such as a recorded file, which
-cannot be sought without it. */
-  readonly duration = input<number | undefined, unknown>(undefined, { transform: optionalNumber })
   /** The time, in seconds, the media starts at once its metadata loads. */
   readonly defaultCurrentTime = input<number, unknown>(0, { transform: toDefaultCurrentTime })
   /** The seconds the arrow keys seek by. */
@@ -360,6 +357,11 @@ cannot be sought without it. */
   readonly actionsRef = input<NonNullable<Options['actionsRef']> | undefined>(undefined)
   readonly ariaLabel = input<string | undefined>(undefined, { alias: 'aria-label' })
   readonly ariaLabelledBy = input<string | undefined>(undefined, { alias: 'aria-labelledby' })
+  /** The duration in seconds of a media that does not report one, such as a recorded file, which
+cannot be sought without it. Called `duration` in the other frameworks. */
+  readonly fallbackDuration = input<number | undefined, unknown>(undefined, {
+    transform: optionalNumber,
+  })
   readonly volumeChange = output<{
     volume: Parameters<NonNullable<Options['onVolumeChange']>>[0]
     details: Parameters<NonNullable<Options['onVolumeChange']>>[1]

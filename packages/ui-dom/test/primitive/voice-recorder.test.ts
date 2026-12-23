@@ -141,11 +141,16 @@ describe('the voice recorder primitive in the DOM', () => {
       host: k.testHost.host(),
       options: { locale: 'en-US', ...options },
     }) as any
+    const unmounts: (() => void)[] = []
     const part = (slot: string, tag: string, props: Record<string, unknown> = {}, at?: Element) => {
       const mounted = mount(instance, slot, { tag, props, container: () => at ?? parent })
-      cleanups.push(mounted.unmount)
+      unmounts.push(mounted.unmount)
       return mounted.element
     }
+    const unmount = () => {
+      for (const part of unmounts.splice(0).toReversed()) part()
+    }
+    cleanups.push(unmount)
     const root = part('root', 'div', { id: 'recorder' })
     const trigger = part('trigger', 'button', {}, root) as HTMLButtonElement
     const pause = part('pause', 'button', {}, root) as HTMLButtonElement
@@ -167,6 +172,7 @@ describe('the voice recorder primitive in the DOM', () => {
       error,
       status: region!,
       input,
+      unmount,
       phase: () => root.getAttribute('data-status'),
       value: () => instance.state.value as { file: File; duration: number; peaks: number[] } | null,
     }
@@ -337,6 +343,26 @@ describe('the voice recorder primitive in the DOM', () => {
       expect(rendered.value()!.duration).toBe(20)
     })
 
+    it('follows maxDuration and warningTime while it records', async () => {
+      const onValueChange = vi.fn()
+      const options = { onValueChange, maxDuration: 60, warningTime: 5 }
+      const rendered = render(options)
+      await record(rendered, 2000)
+      rendered.instance.update({ ...options, maxDuration: 10 })
+      await tick(3000)
+      expect(rendered.status.textContent).toBe('5 seconds left')
+      rendered.instance.update({ ...options, maxDuration: 20, warningTime: 3 })
+      await tick(11900)
+      expect(rendered.phase()).toBe('recording')
+      expect(rendered.status.textContent).toBe('5 seconds left')
+      await tick(100)
+      expect(rendered.status.textContent).toBe('3 seconds left')
+      rendered.instance.update({ ...options, maxDuration: 10 })
+      await tick()
+      expect(rendered.phase()).toBe('recorded')
+      expect(onValueChange.mock.calls[0]![1].reason).toBe('limit')
+    })
+
     it('does not count a pause toward maxDuration', async () => {
       const rendered = render({ maxDuration: 3 })
       await record(rendered, 2000)
@@ -376,6 +402,54 @@ describe('the voice recorder primitive in the DOM', () => {
       track.muted = false
       track.dispatchEvent(new Event('unmute'))
       expect(rendered.root.hasAttribute('data-muted')).toBe(false)
+    })
+  })
+
+  describe('a callback that throws', () => {
+    const boom = () => {
+      throw new Error('boom')
+    }
+
+    it('does not keep the microphone on', async () => {
+      const actionsRef = { current: null as import('@hamur/ui-core').VoiceRecorderActions | null }
+      const onStatusChange = vi.fn((status: string) => {
+        if (status === 'stopping') boom()
+      })
+      const rendered = render({ actionsRef, onStatusChange })
+      await record(rendered)
+      expect(() => actionsRef.current!.stop()).toThrow('boom')
+      await tick()
+      expect(rendered.phase()).toBe('recorded')
+      released()
+    })
+
+    it('starts nothing when it throws for the request', async () => {
+      const actionsRef = { current: null as import('@hamur/ui-core').VoiceRecorderActions | null }
+      const onStatusChange = vi.fn((status: string) => {
+        if (status === 'requesting') boom()
+      })
+      const rendered = render({ actionsRef, onStatusChange })
+      expect(() => actionsRef.current!.start()).toThrow('boom')
+      await tick()
+      expect(rendered.phase()).toBe('idle')
+      expect(getUserMedia).not.toHaveBeenCalled()
+      onStatusChange.mockImplementation(() => {})
+      await record(rendered)
+    })
+
+    it('leaves the recorder usable when it throws for the take', async () => {
+      const caught = vi.fn((event: Event) => event.preventDefault())
+      window.addEventListener('error', caught)
+      cleanups.push(() => window.removeEventListener('error', caught))
+      const onValueChange = vi.fn(boom)
+      const rendered = render({ onValueChange })
+      await take(rendered)
+      expect(caught).toHaveBeenCalledTimes(1)
+      expect(rendered.phase()).toBe('idle')
+      released()
+      onValueChange.mockImplementation(() => {})
+      await take(rendered)
+      expect(rendered.phase()).toBe('recorded')
     })
   })
 
@@ -798,6 +872,22 @@ describe('the voice recorder primitive in the DOM', () => {
     expect(rendered.phase()).toBe('idle')
   })
 
+  it('gives up a request with `stop`, and lets go of a late permission', async () => {
+    let grant = (_: FakeStream) => {}
+    getUserMedia.mockImplementation(() => new Promise((resolve) => (grant = resolve)))
+    const actionsRef = { current: null as import('@hamur/ui-core').VoiceRecorderActions | null }
+    const rendered = render({ actionsRef })
+    actionsRef.current!.start()
+    expect(rendered.phase()).toBe('requesting')
+    actionsRef.current!.stop()
+    expect(rendered.phase()).toBe('idle')
+    const stream = new FakeStream()
+    grant(stream)
+    await tick()
+    expect(stream.track.stop).toHaveBeenCalledTimes(1)
+    expect(rendered.phase()).toBe('idle')
+  })
+
   it('does not announce the start to a reader on the Trigger, who hears it pressed', async () => {
     const rendered = render()
     rendered.trigger.focus()
@@ -854,6 +944,22 @@ describe('the voice recorder primitive in the DOM', () => {
       expect(field.setFilled).toHaveBeenLastCalledWith(true)
       expect(field.validation.change).toHaveBeenCalledWith(rendered.value())
     })
+  })
+
+  it('covers the message of a Field during a take, and gives it back when the take is dropped', async () => {
+    const rendered = render()
+    const { input } = rendered
+    input.setCustomValidity('Too quiet')
+    rendered.instance.api.controller.syncInput()
+    expect(input.validationMessage).toBe('Too quiet')
+    await record(rendered)
+    expect(input.validity.customError).toBe(true)
+    expect(input.validationMessage).not.toBe('Too quiet')
+    rendered.cancel.click()
+    expect(input.validationMessage).toBe('Too quiet')
+    await take(rendered)
+    expect(rendered.phase()).toBe('recorded')
+    expect(input.validity.valid).toBe(true)
   })
 
   describe('in a Prompt Input', () => {
@@ -928,6 +1034,32 @@ describe('the voice recorder primitive in the DOM', () => {
       expect(second.value()).toBe(value)
       expect(first.value()).toBe(null)
       expect(second.phase()).toBe('recorded')
+    })
+
+    it('puts back a recording the app gave, in a recorder that mounted again too', async () => {
+      let fail = (_: Error) => {}
+      const submitAction = () =>
+        new Promise<void>((_, reject) => {
+          fail = reject
+        })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const file = new File(['x'], 'draft.webm', { type: 'audio/webm' })
+      const defaultValue = { file, duration: 3, peaks: [1] }
+      const { form, submit, first, second } = await setup(
+        { submitAction, onActionError() {} },
+        { defaultValue },
+      )
+      submit.click()
+      await tick()
+      expect(first.value()).toBe(null)
+      expect(second.value()).toBe(null)
+      first.unmount()
+      const again = render({}, { parent: form })
+      await tick()
+      fail(new Error('offline'))
+      await tick()
+      expect(second.value()).toBe(defaultValue)
+      expect(again.value()).toBe(defaultValue)
     })
   })
 })

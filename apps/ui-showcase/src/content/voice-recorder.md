@@ -2,7 +2,7 @@
 
 ## Intro
 
-Records one voice message, shows it while it is recorded, and lets the reader hear it before it is sent. `Root` holds the recording, `value` or `defaultValue`, a `{ file, duration, peaks }`, and calls `onValueChange` when one is made or discarded; `Trigger` starts and stops, `Pause` pauses and resumes, `Cancel` discards, `Time` shows the time recorded or left, `Waveform` draws the levels, `Audio` is the recording to play, `Error` says what went wrong and `Status` announces what happened. Place one `Status` in the Root: without it a screen reader is not told when a recording stops, is discarded or reaches its limit.
+Records one voice message, shows it while it is recorded, and lets the reader hear it before it is sent. `Root` holds the recording, `value` or `defaultValue` (as a web component, a `value` property set before it connects is the default), a `{ file, duration, peaks }`, and calls `onValueChange` when one is made or discarded; `Trigger` starts and stops, `Pause` pauses and resumes, `Cancel` discards, `Time` shows the time recorded or left, `Waveform` draws the levels, `Audio` is the recording to play, `Error` says what went wrong and `Status` announces what happened. Place one `Status` in the Root: without it a screen reader is not told when a recording stops, is discarded or reaches its limit.
 
 The platform alone is often enough. Where attaching a sound file is all you need, `<input type="file" accept="audio/*" capture>` opens the device's own recorder on a phone and a file picker elsewhere, and `<audio controls>` plays the result, with no script. Use this component when the recording is made in the page: with a live waveform, pause, a time limit, a review before sending and the same behaviour in every browser.
 
@@ -10,7 +10,9 @@ It records and reviews. It does not send, upload, transcribe or convert. The bro
 
 `mode="hold"` records while the Trigger is held: a release after half a second stops, a sooner one leaves recording on, and a slide up does the same, while a slide toward the inline start discards on release. Every one of these has a button that needs no gesture. `maxDuration` stops and keeps the recording, with one announcement `warningTime` seconds before; `minDuration` drops a slip.
 
-To play and seek the recording, compose it with [Media Player](media-player): render its `Media` as `Audio` and pass `value.duration` as the player's `duration`, because a recorded file often reports none. With a `name`, a hidden file input sends the recording with its form, which needs `multipart/form-data`; `required` makes an empty recorder invalid, and so is one that is still recording. Inside a [Prompt Input](prompt-input) the recording is one of the message's `files`.
+To play and seek the recording, compose it with [Media Player](media-player): render its `Media` as `Audio` and pass `value.duration` as the player's `duration` (`fallbackDuration` in Angular), because a recorded file often reports none. With a `name`, a hidden file input sends the recording with its form, which needs `multipart/form-data`; `required` makes an empty recorder invalid, and so is one that is still recording. Inside a [Prompt Input](prompt-input) the recording is one of the message's `files`.
+
+
 
 ## Pattern
 

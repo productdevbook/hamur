@@ -1,6 +1,8 @@
 import { flushSync, mount, tick, unmount } from 'svelte'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { defineVoiceRecorderTakeSuite } from '../../../tests/ui/src/voice-recorder/take'
 import VoiceRecorderFixture from './fixtures/VoiceRecorderFixture.svelte'
+import VoiceRecorderTake from './fixtures/VoiceRecorderTake.svelte'
 
 const TAKE = {
   file: new File(['a'], 'take.webm', { type: 'audio/webm' }),
@@ -37,4 +39,26 @@ describe('VoiceRecorder', () => {
     unmount(app)
     container.remove()
   })
+})
+
+defineVoiceRecorderTakeSuite('Svelte', {
+  async mount() {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const app = mount(VoiceRecorderTake, { target: container })
+    flushSync()
+    await tick()
+    return {
+      container,
+      unmount() {
+        unmount(app)
+        container.remove()
+      },
+    }
+  },
+  async act(change) {
+    change()
+    flushSync()
+    await tick()
+  },
 })

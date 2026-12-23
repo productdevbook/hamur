@@ -1,8 +1,11 @@
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { defineVoiceRecorderTakeSuite } from '../../../tests/ui/src/voice-recorder/take'
 import { Field } from '../src/field'
+import { MediaPlayer } from '../src/media-player'
 import { VoiceRecorder } from '../src/voice-recorder'
+import type { VoiceRecording } from '../src/voice-recorder'
 
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -53,4 +56,39 @@ describe('VoiceRecorder', () => {
     await act(async () => app.unmount())
     container.remove()
   })
+})
+
+function Take() {
+  const [value, setValue] = useState<VoiceRecording | null>(null)
+  return (
+    <VoiceRecorder.Root data-testid="root" value={value} onValueChange={setValue}>
+      <VoiceRecorder.Trigger data-testid="trigger" />
+      <VoiceRecorder.Pause data-testid="pause" />
+      <VoiceRecorder.Cancel data-testid="cancel" />
+      {value && (
+        <MediaPlayer.Root data-testid="player" aria-label="Take" duration={value.duration}>
+          <MediaPlayer.Media render={<VoiceRecorder.Audio />} />
+          <MediaPlayer.Time data-testid="length" type="duration" />
+        </MediaPlayer.Root>
+      )}
+      <VoiceRecorder.Status />
+    </VoiceRecorder.Root>
+  )
+}
+
+defineVoiceRecorderTakeSuite('React', {
+  async mount() {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const app = createRoot(container)
+    await act(async () => app.render(<Take />))
+    return {
+      container,
+      async unmount() {
+        await act(async () => app.unmount())
+        container.remove()
+      },
+    }
+  },
+  act: (change) => act(async () => change()),
 })

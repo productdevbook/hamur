@@ -26,7 +26,12 @@ function voiceRecorder(): WebBuilder {
   return {
     tags,
     nameOf: names,
-    authored: [...optionNames(target), ...slotPropNames(target)],
+    // The root's default name is the slot's own attribute, not an author's.
+    authored: [...optionNames(target), ...slotPropNames(target)].filter(
+      (name) => name !== 'aria-label',
+    ),
+    // The author's `<audio>` is the Audio: the five render it as the part.
+    transparent: [names('audio')],
     properties: ({ field: _, ...props }) => ({
       [names('root')]: authoredOf(target, props).properties,
     }),

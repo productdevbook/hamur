@@ -31,30 +31,32 @@
     <hamur-voice-recorder-time class="voice-recorder-time"></hamur-voice-recorder-time>
   </div>
   <hamur-voice-recorder-error class="voice-recorder-error"></hamur-voice-recorder-error>
-  <hamur-media-player class="voice-recorder-player" aria-label="Your recording" hidden>
-    <hamur-voice-recorder-audio>
-      <hamur-media-player-media><audio></audio></hamur-media-player-media>
-    </hamur-voice-recorder-audio>
-    <hamur-media-player-play-button>
-      <button type="button" class="voice-recorder-button">
-        <svg class="voice-recorder-icon-play" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 5v14l11-7z" />
-        </svg>
-        <svg class="voice-recorder-icon-halt" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M8 5v14M16 5v14" />
-        </svg>
-      </button>
-    </hamur-media-player-play-button>
-    <hamur-media-player-seek class="voice-recorder-seek">
-      <hamur-media-player-seek-control class="voice-recorder-control">
-        <hamur-media-player-seek-track class="voice-recorder-track">
-          <hamur-media-player-seek-indicator class="voice-recorder-indicator"></hamur-media-player-seek-indicator>
-          <hamur-media-player-seek-thumb class="voice-recorder-thumb"></hamur-media-player-seek-thumb>
-        </hamur-media-player-seek-track>
-      </hamur-media-player-seek-control>
-    </hamur-media-player-seek>
-    <hamur-media-player-time class="voice-recorder-time" type="duration"></hamur-media-player-time>
-  </hamur-media-player>
+  <div class="voice-recorder-review" hidden>
+    <hamur-media-player class="voice-recorder-player" aria-label="Your recording">
+      <hamur-voice-recorder-audio>
+        <hamur-media-player-media><audio></audio></hamur-media-player-media>
+      </hamur-voice-recorder-audio>
+      <hamur-media-player-play-button>
+        <button type="button" class="voice-recorder-button">
+          <svg class="voice-recorder-icon-play" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 5v14l11-7z" />
+          </svg>
+          <svg class="voice-recorder-icon-halt" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14M16 5v14" />
+          </svg>
+        </button>
+      </hamur-media-player-play-button>
+      <hamur-media-player-seek class="voice-recorder-seek">
+        <hamur-media-player-seek-control class="voice-recorder-control">
+          <hamur-media-player-seek-track class="voice-recorder-track">
+            <hamur-media-player-seek-indicator class="voice-recorder-indicator"></hamur-media-player-seek-indicator>
+            <hamur-media-player-seek-thumb class="voice-recorder-thumb"></hamur-media-player-seek-thumb>
+          </hamur-media-player-seek-track>
+        </hamur-media-player-seek-control>
+      </hamur-media-player-seek>
+      <hamur-media-player-time class="voice-recorder-time" type="duration"></hamur-media-player-time>
+    </hamur-media-player>
+  </div>
   <hamur-voice-recorder-status></hamur-voice-recorder-status>
 </hamur-voice-recorder>
 
@@ -80,9 +82,10 @@
 
   // A recording is a property, not an attribute; the player takes its length from it.
   const player = document.querySelector('hamur-media-player')
+  const review = document.querySelector('.voice-recorder-review')
   document.querySelector('hamur-voice-recorder').addEventListener('valuechange', (event) => {
     const recording = event.detail.value
-    player.hidden = !recording
+    review.hidden = !recording
     if (recording) player.duration = recording.duration
   })
 </script>

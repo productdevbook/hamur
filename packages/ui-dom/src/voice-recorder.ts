@@ -278,6 +278,8 @@ type RootContext = {
 }
 
 /** One take: what it holds of the browser, released together on every way out. */
+type Limit = Pick<VoiceRecorderOptions, 'maxDuration' | 'warningTime'>
+
 interface Take {
   stream: MediaStream | null
   recorder: MediaRecorder | null
@@ -326,6 +328,8 @@ export class VoiceRecorderController {
   private pending: Change | null = null
   private lastStatus: VoiceRecorderStatus = 'idle'
   private written: File | null = null
+  /** The input's message during a take and the one it covers: any other is the Field's. */
+  private unfinished: { message: string; covered: string } | null = null
   private url: { file: File; href: string } | null = null
   private rtl = false
   private readonly watchers = new Set<() => void>()
@@ -396,13 +400,17 @@ export class VoiceRecorderController {
     )
     this.lastStatus = statusOf(this.state)
     let actionsRef: VoiceRecorderOptions['actionsRef']
+    let limit: Limit | undefined
     const stops = [
       addEventListener(win, 'pagehide', () => this.drop()),
       linkFileUpload({
         element: root,
+        kind: 'voice-recorder',
         files: () => {
           const value = this.currentValue()
-          return value ? [value.file] : []
+          if (!value) return []
+          recordings.set(value.file, value)
+          return [value.file]
         },
         pending: () => this.take !== null,
         isTaken: () => this.take !== null,
@@ -419,7 +427,7 @@ export class VoiceRecorderController {
       instance.watch((tracker) => {
         const view = instance.view(tracker)
         const state = view.state as unknown as VoiceRecorderView
-        if (isDisabled(state, view.options as VoiceRecorderOptions)) this.disable()
+        if (isDisabled(state, view.options as VoiceRecorderOptions)) this.stop(REASONS.disabled)
       }),
       instance.watch((tracker) => {
         const next = instance.view(tracker).options.actionsRef as VoiceRecorderOptions['actionsRef']
@@ -427,6 +435,12 @@ export class VoiceRecorderController {
         if (actionsRef) actionsRef.current = null
         actionsRef = next
         if (actionsRef) actionsRef.current = this.actions
+      }),
+      instance.watch((tracker) => {
+        const { maxDuration, warningTime } = instance.view(tracker).options as VoiceRecorderOptions
+        if (maxDuration === limit?.maxDuration && warningTime === limit?.warningTime) return
+        limit = { maxDuration, warningTime }
+        if (this.take && this.phase === 'recording') this.runLimit(this.take, limit)
       }),
     ]
     return () => {
@@ -447,6 +461,7 @@ export class VoiceRecorderController {
   attachInput(input: HTMLInputElement) {
     this.input = input
     this.written = null
+    this.unfinished = null
     this.syncInput()
     return () => {
       if (this.input === input) this.input = null
@@ -493,7 +508,20 @@ export class VoiceRecorderController {
     if ((force || file !== this.written) && writeInputFiles(input, file ? [file] : [])) {
       this.written = file
     }
-    input.setCustomValidity(this.take ? this.labels.unfinished : '')
+    const { unfinished } = this
+    if (this.take) {
+      const message = this.labels.unfinished
+      const covered = input.validity.customError ? input.validationMessage : ''
+      this.unfinished = { message, covered: unfinished?.covered ?? covered }
+      input.setCustomValidity(message)
+    } else if (
+      unfinished &&
+      // A disabled input hides its message.
+      (!input.willValidate || input.validationMessage === unfinished.message)
+    ) {
+      this.unfinished = null
+      input.setCustomValidity(file ? '' : unfinished.covered)
+    }
   }
 
   private reset(event: Event) {
@@ -534,7 +562,12 @@ export class VoiceRecorderController {
     const change: Change = { value, details, settle, called: false }
     this.pending = change
     this.filesChanged()
-    this.context.change('value', value, { reason, event, shared: details })
+    try {
+      this.context.change('value', value, { reason, event, shared: details })
+    } catch (error) {
+      if (this.pending === change) this.settleChange()
+      throw error
+    }
     change.called = true
     if (this.pending !== change) {
       settle()
@@ -655,7 +688,12 @@ export class VoiceRecorderController {
     this.take = take
     this.context.set('elapsed', 0)
     this.context.set('levels', [])
-    this.dispatch({ type: 'request', holding }, reason, event)
+    try {
+      this.dispatch({ type: 'request', holding }, reason, event)
+    } catch (error) {
+      this.drop()
+      throw error
+    }
     if (this.take !== take) return
     const refused = (error: unknown) => {
       if (this.take !== take) return
@@ -767,14 +805,19 @@ export class VoiceRecorderController {
   }
 
   private runClock(take: Take) {
-    const { maxDuration, warningTime } = this.options
+    this.runLimit(take, this.options)
+    this.sampler.start(SAMPLE_INTERVAL, this.sample)
+  }
+
+  private runLimit(take: Take, { maxDuration, warningTime }: Limit) {
+    this.limit.clear()
+    this.warning.clear()
     const elapsed = getVoiceRecorderElapsed(take.clock, performance.now())
     const { end, warning } = getVoiceRecorderLimit({ elapsed, maxDuration, warningTime })
     if (end !== null) this.limit.start(Math.min(end, MAX_DELAY), () => this.stop(REASONS.limit))
     if (warning !== null) {
       this.warning.start(Math.min(warning, MAX_DELAY), () => this.announce('timeLeft', warningTime))
     }
-    this.sampler.start(SAMPLE_INTERVAL, this.sample)
   }
 
   private stopClock() {
@@ -836,9 +879,10 @@ export class VoiceRecorderController {
     this.dispatch({ type: 'resume' }, reason, event)
   }
 
-  /** Stops the take; the recorder then delivers it (`finish`). */
+  /** Stops the take; the recorder then delivers it (`finish`). A request is given up. */
   stop(reason: VoiceRecorderChangeReason, event?: Event) {
     const { take } = this
+    if (this.phase === 'requesting') this.discard(reason, event)
     if (!take || !isVoiceRecorderCapturing(this.phase)) return
     take.reason = reason
     take.event = event
@@ -847,9 +891,9 @@ export class VoiceRecorderController {
     this.readElapsed(take)
     this.dropHold()
     this.root?.style.removeProperty(LEVEL)
-    this.dispatch({ type: 'stop' }, reason, event)
     // A recorder whose tracks all ended stopped by itself, and its events are on the way.
-    if (this.take === take && take.recorder!.state !== 'inactive') take.recorder!.stop()
+    if (take.recorder!.state !== 'inactive') take.recorder!.stop()
+    this.dispatch({ type: 'stop' }, reason, event)
   }
 
   private finish(take: Take, event: Event) {
@@ -900,11 +944,6 @@ export class VoiceRecorderController {
     this.announce('discarded')
     if (this.state.machine.error) this.dispatch({ type: 'cancel' }, reason, event)
     return true
-  }
-
-  private disable() {
-    if (this.phase === 'requesting') this.discard(REASONS.disabled)
-    else this.stop(REASONS.disabled)
   }
 
   /** Gives up the take, without a word: the page or the component goes away. */
@@ -992,10 +1031,8 @@ export class VoiceRecorderController {
 
   handleKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
-    if (this.phase === 'requesting') this.discard(REASONS.escapeKey, event)
-    else if (isVoiceRecorderCapturing(this.phase)) {
-      if (!this.hold.end('escape', event)) this.stop(REASONS.escapeKey, event)
-    } else return
+    if (this.phase !== 'requesting' && !isVoiceRecorderCapturing(this.phase)) return
+    if (!this.hold.end('escape', event)) this.stop(REASONS.escapeKey, event)
     event.preventDefault()
     event.stopPropagation()
   }

@@ -1,7 +1,10 @@
-import { createApp, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { defineVoiceRecorderTakeSuite } from '../../../tests/ui/src/voice-recorder/take'
 import { Field } from '../src/field'
+import { MediaPlayer } from '../src/media-player'
 import { VoiceRecorder } from '../src/voice-recorder'
+import type { VoiceRecording } from '../src/voice-recorder'
 
 const TAKE = {
   file: new File(['a'], 'take.webm', { type: 'audio/webm' }),
@@ -51,4 +54,85 @@ describe('VoiceRecorder', () => {
     app.unmount()
     container.remove()
   })
+
+  it('is played by a Media Player that was there before the recording', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const value = shallowRef<VoiceRecording | null>(null)
+    const app = createApp({
+      render: () =>
+        h(VoiceRecorder.Root, { value: value.value }, () =>
+          h(MediaPlayer.Root, { 'aria-label': 'Take' }, () => [
+            h(MediaPlayer.Media, { render: h(VoiceRecorder.Audio) }),
+            h(MediaPlayer.Time, { 'data-testid': 'length', type: 'duration' }),
+          ]),
+        ),
+    })
+    app.mount(container)
+    await nextTick()
+    expect(container.querySelector('audio')).toBeNull()
+    value.value = TAKE
+    await nextTick()
+    await nextTick()
+    const audio = container.querySelector('audio')!
+    Object.defineProperty(audio, 'duration', { configurable: true, value: 7 })
+    audio.dispatchEvent(new Event('durationchange'))
+    await nextTick()
+    await nextTick()
+    expect(container.querySelector('[data-testid="length"]')!.textContent).toContain('0:07')
+    app.unmount()
+    container.remove()
+  })
+})
+
+const Take = defineComponent(() => {
+  const value = shallowRef<VoiceRecording | null>(null)
+  return () =>
+    h(
+      VoiceRecorder.Root,
+      {
+        'data-testid': 'root',
+        value: value.value,
+        'onUpdate:value': (next: VoiceRecording | null) => {
+          value.value = next
+        },
+      },
+      () => [
+        h(VoiceRecorder.Trigger, { 'data-testid': 'trigger' }),
+        h(VoiceRecorder.Pause, { 'data-testid': 'pause' }),
+        h(VoiceRecorder.Cancel, { 'data-testid': 'cancel' }),
+        value.value &&
+          h(
+            MediaPlayer.Root,
+            { 'data-testid': 'player', 'aria-label': 'Take', duration: value.value.duration },
+            () => [
+              h(MediaPlayer.Media, { render: h(VoiceRecorder.Audio) }),
+              h(MediaPlayer.Time, { 'data-testid': 'length', type: 'duration' }),
+            ],
+          ),
+        h(VoiceRecorder.Status),
+      ],
+    )
+})
+
+defineVoiceRecorderTakeSuite('Vue', {
+  async mount() {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const app = createApp(Take)
+    app.mount(container)
+    await nextTick()
+    return {
+      container,
+      unmount() {
+        app.unmount()
+        container.remove()
+      },
+    }
+  },
+  async act(change) {
+    change()
+    await nextTick()
+    await nextTick()
+  },
 })

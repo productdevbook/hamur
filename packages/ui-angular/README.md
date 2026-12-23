@@ -1031,7 +1031,8 @@ Not in upstream. `VoiceRecorder` is the array of Root, Trigger, Pause, Cancel, T
 Audio, Error and Status, generated over dom's `voiceRecorderPrimitive` (`bun scripts/ui/gen-parts.ts
 voice-recorder --framework angular`), with the hooks in `src/voice-recorder/voiceRecorderParts.ts`.
 The Root has `valueChange`, `statusChange` and `error` outputs. Play a take with `<audio
-hamurVoiceRecorderAudio hamurMediaPlayerMedia>` and the Media Player's `duration` input.
+hamurVoiceRecorderAudio hamurMediaPlayerMedia>` and give the Media
+Player the take's duration with `[fallbackDuration]`.
 
 ### Bottom Navigation
 
@@ -2233,6 +2234,8 @@ The Time ignores the content of its `<time>` host: it replaces it with its own t
   `volumeChange` (`{ volume, details }`), `mutedChange`, `playbackRateChange`, `textTrackChange`,
   `textTracksChange`, `playingChange`, `currentTimeChange`, `fullscreenChange`,
   `pictureInPictureChange`, `durationChange`; `playError` and `error` emit `{ error, details }`.
+  The `duration` option is the `fallbackDuration` input, because beside `durationChange` an input
+  named `duration` would accept `[(duration)]`, which would set it to that event object.
   `error` is also the name of a DOM event; media `error` events do not bubble to the Root.
 - `actionsRef` is an input (`{ current: null }`) that receives the actions.
 - `MediaPlayerSeek` and `MediaPlayerVolume` subclass `SliderRoot` and provide Slider's primitive

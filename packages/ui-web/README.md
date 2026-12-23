@@ -776,7 +776,8 @@ what the input would.
   a custom element, so it cannot be a table row.
 - **Voice Recorder.** `<hamur-voice-recorder>` around its `-trigger`, `-pause`, `-cancel` (each
   wraps your `<button>`), `-time`, `-waveform` (wraps your `<svg>`), `-audio` (wraps your
-  `<audio>`), `-error` and `-status`. It adds its file input itself. To play a take in a Media
+  `<audio>`), `-error` and `-status`. It adds its file input itself. The recording is the `value` property; one
+  set before the element connects is the default, which a form reset restores. To play a take in a Media
   Player, put `<hamur-media-player-media>` with your `<audio>` inside `-audio`.
 - **Bottom Navigation.** `<hamur-bottom-navigation>` (`role="navigation"`) with
   `<hamur-bottom-navigation-list>` and one `<hamur-bottom-navigation-item>` per destination, holding
