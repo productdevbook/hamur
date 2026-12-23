@@ -1,18 +1,19 @@
 import { Outlet, useHead, useMatches, useRoute } from '@hamur/adapter-react'
 import type { HeadInput, JsonLdThing } from 'hamur/app'
 import { GITHUB_URL } from '../../ui-showcase/src/layout'
+import { PageToasts } from './components/Toasts'
 import type { Share } from './lib/blog'
 import { NAME } from './lib/live'
 import { pageOf } from './lib/pages'
 import '../../ui-examples/app/styles/base.css'
+import './tokens.css'
 import './shell.css'
 import './ui.css'
 
 const ORIGIN = 'https://hamur.dev'
 
 const SHARE_TITLE = 'One component set. Five frameworks and the Web.'
-const SHARE_TEXT =
-  'Headless components for React, Vue, Svelte, Angular, Solid and Web Components.'
+const SHARE_TEXT = 'Headless components for React, Vue, Svelte, Angular, Solid and Web Components.'
 
 /**
  * The address a page is known by: no trailing slash but on `/`, as the worker serves it and the
@@ -148,7 +149,6 @@ function shareHead(pathname: string, own: Share | undefined): HeadInput {
   const article = share.article
   const meta: Record<string, string>[] = [
     { property: 'og:site_name', content: NAME },
-    { property: 'og:locale', content: 'en_US' },
     { property: 'og:type', content: article ? 'article' : 'website' },
     { property: 'og:url', content: url },
     { property: 'og:title', content: share.title },
@@ -162,17 +162,15 @@ function shareHead(pathname: string, own: Share | undefined): HeadInput {
           { property: 'article:published_time', content: article.published },
           { property: 'article:author', content: article.author },
           ...article.tags.map((tag) => ({ property: 'article:tag', content: tag })),
+        ]
+      : []),
+    { name: 'twitter:card', content: 'summary_large_image' },
+    { name: 'twitter:title', content: share.title },
+    { name: 'twitter:description', content: share.text },
+    { name: 'twitter:image', content: share.image },
   ]
-        : []),
-      { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:title', content: share.title },
-      { name: 'twitter:description', content: share.text },
-      { name: 'twitter:image', content: share.image },
-    ]
   return {
-    link: [
-      { rel: 'canonical', href: url },
-    ],
+    link: [{ rel: 'canonical', href: url }],
     meta,
     jsonLd: structuredData(path, share),
   }
@@ -188,5 +186,9 @@ export default function App() {
     )
     .findLast(Boolean)
   useHead(shareHead(pathOf(route.path), own))
-  return <Outlet />
+  return (
+    <PageToasts>
+      <Outlet />
+    </PageToasts>
+  )
 }

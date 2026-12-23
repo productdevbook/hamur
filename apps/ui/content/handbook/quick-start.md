@@ -15,7 +15,7 @@ It needs `react` and `react-dom` 19.
 npm install @hamur/ui-vue
 ```
 
-It needs `vue` 3.5 or later. In a Nuxt app, [the Nuxt module](/nuxt) imports every component for you.
+It needs `vue` 3.5 or later. In a Nuxt app, [the Nuxt module](/integrations/nuxt) imports every component for you.
 :::
 
 :::svelte

@@ -1,128 +1,52 @@
 /**
- * The live parts of the component page: the preview (thick framework tabs,
- * the stage with the registered example, "Rendered by … · mounted in N ms", the Root's state, the
- * code bar with the example's files), each example's block (its own live demo and its code
- * clamped to 148px), the highlighted code and copy feedback (our Toast).
+ * The live parts of a component's page: the stage with the registered example, what renders it,
+ * the Root's state and its last event, the keys under it; its code under the framework tabs; and
+ * each example's block (its own live demo and its code, clamped to 148px).
  *
- * Every example renders on the server (`Stage`, in the page's library) and hydrates in the browser, as
- * it is. Nothing is transformed or contained: popups portal into the document, as upstream's do, and a modal's backdrop covers the
- * page.
+ * Every example renders on the server (`Stage`, in the page's library) and hydrates in the
+ * browser, as it is. `lib/stage.ts` says how it stands.
  */
-import { Button } from '@hamur/ui-react/button'
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { Tabs } from '@hamur/ui-react/tabs'
-import { Toast } from '@hamur/ui-react/toast'
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { track } from '../../../ui-showcase/src/api'
 import { frameworks } from '../../../ui-showcase/src/site'
-import { codeKey, exampleCode, previewFiles } from '../lib/code-blocks'
-import { highlightThemed } from '../lib/highlight'
+import { exampleCode, previewFiles } from '../lib/code-blocks'
 import { byBoardOrder, rootOf, rootPlan, showValue, statePairs, stateValue } from '../lib/live'
 import { setPlay, type Library } from '../lib/examples'
+import type { KeyRow } from '../lib/keys'
 import { runtimeVersion } from '../lib/runtimes'
-import { useMountedMs } from './mounted'
 import type { Ctx, ExampleTab } from '../lib/sections'
+import { initialOf, opensBeside, optionOf, stagePlan, zoomOf } from '../lib/stage'
 import { hasWebExample, isWeb, webFramework, type DocsFramework } from '../lib/web'
+import { Code } from './Code'
+import { Keyboard } from './Keyboard'
+import { useMountedMs } from './mounted'
+import { CodeBlock, CopyButton } from './parts'
 import { Stage } from './Stage'
 
-/* Copy feedback. */
-
-export function PageToasts({ children }: { children: ReactNode }) {
-  return (
-    <Toast.Provider timeout={1800}>
-      {children}
-      <ToastList />
-    </Toast.Provider>
-  )
-}
-function ToastList() {
-  const { toasts } = Toast.useToastManager()
-  return (
-    <Toast.Portal>
-      <Toast.Viewport className="cp-toasts">
-        {toasts.map((t) => (
-          <Toast.Root key={t.id} toast={t} className="cp-toast">
-            <Toast.Title className="cp-toast-title" />
-          </Toast.Root>
-        ))}
-      </Toast.Viewport>
-    </Toast.Portal>
-  )
-}
-
-/** Copies text and says so in a toast; a copy of code counts as the showcase's `code_copy`. */
-export function useCopyText(ctx?: Ctx) {
-  const toasts = Toast.useToastManager()
-  return async (text: string, title = 'Copied') => {
-    try {
-      await navigator.clipboard.writeText(text)
-      toasts.add({ title })
-      if (ctx) track('code_copy', { framework: ctx.fwId, component: ctx.comp.id })
-      return true
-    } catch {
-      toasts.add({ title: 'Copy was blocked: select the text and copy it' })
-      return false
-    }
-  }
-}
-
-/* Code. */
-
-/**
- * The highlighted HTML of a docs page's code, by `codeKey`: made on the server, so the page needs
- * no highlighter. A `Code` outside it highlights in the browser.
- */
-export const Highlighted = createContext<Record<string, string> | null>(null)
-
-/** Shiki's HTML for the code, both themes; the plain code until it is ready. */
-export function Code({ code, lang, id }: { code: string; lang: string; id?: string }) {
-  const sent = useContext(Highlighted)
-  const [html, setHtml] = useState('')
-  useEffect(() => {
-    if (sent) return
-    let live = true
-    setHtml('')
-    void highlightThemed(code, lang).then((out) => live && setHtml(out))
-    return () => {
-      live = false
-    }
-  }, [code, lang, sent])
-  const shown = sent ? (sent[codeKey(code, lang)] ?? '') : html
-  return shown ? (
-    <div id={id} className="u-code" dangerouslySetInnerHTML={{ __html: shown }} />
-  ) : (
-    <div id={id} className="u-code">
-      <pre className="shiki">
-        <code>{code}</code>
-      </pre>
-    </div>
-  )
-}
-
-/* The preview. */
+/** A copy of code counts as the showcase's `code_copy`. */
+const counted = (ctx: Ctx) => () =>
+  track('code_copy', { framework: ctx.fwId, component: ctx.comp.id })
 
 export function Preview({
   ctx,
   fw,
   raw,
-  onFramework,
+  keys,
+  ids,
 }: {
   ctx: Ctx
   /** The page's framework: the context's, or Web, whose data is the context's (React's). */
   fw: DocsFramework
   raw: string
-  onFramework: (id: string) => void
+  /** The keyboard tables of the components on the stage. */
+  keys: KeyRow[]
+  /** Those components, the page's first. */
+  ids: string[]
 }) {
   const web = isWeb(fw)
+  const id = ctx.comp.id
   const data = web ? null : ctx.data
   const file =
     ctx.comp.file && (web ? hasWebExample(ctx.comp.file) : raw !== '') ? ctx.comp.file : null
@@ -131,64 +55,48 @@ export function Preview({
     () => (data && root ? statePairs(data, root, ctx.fwId) : []),
     [data, root, ctx.fwId],
   )
-  const tabs = useMemo(
-    () => [
-      ...byBoardOrder(frameworks),
-      ...(hasWebExample(ctx.comp.file) ? [webFramework] : []),
-    ],
-    [ctx.comp.file],
-  )
   const [state, setState] = useState<Record<string, unknown>>({})
+  const [event, setEvent] = useState('')
+  const [optionOn, setOptionOn] = useState(false)
+  const option = optionOf(id, fw.id)
   // A new mount starts from the example's own state.
-  useEffect(() => setState({}), [fw.id, ctx.comp.id])
-  const onEvent = (label: string, args: unknown[]) => {
-    for (const p of pairs) {
-      if (p.event === label) setState((s) => ({ ...s, [p.key]: stateValue(args, p.key) }))
-    }
-  }
-  const onEventRef = useRef(onEvent)
-  onEventRef.current = onEvent
   useEffect(() => {
-    if (web || !data || !root) return
-    const library = fw.id as Library
-    setPlay(library, rootPlan(data, root, library, (label, args) => onEventRef.current(label, args)))
-    return () => setPlay(library, {})
-  }, [fw.id, web, data, root])
+    setState({})
+    setEvent('')
+  }, [fw.id, id])
   const stage = useRef<HTMLDivElement>(null)
-  const ms = useMountedMs(stage, fw.id, `${fw.id}/${ctx.comp.id}`)
-  const readout = pairs
-    .map((p) => `${p.name} = ${showValue(p.key in state ? state[p.key] : p.initial)}`)
-    .join(' · ')
-
-  // The code bar: the example's file and, when the content file has one, its stylesheet.
-  const files = useMemo(() => previewFiles(ctx, fw, raw), [raw, ctx, fw])
-  const [tab, setTab] = useState('file')
-  const current = files.find((f) => f.id === tab) ?? files[0]
-  const [codeOpen, setCodeOpen] = useState(false)
-  const codeId = useId()
-  const copy = useCopyText(ctx)
+  useEffect(() => {
+    if (!data || !root) return
+    const library = fw.id as Library
+    const onEvent = (label: string, args: unknown[]) => {
+      const pair = pairs.find((p) => p.event === label)
+      const value = pair ? stateValue(args, pair.key) : args[0]
+      if (pair) setState((s) => ({ ...s, [pair.key]: value }))
+      setEvent(`${label.replace(/^\(|\)$/g, '')}: ${showValue(value)}`)
+    }
+    const plan = stagePlan(data, id, library, stage.current, optionOn)
+    for (const [part, props] of Object.entries(rootPlan(data, root, library, onEvent)))
+      plan[part] = { ...plan[part], ...props }
+    setPlay(library, plan)
+    return () => setPlay(library, {})
+  }, [fw.id, data, root, pairs, id, optionOn])
+  const ms = useMountedMs(stage, fw.id, `${fw.id}/${id}`)
+  const zoom = zoomOf(id)
 
   return (
-    <section className="u-card u-mt cp-preview" aria-label={`${ctx.comp.label} preview`}>
-      <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && onFramework(String(v))}>
-        <Tabs.List className="u-tabs" aria-label="Preview framework">
-          {tabs.map((f) => (
-            <Tabs.Tab key={f.id} value={f.id} className="u-row u-tab" data-framework={f.id}>
-              <span className="ds-dot" style={{ background: f.color }} aria-hidden="true" />
-              {f.label}
-            </Tabs.Tab>
-          ))}
-          <Tabs.Indicator className="u-tabs-indicator" />
-        </Tabs.List>
+    <section className="cp-preview" aria-label={`${ctx.comp.label} preview`}>
+      <div className="cp-screen">
         <Tabs.Panel
           value={fw.id}
-          className="u-stage cp-stage cp-stage-main"
+          className="cp-stage cp-stage-main"
           aria-label={`${ctx.comp.label} in ${fw.label}`}
           data-stage=""
+          data-top={opensBeside(ctx.data) ? '' : undefined}
+          style={zoom ? ({ '--zoom': zoom } as CSSProperties) : undefined}
           ref={stage}
         >
           {ctx.comp.file && (
-            <Stage page={ctx.comp.id} file={ctx.comp.file} library={fw.id} className="cp-mount" />
+            <Stage page={id} file={ctx.comp.file} library={fw.id} className="cp-mount" />
           )}
           {!file && (
             <p className="cp-stage-note">
@@ -198,63 +106,78 @@ export function Preview({
             </p>
           )}
           {file && (
-            <p role="status" className="u-row u-rendered">
-              <span aria-hidden="true" className="ds-live" />
-              <span>
-                Rendered by{' '}
-                <b>{web ? 'custom elements' : `${fw.label} ${runtimeVersion[fw.id]}`}</b>
-                {ms != null && ` · mounted in ${ms} ms`}
-              </span>
-            </p>
-          )}
-          {file && readout && (
-            <span className="cp-readout" data-state="">
-              {readout}
-            </span>
+            <div className="cp-status">
+              <p role="status" className="u-rendered">
+                <b>{web ? 'Custom elements' : `${fw.label} ${runtimeVersion[fw.id]}`}</b>{' '}
+                {web ? 'render this' : 'renders this'}
+                {ms != null && <span> · mounted in {ms} ms</span>}
+              </p>
+              {pairs.length > 0 && (
+                <code className="cp-readout" data-state="">
+                  {pairs.map((p, i) => (
+                    <span key={p.key}>
+                      {i > 0 && ' · '}
+                      {p.name} ={' '}
+                      <b data-changed={p.key in state ? '' : undefined}>
+                        {showValue(p.key in state ? state[p.key] : initialOf(raw, p))}
+                      </b>
+                    </span>
+                  ))}
+                </code>
+              )}
+              {data && <span className="cp-event">{event || 'No event yet'}</span>}
+            </div>
           )}
         </Tabs.Panel>
-      </Tabs.Root>
-      {current && (
-        <Tabs.Root
-          className="cp-codebar"
-          value={current.id}
-          onValueChange={(v) => setTab(String(v))}
-        >
-          <div className="u-row cp-codehead">
-            <Tabs.List className="u-row cp-filetabs" aria-label="Files">
-              {files.map((f) => (
-                <Tabs.Tab key={f.id} value={f.id} className="cp-filetab">
-                  {f.label}
-                </Tabs.Tab>
-              ))}
-              <Tabs.Indicator className="u-tabs-indicator" />
-            </Tabs.List>
-            <span className="ds-grow" />
-            <Button
-              className="u-btn"
-              data-variant="ghost"
-              onClick={() => void copy(current.code, `${current.label} copied`)}
-            >
-              Copy
-            </Button>
-          </div>
-          <Tabs.Panel value={current.id}>
-            {/* Clamped with Show code, like each example below and the /ui pages. */}
-            <Collapsible.Root open={codeOpen} onOpenChange={setCodeOpen}>
-              <div className="cp-clamp" data-expanded={codeOpen || undefined}>
-                <Code code={current.code} lang={current.lang} id={codeId} />
-                {!codeOpen && <div aria-hidden="true" className="cp-fade" />}
-              </div>
-              <div className="u-row cp-clamp-foot">
-                <Collapsible.Trigger className="u-btn" data-variant="ghost" aria-controls={codeId}>
-                  {codeOpen ? 'Hide code' : 'Show code'}
-                </Collapsible.Trigger>
-              </div>
-            </Collapsible.Root>
-          </Tabs.Panel>
-        </Tabs.Root>
-      )}
+        {option && (
+          <label className="cp-option">
+            <input
+              type="checkbox"
+              checked={optionOn}
+              onChange={(e) => setOptionOn(e.currentTarget.checked)}
+            />
+            {option.label}
+          </label>
+        )}
+      </div>
+      {file && <Keyboard stage={stage} rows={keys} ids={ids} label={ctx.comp.label} />}
     </section>
+  )
+}
+
+/** The example's code under the framework tabs, and its animation sheet. */
+export function PreviewCode({ ctx, fw, raw }: { ctx: Ctx; fw: DocsFramework; raw: string }) {
+  const files = useMemo(() => previewFiles(ctx, fw, raw), [raw, ctx, fw])
+  const file = files.find((f) => f.id === 'file')
+  const sheet = files.find((f) => f.id === 'css')
+  const tabs = [
+    ...byBoardOrder(frameworks),
+    ...(hasWebExample(ctx.comp.file) ? [webFramework] : []),
+  ]
+  return (
+    <div className="cp-code">
+      <CodeBlock
+        code={file?.code ?? ''}
+        lang={file?.lang ?? fw.lang}
+        name={file?.label}
+        onCopied={counted(ctx)}
+        tabs={
+          <Tabs.List className="u-tabs" aria-label="Framework">
+            {tabs.map((f) => (
+              <Tabs.Tab key={f.id} value={f.id} className="u-tab" data-framework={f.id}>
+                {f.label}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        }
+      />
+      {sheet && (
+        <details className="u-details">
+          <summary>Animation stylesheet</summary>
+          <CodeBlock code={sheet.code} lang={sheet.lang} name={sheet.label} />
+        </details>
+      )}
+    </div>
   )
 }
 
@@ -273,7 +196,6 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
   const source = tab.extra?.source[fw.id] ?? ''
   const file = source ? tab.extra!.file : null
   const code = useMemo(() => (source ? exampleCode(source) : ''), [source])
-  const copy = useCopyText(ctx)
 
   // The state readout: the Root's `open` in the framework's name, when the example has a trigger.
   const data = ctx.data
@@ -305,8 +227,8 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
   }, [fw.id, openName])
 
   return (
-    <div className="u-card cp-example" data-example={tab.key}>
-      <div ref={hostRef} className="u-stage cp-stage cp-stage-example" data-ex-stage={tab.key}>
+    <div className="cp-example" data-example={tab.key}>
+      <div ref={hostRef} className="cp-stage cp-stage-example" data-ex-stage={tab.key}>
         {tab.extra && (
           <Stage page={ctx.comp.id} file={tab.extra.file} library={fw.id} className="cp-mount" />
         )}
@@ -318,19 +240,10 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
         )}
       </div>
       {file && (
-        <div className="cp-codebar">
-          <div className="u-row cp-codehead">
-            <span className="cp-filetab" data-current="">
-              {`${file}.${fw.ext}`}
-            </span>
-            <span className="ds-grow" />
-            <Button
-              className="u-btn"
-              data-variant="ghost"
-              onClick={() => void copy(code, `${file}.${fw.ext} copied`)}
-            >
-              Copy
-            </Button>
+        <div className="cp-example-code">
+          <div className="u-codebar">
+            <span className="u-codename">{`${file}.${fw.ext}`}</span>
+            <CopyButton text={code} said={`${file}.${fw.ext} copied`} onCopied={counted(ctx)} />
           </div>
           {/* The code shows clamped while closed, so there is no Panel: the trigger controls it. */}
           <Collapsible.Root open={expanded} onOpenChange={setExpanded}>
@@ -338,7 +251,7 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
               <Code code={code} lang={fw.lang} id={codeId} />
               {!expanded && <div aria-hidden="true" className="cp-fade" />}
             </div>
-            <div className="u-row cp-clamp-foot">
+            <div className="cp-clamp-foot">
               <Collapsible.Trigger className="u-btn" data-variant="ghost" aria-controls={codeId}>
                 {expanded ? 'Hide code' : 'Show code'}
               </Collapsible.Trigger>

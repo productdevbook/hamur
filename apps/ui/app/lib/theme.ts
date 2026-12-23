@@ -15,6 +15,15 @@ export const THEME_SCRIPT = `(function(){var t;try{t=localStorage.getItem('${THE
 
 const read = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
 
+const store = (choice: Theme | null) => {
+  try {
+    if (choice) localStorage.setItem(THEME_KEY, choice)
+    else localStorage.removeItem(THEME_KEY)
+  } catch {
+    // The theme still applies for this visit.
+  }
+}
+
 /** The current theme and a toggle that stores the choice. The prerendered HTML renders light. */
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>('light')
@@ -32,11 +41,51 @@ export function useTheme() {
     const next: Theme = read() === 'dark' ? 'light' : 'dark'
     document.documentElement.dataset.theme = next
     setTheme(next)
-    try {
-      localStorage.setItem(THEME_KEY, next)
-    } catch {
-      // The theme still applies for this visit.
-    }
+    store(next)
   }, [])
   return [theme, toggle] as const
+}
+
+const DARK = '(prefers-color-scheme: dark)'
+
+/**
+ * The reader's own choice, 'system' without one, and its setter; null in the prerendered HTML. The
+ * page follows the system while the choice is 'system'.
+ */
+export function useThemeChoice() {
+  const [choice, setChoice] = useState<Theme | 'system' | null>(null)
+  useEffect(() => {
+    const sync = () => {
+      let stored: string | null = null
+      try {
+        stored = localStorage.getItem(THEME_KEY)
+      } catch {
+        // Without storage the page follows the system.
+      }
+      setChoice(stored === 'light' || stored === 'dark' ? stored : 'system')
+    }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    })
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    if (choice !== 'system') return
+    const system = window.matchMedia(DARK)
+    const follow = () => {
+      document.documentElement.dataset.theme = system.matches ? 'dark' : 'light'
+    }
+    follow()
+    system.addEventListener('change', follow)
+    return () => system.removeEventListener('change', follow)
+  }, [choice])
+  const choose = useCallback((next: Theme | 'system') => {
+    store(next === 'system' ? null : next)
+    if (next !== 'system') document.documentElement.dataset.theme = next
+    setChoice(next)
+  }, [])
+  return [choice, choose] as const
 }

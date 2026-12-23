@@ -5,6 +5,7 @@
  */
 import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+import { codeKey } from './code-key'
 import { shikiLangs, shikiThemes, themedHtml } from './highlight'
 
 let highlighter: Promise<HighlighterCore> | undefined
@@ -22,4 +23,10 @@ export async function highlightOnServer(code: string, lang: string) {
   const html = themedHtml(await highlighter, code, lang)
   done.set(key, html)
   return html
+}
+
+/** The blocks' HTML by `codeKey`, as `Highlighted` (components/Code.tsx) takes it. */
+export async function highlightBlocks(blocks: { code: string; lang: string }[]) {
+  const html = await Promise.all(blocks.map((b) => highlightOnServer(b.code, b.lang)))
+  return Object.fromEntries(blocks.map((b, i) => [codeKey(b.code, b.lang), html[i]]))
 }

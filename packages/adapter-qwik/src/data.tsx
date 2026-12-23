@@ -33,6 +33,7 @@ import type {
 } from "hamur/app"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_ERROR, HAMUR_LEVEL, HAMUR_STATE, type SharedValue } from "./context.ts"
+import { rendered } from "./rendered.ts"
 import { type Context, NO_PATH, appOf, contextOf } from "./routing.tsx"
 import { useStarted } from "./started.tsx"
 import { routeAt, treeAt } from "./store.ts"
@@ -169,18 +170,37 @@ const bindings = new WeakMap<object, { key: string; stop: () => void }>()
 /** The results whose component is gone: a `refresh` that was still starting follows nothing for it. */
 const left = new WeakSet<object>()
 
+/** The results whose render as pending is not on the page yet: an answer that came first is written once it is. */
+const unpainted = new WeakMap<object, Promise<void>>()
+
+function write(app: AppContext, key: string, result: Result): void {
+  const entry = app.asyncData.get(key)
+  if (entry) Object.assign(result, snapshotOf(app, entry))
+}
+
+/** Holds the changes of `result` back until Qwik has written the render that shows it pending. */
+function paintFirst(app: AppContext, root: Element, result: Result): void {
+  const painted = rendered(root)
+  unpainted.set(result, painted)
+  void painted.then(() => {
+    if (unpainted.get(result) !== painted) return
+    unpainted.delete(result)
+    const bound = bindings.get(result)
+    if (bound) write(app, bound.key, result)
+  })
+}
+
 /** Writes entry `key` into `result` now and on each change, and has `router.refresh()` run it, leaving the key it followed before. */
 function bind(app: AppContext, key: string, result: Result): void {
   const bound = bindings.get(result)
   if (bound?.key === key || left.has(result)) return
   bound?.stop()
-  const write = () => {
-    const entry = app.asyncData.get(key)
-    if (entry) Object.assign(result, snapshotOf(app, entry))
+  const changed = () => {
+    if (!unpainted.has(result)) write(app, key, result)
   }
-  const stops = [app.asyncData.subscribe(key, write), app.asyncData.onRefresh(key, async () => result.refresh?.())]
+  const stops = [app.asyncData.subscribe(key, changed), app.asyncData.onRefresh(key, async () => result.refresh?.())]
   bindings.set(result, { key, stop: () => stops.forEach((stop) => stop()) })
-  write()
+  write(app, key, result)
 }
 
 /** Follows `key` from a task, which runs again after its cleanup only while the component is there. */
@@ -244,6 +264,7 @@ function asyncData<T, D>(
   }
   if (!isServer) {
     bind(app, key, result)
+    if (entry.status === "pending" && "root" in ctx) paintFirst(app, ctx.root, result)
     followed.value = key
   }
   const ready = result as QwikAsyncData<unknown, unknown>
