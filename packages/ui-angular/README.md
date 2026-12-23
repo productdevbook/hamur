@@ -3235,6 +3235,45 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Search Highlight
+
+`SearchHighlight` from `@hamur/ui-angular/search-highlight` is the array of `SearchHighlightRoot`
+(`hamurSearchHighlightRoot`), `SearchHighlightSearch` (`hamurSearchHighlightSearch`, a Search Field
+whose value is the query: put the Search Field's input, icon and clear inside), `SearchHighlightContent`,
+`SearchHighlightCount`, `SearchHighlightPrevious` and `SearchHighlightNext`. Put the last two on a
+`<button>`.
+
+```html
+<div hamurSearchHighlightRoot>
+  <div hamurSearchHighlightSearch>
+    <input hamurSearchFieldInput aria-label="Find" />
+  </div>
+  <div hamurSearchHighlightCount></div>
+  <button hamurSearchHighlightPrevious>Previous</button>
+  <button hamurSearchHighlightNext>Next</button>
+  <div hamurSearchHighlightContent>...</div>
+</div>
+```
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset around the Root has no
+effect on it. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Loading Overlay
 
 `LoadingOverlay` from `@hamur/ui-angular/loading-overlay` is the array of `LoadingOverlayRoot`

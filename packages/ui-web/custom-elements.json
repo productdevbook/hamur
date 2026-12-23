@@ -64131,6 +64131,431 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/search-highlight/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-search-highlight",
+          "attributes": [
+            {
+              "name": "query",
+              "fieldName": "query",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The default of `query`."
+            },
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "default": "-1",
+              "description": "The default of `index`."
+            },
+            {
+              "name": "case-sensitive",
+              "fieldName": "caseSensitive",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether upper and lower case differ."
+            },
+            {
+              "name": "accent-sensitive",
+              "fieldName": "accentSensitive",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a letter with an accent differs from the one without it."
+            },
+            {
+              "name": "whole-word",
+              "fieldName": "wholeWord",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether only whole words match."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "description": "The language of the content, for its lower case and its words: the document's by default."
+            },
+            {
+              "name": "min-length",
+              "fieldName": "minLength",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The number of characters from which the query is searched."
+            },
+            {
+              "name": "max-matches",
+              "fieldName": "maxMatches",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "The most matches marked and counted. With more, the count reads \"1000+\"."
+            },
+            {
+              "name": "loop",
+              "fieldName": "loop",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the first match follows the last one."
+            },
+            {
+              "name": "scroll-inset-block",
+              "fieldName": "scrollInsetBlock",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The space kept clear above and below a match that is scrolled to, for sticky bars, in px."
+            },
+            {
+              "name": "highlight-name",
+              "fieldName": "highlightName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"search-highlight\"",
+              "description": "The name of the highlight, for `::highlight()`. The current match has `-current` after it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "query",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `querychange` event. The searched text. To render an uncontrolled component, use `defaultQuery` instead."
+            },
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "default": "-1",
+              "description": "The current value; a write changes it with no `indexchange` event. The current match, from 0; `-1` without one. To render an uncontrolled component, use\n`defaultIndex` instead."
+            },
+            {
+              "kind": "field",
+              "name": "onCountChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the number of matches changes."
+            },
+            {
+              "kind": "field",
+              "name": "caseSensitive",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether upper and lower case differ.",
+              "attribute": "case-sensitive",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "accentSensitive",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a letter with an accent differs from the one without it.",
+              "attribute": "accent-sensitive",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "wholeWord",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether only whole words match.",
+              "attribute": "whole-word",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "description": "The language of the content, for its lower case and its words: the document's by default.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minLength",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The number of characters from which the query is searched.",
+              "attribute": "min-length",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxMatches",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "The most matches marked and counted. With more, the count reads \"1000+\".",
+              "attribute": "max-matches",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loop",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the first match follows the last one.",
+              "attribute": "loop",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scrollInsetBlock",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The space kept clear above and below a match that is scrolled to, for sticky bars, in px.",
+              "attribute": "scroll-inset-block",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "source",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The data of a windowed list in the Content, so the rows that are not rendered are searched too.\nEach row has its index in `data-index`. Keep the object the same while the data is."
+            },
+            {
+              "kind": "field",
+              "name": "onReveal",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called on a step with the element that holds the match, before it is scrolled to:\nopen what folds it. Elements with `hidden=\"until-found\"` and `<details>` are open already."
+            },
+            {
+              "kind": "field",
+              "name": "highlightName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"search-highlight\"",
+              "description": "The name of the highlight, for `::highlight()`. The current match has `-current` after it.",
+              "attribute": "highlight-name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The buttons' names, the Count's text and the announcements, in English by default. An empty text\nannounces nothing."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `next()`, `previous()`, `goTo(index)` and `refresh()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "querychange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `query` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "indexchange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `index` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-search-highlight-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Count",
+          "tagName": "hamur-search-highlight-count",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-search-highlight-previous",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-search-highlight-next",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-search-highlight-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-search-highlight",
+          "declaration": {
+            "name": "Root",
+            "module": "src/search-highlight/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-search-highlight-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/search-highlight/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-search-highlight-count",
+          "declaration": {
+            "name": "Count",
+            "module": "src/search-highlight/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-search-highlight-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/search-highlight/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-search-highlight-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/search-highlight/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-search-highlight-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/search-highlight/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

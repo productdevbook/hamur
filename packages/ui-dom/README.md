@@ -1177,6 +1177,48 @@ linked through the internal `root` option, its `input` and `keydown` the control
 committing the Field's validation through `NativeControl`, and its id registered as the Root's
 `input` slot for the Clear's `aria-controls`.
 
+## Search Highlight
+
+`search-highlight` exports `searchHighlightPrimitive` (Root, Content, Count, Previous, Next, and the
+`status` the Root renders as its last child), `searchHighlightTags`, `searchHighlightDocs`,
+`searchHighlightTree`, `searchHighlightCountText` (the Count's text when the app gives none) and
+`searchHighlightSearch`, the bound options of the Search part, which is Search Field's Root. A
+renderer provides a `createFieldBoundary()` at the Root, so the input does not join a Field or Form
+around it. The Content is searched once the Root and it are bound: the server renders no count.
+
+A change of the query or an option searches again after the Root's commit, and a changed Content once
+per frame (`MutationObserver`: nodes, text, `hidden`, `inert`, `open`, `data-index` and
+`data-search-highlight-ignore`; `refresh()` for a class or a style). The current match stays by its
+text node, else the nearest following one takes its place, in silence. Typing picks the first match in
+view and scrolls only to one that is not. A step opens the folds around its match, calls `onReveal`
+with the element that holds it, and scrolls; an open the owner cancels leaves the match where it is,
+and the next step goes past it. A controlled `index` is shown when the app gives it back.
+
+With a `source` the data is searched, a step to a row that is not rendered calls `scrollToIndex` and
+waits for its `[data-index]`, and only rendered rows are marked. `test/primitive/search-highlight.test.ts`
+covers the state with a stand-in for the Highlight API; `test/search-highlight-browser.test.ts` needs a
+browser (`VITEST_ENV=chromium`).
+
+What it is built on is for other components too:
+
+- `text-walk`: `walkText(root)` reads the rendered text of a region as one string with `TEXT_BREAK`
+  between blocks, with what a find can open and without what is not rendered or `inert`;
+  `createTextRange` makes a `Range` of two offsets and `getTextOffset` goes back.
+- `highlight-registry`: `createTextHighlight(window, name, priority)` marks ranges in the page's one
+  highlight of that name. Each owner adds and removes only its own, the last one takes the highlight
+  away, and without the API nothing is marked.
+- `scroll-range`: `scrollRangeIntoView(range, { insetBlock })` through every scroll box around it, at
+  once; `isRangeInView`, `getScrollers` and `getScrollerView`.
+- `reveal`: `getFolds` and `revealNode` open `hidden="until-found"` (with a `beforematch`) and
+  `<details>` around a node.
+- `bound-root`: a part that is another component's Root. The owner's module exports a `BoundRoot`, the
+  options it fixes; a renderer renders that Root with the part's props and then `getBoundOptions`, or
+  keeps its instance on them with `bindRoot`. The handlers must be the same functions each time, and
+  pass the details on as `shared`, so one cancel stops both.
+- `field-boundary`: `createFieldBoundary(given)` is what a renderer provides in place of its Field,
+  labelable scope, Form and Fieldset for the controls a component renders itself. They register
+  nowhere; `given` names, describes, disables and marks them invalid.
+
 ## Tour
 
 `tour` exports `TourController` (constructed with `getParams()`, `sync()` after every render,

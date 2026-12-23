@@ -56,6 +56,7 @@ import { Scheduler } from '@base-ui/react/scheduler'
 import { ScrollArea } from '@base-ui/react/scroll-area'
 import { SegmentGroup } from '@base-ui/react/segment-group'
 import { SearchField } from '@base-ui/react/search-field'
+import * as SearchHighlightModule from '@base-ui/react/search-highlight'
 import { Select } from '@base-ui/react/select'
 import { Separator } from '@base-ui/react/separator'
 import { Slider } from '@base-ui/react/slider'
@@ -390,6 +391,7 @@ const components: Record<string, unknown> = {
   ScrollArea,
   SegmentGroup,
   SearchField,
+  SearchHighlight: (SearchHighlightModule as Record<string, any>).SearchHighlight,
   Select,
   Separator,
   DirectionProbe,

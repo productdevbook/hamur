@@ -99,6 +99,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { SearchHighlight } from '../../src/search-highlight'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -1092,6 +1093,18 @@ export const compositions: Composition[] = [
         h('h3', [h(LinkCard.Link, { href: '#post' }, () => 'Title')]),
         h('p', 'Text'),
         h('button', { type: 'button' }, 'Save'),
+      ]),
+    ],
+  },
+  {
+    name: 'SearchHighlight',
+    render: () => [
+      h(SearchHighlight.Root, { defaultQuery: 'Saved' }, () => [
+        h(SearchHighlight.Search, null, () => [h(SearchField.Input, { 'aria-label': 'Find' })]),
+        h(SearchHighlight.Count),
+        h(SearchHighlight.Previous, null, () => 'Previous'),
+        h(SearchHighlight.Next, null, () => 'Next'),
+        h(SearchHighlight.Content, null, () => 'Saved addresses'),
       ]),
     ],
   },

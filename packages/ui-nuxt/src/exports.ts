@@ -785,6 +785,14 @@ export const components: Record<string, string[]> = {
     'ScrollAreaViewport',
   ],
   'search-field': ['SearchFieldClear', 'SearchFieldIcon', 'SearchFieldInput', 'SearchFieldRoot'],
+  'search-highlight': [
+    'SearchHighlightContent',
+    'SearchHighlightCount',
+    'SearchHighlightNext',
+    'SearchHighlightPrevious',
+    'SearchHighlightRoot',
+    'SearchHighlightSearch',
+  ],
   'segment-group': ['SegmentGroupIndicator', 'SegmentGroupItem', 'SegmentGroupRoot'],
   select: [
     'SelectArrow',

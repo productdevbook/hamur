@@ -91,6 +91,7 @@
 @import './styles/Scheduler.css';
 @import './styles/ScrollArea.css';
 @import './styles/SearchField.css';
+@import './styles/SearchHighlight.css';
 @import './styles/SegmentGroup.css';
 @import './styles/Select.css';
 @import './styles/Separator.css';

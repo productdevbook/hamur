@@ -5627,6 +5627,37 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'search-highlight',
+    label: 'Search Highlight',
+    group: 'Inputs',
+    blurb: 'Finds text in a region of the page, marks the matches and steps through them.',
+    more: 'Enter and Shift+Enter move between matches; the page’s DOM is not changed.',
+    parts: ['Root', 'Search', 'Content', 'Count', 'Previous', 'Next'],
+    keys: [
+      ['Enter', 'Goes to the next match'],
+      ['Shift+Enter', 'Goes to the previous match'],
+      ['Escape', 'Clears the search'],
+    ],
+  },
+  {
+    id: 'search-highlight-folded',
+    label: 'Search Highlight Folded',
+    group: 'Inputs',
+    blurb: 'Matches inside a collapsed panel and a closed details element.',
+    more: 'A folded match is counted while typing and opened on the step that reaches it.',
+    parts: ['Root', 'Search', 'Content', 'Count', 'Previous', 'Next'],
+    keys: [['Enter', 'Opens what folds the match and goes to it']],
+  },
+  {
+    id: 'search-highlight-virtualized',
+    label: 'Search Highlight Virtualized',
+    group: 'Inputs',
+    blurb: 'Ten thousand rows searched through their data while a few are rendered.',
+    more: 'source gives each row’s text and scrolls to it, so the count covers every row.',
+    parts: ['Root', 'Search', 'Content', 'Count', 'Previous', 'Next'],
+    keys: [['Enter', 'Renders the row of the next match and goes to it']],
+  },
+  {
     id: 'search-field-filter',
     label: 'Search Field Filter',
     group: 'Inputs',
@@ -6697,6 +6728,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'search-highlight',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6738,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

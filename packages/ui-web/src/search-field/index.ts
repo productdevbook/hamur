@@ -5,6 +5,7 @@ import {
   searchFieldTags,
 } from '@hamur/ui-dom/search-field'
 import { followInstance, instanceOf, provideInstance } from '../internals/composite'
+import { ELEMENT_PREFIX } from '../internals/prefix'
 import { fieldOf } from '../internals/field'
 import { FIELD, defineControl, followContext } from '../internals/form'
 import { authorNamed } from '../internals/labels'
@@ -13,6 +14,8 @@ import { textControl } from '../internals/text'
 
 // The root is defined first: an Input reads its root's instance when it upgrades.
 const root = defineParts(searchFieldPrimitive, searchFieldTags, {
+  // Search Highlight's Search is a Search Field Root under its own name.
+  roots: [`${ELEMENT_PREFIX}-search-highlight-search`],
   parts: {
     root: {
       options: (host) => ({ fieldDisabled: Boolean(fieldOf(host).disabled) }),

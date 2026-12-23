@@ -96,6 +96,10 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`search-highlight` has its fixtures in `src/search-highlight/fixtures.tsx` (a Root with a Search, Count,
+Previous, Next and a Content; folds, a windowed list by hand and one of a Virtualizer, a scroller, and a
+stand-in for the Highlight API, which jsdom lacks) and its cases in
+`src/search-highlight/SearchHighlight.test.tsx`; scrolling runs in the browsers only.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

@@ -180,6 +180,7 @@ const ROUTED_WHEN_PORTED = [
   'log',
   'link-card',
   'loading-overlay',
+  'search-highlight',
 ]
 
 /**

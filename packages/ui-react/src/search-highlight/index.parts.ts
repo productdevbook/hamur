@@ -1,0 +1,6 @@
+export { SearchHighlightRoot as Root } from './root/SearchHighlightRoot'
+export { SearchHighlightSearch as Search } from './search/SearchHighlightSearch'
+export { SearchHighlightContent as Content } from './content/SearchHighlightContent'
+export { SearchHighlightCount as Count } from './count/SearchHighlightCount'
+export { SearchHighlightPrevious as Previous } from './previous/SearchHighlightPrevious'
+export { SearchHighlightNext as Next } from './next/SearchHighlightNext'

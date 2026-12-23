@@ -9449,6 +9449,8 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+  ])
+}
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
@@ -9504,6 +9506,8 @@ export function logCover() {
     ...[110, 80, 120, 66].flatMap((length, k) => [bar(x0 + 10, 20 + 14 * k, length, 4)]),
     rect(x0 + 38, 70, 64, 15, 7.5, 'part tintp'),
     bar(x0 + 54, 77.5, 32, 3.5, 'bar dk'),
+  ])
+}
 // ════ Link Card ══════════════════════════════════════════════════════════════════════════════
 // Root a card whose whole surface follows the Link in its title; the text stays selectable and
 // the button in its footer is its own target
@@ -9597,5 +9601,59 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+export function searchHighlightDrawing() {
+  const x0 = 60,
+    w = 340,
+    top = 112
+  return frame({
+    name: 'Search Highlight',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-searching'],
+      ['Search', 'Search Field Root'],
+      ['Count', 'div · aria-hidden'],
+      ['Previous', 'button'],
+      ['Next', 'button'],
+      ['Content', 'div · ::highlight()'],
+    ],
+    body: [
+      rect(x0, 40, 190, 30, 6, 'part'),
+      bar(x0 + 14, 55, 60, 6),
+      text(x0 + 228, 59, '2/3', 'val'),
+      rect(x0 + 270, 42, 28, 26, 5, 'part'),
+      rect(x0 + 306, 42, 28, 26, 5, 'part'),
+      rect(x0, top, w, 150, 6, 'part'),
+      bar(x0 + 16, top + 26, 200, 6),
+      rect(x0 + 96, top + 20, 44, 12, 2, 'part tintp'),
+      bar(x0 + 16, top + 56, 260, 6),
+      bar(x0 + 16, top + 86, 170, 6),
+      rect(x0 + 40, top + 78, 44, 16, 2, 'part fw'),
+      bar(x0 + 16, top + 116, 230, 6),
+      rect(x0 + 150, top + 110, 44, 12, 2, 'part tintp'),
+      text(x0, 24, '[data-searching] · [data-no-results]', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w, 30],
+      [2, x0 + 190, 48],
+      [3, x0 + 228, 68],
+      [4, x0 + 284, 68],
+      [5, x0 + 320, 68],
+      [6, x0 + w, top + 40],
+    ],
+  })
+}
+export function searchHighlightCover() {
+  return cover('Search Highlight', [
+    rect(52, 12, 176, 76, 6, 'part'),
+    bar(66, 28, 130, 4),
+    rect(94, 22, 30, 12, 2, 'part tintp'),
+    bar(66, 50, 148, 4),
+    rect(130, 44, 30, 12, 2, 'part fw'),
+    bar(66, 72, 112, 4),
+    rect(72, 66, 30, 12, 2, 'part tintp'),
   ])
 }

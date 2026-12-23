@@ -108,6 +108,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SearchHighlight } from '../../src/search-highlight'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1558,6 +1559,20 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  SearchHighlight: {
+    covers: ['search-highlight'],
+    render: () => (
+      <SearchHighlight.Root defaultQuery="Saved">
+        <SearchHighlight.Search>
+          <SearchField.Input aria-label="Find" />
+        </SearchHighlight.Search>
+        <SearchHighlight.Count />
+        <SearchHighlight.Previous>Previous</SearchHighlight.Previous>
+        <SearchHighlight.Next>Next</SearchHighlight.Next>
+        <SearchHighlight.Content>Saved addresses</SearchHighlight.Content>
+      </SearchHighlight.Root>
     ),
   },
   BottomNavigation: {

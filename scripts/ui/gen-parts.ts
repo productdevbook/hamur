@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'search-highlight',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'search-highlight',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -971,6 +973,29 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     },
     exports: [
       "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
+    ],
+  },
+  'search-highlight': {
+    typedRef: true,
+    skip: ['status'],
+    before: { from: '../searchHighlightParts.svelte', name: 'useSearchHighlightRoot' },
+    hooks: {
+      previous: { from: '../searchHighlightParts.svelte', name: 'useSearchHighlightStep' },
+      next: { from: '../searchHighlightParts.svelte', name: 'useSearchHighlightStep' },
+    },
+    content: {
+      root: {
+        from: '../SearchHighlightRootContent.svelte',
+        name: 'SearchHighlightRootContent',
+      },
+      count: {
+        from: '../SearchHighlightCountContent.svelte',
+        name: 'SearchHighlightCountContent',
+      },
+    },
+    exports: [
+      "export { default as Search } from '../SearchHighlightSearch.svelte'",
+      "export type { SearchHighlightRootProps, SearchHighlightRootState, SearchHighlightRootActions, SearchHighlightRootQueryChangeEventDetails, SearchHighlightRootIndexChangeEventDetails, SearchHighlightRootCountChangeEventDetails, SearchHighlightSearchProps, SearchHighlightSearchState, SearchHighlightContentProps, SearchHighlightContentState, SearchHighlightCountProps, SearchHighlightCountState, SearchHighlightPreviousProps, SearchHighlightPreviousState, SearchHighlightNextProps, SearchHighlightNextState, SearchHighlightLabels, SearchHighlightSource } from '../types'",
     ],
   },
   'skip-nav-link': {
@@ -4487,6 +4512,18 @@ const ANGULAR_NAMES: Record<
       hooks: { from: '../loadingOverlayParts', name: 'injectLoadingOverlayRoot' },
       afterContent: { from: '../loadingOverlayParts', name: 'appendLoadingOverlayStatus' },
     },
+    status: { skip: true },
+  },
+  'search-highlight': {
+    root: {
+      hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightRoot' },
+      providers: [{ from: '../searchHighlightParts', name: 'searchHighlightBoundary' }],
+      types: { onReveal: '{ value: Element }' },
+      afterContent: { from: '../searchHighlightParts', name: 'appendSearchHighlightStatus' },
+    },
+    count: { hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightCount' } },
+    previous: { hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightStep' } },
+    next: { hooks: { from: '../searchHighlightParts', name: 'injectSearchHighlightStep' } },
     status: { skip: true },
   },
   header: {

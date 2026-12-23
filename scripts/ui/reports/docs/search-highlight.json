@@ -1,0 +1,1866 @@
+{
+  "component": "SearchHighlight",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/search-highlight.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/search-highlight/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/search-highlight/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/search-highlight/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/search-highlight/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/search-highlight/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Root",
+      "export": "SearchHighlightRoot",
+      "description": "Finds a text in the Content, marks its matches and moves between them.\nRenders a `<div>` element, with the status region as its last child.",
+      "props": [
+        {
+          "name": "query",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The searched text. To render an uncontrolled component, use `defaultQuery` instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "query",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "query",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "query",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "query",
+              "via": "input"
+            },
+            "solid": {
+              "name": "query",
+              "via": "prop"
+            },
+            "web": {
+              "name": "query",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultQuery",
+          "type": "string",
+          "default": "''",
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultQuery",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultQuery",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultQuery",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultQuery",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultQuery",
+              "via": "prop"
+            },
+            "web": {
+              "name": "query",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onQueryChange",
+          "type": "((query: string, eventDetails: { reason: \"none\" | \"clear-press\" | \"escape-key\" | \"form-reset\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onQueryChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "queryChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onQueryChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "queryChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onQueryChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "querychange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "index",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The current match, from 0; `-1` without one. To render an uncontrolled component, use\n`defaultIndex` instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "index",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "index",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "index",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "index",
+              "via": "input"
+            },
+            "solid": {
+              "name": "index",
+              "via": "prop"
+            },
+            "web": {
+              "name": "index",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultIndex",
+          "type": "number",
+          "default": "-1",
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultIndex",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultIndex",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultIndex",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultIndex",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultIndex",
+              "via": "prop"
+            },
+            "web": {
+              "name": "index",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onIndexChange",
+          "type": "((index: number, eventDetails: { reason: \"imperative-action\" | \"keyboard\" | \"previous-press\" | \"next-press\" | \"query\" | \"content\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onIndexChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "indexChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onIndexChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "indexChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onIndexChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "indexchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "onCountChange",
+          "type": "((count: number, eventDetails: SearchHighlightCountChangeDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the number of matches changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onCountChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "countChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onCountChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "countChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onCountChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onCountChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "caseSensitive",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether upper and lower case differ.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "caseSensitive",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "caseSensitive",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "caseSensitive",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "caseSensitive",
+              "via": "input"
+            },
+            "solid": {
+              "name": "caseSensitive",
+              "via": "prop"
+            },
+            "web": {
+              "name": "case-sensitive",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "accentSensitive",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether a letter with an accent differs from the one without it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "accentSensitive",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "accentSensitive",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "accentSensitive",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "accentSensitive",
+              "via": "input"
+            },
+            "solid": {
+              "name": "accentSensitive",
+              "via": "prop"
+            },
+            "web": {
+              "name": "accent-sensitive",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "wholeWord",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether only whole words match.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "wholeWord",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "wholeWord",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "wholeWord",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "wholeWord",
+              "via": "input"
+            },
+            "solid": {
+              "name": "wholeWord",
+              "via": "prop"
+            },
+            "web": {
+              "name": "whole-word",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The language of the content, for its lower case and its words: the document's by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minLength",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The number of characters from which the query is searched.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minLength",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minLength",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minLength",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minLength",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minLength",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-length",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxMatches",
+          "type": "number",
+          "default": "1000",
+          "required": false,
+          "description": "The most matches marked and counted. With more, the count reads \"1000+\".",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxMatches",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxMatches",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxMatches",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxMatches",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxMatches",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-matches",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "loop",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the first match follows the last one.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loop",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loop",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "loop",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loop",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loop",
+              "via": "prop"
+            },
+            "web": {
+              "name": "loop",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "scrollInsetBlock",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "The space kept clear above and below a match that is scrolled to, for sticky bars, in px.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "scrollInsetBlock",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "scrollInsetBlock",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "scrollInsetBlock",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "scrollInsetBlock",
+              "via": "input"
+            },
+            "solid": {
+              "name": "scrollInsetBlock",
+              "via": "prop"
+            },
+            "web": {
+              "name": "scroll-inset-block",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "source",
+          "type": "SearchHighlightSource",
+          "default": null,
+          "required": false,
+          "description": "The data of a windowed list in the Content, so the rows that are not rendered are searched too.\nEach row has its index in `data-index`. Keep the object the same while the data is.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "source",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "source",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "source",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "source",
+              "via": "input"
+            },
+            "solid": {
+              "name": "source",
+              "via": "prop"
+            },
+            "web": {
+              "name": "source",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onReveal",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Event handler called on a step with the element that holds the match, before it is scrolled to:\nopen what folds it. Elements with `hidden=\"until-found\"` and `<details>` are open already.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onReveal",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "reveal",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onReveal",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "reveal",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onReveal",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onReveal",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "highlightName",
+          "type": "string",
+          "default": "'search-highlight'",
+          "required": false,
+          "description": "The name of the highlight, for `::highlight()`. The current match has `-current` after it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "highlightName",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightName",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "highlightName",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightName",
+              "via": "input"
+            },
+            "solid": {
+              "name": "highlightName",
+              "via": "prop"
+            },
+            "web": {
+              "name": "highlight-name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<SearchHighlightLabels>",
+          "default": null,
+          "required": false,
+          "description": "The buttons' names, the Count's text and the announcements, in English by default. An empty text\nannounces nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<SearchHighlightRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `next()`, `previous()`, `goTo(index)` and `refresh()`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: SearchHighlightRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchHighlightRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchHighlightRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:query",
+            "reason": "v-model of `query`"
+          },
+          {
+            "name": "update:index",
+            "reason": "v-model of `index`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-highlight",
+      "dataAttributes": [
+        {
+          "name": "data-searching",
+          "description": "Present while the query is long enough to be searched."
+        },
+        {
+          "name": "data-no-results",
+          "description": "Present while the query is searched and nothing matches."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Search",
+      "export": "SearchHighlightSearch",
+      "description": "A Search Field whose value is the query: put its Input, Icon and Clear inside. Enter goes to\nthe next match and Shift+Enter to the previous one.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the input and the clear button should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to change the value.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the application is loading results.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loading",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "loading",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loading",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loading",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "labels",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "The texts of the search field.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: SearchHighlightSearchState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchHighlightSearchState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchHighlightSearchState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-filled",
+          "description": "Present while the query is not empty."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present while the search field is disabled."
+        },
+        {
+          "name": "data-loading",
+          "description": "Present while the application is loading results."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present while the search field is read-only."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Content",
+      "export": "SearchHighlightContent",
+      "description": "The region that is searched. Its elements are not changed; an element with\n`data-search-highlight-ignore` is left out.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SearchHighlightContentState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchHighlightContentState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchHighlightContentState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-highlight-content",
+      "dataAttributes": [
+        {
+          "name": "data-searching",
+          "description": "Present while the query is long enough to be searched."
+        },
+        {
+          "name": "data-no-results",
+          "description": "Present while the query is searched and nothing matches."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Count",
+      "export": "SearchHighlightCount",
+      "description": "The position of the current match and the number of matches, hidden from assistive technology,\nwhich gets them from the status region.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SearchHighlightCountState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchHighlightCountState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchHighlightCountState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-highlight-count",
+      "dataAttributes": [
+        {
+          "name": "data-searching",
+          "description": "Present while the query is long enough to be searched."
+        },
+        {
+          "name": "data-no-results",
+          "description": "Present while the query is searched and nothing matches."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Previous",
+      "export": "SearchHighlightPrevious",
+      "description": "Goes to the previous match.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: SearchHighlightPreviousState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchHighlightPreviousState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchHighlightPreviousState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-highlight-previous",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present while there is no match to go to."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Next",
+      "export": "SearchHighlightNext",
+      "description": "Goes to the next match.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: SearchHighlightNextState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchHighlightNextState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchHighlightNextState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-highlight-next",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present while there is no match to go to."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "vue:Search:disabled:missing",
+      "message": "vue Search lacks `disabled` (expected `disabled`)",
+      "allowed": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+      "tracked": null
+    },
+    {
+      "id": "vue:Search:readOnly:missing",
+      "message": "vue Search lacks `readOnly` (expected `readOnly`)",
+      "allowed": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+      "tracked": null
+    },
+    {
+      "id": "vue:Search:loading:missing",
+      "message": "vue Search lacks `loading` (expected `loading`)",
+      "allowed": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+      "tracked": null
+    },
+    {
+      "id": "vue:Search:labels:missing",
+      "message": "vue Search lacks `labels` (expected `labels`)",
+      "allowed": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+      "tracked": null
+    },
+    {
+      "id": "vue:Search:render:missing",
+      "message": "vue Search lacks `render` (expected `render`)",
+      "allowed": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Search",
+      "message": "web has no Search part",
+      "allowed": "The web element of Search is a Search Field Root under its own element name, so this component's generated manifest declares no element for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

@@ -2703,6 +2703,8 @@ export const residues: Record<string, Residue> = {
   'link-card': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
+  // A Search with its Input, the Count, Previous, Next, the Content and the status region (`searchHighlightTree`).
+  'search-highlight': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],

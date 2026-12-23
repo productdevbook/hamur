@@ -468,7 +468,9 @@ dom's `logPrimitive` (`src/log/`): the Viewport renders the prehydration script 
 and the Status takes no children, since the primitive writes them. `link-card` (not upstream) is
 `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`); the Root's handlers for a press run after
 the React handlers inside it. `loading-overlay` (not upstream) is `createParts` over dom's `loadingOverlayPrimitive`
-(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`). Nothing else here differs
+(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`). `search-highlight` (not
+upstream) is `createParts` over dom's `searchHighlightPrimitive` (`src/search-highlight/`), with Search rendering
+`SearchField.Root` over the query; the Root hides the Field, Form and Fieldset around it. Nothing else here differs
 from upstream's exports.
 
 ## Color Mode
@@ -790,6 +792,31 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-react/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset around the Root has no
+effect on it. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
 }
 ```
 

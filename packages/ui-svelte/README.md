@@ -1319,6 +1319,33 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Search Highlight
+
+`import { SearchHighlight } from '@hamur/ui-svelte/search-highlight'`: `SearchHighlight.Root` around
+`.Search` (a Search Field whose value is the query: put its Input, Icon and Clear inside), `.Content`
+(the region that is searched), `.Count`, `.Previous` and `.Next`.
+
+The parts other than `Search` are generated over dom's `searchHighlightPrimitive` (`bun scripts/ui/gen-parts.ts search-highlight --framework svelte`). `Count` takes a `children` snippet of its state.
+
+Matches are painted with the CSS Custom Highlight API, so the elements in the Content are not changed.
+Enter goes to the next match and Shift+Enter to the previous one; a step scrolls the match into view
+and opens a closed `<details>` or `hidden="until-found"` element around it. The Root's last child is a
+status region that announces the number of matches. A Field, Form or Fieldset around the Root has no
+effect on it. An element with `data-search-highlight-ignore` is not searched.
+
+The page styles the two highlights:
+
+```css
+::highlight(search-highlight) {
+  background-color: #fde68a;
+  color: black;
+}
+::highlight(search-highlight-current) {
+  background-color: #f97316;
+  color: black;
+}
+```
+
 ## Loading Overlay
 
 `import { LoadingOverlay } from '@hamur/ui-svelte/loading-overlay'`: `LoadingOverlay.Root`,

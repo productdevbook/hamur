@@ -1140,6 +1140,26 @@ empty), the state of the Root, Clear and Icon, the texts (`DEFAULT_SEARCH_FIELD_
 (`keyboard`). `SEARCH_FIELD_DEFAULTS` is in `spec/search-field.ts`. `test/search-field.test.ts`
 checks the props, the key action, the Clear's presence, the labels and the details.
 
+## Search Highlight
+
+`search-highlight.ts` holds the decisions of Search Highlight, a component upstream does not have:
+`SEARCH_HIGHLIGHT_DEFAULTS`, the texts (`DEFAULT_SEARCH_HIGHLIGHT_LABELS`,
+`getSearchHighlightCountText` "3/12", `getSearchHighlightResultsText` "12 results",
+`getSearchHighlightAnnouncement` "3 of 12: the text around it"; `results` and `announcement` may be
+functions, an empty text is not announced), whether a query is searched
+(`isSearchHighlightQuery`), the next match (`getSearchHighlightStep`, `-1` past an end without
+`loop`), the one that stays current when the content changes (`getSearchHighlightNearest`) and the
+rendered match that stands for one of a row's data (`getSearchHighlightOrdinal`). The reasons `query`
+and `content` are in `reasons.ts`. `test/search-highlight.test.ts` covers them.
+
+`text-match.ts` finds a query in any text. `findTextMatches(text, query, options)` returns
+`[start, end]` offsets of the text as given, whatever folding does to its length: case in `locale`
+(`toLowerCase` without one), and accents, but not the marks that make another letter (Indic vowel
+signs, kana voicing). A run of whitespace equals one space, a soft hyphen is passed, matches do not
+overlap, and none ends inside a grapheme. `wholeWord` asks `Intl.Segmenter`, so it knows the words of
+scripts without spaces. No match crosses `TEXT_BREAK`, which dom's text walk puts between blocks.
+`getTextMatchContext` is the text around a match in its block. `test/text-match.test.ts` covers both.
+
 ## Tour
 
 `tour.ts` holds the decisions of Tour, a component upstream does not have

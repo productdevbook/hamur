@@ -721,6 +721,15 @@
     "angular:Input:dirName:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
     "angular:Root:onSearch:missing": "`onSearch` is a function input in Angular, not a `search` output: whether it is given decides what Enter does, which an output cannot tell, and an output named `search` would also receive the native `search` event a `type=\"search\"` input bubbles (log/search-field.md, As built: Angular)."
   },
+  "search-highlight": {
+    "vue:Search:disabled:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "vue:Search:readOnly:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "vue:Search:loading:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "vue:Search:labels:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "vue:Search:render:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
+    "web:Search": "The web element of Search is a Search Field Root under its own element name, so this component's generated manifest declares no element for it.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "sidebar": {
     "web:GroupLabel": "The element exists (`hamur-sidebar-group-label`); this data names a part of the `group/` folder by its slot alone (`Label`), or the folder and the slot when that name is taken, so it reads it under another name.",
     "web:GroupAction": "The element exists (`hamur-sidebar-group-action`); this data names a part of the `group/` folder by its slot alone (`Action`), or the folder and the slot when that name is taken, so it reads it under another name.",

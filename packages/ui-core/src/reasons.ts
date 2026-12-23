@@ -69,3 +69,5 @@ export const reducedMotion = 'reduced-motion' as const
 export const media = 'media' as const
 export const todayPress = 'today-press' as const
 export const storage = 'storage' as const
+export const query = 'query' as const
+export const content = 'content' as const

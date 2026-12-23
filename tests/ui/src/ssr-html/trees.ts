@@ -68,6 +68,7 @@ import { ratingTree } from '../../../../packages/ui-dom/src/rating'
 import { ratingDisplayTree } from '../../../../packages/ui-dom/src/rating-display'
 import { scrollAreaTree } from '../../../../packages/ui-dom/src/scroll-area'
 import { searchFieldTree } from '../../../../packages/ui-dom/src/search-field'
+import { searchHighlightTree } from '../../../../packages/ui-dom/src/search-highlight'
 import { segmentGroupTree } from '../../../../packages/ui-dom/src/segment-group'
 import { selectTree } from '../../../../packages/ui-dom/src/select'
 import { signaturePadTree } from '../../../../packages/ui-dom/src/signature-pad'
@@ -196,6 +197,7 @@ export const trees: Record<string, PartTree> = {
   'rating-display': ratingDisplayTree,
   'scroll-area': scrollAreaTree,
   'search-field': searchFieldTree,
+  'search-highlight': searchHighlightTree,
   'segment-group': segmentGroupTree,
   select: selectTree,
   separator: separatorTree,

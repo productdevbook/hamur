@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SearchHighlight } from '../../src/search-highlight'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
@@ -2307,6 +2308,20 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurImageCompareBefore>Before</div>
       <div hamurImageCompareAfter>After</div>
       <div hamurImageCompareHandle aria-label="Comparison"></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'search-highlight': root(
+    [SearchHighlight, SearchField],
+    `
+    <div hamurSearchHighlightRoot defaultQuery="Saved">
+      <div hamurSearchHighlightSearch>
+        <input hamurSearchFieldInput aria-label="Find" />
+      </div>
+      <div hamurSearchHighlightCount></div>
+      <button hamurSearchHighlightPrevious>Previous</button>
+      <button hamurSearchHighlightNext>Next</button>
+      <div hamurSearchHighlightContent>Saved addresses</div>
     </div>
     <p>after</p>`,
   ),
