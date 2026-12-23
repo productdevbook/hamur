@@ -343,7 +343,11 @@ export async function runDev(
   await publicSources(hamur)
   const devHandlers = await loadDevHandlers(hamur)
 
-  const clientLoads = createClientLoads(() => virtual.tick())
+  const appPath = fromRealPath(rootDirs)
+  const clientLoads = createClientLoads(
+    () => virtual.tick(),
+    (file) => pageFiles(hamur.routes).has(appPath(file)),
+  )
   const expectLoads = (files: string[], eager = false): Promise<void> =>
     hamur.options.devServer.hmr ? clientLoads.expect(files, eager).catch(report) : Promise.resolve()
   const virtual = createDevVirtual(
@@ -524,7 +528,6 @@ export async function runDev(
   ])
   const configDir = options.configFile === undefined ? undefined : resolve(options.rootDir)
   const envFiles = new Set(layered.map(({ srcDir }) => join(srcDir, "env.ts")))
-  const appPath = fromRealPath(rootDirs)
   const toolsDirs = hamur.options.experimental.webmcp ? layered.map((dirs) => join(dirs.srcDir, "tools")) : []
   const inTools = (file: string) => toolsDirs.some((dir) => isInside(file, dir))
   const policyDirs = [...layered.map((dirs) => join(dirs.serverDir, "policies")), ...modulePolicyDirs]

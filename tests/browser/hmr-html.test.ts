@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { rename, unlink } from "node:fs/promises"
 import { join } from "node:path"
 import { browserDescribe, browserTest, dev, devFixture, devPlayground, editFile, SERVER_TIMEOUT } from "./runner.ts"
 
@@ -170,6 +171,41 @@ export default function Metadata() { return "<h1>Body</h1>" }
       await editFile(server.root, file, (text) => text.replace("Body", "Updated"))
       await page.waitForPage("Updated", "/metadata")
       expect(page.documents).toHaveLength(before)
+    },
+  )
+})
+
+browserDescribe("hamur dev, a removed page", () => {
+  let server: Awaited<ReturnType<typeof dev>>
+  const file = "app/pages/items/demo.ts"
+  const moved = "app/pages/items/moved.ts"
+  const source = (text: string) => `export default function Item() { return "<h1>${text}</h1>" }\n`
+  beforeAll(async () => {
+    server = await devFixture("page-reads-html", "removed", async (root) => {
+      await Bun.write(join(root, "app/pages/items/[id].ts"), source("Fallback"))
+      await Bun.write(join(root, file), source("Original"))
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+
+  browserTest(
+    "renaming and deleting the open page show its fallback without an error from the old route table",
+    { label: "html-removed-page", origin: () => server.origin, output: () => server?.output() ?? "" },
+    async (page) => {
+      await page.goto("/items/demo")
+      await page.waitForPage("Original", "/items/demo")
+      await rename(join(server.root, file), join(server.root, moved))
+      await page.waitForPage("Fallback", "/items/demo")
+      await page.settle()
+      await page.goto("/items/moved")
+      await page.waitForPage("Original", "/items/moved")
+      await unlink(join(server.root, moved))
+      await page.waitForPage("Fallback", "/items/moved")
+      await page.settle()
+      await Bun.write(join(server.root, moved), source("Restored"))
+      await page.waitForPage("Restored", "/items/moved")
+      expect(server.output()).not.toMatch(/ENOENT|Could not resolve/)
+      expect(page.problems()).toEqual([])
     },
   )
 })
