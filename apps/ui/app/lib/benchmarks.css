@@ -43,7 +43,7 @@
   text-align: left;
   cursor: pointer;
 }
-.bm-pick button:hover {
+.bm-pick button:not([aria-pressed='true']):hover {
   background: rgb(255 255 255 / 0.35);
 }
 .bm-pick [aria-pressed='true'] {
