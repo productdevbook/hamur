@@ -1,5 +1,6 @@
 import { useRuntimeConfig, useSeoMeta, useSiteConfig } from "@hamur/adapter-html"
 import { defineOgImage } from "@hamur/og-image/html"
+import { SOCIAL } from "./brand.ts"
 import type { ObjectName } from "./objects.ts"
 
 /** What the picture of a page shows besides its title. */
@@ -28,5 +29,6 @@ export function useSocial(title: string | undefined, description: string | undef
     ...(description === undefined ? {} : { ogDescription: description }),
     ...(own ? {} : sharedPicture()),
     twitterCard: "summary_large_image",
+    twitterSite: SOCIAL.x.label,
   })
 }

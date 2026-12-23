@@ -9,7 +9,7 @@ import { inLang, langOf, LANGS } from '../home/lang'
 import type { DocPage } from '../lib/pages'
 import type { Area } from '../lib/nav'
 import { UI_ON } from '../lib/nav'
-import { MIGRATE_URL, SERVER_URL } from '../lib/urls'
+import { MIGRATE_URL, SERVER_URL, X_URL } from '../lib/urls'
 import { webFramework, type DocsFramework } from '../lib/web'
 import { Bar, PhoneSheet } from './Frame'
 import { Icon } from './icons'
@@ -194,6 +194,9 @@ function PhoneMenu({ t, area, path, side, links }: HeaderProps & { links: MainLi
           </li>
           <li>
             <a href={DISCORD_URL}>Discord</a>
+          </li>
+          <li>
+            <a href={X_URL}>X</a>
           </li>
         </ul>
       </nav>
