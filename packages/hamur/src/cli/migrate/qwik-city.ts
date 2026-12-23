@@ -1101,7 +1101,7 @@ export const qwikCity: MigrationSource = {
         name,
         hamur: `${code("defineHandler")}, ${code("Form")}`,
         status: "manual" as const,
-        note: "a handler exported from `server/index.ts`, posted to with `Form action={fn}` or called with `useAction(fn)`",
+        note: "a handler exported from `server/index.ts`, posted to with `Form action={fn}` or called with `useAction($(fn))`",
       })),
       {
         name: "server$",
