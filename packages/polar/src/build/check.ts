@@ -67,13 +67,21 @@ function counts(filter: unknown, property: Property): boolean {
   return filter.conjunction === "or" ? all.some(Boolean) : all.every(Boolean)
 }
 
+/** The names that the clauses of a filter speak of. */
+function namesIn(filter: unknown): string[] {
+  if (!isObject(filter)) return []
+  if (Array.isArray(filter.clauses)) return filter.clauses.flatMap(namesIn)
+  return filter.property === "name" ? [String(filter.value).replaceAll("%", "")] : []
+}
+
 /** Whether the filter lets the usage of `meter` through and that of another meter not. */
 function filtersOn(filter: unknown, meter: string): boolean {
   const usage =
     (name: string): Property =>
     (property) =>
       property === "name" ? name : property === AMOUNT ? 1 : undefined
-  return counts(filter, usage(meter)) && !counts(filter, usage(`${meter} of another app`))
+  const others = [`${meter} of another app`, ...namesIn(filter)].filter((name) => name !== meter)
+  return counts(filter, usage(meter)) && !others.some((name) => counts(filter, usage(name)))
 }
 
 const adds = (aggregation: unknown): boolean =>
@@ -114,15 +122,18 @@ export async function checkPolar({ server, call, products, meters, webhookUrl }:
     }
   }
 
-  function intervalOf(name: string, wanted: string | undefined, found: string | null): Difference[] {
-    if ((wanted ?? null) === found) return []
-    const sold = found === null ? "once" : `for each ${found}`
+  function intervalOf(name: string, wanted: string | undefined, found: string | null, count: number): Difference[] {
+    if ((wanted ?? null) === found && count === 1) return []
+    const each = count === 1 ? found : `${count} ${found}s`
+    const sold = found === null ? "once" : `for each ${each}`
     const says = wanted === undefined ? "has no interval" : `says interval: ${shown(wanted)}`
     return [
       {
         what: `product ${shown(name)} is sold ${sold} in Polar, and polar.products ${says}`,
         fix: [
-          `${found === null ? "take interval out of" : `set interval: ${shown(found)} in`} polar.products[${shown(name)}]: Polar does not change the interval of a product`,
+          count === 1
+            ? `${found === null ? "take interval out of" : `set interval: ${shown(found)} in`} polar.products[${shown(name)}]: Polar does not change the interval of a product`
+            : `give the external ID ${shown(name)} to a product that is sold ${wanted === undefined ? "once" : `for each ${wanted}`}: polar.products has no interval of ${each}, and Polar does not change the interval of a product`,
         ],
       },
     ]
@@ -139,6 +150,7 @@ export async function checkPolar({ server, call, products, meters, webhookUrl }:
         // Polar counts what is archived as live too.
         archived: row.is_archived === true,
         interval: orNull(row.recurring_interval, text),
+        count: typeof row.recurring_interval_count === "number" ? row.recurring_interval_count : 1,
         benefits: (Array.isArray(row.benefits) ? row.benefits : []).map((benefit) => idsOf(fieldsOf(benefit))),
       })),
     )
@@ -154,14 +166,14 @@ export async function checkPolar({ server, call, products, meters, webhookUrl }:
         })
         continue
       }
-      const { id, archived, interval, benefits: held } = product
+      const { id, archived, interval, count, benefits: held } = product
       if (archived)
         differences.push({
           what: `product ${shown(name)} is archived in Polar's ${server} and not on sale`,
           fix: [command(`products update ${id}`, { is_archived: false })],
         })
       const { interval: wanted, benefits } = products[name]!
-      differences.push(...intervalOf(name, wanted, interval))
+      differences.push(...intervalOf(name, wanted, interval, interval === null ? 1 : count))
       const missing = [...new Set(benefits)].filter((benefit) => !held.some(({ external }) => external === benefit))
       if (missing.length) lacking.push({ name, id, held, missing })
     }

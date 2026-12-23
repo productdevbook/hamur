@@ -106,6 +106,25 @@ test("another interval is named with the value for the config", async () => {
   )
 })
 
+test("a product that is billed once in several intervals is named, since the config has none of them", async () => {
+  const found = async (name: string) =>
+    check(
+      "/v1/products/",
+      only(name, (row) => ({ ...row, recurring_interval: "month", recurring_interval_count: 3 })),
+    )
+  expect(await found("pro-monthly")).toEqual([
+    {
+      what: 'product "pro-monthly" is sold for each 3 months in Polar, and polar.products says interval: "month"',
+      fix: [
+        'give the external ID "pro-monthly" to a product that is sold for each month: polar.products has no interval of 3 months, and Polar does not change the interval of a product',
+      ],
+    },
+  ])
+  expect((await found("handbook"))[0]!.fix[0]).toStartWith(
+    'give the external ID "handbook" to a product that is sold once:',
+  )
+})
+
 test("a benefit that a product does not give is named, and the line keeps those it has", async () => {
   const ids = new Map<string, string>()
   const found = await check(
@@ -162,6 +181,12 @@ test("a meter that Polar has not, or that counts something else, is named with t
   expect(await wrong(having("and", clause("name", "eq", "other")))).toEqual(refiltered)
   expect(await wrong(having("and"))).toEqual(refiltered)
   expect(await wrong(having("or", clause("name", "eq", "api-calls"), clause("amount", "gt", 0)))).toEqual(refiltered)
+  const either = having("or", clause("name", "eq", "api-calls"), clause("name", "eq", "other"))
+  expect(await wrong(either)).toEqual(refiltered)
+  expect(await wrong(having("and", either.filter, clause("amount", "gt", 0)))).toEqual(refiltered)
+  expect(await wrong(having("or", clause("name", "eq", "api-calls"), clause("name", "like", "other%")))).toEqual(
+    refiltered,
+  )
   expect(await wrong(having("and", clause("name", "eq", "api-calls"), clause("model", "eq", "x")))).toEqual(refiltered)
   expect(await wrong(having("and", having("or", clause("name", "eq", "api-calls")).filter))).toEqual([])
   expect(await wrong({ aggregation: { func: "count" } })).toEqual([])
