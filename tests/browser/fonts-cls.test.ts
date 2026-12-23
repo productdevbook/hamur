@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { browserDescribe, browserTest, editFile, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
 import { withUse } from "../utils/config.ts"
 
-const INTER = join(import.meta.dir, "../../apps/web/public/fonts/inter-latin-opsz-700.woff2")
+const ONEST = join(import.meta.dir, "../../apps/web/public/fonts/onest-700.woff2")
 const HOLD_MS = 1500
 
 const TEXT = [
@@ -13,7 +13,7 @@ const TEXT = [
   "This page is measured with a layout-shift observer that starts before the first byte of HTML is parsed, while the font file is held back.",
 ]
 
-const CSS = `.cls { font-family: Inter, sans-serif; font-size: 18px; line-height: normal; max-width: 640px; }
+const CSS = `.cls { font-family: Onest, sans-serif; font-size: 18px; line-height: normal; max-width: 640px; }
 .cls .after { height: 240px; background: #8884; }
 `
 
@@ -97,9 +97,9 @@ browserDescribe("fallback faces keep the layout while the font loads", () => {
             (config) => 'import fonts from "@hamur/fonts";\n' + withUse(config, "fonts()"),
           )
           await mkdir(join(root, "app/assets/fonts"), { recursive: true })
-          await copyFile(INTER, join(root, "app/assets/fonts/Inter.woff2"))
+          await copyFile(ONEST, join(root, "app/assets/fonts/Onest.woff2"))
           await mkdir(join(root, "app/assets/declared"), { recursive: true })
-          await copyFile(INTER, join(root, "app/assets/declared/brand.woff2"))
+          await copyFile(ONEST, join(root, "app/assets/declared/brand.woff2"))
           for (const [name, className, css] of [
             ["fonts-cls", "cls", CSS],
             ["fonts-cls-declared", "cls-declared", DECLARED_CSS],
@@ -117,7 +117,7 @@ browserDescribe("fallback faces keep the layout while the font loads", () => {
       }
 
       browserTest("the page's CLS while the font is held back is below 0.01", target, (page) =>
-        expectStableLayout(page, "/fonts-cls", "Inter", ".cls"),
+        expectStableLayout(page, "/fonts-cls", "Onest", ".cls"),
       )
 
       browserTest(

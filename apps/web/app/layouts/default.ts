@@ -1,27 +1,23 @@
-import { island, useHead } from "@hamur/adapter-html"
+import { useHead } from "@hamur/adapter-html"
 import type { HtmlProps } from "@hamur/adapter-html"
+import { ciStrip } from "../../lib/ci.ts"
 import { escapeHtml } from "../../lib/html.ts"
 import { versionBanner } from "../../lib/majors.ts"
-import { docsConfig, sectionLinks } from "../../lib/nav.ts"
-import { footer, header, menus, searchDialog } from "../../lib/shell.ts"
+import { docsConfig } from "../../lib/nav.ts"
+import { footer, header, menuDialog, searchDialog } from "../../lib/shell.ts"
 import "../styles/tokens.css"
-import "../styles/base.css"
-import "../styles/head.css"
-import copy from "../components/copy.ts?script"
-import menuScript from "../components/menus.ts?script"
-import themeToggle from "../components/theme-toggle.ts?script"
-import Search from "../islands/Search.ts"
+import "../styles/ui.css"
+import site from "../components/site.ts?script"
 
 export default function DefaultLayout({ route, children }: HtmlProps): string {
   const { docsOlderMajor: older } = docsConfig()
-  useHead({ script: [themeToggle, menuScript, copy] })
-  const sections = sectionLinks(route.path)
-  return `<a href="#main" class="skip">Skip to content</a>
+  useHead({ script: [site] })
+  return `<div class="ds"><a href="#main" class="ds-skip">Skip to the content</a>
 ${older ? versionBanner(older, route.path, escapeHtml) : ""}
-${header(sections)}
+${header(route.path)}
 ${children}
-${footer()}
-${menus(sections)}
-${searchDialog()}
-${island(Search)}`
+${ciStrip()}
+${footer()}</div>
+${menuDialog(route.path)}
+${searchDialog()}`
 }

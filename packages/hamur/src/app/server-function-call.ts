@@ -1,6 +1,7 @@
 import type { AuthzDecisions } from "../shared/authz.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
-import { parse, stringify, type FileParts } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
+import { stringify, type FileParts } from "../shared/stringify.ts"
 import { asyncDataKey } from "./async-data.ts"
 import { buildHeaders, noteBuildHeader } from "./app-update.ts"
 import { mergeDecisions, noteCall, notePrincipal } from "./authz.ts"

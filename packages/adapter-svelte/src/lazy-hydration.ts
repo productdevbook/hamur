@@ -1,6 +1,6 @@
 import type { Component } from "svelte"
 import { documentReady, hydrateOnAttribute, markWaiting } from "hamur/adapter"
-import { NEVER_HYDRATED_KEY } from "./context.ts"
+import { NEVER_HYDRATED_KEY } from "./contexts.ts"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
 import LazyHydration from "./LazyHydration.svelte"

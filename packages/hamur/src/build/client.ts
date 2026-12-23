@@ -1,5 +1,6 @@
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import { readFile, rm } from "node:fs/promises"
+import { barrelNames } from "./barrel-names.ts"
 import { restoreCssDirFiles } from "./css-dir.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isAbsolute, join, resolve, sep } from "node:path"
@@ -413,6 +414,10 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ? plugin
       : chainPlugin(checks, plugin, { target: "client", dev: options.dev, rootDir: options.rootDir })
   config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
+  if (!options.dev) {
+    const { imports, read } = barrelNames()
+    config.plugins = [...config.plugins.map(read), imports]
+  }
   if (config.modulePreload !== false) throw new DiagnosticError("HAMUR_E1442", diagnostic("HAMUR_E1442", {}))
   const output = await runBuild(
     once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
@@ -499,7 +504,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const workers = await trace.step("client/workers", () =>
     buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
   )
-  const { metafile, importMap, urls, graph, loads } = await trace.step("client/stable-chunks", () =>
+  const { metafile, importMap, urls, graph, loads, asking } = await trace.step("client/stable-chunks", () =>
     stableChunks(hamur, output, {
       outdir: config.outdir!,
       sourcemap: config.sourcemap,
@@ -532,6 +537,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
+    asking,
     ...(foreignIslands(hamur).length && !noEntry
       ? { reference: referenceInput(hamur), onForeign: (key, libraries) => void held.set(key, libraries) }
       : {}),

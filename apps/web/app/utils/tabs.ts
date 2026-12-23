@@ -1,4 +1,9 @@
-const STEPS: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 }
+const STEPS: Record<string, Record<string, number>> = {
+  horizontal: { ArrowRight: 1, ArrowLeft: -1 },
+  vertical: { ArrowDown: 1, ArrowUp: -1 },
+}
+
+const panelOf = (tab: HTMLElement) => document.getElementById(tab.getAttribute("aria-controls") ?? "")
 
 /** Marks `tab` as the chosen one of its list and shows the panel it controls. */
 export function choose(tab: HTMLElement): void {
@@ -7,9 +12,10 @@ export function choose(tab: HTMLElement): void {
     const on = other === tab
     other.setAttribute("aria-selected", String(on))
     other.tabIndex = on ? 0 : -1
-    const panel = document.getElementById(other.getAttribute("aria-controls") ?? "")
-    if (panel) panel.hidden = !on
+    panelOf(other)?.toggleAttribute("hidden", !on)
   }
+  // The tabs of one list can share a panel.
+  panelOf(tab)?.removeAttribute("hidden")
   if (list.scrollWidth > list.clientWidth) list.scrollLeft = tab.offsetLeft - list.offsetLeft - 40
 }
 
@@ -28,8 +34,9 @@ export function listenToTabs(onChoose: (tab: HTMLElement) => void = () => {}): (
   const onKeydown = (event: KeyboardEvent) => {
     const tab = tabOf(event)
     if (!tab) return
-    const all = [...tab.closest("[role=tablist]")!.querySelectorAll<HTMLElement>("[role=tab]")]
-    const step = STEPS[event.key]
+    const list = tab.closest("[role=tablist]")!
+    const all = [...list.querySelectorAll<HTMLElement>("[role=tab]")]
+    const step = STEPS[list.getAttribute("aria-orientation") ?? "horizontal"]![event.key]
     const next =
       step === undefined
         ? { Home: 0, End: all.length - 1 }[event.key]

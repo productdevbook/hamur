@@ -1,5 +1,5 @@
 import type { HamurEvent } from "../server/event.ts"
-import { stringify } from "../shared/serialize.ts"
+import { stringify } from "../shared/stringify.ts"
 import type { Serialized } from "./serialized.ts"
 import { FORM_KEY } from "./form.ts"
 import type { LiveQuery } from "./live-query.ts"

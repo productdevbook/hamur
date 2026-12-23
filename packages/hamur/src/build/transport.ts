@@ -5,7 +5,7 @@ import { sourceDirs } from "./layers.ts"
 import { transportKeys } from "./typegen.ts"
 
 export const TRANSPORT_FILES = ["transport.ts", "transport.js", "transport.mjs"]
-const SERIALIZE = join(import.meta.dir, "../shared/serialize.ts")
+const TRANSPORT = join(import.meta.dir, "../shared/transport.ts")
 const transpiler = new Bun.Transpiler({ loader: "ts" })
 const q = JSON.stringify
 
@@ -54,7 +54,7 @@ export async function transportModule(hamur: HamurContext): Promise<string> {
   const files = await transportFiles(hamur)
   if (!files.length && !hamur.options.dev) return "export {};\n"
   return [
-    `import { setTransport } from ${q(SERIALIZE)};`,
+    `import { setTransport } from ${q(TRANSPORT)};`,
     ...files.map(({ file }, i) => `import { transport as transport_${i} } from ${q(file)};`),
     `setTransport([${files.map(({ shown }, i) => `[${q(shown)}, transport_${i}]`).join(", ")}]);`,
     "",

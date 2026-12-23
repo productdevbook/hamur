@@ -189,10 +189,11 @@ export interface Manifest {
   /**
    * Every client JS file a record's `js` names and every file those import statically, in chunk specifier order, and by position the chunk
    * key of each (its specifier after `#<appId>-chunk/`, `""` for a file with none) and the positions of the files each one imports
-   * statically, direct imports only; the entry is not listed. A record's `js` lists its own files, and `chunkClosure` adds what they import.
+   * statically, direct imports only; `loads` holds the positions of the files with an `import()` of the app
+   * or its packages that the chunk graph answers, absent when none has one; the entry is not listed. A record's `js` lists its own files, and `chunkClosure` adds what they import.
    * Absent in dev.
    */
-  chunks?: { urls: string[]; keys: string[]; imports: number[][] }
+  chunks?: { urls: string[]; keys: string[]; imports: number[][]; loads?: number[] }
   /** The document's import map: the entry, the chunk graph's file, each chunk some chunk imports with a static import and `app.importMap`, the entry first; absent in dev. Every other chunk resolves through the page's chunk table or the chunk graph. */
   importMap?: Record<string, string>
   /** The text of each stylesheet of at most `build.inlineStyles` bytes by its URL, which the document writes as `<style data-hamur-href>`; only with that key. */

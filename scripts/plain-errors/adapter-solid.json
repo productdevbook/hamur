@@ -5,7 +5,7 @@
       "reason": "fault"
     }
   ],
-  "packages/adapter-solid/src/index.ts": [
+  "packages/adapter-solid/src/hooks/state.ts": [
     {
       "message": "useState() needs the app state store",
       "reason": "fault"

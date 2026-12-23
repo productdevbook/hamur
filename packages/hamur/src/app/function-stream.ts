@@ -1,4 +1,4 @@
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
 import { EventStreamParser } from "../shared/sse.ts"
 import { createError, toHamurError } from "./error.ts"
 

@@ -51,6 +51,8 @@ export interface StableChunks {
   /** The chunk graph without its CSS, which `writeChunkGraph` adds once the CSS files have their names. */
   graph: ChunkEdges & Pick<ChunkGraph, "files">
   loads: ChunkLoads
+  /** The keys of the chunks with an `import()` of the app or its packages that only the chunk graph answers. */
+  asking: Set<string>
 }
 
 /** By the part of the chunk graph that lists them, the keys of the chunks an `import()` names: the key of the chunk it is written in, or `entry`, with `/<hex digits>` for a table's. */
@@ -422,6 +424,27 @@ function tableTargets({ inputs, outputs }: Bun.BuildMetafile): (path: string) =>
   }
 }
 
+/** Every module of this package, whose own `import()`s run only for a failure, a redirect or a plugin. */
+const CORE_SOURCE = `${realPath(join(import.meta.dir, ".."))}${sep}`
+
+/** By output path, the outputs a module that is not Hamur's loads with `import()`. */
+function appTargets({ inputs, outputs }: Bun.BuildMetafile): (path: string) => ReadonlySet<string> {
+  const byEntry = new Map(
+    Object.entries(outputs).flatMap(([path, { entryPoint }]) => (path.endsWith(".js") ? [[entryPoint, path]] : [])),
+  )
+  const own = (input: string) =>
+    input.startsWith("hamur-virtual:") || realPath(metafilePath(input)).startsWith(CORE_SOURCE)
+  return (path) =>
+    new Set(
+      Object.keys(outputs[path]?.inputs ?? {}).flatMap((input) => {
+        const targets = (inputs[input]?.imports ?? []).flatMap(({ kind, entryPoint }) =>
+          kind === "dynamic-import" && entryPoint !== undefined ? (byEntry.get(entryPoint) ?? []) : [],
+        )
+        return targets.length && !own(input) ? targets : []
+      }),
+    )
+}
+
 /** An import map of up to this many entries is small on every page, so the edit of a chunk renames that chunk alone. */
 const MAP_ENTRIES = 256
 
@@ -670,6 +693,8 @@ export async function stableChunks(
     minified?: Minified
   }
   const prepared: Prepared[] = []
+  const statedBy = (path: string) =>
+    new Set(outputs[path]!.imports.flatMap(({ kind, path: to }) => (kind === "import-statement" ? to : [])))
   for (const path of js) {
     const file = join(outdir, name(path))
     const code = await readFile(file, "utf8")
@@ -691,9 +716,7 @@ export async function stableChunks(
         path,
         loaded.filter((target) => !handler(target) && !table.has(target)),
       )
-      const stated = new Set(
-        outputs[path]!.imports.flatMap(({ kind, path: to }) => (kind === "import-statement" ? to : [])),
-      )
+      const stated = statedBy(path)
       for (const url of bare) if (!stated.has(byURL.get(url)!)) mapped.add(byURL.get(url)!)
       for (const found of code.matchAll(WORKER_PLACEHOLDER)) {
         const url = workers.get(found[2]!)
@@ -717,6 +740,15 @@ export async function stableChunks(
       break
     }
   }
+  const fromApp = appTargets(output.metafile!)
+  const asking = new Set(
+    [...written].flatMap(([path, loaded]) => {
+      const stated = statedBy(path)
+      const asked = loaded.filter((target) => !mapped.has(target) && !stated.has(target))
+      const app = asked.length ? fromApp(path) : undefined
+      return app && asked.some((target) => app.has(target)) ? [keyOf(path)] : []
+    }),
+  )
   const dynamic = dynamicImports(
     outputs,
     written,
@@ -930,6 +962,7 @@ export async function stableChunks(
     urls,
     graph: { ...edges, files: fileNames },
     loads,
+    asking,
   }
 }
 

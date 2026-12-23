@@ -1,8 +1,9 @@
 <script lang="ts">
   import { getContext, setContext } from "svelte"
   import { DiagnosticError, noteOutlet } from "hamur/adapter"
-  import { LEVEL_KEY, OUTLET_VALUE_KEY, interceptedRoute, useAppState } from "./context.ts"
-  import type { Level } from "./context.ts"
+  import { interceptedRoute } from "./context.ts"
+  import { LEVEL_KEY, OUTLET_VALUE_KEY, useAppState } from "./contexts.ts"
+  import type { Level } from "./contexts.ts"
   import Nest from "./Nest.svelte"
   import { HAMUR_E4202 } from "./diagnostics/HAMUR_E4202.ts"
 

@@ -4,7 +4,7 @@ import { publicError } from "hamur/adapter"
 import type { ComponentInternalInstance, VNode } from "vue"
 import { ssrRenderSlot, ssrRenderSlotInner, ssrRenderVNode } from "vue/server-renderer"
 import type { ErrorBoundaryFallbackProps } from "hamur/adapter"
-import { AppKey } from "../context.ts"
+import { AppKey } from "../keys.ts"
 
 interface BoundaryState {
   key: string

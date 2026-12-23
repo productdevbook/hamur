@@ -3,6 +3,7 @@ import { basename, dirname, extname, join, relative } from "node:path"
 import type { ContentLoader } from "@hamur/content"
 import { parseMarkdown } from "hamur/markdown"
 import { DIAGNOSTICS, errorPage } from "./error-pages.ts"
+import { FUNCTION_PAGES, functionPage } from "./function-pages.ts"
 import { pageData } from "./page-data.ts"
 import { withPresetTier } from "./preset-tiers.ts"
 
@@ -143,10 +144,21 @@ export async function docsEntries(root: string): Promise<DocsEntry[]> {
   return entries.sort((a, b) => compareStem(a.stem, b.stem))
 }
 
-/** The content files, then a page at `/errors/<code>` for every code of the diagnostics table, whose body after the heading `content/errors/<code>.md` replaces. */
+/** The content files, then the pages of one function, then a page at `/errors/<code>` for every code of the diagnostics table, whose body after the heading `content/errors/<code>.md` replaces. */
 export async function siteEntries(root: string): Promise<SiteEntry[]> {
   const entries: SiteEntry[] = await docsEntries(root)
   const overrides = new Map(entries.map((entry) => [entry.path, entry]))
+  for (const [path, { page }] of Object.entries(FUNCTION_PAGES)) {
+    const reference = overrides.get(page)!
+    const body = await expandIncludes(functionPage(path, reference.body), root, path)
+    entries.push({
+      stem: `${reference.stem}/${path.split("/").at(-1)}`,
+      path,
+      ...(reference.file ? { file: reference.file } : {}),
+      body,
+      directoryIndex: false,
+    })
+  }
   for (const code of Object.keys(DIAGNOSTICS)) {
     const path = `/errors/${code}`
     const override = overrides.get(path)
@@ -174,6 +186,7 @@ export function docsLoader(): ContentLoader {
     name: "docs",
     async load(ctx) {
       const entries = await siteEntries(ctx.rootDir)
+      const bodies = new Map(entries.map((entry) => [entry.path, entry.body]))
       const kept = new Set(entries.map((entry) => entry.stem))
       for (const key of ctx.store.keys()) if (!kept.has(key)) ctx.store.delete(key)
       for (const { stem, path, file, body, directoryIndex } of entries) {
@@ -181,7 +194,7 @@ export function docsLoader(): ContentLoader {
         const data = {
           ...(directoryIndex ? { directoryIndex: true } : {}),
           ...(description ? { description } : {}),
-          ...(await pageData(ctx.rootDir, path, file && relative(join(ctx.rootDir, "content"), file))),
+          ...(await pageData(ctx.rootDir, path, file && relative(join(ctx.rootDir, "content"), file), bodies)),
         }
         ctx.store.set({
           id: stem,

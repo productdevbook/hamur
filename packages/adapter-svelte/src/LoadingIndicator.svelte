@@ -1,6 +1,6 @@
 <script lang="ts">
   import { loadingIndicatorOptions, paintLoadingIndicator, type LoadingIndicatorProps } from "hamur/adapter"
-  import { useLoadingIndicator } from "./index.ts"
+  import { useLoadingIndicator } from "./hooks/loading-indicator.ts"
 
   let props: LoadingIndicatorProps = $props()
   const indicator = useLoadingIndicator(loadingIndicatorOptions(props))
