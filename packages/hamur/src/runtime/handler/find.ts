@@ -4,7 +4,7 @@ import { expandOptional, MalformedPathError, parsePattern } from "../../router/i
 import { acceptsHtml } from "../../server/handler.ts"
 import { sameShape, type LazyServerRoute, type ServerPathMatch, type ServerRouter } from "../../server/routes.ts"
 import type { PathShape } from "../../shared/route-rules.ts"
-import { redirectedForm, stripBase, type TrailingSlash } from "../../shared/url.ts"
+import { redirectedForm, type TrailingSlash } from "../../shared/url.ts"
 import type { EntryPlans } from "./plan.ts"
 
 const ANY = "*"

@@ -89,8 +89,8 @@ function slashAnswer(context: StaticContext, request: RequestInput, event: Hamur
   const to = redirectedForm(url.pathname, baseURL, trailingSlash)
   if (to === undefined || (request.method !== "GET" && request.method !== "HEAD")) return undefined
   const names = staticCandidates(stripBase(url.pathname, baseURL)!)
-  const found = [guardedFiles, files].flatMap(({ table = {} } = {}) =>
-    names.flatMap((name) => (Object.hasOwn(table, name) ? table[name]! : [])),
+  const found = [guardedFiles?.table, files?.table].flatMap((table) =>
+    names.flatMap((name) => (table && Object.hasOwn(table, name) ? table[name]! : [])),
   )[0]
   if (!found?.page || baseMoved || skipsCaches(event) || context.forTenant(event)) return undefined
   return new Response(null, { status: 308, headers: locationHeaders(redirectTarget(`${to}${url.search}`)) })
