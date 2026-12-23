@@ -4,18 +4,19 @@
  * (`packages/ui/docs/installation.ts`), then the theme and a first component from this site's
  * registry, and the `cn` helper every item imports. An app the proof does not create yet (Nuxt,
  * SolidStart) says why and points at the proven app of its framework. The tabs follow the
- * section's framework (its first app), and choosing a tab of another framework changes it.
+ * section's framework (its first app), and choosing a tab of another framework changes it. The app
+ * is in the address (`?app=`), so the page is rendered for each request and not ahead of it.
  */
-import { read, useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead, useRoute, useRouter } from '@hamur/adapter-react'
 import { getUiInstallation } from '#server'
 import { Tabs } from '@hamur/ui-react/tabs'
-import { useState } from 'react'
 import type {
   App,
   Command as StepCommand,
   ProvenApp,
   Step,
 } from '../../../../../packages/ui/docs/installation'
+import { track } from '../../../../ui-showcase/src/api'
 import { Case, Command, Section, Steps, Wall } from '../../components/parts'
 import { Article } from '../../components/Shell'
 import {
@@ -31,13 +32,17 @@ import { named } from '../../lib/live'
 /** A command as a person types it (the proof's prompt answers left out). */
 const typed = (command: StepCommand) => [command.cmd, ...command.args].join(' ')
 
-function StepBody({ step, fw }: { step: Step; fw: string }) {
+function StepBody({ step, at, fw }: { step: Step; at: number; fw: string }) {
   switch (step.kind) {
     case 'run':
       return (
         <>
           {step.commands.map((command, i) => (
-            <Command key={i} command={typed(command)} />
+            <Command
+              key={i}
+              command={typed(command)}
+              label={`Step ${at} command${step.commands.length > 1 ? ` ${i + 1}` : ''}`}
+            />
           ))}
         </>
       )
@@ -54,7 +59,7 @@ function StepBody({ step, fw }: { step: Step; fw: string }) {
     case 'replace':
       return <FileBlock name={step.path} code={`${step.to}\n`} lang={step.lang} />
     case 'adapter':
-      return <Command command={named(`npm install @hamur/ui-${fw}`)} />
+      return <Command command={named(`npm install @hamur/ui-${fw}`)} label={`Step ${at} command`} />
   }
 }
 
@@ -74,7 +79,7 @@ function ProvenSteps({
       {app.steps.map((step, i) => (
         <li key={i} data-ui-step={step.kind}>
           <p>{step.text}</p>
-          <StepBody step={step} fw={fw} />
+          <StepBody step={step} at={i + 1} fw={fw} />
         </li>
       ))}
       <li data-ui-step="add">
@@ -82,8 +87,14 @@ function ProvenSteps({
           Add the theme (<a href="/ui/theming">Theming</a>), then any component (
           <a href="/ui/cli">CLI</a>):
         </p>
-        <Command command={addCommand(fw, `${origin}/r/${dir}/theme-neutral.json`, tools)} />
-        <Command command={addCommand(fw, `${origin}/r/${dir}/dialog.json`, tools)} />
+        <Command
+          command={addCommand(fw, `${origin}/r/${dir}/theme-neutral.json`, tools)}
+          label="Theme command"
+        />
+        <Command
+          command={addCommand(fw, `${origin}/r/${dir}/dialog.json`, tools)}
+          label="Dialog command"
+        />
         <p>Dialog pulls Button and the cn helper by their URLs.</p>
       </li>
     </Steps>
@@ -95,21 +106,22 @@ export const reads = { page: read(getUiInstallation) }
 export default function UiInstallation() {
   const { origin, apps, tools, utils } = useData(reads).page
   useHead({ title: 'Installation · UI', meta: [{ name: 'robots', content: 'noindex' }] })
-  // The app the reader picked; it counts only while it belongs to the section's framework, so a
-  // change in the header's menu shows that framework's first app.
-  const [picked, setPicked] = useState<string | null>(null)
+  const { query } = useRoute()
+  const { navigate } = useRouter()
+  const asked = apps.find((a) => a.id === query.app)
   return (
-    <UiLayout>
-      {(fw, setFramework) => {
-        const current =
-          apps.find((a) => a.id === picked && a.framework === fw.id) ??
-          apps.find((a) => a.framework === fw.id && a.proven) ??
-          apps[0]
+    <UiLayout framework={asked?.framework}>
+      {(fw) => {
+        const current = asked ?? apps.find((a) => a.framework === fw.id && a.proven) ?? apps[0]
         const choose = (id: string) => {
           const next = apps.find((a) => a.id === id)
           if (!next) return
-          setPicked(next.id)
-          if (next.framework !== fw.id) setFramework(next.framework)
+          void navigate(`/ui/installation?app=${next.id}`, {
+            replace: true,
+            shallow: true,
+            scroll: false,
+          })
+          if (next.framework !== fw.id) track('framework_switch', { framework: next.framework })
         }
         return (
           <Tabs.Root value={current.id} onValueChange={(v) => choose(String(v))}>

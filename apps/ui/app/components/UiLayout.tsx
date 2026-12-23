@@ -15,13 +15,16 @@ import '../lib/ui-pages.css'
 /** `children` give the page, a `Wall` and what is under it, in the section's framework. */
 export function UiLayout({
   counterpart,
+  framework,
   children,
 }: {
   /** This page in the docs (the headless component's page), for the header's links. */
   counterpart?: string | null
+  /** The framework the page's own address names. */
+  framework?: string | null
   children: (fw: FrameworkInfo, setFramework: (id: string) => void) => ReactNode
 }) {
-  const [fw, setFramework] = useUiFramework()
+  const [fw, setFramework] = useUiFramework(framework)
   return (
     <Shell area="styled" framework={[fw, setFramework]} counterpart={counterpart}>
       <div className="ui-page" data-fw={fw.id} data-ui-framework={fw.id}>

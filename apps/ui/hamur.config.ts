@@ -83,7 +83,6 @@ export default defineConfig(() => ({
       '/ui/components/sonner',
       '/ui/create',
       '/ui/dark-mode',
-      '/ui/installation',
       '/ui/introduction',
       '/ui/themes',
       '/ui/theming',
