@@ -77,6 +77,24 @@ describe("apiChanges", () => {
     ])
   })
 
+  test("a readonly member that a constant gains is no change, one that a type or a parameter gains is", () => {
+    const table = (rows: string, kind = "export const T:") => `${kind} {\n${rows}  } & {\n    readonly z: 1\n  }`
+    const a = '    readonly A: {\n      readonly title: "a"\n    }\n'
+    const b = '    readonly B: {\n      readonly title: "b"\n    }\n'
+    expect(between(table(a), table(a + b))).toEqual([])
+    expect(between(table(b), table(a + b))).toEqual([])
+    expect(between(table(a + b), table(a))).toEqual(["stable changed T"])
+    expect(between(table(a), table(a.replace('"a"', '"c"')))).toEqual(["stable changed T"])
+    expect(between(table(a), table(a + b.replace("readonly B", "B")))).toEqual(["stable changed T"])
+    expect(between(table(a, "export type T ="), table(a + b, "export type T ="))).toEqual(["stable changed T"])
+    expect(
+      between(
+        "export const f: (o: { readonly a: 1 }) => void",
+        "export const f: (o: { readonly a: 1; readonly b: 2 }) => void",
+      ),
+    ).toEqual(["stable changed f"])
+  })
+
   test("an added overload is no change, a removed one is", () => {
     const one = "export function f(a: string): void"
     const two = `${one}\nexport function f(a: number): void`

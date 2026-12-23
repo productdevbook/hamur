@@ -115,14 +115,18 @@ function readReport(report: string): Map<string, Map<string, Statement[]>> {
   return entries
 }
 
-/** The end of the optional member or parameter that starts at `from`, before what separates it from the next one. */
-function optionalEnd(tokens: string[], from: number): number | undefined {
-  let i = tokens[from] === "readonly" && tokens[from + 1] !== "?" ? from + 1 : from
-  if (!/^[\w$"]/.test(tokens[i] ?? "") || tokens[i + 1] !== "?" || ![":", "(", "<"].includes(tokens[i + 2] ?? ""))
-    return undefined
+/** The end of the optional member or parameter that starts at `from`, before what separates it from the next one; with `value`, a readonly member need not be optional. */
+function addedEnd(tokens: string[], from: number, value: boolean): number | undefined {
+  const readonly = tokens[from] === "readonly" && ![":", "?", "("].includes(tokens[from + 1] ?? "")
+  let i = readonly ? from + 1 : from
+  if (!/^[\w$"]/.test(tokens[i] ?? "")) return undefined
+  i++
+  if (tokens[i] === "?") i++
+  else if (!readonly || !value) return undefined
+  if (![":", "(", "<"].includes(tokens[i] ?? "")) return undefined
   let depth = 0
   let angle = 0
-  for (i += 2; i < tokens.length; i++) {
+  for (; i < tokens.length; i++) {
     const token = tokens[i]!
     if (depth === 0 && angle === 0 && (token === ";" || token === "," || CLOSE.has(token))) return i
     if (OPEN.has(token)) depth++
@@ -132,8 +136,12 @@ function optionalEnd(tokens: string[], from: number): number | undefined {
   return undefined
 }
 
-/** Whether `after` is `before` with nothing but optional members, and optional parameters after the last one, added. */
+/**
+ * Whether `after` is `before` with nothing but optional members, and optional parameters after the last one, added. A constant may
+ * also gain readonly members outside its functions: the package gives them and an app only reads them.
+ */
 export function onlyAdds(before: string[], after: string[]): boolean {
+  const constant = before[0] === "const"
   const open: string[] = []
   let i = 0
   let j = 0
@@ -147,15 +155,21 @@ export function onlyAdds(before: string[], after: string[]): boolean {
       continue
     }
     const inside = open.at(-1)
+    // A member before one that is `readonly` too differs only from its name on.
+    if (inside === "{" && after[j - 1] === "readonly" && before[i - 1] === "readonly") {
+      i--
+      j--
+    }
     const last = after[j - 1]
+    const value = constant && !open.includes("(")
     if (inside === "{" && (last === "{" || last === ";")) {
-      const end = optionalEnd(after, j)
+      const end = addedEnd(after, j, value)
       if (end === undefined) return false
       j = after[end] === ";" ? end + 1 : end
     } else if ((inside === "{" && before[i] === "}") || (inside === "(" && before[i] === ")")) {
       const separator = inside === "{" ? ";" : ","
-      if (token !== separator && last !== inside) return false
-      const end = optionalEnd(after, token === separator ? j + 1 : j)
+      if (after[j] !== separator && last !== inside) return false
+      const end = addedEnd(after, after[j] === separator ? j + 1 : j, value)
       if (end === undefined) return false
       j = end
     } else return false
@@ -165,7 +179,7 @@ export function onlyAdds(before: string[], after: string[]): boolean {
 
 /**
  * What a release after `before` takes from an app: the names and entries that are gone, and the declarations that changed by more
- * than an optional member or parameter. A type no name of its entry exports counts when it changed, since the names that use it
+ * than `onlyAdds` allows. A type no name of its entry exports counts when it changed, since the names that use it
  * accept or return it.
  */
 export function apiChanges(before: ApiSnapshot, after: ApiSnapshot): ApiChange[] {
