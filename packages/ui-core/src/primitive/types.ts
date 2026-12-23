@@ -92,8 +92,11 @@ export interface ChangeInit<Reason extends string, Extra> {
    * here vetoes the write too (Toggle's group shares the details).
    */
   beforeWrite?: ((details: ChangeDetails) => void) | undefined
-  /** A change the user did not make (Tabs' fallback tab): it runs no `<key>ChangeAction`. */
-  automatic?: boolean | undefined
+  /**
+   * A change the user did not make (Tabs' fallback tab): it runs no `<key>ChangeAction`. `'reset'`
+   * (a form's) also ends the one that runs, whose result would replace the value.
+   */
+  automatic?: boolean | 'reset' | undefined
   /**
    * Asked when this change's action has failed, before the value is rolled back: `true` keeps the
    * run pending until `rollBack` is called (Sortable List, until the drag in progress ends).

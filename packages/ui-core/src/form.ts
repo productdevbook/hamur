@@ -1,7 +1,7 @@
 import type { FormRegistry, FormValidationMode } from './field'
 import type { ChangeAction } from './action'
 import { createGenericEventDetails, REASONS } from './events'
-import { captureFormControls } from './form-controls'
+import { captureFormControls, onFormReset } from './form-controls'
 import type { Ref } from './field'
 import { defineOptions, definePrimitive, opt, registeredActions } from './primitive'
 import type { Context } from './primitive'
@@ -213,7 +213,6 @@ export interface FormOwner {
   validate(): void
   values(): Record<string, unknown>
   applyErrors(errors: FormErrors): void
-  capture(): () => void
   holdFocus(): () => void
   subscribe(listener: (phase: FormPhase, hasErrors: boolean) => void): () => void
 }
@@ -298,22 +297,37 @@ function createFormApi(context: FormCtx): FormApi {
     for (const listener of Array.from(listeners)) listener(phase, hasErrors)
   }
   const capture = () => {
-    const commits = Array.from(formRef.current.fields.values(), (field) => field.capture?.())
-    if (elementRef.current) commits.push(captureFormControls(elementRef.current))
+    // What the action is not given stays unsaved.
+    const sent = Array.from(formRef.current.fields.values()).filter(({ name }) => name)
+    const commits = sent.map((field) => field.capture?.())
+    if (elementRef.current) {
+      const names = new Set(sent.map(({ name }) => name!))
+      commits.push(captureFormControls(elementRef.current, names))
+    }
     return () => {
       for (const commit of commits) commit?.()
     }
   }
-  const setErrors = (errors: FormErrors) => {
+  // The errors an action returned: a reset clears them, never the ones the app gives.
+  let returned: FormErrors | undefined
+  const writeErrors = (errors: FormErrors | undefined) => {
     context.set('errors', errors)
     context.set('errorsFrom', context.options.errors)
   }
+  const setErrors = (errors: FormErrors) => {
+    returned = errors
+    writeErrors(errors)
+  }
+  const clearReturned = () => {
+    if (returned && errorsOf(context.state, context.options) === returned) writeErrors(undefined)
+    returned = undefined
+  }
   const clearErrors = (name: string | undefined) => {
     if (!name) return
-    const { state, options } = context
-    const next = omitFormError(errorsOf(state, options), name)
-    context.set('errors', next)
-    context.set('errorsFrom', options.errors)
+    const errors = errorsOf(context.state, context.options)
+    const next = omitFormError(errors, name)
+    if (errors === returned) returned = next
+    writeErrors(next)
   }
   const applyErrors = (result: unknown) => {
     const errors = (result as FormSubmitResult | null | undefined)?.errors
@@ -389,7 +403,6 @@ function createFormApi(context: FormCtx): FormApi {
       submitted = true
       context.instance.batch(() => setErrors(errors))
     },
-    capture,
     holdFocus() {
       holds += 1
       let held = true
@@ -437,7 +450,8 @@ function createFormApi(context: FormCtx): FormApi {
       if (!submitted) return
       submitted = false
       if (holds > 0) {
-        emit('errors', true)
+        // After the fields that render with the Form, or right after it (Solid), show their errors.
+        queueMicrotask(() => emit('errors', true))
         return
       }
       // A renderer that commits a parent before its children (Angular) finds no field invalid yet.
@@ -448,7 +462,11 @@ function createFormApi(context: FormCtx): FormApi {
     attachForm(element) {
       elementRef.current = element as HTMLFormElement
       owners.set(element, owner)
+      const stop = onFormReset(element, (form) => {
+        if (form === element) context.instance.batch(clearReturned)
+      })
       return () => {
+        stop()
         if (owners.get(element) === owner) owners.delete(element)
         if (elementRef.current === element) elementRef.current = null
       }

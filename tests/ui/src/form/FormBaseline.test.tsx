@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen } from '@mui/internal-test-utils'
 import { Checkbox } from '@base-ui/react/checkbox'
 import { Combobox } from '@base-ui/react/combobox'
@@ -24,7 +24,10 @@ async function settle() {
 const form = () => screen.getByTestId<HTMLFormElement>('form')
 const email = () => screen.getByTestId<HTMLInputElement>('email')
 const isDirty = (testId: string) => screen.getByTestId(testId).hasAttribute('data-dirty')
-const type = (value: string) => fireEvent.change(email(), { target: { value } })
+const type = async (value: string) => {
+  fireEvent.change(email(), { target: { value } })
+  await settle()
+}
 const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 const values = () => Object.fromEntries(new FormData(form()))
 const reset = async () => {
@@ -48,14 +51,14 @@ describe('<Form /> baseline', () => {
 
   it('is the saved values after a `submitAction` that succeeded', async () => {
     await render(<EmailForm submitAction={() => Promise.resolve()} />)
-    type('new')
+    await type('new')
     expect(isDirty('field')).toBe(true)
     send()
     await settle()
     expect(isDirty('field')).toBe(false)
-    type('a@b.c')
+    await type('a@b.c')
     expect(isDirty('field')).toBe(true)
-    type('new')
+    await type('new')
     expect(isDirty('field')).toBe(false)
   })
 
@@ -65,20 +68,20 @@ describe('<Form /> baseline', () => {
       resolve = done
     })
     await render(<EmailForm submitAction={() => run} />)
-    type('sent')
+    await type('sent')
     send()
     await settle()
-    type('newer')
+    await type('newer')
     resolve()
     await settle()
     expect(isDirty('field')).toBe(true)
-    type('sent')
+    await type('sent')
     expect(isDirty('field')).toBe(false)
   })
 
   it('stays after returned errors', async () => {
     await render(<EmailForm submitAction={async () => ({ errors: { email: 'Taken' } })} />)
-    type('new')
+    await type('new')
     send()
     await settle()
     expect(isDirty('field')).toBe(true)
@@ -86,7 +89,7 @@ describe('<Form /> baseline', () => {
 
   it('comes back on a reset, with the field clean', async () => {
     await render(<EmailForm />)
-    type('new')
+    await type('new')
     expect(isDirty('field')).toBe(true)
     await reset()
     expect(email().value).toBe('a@b.c')
@@ -122,7 +125,7 @@ describe('<Form /> baseline', () => {
       </Form>,
     )
     const change = async () => {
-      type('new')
+      await type('new')
       fireEvent.click(screen.getByTestId('news'))
       fireEvent.click(screen.getByTestId('dark'))
       fireEvent.click(screen.getByTestId('size-m'))
@@ -145,7 +148,7 @@ describe('<Form /> baseline', () => {
     send()
     await settle()
     expect(fields.filter(isDirty)).toEqual([])
-    type('other')
+    await type('other')
     fireEvent.click(screen.getByTestId('news'))
     fireEvent.click(screen.getByTestId('dark'))
     fireEvent.click(screen.getByTestId('size-s'))
@@ -191,11 +194,11 @@ describe('<Form /> baseline', () => {
             <Combobox.Positioner>
               <Combobox.Popup>
                 <Combobox.List>
-                  {(item: string) => (
+                  {['Ankara', 'Izmir'].map((item) => (
                     <Combobox.Item key={item} value={item}>
                       {item}
                     </Combobox.Item>
-                  )}
+                  ))}
                 </Combobox.List>
               </Combobox.Popup>
             </Combobox.Positioner>
@@ -230,5 +233,230 @@ describe('<Form /> baseline', () => {
     expect(values()).toEqual({ city: 'Ankara', role: 'admin' })
     expect(city.value).toBe('Ankara')
     expect(screen.getByTestId('role').textContent).toBe('admin')
+  })
+
+  it('leaves a controlled value to the app, before a save and after it', async () => {
+    const onCheckedChange = vi.fn()
+    function App() {
+      const [checked, setChecked] = React.useState(false)
+      return (
+        <Form data-testid="form" submitAction={() => Promise.resolve()}>
+          <Field.Root name="news">
+            <Switch.Root
+              value="yes"
+              data-testid="news"
+              checked={checked}
+              onCheckedChange={(next: boolean) => {
+                onCheckedChange(next)
+                setChecked(next)
+              }}
+            />
+          </Field.Root>
+          <button type="submit">Send</button>
+        </Form>
+      )
+    }
+    await render(<App />)
+    const toggle = async () => {
+      fireEvent.click(screen.getByTestId('news'))
+      await settle()
+    }
+    await toggle()
+    send()
+    await settle()
+    await toggle()
+    expect(values()).toEqual({})
+    onCheckedChange.mockClear()
+    await reset()
+    expect(onCheckedChange).not.toHaveBeenCalled()
+    expect(screen.getByTestId('news')).not.toHaveAttribute('data-checked')
+  })
+
+  it('leaves the errors the app gives, and clears the ones its action returned', async () => {
+    const messages = () =>
+      ['email-error', 'news-error', 'plan-error'].flatMap((id) => {
+        const error = screen.queryByTestId(id)
+        return error && !error.hidden ? [error.textContent] : []
+      })
+    function App() {
+      const [errors, setErrors] = React.useState<Record<string, string>>({})
+      return (
+        <Form
+          data-testid="form"
+          errors={errors}
+          submitAction={async () => ({ errors: { email: 'Returned' } })}
+        >
+          <Field.Root name="email">
+            <Field.Control defaultValue="a@b.c" data-testid="email" />
+            <Field.Error data-testid="email-error" />
+          </Field.Root>
+          <Field.Root name="news">
+            <Switch.Root value="yes" data-testid="news" />
+            <Field.Error data-testid="news-error" />
+          </Field.Root>
+          <Field.Root name="plan">
+            <RadioGroup defaultValue="free">
+              <Radio.Root value="free" />
+              <Radio.Root value="paid" data-testid="paid" />
+            </RadioGroup>
+            <Field.Error data-testid="plan-error" />
+          </Field.Root>
+          <button type="submit">Send</button>
+          <button
+            type="button"
+            onClick={() => setErrors({ email: 'Taken', news: 'Closed', plan: 'Sold out' })}
+          >
+            Answer
+          </button>
+        </Form>
+      )
+    }
+    await render(<App />)
+    await type('new')
+    fireEvent.click(screen.getByTestId('news'))
+    fireEvent.click(screen.getByTestId('paid'))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }))
+    await settle()
+    expect(messages()).toEqual(['Taken', 'Closed', 'Sold out'])
+    await reset()
+    expect(values()).toEqual({ email: 'a@b.c', plan: 'free' })
+    expect(messages()).toEqual(['Taken', 'Closed', 'Sold out'])
+    await type('newer')
+    fireEvent.click(screen.getByTestId('news'))
+    fireEvent.click(screen.getByTestId('paid'))
+    await settle()
+    expect(messages()).toEqual([])
+    send()
+    await settle()
+    expect(messages()).toEqual(['Returned'])
+    await reset()
+    expect(messages()).toEqual([])
+  })
+
+  it('puts a control with a change action back without calling the action', async () => {
+    const checkedChangeAction = vi.fn(() => Promise.resolve())
+    await render(
+      <Form data-testid="form">
+        <Switch.Root
+          name="news"
+          value="yes"
+          data-testid="news"
+          checkedChangeAction={checkedChangeAction}
+        />
+      </Form>,
+    )
+    fireEvent.click(screen.getByTestId('news'))
+    await settle()
+    expect(checkedChangeAction).toHaveBeenCalledTimes(1)
+    expect(values()).toEqual({ news: 'yes' })
+    await reset()
+    expect(values()).toEqual({})
+    expect(checkedChangeAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes a control back from a change action that still runs', async () => {
+    let fail!: (reason: unknown) => void
+    const onActionError = vi.fn()
+    await render(
+      <Form data-testid="form">
+        <Switch.Root
+          name="news"
+          value="yes"
+          data-testid="news"
+          onActionError={onActionError}
+          checkedChangeAction={() => new Promise<void>((_, reject) => (fail = reject))}
+        />
+      </Form>,
+    )
+    fireEvent.click(screen.getByTestId('news'))
+    await settle()
+    expect(screen.getByTestId('news')).toHaveAttribute('data-pending')
+    await reset()
+    expect(screen.getByTestId('news')).not.toHaveAttribute('data-pending')
+    expect(values()).toEqual({})
+    fail(new Error('late'))
+    await settle()
+    expect(values()).toEqual({})
+    expect(onActionError).not.toHaveBeenCalled()
+  })
+
+  it('keeps what was changed right after the reset', async () => {
+    await render(
+      <Form data-testid="form" submitAction={() => Promise.resolve()}>
+        <Field.Root name="email">
+          <Field.Control defaultValue="a@b.c" data-testid="email" />
+        </Field.Root>
+        <Field.Root name="news">
+          <Switch.Root value="yes" data-testid="news" />
+        </Field.Root>
+        <button type="submit">Send</button>
+      </Form>,
+    )
+    await type('saved')
+    send()
+    await settle()
+    await type('edited')
+    await act(async () => {
+      form().reset()
+      fireEvent.change(email(), { target: { value: 'next record' } })
+      fireEvent.click(screen.getByTestId('news'))
+    })
+    await settle()
+    expect(values()).toEqual({ email: 'next record', news: 'yes' })
+  })
+
+  it('does not put a file back, and puts back the controls after it', async () => {
+    const { user } = await render(
+      <Form data-testid="form" submitAction={() => Promise.resolve()}>
+        <Field.Root name="photo">
+          <Field.Control type="file" data-testid="photo" />
+        </Field.Root>
+        <Field.Root name="email">
+          <Field.Control defaultValue="a@b.c" data-testid="email" />
+        </Field.Root>
+        <button type="submit">Send</button>
+      </Form>,
+    )
+    const onError = vi.fn((event: Event) => event.preventDefault())
+    window.addEventListener('error', onError)
+    const photo = screen.getByTestId<HTMLInputElement>('photo')
+    const file = new File(['x'], 'photo.png')
+    if (typeof DataTransfer === 'function') {
+      const data = new DataTransfer()
+      data.items.add(file)
+      photo.files = data.files
+      fireEvent.change(photo)
+    } else await user.upload(photo, file)
+    await type('saved')
+    send()
+    await settle()
+    await type('edited')
+    await reset()
+    window.removeEventListener('error', onError)
+    expect(onError).not.toHaveBeenCalled()
+    expect(email().value).toBe('saved')
+  })
+
+  it('takes a control that was not sent back to its default', async () => {
+    const submitAction = vi.fn((_: object) => Promise.resolve())
+    await render(
+      <Form data-testid="form" submitAction={submitAction}>
+        <Field.Root name="email">
+          <Field.Control defaultValue="a@b.c" data-testid="email" />
+        </Field.Root>
+        <Switch.Root name="news" value="yes" data-testid="news" />
+        <button type="submit">Send</button>
+      </Form>,
+    )
+    await type('saved')
+    fireEvent.click(screen.getByTestId('news'))
+    await settle()
+    expect(values()).toEqual({ email: 'saved', news: 'yes' })
+    send()
+    await settle()
+    expect(submitAction.mock.calls[0][0]).toEqual({ email: 'saved' })
+    await reset()
+    expect(values()).toEqual({ email: 'saved' })
   })
 })

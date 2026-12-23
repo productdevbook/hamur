@@ -85,7 +85,8 @@ export interface SaveBarRootProps {
    */
   onActionError?: ((error: unknown, eventDetails: SaveBarRoot.SaveEventDetails) => void) | undefined
   /**
-   * Event handler called after the forms were reset, to put back the values the app holds.
+   * Event handler called after the forms were reset, to put back the values the app holds and the
+   * fields that were added, removed or mounted again. It is not called when a form refused its reset.
    */
   onDiscard?: ((eventDetails: SaveBarRoot.ActionEventDetails) => void) | undefined
   /**

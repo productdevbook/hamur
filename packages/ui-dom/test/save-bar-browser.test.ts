@@ -55,6 +55,49 @@ describe.skipIf(typeof document === 'undefined')('SaveBar in a browser', () => {
     expect(document.activeElement).toBe(field)
   })
 
+  it.each([
+    {
+      name: 'a transition brought it up',
+      css: '.save-bar-box{transition:translate .15s}.save-bar-box[data-hidden]{translate:0 100%;visibility:visible}',
+    },
+    { name: 'it grew', css: '.save-bar-box.tall{height:240px}' },
+  ])('moves the field it covers when $name', async ({ css }: { css: string }) => {
+    const style = document.createElement('style')
+    style.textContent = css
+    const rendered = await render({
+      html: `<form id="long">${FIELDS}</form>`,
+      options: { forms: ['long'] },
+    })
+    document.head.append(style)
+    cleanups.push(() => style.remove())
+    const isGrowing = css.includes('tall')
+    await vi.waitFor(() =>
+      expect(rendered.bar.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        window.innerHeight - (isGrowing ? 80 : 0),
+      ),
+    )
+    const limit = window.innerHeight - (isGrowing ? 100 : 0)
+    const field = Array.from(document.querySelectorAll('input')).findLast(
+      (input) => input.getBoundingClientRect().bottom <= limit,
+    )!
+    field.focus()
+    await browser.userEvent.keyboard('a')
+    await vi.waitFor(() => expect(rendered.bar.inert).toBe(false))
+    if (isGrowing) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      rendered.bar.classList.add('tall')
+    }
+    await vi.waitFor(() =>
+      expect(rendered.bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
+    )
+    await vi.waitFor(() =>
+      expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        rendered.bar.getBoundingClientRect().top,
+      ),
+    )
+    expect(document.activeElement).toBe(field)
+  })
+
   it('returns focus from Save to the field in the step that makes the Bar inert', async () => {
     const rendered = await render({
       html: '<form id="short"><input name="a"></form>',

@@ -12,7 +12,13 @@ Each entry is a dated decision of `docs/design/README.md` (Decisions) that break
   `errors`, a rejection, `onFormSubmit` and `onSubmit` change nothing. A form reset puts every control
   back: to the saved values after such a save, else to the defaults, also for the controls that kept
   their value before (Checkbox, Switch, Radio Group, Slider, Number Field, OTP Field, Select, Combobox,
-  Autocomplete, Listbox, Angle Slider and Emoji Picker), and the Fields are clean again.
+  Autocomplete, Listbox, Angle Slider and Emoji Picker), and the Fields are clean again. A reset calls
+  the change handler with reason `none` and no change action (`checkedChangeAction`, `valueChangeAction`
+  and the others), and ends a run that is pending. It never touches a controlled value, a control changed
+  right after it, or a file input, which the browser empties. The errors an action returned are cleared; the
+  ones the app gives through `errors` stay until the field is edited, so a `<form action>` in React, which
+  resets the form by itself, can still answer with them. A control `submitAction` was not given (one
+  with no Field in the Form) is not saved: it goes back to its default.
   Migration: an app that remounted the form or changed its `key` after a save to clear `data-dirty` can
   stop. One that reads the first values after a save keeps them itself. A control that is given its
   value without a default is the app's to reset, as before.

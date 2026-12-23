@@ -420,6 +420,12 @@ const header = [
   '<Header /> > server rendering and hydration > ',
 ]
 
+/** Save Bar: no `render`, no `className` of its state and no `renderToString`; the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const saveBar = [
+  '<SaveBar /> > parts > renders another element through render and hands className its state',
+  '<SaveBar /> > server rendering and hydration > ',
+]
+
 /** Loading Overlay: no `className` of its state. */
 const loadingOverlay = ['<LoadingOverlay /> > on a clock > markup > hands each part its state']
 
@@ -431,6 +437,7 @@ const loadingOverlayBrowser = [
 export const layoutDivergences: string[] = [
   ...header,
   ...loadingOverlay,
+  ...saveBar,
   ...sticky,
   ...noRender,
   ...customElementRef,

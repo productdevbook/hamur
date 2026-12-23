@@ -633,6 +633,8 @@ describe('<SaveBar />', () => {
       expect(isShown()).toBe(true)
       await type('name', 'Ada')
       expect(isShown()).toBe(false)
+      // A browser blurs a focused field when its page is removed, and the Field then validates.
+      await run(() => input('name').blur())
       error.mockRestore()
     })
   })

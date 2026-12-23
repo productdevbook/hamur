@@ -10,7 +10,9 @@ Save validates every form with changes first. If a field is invalid nothing is s
 
 A save is followed for `saveAction` and for a Form with `submitAction`, also one the user submits with `Enter`. A form that only handles `submit` or `onFormSubmit` in script cannot be followed: call `actionsRef.commit()` when it has saved. A script that writes a value fires no event: call `actionsRef.check()`. After a save the saved values are the form's baseline, so `data-dirty` of its Fields is taken back, and Discard and `reset` return to them.
 
-`actionsRef` receives `save`, `discard`, `check`, `commit` and `isDirty`. `guard`, on by default, makes the browser ask before the page is left with unsaved changes. A navigation inside your app is your router's to stop: ask `isDirty()` there and show an [Alert Dialog](alert-dialog), as the `leave` example does. With Hamur's `useBlocker`, which adds the browser's question itself, keep the state from `onDirtyChange` and set `guard={false}`. Discard asks nothing; where a change is costly to lose, ask first and then call `actionsRef.discard()`.
+Discard and `reset` leave a controlled value to you: put it back in `onDiscard`, with the fields you added, removed or mounted again since. `onDiscard` runs once every form is reset, and not at all when a form prevented its reset. A chosen file cannot come back, so its input stays empty.
+
+`actionsRef` receives `save`, `discard`, `check`, `commit` and `isDirty`. `save()` resolves to `true` only when no form has changes left, so not when the person went on typing while it ran. `guard`, on by default, makes the browser ask before the page is left with unsaved changes. A navigation inside your app is your router's to stop: ask `isDirty()` there and show an [Alert Dialog](alert-dialog), as the `leave` example does. With Hamur's `useBlocker`, which adds the browser's question itself, keep the state from `onDirtyChange` and set `guard={false}`. Discard asks nothing; where a change is costly to lose, ask first and then call `actionsRef.discard()`.
 
 ## Pattern
 

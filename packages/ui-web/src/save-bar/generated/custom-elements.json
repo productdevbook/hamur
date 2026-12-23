@@ -72,7 +72,7 @@
               "type": {
                 "text": "Function"
               },
-              "description": "Event handler called after the forms were reset, to put back the values the app holds."
+              "description": "Event handler called after the forms were reset, to put back the values the app holds and the\nfields that were added, removed or mounted again. It is not called when a form refused its reset."
             },
             {
               "kind": "field",

@@ -1,3 +1,4 @@
+import { joinFormReset } from '@hamur/ui-core/form-controls'
 import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
 
@@ -58,12 +59,13 @@ export class FormReset {
         pendingByControl.delete(control)
       }
       timeout.clear()
-      this.timeouts.delete(timeout)
+      if (!this.timeouts.delete(timeout)) return
       if (!event.defaultPrevented) {
         this.onReset(event)
       }
     }
     if (control) pendingByControl.set(control, commit)
     timeout.start(0, commit)
+    joinFormReset(event, commit)
   }
 }

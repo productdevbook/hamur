@@ -1,5 +1,5 @@
 import type { RegisteredInputs } from '@hamur/ui-core/field'
-import { notifyFormControlChange } from '@hamur/ui-core/form-controls'
+import { isResetValue, notifyFormControlChange } from '@hamur/ui-core/form-controls'
 import type { AnyInstance, FieldControlApi } from '@hamur/ui-core/primitive/index'
 import { fieldStateOf } from './fieldControl'
 import type { FieldControlInput, FieldLike, LabelableLike } from './fieldControl'
@@ -146,7 +146,7 @@ export class GroupFieldLink {
     }
     if (changed) {
       const errors = kind.errorsName(instance, field)
-      if (errors) form.clearErrors(errors)
+      if (!isResetValue(instance, value) && errors) form.clearErrors(errors)
       field.setDirty(kind.dirty(value, field.validityData.initialValue))
       if (!kind.fillsOnMount) field.setFilled(kind.filled(value))
       kind.beforeValidate?.(instance, value)

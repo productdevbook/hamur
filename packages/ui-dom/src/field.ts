@@ -403,11 +403,12 @@ function createFieldRuntime(context: Context<typeof fieldOptions, FieldStateInit
   })
 
   // What the registry last published: the root syncs it after a commit that changed one of these.
-  let synced: [boolean, string | undefined, FieldValidityData] | undefined
+  let synced: [boolean, string | undefined, FieldValidityData, object] | undefined
   const syncRoot = () => {
     const s = state()
     const o = options()
-    const next: typeof synced = [invalidOf(s, o), o.name, s.validityData]
+    const { current: form } = formOf(o).formRef
+    const next: typeof synced = [invalidOf(s, o), o.name, s.validityData, form]
     if (synced && synced.every((value, index) => value === next[index])) return
     synced = next
     registry.sync(true)
@@ -476,7 +477,6 @@ function createFieldRuntime(context: Context<typeof fieldOptions, FieldStateInit
           const value = registry.followReset(form)
           if (value === undefined) return
           setters.setFilled(value !== '')
-          formOf(options()).clearErrors(nameOf(state(), options()))
           if (state().validityData.state.valid === false) validator.change(value)
         }),
       )

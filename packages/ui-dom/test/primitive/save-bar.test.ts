@@ -46,6 +46,8 @@ describe('saveBarPrimitive', () => {
     await pass()
     return rendered
   }
+  // Firefox submits the form for a dispatched submit event too.
+  const stayOnPage = (form: HTMLFormElement) => form.setAttribute('action', 'javascript:void 0')
   type Rendered = Awaited<ReturnType<typeof render>>
   const isShown = ({ bar }: Rendered) =>
     !bar.hasAttribute('inert') && !bar.hasAttribute('data-hidden')
@@ -230,10 +232,12 @@ describe('saveBarPrimitive', () => {
         options: { ...ONE.options, saveAction: () => run.promise },
       })
       rendered.type('first', 'Grace')
-      void rendered.api.save()
+      const saved = rendered.api.save()
       rendered.type('last', 'H')
       run.resolve()
       await pass()
+      await expect(saved).resolves.toBe(false)
+      expect(rendered.status.textContent).not.toBe('Changes saved')
       expect(isShown(rendered)).toBe(true)
       expect(rendered.field('last').value).toBe('H')
       expect(rendered.bar.hasAttribute('data-pending')).toBe(false)
@@ -406,6 +410,38 @@ describe('saveBarPrimitive', () => {
       expect(isShown(rendered)).toBe(false)
     })
 
+    it('stays one save when the first form answers at once', async () => {
+      const slow = deferred()
+      const rendered = await render(BOTH)
+      addForm(rendered.form('profile'), { submitAction: () => {} }, [{ name: 'first' }])
+      addForm(rendered.form('address'), { submitAction: () => slow.promise }, [{ name: 'city' }])
+      rendered.type('first', 'Grace')
+      rendered.type('city', 'Paris')
+      const done = vi.fn()
+      void rendered.api.save().then(done)
+      await pass()
+      expect(done).not.toHaveBeenCalled()
+      expect(rendered.bar.hasAttribute('data-pending')).toBe(true)
+      expect(rendered.status.textContent).not.toBe('Changes saved')
+      slow.resolve()
+      await pass()
+      expect(done.mock.calls).toEqual([[true]])
+      expect(rendered.status.textContent).toBe('Changes saved')
+    })
+
+    it('keeps a control its Form did not send unsaved', async () => {
+      const rendered = await render(ONE)
+      addForm(rendered.form('profile'), { submitAction: () => {} }, [{ name: 'first' }])
+      rendered.type('first', 'Grace')
+      rendered.type('last', 'H')
+      await expect(rendered.api.save()).resolves.toBe(false)
+      expect(isShown(rendered)).toBe(true)
+      await reset(rendered.form('profile'))
+      expect(rendered.field('first').value).toBe('Grace')
+      expect(rendered.field('last').value).toBe('L')
+      expect(isShown(rendered)).toBe(false)
+    })
+
     it('follows a Form the user submits, and leaves its focus to it', async () => {
       const run = deferred()
       const rendered = await render(ONE)
@@ -481,10 +517,12 @@ describe('saveBarPrimitive', () => {
       const resets = vi.fn()
       document.addEventListener('reset', resets, { once: true })
       rendered.type('first', 'Grace')
+      onDiscard.mockImplementation(() => expect(rendered.field('first').value).toBe('Ada'))
       rendered.discard.click()
+      expect(onDiscard).not.toHaveBeenCalled()
+      await pass(5)
       expect(onDiscard).toHaveBeenCalledTimes(1)
       expect(onDiscard.mock.calls[0][0].reason).toBe('cancel-press')
-      await pass(5)
       expect(resets).toHaveBeenCalledTimes(1)
       expect(rendered.field('first').value).toBe('Ada')
       expect(isShown(rendered)).toBe(false)
@@ -547,7 +585,104 @@ describe('saveBarPrimitive', () => {
     })
   })
 
+  describe('what a reset cannot do alone', () => {
+    it('does not call `onDiscard` when one of the resets is refused', async () => {
+      const onDiscard = vi.fn()
+      const rendered = await render({ ...BOTH, options: { ...BOTH.options, onDiscard } })
+      const refuse = (event: Event) => event.preventDefault()
+      rendered.form('address').addEventListener('reset', refuse)
+      rendered.type('first', 'Grace')
+      rendered.type('city', 'Paris')
+      rendered.discard.click()
+      await pass(5)
+      expect(rendered.field('first').value).toBe('Ada')
+      expect(rendered.field('city').value).toBe('Paris')
+      expect(isShown(rendered)).toBe(true)
+      expect(onDiscard).not.toHaveBeenCalled()
+      rendered.form('address').removeEventListener('reset', refuse)
+      rendered.discard.click()
+      await pass(5)
+      expect(isShown(rendered)).toBe(false)
+      expect(onDiscard).toHaveBeenCalledTimes(1)
+    })
+
+    it('takes a field that was added, removed or mounted again as it is after a discard', async () => {
+      const onDiscard = vi.fn()
+      const rendered = await render({ ...ONE, options: { ...ONE.options, onDiscard } })
+      rendered.field('last').remove()
+      const added = document.createElement('input')
+      added.name = 'nick'
+      rendered.form('profile').append(added)
+      rendered.type('nick', 'Al')
+      expect(isShown(rendered)).toBe(true)
+      onDiscard.mockImplementation(() => {
+        const mounted = document.createElement('input')
+        mounted.name = 'last'
+        mounted.defaultValue = 'New'
+        rendered.form('profile').append(mounted)
+      })
+      rendered.discard.click()
+      await pass(5)
+      expect(isShown(rendered)).toBe(false)
+      rendered.type('last', 'Newer')
+      expect(isShown(rendered)).toBe(true)
+      rendered.type('last', 'New')
+      expect(isShown(rendered)).toBe(false)
+    })
+
+    it('puts back the option that was saved after the options changed their order', async () => {
+      const options = (...values: string[]) =>
+        values.map((value) => `<option value="${value}">${value}</option>`).join('')
+      const rendered = await render({
+        html: `<form id="profile"><select name="role">${options('a', 'b', 'c')}</select></form>`,
+        options: { ...ONE.options, saveAction: () => {} },
+      })
+      const select = document.querySelector('select')!
+      const choose = (value: string) => {
+        select.value = value
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+      choose('b')
+      rendered.save.click()
+      await pass()
+      select.innerHTML = options('c', 'a', 'b')
+      choose('a')
+      await reset(rendered.form('profile'))
+      expect(select.value).toBe('b')
+      expect(isShown(rendered)).toBe(false)
+
+      select.innerHTML = options('c', 'a')
+      choose('a')
+      await reset(rendered.form('profile'))
+      expect(select.value).toBe('')
+      expect(isShown(rendered)).toBe(false)
+    })
+
+    it('keeps what was typed right after the reset', async () => {
+      const rendered = await render({ ...ONE, options: { ...ONE.options, saveAction: () => {} } })
+      rendered.type('first', 'Grace')
+      rendered.save.click()
+      await pass()
+      rendered.type('first', 'Joan')
+      rendered.form('profile').reset()
+      rendered.type('first', 'Next')
+      await pass(5)
+      expect(rendered.field('first').value).toBe('Next')
+      expect(isShown(rendered)).toBe(true)
+    })
+  })
+
   describe('prop: guard', () => {
+    it('asks again after the navigation a submit started', async () => {
+      const rendered = await render(ONE)
+      stayOnPage(rendered.form('profile'))
+      rendered.type('first', 'Grace')
+      const event = new Event('submit', { bubbles: true, cancelable: true })
+      rendered.form('profile').dispatchEvent(event)
+      expect(leave()).toBe(false)
+      expect(leave()).toBe(true)
+    })
+
     it('asks before the page is left, only with unsaved changes', async () => {
       const rendered = await render(ONE)
       expect(leave()).toBe(false)
@@ -565,6 +700,7 @@ describe('saveBarPrimitive', () => {
 
     it('lets a submit of the form itself leave, unless another form has changes', async () => {
       const rendered = await render(BOTH)
+      stayOnPage(rendered.form('profile'))
       const submit = () =>
         rendered
           .form('profile')

@@ -235,11 +235,11 @@ export const CONTROLS: ControlCase[] = [
           <Combobox.Positioner>
             <Combobox.Popup>
               <Combobox.List>
-                {(item: string) => (
+                {['Ankara', 'Izmir'].map((item) => (
                   <Combobox.Item key={item} value={item}>
                     {item}
                   </Combobox.Item>
-                )}
+                ))}
               </Combobox.List>
             </Combobox.Popup>
           </Combobox.Positioner>
@@ -266,11 +266,11 @@ export const CONTROLS: ControlCase[] = [
             <Combobox.Popup>
               <Combobox.Input aria-label="Search" />
               <Combobox.List>
-                {(item: string) => (
+                {['Ankara', 'Izmir'].map((item) => (
                   <Combobox.Item key={item} value={item}>
                     {item}
                   </Combobox.Item>
-                )}
+                ))}
               </Combobox.List>
             </Combobox.Popup>
           </Combobox.Positioner>

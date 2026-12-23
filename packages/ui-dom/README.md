@@ -1108,10 +1108,12 @@ is the native default of a text input that has one, so text typed before is a ch
 compared on `input`, `change`, a reset and a control's change, and once more a task later.
 Save validates every form with changes and focuses the first invalid field of all of them, then makes
 one call of `saveAction`, or `requestSubmit()`s each form and follows its `submitAction`. A form whose
-submit reports nothing back stays dirty until `actionsRef.commit()`. Discard resets the forms, then
-calls `onDiscard`. The Bar is a bottom layer of `sticky-layers` that covers nothing while it is hidden,
+submit reports nothing back stays dirty until `actionsRef.commit()`. `save()` resolves to `false` when
+a form still has changes, also ones made while the save ran. Discard resets the forms and, once every
+reset is over and none was refused, calls `onDiscard`; what no reset puts back (a file, an option that
+is gone, a field that was added, removed or mounted again) is then taken as it is. The Bar is a bottom layer of `sticky-layers` that covers nothing while it is hidden,
 so a renderer adds `STICKY_CSS` as Sticky does; focus leaves it before it is `inert`, and a focused
-field it covers when it appears is scrolled out. The `beforeunload` listener exists only while there
+field it covers when it appears, ends a transition or grows is scrolled out. The `beforeunload` listener exists only while there
 are unsaved changes. The Status is rendered beside the Bar, not in it. A renderer passes
 `hydrating: true` while hydrating. `test/primitive/save-bar.test.ts` and, in a browser,
 `test/save-bar-browser.test.ts` cover it.

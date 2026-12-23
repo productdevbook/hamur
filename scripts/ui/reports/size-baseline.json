@@ -17,8 +17,8 @@
       "gzip": 25987
     },
     "autocomplete": {
-      "min": 311952,
-      "gzip": 88479
+      "min": 316544,
+      "gzip": 89083
     },
     "avatar": {
       "min": 40596,
@@ -49,8 +49,8 @@
       "gzip": 26902
     },
     "cascader": {
-      "min": 284594,
-      "gzip": 82107
+      "min": 289966,
+      "gzip": 82860
     },
     "checkbox": {
       "min": 76349,
@@ -73,8 +73,8 @@
       "gzip": 3338
     },
     "color-picker": {
-      "min": 349932,
-      "gzip": 102849
+      "min": 355232,
+      "gzip": 103469
     },
     "color-swatch": {
       "min": 81120,
@@ -85,8 +85,8 @@
       "gzip": 31994
     },
     "combobox": {
-      "min": 314613,
-      "gzip": 89313
+      "min": 319204,
+      "gzip": 89862
     },
     "composite": {
       "min": 71050,
@@ -113,12 +113,12 @@
       "gzip": 30452
     },
     "date-picker": {
-      "min": 372860,
-      "gzip": 104739
+      "min": 377805,
+      "gzip": 105456
     },
     "date-range-picker": {
-      "min": 373968,
-      "gzip": 105029
+      "min": 378913,
+      "gzip": 105767
     },
     "date-time-field": {
       "min": 98265,
@@ -237,8 +237,8 @@
       "gzip": 44311
     },
     "mention-input": {
-      "min": 321996,
-      "gzip": 91604
+      "min": 327631,
+      "gzip": 92398
     },
     "menu": {
       "min": 332699,
@@ -269,16 +269,16 @@
       "gzip": 30602
     },
     "month-picker": {
-      "min": 372865,
-      "gzip": 104744
+      "min": 377810,
+      "gzip": 105463
     },
     "month-range-calendar": {
       "min": 130301,
       "gzip": 38267
     },
     "month-range-picker": {
-      "min": 373973,
-      "gzip": 105033
+      "min": 378918,
+      "gzip": 105776
     },
     "navigation-menu": {
       "min": 211622,
@@ -305,8 +305,8 @@
       "gzip": 20190
     },
     "phone-input": {
-      "min": 374142,
-      "gzip": 106168
+      "min": 379272,
+      "gzip": 106788
     },
     "popconfirm": {
       "min": 211248,
@@ -360,6 +360,10 @@
       "min": 36484,
       "gzip": 12565
     },
+    "save-bar": {
+      "min": 96502,
+      "gzip": 30829
+    },
     "scheduler": {
       "min": 136159,
       "gzip": 39644
@@ -377,8 +381,8 @@
       "gzip": 38681
     },
     "select": {
-      "min": 262992,
-      "gzip": 76349
+      "min": 267570,
+      "gzip": 77035
     },
     "separator": {
       "min": 30513,
@@ -409,8 +413,8 @@
       "gzip": 22177
     },
     "spotlight": {
-      "min": 335901,
-      "gzip": 95271
+      "min": 340494,
+      "gzip": 95842
     },
     "stepper": {
       "min": 108942,
@@ -445,12 +449,12 @@
       "gzip": 30498
     },
     "time-picker": {
-      "min": 318396,
-      "gzip": 91532
+      "min": 323602,
+      "gzip": 92292
     },
     "time-range-picker": {
-      "min": 319503,
-      "gzip": 91813
+      "min": 324709,
+      "gzip": 92579
     },
     "timer": {
       "min": 74261,
@@ -489,8 +493,8 @@
       "gzip": 43270
     },
     "tree-select": {
-      "min": 332143,
-      "gzip": 94391
+      "min": 337591,
+      "gzip": 95062
     },
     "treegrid": {
       "min": 143454,
@@ -521,8 +525,8 @@
       "gzip": 38740
     },
     "week-picker": {
-      "min": 306617,
-      "gzip": 87962
+      "min": 311484,
+      "gzip": 88735
     },
     "year-calendar": {
       "min": 128637,
@@ -533,16 +537,16 @@
       "gzip": 30581
     },
     "year-picker": {
-      "min": 372861,
-      "gzip": 104746
+      "min": 377806,
+      "gzip": 105470
     },
     "year-range-calendar": {
       "min": 128669,
       "gzip": 38055
     },
     "year-range-picker": {
-      "min": 373969,
-      "gzip": 105035
+      "min": 378914,
+      "gzip": 105773
     }
   },
   "vue": {
@@ -563,8 +567,8 @@
       "gzip": 26866
     },
     "autocomplete": {
-      "min": 330121,
-      "gzip": 94288
+      "min": 334780,
+      "gzip": 94831
     },
     "avatar": {
       "min": 40501,
@@ -595,8 +599,8 @@
       "gzip": 27643
     },
     "cascader": {
-      "min": 380713,
-      "gzip": 107538
+      "min": 386056,
+      "gzip": 108160
     },
     "checkbox": {
       "min": 76624,
@@ -619,8 +623,8 @@
       "gzip": 2890
     },
     "color-picker": {
-      "min": 366467,
-      "gzip": 107410
+      "min": 371916,
+      "gzip": 108008
     },
     "color-swatch": {
       "min": 60295,
@@ -631,8 +635,8 @@
       "gzip": 32180
     },
     "combobox": {
-      "min": 337687,
-      "gzip": 96601
+      "min": 342346,
+      "gzip": 97186
     },
     "composite": {
       "min": 73380,
@@ -659,12 +663,12 @@
       "gzip": 31349
     },
     "date-picker": {
-      "min": 394099,
-      "gzip": 111894
+      "min": 399107,
+      "gzip": 112471
     },
     "date-range-picker": {
-      "min": 394532,
-      "gzip": 111955
+      "min": 399540,
+      "gzip": 112519
     },
     "date-time-field": {
       "min": 101278,
@@ -731,8 +735,8 @@
       "gzip": 18810
     },
     "image-cropper": {
-      "min": 139403,
-      "gzip": 41419
+      "min": 140938,
+      "gzip": 41407
     },
     "infinite-scroll": {
       "min": 74346,
@@ -783,8 +787,8 @@
       "gzip": 46630
     },
     "mention-input": {
-      "min": 349879,
-      "gzip": 99738
+      "min": 355579,
+      "gzip": 100474
     },
     "menu": {
       "min": 337235,
@@ -811,16 +815,16 @@
       "gzip": 31499
     },
     "month-picker": {
-      "min": 393910,
-      "gzip": 111856
+      "min": 398918,
+      "gzip": 112430
     },
     "month-range-calendar": {
       "min": 134030,
       "gzip": 39937
     },
     "month-range-picker": {
-      "min": 394479,
-      "gzip": 111960
+      "min": 399487,
+      "gzip": 112529
     },
     "navigation-menu": {
       "min": 225919,
@@ -847,8 +851,8 @@
       "gzip": 21317
     },
     "phone-input": {
-      "min": 388035,
-      "gzip": 110620
+      "min": 393227,
+      "gzip": 111289
     },
     "popconfirm": {
       "min": 220432,
@@ -902,6 +906,10 @@
       "min": 36026,
       "gzip": 12536
     },
+    "save-bar": {
+      "min": 97914,
+      "gzip": 31349
+    },
     "scheduler": {
       "min": 137269,
       "gzip": 40187
@@ -919,8 +927,8 @@
       "gzip": 39238
     },
     "select": {
-      "min": 288890,
-      "gzip": 84052
+      "min": 293701,
+      "gzip": 84710
     },
     "separator": {
       "min": 30222,
@@ -951,8 +959,8 @@
       "gzip": 23027
     },
     "spotlight": {
-      "min": 364514,
-      "gzip": 103740
+      "min": 369173,
+      "gzip": 104309
     },
     "stepper": {
       "min": 111870,
@@ -987,12 +995,12 @@
       "gzip": 31537
     },
     "time-picker": {
-      "min": 418625,
-      "gzip": 118778
+      "min": 423636,
+      "gzip": 119136
     },
     "time-range-picker": {
-      "min": 419229,
-      "gzip": 118916
+      "min": 424240,
+      "gzip": 119244
     },
     "timer": {
       "min": 76306,
@@ -1031,8 +1039,8 @@
       "gzip": 44424
     },
     "tree-select": {
-      "min": 345873,
-      "gzip": 98847
+      "min": 351384,
+      "gzip": 99524
     },
     "treegrid": {
       "min": 137921,
@@ -1063,8 +1071,8 @@
       "gzip": 46684
     },
     "week-picker": {
-      "min": 431698,
-      "gzip": 119832
+      "min": 436293,
+      "gzip": 120136
     },
     "year-calendar": {
       "min": 133937,
@@ -1075,16 +1083,16 @@
       "gzip": 31483
     },
     "year-picker": {
-      "min": 393902,
-      "gzip": 111859
+      "min": 398910,
+      "gzip": 112431
     },
     "year-range-calendar": {
       "min": 133963,
       "gzip": 39909
     },
     "year-range-picker": {
-      "min": 394472,
-      "gzip": 111962
+      "min": 399480,
+      "gzip": 112528
     }
   },
   "svelte": {
@@ -1105,8 +1113,8 @@
       "gzip": 27381
     },
     "autocomplete": {
-      "min": 326364,
-      "gzip": 90444
+      "min": 330957,
+      "gzip": 91008
     },
     "avatar": {
       "min": 45134,
@@ -1137,8 +1145,8 @@
       "gzip": 27780
     },
     "cascader": {
-      "min": 310163,
-      "gzip": 86474
+      "min": 315535,
+      "gzip": 87202
     },
     "checkbox": {
       "min": 78551,
@@ -1161,8 +1169,8 @@
       "gzip": 2827
     },
     "color-picker": {
-      "min": 371436,
-      "gzip": 105921
+      "min": 376736,
+      "gzip": 106569
     },
     "color-swatch": {
       "min": 66557,
@@ -1173,8 +1181,8 @@
       "gzip": 29930
     },
     "combobox": {
-      "min": 342348,
-      "gzip": 94596
+      "min": 347100,
+      "gzip": 95164
     },
     "composite": {
       "min": 75951,
@@ -1201,12 +1209,12 @@
       "gzip": 32037
     },
     "date-picker": {
-      "min": 426402,
-      "gzip": 110164
+      "min": 431347,
+      "gzip": 110814
     },
     "date-range-picker": {
-      "min": 428807,
-      "gzip": 109791
+      "min": 433752,
+      "gzip": 110346
     },
     "date-time-field": {
       "min": 105183,
@@ -1325,8 +1333,8 @@
       "gzip": 46592
     },
     "mention-input": {
-      "min": 337120,
-      "gzip": 94059
+      "min": 342699,
+      "gzip": 94829
     },
     "menu": {
       "min": 341242,
@@ -1353,16 +1361,16 @@
       "gzip": 32132
     },
     "month-picker": {
-      "min": 426559,
-      "gzip": 109345
+      "min": 431504,
+      "gzip": 109891
     },
     "month-range-calendar": {
       "min": 145157,
       "gzip": 41152
     },
     "month-range-picker": {
-      "min": 428817,
-      "gzip": 109803
+      "min": 433762,
+      "gzip": 110356
     },
     "navigation-menu": {
       "min": 223861,
@@ -1389,8 +1397,8 @@
       "gzip": 21561
     },
     "phone-input": {
-      "min": 382424,
-      "gzip": 106529
+      "min": 387551,
+      "gzip": 107068
     },
     "popconfirm": {
       "min": 220480,
@@ -1444,6 +1452,10 @@
       "min": 40258,
       "gzip": 13320
     },
+    "save-bar": {
+      "min": 101569,
+      "gzip": 31740
+    },
     "scheduler": {
       "min": 152450,
       "gzip": 41793
@@ -1461,8 +1473,8 @@
       "gzip": 39327
     },
     "select": {
-      "min": 284710,
-      "gzip": 80000
+      "min": 289454,
+      "gzip": 80682
     },
     "separator": {
       "min": 34205,
@@ -1493,8 +1505,8 @@
       "gzip": 23061
     },
     "spotlight": {
-      "min": 352354,
-      "gzip": 98300
+      "min": 356944,
+      "gzip": 98901
     },
     "stepper": {
       "min": 118953,
@@ -1529,12 +1541,12 @@
       "gzip": 32103
     },
     "time-picker": {
-      "min": 347483,
-      "gzip": 95230
+      "min": 352689,
+      "gzip": 95988
     },
     "time-range-picker": {
-      "min": 349927,
-      "gzip": 95195
+      "min": 355133,
+      "gzip": 95881
     },
     "timer": {
       "min": 86669,
@@ -1573,8 +1585,8 @@
       "gzip": 44395
     },
     "tree-select": {
-      "min": 345448,
-      "gzip": 96338
+      "min": 350896,
+      "gzip": 97051
     },
     "treegrid": {
       "min": 150501,
@@ -1605,8 +1617,8 @@
       "gzip": 41397
     },
     "week-picker": {
-      "min": 320872,
-      "gzip": 89730
+      "min": 325748,
+      "gzip": 90454
     },
     "year-calendar": {
       "min": 143282,
@@ -1617,16 +1629,16 @@
       "gzip": 32112
     },
     "year-picker": {
-      "min": 426550,
-      "gzip": 109346
+      "min": 431495,
+      "gzip": 109886
     },
     "year-range-calendar": {
       "min": 143326,
       "gzip": 41004
     },
     "year-range-picker": {
-      "min": 428808,
-      "gzip": 109804
+      "min": 433753,
+      "gzip": 110355
     }
   },
   "angular": {
@@ -1647,8 +1659,8 @@
       "gzip": 30554
     },
     "autocomplete": {
-      "min": 370575,
-      "gzip": 98905
+      "min": 375272,
+      "gzip": 99495
     },
     "avatar": {
       "min": 49736,
@@ -1679,8 +1691,8 @@
       "gzip": 30878
     },
     "cascader": {
-      "min": 345605,
-      "gzip": 93625
+      "min": 350984,
+      "gzip": 94285
     },
     "checkbox": {
       "min": 122839,
@@ -1703,8 +1715,8 @@
       "gzip": 2870
     },
     "color-picker": {
-      "min": 414546,
-      "gzip": 114126
+      "min": 419946,
+      "gzip": 114622
     },
     "color-swatch": {
       "min": 66793,
@@ -1715,8 +1727,8 @@
       "gzip": 35589
     },
     "combobox": {
-      "min": 368610,
-      "gzip": 98829
+      "min": 373310,
+      "gzip": 99441
     },
     "composite": {
       "min": 83920,
@@ -1743,12 +1755,12 @@
       "gzip": 42060
     },
     "date-picker": {
-      "min": 488180,
-      "gzip": 128467
+      "min": 493067,
+      "gzip": 128917
     },
     "date-range-picker": {
-      "min": 497197,
-      "gzip": 129775
+      "min": 502084,
+      "gzip": 130318
     },
     "date-time-field": {
       "min": 144005,
@@ -1867,8 +1879,8 @@
       "gzip": 53062
     },
     "mention-input": {
-      "min": 394745,
-      "gzip": 105675
+      "min": 400506,
+      "gzip": 106444
     },
     "menu": {
       "min": 370684,
@@ -1895,16 +1907,16 @@
       "gzip": 41220
     },
     "month-picker": {
-      "min": 491267,
-      "gzip": 129057
+      "min": 496154,
+      "gzip": 129506
     },
     "month-range-calendar": {
       "min": 192961,
       "gzip": 50430
     },
     "month-range-picker": {
-      "min": 500235,
-      "gzip": 129932
+      "min": 505122,
+      "gzip": 130399
     },
     "navigation-menu": {
       "min": 238269,
@@ -1931,8 +1943,8 @@
       "gzip": 24041
     },
     "phone-input": {
-      "min": 446234,
-      "gzip": 119715
+      "min": 451466,
+      "gzip": 120169
     },
     "popconfirm": {
       "min": 235424,
@@ -1986,6 +1998,10 @@
       "min": 44756,
       "gzip": 14726
     },
+    "save-bar": {
+      "min": 108916,
+      "gzip": 33583
+    },
     "scheduler": {
       "min": 174965,
       "gzip": 45607
@@ -2003,8 +2019,8 @@
       "gzip": 49132
     },
     "select": {
-      "min": 305266,
-      "gzip": 84344
+      "min": 310007,
+      "gzip": 85039
     },
     "separator": {
       "min": 37957,
@@ -2035,8 +2051,8 @@
       "gzip": 24713
     },
     "spotlight": {
-      "min": 379503,
-      "gzip": 105018
+      "min": 384200,
+      "gzip": 105592
     },
     "stepper": {
       "min": 136859,
@@ -2071,12 +2087,12 @@
       "gzip": 41231
     },
     "time-picker": {
-      "min": 522815,
-      "gzip": 136047
+      "min": 527702,
+      "gzip": 136486
     },
     "time-range-picker": {
-      "min": 534188,
-      "gzip": 137187
+      "min": 539075,
+      "gzip": 137645
     },
     "timer": {
       "min": 92873,
@@ -2115,8 +2131,8 @@
       "gzip": 60446
     },
     "tree-select": {
-      "min": 438312,
-      "gzip": 118429
+      "min": 443774,
+      "gzip": 118933
     },
     "treegrid": {
       "min": 163697,
@@ -2151,8 +2167,8 @@
       "gzip": 60915
     },
     "week-picker": {
-      "min": 383538,
-      "gzip": 102120
+      "min": 388367,
+      "gzip": 102801
     },
     "year-calendar": {
       "min": 192491,
@@ -2163,16 +2179,16 @@
       "gzip": 41204
     },
     "year-picker": {
-      "min": 490896,
-      "gzip": 128980
+      "min": 495783,
+      "gzip": 129434
     },
     "year-range-calendar": {
       "min": 192448,
       "gzip": 50379
     },
     "year-range-picker": {
-      "min": 499864,
-      "gzip": 129929
+      "min": 504751,
+      "gzip": 130403
     }
   },
   "solid": {
@@ -2193,8 +2209,8 @@
       "gzip": 25598
     },
     "autocomplete": {
-      "min": 316968,
-      "gzip": 90224
+      "min": 321671,
+      "gzip": 90814
     },
     "avatar": {
       "min": 42834,
@@ -2225,8 +2241,8 @@
       "gzip": 27248
     },
     "cascader": {
-      "min": 307181,
-      "gzip": 88803
+      "min": 312665,
+      "gzip": 89587
     },
     "checkbox": {
       "min": 75030,
@@ -2249,8 +2265,8 @@
       "gzip": 2818
     },
     "color-picker": {
-      "min": 354163,
-      "gzip": 103904
+      "min": 359577,
+      "gzip": 104609
     },
     "color-swatch": {
       "min": 82413,
@@ -2261,8 +2277,8 @@
       "gzip": 31933
     },
     "combobox": {
-      "min": 322344,
-      "gzip": 91916
+      "min": 327047,
+      "gzip": 92530
     },
     "composite": {
       "min": 73943,
@@ -2289,12 +2305,12 @@
       "gzip": 30813
     },
     "date-picker": {
-      "min": 381515,
-      "gzip": 107381
+      "min": 386574,
+      "gzip": 108097
     },
     "date-range-picker": {
-      "min": 382799,
-      "gzip": 107303
+      "min": 387858,
+      "gzip": 108030
     },
     "date-time-field": {
       "min": 99693,
@@ -2413,8 +2429,8 @@
       "gzip": 44839
     },
     "mention-input": {
-      "min": 332514,
-      "gzip": 94655
+      "min": 338261,
+      "gzip": 95432
     },
     "menu": {
       "min": 328391,
@@ -2441,16 +2457,16 @@
       "gzip": 30903
     },
     "month-picker": {
-      "min": 381523,
-      "gzip": 107392
+      "min": 386582,
+      "gzip": 108110
     },
     "month-range-calendar": {
       "min": 134696,
       "gzip": 39885
     },
     "month-range-picker": {
-      "min": 382807,
-      "gzip": 107317
+      "min": 387866,
+      "gzip": 108043
     },
     "navigation-menu": {
       "min": 217607,
@@ -2477,8 +2493,8 @@
       "gzip": 20048
     },
     "phone-input": {
-      "min": 379140,
-      "gzip": 108094
+      "min": 384383,
+      "gzip": 108725
     },
     "popconfirm": {
       "min": 216281,
@@ -2532,6 +2548,10 @@
       "min": 37926,
       "gzip": 12902
     },
+    "save-bar": {
+      "min": 98208,
+      "gzip": 31265
+    },
     "scheduler": {
       "min": 139915,
       "gzip": 40858
@@ -2549,8 +2569,8 @@
       "gzip": 38627
     },
     "select": {
-      "min": 272871,
-      "gzip": 79538
+      "min": 277723,
+      "gzip": 80272
     },
     "separator": {
       "min": 32429,
@@ -2581,8 +2601,8 @@
       "gzip": 22694
     },
     "spotlight": {
-      "min": 348555,
-      "gzip": 98956
+      "min": 353258,
+      "gzip": 99605
     },
     "stepper": {
       "min": 110604,
@@ -2617,12 +2637,12 @@
       "gzip": 30869
     },
     "time-picker": {
-      "min": 326138,
-      "gzip": 93385
+      "min": 331458,
+      "gzip": 94198
     },
     "time-range-picker": {
-      "min": 327421,
-      "gzip": 93671
+      "min": 332741,
+      "gzip": 94473
     },
     "timer": {
       "min": 79350,
@@ -2661,8 +2681,8 @@
       "gzip": 43510
     },
     "tree-select": {
-      "min": 347068,
-      "gzip": 98521
+      "min": 352630,
+      "gzip": 99319
     },
     "treegrid": {
       "min": 142221,
@@ -2697,8 +2717,8 @@
       "gzip": 40560
     },
     "week-picker": {
-      "min": 312191,
-      "gzip": 89483
+      "min": 317172,
+      "gzip": 90258
     },
     "year-calendar": {
       "min": 133893,
@@ -2709,16 +2729,16 @@
       "gzip": 30884
     },
     "year-picker": {
-      "min": 381516,
-      "gzip": 107395
+      "min": 386575,
+      "gzip": 108110
     },
     "year-range-calendar": {
       "min": 133937,
       "gzip": 39764
     },
     "year-range-picker": {
-      "min": 382800,
-      "gzip": 107320
+      "min": 387859,
+      "gzip": 108047
     }
   },
   "web": {
@@ -2739,8 +2759,8 @@
       "gzip": 28334
     },
     "autocomplete": {
-      "min": 317244,
-      "gzip": 90044
+      "min": 322297,
+      "gzip": 90680
     },
     "avatar": {
       "min": 47583,
@@ -2763,8 +2783,8 @@
       "gzip": 44661
     },
     "calendar-heatmap": {
-      "min": 117444,
-      "gzip": 35759
+      "min": 118398,
+      "gzip": 35632
     },
     "carousel": {
       "min": 91276,
@@ -2795,8 +2815,8 @@
       "gzip": 2636
     },
     "color-picker": {
-      "min": 361596,
-      "gzip": 105680
+      "min": 367368,
+      "gzip": 106484
     },
     "color-swatch": {
       "min": 66957,
@@ -2807,8 +2827,8 @@
       "gzip": 34069
     },
     "combobox": {
-      "min": 323908,
-      "gzip": 91920
+      "min": 329135,
+      "gzip": 92543
     },
     "composite": {
       "min": 77946,
@@ -2835,12 +2855,12 @@
       "gzip": 37723
     },
     "date-picker": {
-      "min": 410616,
-      "gzip": 116034
+      "min": 415724,
+      "gzip": 116659
     },
     "date-range-picker": {
-      "min": 410766,
-      "gzip": 116087
+      "min": 415880,
+      "gzip": 116682
     },
     "date-time-field": {
       "min": 125396,
@@ -2907,8 +2927,8 @@
       "gzip": 19983
     },
     "image-cropper": {
-      "min": 148623,
-      "gzip": 43642
+      "min": 150422,
+      "gzip": 43676
     },
     "infinite-scroll": {
       "min": 80120,
@@ -2959,8 +2979,8 @@
       "gzip": 46383
     },
     "mention-input": {
-      "min": 338843,
-      "gzip": 95977
+      "min": 344680,
+      "gzip": 96782
     },
     "menu": {
       "min": 322745,
@@ -2987,16 +3007,16 @@
       "gzip": 37740
     },
     "month-picker": {
-      "min": 410723,
-      "gzip": 116065
+      "min": 415837,
+      "gzip": 116660
     },
     "month-range-calendar": {
       "min": 152024,
       "gzip": 44356
     },
     "month-range-picker": {
-      "min": 410831,
-      "gzip": 116095
+      "min": 415945,
+      "gzip": 116695
     },
     "navigation-menu": {
       "min": 214566,
@@ -3023,8 +3043,8 @@
       "gzip": 23436
     },
     "phone-input": {
-      "min": 360746,
-      "gzip": 102505
+      "min": 366215,
+      "gzip": 103246
     },
     "popconfirm": {
       "min": 216021,
@@ -3078,9 +3098,13 @@
       "min": 43598,
       "gzip": 14269
     },
+    "save-bar": {
+      "min": 103978,
+      "gzip": 32504
+    },
     "scheduler": {
-      "min": 170214,
-      "gzip": 49021
+      "min": 171332,
+      "gzip": 48895
     },
     "scroll-area": {
       "min": 68954,
@@ -3127,8 +3151,8 @@
       "gzip": 24110
     },
     "spotlight": {
-      "min": 351658,
-      "gzip": 99442
+      "min": 356718,
+      "gzip": 100070
     },
     "stepper": {
       "min": 114651,
@@ -3163,12 +3187,12 @@
       "gzip": 37767
     },
     "time-picker": {
-      "min": 408492,
-      "gzip": 115309
+      "min": 413570,
+      "gzip": 115922
     },
     "time-range-picker": {
-      "min": 408476,
-      "gzip": 115301
+      "min": 413546,
+      "gzip": 115970
     },
     "timer": {
       "min": 81142,
@@ -3207,8 +3231,8 @@
       "gzip": 48552
     },
     "tree-select": {
-      "min": 355800,
-      "gzip": 100500
+      "min": 361649,
+      "gzip": 101339
     },
     "treegrid": {
       "min": 145249,
@@ -3227,8 +3251,8 @@
       "gzip": 44841
     },
     "week-picker": {
-      "min": 340523,
-      "gzip": 97336
+      "min": 345791,
+      "gzip": 98079
     },
     "year-calendar": {
       "min": 152229,
@@ -3239,16 +3263,16 @@
       "gzip": 37719
     },
     "year-picker": {
-      "min": 410678,
-      "gzip": 116047
+      "min": 415792,
+      "gzip": 116651
     },
     "year-range-calendar": {
       "min": 151950,
       "gzip": 44330
     },
     "year-range-picker": {
-      "min": 410786,
-      "gzip": 116077
+      "min": 415900,
+      "gzip": 116675
     }
   }
 }

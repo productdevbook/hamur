@@ -20,6 +20,7 @@ import { toRef } from '../internals/refs'
 interface Owner {
   [member: string]: any
   noValidate(): boolean
+  submitAction(): unknown
   actionsRef(): unknown
 }
 
@@ -101,7 +102,7 @@ export function injectFormRoot(owner: Owner): PartHooks {
   afterNextRender(() =>
     stops.push(
       renderer.listen(element, 'submit', (event: Event) => {
-        if (observed(owner.formSubmit)) apiOf(root).finish(event)
+        if (observed(owner.formSubmit) || owner.submitAction()) apiOf(root).finish(event)
       }),
     ),
   )

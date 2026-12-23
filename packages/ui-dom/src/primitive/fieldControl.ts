@@ -2,6 +2,7 @@ import {
   createFieldFocusTracker,
   getAriaLabelledBy,
   isFieldValueDirty,
+  isResetValue,
   notifyFormControlChange,
 } from '@hamur/ui-core'
 import type { AnyInstance, FieldControlRegistration } from '@hamur/ui-core'
@@ -548,7 +549,7 @@ export function fieldValueChanged(
   name: string | undefined,
   value: unknown,
 ) {
-  form.clearErrors(field.name ?? name)
+  if (!isResetValue(instance, value)) form.clearErrors(field.name ?? name)
   field.setDirty(isFieldValueDirty(value, field.validityData.initialValue))
   notifyFormControlChange(instance)
   const api = instance.api as { fieldChangeHeld(): boolean; holdFieldChange(held: boolean): void }

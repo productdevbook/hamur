@@ -841,8 +841,8 @@ class PartElement extends Base {
   formResetCallback() {
     if (this.#pending) this.#settle()
     if (!this.#instance) return
-    const { form, primitive, hooks } = this.#config
-    const keys = this.#form?.reset() || form?.ownReset ? form?.resetKeys ?? [] : controlledKeys(primitive.options)
+    const { primitive, hooks } = this.#config
+    const keys = this.#form?.reset() ?? controlledKeys(primitive.options)
     for (const key of keys) {
       const descriptor = primitive.options[key]
       const value = isAttribute(descriptor)
@@ -850,8 +850,9 @@ class PartElement extends Base {
         : this.#values[key]
       ;(this.#pending ??= {})[key] = value ?? descriptor.default
     }
-    if (keys.length) this.#flush()
+    if (keys.length) this.#flush('reset')
     hooks?.formReset?.(this)
+    this.#form?.noteReset()
   }
 
   /** The browser restores a form's state (back navigation, autofill): the controlled values. */
@@ -910,7 +911,7 @@ class PartElement extends Base {
   }
 
   /** The writes of a task in one update: the options, then the controlled keys written by property. */
-  #flush() {
+  #flush(automatic?: 'reset') {
     this.#queued = false
     const config = this.#config
     const instance = this.#instance
@@ -949,14 +950,14 @@ class PartElement extends Base {
         }
         for (const key in pending) {
           const descriptor = config.primitive.options[key]
-          const reason = descriptor.reasons?.[0] ?? 'none'
           const value = pending[key]
           // An unset value is the default, as a controlled `undefined` is in the five.
           const next =
             value === undefined || (value === null && descriptor.nullDefault)
               ? descriptor.default
               : value
-          api['~change'](key, next, { reason })
+          if (automatic && this.#form) this.#form.writeReset(key, next)
+          else api['~change'](key, next, { reason: descriptor.reasons?.[0] ?? 'none', automatic })
         }
       } finally {
         silent = false

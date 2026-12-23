@@ -1121,13 +1121,18 @@ development warnings. `test/save-bar.test.ts` covers them.
 
 `form-controls.ts` knows the controls of a `<form>` whose value is a primitive's. `fieldControl` tracks
 each one while it is bound, so every renderer has it. `captureFormControls(form)` reads their values
-and returns the function that makes them the baseline; a form reset puts the baseline back, else the
-default of a control declared with `formReset: true` (one whose own runtime does not answer the
-reset). `onFormReset` calls back once a reset is over, and `onFormControlChange` when a control's new
+and returns the function that makes them the baseline, with `names` only those submitted under one of
+them; a form reset puts the baseline back, else the default of a control declared with `formReset` (one
+whose own runtime does not answer the reset; a string names the slot that stands for the control in
+its form). That is one task after the event, for the controls that were in the form then and that
+nothing changed since, never for a controlled value or a file, and it runs no change action
+(`automatic: 'reset'`). It clears the errors an action returned, not the ones the app gives in
+`errors` (`isResetValue`). A runtime with a reset of its own joins that task with `joinFormReset`.
+`onFormReset` calls back once a reset is over, and `onFormControlChange` when a control's new
 value is in the form.
 
 `getFormOwner(element)` gives a Form from its element: `validate` without a move of focus, `values`,
-`applyErrors`, `capture`, `holdFocus` and `subscribe` to the runs of `submitAction`. A run that
+`applyErrors`, `holdFocus` and `subscribe` to the runs of `submitAction`. A run that
 succeeded makes the values it sent the baseline of every Field; what was changed meanwhile stays
 dirty.
 

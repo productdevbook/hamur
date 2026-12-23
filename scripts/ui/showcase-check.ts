@@ -493,6 +493,9 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'SaveBar',
+  'SaveBarAction',
+  'SaveBarLeave',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -17219,6 +17222,82 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(route, 'Route /posts/tides', 'a click on the first Link')
     if (page.url() !== url) throw new Error(`the page left for ${page.url()}`)
     return 'a press on the surface runs the router handler of the Link and the page stays'
+  },
+  async SaveBar(page) {
+    const host = page.locator('.host')
+    const bar = host.locator('.save-bar')
+    const inputs = host.locator('.save-bar-forms input')
+    const status = host.locator('[data-slot=save-bar-status]')
+    await attributeIs(bar, 'data-hidden', '', 'on mount')
+    await inputs.nth(0).fill('Grace Hopper')
+    await attributeIs(bar, 'data-hidden', null, 'after an edit')
+    await inputs.nth(0).fill('Ada Lovelace')
+    await attributeIs(bar, 'data-hidden', '', 'with the first value typed back')
+    await inputs.nth(0).fill('Grace Hopper')
+    await inputs.nth(2).fill('Paris')
+    await bar.getByRole('button', { name: 'Discard' }).click()
+    await attributeIs(bar, 'data-hidden', '', 'after Discard')
+    await inputValueIs(inputs.nth(0), 'Ada Lovelace', 'after Discard')
+    await inputValueIs(inputs.nth(2), 'London', 'after Discard')
+    await inputs.nth(0).fill('Grace Hopper')
+    await inputs.nth(2).fill('Paris')
+    await bar.getByRole('button', { name: 'Save' }).click()
+    await attributeIs(bar, 'data-pending', '', 'after Save')
+    await textIs(status, 'Changes saved', 'after both saves')
+    await attributeIs(bar, 'data-hidden', '', 'after both saves')
+    await inputs.nth(2).fill('Rome')
+    await bar.getByRole('button', { name: 'Discard' }).click()
+    await inputValueIs(inputs.nth(2), 'Paris', 'after a Discard that follows a save')
+    return 'an edit shows the bar and typing the value back hides it; Discard puts both forms back, Save saves both and says so, and a later Discard returns to the saved value'
+  },
+  async SaveBarAction(page) {
+    const host = page.locator('.host')
+    const bar = host.locator('.save-bar')
+    const inputs = host.locator('.save-bar-forms input')
+    const save = bar.getByRole('button', { name: 'Save' })
+    await inputs.nth(1).fill('admin')
+    await save.click()
+    await host.locator('.error', { hasText: 'This address is taken.' }).waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => inputs.nth(1).evaluate((el) => el === document.activeElement),
+      true,
+      () => 'the field with the error is not focused',
+    )
+    await attributeIs(bar, 'data-hidden', null, 'after the error')
+    await inputs.nth(1).fill('bakery')
+    await save.click()
+    await textIs(
+      host.locator('.save-bar-log'),
+      '{"shop":"Corner Bakery","slug":"bakery"}',
+      'after the second save',
+    )
+    await attributeIs(bar, 'data-hidden', '', 'after the second save')
+    return 'a returned error shows on its field, which gets focus, and keeps the bar; the next Save sends both forms'
+  },
+  async SaveBarLeave(page) {
+    const host = page.locator('.host')
+    const input = host.locator('.save-bar-forms input')
+    const view = (name: string) => host.getByRole('link', { name })
+    const dialog = page.getByRole('alertdialog')
+    await view('Plan').click()
+    await attributeIs(view('Plan'), 'aria-current', 'page', 'with no changes')
+    await view('Account').click()
+    await input.fill('Grace')
+    await view('Plan').click()
+    await dialog.getByRole('button', { name: 'Stay' }).click()
+    await attributeIs(view('Account'), 'aria-current', 'page', 'after Stay')
+    await inputValueIs(input, 'Grace', 'after Stay')
+    await view('Plan').click()
+    await dialog.getByRole('button', { name: 'Save and leave' }).click()
+    await attributeIs(view('Plan'), 'aria-current', 'page', 'after Save and leave')
+    await view('Account').click()
+    await input.fill('Alan')
+    await view('Plan').click()
+    await dialog.getByRole('button', { name: 'Discard and leave' }).click()
+    await attributeIs(view('Plan'), 'aria-current', 'page', 'after Discard and leave')
+    await attributeIs(host.locator('.save-bar'), 'data-hidden', '', 'after Discard and leave')
+    return 'without changes a view opens at once; with them Stay keeps the edit, Save and leave and Discard and leave open the other view'
   },
   async BottomNavigationChat(page) {
     const host = page.locator('.host')

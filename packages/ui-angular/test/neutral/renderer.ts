@@ -60,6 +60,8 @@ export interface PartDef {
   tag: string
   /** Prop name to emitter name and the argument list of the neutral callback. */
   outputs: Record<string, [emitter: string, args: (event: any) => unknown[]]>
+  /** The outputs bound only when the test gives a handler: the part asks whether a template listens. */
+  onlyGiven?: readonly string[]
   /** Extra DOM properties the part reads as inputs under another name. */
   rename?: Record<string, string>
   validity?: boolean
@@ -598,7 +600,7 @@ class DirectiveBindings {
     }
     for (const prop of Object.keys(this.def.outputs)) {
       const [emitter, args] = this.def.outputs[prop]
-      if (outputs.has(emitter)) {
+      if (outputs.has(emitter) && (handlers[prop] || !this.def.onlyGiven?.includes(prop))) {
         const current = { current: handlers[prop] as Function }
         this.outputHandlers.set(prop, current)
         bindings.push(outputBinding(emitter, (event: unknown) => current.current?.(...args(event))))

@@ -22,6 +22,7 @@ const noChildrenFunction = [
 const noControlledMode = [
   '<DateField /> > value > keeps a controlled value that does not change and restores its segments',
   '<MonthField /> > values > follows a controlled value',
+  '<Form /> baseline > leaves a controlled value to the app, before a save and after it',
 ]
 
 /**

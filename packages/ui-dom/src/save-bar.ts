@@ -79,7 +79,7 @@ const saveBarOptions = /* @__PURE__ */ defineOptions({
     doc: 'Event handler called when `saveAction` throws or rejects. Without it the error is reported to\nthe page.',
   }),
   onDiscard: /* @__PURE__ */ opt.callback<(eventDetails: SaveBarActionEventDetails) => void>({
-    doc: 'Event handler called after the forms were reset, to put back the values the app holds.',
+    doc: 'Event handler called after the forms were reset, to put back the values the app holds and the\nfields that were added, removed or mounted again. It is not called when a form refused its reset.',
   }),
   onDirtyChange: /* @__PURE__ */ opt.callback<
     (dirty: boolean, eventDetails: SaveBarDirtyChangeEventDetails) => void
@@ -122,12 +122,22 @@ export interface SaveBarApi extends SaveBarActions {
 }
 
 const ERRORS_TIMEOUT = 100
+/** The properties whose transition moves the Bar over other content. */
+const MOVES = /^(translate|transform|top|bottom|inset|margin|height)/
 
 interface Tracked {
   readonly form: HTMLFormElement
   readonly baseline: FormBaseline
   owner: FormOwner | undefined
   readonly stops: (() => void)[]
+}
+
+interface Discard {
+  readonly reason: SaveBarReason
+  readonly event: Event
+  /** The forms whose reset has not finished. */
+  readonly forms: Set<HTMLFormElement>
+  isRefused: boolean
 }
 
 type Outcome = 'running' | 'success' | 'failure'
@@ -141,6 +151,8 @@ interface Submission {
 
 interface Run {
   readonly own: boolean
+  /** While its forms are being submitted, so that a first quick answer does not end it. */
+  submitting: boolean
   readonly submissions: Map<Tracked, Submission>
   readonly releases: (() => void)[]
   readonly promise: Promise<boolean>
@@ -190,7 +202,7 @@ function createSaveBarRuntime(context: {
   let run: Run | null = null
   let controller: AbortController | null = null
   let unreported = false
-  let discarded: Event | null = null
+  let discarding: Discard | null = null
   let leaving: { form: HTMLFormElement; event: Event } | null = null
   let guardStop: (() => void) | undefined
   let hotkeyStop: (() => void) | undefined
@@ -198,6 +210,7 @@ function createSaveBarRuntime(context: {
   const status = new LiveStatus()
   const speech = new Timeout()
   const recheck = new Timeout()
+  const answered = new Timeout()
   const checks = new Timeout()
   const errorsWait = new Timeout()
   const frame = new Frame()
@@ -239,21 +252,23 @@ function createSaveBarRuntime(context: {
     if (first === form || !canFocus(first)) focusWithTabIndex(form)
   }
 
-  const revealFocused = () =>
-    frame.request(() => {
-      if (!bar || !layer || !isSaveBarShown(state)) return
-      layer.refresh()
-      const active = activeElement(ownerDocument(bar))
-      if (!active || contains(bar, active) || active === ownerDocument(bar).body) return
-      const a = active.getBoundingClientRect()
-      const b = bar.getBoundingClientRect()
-      const isCovered = a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right
-      if (isCovered) active.scrollIntoView({ block: 'nearest' })
-    })
+  const revealFocused = () => {
+    if (!bar || !layer || !isSaveBarShown(state)) return
+    layer.refresh()
+    const active = activeElement(ownerDocument(bar))
+    if (!active || contains(bar, active) || active === ownerDocument(bar).body) return
+    const a = active.getBoundingClientRect()
+    const b = bar.getBoundingClientRect()
+    const isCovered = a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right
+    if (isCovered) active.scrollIntoView({ block: 'nearest' })
+  }
 
+  // The navigation a submit starts asks once; the page can stay after it (a download).
   const isLeaving = () => {
-    if (!leaving || leaving.event.defaultPrevented || options.dirty) return false
-    const { form } = leaving
+    if (!leaving) return false
+    const { form, event } = leaving
+    leaving = null
+    if (event.defaultPrevented || options.dirty) return false
     return trackedForms().every((each) => each.form === form || !each.baseline.isDirty())
   }
 
@@ -303,12 +318,14 @@ function createSaveBarRuntime(context: {
       }
     })
     layer?.update({ covers: isShown })
-    if (isShown && !wasShown) revealFocused()
+    if (isShown && !wasShown) frame.request(revealFocused)
     syncGuard()
     syncHotkey()
 
     const isSaved = events.some((each) => each.type === 'settle' && !each.failed)
-    const text = getSaveBarStatus(previous, next, isSaved)
+    // A value changed while the save ran is still unsaved.
+    const text =
+      isSaved && dirtyForms().length > 0 ? 'dirty' : getSaveBarStatus(previous, next, isSaved)
     if (text === 'dirty') sayDirtySoon()
     else if (text) {
       waitsToSay = false
@@ -344,7 +361,7 @@ function createSaveBarRuntime(context: {
   }
 
   const settleIfDone = (event?: Event) => {
-    if (!run) return
+    if (!run || run.submitting) return
     const current = run
     const submissions = Array.from(current.submissions.values())
     if (submissions.some(({ outcome }) => outcome === 'running')) return
@@ -379,7 +396,7 @@ function createSaveBarRuntime(context: {
       if (isFailed && current.own) focusInvalid(Array.from(current.submissions.keys()))
     }
     for (const release of current.releases) release()
-    current.resolve(!isFailed && submissions.length > 0)
+    current.resolve(!isFailed && submissions.length > 0 && dirtyForms().length === 0)
   }
 
   const focusInvalid = (forms: readonly Tracked[]) => {
@@ -392,7 +409,7 @@ function createSaveBarRuntime(context: {
     const promise = new Promise<boolean>((done) => {
       resolve = done
     })
-    return { own, submissions: new Map(), releases: [], promise, resolve }
+    return { own, submitting: false, submissions: new Map(), releases: [], promise, resolve }
   }
 
   const onPhase = (entry: Tracked, phase: FormPhase, hasErrors: boolean) => {
@@ -401,7 +418,7 @@ function createSaveBarRuntime(context: {
       if (controller) return
       run ??= createRun(false)
       run.submissions.set(entry, {
-        commit: entry.baseline.capture(),
+        commit: entry.baseline.capture(new Set(Object.keys(entry.owner!.values()))),
         outcome: 'running',
         hasErrors: false,
         errorsShown: false,
@@ -426,6 +443,14 @@ function createSaveBarRuntime(context: {
     if (!owner || owner === entry.owner) return
     entry.owner = owner
     entry.stops.push(owner.subscribe((phase, hasErrors) => onPhase(entry, phase, hasErrors)))
+  }
+
+  const finishDiscard = () => {
+    if (!discarding || discarding.forms.size > 0) return
+    const { reason, event, isRefused } = discarding
+    discarding = null
+    if (isRefused) return
+    options.onDiscard?.(createGenericEventDetails(reason, event) as SaveBarActionEventDetails)
   }
 
   const track = (form: HTMLFormElement) => {
@@ -464,10 +489,16 @@ function createSaveBarRuntime(context: {
       onFormReset(form, (reset, event) => {
         if (reset !== form) return
         baseline.restore()
-        const reason = discarded ? REASONS.cancelPress : REASONS.formReset
-        const source = discarded ?? event
-        dispatch([{ type: 'change' }, { type: 'check', dirty: readDirty() }], reason, source)
-        if (!state.dirty) discarded = null
+        const own = discarding?.forms.delete(form)
+          ? discarding
+          : { reason: REASONS.formReset, event }
+        dispatch([{ type: 'change' }, { type: 'check', dirty: readDirty() }], own.reason, own.event)
+        finishDiscard()
+        // After the app has answered the reset and rendered.
+        answered.start(0, () => {
+          for (const each of trackedForms()) each.baseline.settle()
+          check(own.reason, own.event)
+        })
       }),
     )
   }
@@ -475,6 +506,7 @@ function createSaveBarRuntime(context: {
   const untrack = (entry: Tracked) => {
     tracked.delete(entry.form)
     for (const stop of entry.stops.splice(0)) stop()
+    if (discarding?.forms.delete(entry.form)) finishDiscard()
     if (run?.submissions.delete(entry)) settleIfDone()
   }
 
@@ -603,7 +635,7 @@ function createSaveBarRuntime(context: {
         reason,
         event,
       )
-      current.resolve(saved)
+      current.resolve(saved && dirtyForms().length === 0)
     }
     const succeed = (result: unknown) => {
       if (abort.signal.aborted) return
@@ -644,7 +676,9 @@ function createSaveBarRuntime(context: {
     const current = createRun(true)
     run = current
     for (const { owner } of forms) if (owner) current.releases.push(owner.holdFocus())
+    current.submitting = true
     for (const { form } of forms) form.requestSubmit()
+    current.submitting = false
     if (current.submissions.size < forms.length) unreported = true
     if (current.submissions.size > 0) {
       const isAll = current.submissions.size === forms.length
@@ -678,15 +712,22 @@ function createSaveBarRuntime(context: {
     reason: SaveBarReason = REASONS.imperativeAction,
     event: Event = new Event('base-ui'),
   ) => {
-    if (!stops || state.pending) return
-    const forms = dirtyForms()
+    if (!stops || state.pending || discarding) return
+    const forms = dirtyForms().map(({ form }) => form)
     dispatch([{ type: 'discard' }], reason, event)
-    if (forms.length > 0) {
-      discarded = event
-      recheck.start(0, () => check(reason, event))
+    recheck.clear()
+    const current: Discard = { reason, event, forms: new Set(forms), isRefused: false }
+    discarding = current
+    for (const form of forms) {
+      const resets: Event[] = []
+      const stop = addEventListener(form, 'reset', (reset) => void resets.push(reset))
+      form.reset()
+      stop()
+      if (resets.some((reset) => getTarget(reset) === form && !reset.defaultPrevented)) continue
+      current.forms.delete(form)
+      current.isRefused = true
     }
-    for (const { form } of forms) form.reset()
-    options.onDiscard?.(createGenericEventDetails(reason, event) as SaveBarActionEventDetails)
+    finishDiscard()
   }
 
   const commit = (given?: string | HTMLFormElement) => {
@@ -739,7 +780,8 @@ function createSaveBarRuntime(context: {
       for (const each of entry.stops.splice(0)) each()
     }
     tracked.clear()
-    for (const timer of [speech, recheck, checks, errorsWait]) timer.clear()
+    for (const timer of [speech, recheck, answered, checks, errorsWait]) timer.clear()
+    discarding = null
     waitsToSay = false
     frame.cancel()
     syncGuard()
@@ -790,15 +832,32 @@ function createSaveBarRuntime(context: {
     },
     attachBar(element) {
       bar = element
-      layer = addStickyLayer(element, { side: 'bottom', covers: isSaveBarShown(state) }, (facts) =>
-        instance.batch(() => {
-          for (const key of ['stuck', 'offset', 'availableHeight'] as const) {
-            if (view[key] !== facts[key]) context.set(key, facts[key])
-          }
-        }),
+      let height: number | undefined
+      layer = addStickyLayer(
+        element,
+        { side: 'bottom', covers: isSaveBarShown(state) },
+        (facts) => {
+          instance.batch(() => {
+            for (const key of ['stuck', 'offset', 'availableHeight'] as const) {
+              if (view[key] !== facts[key]) context.set(key, facts[key])
+            }
+          })
+          const hasGrown = height !== undefined && element.offsetHeight > height
+          height = element.offsetHeight
+          if (hasGrown) frame.request(revealFocused)
+        },
       )
       const own = layer
+      const stops = [
+        addEventListener(element, 'transitionend', ({ target, propertyName }) => {
+          if (target === element && MOVES.test(propertyName)) revealFocused()
+        }),
+        addEventListener(element, 'animationend', ({ target }) => {
+          if (target === element) revealFocused()
+        }),
+      ]
       return attach(element, () => {
+        for (const each of stops) each()
         own.dispose()
         if (layer === own) layer = undefined
         if (bar === element) bar = null
