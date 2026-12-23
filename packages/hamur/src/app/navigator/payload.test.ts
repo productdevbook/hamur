@@ -17,6 +17,7 @@ import {
   install,
   installHead,
   jsonResponse,
+  loadPage,
   makeNavigator,
   page,
   payloadAnswer,
@@ -27,6 +28,7 @@ import {
   routesAnswer,
   settle,
   setup,
+  shownData,
   staticCleanup,
   testApp,
   uninstall,
@@ -249,12 +251,18 @@ const sentPaths = (requests: Array<{ url: string }>) => requests.map(({ url }) =
 describe("the payload list", () => {
   afterEach(() => setBuildId(undefined))
 
-  test("a navigation to a listed path reads its file and runs no load; one to another path runs load", async () => {
+  test("a navigation to a listed path takes the read from its file and calls no handler; one to another path calls it", async () => {
     const { requests, updates, navigator } = listSetup(({ pathname }) =>
       pathname === "/_payloads.json"
         ? listAnswer(["/slow"])
         : pathname === "/slow/_payload.json"
-          ? jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+          ? jsonResponse({
+              route: "slow",
+              data: {},
+              reads: { slow: { page: { from: "file" } } },
+              state: {},
+              buildId: "b1",
+            })
           : undefined,
     )
     await navigator.navigate("/slow")
@@ -271,7 +279,13 @@ describe("the payload list", () => {
       async ({ pathname }) => {
         if (pathname === "/_payloads.json") return held.then(() => listAnswer(["/slow"]))
         if (pathname === "/slow/_payload.json")
-          return jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+          return jsonResponse({
+            route: "slow",
+            data: {},
+            reads: { slow: { page: { from: "file" } } },
+            state: {},
+            buildId: "b1",
+          })
         return undefined
       },
       {
@@ -294,7 +308,7 @@ describe("the payload list", () => {
   /** `/account` and `/login` are listed; `extra` adds a guard, a middleware or a meta to `/account`. */
   function accountSetup(account: Partial<LazyRoute> = {}, extra: Partial<NavigatorOptions> = {}) {
     const file = (route: string) =>
-      jsonResponse({ route, data: { [route]: { from: "file" } }, state: {}, buildId: "b1" })
+      jsonResponse({ route, data: {}, reads: { [route]: { page: { from: "file" } } }, state: {}, buildId: "b1" })
     return listSetup(
       ({ pathname }) =>
         pathname === "/_payloads.json"
@@ -364,7 +378,7 @@ describe("the payload list", () => {
     ["a list of another build", () => listAnswer(["/slow"], "b0")],
     ["a list that is a 404", notFoundAnswer],
   ] as const)
-    test(`${label} counts as empty: the navigation runs load, and the list is asked for once`, async () => {
+    test(`${label} counts as empty: the navigation calls the handler, and the list is asked for once`, async () => {
       const { requests, updates, navigator } = listSetup(({ pathname }) =>
         pathname === "/_payloads.json" ? list() : undefined,
       )
@@ -384,7 +398,7 @@ describe("the payload list", () => {
           ? jsonResponse({ route, data: {}, parts: { [route]: "0123456789abcdef" }, state: {}, buildId: "b1" })
           : undefined
       },
-      { publicPath: "/assets/" },
+      { publicPath: "/assets/", routes: [page("index", "/"), loadPage("slow", "/slow"), loadPage("fast", "/fast")] },
     )
     await navigator.navigate("/slow")
     await navigator.navigate("/fast")
@@ -402,7 +416,7 @@ describe("the payload list", () => {
     const { updates, navigator } = listSetup(() => undefined, {
       routes: [
         page("index", "/"),
-        { ...page("docs", "/docs", true), children: [page("docs-a", "/docs/a"), page("docs-b", "/docs/b")] },
+        { ...loadPage("docs", "/docs"), children: [page("docs-a", "/docs/a"), page("docs-b", "/docs/b")] },
       ],
       fetch: async (input, init) => {
         const { pathname } = new URL(input, "http://localhost")
@@ -428,13 +442,16 @@ describe("the payload list", () => {
   })
 
   test("a part that fails runs load", async () => {
-    const { requests, updates, navigator } = listSetup(({ pathname }) => {
-      if (pathname === "/_payloads.json") return listAnswer(["/slow"])
-      if (pathname.startsWith("/_hamur/payload/")) return notFoundAnswer()
-      return pathname === "/slow/_payload.json"
-        ? jsonResponse({ route: "slow", data: {}, parts: { slow: "0123456789abcdef" }, state: {}, buildId: "b1" })
-        : undefined
-    })
+    const { requests, updates, navigator } = listSetup(
+      ({ pathname }) => {
+        if (pathname === "/_payloads.json") return listAnswer(["/slow"])
+        if (pathname.startsWith("/_hamur/payload/")) return notFoundAnswer()
+        return pathname === "/slow/_payload.json"
+          ? jsonResponse({ route: "slow", data: {}, parts: { slow: "0123456789abcdef" }, state: {}, buildId: "b1" })
+          : undefined
+      },
+      { routes: [page("index", "/"), loadPage("slow", "/slow"), loadPage("fast", "/fast")] },
+    )
     await navigator.navigate("/slow")
     expect(sentPaths(requests)).toEqual([
       "/_payloads.json?_b=b1",
@@ -453,7 +470,7 @@ describe("a payload key with a query", () => {
   const REACT = "/docs/dialog/_search/framework~3Dreact/_payload.json"
   const PLAIN = "/docs/dialog/_payload.json"
   const docsPage = (searchKeys: string[] | null): LazyRoute => ({
-    ...page("docs", "/docs/:component", true),
+    ...loadPage("docs", "/docs/:component"),
     ...(searchKeys ? { searchKeys } : {}),
   })
   const fileAnswer = (framework: string | null) =>
@@ -618,7 +635,8 @@ describe("the islands a payload file names", () => {
         files.push(pathname)
         return jsonResponse({
           route: "post",
-          data: { post: { from: "file" } },
+          data: {},
+          reads: { post: { page: { from: "file" } } },
           state: {},
           buildId: "b1",
           ...(islandKeys === undefined ? {} : { islandKeys }),
@@ -696,7 +714,8 @@ describe("the islands a payload file names", () => {
         if (pathname === "/_payloads.json") return listAnswer(["/blog/a"])
         return jsonResponse({
           route: "post",
-          data: { post: {} },
+          data: {},
+          reads: { post: { page: {} } },
           state: {},
           buildId: "b1",
           islandKeys: ["islands/demo", "islands/plain"],
@@ -732,7 +751,8 @@ describe("the islands a payload file names", () => {
             ? listAnswer(["/blog/a"])
             : jsonResponse({
                 route: "post",
-                data: { post: {} },
+                data: {},
+                reads: { post: { page: {} } },
                 state: {},
                 buildId: "b1",
                 documentComponents: ["alert"],
@@ -761,7 +781,8 @@ describe("the islands a payload file names", () => {
           if (pathname === "/_payloads.json") return listAnswer(["/blog/a", "/blog/b"])
           return jsonResponse({
             route: "post",
-            data: { post: {} },
+            data: {},
+            reads: { post: { page: {} } },
             state: {},
             buildId: "b1",
             ...(pathname.startsWith("/blog/a/") ? { documentComponents: ["alert"] } : {}),
@@ -815,7 +836,7 @@ describe("ahead of the click", () => {
   afterEach(() => setBuildId(undefined))
 
   const postFile = (pathname: string) =>
-    jsonResponse({ route: "post", data: { post: { from: pathname } }, state: {}, buildId: "b1" })
+    jsonResponse({ route: "post", data: {}, reads: { post: { page: { from: pathname } } }, state: {}, buildId: "b1" })
 
   /** 100 visible links to `/blog/p<n>` on a server preset build whose `_payloads.json` lists `listed`. */
   function visibleSetup(listed: string[], connection?: object) {
@@ -835,7 +856,7 @@ describe("ahead of the click", () => {
     return { ...setup, sent, files }
   }
 
-  test("a visible link to a page with a payload file fetches its chunks and the file at low priority and runs no load; one without a file loads chunks only", async () => {
+  test("a visible link to a page with a payload file fetches its chunks and the file at low priority and calls no handler; one without a file loads chunks only", async () => {
     const { showAll, runIdle, sent, files, cleanup, stats } = visibleSetup(["/blog/p99"])
     try {
       showAll()
@@ -853,6 +874,7 @@ describe("ahead of the click", () => {
     const sent: Array<{ path: string; priority?: RequestPriority }> = []
     const { showAll, runIdle, cleanup } = prefetchSetup(undefined, {
       paths: { ...emptyClientPaths(), payloads: true },
+      routes: [page("index", "/"), loadPage("post", "/blog/:slug")],
       fetch: async (input, init) => {
         const { pathname } = new URL(input, "http://localhost")
         sent.push({ path: pathname, ...(init?.priority ? { priority: init.priority } : {}) })
@@ -931,7 +953,13 @@ describe("ahead of the click", () => {
       pathname === "/_payloads.json"
         ? listAnswer(["/slow"])
         : pathname === "/slow/_payload.json"
-          ? jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+          ? jsonResponse({
+              route: "slow",
+              data: {},
+              reads: { slow: { page: { from: "file" } } },
+              state: {},
+              buildId: "b1",
+            })
           : undefined,
     )
     await navigator.prefetch("/slow")
@@ -953,9 +981,21 @@ describe("ahead of the click", () => {
     const { requests, navigator } = listSetup(({ pathname }) => {
       if (pathname === "/_payloads.json") return listAnswer(["/slow", "/fast"])
       if (pathname === "/slow/_payload.json")
-        return jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+        return jsonResponse({
+          route: "slow",
+          data: {},
+          reads: { slow: { page: { from: "file" } } },
+          state: {},
+          buildId: "b1",
+        })
       if (pathname === "/fast/_payload.json")
-        return jsonResponse({ route: "fast", data: { fast: { from: "file" } }, state: {}, buildId: "b0" })
+        return jsonResponse({
+          route: "fast",
+          data: {},
+          reads: { fast: { page: { from: "file" } } },
+          state: {},
+          buildId: "b0",
+        })
       return undefined
     })
     await navigator.navigate("/slow")
@@ -990,7 +1030,8 @@ describe("a payload key the list names empty", () => {
   afterEach(() => setBuildId(undefined))
 
   const list = (paths: string[], empty: string[], buildId = "b1") => jsonResponse({ buildId, paths, empty })
-  const slowFile = () => jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+  const slowFile = () =>
+    jsonResponse({ route: "slow", data: {}, reads: { slow: { page: { from: "file" } } }, state: {}, buildId: "b1" })
 
   /** A server preset build whose list names `/plain` empty and `/slow` read from its file; `seen` holds what each paint was given. */
   function emptySetup(answer: (url: URL) => Promise<Response | undefined> | Response | undefined) {
@@ -998,7 +1039,7 @@ describe("a payload key the list names empty", () => {
     const made = listSetup(answer, {
       adapter: {
         update: (ctx) =>
-          void seen.push({ route: ctx.route.name, data: ctx.payload.data, prerendered: ctx.payload.prerendered }),
+          void seen.push({ route: ctx.route.name, data: shownData(ctx.payload), prerendered: ctx.payload.prerendered }),
       },
     })
     return { ...made, seen }
@@ -1098,7 +1139,13 @@ describe("a payload key the list names empty", () => {
         if (pathname === "/_payloads.json") return list(listed, empty)
         if (!pathname.endsWith("/_payload.json")) return routesAnswer({ post: { from: "load" } })
         files.push(pathname)
-        return jsonResponse({ route: "post", data: { post: { from: "file" } }, state: {}, buildId: "b1" })
+        return jsonResponse({
+          route: "post",
+          data: {},
+          reads: { post: { page: { from: "file" } } },
+          state: {},
+          buildId: "b1",
+        })
       },
     })
     try {
@@ -1114,21 +1161,29 @@ describe("a payload key the list names empty", () => {
   describe("on the static preset", () => {
     afterEach(staticCleanup)
 
-    function staticListSetup(answer: () => Response | Promise<Response>, payloads: true | "all" = true) {
+    function staticListSetup(
+      answer: () => Response | Promise<Response>,
+      payloads: true | "all" = true,
+      pages: LazyRoute[] = routes,
+    ) {
       setPrerenderedData(true)
       setBuildId("b1")
       const requests: string[] = []
       const seen: Array<{ route: string; data: unknown; prerendered: unknown }> = []
       navigator = makeNavigator({
         root,
-        routes,
+        routes: pages,
         baseURL: "/",
         payload: {},
         app: testApp(),
         paths: { ...emptyClientPaths(), payloads },
         adapter: {
           update: (ctx) =>
-            void seen.push({ route: ctx.route.name, data: ctx.payload.data, prerendered: ctx.payload.prerendered }),
+            void seen.push({
+              route: ctx.route.name,
+              data: shownData(ctx.payload),
+              prerendered: ctx.payload.prerendered,
+            }),
         },
         fetch: async (input) => {
           requests.push(input)
@@ -1174,7 +1229,11 @@ describe("a payload key the list names empty", () => {
 
     test("where the list names every file, a page it names reads its file, and one with a load reads it without waiting for the list", async () => {
       const answer = Promise.withResolvers<Response>()
-      const { requests, seen, navigator } = staticListSetup(() => answer.promise, "all")
+      const { requests, seen, navigator } = staticListSetup(() => answer.promise, "all", [
+        page("index", "/"),
+        page("plain", "/plain"),
+        loadPage("slow", "/slow"),
+      ])
       await navigator.navigate("/slow")
       expect(requests).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
       expect(seen.map(({ route }) => route)).toEqual(["slow"])

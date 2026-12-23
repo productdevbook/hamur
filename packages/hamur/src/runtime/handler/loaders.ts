@@ -15,7 +15,14 @@ import {
 import { fetchDependency } from "../../app/fetch-dependency.ts"
 import { calledNoStore } from "../../server/cache.ts"
 import { requestStore, withEvent } from "../../server/context.ts"
-import { eventInternals, requestEvent, runtimeInfo, writtenHeaders, type HamurEvent } from "../../server/event.ts"
+import {
+  inputOf,
+  eventInternals,
+  requestEvent,
+  runtimeInfo,
+  writtenHeaders,
+  type HamurEvent,
+} from "../../server/event.ts"
 import { requestMemo } from "../../server/memo.ts"
 import { staticReadValues, watchRequest } from "../../server/static-guard.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
@@ -133,7 +140,7 @@ const detachedLoad =
     const { dev, log, serverFunctionContext, requestFetch } = context
     requestMemo(event)
     const internals = eventInternals(event)
-    const view = requestEvent(event.request, internals.settings, { params: event.params, runtime: runtimeInfo(event) })
+    const view = requestEvent(inputOf(event), internals.settings, { params: event.params, runtime: runtimeInfo(event) })
     view.url = event.url
     view.context = event.context
     view.waitUntil = event.waitUntil
@@ -183,9 +190,9 @@ function staticWindow(context: LoadersContext, event: HamurEvent): StaticWindow 
   const { dev, log, warnedStatic } = context
   const notes = notesOf(event)
   const state = eventInternals(event)
-  if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return undefined
+  if (state.routeRule?.ensureStatic !== true || !(isPrerender(inputOf(event)) || dev)) return undefined
   if (notes.staticWindow) return notes.staticWindow
-  const building = isPrerender(event.request)
+  const building = isPrerender(inputOf(event))
   const files = new Set<string>()
   const guard = (what: string, stack: string | undefined) => {
     const values = staticReadValues([...files], what, stack)

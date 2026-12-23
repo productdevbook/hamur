@@ -71,6 +71,7 @@ function treegrid(): WebBuilder {
     native: NATIVE.map(
       (slot) => `treegrid-${slot.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`,
     ),
+    rootOptions: options,
     properties: (props) => ({ [names('root')]: authoredOf(target, options(props)).properties }),
     markup(props) {
       const { caption, checkboxes, columns } = props

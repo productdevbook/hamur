@@ -3,7 +3,7 @@ import { HAMUR_E2426, HAMUR_E2409 } from "../shared/diagnostics/texts/server.ts"
 import { createError, isHamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
 import { toRecord } from "../shared/entries.ts"
-import { eventInternals, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, type HamurEvent } from "./event.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
 
 export interface BodyOptions {
@@ -15,7 +15,7 @@ export const tooLarge = () => createError({ status: 413, message: "Request body 
 
 /** True when the request's `content-length` is above `limit`: the one check of a declared size, before a byte is read. */
 export function declaresMore(event: HamurEvent, limit: number): boolean {
-  return declaredAbove(event.request.headers.get("content-length"), limit)
+  return declaredAbove(inputOf(event).headers.get("content-length"), limit)
 }
 
 export const declaredAbove = (length: string | null, limit: number): boolean =>
@@ -170,20 +170,20 @@ export function bodyBytes(event: HamurEvent, maxBodySize?: number): Promise<Uint
       return raw
     })
   if (state.bodyUse) throw alreadyRead()
-  const length = event.request.headers.get("content-length")
+  const length = inputOf(event).headers.get("content-length")
   // refused before reading, so a later call with a larger limit can still read the body
   if (declaredAbove(length, limit)) throw tooLarge()
   return (state.rawBody = collect(event, limit, length))
 }
 
 function mediaType(event: HamurEvent): string {
-  return (event.request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
+  return (inputOf(event).headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
 }
 
 const isForm = (type: string) => type === "multipart/form-data" || type === "application/x-www-form-urlencoded"
 
 async function parseForm(event: HamurEvent, raw: Uint8Array | undefined): Promise<FormData> {
-  const type = event.request.headers.get("content-type")!
+  const type = inputOf(event).headers.get("content-type")!
   try {
     return await new Response(raw as BodyInit | undefined, { headers: { "content-type": type } }).formData()
   } catch (cause) {

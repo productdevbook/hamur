@@ -226,9 +226,7 @@ function renderVirtual(element: HTMLElement, instance: AnyInstance) {
   const template = doc.createElement('template')
   template.content.append(own ? own.content.cloneNode(true) : markup(doc))
   for (const group of template.content.querySelectorAll(GROUP)) group.remove()
-  // A server template's Virtualizer is adopted, upgraded first so its properties are its options.
   const served = element.querySelector<HTMLElement>(`:scope > ${VIRTUALIZER}`)
-  if (served) doc.defaultView?.customElements.upgrade(served)
   const virtualizer = (served ?? doc.createElement(VIRTUALIZER)) as HTMLElement & Props
   virtualizer.append(template)
   virtualizer.scrollElement = null
@@ -259,11 +257,10 @@ function renderVirtual(element: HTMLElement, instance: AnyInstance) {
     current = next
     virtualizer.hostState = hostStateOf(next)
   })
-  const at = own ?? templateIn(element)
-  if (!served) {
-    if (at) at.after(virtualizer)
-    else element.prepend(virtualizer)
-  }
+  // Upgrade with the host collection in place so the server's rows never become an empty list.
+  if (served) doc.defaultView?.customElements.upgrade(served)
+  else if (own) own.after(virtualizer)
+  else element.prepend(virtualizer)
   return () => {
     stop()
     virtualizer.remove()
